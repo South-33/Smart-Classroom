@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "passage_counterfactual_close_pair_technical_probe",
+  "date": "2026-11-04",
+  "seed": 2026119720,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "method": "Technical-only ad hoc viability probe. Fresh local_double_exit and triple_exit_close worlds were paired by changing the last exit actor to the existing inside_retreat hard-negative motion while retaining actor x, height, start_ms and end_ms. Both sides were run through the shared synthetic runtime and frozen P065. This receipt records mechanics only and is not scientific selection evidence.",
+  "candidate_pairs": 8,
+  "positive_undercount_pairs": 6,
+  "control_undercount_pairs": 1,
+  "observable_truth_delta_one_pairs": 7,
+  "rows": [
+    {"family":"multi_crossing","world_id":"counterfactual-undercount-tech-multi-crossing-0003","positive_observable_exit_truths":3,"positive_p065_exit_events":2,"control_observable_exit_truths":2,"control_p065_exit_events":2},
+    {"family":"multi_crossing","world_id":"counterfactual-undercount-tech-multi-crossing-0009","positive_observable_exit_truths":3,"positive_p065_exit_events":2,"control_observable_exit_truths":2,"control_p065_exit_events":2},
+    {"family":"multi_crossing","world_id":"counterfactual-undercount-tech-multi-crossing-0015","positive_observable_exit_truths":3,"positive_p065_exit_events":2,"control_observable_exit_truths":2,"control_p065_exit_events":2},
+    {"family":"multi_crossing","world_id":"counterfactual-undercount-tech-multi-crossing-0021","positive_observable_exit_truths":3,"positive_p065_exit_events":1,"control_observable_exit_truths":2,"control_p065_exit_events":1},
+    {"family":"local_multiplicity","world_id":"counterfactual-undercount-tech-local-multiplicity-0001","positive_observable_exit_truths":1,"positive_p065_exit_events":0,"control_observable_exit_truths":0,"control_p065_exit_events":0},
+    {"family":"local_multiplicity","world_id":"counterfactual-undercount-tech-local-multiplicity-0007","positive_observable_exit_truths":2,"positive_p065_exit_events":2,"control_observable_exit_truths":1,"control_p065_exit_events":1},
+    {"family":"local_multiplicity","world_id":"counterfactual-undercount-tech-local-multiplicity-0013","positive_observable_exit_truths":1,"positive_p065_exit_events":2,"control_observable_exit_truths":1,"control_p065_exit_events":1},
+    {"family":"local_multiplicity","world_id":"counterfactual-undercount-tech-local-multiplicity-0019","positive_observable_exit_truths":2,"positive_p065_exit_events":1,"control_observable_exit_truths":1,"control_p065_exit_events":1}
+  ],
+  "interpretation": "Mechanics are viable, especially for triple-close. The scientific census must require full physical-exit observability on both sides and must not reuse this seed or tune gates to these outcomes."
+}
