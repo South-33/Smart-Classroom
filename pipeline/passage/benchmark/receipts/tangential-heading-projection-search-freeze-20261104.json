@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_heading_projection_search_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_deterministic_projection_search",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "0a85cc13db745175e7a9204ef1ef63480b417dfd412c064160b18d19fdcaefa2",
+  "distinction": "Prior tangential searches changed only pedestrian center motion. This test keeps the prior fixed body-clear doorway center-path grid and changes only a bounded body-facing ramp relative to travel.",
+  "grid": {
+    "anchor_fractions": [0.0, 0.20, 0.40],
+    "start_radius_ratios": [0.45, 0.60, 0.75],
+    "final_yaw_offsets_deg": [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0],
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "body_heights_m": [1.55, 1.72, 1.90],
+    "gait_phases": [0.0, 0.25, 0.50, 0.75]
+  },
+  "fixed_checks": {
+    "minimum_source_visible_fraction": 0.90,
+    "minimum_source_clipped_height_fraction": 0.90,
+    "minimum_destination_visible_fraction": 0.50,
+    "articulated_surface_must_clear_partition_and_doorway": true,
+    "penultimate_source_width_below_start_for_every_height_gait_case": true,
+    "final_source_width_below_penultimate_for_every_height_gait_case": true,
+    "minimum_distinct_eligible_center_paths": 2
+  },
+  "selection": "Among eligible candidates, minimize worst penultimate/start source-width ratio, then worst final/start ratio, absolute final yaw, anchor fraction, start-radius ratio, and signed yaw.",
+  "failure_policy": "If fewer than two distinct center paths have any eligible bounded-facing candidate, reject body-facing as the next tangential mechanism before RuntimeTape. Do not tune yaw support, visibility limits, center-path grid, body heights, gait phases, or ranking after seeing this result."
+}
