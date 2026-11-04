@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-04",
+  "decision": "reject_before_model_selection",
+  "frozen_census_summary": {
+    "dense_crowd_coverage": 0.34210526315789475,
+    "dense_negative_pairs": 170656,
+    "dense_positive_pairs": 415,
+    "local_multiplicity_coverage": 0.8095238095238095,
+    "multi_crossing_coverage": 0.717391304347826,
+    "overall_transfer_pair_coverage": 0.6381578947368421,
+    "tangential_edge_transfer_coverage": 1.0
+  },
+  "frozen_protocol": {
+    "diagnostic_seeds": {
+      "census": 2026113690,
+      "technical": 2026113691
+    },
+    "helper_sha256": "52f945229316d3156e7fe59fb3279755a8511b85a597f327e1ea5ee82bf11de0",
+    "path": "pipeline\\passage\\benchmark\\receipts\\track-routed-transfer-relation-freeze-20261104.json",
+    "selection_seed_collision": "3401/3402/3403 were already reserved by event-owned-route-set-split-freeze-20261104.json; relation selection never started and these numbers must not be reused.",
+    "selection_seeds": {
+      "dev": 2026113402,
+      "model": 2026113403,
+      "train": 2026113401
+    },
+    "sha256": "247ae8c831aab2932536a1c728d8f213473857a2fe8a587d24547fecf55fabe5"
+  },
+  "independent_predeclared_census": {
+    "dense_crowd_coverage": 0.41025641025641024,
+    "dense_negative_pairs": 169631,
+    "dense_positive_pairs": 809,
+    "failed_checks": [
+      "dense_crowd_transfer_pair_coverage"
+    ],
+    "gate_pass": false,
+    "overall_transfer_pair_coverage": 0.7132867132867133,
+    "path": "pipeline\\passage\\benchmark\\receipts\\track-routed-transfer-relation-census-rejection-20261104.json",
+    "seed": 2026113794,
+    "sha256": "1273230c98ada1a02c571c706f8ebb70c5bdba5a4294c36ba2a570e90b49de43"
+  },
+  "kind": "passage_track_routed_transfer_relation_abort_before_selection",
+  "production_action": "none_P065_retained",
+  "production_baseline": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "reason": "Two independent fresh structural populations agree that causal relation support is strong for close/tangential exits but weak under dense crowd. The frozen 3690 census covers only 34.2% of dense exits with 170656 negative pairs versus 415 positives; the independently predeclared 3794 gate also fails dense coverage at 41.0% with 169631 negatives versus 809 positives. Because the frozen representation mean/max-pools every anonymous pair into the event residual, dense confusers are not gated out. Stop before selection rather than spend 3401/3402/3403 on a structurally unsafe input. The frozen relation selection seed numbers collided with the already-frozen delayed event-owned route-set protocol; the relation branch never generated or trained on them, while that event-owned protocol later consumed 3401/3402/3403.",
+  "reviewed_real_used": false,
+  "revisit_condition": "First demonstrate a synthetic-only anonymous pair-confidence/no-match information gate that rejects dense confusers. Any later event-path relation must preserve exact P065 behavior when relation ownership is uncertain; do not rescue-tune the frozen all-pairs pool.",
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026113401": "not used by relation; already reserved and later consumed by delayed event-owned route-set protocol",
+    "2026113402": "not used by relation; already reserved and later consumed by delayed event-owned route-set protocol",
+    "2026113403": "not used by relation; already reserved and later consumed by delayed event-owned route-set protocol",
+    "2026113690": "consumed structural census; do not reuse",
+    "2026113691": "consumed technical invariance smoke; do not reuse"
+  },
+  "selection_state": {
+    "checkpoint_exists": false,
+    "dev_generated": false,
+    "model_training_started": false,
+    "result_exists": false,
+    "train_generated": false
+  },
+  "synthetic_only": true
+}
