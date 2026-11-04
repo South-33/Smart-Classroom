@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_route_isolation_max_technical_rejection",
+  "date": "2026-11-04",
+  "decision": "reject_before_scientific_freeze",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "question": "Can frozen P065 be made anonymously competition-robust by keeping each camera-local inside route alone, rerunning P065, and elementwise-max merging only exit logits with the baseline?",
+  "construction": "Camera-local tracker IDs are routing keys only. For each runtime-visible inside route, all other inside person tokens are masked while outside person tokens, camera metadata, lifecycle features, thresholds, prominence and settlement remain unchanged. Frozen P065 is rerun and only exit logits may increase by elementwise max with baseline. Entry logits remain exact. No actor identity, cross-camera identity, learned selector, threshold search, or reviewed-real value is used.",
+  "technical_runs": [
+    {
+      "seed": 2026119800,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "worlds": 24,
+      "baseline": {
+        "tp": 26,
+        "fp": 2,
+        "fn": 10,
+        "duplicates": 1,
+        "wrong_direction": 1
+      },
+      "candidate": {
+        "tp": 28,
+        "fp": 3,
+        "fn": 8,
+        "duplicates": 2,
+        "wrong_direction": 1
+      },
+      "family_change": "multi_crossing gained 2 TP and lost 2 FN, but also gained 1 FP; dense, continuous, local, handoff and tangential confusion counts were unchanged.",
+      "interpretation": "Recall signal exists, but the deterministic anonymous max already violates the no-FP/no-duplicate requirement."
+    },
+    {
+      "seed": 2026119820,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "worlds": 28,
+      "baseline": {
+        "tp": 38,
+        "fp": 5,
+        "fn": 9,
+        "duplicates": 3,
+        "wrong_direction": 2
+      },
+      "candidate": {
+        "tp": 38,
+        "fp": 6,
+        "fn": 9,
+        "duplicates": 4,
+        "wrong_direction": 2
+      },
+      "route_count_p95": 21.0,
+      "route_count_max": 27,
+      "family_change": "multi_crossing gained 1 FP with no TP/FN gain; all other family confusion counts were unchanged.",
+      "interpretation": "An independent mechanics smoke reproduces the precision/duplicate failure without any recall gain."
+    }
+  ],
+  "retired_scientific_seed": 2026119830,
+  "retired_scientific_seed_disposition": "unused_retired_do_not_reuse",
+  "reason": "Two independent technical populations show the same hard-veto failure mode: maxing anonymous route-isolated P065 evidence can create extra exit events/duplicates. The second population has no recall gain at all. A larger fresh scientific run cannot justify thresholding, route filtering or post-processing this deterministic construction because those would be new tuned variants of the same consumed evidence.",
+  "do_not_continue": [
+    "Do not run scientific seed 2026119830.",
+    "Do not tune a route-count cap, logit margin, merge threshold, burst window, or family-specific filter on seeds 2026119800 or 2026119820.",
+    "Do not treat scorer-selected target isolation as evidence that anonymous max-over-all-routes is safe."
+  ],
+  "supporting_smoke": "pipeline/passage/benchmark/receipts/anonymous-route-isolation-max-census-v1-smoke-20261104.json",
+  "antecedent": "pipeline/passage/benchmark/receipts/close-actor-isolation-census-v1-20261104.json"
+}
