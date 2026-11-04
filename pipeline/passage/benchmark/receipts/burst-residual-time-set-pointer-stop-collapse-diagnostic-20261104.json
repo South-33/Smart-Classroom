@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_time_set_pointer_stop_collapse_diagnostic",
+  "date": "2026-11-04",
+  "decision": "reformulate_stop_out_of_frame_softmax",
+  "source_result": "pipeline/passage/benchmark/receipts/burst-residual-time-set-pointer-information-v2-result-20261104.json",
+  "source_result_sha256": "41a8a8754b32374b52e6a5ef7f4054947719d29cef4be7ec3f697e61370829eb",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fit_target_balance": {
+    "supervised_bursts": 136,
+    "zero_bursts": 107,
+    "one_residual_bursts": 25,
+    "two_residual_bursts": 4,
+    "positive_frame_targets": 33,
+    "stop_targets": 239,
+    "stop_fraction": 0.8786764705882353
+  },
+  "validation_target_balance": {
+    "supervised_bursts": 30,
+    "zero_bursts": 23,
+    "one_residual_bursts": 6,
+    "two_residual_bursts": 1,
+    "positive_frame_targets": 8,
+    "stop_targets": 52,
+    "stop_fraction": 0.8666666666666667
+  },
+  "training_signal": {
+    "validation_time_loss_epoch_1": 0.9579549431800842,
+    "validation_time_loss_epoch_10": 0.9084284901618958,
+    "validation_person_loss_epoch_1": 1.08100163936615,
+    "validation_person_loss_epoch_10": 0.7975295782089233
+  },
+  "interpretation": "The within-tick anonymous person head learned materially, while the time-or-STOP head stayed close to a STOP-prior solution. STOP occupies about 87% of fit and validation ordered time targets because every zero-residual burst contributes two STOP targets and every one-residual burst contributes one. This is a training-objective failure, not missing target coverage: frozen train/dev positive coverage was 1.0 and max compressed time steps was 76.",
+  "next_experiment": "Use a separate burst-level residual count target 0/1/2. Conditional on count, train ordered frame selection only over real candidate frames, then train the anonymous within-tick person selector. Keep all three losses fixed weight 1, use argmax only, preserve every P065 event, and use fresh seeds. Do not tune the consumed 9052 dev or reuse 9051/9052/9053."
+}
