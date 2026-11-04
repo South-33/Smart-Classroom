@@ -1,0 +1,1489 @@
+{
+  "bindings": {
+    "helper_sha256": "e0f6537a4018bc9b7ab80bab6844753f2950bc4416d23e69579defa3eb0f828d"
+  },
+  "date": "2026-11-04",
+  "decision": "reject_door_anchor_geometry_before_runtime_tape",
+  "grid": {
+    "anchor_fractions": [
+      0.0,
+      0.2,
+      0.4
+    ],
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "body_heights_m": [
+      1.55,
+      1.72,
+      1.9
+    ],
+    "candidates": 9,
+    "eligible_candidates": 1,
+    "gait_phases": [
+      0.0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "minimum_eligible_candidates": 2,
+    "physical_candidates": 9,
+    "start_radius_ratios": [
+      0.45,
+      0.6,
+      0.75
+    ]
+  },
+  "kind": "passage_tangential_door_anchor_projection_search",
+  "policy": "Deterministic geometry/projection search only. No stochastic observation seed, RuntimeTape, detector stress, tracking, Passage output, threshold, decoder value, or reviewed-real value is read.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "anchor": [
+        1.89,
+        0.26
+      ],
+      "anchor_fraction": 0.0,
+      "eligible": false,
+      "end_bearing_deg": -50.19246693753905,
+      "end_radius_m": 1.2824422374906406,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.89,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 1.0488407184049373,
+            "final_width": 0.22886883119742077,
+            "first_width": 0.21821123758951824,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2421549426623013,
+            "penultimate_width": 0.27105216731627785
+          },
+          {
+            "final_ratio": 1.0488407184049373,
+            "final_width": 0.22886883119742077,
+            "first_width": 0.21821123758951824,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2421549426623013,
+            "penultimate_width": 0.27105216731627785
+          },
+          {
+            "final_ratio": 1.0488407184049373,
+            "final_width": 0.22886883119742077,
+            "first_width": 0.21821123758951824,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2421549426623013,
+            "penultimate_width": 0.27105216731627785
+          },
+          {
+            "final_ratio": 1.062763458242368,
+            "final_width": 0.2319069294879834,
+            "first_width": 0.21821123758951824,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2421549426623013,
+            "penultimate_width": 0.27105216731627785
+          },
+          {
+            "final_ratio": 0.6653539760840691,
+            "final_width": 0.23682000289360683,
+            "first_width": 0.3559308449427287,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7739660282967187,
+            "penultimate_width": 0.27547838240861894
+          },
+          {
+            "final_ratio": 0.6517491682475944,
+            "final_width": 0.23197763214508693,
+            "first_width": 0.3559308449427287,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7542523087053197,
+            "penultimate_width": 0.2684616615374883
+          },
+          {
+            "final_ratio": 0.6557309669338716,
+            "final_width": 0.2333948771158854,
+            "first_width": 0.3559308449427287,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.735569725139057,
+            "penultimate_width": 0.2618119537830353
+          },
+          {
+            "final_ratio": 0.6422135990192572,
+            "final_width": 0.22858362893263498,
+            "first_width": 0.3559308449427287,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7301951270322407,
+            "penultimate_width": 0.25989896853764854
+          },
+          {
+            "final_ratio": 0.5640477733408197,
+            "final_width": 0.2441437917451064,
+            "first_width": 0.43284239967664084,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6676619670970387,
+            "penultimate_width": 0.28899240801110865
+          },
+          {
+            "final_ratio": 0.563118053209545,
+            "final_width": 0.24496489440401395,
+            "first_width": 0.43501516779263816,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6590351983892893,
+            "penultimate_width": 0.28669030740857127
+          },
+          {
+            "final_ratio": 0.5624147772980655,
+            "final_width": 0.2458442741384109,
+            "first_width": 0.43712271451950074,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6508846548200443,
+            "penultimate_width": 0.284516467154026
+          },
+          {
+            "final_ratio": 0.5603374451457591,
+            "final_width": 0.245997878909111,
+            "first_width": 0.439017383257548,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6437331655225049,
+            "penultimate_width": 0.2826100498437881
+          }
+        ],
+        "worst_final_ratio": 1.062763458242368,
+        "worst_penultimate_ratio": 1.2421549426623013
+      },
+      "start_radius_m": 0.5770990068707883,
+      "start_radius_ratio": 0.45
+    },
+    {
+      "anchor": [
+        1.89,
+        0.26
+      ],
+      "anchor_fraction": 0.0,
+      "eligible": false,
+      "end_bearing_deg": -50.19246693753905,
+      "end_radius_m": 1.2824422374906406,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.89,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 0.8736288839636028,
+            "final_width": 0.2252855882048607,
+            "first_width": 0.25787332852681477,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.0099169365705238,
+            "penultimate_width": 0.26043064196904503
+          },
+          {
+            "final_ratio": 0.8600156881135321,
+            "final_width": 0.22177510807911555,
+            "first_width": 0.25787332852681477,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.0099169365705238,
+            "penultimate_width": 0.26043064196904503
+          },
+          {
+            "final_ratio": 0.8472388214438289,
+            "final_width": 0.21848029494285584,
+            "first_width": 0.25787332852681477,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.0099169365705238,
+            "penultimate_width": 0.26043064196904503
+          },
+          {
+            "final_ratio": 0.8362943900596074,
+            "final_width": 0.21565801799297332,
+            "first_width": 0.25787332852681477,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.0099169365705238,
+            "penultimate_width": 0.26043064196904503
+          },
+          {
+            "final_ratio": 0.7803552555033331,
+            "final_width": 0.23429097818831604,
+            "first_width": 0.3002363046010335,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.919282196728057,
+            "penultimate_width": 0.27600188963115213
+          },
+          {
+            "final_ratio": 0.7833628404789836,
+            "final_width": 0.2340534453590711,
+            "first_width": 0.29878037770589194,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9237617669217819,
+            "penultimate_width": 0.27600188963115213
+          },
+          {
+            "final_ratio": 0.7870235884291141,
+            "final_width": 0.2340534453590711,
+            "first_width": 0.29739063580830893,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9280786157942663,
+            "penultimate_width": 0.27600188963115213
+          },
+          {
+            "final_ratio": 0.8197981035800361,
+            "final_width": 0.2363054101529997,
+            "first_width": 0.28824830055236816,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.957514369043119,
+            "penultimate_width": 0.27600188963115213
+          },
+          {
+            "final_ratio": 0.8285697323523062,
+            "final_width": 0.24319011744034166,
+            "first_width": 0.2935059150060018,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9292343477701785,
+            "penultimate_width": 0.27273577749729155
+          },
+          {
+            "final_ratio": 0.8298510130376779,
+            "final_width": 0.2410510150094827,
+            "first_width": 0.2904750506083171,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9407519195506894,
+            "penultimate_width": 0.2732649614413579
+          },
+          {
+            "final_ratio": 0.8455887546252281,
+            "final_width": 0.24313386254167804,
+            "first_width": 0.28753204345703126,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9485404625451742,
+            "penultimate_width": 0.27273577749729155
+          },
+          {
+            "final_ratio": 0.8412793750851891,
+            "final_width": 0.23966675922274588,
+            "first_width": 0.28488367398579917,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9573583971361126,
+            "penultimate_width": 0.27273577749729155
+          }
+        ],
+        "worst_final_ratio": 0.8736288839636028,
+        "worst_penultimate_ratio": 1.0099169365705238
+      },
+      "start_radius_m": 0.7694653424943844,
+      "start_radius_ratio": 0.6
+    },
+    {
+      "anchor": [
+        1.89,
+        0.26
+      ],
+      "anchor_fraction": 0.0,
+      "eligible": false,
+      "end_bearing_deg": -50.19246693753905,
+      "end_radius_m": 1.2824422374906406,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.89,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21431992848714193,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21646893819173177,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386,
+          0.21477266947428386
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 1.045192063464372,
+            "final_width": 0.2204502488176028,
+            "first_width": 0.21091841061909994,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.119038510941994,
+            "penultimate_width": 0.23602582414944967
+          },
+          {
+            "final_ratio": 1.0204645262651642,
+            "final_width": 0.2152347559730212,
+            "first_width": 0.21091841061909994,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.119038510941994,
+            "penultimate_width": 0.23602582414944967
+          },
+          {
+            "final_ratio": 0.9973981127427394,
+            "final_width": 0.21036962469418843,
+            "first_width": 0.21091841061909994,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.119038510941994,
+            "penultimate_width": 0.23602582414944967
+          },
+          {
+            "final_ratio": 0.9964926806949203,
+            "final_width": 0.21017865240573883,
+            "first_width": 0.21091841061909994,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.119038510941994,
+            "penultimate_width": 0.23602582414944967
+          },
+          {
+            "final_ratio": 1.0973655951824095,
+            "final_width": 0.22108454753955206,
+            "first_width": 0.2014684518178304,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2512389155474755,
+            "penultimate_width": 0.2520851671695709
+          },
+          {
+            "final_ratio": 1.1027019387274415,
+            "final_width": 0.22215965241193772,
+            "first_width": 0.2014684518178304,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2512389155474755,
+            "penultimate_width": 0.2520851671695709
+          },
+          {
+            "final_ratio": 1.0587433529181443,
+            "final_width": 0.21330338418483735,
+            "first_width": 0.2014684518178304,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2512389155474755,
+            "penultimate_width": 0.2520851671695709
+          },
+          {
+            "final_ratio": 1.0587433529181443,
+            "final_width": 0.21330338418483735,
+            "first_width": 0.2014684518178304,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2512389155474755,
+            "penultimate_width": 0.2520851671695709
+          },
+          {
+            "final_ratio": 1.1784126502966166,
+            "final_width": 0.2339837234467268,
+            "first_width": 0.19855839411417645,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.2858559539566004,
+            "penultimate_width": 0.255317493279775
+          },
+          {
+            "final_ratio": 1.151899380085868,
+            "final_width": 0.22871929109096528,
+            "first_width": 0.19855839411417645,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.2858559539566004,
+            "penultimate_width": 0.255317493279775
+          },
+          {
+            "final_ratio": 1.1536274939934585,
+            "final_width": 0.22906242261330287,
+            "first_width": 0.19855839411417645,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.2858559539566004,
+            "penultimate_width": 0.255317493279775
+          },
+          {
+            "final_ratio": 1.1249978136381589,
+            "final_width": 0.22337775925795236,
+            "first_width": 0.19855839411417645,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.2858559539566004,
+            "penultimate_width": 0.255317493279775
+          }
+        ],
+        "worst_final_ratio": 1.1784126502966166,
+        "worst_penultimate_ratio": 1.2858559539566004
+      },
+      "start_radius_m": 0.9618316781179804,
+      "start_radius_ratio": 0.75
+    },
+    {
+      "anchor": [
+        2.074,
+        0.26
+      ],
+      "anchor_fraction": 0.2,
+      "eligible": false,
+      "end_bearing_deg": -48.56205128294022,
+      "end_radius_m": 1.1015772748654542,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.074,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 1.0179546611962442,
+            "final_width": 0.25558408051729203,
+            "first_width": 0.2510760943094889,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.1658146550638118,
+            "penultimate_width": 0.29270819028218586
+          },
+          {
+            "final_ratio": 1.0179546611962442,
+            "final_width": 0.25558408051729203,
+            "first_width": 0.2510760943094889,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.1658146550638118,
+            "penultimate_width": 0.29270819028218586
+          },
+          {
+            "final_ratio": 1.0179546611962442,
+            "final_width": 0.25558408051729203,
+            "first_width": 0.2510760943094889,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.1658146550638118,
+            "penultimate_width": 0.29270819028218586
+          },
+          {
+            "final_ratio": 1.0179546611962442,
+            "final_width": 0.25558408051729203,
+            "first_width": 0.2510760943094889,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.1658146550638118,
+            "penultimate_width": 0.29270819028218586
+          },
+          {
+            "final_ratio": 0.624209165887362,
+            "final_width": 0.2637680354217688,
+            "first_width": 0.42256354093551635,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7104854580094373,
+            "penultimate_width": 0.30022525091965996
+          },
+          {
+            "final_ratio": 0.6117495701141294,
+            "final_width": 0.2585030645132065,
+            "first_width": 0.42256354093551635,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.6987520156388097,
+            "penultimate_width": 0.2952671259641647
+          },
+          {
+            "final_ratio": 0.6008831144410969,
+            "final_width": 0.253911296526591,
+            "first_width": 0.42256354093551635,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.6875488196777786,
+            "penultimate_width": 0.29053306380907695
+          },
+          {
+            "final_ratio": 0.6008831144410969,
+            "final_width": 0.253911296526591,
+            "first_width": 0.42256354093551635,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.6851084058856103,
+            "penultimate_width": 0.28950183391571044
+          },
+          {
+            "final_ratio": 0.6648982399412958,
+            "final_width": 0.27080236027638116,
+            "first_width": 0.40728391806284586,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.7708435089493525,
+            "penultimate_width": 0.3139521645382047
+          },
+          {
+            "final_ratio": 0.6688476955177839,
+            "final_width": 0.2724109100177884,
+            "first_width": 0.40728391806284586,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.7708435089493525,
+            "penultimate_width": 0.3139521645382047
+          },
+          {
+            "final_ratio": 0.6616237574708546,
+            "final_width": 0.2699533460040887,
+            "first_width": 0.4080164035161336,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.7694596634661786,
+            "penultimate_width": 0.3139521645382047
+          },
+          {
+            "final_ratio": 0.6539547994091524,
+            "final_width": 0.2677995542685191,
+            "first_width": 0.40950774351755775,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.7666574552203649,
+            "penultimate_width": 0.3139521645382047
+          }
+        ],
+        "worst_final_ratio": 1.0179546611962442,
+        "worst_penultimate_ratio": 1.1658146550638118
+      },
+      "start_radius_m": 0.4957097736894544,
+      "start_radius_ratio": 0.45
+    },
+    {
+      "anchor": [
+        2.074,
+        0.26
+      ],
+      "anchor_fraction": 0.2,
+      "eligible": true,
+      "end_bearing_deg": -48.56205128294022,
+      "end_radius_m": 1.1015772748654542,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.074,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": true,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926
+        ],
+        "pass": true,
+        "source_rows": [
+          {
+            "final_ratio": 0.8069392717317869,
+            "final_width": 0.240722127755483,
+            "first_width": 0.29831504821777344,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.9883379844456309,
+            "penultimate_width": 0.2948360934853554
+          },
+          {
+            "final_ratio": 0.8069392717317869,
+            "final_width": 0.240722127755483,
+            "first_width": 0.29831504821777344,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.9883379844456309,
+            "penultimate_width": 0.2948360934853554
+          },
+          {
+            "final_ratio": 0.8069392717317869,
+            "final_width": 0.240722127755483,
+            "first_width": 0.29831504821777344,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.9883379844456309,
+            "penultimate_width": 0.2948360934853554
+          },
+          {
+            "final_ratio": 0.8069392717317869,
+            "final_width": 0.240722127755483,
+            "first_width": 0.29831504821777344,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.9883379844456309,
+            "penultimate_width": 0.2948360934853554
+          },
+          {
+            "final_ratio": 0.76013693531719,
+            "final_width": 0.2614877142012119,
+            "first_width": 0.3440008004506429,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.8762141773958435,
+            "penultimate_width": 0.3014183783903718
+          },
+          {
+            "final_ratio": 0.76013693531719,
+            "final_width": 0.2614877142012119,
+            "first_width": 0.3440008004506429,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.8762141773958435,
+            "penultimate_width": 0.3014183783903718
+          },
+          {
+            "final_ratio": 0.76013693531719,
+            "final_width": 0.2614877142012119,
+            "first_width": 0.3440008004506429,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.8762141773958435,
+            "penultimate_width": 0.3014183783903718
+          },
+          {
+            "final_ratio": 0.76013693531719,
+            "final_width": 0.2614877142012119,
+            "first_width": 0.3440008004506429,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.8762141773958435,
+            "penultimate_width": 0.3014183783903718
+          },
+          {
+            "final_ratio": 0.7422963154379977,
+            "final_width": 0.2596426139275233,
+            "first_width": 0.3497829755147298,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8755611467655697,
+            "penultimate_width": 0.30625638316075005
+          },
+          {
+            "final_ratio": 0.773948627455004,
+            "final_width": 0.26886679902672767,
+            "first_width": 0.347396183013916,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8815767073309554,
+            "penultimate_width": 0.30625638316075005
+          },
+          {
+            "final_ratio": 0.8030109732355635,
+            "final_width": 0.2651190380255381,
+            "first_width": 0.33015618324279783,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9276106240164771,
+            "penultimate_width": 0.30625638316075005
+          },
+          {
+            "final_ratio": 0.8063674478561506,
+            "final_width": 0.2653198224802812,
+            "first_width": 0.3290309190750122,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.9307829915246657,
+            "penultimate_width": 0.30625638316075005
+          }
+        ],
+        "worst_final_ratio": 0.8069392717317869,
+        "worst_penultimate_ratio": 0.9883379844456309
+      },
+      "start_radius_m": 0.6609463649192725,
+      "start_radius_ratio": 0.6
+    },
+    {
+      "anchor": [
+        2.074,
+        0.26
+      ],
+      "anchor_fraction": 0.2,
+      "eligible": false,
+      "end_bearing_deg": -48.56205128294022,
+      "end_radius_m": 1.1015772748654542,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.074,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": true,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2133792241414388,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.2130308787027995,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926,
+          0.21127789815266926
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 1.0694177033234653,
+            "final_width": 0.2368980159362157,
+            "first_width": 0.2215205669403076,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2127377524679326,
+            "penultimate_width": 0.26864635447661084
+          },
+          {
+            "final_ratio": 1.0694177033234653,
+            "final_width": 0.2368980159362157,
+            "first_width": 0.2215205669403076,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2127377524679326,
+            "penultimate_width": 0.26864635447661084
+          },
+          {
+            "final_ratio": 1.0694177033234653,
+            "final_width": 0.2368980159362157,
+            "first_width": 0.2215205669403076,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2127377524679326,
+            "penultimate_width": 0.26864635447661084
+          },
+          {
+            "final_ratio": 1.0694177033234653,
+            "final_width": 0.2368980159362157,
+            "first_width": 0.2215205669403076,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 1.2127377524679326,
+            "penultimate_width": 0.26864635447661084
+          },
+          {
+            "final_ratio": 1.064736994445319,
+            "final_width": 0.24838967223962147,
+            "first_width": 0.2332873503367106,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2300211839188901,
+            "penultimate_width": 0.28694838285446167
+          },
+          {
+            "final_ratio": 1.0391402573425084,
+            "final_width": 0.24241827726364135,
+            "first_width": 0.2332873503367106,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2300211839188901,
+            "penultimate_width": 0.28694838285446167
+          },
+          {
+            "final_ratio": 1.0152661359263309,
+            "final_width": 0.2368487467368444,
+            "first_width": 0.2332873503367106,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2300211839188901,
+            "penultimate_width": 0.28694838285446167
+          },
+          {
+            "final_ratio": 1.0111145908159005,
+            "final_width": 0.23588024377822875,
+            "first_width": 0.2332873503367106,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.2300211839188901,
+            "penultimate_width": 0.28694838285446167
+          },
+          {
+            "final_ratio": 1.1325092310835654,
+            "final_width": 0.25838061546285945,
+            "first_width": 0.22814879417419434,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.1775376986892954,
+            "penultimate_width": 0.2686538060506185
+          },
+          {
+            "final_ratio": 1.1284797024146291,
+            "final_width": 0.2574612833559513,
+            "first_width": 0.22814879417419434,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.1775376986892954,
+            "penultimate_width": 0.2686538060506185
+          },
+          {
+            "final_ratio": 1.1354738482291826,
+            "final_width": 0.2590569892898202,
+            "first_width": 0.22814879417419434,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.1775376986892954,
+            "penultimate_width": 0.2686538060506185
+          },
+          {
+            "final_ratio": 1.0884369573984902,
+            "final_width": 0.2483255793650945,
+            "first_width": 0.22814879417419434,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.1775376986892954,
+            "penultimate_width": 0.2686538060506185
+          }
+        ],
+        "worst_final_ratio": 1.1354738482291826,
+        "worst_penultimate_ratio": 1.2300211839188901
+      },
+      "start_radius_m": 0.8261829561490907,
+      "start_radius_ratio": 0.75
+    },
+    {
+      "anchor": [
+        2.258,
+        0.26
+      ],
+      "anchor_fraction": 0.4,
+      "eligible": false,
+      "end_bearing_deg": -46.29384891975965,
+      "end_radius_m": 0.921953845102888,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.258,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": false,
+          "all_penultimate_source_widths_below_start": true,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 0.7138179324849675,
+            "final_width": 0.1964478810628255,
+            "first_width": 0.27520726521809896,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.7075332737610647,
+            "penultimate_width": 0.19471829732259113
+          },
+          {
+            "final_ratio": 0.7138179324849675,
+            "final_width": 0.1964478810628255,
+            "first_width": 0.27520726521809896,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.7075332737610647,
+            "penultimate_width": 0.19471829732259113
+          },
+          {
+            "final_ratio": 0.7138179324849675,
+            "final_width": 0.1964478810628255,
+            "first_width": 0.27520726521809896,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.7075332737610647,
+            "penultimate_width": 0.19471829732259113
+          },
+          {
+            "final_ratio": 0.7138179324849675,
+            "final_width": 0.1964478810628255,
+            "first_width": 0.27520726521809896,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.7075332737610647,
+            "penultimate_width": 0.19471829732259113
+          },
+          {
+            "final_ratio": 0.6435269324866671,
+            "final_width": 0.2833883464336395,
+            "first_width": 0.44036749998728436,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7638026371723116,
+            "penultimate_width": 0.33635385781526567
+          },
+          {
+            "final_ratio": 0.6371960252335928,
+            "final_width": 0.2806004206339518,
+            "first_width": 0.44036749998728436,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7638026371723116,
+            "penultimate_width": 0.33635385781526567
+          },
+          {
+            "final_ratio": 0.6312077617002599,
+            "final_width": 0.277963383992513,
+            "first_width": 0.44036749998728436,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7638026371723116,
+            "penultimate_width": 0.33635385781526567
+          },
+          {
+            "final_ratio": 0.625948089239593,
+            "final_width": 0.27564719518025715,
+            "first_width": 0.44036749998728436,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.7638026371723116,
+            "penultimate_width": 0.33635385781526567
+          },
+          {
+            "final_ratio": 0.5930498295036073,
+            "final_width": 0.29460180302460987,
+            "first_width": 0.4967572510242462,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6920350935866855,
+            "penultimate_width": 0.3437734507024288
+          },
+          {
+            "final_ratio": 0.5919310891550842,
+            "final_width": 0.2943295925855637,
+            "first_width": 0.49723624587059023,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6913684462011216,
+            "penultimate_width": 0.3437734507024288
+          },
+          {
+            "final_ratio": 0.6092787463509121,
+            "final_width": 0.30551372431218626,
+            "first_width": 0.5014350593090058,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6855792077565539,
+            "penultimate_width": 0.3437734507024288
+          },
+          {
+            "final_ratio": 0.6001017063427815,
+            "final_width": 0.30321265012025833,
+            "first_width": 0.5052687684694926,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.6803773994259559,
+            "penultimate_width": 0.3437734507024288
+          }
+        ],
+        "worst_final_ratio": 0.7138179324849675,
+        "worst_penultimate_ratio": 0.7638026371723116
+      },
+      "start_radius_m": 0.41487923029629964,
+      "start_radius_ratio": 0.45
+    },
+    {
+      "anchor": [
+        2.258,
+        0.26
+      ],
+      "anchor_fraction": 0.4,
+      "eligible": false,
+      "end_bearing_deg": -46.29384891975965,
+      "end_radius_m": 0.921953845102888,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.258,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": false,
+          "all_penultimate_source_widths_below_start": true,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 0.9139109525583462,
+            "final_width": 0.1847132921218872,
+            "first_width": 0.2021130084991455,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.870019867329367,
+            "penultimate_width": 0.1758423328399658
+          },
+          {
+            "final_ratio": 0.9139109525583462,
+            "final_width": 0.1847132921218872,
+            "first_width": 0.2021130084991455,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.870019867329367,
+            "penultimate_width": 0.1758423328399658
+          },
+          {
+            "final_ratio": 0.9139109525583462,
+            "final_width": 0.1847132921218872,
+            "first_width": 0.2021130084991455,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.870019867329367,
+            "penultimate_width": 0.1758423328399658
+          },
+          {
+            "final_ratio": 0.9139109525583462,
+            "final_width": 0.1847132921218872,
+            "first_width": 0.2021130084991455,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.870019867329367,
+            "penultimate_width": 0.1758423328399658
+          },
+          {
+            "final_ratio": 0.7996290335940693,
+            "final_width": 0.26667819221814476,
+            "first_width": 0.33350238800048826,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9452667483265305,
+            "penultimate_width": 0.31524871786435443
+          },
+          {
+            "final_ratio": 0.7868100756661995,
+            "final_width": 0.2624030391375224,
+            "first_width": 0.33350238800048826,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9452667483265305,
+            "penultimate_width": 0.31524871786435443
+          },
+          {
+            "final_ratio": 0.7747473496050644,
+            "final_width": 0.2583800911903381,
+            "first_width": 0.33350238800048826,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9452667483265305,
+            "penultimate_width": 0.31524871786435443
+          },
+          {
+            "final_ratio": 0.7642019962104943,
+            "final_width": 0.25486319065093993,
+            "first_width": 0.33350238800048826,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 0.9452667483265305,
+            "penultimate_width": 0.31524871786435443
+          },
+          {
+            "final_ratio": 0.7128155785253066,
+            "final_width": 0.29255054394404095,
+            "first_width": 0.41041547457377114,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8154143772688075,
+            "penultimate_width": 0.3346586786210537
+          },
+          {
+            "final_ratio": 0.7293709331378294,
+            "final_width": 0.29903702686230343,
+            "first_width": 0.4099930683771769,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8162544794859345,
+            "penultimate_width": 0.3346586786210537
+          },
+          {
+            "final_ratio": 0.7357882162117603,
+            "final_width": 0.3013675410300493,
+            "first_width": 0.40958462556203207,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8223078427139114,
+            "penultimate_width": 0.33680464985469977
+          },
+          {
+            "final_ratio": 0.727366507562417,
+            "final_width": 0.29765184422334034,
+            "first_width": 0.4092185179392497,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 0.8177994493170401,
+            "penultimate_width": 0.3346586786210537
+          }
+        ],
+        "worst_final_ratio": 0.9139109525583462,
+        "worst_penultimate_ratio": 0.9452667483265305
+      },
+      "start_radius_m": 0.5531723070617328,
+      "start_radius_ratio": 0.6
+    },
+    {
+      "anchor": [
+        2.258,
+        0.26
+      ],
+      "anchor_fraction": 0.4,
+      "eligible": false,
+      "end_bearing_deg": -46.29384891975965,
+      "end_radius_m": 0.921953845102888,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.258,
+          0.26
+        ],
+        "pass": true
+      },
+      "projection": {
+        "checks": {
+          "all_destination_configs_visible": true,
+          "all_final_source_widths_below_penultimate": false,
+          "all_penultimate_source_widths_below_start": false,
+          "all_source_configs_visible": true
+        },
+        "destination_widths": [
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21230513254801434,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.21016464233398438,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539,
+          0.2079446792602539
+        ],
+        "pass": false,
+        "source_rows": [
+          {
+            "final_ratio": 0.6366304707084888,
+            "final_width": 0.1679871161778768,
+            "first_width": 0.26386911074320474,
+            "gait_phase": 0.0,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.5730250128168377,
+            "penultimate_width": 0.15120360056559246
+          },
+          {
+            "final_ratio": 0.6366304707084888,
+            "final_width": 0.1679871161778768,
+            "first_width": 0.26386911074320474,
+            "gait_phase": 0.25,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.5730250128168377,
+            "penultimate_width": 0.15120360056559246
+          },
+          {
+            "final_ratio": 0.6366304707084888,
+            "final_width": 0.1679871161778768,
+            "first_width": 0.26386911074320474,
+            "gait_phase": 0.5,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.5730250128168377,
+            "penultimate_width": 0.15120360056559246
+          },
+          {
+            "final_ratio": 0.6366304707084888,
+            "final_width": 0.1679871161778768,
+            "first_width": 0.26386911074320474,
+            "gait_phase": 0.75,
+            "height_m": 1.55,
+            "penultimate_ratio": 0.5730250128168377,
+            "penultimate_width": 0.15120360056559246
+          },
+          {
+            "final_ratio": 0.9687715447898534,
+            "final_width": 0.2688637852668762,
+            "first_width": 0.27753063837687175,
+            "gait_phase": 0.0,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.0387114951401195,
+            "penultimate_width": 0.2882742643356323
+          },
+          {
+            "final_ratio": 0.9687715447898534,
+            "final_width": 0.2688637852668762,
+            "first_width": 0.27753063837687175,
+            "gait_phase": 0.25,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.0387114951401195,
+            "penultimate_width": 0.2882742643356323
+          },
+          {
+            "final_ratio": 0.9687715447898534,
+            "final_width": 0.2688637852668762,
+            "first_width": 0.27753063837687175,
+            "gait_phase": 0.5,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.0387114951401195,
+            "penultimate_width": 0.2882742643356323
+          },
+          {
+            "final_ratio": 0.9687715447898534,
+            "final_width": 0.2688637852668762,
+            "first_width": 0.27753063837687175,
+            "gait_phase": 0.75,
+            "height_m": 1.72,
+            "penultimate_ratio": 1.0387114951401195,
+            "penultimate_width": 0.2882742643356323
+          },
+          {
+            "final_ratio": 1.077102738392402,
+            "final_width": 0.2847935368617376,
+            "first_width": 0.26440703074137367,
+            "gait_phase": 0.0,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.1691032623462796,
+            "penultimate_width": 0.30911912222703297
+          },
+          {
+            "final_ratio": 1.0939400908076642,
+            "final_width": 0.2847935368617376,
+            "first_width": 0.2603374163309733,
+            "gait_phase": 0.25,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.187378773990913,
+            "penultimate_width": 0.30911912222703297
+          },
+          {
+            "final_ratio": 1.1136201359175224,
+            "final_width": 0.2899169889589151,
+            "first_width": 0.2603374163309733,
+            "gait_phase": 0.5,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.187378773990913,
+            "penultimate_width": 0.30911912222703297
+          },
+          {
+            "final_ratio": 1.0939400908076642,
+            "final_width": 0.2847935368617376,
+            "first_width": 0.2603374163309733,
+            "gait_phase": 0.75,
+            "height_m": 1.9,
+            "penultimate_ratio": 1.187378773990913,
+            "penultimate_width": 0.30911912222703297
+          }
+        ],
+        "worst_final_ratio": 1.1136201359175224,
+        "worst_penultimate_ratio": 1.187378773990913
+      },
+      "start_radius_m": 0.691465383827166,
+      "start_radius_ratio": 0.75
+    }
+  ],
+  "schema_version": 1,
+  "selected": {
+    "anchor": [
+      2.074,
+      0.26
+    ],
+    "anchor_fraction": 0.2,
+    "end_bearing_deg": -48.56205128294022,
+    "end_radius_m": 1.1015772748654542,
+    "start_radius_m": 0.6609463649192725,
+    "start_radius_ratio": 0.6,
+    "worst_final_ratio": 0.8069392717317869,
+    "worst_penultimate_ratio": 0.9883379844456309
+  },
+  "selection": "Choose among deterministic body-clear candidates that narrow from first to penultimate to final source projection for every height/gait case and retain ideal destination visibility. Rank by worst final/start width ratio, then worst penultimate/start ratio, anchor fraction, and start-radius ratio.",
+  "synthetic_only": true
+}
