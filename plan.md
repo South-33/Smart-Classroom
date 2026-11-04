@@ -119,8 +119,12 @@ is already captured by the deployed system; no safe offline replay, synthetic
 population or additional threshold tuning can replace independent visit-level
 evidence. A source-exact pseudonymous promotion has now exercised the real naming
 path; only a later live return can provide the remaining held-out continuity
-evidence. The investigation history below is chronological; earlier pilot and
-shadow descriptions are retained as historical evidence, not current behavior.
+evidence. Resume lifecycle acceptance only after a real post-promotion `ID002`
+observation or after enough new independently reviewable native returns exist;
+do not rerun retrospective probes to simulate either condition. The consolidated
+November 4 receipt is `jetson/receipts/half-enrollment-20261104.json`. The
+investigation history below is chronological; earlier pilot and shadow
+descriptions are retained as historical evidence, not current behavior.
 
 Before lifecycle integration, the pilot collected anonymous evidence even for
 known people, grouped encounters against fixed original references, and did not
@@ -814,7 +818,7 @@ its 1,500-capture cap, but a read-only retention dry run finds 441 reclaimable
 captures and can recover the intended 150-capture headroom. Continue collecting
 ordinary future traffic instead of tuning another representation or threshold
 against the reviewed archive. See
-`jetson/receipts/half-enrollment-native-review-20261104.json`.
+`jetson/receipts/half-enrollment-20261104.json` (`native_review`).
 
 The naming boundary no longer blocks engineering acceptance. With explicit user
 authorization to use a stable pseudonym rather than infer a legal name, the live
@@ -829,7 +833,8 @@ read-only retrospective probe against the pre-promotion gallery then matched all
 the production full matcher. This establishes source-exact publication,
 supersession and retrospective full-reference continuity, but it is not the
 required future held-out visit because every probe predates the naming action.
-See `jetson/receipts/half-enrollment-pseudonymous-promotion-20261104.json`.
+See `jetson/receipts/half-enrollment-20261104.json`
+(`pseudonymous_promotion`).
 
 The November 4 review workflow was also simplified around the actual acceptance
 decision. The prior incremental packet visually omitted three encounters with no
@@ -843,7 +848,7 @@ packet took 1.91 s and produced 34 files / 4.05 MB while keeping the same six
 overview pages and covering 27/27 encounters. The timing difference is not a
 performance claim because filesystem cache differs; the decision is based on
 complete evidence and fewer interpretation steps at effectively unchanged cost.
-See `jetson/receipts/half-enrollment-review-workflow-20261104.json`.
+See `jetson/receipts/half-enrollment-20261104.json` (`review_workflow`).
 
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
@@ -1062,9 +1067,9 @@ before the acquisition question is answered.
   and an uncertainty estimate. A small reviewed sample cannot establish that rate.
 - Preserve source integrity, bounded retention, recovery, naming continuity and
   loaded camera/recording throughput. Those engineering constraints are currently
-  implemented and verified; population-level identity accuracy and the real
-  operator naming/held-out-return acceptance remain open until new native evidence
-  exists.
+  implemented and verified; pseudonymous naming is exercised on the live path.
+  Population-level identity accuracy and the later held-out-return acceptance
+  remain open until new native evidence exists.
 
 [Pipeline](pipeline/pipeline.md#candidate-review-and-promotion) owns implementation
 and the review tools. Historical private evidence stays under its existing
