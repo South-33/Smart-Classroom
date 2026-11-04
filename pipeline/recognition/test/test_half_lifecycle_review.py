@@ -13,6 +13,7 @@ from PIL import Image
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     _contact_sheets,
+    _recording_context_caption,
     _recording_context_by_capture,
     _review_window_summary,
     _unresolved_sheet,
@@ -199,6 +200,33 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
     assert contexts["capture-a"]["match_kind"] == "nearest"
     assert contexts["capture-a"]["frame_delta"] == 7
     assert contexts["capture-a"]["encoded_at_seconds"] == 1.5
+
+
+def test_recording_context_caption_keeps_match_kind_visible() -> None:
+    assert _recording_context_caption(
+        {
+            "recording_context": {
+                "session_id": "20261104_141500_deadbeef",
+                "slot_id": "A",
+                "encoded_at_seconds": 12.34,
+                "target_fps": 15.0,
+                "match_kind": "exact",
+                "frame_delta": 0,
+            }
+        }
+    ) == "video=20261104_141500_deadbeef A @12.3s 15fps exact"
+    assert _recording_context_caption(
+        {
+            "recording_context": {
+                "session_id": "20261104_141500_deadbeef",
+                "slot_id": "B",
+                "encoded_at_seconds": 5.0,
+                "target_fps": 2.0,
+                "match_kind": "nearest",
+                "frame_delta": 42,
+            }
+        }
+    ) == "video=20261104_141500_deadbeef B @5.0s 2fps nearest +42f"
 
 
 def test_unresolved_sheet_keeps_no_candidate_capture_visible(tmp_path) -> None:

@@ -536,8 +536,11 @@ same-run/same-camera fallback is capped at 90 source frames and remains visibly
 approximate. On the November 4 frozen window this reduced candidate-session
 inspection from 715 to 56, attached video context to 27/27 events (0 exact, 27
 nearest in the historical 2 FPS footage), and added about 0.19 seconds to a
-roughly four-second Jetson packet build. Future useful-face 15 FPS background
-windows are expected to convert more of those links from nearest to exact.
+roughly four-second Jetson packet build. Return and unresolved case sheets print
+the session, camera, video time, FPS and exact/nearest delta directly in the
+header, so the compact overview can route a reviewer into video without first
+opening `manifest.json`. Future useful-face 15 FPS background windows are
+expected to convert more of those links from nearest to exact.
 
 When independently reviewed visit labels already exist, `candidates --labels`
 can read private JSONL bound to exact `source_face_sha256` values. Changed sources

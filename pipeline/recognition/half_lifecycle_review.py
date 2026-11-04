@@ -680,6 +680,22 @@ def _pair_sheet(
     image.save(output, quality=92)
 
 
+def _recording_context_caption(row: Mapping[str, Any]) -> str | None:
+    context = row.get("recording_context")
+    if not isinstance(context, Mapping):
+        return None
+    session_id = str(context.get("session_id") or "")
+    if not session_id:
+        return None
+    slot = str(context.get("slot_id") or "?")
+    at_seconds = float(context.get("encoded_at_seconds") or 0.0)
+    fps = float(context.get("target_fps") or 0.0)
+    match_kind = str(context.get("match_kind") or "")
+    delta = int(context.get("frame_delta") or 0)
+    match_text = "exact" if match_kind == "exact" else f"nearest +{delta}f"
+    return f"video={session_id} {slot} @{at_seconds:.1f}s {fps:g}fps {match_text}"
+
+
 def _unresolved_sheet(
     database: sqlite3.Connection,
     risk: Mapping[str, Any],
@@ -717,6 +733,9 @@ def _unresolved_sheet(
         fill="black",
         font=font,
     )
+    recording_caption = _recording_context_caption(risk)
+    if recording_caption is not None:
+        draw.text((8, 24), recording_caption, fill="black", font=font)
     capture_id = str(risk["representative_capture_id"])
     query_items: list[tuple[str, Image.Image]] = [
         ("QUERY", _load_face(database, capture_id))
@@ -789,6 +808,9 @@ def _return_sheet(
         fill="black",
         font=font,
     )
+    recording_caption = _recording_context_caption(event)
+    if recording_caption is not None:
+        draw.text((8, 24), recording_caption, fill="black", font=font)
     capture_id = str(event["representative_capture_id"])
     query_items: list[tuple[str, Image.Image]] = [
         ("QUERY", _load_face(database, capture_id))

@@ -120,7 +120,9 @@
       "incremental_lookup_seconds_observed": 0.188,
       "interpretation": "The historical November 4 recordings predate useful-face dense retention, so no representative candidate frame was retained exactly. Same-run/same-camera fallback still gives every reviewed encounter a nearby video position. Future useful-face windows should increase exact-link coverage."
     },
-    "focused_tests": "18 passed",
-    "full_recognition_suite": "347 passed"
+    "focused_tests": "19 passed",
+    "coarse_sheet_video_caption": true,
+    "visual_smoke_case": "Nov 4 return b2cd51d807893f2a rendered the session/camera/video-time/FPS/nearest-frame delta legibly above the query/context row.",
+    "full_recognition_suite": "348 passed"
   }
 }
