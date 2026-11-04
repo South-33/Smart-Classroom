@@ -1,0 +1,238 @@
+{
+  "by_family": {
+    "continuous_stream": {
+      "auroc": null,
+      "max_negative_score": 0.7219254374504089,
+      "max_zero_fp_true_positives_strict": 0,
+      "negative": 2,
+      "positive": 0,
+      "positive_scores_desc": [],
+      "top_negative_scores_desc": [
+        0.7219254374504089,
+        0.0001638799876673147
+      ]
+    },
+    "dense_crowd": {
+      "auroc": 0.6181818181818182,
+      "max_negative_score": 0.9190300107002258,
+      "max_zero_fp_true_positives_strict": 0,
+      "negative": 11,
+      "positive": 5,
+      "positive_scores_desc": [
+        0.21225851774215698,
+        0.08876973390579224,
+        0.00026680075097829103,
+        3.81851104555575e-12,
+        9.382030844221328e-15
+      ],
+      "top_negative_scores_desc": [
+        0.9190300107002258,
+        0.03160707280039787,
+        0.004435055423527956,
+        0.00147843430750072,
+        1.4040137102711014e-05,
+        1.3413605302048381e-06,
+        1.0625194590829778e-06,
+        1.243911386655111e-13
+      ]
+    },
+    "local_multiplicity": {
+      "auroc": 0.9444444444444444,
+      "max_negative_score": 0.17163731157779694,
+      "max_zero_fp_true_positives_strict": 2,
+      "negative": 6,
+      "positive": 3,
+      "positive_scores_desc": [
+        0.9715740084648132,
+        0.9400089383125305,
+        0.009824845008552074
+      ],
+      "top_negative_scores_desc": [
+        0.17163731157779694,
+        0.004493117332458496,
+        0.0010559260845184326,
+        8.658877777634189e-05,
+        1.934426836669445e-05,
+        9.910680631719515e-08
+      ]
+    },
+    "multi_crossing": {
+      "auroc": 1.0,
+      "max_negative_score": 0.6899929046630859,
+      "max_zero_fp_true_positives_strict": 3,
+      "negative": 7,
+      "positive": 3,
+      "positive_scores_desc": [
+        0.9999995231628418,
+        0.9970623850822449,
+        0.7212162613868713
+      ],
+      "top_negative_scores_desc": [
+        0.6899929046630859,
+        0.342496395111084,
+        0.13864152133464813,
+        0.013906393200159073,
+        0.012321648187935352,
+        0.0001817435841076076,
+        0.0001283318124478683
+      ]
+    },
+    "tangential_edge_transfer": {
+      "auroc": null,
+      "max_negative_score": 0.0005983690498396754,
+      "max_zero_fp_true_positives_strict": 0,
+      "negative": 1,
+      "positive": 0,
+      "positive_scores_desc": [],
+      "top_negative_scores_desc": [
+        0.0005983690498396754
+      ]
+    }
+  },
+  "date": "2026-11-05",
+  "decision": "close_hidden_sequence_presence_direction",
+  "diagnosis_only": true,
+  "fit_population": {
+    "negative": 111,
+    "positive": 40,
+    "supervised": 151
+  },
+  "helper_sha256": "1364905d706f3624ff9a4813052bf832a29b00781d6063058720117ffc1cfa8a",
+  "kind": "passage_burst_hidden_sequence_presence_diagnosis_v1_result",
+  "pattern_population": {
+    "continuous_stream:continuous_counterflow": 6,
+    "continuous_stream:continuous_no_crossing": 6,
+    "continuous_stream:continuous_out_and_back": 6,
+    "continuous_stream:continuous_repeated_entry": 6,
+    "dense_crowd:dense_counterflow": 12,
+    "dense_crowd:dense_double_entry": 12,
+    "dense_crowd:dense_double_exit": 12,
+    "dense_crowd:dense_entry": 12,
+    "dense_crowd:dense_exit": 12,
+    "dense_crowd:dense_no_crossing": 12,
+    "dense_crowd:dense_shuttle": 12,
+    "dense_crowd:dense_turnback": 12,
+    "handoff_robustness:fragmented_exit_handoff": 1,
+    "handoff_robustness:inside_extreme_edge_churn_negative": 1,
+    "handoff_robustness:inside_fragmentation_negative": 1,
+    "handoff_robustness:inside_fragmented_retreat_negative": 1,
+    "handoff_robustness:inside_reacquisition_negative": 1,
+    "handoff_robustness:sparse_exit_extreme_edge_churn": 1,
+    "handoff_robustness:sparse_exit_handoff": 1,
+    "handoff_robustness:sparse_exit_reacquisition": 1,
+    "local_multiplicity:local_double_exit": 24,
+    "local_multiplicity:local_exit_single_confuser": 24,
+    "multi_crossing:triple_exit_close": 24,
+    "multi_crossing:triple_exit_staggered": 24,
+    "tangential_edge_transfer:tangential_edge_exit": 8,
+    "tangential_edge_transfer:tangential_edge_turnback": 8
+  },
+  "policy": "Consumed-seed information diagnosis only. Frozen P065 hidden sequence and burst owner; no route identity, threshold selection, event emission, holdout, reviewed-real selection, or production change.",
+  "population": {
+    "negative": 138,
+    "positive": 51,
+    "supervised": 189
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "cache_scale": 1e-09,
+    "consumed_model_seed": 2026120213,
+    "consumed_train_seed": 2026120211,
+    "dataset_workers": 2,
+    "diagnosis_go_signal": {
+      "dense_validation_auroc_min": 0.85,
+      "local_validation_auroc_min": 0.9,
+      "multi_validation_auroc_min": 0.9,
+      "strict_zero_fp_true_positive_min": 2,
+      "validation_auroc_min": 0.9
+    },
+    "fit_fraction": 0.8,
+    "hidden_dim": 96,
+    "hidden_time_bins": 6,
+    "history_ms": 1500.0,
+    "learning_rate": 0.01,
+    "max_residual_events_per_burst": 2,
+    "optimizer_steps": 400,
+    "projection_dim": 16,
+    "source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 8,
+      "local_multiplicity": 144,
+      "multi_crossing": 144,
+      "tangential_edge_transfer": 16
+    },
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "wait_ms": 1500.0,
+    "weight_decay": 0.02
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "training_history": [
+    {
+      "loss": 1.0238372087478638,
+      "step": 0.0
+    },
+    {
+      "loss": 0.5409530401229858,
+      "step": 50.0
+    },
+    {
+      "loss": 0.3271982669830322,
+      "step": 100.0
+    },
+    {
+      "loss": 0.14526106417179108,
+      "step": 200.0
+    },
+    {
+      "loss": 0.06502047926187515,
+      "step": 300.0
+    },
+    {
+      "loss": 0.032837025821208954,
+      "step": 400.0
+    }
+  ],
+  "validation": {
+    "auroc": 0.7239057239057239,
+    "max_negative_score": 0.9190300107002258,
+    "max_zero_fp_true_positives_strict": 4,
+    "negative": 27,
+    "positive": 11,
+    "positive_scores_desc": [
+      0.9999995231628418,
+      0.9970623850822449,
+      0.9715740084648132,
+      0.9400089383125305,
+      0.7212162613868713,
+      0.21225851774215698,
+      0.08876973390579224,
+      0.009824845008552074,
+      0.00026680075097829103,
+      3.81851104555575e-12,
+      9.382030844221328e-15
+    ],
+    "top_negative_scores_desc": [
+      0.9190300107002258,
+      0.7219254374504089,
+      0.6899929046630859,
+      0.342496395111084,
+      0.17163731157779694,
+      0.13864152133464813,
+      0.03160707280039787,
+      0.013906393200159073
+    ]
+  },
+  "validation_population": {
+    "negative": 27,
+    "positive": 11,
+    "supervised": 38
+  }
+}
