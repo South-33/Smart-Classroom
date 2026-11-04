@@ -1,0 +1,817 @@
+{
+  "bindings": {
+    "asset_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "held_route_diagnosis_sha256": "b147399b0d572dead9321ca294e1ac9ee0df2deb63920023f4f51975c19aa8eb",
+    "helper_sha256": "4571b36dad374a5494995bfda84b1632b5e391d35da95686b7dc6a38f6bdd249",
+    "render_owner_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "worlds_sha256": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+  },
+  "date": "2026-11-04",
+  "decision": "continuous_tangential_rgb_mechanism_fail",
+  "gate": {
+    "all_physical_pairs": true,
+    "all_prebranch_pixels_exact": true,
+    "mechanism_pairs": 0,
+    "pair_count": 3,
+    "pass": false
+  },
+  "kind": "passage_rendered_continuous_tangential_fidelity",
+  "pairs": [
+    {
+      "checks": {
+        "control_prebranch_baseline_width_exact": true,
+        "control_source_baseline": true,
+        "physical": true,
+        "positive_raw_destination_support": true,
+        "positive_source_baseline": true,
+        "positive_source_final": true,
+        "positive_source_minus500": true,
+        "positive_source_narrows_by_minus500": false,
+        "positive_source_narrows_further_by_final": true,
+        "positive_source_single_track": true,
+        "prebranch_pixels_exact": true
+      },
+      "control": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "control",
+        "frame_set_sha256": "6dab50c46ea0c38697206e77a08305aa0fcfdd2a76fa787cf74b859b685ceafc",
+        "manifest_sha256": "07a10ed538e1317a211b0bc8cda4e1c36f90702a9bc5eee21c223e2fdd1920d1",
+        "observations": 36,
+        "perception_detail_sha256": "ed189cbf819ef468db0c7f578b993619452f779ef745de7fb04fc5abaa0e0a59",
+        "prefix_images": 70,
+        "prefix_pixel_sha256": "0172c6bd6b8d52b924de1b31429d85a3b5636813465c314a40dc64a03a006d0b",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              497.0,
+              552.0,
+              834.0,
+              1078.0
+            ],
+            "confidence": 0.9338345527648926,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 4,
+            "width_fraction": 0.17552083333333332
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 36,
+          "final": {
+            "bbox": [
+              0.0,
+              507.0,
+              387.0,
+              1070.0
+            ],
+            "confidence": 0.10569538176059723,
+            "frame_index": 37,
+            "timestamp_ms": 2466.666666666667,
+            "track_id": 4,
+            "width_fraction": 0.2015625
+          },
+          "minus500": {
+            "bbox": [
+              0.0,
+              507.0,
+              387.0,
+              1070.0
+            ],
+            "confidence": 0.10569538176059723,
+            "frame_index": 37,
+            "timestamp_ms": 2466.666666666667,
+            "track_id": 4,
+            "width_fraction": 0.2015625
+          },
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            4
+          ]
+        },
+        "raw_destination": {
+          "count": 0,
+          "first": null,
+          "max_target_iou": null,
+          "supported": false
+        },
+        "render_wall_seconds": 100.8785629999984,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "1f283b7a56af914fc7469bccc19f16cd2b7beb48f3297bf560880460ae4afaf6",
+        "source_frames": 82,
+        "spec_sha256": "f8e8cef7f9b98bee93a63e5c2af3209dcd4877477eeefd0db26190f9aed8b1a7"
+      },
+      "mechanism_pass": false,
+      "physical": {
+        "branch_ms": 2318.745776558598,
+        "checks": {
+          "baseline_after_motion_start": true,
+          "baseline_before_branch": true,
+          "continuous_from_frame_zero": true,
+          "control_path_clear": true,
+          "crossing_clock": true,
+          "equal_actor_duration": true,
+          "ideal_prebaseline_support": true,
+          "positive_path_clear": true,
+          "shared_prefix_headings": true
+        },
+        "control_duration_ms": 5337.465565813596,
+        "ideal_prebaseline_support_frames": 23,
+        "pass": true,
+        "positive_duration_ms": 5337.465565813596,
+        "route": {
+          "baseline_ms": 1500.0,
+          "branch_ms": 2318.745776558598,
+          "control_points": [
+            [
+              2.49340464885446,
+              2.5026278754646305
+            ],
+            [
+              1.7349993156839063,
+              0.706756388417719
+            ],
+            [
+              1.687633062479723,
+              0.5945951207456892
+            ],
+            [
+              1.649118412012637,
+              0.4790947588077381
+            ],
+            [
+              1.619687902359026,
+              0.36095265365496754
+            ],
+            [
+              -0.49594563154243776,
+              0.36095265365496754
+            ],
+            [
+              -0.49594563154243776,
+              0.36095265365496754
+            ]
+          ],
+          "crossing_ms": 3000.0,
+          "height_m": 1.8155606751072053,
+          "lead_distance_m": 1.949444291937993,
+          "lead_duration_ms": 1952.8497175107268,
+          "mid_ms": 2500.0,
+          "native_initial_speed_m_s": 0.9982561763241697,
+          "original_control_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0001",
+          "original_crossing_ms": 1047.1502824892732,
+          "original_positive_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0000",
+          "positive_points": [
+            [
+              2.49340464885446,
+              2.5026278754646305
+            ],
+            [
+              1.7349993156839063,
+              0.706756388417719
+            ],
+            [
+              1.687633062479723,
+              0.5945951207456892
+            ],
+            [
+              1.649118412012637,
+              0.4790947588077381
+            ],
+            [
+              1.619687902359026,
+              0.36095265365496754
+            ],
+            [
+              1.9388014849013637,
+              0.36095265365496754
+            ],
+            [
+              1.9388014849013637,
+              0.0
+            ],
+            [
+              2.8464919589155064,
+              -1.112183199667034
+            ],
+            [
+              2.8464919589155064,
+              -1.112183199667034
+            ]
+          ],
+          "route_seed": 2026119311,
+          "split": "rendered-continuous-tangential-scientific",
+          "start_x_m": 2.49340464885446,
+          "start_y_m": 2.5026278754646305
+        }
+      },
+      "positive": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "positive",
+        "frame_set_sha256": "88c10f62a1a2ca3574a3182dcdbe86b6ec96b98f9ac0a34c294c451605630135",
+        "manifest_sha256": "fd973e4b7c9fcbb80022a73ba6a81d32652b23e598e42d46b8dd84f60b198905",
+        "observations": 41,
+        "perception_detail_sha256": "296b3d60ca32e72f33f0bbb1db38817858eb334e52d539b078a9c482dfb12b7d",
+        "prefix_images": 70,
+        "prefix_pixel_sha256": "0172c6bd6b8d52b924de1b31429d85a3b5636813465c314a40dc64a03a006d0b",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              497.0,
+              552.0,
+              834.0,
+              1078.0
+            ],
+            "confidence": 0.9338345527648926,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 1,
+            "width_fraction": 0.17552083333333332
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 41,
+          "final": {
+            "bbox": [
+              0.0,
+              462.0,
+              313.0,
+              1068.0
+            ],
+            "confidence": 0.47541728615760803,
+            "frame_index": 41,
+            "timestamp_ms": 2733.3333333333335,
+            "track_id": 1,
+            "width_fraction": 0.16302083333333334
+          },
+          "minus500": {
+            "bbox": [
+              0.0,
+              455.0,
+              380.0,
+              1069.0
+            ],
+            "confidence": 0.333875447511673,
+            "frame_index": 37,
+            "timestamp_ms": 2466.666666666667,
+            "track_id": 1,
+            "width_fraction": 0.19791666666666666
+          },
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            1
+          ]
+        },
+        "raw_destination": {
+          "count": 5,
+          "first": {
+            "confidence": 0.298954,
+            "frame_index": 55,
+            "target_iou": 0.39804690083906336,
+            "timestamp_ms": 3666.667
+          },
+          "max_target_iou": 0.7226594219254153,
+          "supported": true
+        },
+        "render_wall_seconds": 100.81038000000262,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "351538b8f62a68f0e9c01041df6255278de5d73959a450dedbc38bc3a5084bd3",
+        "source_frames": 82,
+        "spec_sha256": "0fc0dda7eeafa9742021e4bacb475d9f053308394c924be957b930fa0af1d093"
+      },
+      "rendered": true,
+      "route_seed": 2026119311
+    },
+    {
+      "checks": {
+        "control_prebranch_baseline_width_exact": true,
+        "control_source_baseline": true,
+        "physical": true,
+        "positive_raw_destination_support": true,
+        "positive_source_baseline": true,
+        "positive_source_final": true,
+        "positive_source_minus500": true,
+        "positive_source_narrows_by_minus500": false,
+        "positive_source_narrows_further_by_final": true,
+        "positive_source_single_track": true,
+        "prebranch_pixels_exact": true
+      },
+      "control": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "control",
+        "frame_set_sha256": "f9aa600a52bef59d6113ff840f3496401a24617bb98cb566733a1b7dafd2fdfb",
+        "manifest_sha256": "69b21bacd2458ecf363d1227169da104201db31846bec7e3dc51a53aa47d0967",
+        "observations": 27,
+        "perception_detail_sha256": "98948d1e3c22af8c06ad50d6023acf037376d4b2e29187b90ec20642b08fb2a5",
+        "prefix_images": 58,
+        "prefix_pixel_sha256": "0c112cb413f828d105ab3bfe35da77b9079ae7722e5d9be1df4ce0245b54615f",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              225.0,
+              644.0,
+              533.0,
+              1074.0
+            ],
+            "confidence": 0.09139434248209,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 7,
+            "width_fraction": 0.16041666666666668
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 27,
+          "final": {
+            "bbox": [
+              0.0,
+              653.0,
+              288.0,
+              1073.0
+            ],
+            "confidence": 0.06710116565227509,
+            "frame_index": 35,
+            "timestamp_ms": 2333.3333333333335,
+            "track_id": 7,
+            "width_fraction": 0.15
+          },
+          "minus500": null,
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            7
+          ]
+        },
+        "raw_destination": {
+          "count": 0,
+          "first": null,
+          "max_target_iou": null,
+          "supported": false
+        },
+        "render_wall_seconds": 98.42484749999858,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "501eb7d8bf538a50f2d8a9d34af625fa37f4b44dd01f692e0b994640dab1320e",
+        "source_frames": 89,
+        "spec_sha256": "b4e313c94ad9d59fc218cb0e0b03c26ef1a6f1d21619c228f9b86563f9ff754e"
+      },
+      "mechanism_pass": false,
+      "physical": {
+        "branch_ms": 1933.1074067959173,
+        "checks": {
+          "baseline_after_motion_start": true,
+          "baseline_before_branch": true,
+          "continuous_from_frame_zero": true,
+          "control_path_clear": true,
+          "crossing_clock": true,
+          "equal_actor_duration": true,
+          "ideal_prebaseline_support": true,
+          "positive_path_clear": true,
+          "shared_prefix_headings": true
+        },
+        "control_duration_ms": 5841.536692573109,
+        "ideal_prebaseline_support_frames": 23,
+        "pass": true,
+        "positive_duration_ms": 5841.536692573109,
+        "route": {
+          "baseline_ms": 1500.0,
+          "branch_ms": 1933.1074067959173,
+          "control_points": [
+            [
+              2.1485623218950023,
+              1.7288723869312628
+            ],
+            [
+              1.7193467683158423,
+              0.7096495542596253
+            ],
+            [
+              1.673516931447053,
+              0.6008212143619389
+            ],
+            [
+              1.6359306658120951,
+              0.4888781299488113
+            ],
+            [
+              1.6067973002870783,
+              0.3744437447077832
+            ],
+            [
+              -0.612672601191891,
+              0.3744437447077832
+            ],
+            [
+              -0.612672601191891,
+              0.3744437447077832
+            ]
+          ],
+          "crossing_ms": 3000.0,
+          "height_m": 1.5898984200344017,
+          "lead_distance_m": 1.105911919672386,
+          "lead_duration_ms": 1464.1121425804838,
+          "mid_ms": 2500.0,
+          "native_initial_speed_m_s": 0.7553464570843779,
+          "original_control_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0001",
+          "original_crossing_ms": 1535.8878574195162,
+          "original_positive_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0000",
+          "positive_points": [
+            [
+              2.1485623218950023,
+              1.7288723869312628
+            ],
+            [
+              1.7193467683158423,
+              0.7096495542596253
+            ],
+            [
+              1.673516931447053,
+              0.6008212143619389
+            ],
+            [
+              1.6359306658120951,
+              0.4888781299488113
+            ],
+            [
+              1.6067973002870783,
+              0.3744437447077832
+            ],
+            [
+              2.0382270959455635,
+              0.3744437447077832
+            ],
+            [
+              2.0382270959455635,
+              0.0
+            ],
+            [
+              2.49119816702635,
+              -1.3390563397090487
+            ],
+            [
+              2.49119816702635,
+              -1.3390563397090487
+            ]
+          ],
+          "route_seed": 2026119341,
+          "split": "rendered-continuous-tangential-scientific",
+          "start_x_m": 2.1485623218950023,
+          "start_y_m": 1.7288723869312628
+        }
+      },
+      "positive": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "positive",
+        "frame_set_sha256": "a26eac272406c7d3ca08bce32185adf45bd4d01f63d1ae6f0e51b108b9c59ac0",
+        "manifest_sha256": "5ce9b65991f36bd2d5f5f29a93951a3b855d108c90fade3cfe41650604c08697",
+        "observations": 56,
+        "perception_detail_sha256": "f8baca85566813560c0a5c67030ed106594506419473f1726bfbb3734c772880",
+        "prefix_images": 58,
+        "prefix_pixel_sha256": "0c112cb413f828d105ab3bfe35da77b9079ae7722e5d9be1df4ce0245b54615f",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              225.0,
+              644.0,
+              533.0,
+              1074.0
+            ],
+            "confidence": 0.09139434248209,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 5,
+            "width_fraction": 0.16041666666666668
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 31,
+          "final": {
+            "bbox": [
+              0.0,
+              663.0,
+              238.0,
+              1074.0
+            ],
+            "confidence": 0.23466098308563232,
+            "frame_index": 39,
+            "timestamp_ms": 2600.0,
+            "track_id": 5,
+            "width_fraction": 0.12395833333333334
+          },
+          "minus500": {
+            "bbox": [
+              0.0,
+              666.0,
+              482.0,
+              1072.0
+            ],
+            "confidence": 0.16366010904312134,
+            "frame_index": 37,
+            "timestamp_ms": 2466.666666666667,
+            "track_id": 5,
+            "width_fraction": 0.25104166666666666
+          },
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            5
+          ]
+        },
+        "raw_destination": {
+          "count": 8,
+          "first": {
+            "confidence": 0.073882,
+            "frame_index": 57,
+            "target_iou": 0.7110284601865945,
+            "timestamp_ms": 3800.0
+          },
+          "max_target_iou": 0.9294997952571867,
+          "supported": true
+        },
+        "render_wall_seconds": 109.58454200000051,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "a41870d8e88e379380c852cba22aec504ab3db55d4716505b572144ad42806f5",
+        "source_frames": 89,
+        "spec_sha256": "71944229e3cee78ce37fb3e33a2a510c13056f678b03148c875d6bad6e2d18fc"
+      },
+      "rendered": true,
+      "route_seed": 2026119341
+    },
+    {
+      "checks": {
+        "control_prebranch_baseline_width_exact": true,
+        "control_source_baseline": true,
+        "physical": true,
+        "positive_raw_destination_support": true,
+        "positive_source_baseline": true,
+        "positive_source_final": true,
+        "positive_source_minus500": false,
+        "positive_source_narrows_by_minus500": false,
+        "positive_source_narrows_further_by_final": false,
+        "positive_source_single_track": true,
+        "prebranch_pixels_exact": true
+      },
+      "control": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "control",
+        "frame_set_sha256": "b0aa7331d823ac2e5bed210ca8f91a33e7c196ae6192f95bf55ed11e9b0c64a9",
+        "manifest_sha256": "8c5e000f4e1a952f1022738b4b7bc8b0421fd66451b2056610e6c545f4c1f3f9",
+        "observations": 32,
+        "perception_detail_sha256": "200eddd103dd2ceceefa31e42f35ac8a4bf5bf6e0c4947d5d341699257f37e9d",
+        "prefix_images": 74,
+        "prefix_pixel_sha256": "88f44324de675d4dada397f343e29e2f033a78b27d53fce63a340a6a6b897feb",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              699.0,
+              585.0,
+              928.0,
+              1076.0
+            ],
+            "confidence": 0.9123052954673767,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 13,
+            "width_fraction": 0.11927083333333334
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 31,
+          "final": {
+            "bbox": [
+              0.0,
+              579.0,
+              354.0,
+              1069.0
+            ],
+            "confidence": 0.12861216068267822,
+            "frame_index": 38,
+            "timestamp_ms": 2533.333333333333,
+            "track_id": 13,
+            "width_fraction": 0.184375
+          },
+          "minus500": {
+            "bbox": [
+              5.0,
+              581.0,
+              378.0,
+              1067.0
+            ],
+            "confidence": 0.6112908720970154,
+            "frame_index": 37,
+            "timestamp_ms": 2466.666666666667,
+            "track_id": 13,
+            "width_fraction": 0.19427083333333334
+          },
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            13
+          ]
+        },
+        "raw_destination": {
+          "count": 0,
+          "first": null,
+          "max_target_iou": null,
+          "supported": false
+        },
+        "render_wall_seconds": 89.27346659999967,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "b10c76a07f797d46f96e3aeec5dc7e9e6762ef636cf3a648ba0a503ffcc6f982",
+        "source_frames": 82,
+        "spec_sha256": "2ac5af4b21f5db86afdba5ad4767db9ad788d6c9b8c7876b51ef80097683f29c"
+      },
+      "mechanism_pass": false,
+      "physical": {
+        "branch_ms": 2454.464160759121,
+        "checks": {
+          "baseline_after_motion_start": true,
+          "baseline_before_branch": true,
+          "continuous_from_frame_zero": true,
+          "control_path_clear": true,
+          "crossing_clock": true,
+          "equal_actor_duration": true,
+          "ideal_prebaseline_support": true,
+          "positive_path_clear": true,
+          "shared_prefix_headings": true
+        },
+        "control_duration_ms": 5338.734033771447,
+        "ideal_prebaseline_support_frames": 23,
+        "pass": true,
+        "positive_duration_ms": 5338.734033771447,
+        "route": {
+          "baseline_ms": 1500.0,
+          "branch_ms": 2454.464160759121,
+          "control_points": [
+            [
+              2.7473415600125266,
+              2.724513090303966
+            ],
+            [
+              1.8458148139337682,
+              0.6847382576637401
+            ],
+            [
+              1.7976460539308299,
+              0.5757526676068287
+            ],
+            [
+              1.758540883515585,
+              0.46319657524809205
+            ],
+            [
+              1.7287606737171333,
+              0.3478222826841332
+            ],
+            [
+              -0.34759909738184347,
+              0.3478222826841332
+            ],
+            [
+              -0.34759909738184347,
+              0.3478222826841332
+            ]
+          ],
+          "crossing_ms": 3000.0,
+          "height_m": 1.7109450181209884,
+          "lead_distance_m": 2.230119243845005,
+          "lead_duration_ms": 2115.3874046332926,
+          "mid_ms": 2500.0,
+          "native_initial_speed_m_s": 1.0542367979313942,
+          "original_control_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0001",
+          "original_crossing_ms": 884.6125953667075,
+          "original_positive_world_id": "rendered-continuous-tangential-scientific-tangential-edge-0000",
+          "positive_points": [
+            [
+              2.7473415600125266,
+              2.724513090303966
+            ],
+            [
+              1.8458148139337682,
+              0.6847382576637401
+            ],
+            [
+              1.7976460539308299,
+              0.5757526676068287
+            ],
+            [
+              1.758540883515585,
+              0.46319657524809205
+            ],
+            [
+              1.7287606737171333,
+              0.3478222826841332
+            ],
+            [
+              1.9560623473511203,
+              0.3478222826841332
+            ],
+            [
+              1.9560623473511203,
+              0.0
+            ],
+            [
+              2.4724231703348867,
+              -1.4096384189104203
+            ],
+            [
+              2.4724231703348867,
+              -1.4096384189104203
+            ]
+          ],
+          "route_seed": 2026119351,
+          "split": "rendered-continuous-tangential-scientific",
+          "start_x_m": 2.7473415600125266,
+          "start_y_m": 2.724513090303966
+        }
+      },
+      "positive": {
+        "animation_phase_offset_fraction": 0.0,
+        "branch": "positive",
+        "frame_set_sha256": "7b0d124d262336291d6d76f9e91e205bb7c443c85c596957384049c98e7b6a2e",
+        "manifest_sha256": "54f5a4d70e258ec2e465dda81fdb67b4726b689d707ae058d643f07bddcb5604",
+        "observations": 44,
+        "perception_detail_sha256": "7585971b083131495daef3609fe14f3e9b69b2e99780df840ff69c8ecd704974",
+        "prefix_images": 74,
+        "prefix_pixel_sha256": "88f44324de675d4dada397f343e29e2f033a78b27d53fce63a340a6a6b897feb",
+        "profile": {
+          "baseline": {
+            "bbox": [
+              699.0,
+              585.0,
+              928.0,
+              1076.0
+            ],
+            "confidence": 0.9123052954673767,
+            "frame_index": 22,
+            "timestamp_ms": 1466.6666666666665,
+            "track_id": 8,
+            "width_fraction": 0.11927083333333334
+          },
+          "baseline_target_ms": 1500.0,
+          "clean_rows": 29,
+          "final": {
+            "bbox": [
+              383.0,
+              583.0,
+              628.0,
+              1074.0
+            ],
+            "confidence": 0.38749364018440247,
+            "frame_index": 30,
+            "timestamp_ms": 2000.0,
+            "track_id": 8,
+            "width_fraction": 0.12760416666666666
+          },
+          "minus500": null,
+          "minus500_target_ms": 2500.0,
+          "track_ids": [
+            8
+          ]
+        },
+        "raw_destination": {
+          "count": 9,
+          "first": {
+            "confidence": 0.078925,
+            "frame_index": 54,
+            "target_iou": 0.5539074017598764,
+            "timestamp_ms": 3600.0
+          },
+          "max_target_iou": 0.8419688729672363,
+          "supported": true
+        },
+        "render_wall_seconds": 89.9779492000016,
+        "resolution": [
+          1920,
+          1080
+        ],
+        "runtime_tape_sha256": "26dc8d7ab24bee9a0f0d3497ac2e0abd066f4b63142150c7b59796ad0c7c7765",
+        "source_frames": 82,
+        "spec_sha256": "b71733c54810235310d16a577045bb41cf97e3baddf154a501810bc4bf236e86"
+      },
+      "rendered": true,
+      "route_seed": 2026119351
+    }
+  ],
+  "policy": "Full-resolution synthetic RGB observation-fidelity census only. Every route seed was frozen before rendering; Passage is not scored and zero gait phase is fixed.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 3,
+  "scientific_route_seeds": [
+    2026119311,
+    2026119341,
+    2026119351
+  ],
+  "seed_disposition": {
+    "2026119311": "consumed_scientific_do_not_reuse",
+    "2026119341": "consumed_scientific_do_not_reuse",
+    "2026119351": "consumed_scientific_do_not_reuse"
+  },
+  "synthetic_only": true
+}
