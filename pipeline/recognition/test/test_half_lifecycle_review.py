@@ -16,6 +16,7 @@ from pipeline.recognition.half_lifecycle_review import (
     _recording_context_caption,
     _recording_context_by_capture,
     _review_window_summary,
+    _sheet,
     _unresolved_sheet,
     review_plan,
     review_window,
@@ -274,6 +275,40 @@ def test_recording_context_caption_keeps_match_kind_visible() -> None:
             }
         }
     ) == "video=20261104_141500_deadbeef B @5.0s 2fps nearest 1.4s/42f"
+
+
+def test_profile_sheet_reserves_header_space_for_creation_context(tmp_path) -> None:
+    face = BytesIO()
+    Image.new("RGB", (112, 112), "white").save(face, format="PNG")
+    with sqlite3.connect(tmp_path / "gallery.sqlite3") as database:
+        database.execute(
+            "CREATE TABLE captures (capture_id TEXT PRIMARY KEY, face_png BLOB, "
+            "run_id TEXT, slot_id TEXT, frame_index INTEGER, track_bbox_json TEXT)"
+        )
+        database.execute(
+            "CREATE TABLE capture_scenes (run_id TEXT, slot_id TEXT, frame_index INTEGER, "
+            "source_width INTEGER, source_height INTEGER, jpeg BLOB, sha256 TEXT)"
+        )
+        database.execute(
+            "INSERT INTO captures VALUES (?,?,?,?,?,?)",
+            ("capture-a", face.getvalue(), "run-a", "A", 1, "null"),
+        )
+        profile = {
+            "profile_id": "half:0001",
+            "state": "provisional",
+            "encounter_ids": ["encounter-a"],
+            "reference_capture_ids": ["capture-a"],
+            "representative_capture_ids": ["capture-a"],
+            "minimum_return_score": None,
+        }
+        plain = tmp_path / "plain.jpg"
+        contextual = tmp_path / "contextual.jpg"
+        _sheet(database, profile, plain)
+        _sheet(database, profile, contextual, subtitle="created 11-04 14:15:20  video=x")
+
+    with Image.open(plain) as plain_image, Image.open(contextual) as contextual_image:
+        assert contextual_image.width == plain_image.width
+        assert contextual_image.height == plain_image.height + 14
 
 
 def test_unresolved_sheet_keeps_no_candidate_capture_visible(tmp_path) -> None:

@@ -127,10 +127,16 @@
       "incremental_lookup_seconds_observed": 0.316,
       "interpretation": "The historical November 4 recordings predate useful-face dense retention, so no representative candidate frame was retained exactly. Same-run/same-camera fallback still gives every reviewed encounter a nearby video position. Future useful-face windows should increase exact-link coverage."
     },
-    "focused_tests": "19 passed",
+    "focused_tests": "20 passed",
     "coarse_sheet_video_caption": true,
+    "coarse_sheet_video_caption_categories": [
+      "return",
+      "unresolved",
+      "creation"
+    ],
     "visual_smoke_case": "Nov 4 return b2cd51d807893f2a rendered the session/camera/video-time/FPS/nearest-frame delta legibly above the query/context row.",
-    "full_recognition_suite": "348 passed",
+    "creation_visual_smoke": "Nov 4 created-profile overview rendered creation time plus session/camera/video-time/FPS/nearest offset above both created profiles without crowding their face/context rows.",
+    "full_recognition_suite": "349 passed",
     "dashboard_deep_link": {
       "path_contract": "/?page=recordings&session=<id>&at=<recording-seconds>&wall=<source-wall-unix-ms>",
       "seek_authority": "session + recording-local seconds",

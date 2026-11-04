@@ -614,6 +614,8 @@ def _sheet(
     database: sqlite3.Connection,
     profile: Mapping[str, Any],
     output: Path,
+    *,
+    subtitle: str | None = None,
 ) -> None:
     refs = {str(value) for value in profile["reference_capture_ids"]}
     items: list[tuple[str, str]] = []
@@ -640,7 +642,8 @@ def _sheet(
     columns = 5
     total_items = len(items) + len(contexts)
     rows = max(1, (total_items + columns - 1) // columns)
-    image = Image.new("RGB", (columns * width, 42 + rows * height), "white")
+    header_height = 56 if subtitle else 42
+    image = Image.new("RGB", (columns * width, header_height + rows * height), "white")
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default()
     score = profile.get("minimum_return_score")
@@ -651,17 +654,19 @@ def _sheet(
         fill="black",
         font=font,
     )
+    if subtitle:
+        draw.text((8, 24), subtitle, fill="black", font=font)
     for index, (label, capture_id) in enumerate(items):
         face = _load_face(database, capture_id)
         face.thumbnail((128, 128))
         x = (index % columns) * width + 8
-        y = 42 + (index // columns) * height
+        y = header_height + (index // columns) * height
         image.paste(face, (x, y))
         draw.text((x, y + 132), label, fill="black", font=font)
     for context_index, (label, context) in enumerate(contexts, start=len(items)):
         context.thumbnail((128, 128))
         x = (context_index % columns) * width + 8
-        y = 42 + (context_index // columns) * height
+        y = header_height + (context_index // columns) * height
         image.paste(context, (x, y))
         draw.text((x, y + 132), label, fill="black", font=font)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -1290,10 +1295,18 @@ def prepare_packet(
                 if profile is None:
                     continue
                 path = output / "window" / "created" / f"{profile_id.replace(':', '_')}.jpg"
+                created_text = dt.datetime.fromtimestamp(
+                    float(event["created_at"]), SITE_TIME_ZONE
+                ).strftime("%m-%d %H:%M:%S")
+                recording_caption = _recording_context_caption(event)
+                subtitle = f"created {created_text}"
+                if recording_caption is not None:
+                    subtitle = f"{subtitle}  {recording_caption}"
                 _sheet(
                     database,
                     profile,
                     path,
+                    subtitle=subtitle,
                 )
                 window_creation_paths.append(path)
                 window_creation_sheets += 1
