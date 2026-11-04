@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "passage_pre_settlement_burst_stratified_census_harness_abort",
+  "date": "2026-11-04",
+  "decision": "technical_abort_no_scientific_result",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "attempted_seed": 2026118090,
+  "freeze": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-final-freeze-20261104.json",
+  "helper_sha256": "49da17784102d061e210cc567114f113682cad59a4ca0374ab816bed5b4a974b",
+  "failure_stage": "after_heavy_job_lock_acquisition_before_result_receipt",
+  "observed_failure": "The frozen qualification launch left the Passage heavy-job lock owned by PID 27144, but that PID no longer existed, no Passage Python process remained, and no result receipt was written. No recent Windows Python crash or resource-exhaustion event explained the exit.",
+  "seed_disposition": {
+    "2026118090": "consumed_or_partially_consumed_do_not_reuse"
+  },
+  "evidence_policy": "Do not infer pattern population, burst coverage, latency, model quality, or owner quality from this attempt. Repair the generation harness and validate it on a separate technical seed before freezing another scientific seed."
+}

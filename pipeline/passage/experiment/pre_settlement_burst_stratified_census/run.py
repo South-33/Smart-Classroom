@@ -13,10 +13,11 @@ settlement change, production change, or reviewed-real value is used.
 """
 from __future__ import annotations
 
+import argparse
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
 import json
 from pathlib import Path
+import time
 from typing import Any, Mapping, Sequence
 
 import torch
@@ -26,7 +27,6 @@ from pipeline.passage.training import scene_crossing as scene_training
 from pipeline.passage.training.curriculum import CurriculumCounts, build_curriculum
 from pipeline.passage.training.resource_policy import (
     exclusive_heavy_job,
-    initialize_cpu_worker,
     lower_current_process_priority,
 )
 from pipeline.passage.training.source_binding import (
@@ -38,10 +38,12 @@ from pipeline.passage.training.source_binding import (
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-final-freeze-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-serial-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-20261104.json"
+TECHNICAL_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-serial-smoke-20261104.json"
 
-SEED = 2026118090
+SEED = 2026118190
+TECHNICAL_SEED = 2026118180
 SOURCE_COUNTS = {
     "multi_crossing": 72,
     "continuous_stream": 24,
@@ -55,7 +57,6 @@ PATTERN_SELECTION = {
     "local_multiplicity": ("local_double_exit", "local_exit_single_confuser"),
 }
 SOURCE_FPS = (15.0, 20.0, 30.0)
-DATASET_WORKERS = 2
 
 # 750 ms is the already-qualified close label boundary. The 1.5 s history and
 # wait cover the known first-to-third triple-close span without using a global
@@ -98,11 +99,11 @@ def _counts() -> CurriculumCounts:
     )
 
 
-def _selected_items():
+def _selected_items(seed: int):
     items = build_curriculum(
         split="pre-settlement-burst-stratified-census",
         counts=_counts(),
-        base_seed=SEED,
+        base_seed=seed,
     )
     selected = []
     pattern_counts = Counter()
@@ -135,6 +136,27 @@ def _selected_items():
 
 def _example_for_item(item):
     return scene_training._example_for_item(item)
+
+
+def _build_examples_serial(items: Sequence[Any], *, phase: str) -> list[Any]:
+    started = time.perf_counter()
+    examples = []
+    total = len(items)
+    for index, item in enumerate(items, start=1):
+        examples.append(_example_for_item(item))
+        if index % 8 == 0 or index == total:
+            print(
+                json.dumps(
+                    {
+                        "phase": phase,
+                        "completed": index,
+                        "total": total,
+                        "seconds": round(time.perf_counter() - started, 3),
+                    }
+                ),
+                flush=True,
+            )
+    return examples
 
 
 def _decoded_exit_peaks(
@@ -256,6 +278,111 @@ def _fraction(numerator: int, denominator: int) -> float | None:
     return None if denominator == 0 else numerator / denominator
 
 
+def _technical_smoke() -> dict[str, Any]:
+    if TECHNICAL_SMOKE.exists():
+        raise FileExistsError(f"refusing to overwrite {TECHNICAL_SMOKE}")
+
+    owners = source_bindings(scored_runtime_only=True)
+    lower_current_process_priority()
+    with exclusive_heavy_job(
+        ROOT,
+        action="pre-settlement-burst-stratified-census-serial-smoke",
+    ):
+        items, pattern_population = _selected_items(TECHNICAL_SEED)
+        wanted_patterns = {
+            ("multi_crossing", "triple_exit_close"),
+            ("multi_crossing", "triple_exit_staggered"),
+            ("local_multiplicity", "local_double_exit"),
+            ("local_multiplicity", "local_exit_single_confuser"),
+        }
+        wanted_context = {
+            "continuous_stream",
+            "dense_crowd",
+            "handoff_robustness",
+            "tangential_edge_transfer",
+        }
+        selected = []
+        seen_patterns = set()
+        seen_context = set()
+        for item in items:
+            family = str(item.family)
+            pattern = str(getattr(item.world, "pattern", "unknown"))
+            key = (family, pattern)
+            if key in wanted_patterns and key not in seen_patterns:
+                selected.append(item)
+                seen_patterns.add(key)
+            elif family in wanted_context and family not in seen_context:
+                selected.append(item)
+                seen_context.add(family)
+        if seen_patterns != wanted_patterns or seen_context != wanted_context:
+            raise RuntimeError(
+                "technical smoke did not find every retained pattern/context family"
+            )
+
+        examples = _build_examples_serial(
+            selected,
+            phase="pre_settlement_burst_serial_smoke_build",
+        )
+        model, _payload = scene_training._load_weights_for_decoder_recalibration(SOURCE)
+        thresholds, peak_prominence = scene_training._decoder_settings_from_checkpoint(SOURCE)
+        logits_rows = scene_training._logits_for_examples(
+            model,
+            examples,
+            device=torch.device("cpu"),
+        )
+
+    require_stable_source_binding(owners, scored_runtime_only=True)
+    finite_logits = all(bool(torch.isfinite(row).all()) for row in logits_rows)
+    truth_exits = sum(
+        sum(truth.direction == "exit" for truth in example.truth_events)
+        for example in examples
+    )
+    decoded_exit_peaks = sum(
+        len(
+            _decoded_exit_peaks(
+                example,
+                logits,
+                thresholds=thresholds,
+                peak_prominence=peak_prominence,
+            )
+        )
+        for example, logits in zip(examples, logits_rows, strict=True)
+    )
+    result = {
+        "schema_version": 1,
+        "kind": "passage_pre_settlement_burst_stratified_serial_smoke",
+        "date": "2026-11-04",
+        "decision": "technical_smoke_pass" if finite_logits and truth_exits > 0 else "technical_smoke_fail",
+        "synthetic_only": True,
+        "reviewed_real_used": False,
+        "production_action": "none_P065_retained",
+        "seed": TECHNICAL_SEED,
+        "seed_disposition": "consumed_technical_only_do_not_reuse",
+        "generation_mode": "serial_no_process_pool",
+        "worlds": len(examples),
+        "truth_exits": int(truth_exits),
+        "decoded_exit_peaks": int(decoded_exit_peaks),
+        "finite_logits": bool(finite_logits),
+        "pattern_population": pattern_population,
+        "helper_sha256": sha256_file(Path(__file__)),
+        "source_p065_sha256": sha256_file(SOURCE),
+        "owner_sources": owners,
+        "policy": (
+            "Technical-only harness smoke. It validates serial observation generation and "
+            "frozen-P065 scoring on representative retained patterns and context families. "
+            "It is not population or owner-coverage evidence."
+        ),
+    }
+    TECHNICAL_SMOKE.parent.mkdir(parents=True, exist_ok=True)
+    TECHNICAL_SMOKE.write_text(
+        json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    if result["decision"] != "technical_smoke_pass":
+        raise RuntimeError(f"serial harness technical smoke failed: {result}")
+    return result
+
+
 def _freeze_payload() -> dict[str, Any]:
     owners = source_bindings(scored_runtime_only=True)
     return {
@@ -274,6 +401,12 @@ def _freeze_payload() -> dict[str, Any]:
         "production_action": "none_P065_retained",
         "seed": SEED,
         "seed_status": "unconsumed_at_freeze",
+        "generation_mode": "serial_no_process_pool",
+        "technical_smoke": {
+            "path": str(TECHNICAL_SMOKE.relative_to(ROOT)).replace("\\", "/"),
+            "seed": TECHNICAL_SEED,
+            "required_decision": "technical_smoke_pass",
+        },
         "source_counts": SOURCE_COUNTS,
         "pattern_selection": PATTERN_SELECTION,
         "selection_contract": (
@@ -304,7 +437,16 @@ def _freeze_payload() -> dict[str, Any]:
         "supersedes_unused_reservation": {
             "path": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-refreeze-20261104.json",
             "seed": 2026117590,
-            "reason": "Seed 7590 was frozen but not generated after another active worktree independently reserved the same scientific seed. Seed 8090 was verified absent from every active worktree before this final binding.",
+            "reason": "Seed 7590 was frozen but not generated after another active worktree independently reserved the same scientific seed.",
+        },
+        "supersedes_failed_parallel_harness": {
+            "path": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-final-harness-abort-20261104.json",
+            "seed": 2026118090,
+            "reason": (
+                "The final direct ProcessPool launch left a stale heavy-job lock and no result "
+                "after its owner process disappeared. Seed 8090 is retired. This helper removes "
+                "the direct process pool and validates serial generation on a separate technical seed."
+            ),
         },
     }
 
@@ -321,6 +463,8 @@ def _run() -> dict[str, Any]:
     expected = json.loads(json.dumps(_freeze_payload()))
     for key in (
         "seed",
+        "generation_mode",
+        "technical_smoke",
         "source_counts",
         "pattern_selection",
         "source_fps",
@@ -337,18 +481,28 @@ def _run() -> dict[str, Any]:
     if freeze.get("seed") != SEED or freeze.get("gate") != GATE:
         raise RuntimeError("pre-settlement burst protocol changed after freeze")
 
+    if not TECHNICAL_SMOKE.is_file():
+        raise FileNotFoundError(f"missing serial harness smoke: {TECHNICAL_SMOKE}")
+    smoke = json.loads(TECHNICAL_SMOKE.read_text(encoding="utf-8"))
+    if (
+        smoke.get("decision") != "technical_smoke_pass"
+        or smoke.get("seed") != TECHNICAL_SEED
+        or smoke.get("generation_mode") != "serial_no_process_pool"
+        or smoke.get("helper_sha256") != current_helper
+    ):
+        raise RuntimeError("serial harness technical smoke does not bind this helper")
+
     owners = source_bindings(scored_runtime_only=True)
     if freeze.get("owner_sources") != owners:
         raise RuntimeError("Passage owner sources changed after burst freeze")
 
     lower_current_process_priority()
     with exclusive_heavy_job(ROOT, action="pre-settlement-burst-stratified-census"):
-        items, pattern_population = _selected_items()
-        with ProcessPoolExecutor(
-            max_workers=DATASET_WORKERS,
-            initializer=initialize_cpu_worker,
-        ) as pool:
-            examples = list(pool.map(_example_for_item, items, chunksize=1))
+        items, pattern_population = _selected_items(SEED)
+        examples = _build_examples_serial(
+            items,
+            phase="pre_settlement_burst_stratified_serial_build",
+        )
         model, _payload = scene_training._load_weights_for_decoder_recalibration(SOURCE)
         thresholds, peak_prominence = scene_training._decoder_settings_from_checkpoint(SOURCE)
         logits_rows = scene_training._logits_for_examples(
@@ -501,7 +655,17 @@ def _run() -> dict[str, Any]:
     return result
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--technical-smoke", action="store_true")
+    parser.add_argument("--freeze-payload", action="store_true")
+    args = parser.parse_args(argv)
+    if args.technical_smoke:
+        print(json.dumps(_technical_smoke(), indent=2, sort_keys=True), flush=True)
+        return
+    if args.freeze_payload:
+        print(json.dumps(_freeze_payload(), indent=2, sort_keys=True), flush=True)
+        return
     result = _run()
     print(
         json.dumps(
