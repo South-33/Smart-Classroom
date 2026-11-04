@@ -850,6 +850,36 @@ performance claim because filesystem cache differs; the decision is based on
 complete evidence and fewer interpretation steps at effectively unchanged cost.
 See `jetson/receipts/half-enrollment-20261104.json` (`review_workflow`).
 
+Capacity was rechecked against the real post-promotion gallery rather than a
+small synthetic-only fixture. A read-only 1,441-capture copy was pushed across
+the 1,500-capture cap with 80 novel synthetic encounters through the production
+`CandidateFaceStore`. Retention reduced it to 1,350 captures, restoring exactly
+150 captures of headroom while preserving all 37 locked half profiles, all 7
+loaded full profiles and the same total of 89 half profiles. A second 20-capture
+batch reached 1,370 without another eviction and preserved every row that
+survived the first cleanup. The cap-crossing flush took 1.26 s on the laptop and
+the follow-up flush 0.56 s; these are writer-path wall times, not Jetson capacity
+claims. The current bounded-retention design therefore remains selected. See
+`jetson/receipts/half-enrollment-20261104.json` (`retention_capacity_bench`).
+
+Full-enrollment continuity was also exercised through the real recorded-video
+recognition stack, not only against saved embeddings. The immutable
+`jetson/benchmark/data/half-id002-retrospective-20261104.json` selection contains
+three retained recording windows whose source-bound candidate provenance places
+the later-promoted `ID002` identity in the pixels without using any of its five
+published enrollment-source faces. Jetson replay completed all 115 pairs and
+restored services. The two usable windows accepted `ID002` on one track each;
+the 15 FPS window produced 47 candidate frames and 43 accepted frames. The other
+2 FPS window still ranked `ID002` on seven frames at 0.801-0.873 but accumulated
+only two strong face checks, so the production three-sample rule correctly kept
+the track on hold. No selected window accepted a different enrolled label. This
+validates detector -> tracker -> pose -> PAD -> full matcher integration after
+promotion and argues against weakening the evidence gate for sparse replay.
+Because every selected pixel predates promotion, it remains retrospective
+integration evidence and does not satisfy the required later held-out visit.
+See `jetson/receipts/half-enrollment-20261104.json`
+(`retrospective_video_replay`).
+
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
 `data/runtime/half_lifecycle_state.json`, validates the sidecar against the exact

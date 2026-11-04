@@ -169,3 +169,5 @@ def test_video_target_label_is_forwarded_and_summarized(selection, monkeypatch):
     assert result["windows"][0]["identity_outcomes"]["accepted_label_frame_counts"] == {
         "ID002": 3,
     }
+    assert result["windows"][0]["identity_outcomes"]["timeline_count"] == 4
+    assert "identity_timeline" not in result["windows"][0]["identity_outcomes"]
