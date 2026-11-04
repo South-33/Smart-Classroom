@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-04",
+  "decision": "abort_before_projection_scoring_authored_route_not_physical",
+  "failure": {
+    "message": "authored-scene tangential exit route lost physical wall clearance",
+    "stage": "authored_scene_route_construction_before_projection_census",
+    "type": "RuntimeError"
+  },
+  "freeze": "pipeline/passage/benchmark/receipts/authored-scene-tangential-projection-census-v1-freeze-20261104.json",
+  "freeze_sha256": "0f062180a1186c7e7f2dbe9b303ff662606dd4add89f375575d10da77f5f073a",
+  "interpretation": "The frozen seed reached the authored-scene route physical validator before any authored projection score was produced. This is a protocol construction failure, not evidence for or against the authored camera-frame narrowing hypothesis. Do not rerun or replace seed 9401 inside V1.",
+  "kind": "passage_authored_scene_tangential_projection_census_construction_abort",
+  "next_step": "Use a distinct fresh diagnostic that holds physical dense trajectories fixed while varying only camera-origin/visibility ownership. Repair authored-scene route generation generically, with tests, only if later evidence still justifies a tangential route census.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seed": 2026119401,
+  "seed_disposition": "consumed_construction_abort_do_not_reuse",
+  "synthetic_only": true
+}
