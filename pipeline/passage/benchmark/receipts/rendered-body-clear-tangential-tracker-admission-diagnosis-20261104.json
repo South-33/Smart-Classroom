@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_body_clear_tangential_tracker_admission_diagnosis",
+  "date": "2026-11-04",
+  "source_result": "pipeline/passage/benchmark/receipts/rendered-body-clear-tangential-fidelity-20261104.json",
+  "decision": "diagnosis_only_no_tracker_tuning",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "rendered_observation": {
+    "physical_crossing_ms": 2998.382,
+    "source_last_track_ms": 2733.333,
+    "source_last_track_from_crossing_ms": -265.049,
+    "destination_first_detection_ms": 3600.0,
+    "destination_detection_gap_ms": 800.0,
+    "destination_track_formed": false,
+    "source_width_fraction": {
+      "truth_minus_1500_ms": 0.39375,
+      "truth_minus_500_ms": 0.26927083333333335,
+      "final_source_observation": 0.196875
+    }
+  },
+  "tracker_binding": {
+    "tracktrack_yaml_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "native_tracktrack_cpp_sha256": "5020cc33297764360a3be99bd450ce700ab5f3fdee479cfc6577a2b148bee2b8",
+    "track_high_thresh": 0.25,
+    "track_low_thresh": 0.05,
+    "new_track_thresh": 0.30,
+    "min_track_len": 3
+  },
+  "outside_candidate_sequence": [
+    {"frame": 54, "timestamp_ms": 3600.0, "confidence": 0.05672},
+    {"frame": 55, "timestamp_ms": 3666.667, "confidence": 0.112021},
+    {"frame": 56, "timestamp_ms": 3733.333, "confidence": 0.120291},
+    {"frame": 57, "timestamp_ms": 3800.0, "confidence": 0.609515},
+    {"frame": 58, "timestamp_ms": 3866.667, "confidence": 0.142799},
+    {"frame": 59, "timestamp_ms": 3933.333, "confidence": 0.550626},
+    {"frame": 60, "timestamp_ms": 4000.0, "confidence": 0.445639},
+    {"frame": 61, "timestamp_ms": 4066.667, "confidence": 0.113868},
+    {"frame": 62, "timestamp_ms": 4133.333, "confidence": 0.306148},
+    {"frame": 63, "timestamp_ms": 4200.0, "confidence": 0.480853},
+    {"frame": 64, "timestamp_ms": 4266.667, "confidence": 0.142817}
+  ],
+  "admission_attempts": [
+    {
+      "start_frame": 57,
+      "new_track_score": 0.609515,
+      "following_high_tier_frames": 0,
+      "interrupted_by_frame": 58,
+      "interrupted_score": 0.142799
+    },
+    {
+      "start_frame": 59,
+      "new_track_score": 0.550626,
+      "following_high_tier_frames": 1,
+      "interrupted_by_frame": 61,
+      "interrupted_score": 0.113868
+    },
+    {
+      "start_frame": 62,
+      "new_track_score": 0.306148,
+      "following_high_tier_frames": 1,
+      "interrupted_by_frame": 64,
+      "interrupted_score": 0.142817
+    }
+  ],
+  "interpretation": "Production RGB perception establishes the body-clear source-edge narrowing mechanism, and the outside detector sees the actor for many frames. The frozen mechanism gate fails because TrackTrack never confirms a destination track: no new-track attempt receives the required subsequent high-tier detections to reach min_track_len=3. Do not lower tracker thresholds or min_track_len from this single rendered case. The next distinct synthetic question is whether raw destination detector support systematically covers residual Passage exits that lack confirmed destination tracks, while remaining selective under dense/close negatives.",
+  "policy": "Post-result failure diagnosis only. The rendered frames are fixed; no route, detector, tracker, Passage, threshold, or decoder setting was changed or swept."
+}
