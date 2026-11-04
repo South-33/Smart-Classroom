@@ -1,0 +1,28 @@
+{
+  "attribution_sha256": "de25079fc276b2c207e411e1a5c306f6828ab10c1594312667f0fb298f8e6be4",
+  "consumed_scientific_seed": 2026120321,
+  "date": "2026-11-05",
+  "diagnosis_only": true,
+  "gate": {
+    "mixed_route_support_min": 5,
+    "multi_mixed_route_support_min": 4,
+    "multi_uncovered_truths_expected": 6,
+    "uncovered_truths_expected": 7
+  },
+  "helper_sha256": "1841c70b0e53ed7cff00645f9396eb474e613711b1e8e4e1255cdb36c64ddd04",
+  "identity_policy": "Synthetic actor identity measures route membership only after runtime route construction. Local tracker IDs are camera-local routing keys only; numeric values are not learned features.",
+  "interpretation": {
+    "fail": "Close route segmentation/purity repair as the next close-event representation path and pivot to a base event-set/counting-process objective. Do not tune the mixed-route gate on this consumed population.",
+    "pass": "Authorize one separately frozen fresh structural census of runtime-visible kinematic route segmentation. Do not train a model, emit events, inspect holdout, or use reviewed real from this diagnosis."
+  },
+  "kind": "passage_burst_mixed_route_support_diagnosis_v1_freeze",
+  "owner_freeze_sha256": "e79f7bc3404435305d75400b20064dea7e041a72837db0f63022897e7038956e",
+  "owner_helper_sha256": "bf4315dc4f012ce8ed71f79b721a62ad82333f2963ab3994e3e34d3538fd2de3",
+  "production_action": "none_P065_retained",
+  "question": "Do corrected residual truths that lack a clean source route still survive inside mixed camera-local routes often enough to justify a fresh runtime-visible route-segmentation census?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "status": "frozen_before_consumed_population_diagnosis",
+  "synthetic_only": true
+}
