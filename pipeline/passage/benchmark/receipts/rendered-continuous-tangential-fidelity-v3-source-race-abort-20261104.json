@@ -1,0 +1,20 @@
+{
+  "consumed_technical_route_seed": 2026119303,
+  "date": "2026-11-04",
+  "decision": "abort_technical_smoke_after_live_helper_change",
+  "failure": "The technical smoke imported the helper before the final V3 freeze-safety edits were written. The run was stopped during the control render and cannot bind the current helper.",
+  "helper_modified_local": "2026-11-04T20:30:27+07:00",
+  "kind": "passage_rendered_continuous_tangential_fidelity_v3_source_race_abort",
+  "process_created_local": "2026-11-04T20:29:57+07:00",
+  "production_action": "none_P065_retained",
+  "repair": "Commit a V4 helper first, then run one fresh low-resolution smoke on route seed 2026119304. Keep the scientific route seeds and gates unchanged.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_route_seeds": [
+    2026119311,
+    2026119341,
+    2026119351
+  ],
+  "scientific_route_seeds_used": false,
+  "synthetic_only": true
+}

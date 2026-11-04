@@ -1,0 +1,26 @@
+{
+  "consumed_technical_route_seed": 2026119302,
+  "date": "2026-11-04",
+  "decision": "technical_smoke_invalid_after_live_helper_change",
+  "evidence": {
+    "claimed_helper_sha256": "136f0f66764990fbdb5dd6c79d2979817ce52a1108ecc04387328e2541cf8ae5",
+    "current_helper_sha256": "136f0f66764990fbdb5dd6c79d2979817ce52a1108ecc04387328e2541cf8ae5",
+    "invalid_freeze_sha256": "28b97909a684a05e958c2dd505749a376f91ee726c9da2467245a1c38eaa3d90",
+    "invalid_smoke_sha256": "fe27cb4cda132590015881dde9646641e181c7763e0d1a01545c046493cb4e9a",
+    "post_edit_check_key": "control_prebranch_widths_exact",
+    "pre_edit_runtime_check_key": "control_baseline_track_matches"
+  },
+  "failure": "The technical smoke process imported the pre-edit mechanism checks, then the helper file changed before the receipt computed its helper_sha256. The receipt therefore contains pre-edit check keys while claiming the post-edit helper hash.",
+  "kind": "passage_rendered_continuous_tangential_fidelity_v2_binding_race_abort",
+  "production_action": "none_P065_retained",
+  "repair": "Discard the invalid v2 smoke/freeze and rerun only the low-resolution technical smoke with fresh technical route seed 2026119303 after the helper is frozen. Keep all scientific route seeds and gates unchanged.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_route_seeds": [
+    2026119311,
+    2026119341,
+    2026119351
+  ],
+  "scientific_route_seeds_used": false,
+  "synthetic_only": true
+}

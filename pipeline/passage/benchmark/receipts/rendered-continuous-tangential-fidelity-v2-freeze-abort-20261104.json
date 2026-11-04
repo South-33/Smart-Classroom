@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_continuous_tangential_fidelity_v2_freeze_abort",
+  "date": "2026-11-04",
+  "decision": "abort_before_scientific_render_invalid_control_checkpoint",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_route_seeds": [2026119301, 2026119302],
+  "scientific_route_seeds_used": false,
+  "source_freeze": "pipeline/passage/benchmark/receipts/rendered-continuous-tangential-fidelity-v2-freeze-20261104.json",
+  "source_smoke": "pipeline/passage/benchmark/receipts/rendered-continuous-tangential-fidelity-v2-smoke-20261104.json",
+  "issue": "The V2 full-resolution mechanism gate required the matched turnback control to match the positive at -500 ms. The frozen physical pair branches about 0.89 s before crossing, so -500 ms is intentionally post-branch and cannot be a shared-prefix checkpoint.",
+  "correction": "Keep exact RGB parity through the physical branch and require control parity only at the -1500 ms baseline, which remains inside the shared prefix. Keep positive -500 ms as a positive-only narrowing checkpoint. No route, detector, tracker or Passage value is changed.",
+  "retry_policy": "Rerun only the low-resolution technical smoke with fresh route seed 2026119303 and V3 artifact names. Keep scientific route seeds 2026119311, 2026119341 and 2026119351 unchanged and unused."
+}
