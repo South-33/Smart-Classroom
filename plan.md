@@ -896,13 +896,29 @@ event recording. See
 
 Incremental half-lifecycle review now consumes that recording metadata directly.
 For each window event it records the exact retained source-frame location when
-available, otherwise at most a same-run/same-camera frame within 90 source frames
-with an explicit delta. The Nov 4 historical packet had no exact representative
-frames because those sessions predate the useful-face dense-retention rule, but
-all 27 review events now resolve to nearby saved video context. The optimized
-lookup scans 56 candidate sessions instead of 715 and adds about 0.19 seconds to
-the packet build. This removes another manual archive-search step while keeping
-review context downstream of routing.
+available, otherwise only a same-run/same-camera frame within 3.0 seconds on the
+shared source monotonic clock, with both source-time and frame deltas explicit.
+The Nov 4 historical packet had no exact representative frames because those
+sessions predate the useful-face dense-retention rule, but all 27 review events
+resolve to nearby saved video context; the largest frozen fallback is about
+2.10 seconds. Each resolved case also carries a portable dashboard target for
+the existing exact recording viewer. The optimized lookup scans 56 candidate
+sessions instead of 715 and adds only a small fraction of a second to the packet
+build. Review context remains downstream of routing and has no identity or
+attendance authority.
+
+The incremental coarse pass is now organized around physical-visit review rather
+than forcing the reviewer to reconstruct visits across separate return,
+unresolved and creation pages. The manifest creates advisory `Vnn` nominations
+from the already-visible half target/nearest profile and splits only after a
+30-minute gap. Nominations explicitly do not assert same person and never feed
+the scorer; no-profile encounters remain unassigned and visible. On the frozen
+Nov 4 window, 16 nominations cover 24 encounters while 3 no-profile encounters
+remain unassigned, reducing the coarse pass from six category pages to four
+decision pages. All 5/5 clear and 5/5 unresolved reviewed Nov 4 physical-return
+groups remain intact. A second Nov 3 window retains 5/5 clear and 1/1 unresolved
+groups while intentionally over-grouping one known different-person hard
+negative, confirming that nominations are inspection aids rather than truth.
 
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
