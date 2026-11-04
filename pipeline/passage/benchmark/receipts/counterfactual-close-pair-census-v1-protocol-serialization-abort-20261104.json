@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-04",
+  "decision": "retire_v1_scientific_launch_before_generation",
+  "failure": "The V1 runner compared the JSON-loaded frozen protocol directly with the in-memory protocol. JSON normalized tuple fields to lists, so semantically identical protocols compared unequal before the heavy-job lock or scientific population generation.",
+  "failure_stage": "pre_generation_freeze_validation",
+  "heavy_job_lock_acquired": false,
+  "kind": "passage_counterfactual_close_pair_census_v1_protocol_serialization_abort",
+  "production_action": "none_P065_retained",
+  "result_written": false,
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "science_started": false,
+  "seed": 2026119770,
+  "seed_disposition": "retired_without_generation_do_not_reuse",
+  "synthetic_only": true,
+  "v1_freeze_sha256": "2e5b1a43f281d2671f5f22c76984f19a69fdb2c6c303c56470973f0073ce2eb5",
+  "v1_helper_sha256": "bcb9a4cf96771080fd40e582b164e56a4d62fb8dd44b69b44bd843ea0196e325",
+  "v1_smoke_sha256": "8a623499938f29f527e39dec04f585cb226cb92b9bd6081722103b1726ff8359"
+}

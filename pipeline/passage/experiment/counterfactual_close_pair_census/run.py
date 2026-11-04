@@ -44,12 +44,13 @@ SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 TECHNICAL_PROBE = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-technical-probe-20261104.json"
 CLOSE_CENSUS = ROOT / "pipeline/passage/benchmark/receipts/close-family-projectable-p065-census-20261104.json"
 ISOLATION_RESULT = ROOT / "pipeline/passage/benchmark/receipts/close-actor-isolation-census-v1-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-smoke-20261104.json"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-freeze-20261104.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-20261104.json"
+V1_ABORT = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-protocol-serialization-abort-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v2-smoke-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v2-freeze-20261104.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v2-20261104.json"
 
-TECHNICAL_SEED = 2026119760
-SCIENTIFIC_SEED = 2026119770
+TECHNICAL_SEED = 2026119780
+SCIENTIFIC_SEED = 2026119790
 SOURCE_FPS = (15.0, 20.0, 30.0)
 SCIENCE_COUNTS = {"multi_crossing": 96, "local_multiplicity": 96}
 SMOKE_COUNTS = {"multi_crossing": 12, "local_multiplicity": 12}
@@ -316,6 +317,7 @@ def _bindings() -> dict[str, str]:
         "technical_probe_sha256": sha256_file(TECHNICAL_PROBE),
         "close_census_sha256": sha256_file(CLOSE_CENSUS),
         "isolation_result_sha256": sha256_file(ISOLATION_RESULT),
+        "v1_abort_sha256": sha256_file(V1_ABORT),
         "training_scene_crossing_sha256": sha256_file(Path(training.__file__)),
         "training_train_sha256": sha256_file(ROOT / "pipeline/passage/training/train.py"),
     }
@@ -325,23 +327,28 @@ def _antecedents() -> dict[str, Any]:
     probe = json.loads(TECHNICAL_PROBE.read_text(encoding="utf-8"))
     close = json.loads(CLOSE_CENSUS.read_text(encoding="utf-8"))
     isolation = json.loads(ISOLATION_RESULT.read_text(encoding="utf-8"))
+    abort = json.loads(V1_ABORT.read_text(encoding="utf-8"))
     if int(probe.get("seed", -1)) != 2026119720:
         raise RuntimeError("counterfactual technical probe provenance changed")
     if close.get("decision") != "close_projectable_failure_reproduced":
         raise RuntimeError("close-family prerequisite changed")
     if isolation.get("decision") != "inconclusive_population":
         raise RuntimeError("actor-isolation diagnosis changed")
+    if abort.get("decision") != "retire_v1_scientific_launch_before_generation":
+        raise RuntimeError("V1 protocol-serialization abort changed")
     return {
         "technical_probe_seed": int(probe["seed"]),
         "close_family_decision": close["decision"],
         "actor_isolation_decision": isolation["decision"],
+        "v1_abort_decision": abort["decision"],
+        "v1_retired_scientific_seed": int(abort["seed"]),
     }
 
 
 def _freeze_payload() -> dict[str, Any]:
     return {
         "schema_version": 1,
-        "kind": "passage_counterfactual_close_pair_census_v1_freeze",
+        "kind": "passage_counterfactual_close_pair_census_v2_freeze",
         "date": "2026-11-04",
         "status": "frozen_before_scientific_counterfactual_pair_census",
         "synthetic_only": True,
@@ -385,7 +392,7 @@ def _technical_smoke() -> dict[str, Any]:
         raise RuntimeError("counterfactual smoke failed physical one-exit delta")
     result = {
         "schema_version": 1,
-        "kind": "passage_counterfactual_close_pair_census_v1_smoke",
+        "kind": "passage_counterfactual_close_pair_census_v2_smoke",
         "date": "2026-11-04",
         "seed": TECHNICAL_SEED,
         "seed_disposition": "consumed_technical_only_do_not_reuse",
@@ -410,7 +417,7 @@ def _run() -> dict[str, Any]:
     if not FREEZE.is_file():
         raise FileNotFoundError(FREEZE)
     freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
-    expected = _freeze_payload()
+    expected = json.loads(json.dumps(_freeze_payload()))
     for key in ("protocol", "gate", "antecedents", "bindings", "owner_sources"):
         if freeze.get(key) != expected.get(key):
             raise RuntimeError(f"counterfactual close-pair freeze mismatch: {key}")
@@ -430,7 +437,7 @@ def _run() -> dict[str, Any]:
     gate = _gate(summary)
     result = {
         "schema_version": 1,
-        "kind": "passage_counterfactual_close_pair_census_v1",
+        "kind": "passage_counterfactual_close_pair_census_v2",
         "date": "2026-11-04",
         "decision": "counterfactual_pair_population_pass" if gate["pass"] else "counterfactual_pair_population_reject",
         "seed": SCIENTIFIC_SEED,

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "passage_counterfactual_close_pair_v1_technical_seed_collision",
+  "date": "2026-11-04",
+  "decision": "retire_v1_technical_seed_collision_do_not_reuse",
+  "technical_seed": 2026119760,
+  "seed_disposition": "consumed_by_two_technical_runs_do_not_reuse",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "uses": [
+    "counterfactual-close-pair V1 technical smoke",
+    "anonymous inside-route isolation-max technical debug"
+  ],
+  "debug_output": "The isolation-max debug completed under the Passage heavy-job lock, but its stdout was not recoverable from the command harness. It is not scientific evidence and must not be rerun on this seed.",
+  "consequence": "The V1 smoke remains mechanics-only and seed 2026119760 is permanently consumed. Counterfactual V2 uses fresh technical seed 2026119780, so this collision does not contaminate V2 smoke or science.",
+  "v1_smoke": "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-smoke-20261104.json",
+  "v1_freeze": "pipeline/passage/benchmark/receipts/counterfactual-close-pair-census-v1-freeze-20261104.json"
+}
