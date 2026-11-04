@@ -1,0 +1,60 @@
+{
+  "date": "2026-11-04",
+  "feature_parity": true,
+  "finite_binary_loss": true,
+  "helper_sha256": "454bffd7ec2cc602f850ecd4896a8fcc25bec7377b645e8eab65ca7ae08499a6",
+  "kind": "passage_burst_selective_replacement_gate_smoke",
+  "policy": "Technical-only feature/routing/loss smoke. No train/dev population, threshold selection, runtime candidate, holdout, or reviewed-real data.",
+  "population": {
+    "by_family": {
+      "multi_crossing": {
+        "negative": 9,
+        "positive": 1,
+        "supervised": 10
+      }
+    },
+    "by_pattern": {
+      "triple_entry_close": {
+        "negative": 0,
+        "positive": 0,
+        "supervised": 0
+      },
+      "triple_entry_staggered": {
+        "negative": 0,
+        "positive": 0,
+        "supervised": 0
+      },
+      "triple_exit_close": {
+        "negative": 0,
+        "positive": 1,
+        "supervised": 1
+      },
+      "triple_exit_staggered": {
+        "negative": 3,
+        "positive": 0,
+        "supervised": 3
+      },
+      "two_entry_one_exit": {
+        "negative": 2,
+        "positive": 0,
+        "supervised": 2
+      },
+      "two_exit_one_entry": {
+        "negative": 4,
+        "positive": 0,
+        "supervised": 4
+      }
+    },
+    "negative": 9,
+    "overflow_bursts": 0,
+    "positive": 1,
+    "supervised": 10,
+    "worlds": 12
+  },
+  "route_numeric_renumber_max_error": 0.0,
+  "schema_version": 1,
+  "seed": 2026119365,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "worlds": 12
+}

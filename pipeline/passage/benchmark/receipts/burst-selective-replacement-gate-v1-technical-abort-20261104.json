@@ -1,0 +1,23 @@
+{
+  "consumed_technical_seed": 2026119360,
+  "date": "2026-11-04",
+  "decision": "technical_retry_only",
+  "failure": "Cached frozen-P065 tensors were created under torch.inference_mode and the first binary-gate smoke attempted to save them for autograd backward.",
+  "kind": "passage_burst_selective_replacement_gate_technical_abort",
+  "production_action": "none_P065_retained",
+  "repair": "Clone/detach cached encoded, mask, camera, route, anchor and owner-meta tensors at the trainable gate boundary. Rerun only the technical smoke with fresh seed 2026119364.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seeds_used": false,
+  "synthetic_only": true,
+  "unchanged": [
+    "burst ownership",
+    "train seed 2026119361",
+    "dev seed 2026119362",
+    "model seed 2026119363",
+    "binary undercount target",
+    "population gates",
+    "validation threshold rule",
+    "independent-dev acceptance gates"
+  ]
+}
