@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "failure": "The V3 technical smoke stopped before scientific freeze because the source transition from an embedded route builder to bound route_data.py left stale local structural call sites. The observed failure was a missing build_curriculum path in the stale local builder before any scientific train/dev generation.",
+  "failure_stage": "technical_smoke_before_scientific_freeze",
+  "kind": "passage_burst_residual_route_pointer_duplicate_builder_abort",
+  "production_action": "none_P065_retained",
+  "repair": "Use route_data.py as the single structural owner and route all builder, example, burst, and renumber calls through it. Retire the V3 chain and use fresh seeds.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_world_generation_started": false,
+  "seed_disposition": {
+    "2026118760": "consumed_technical_only_do_not_reuse",
+    "2026118771": "retired_unused_do_not_reuse",
+    "2026118772": "retired_unused_do_not_reuse",
+    "2026118773": "retired_unused_do_not_reuse"
+  },
+  "synthetic_only": true
+}

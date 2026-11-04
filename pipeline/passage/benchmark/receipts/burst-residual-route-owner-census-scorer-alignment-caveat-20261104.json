@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_route_owner_census_scorer_alignment_caveat",
+  "date": "2026-11-04",
+  "decision": "retain_as_design_motivation_only",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "seed": 2026118710,
+  "seed_disposition": "consumed_do_not_reuse",
+  "result": "pipeline/passage/benchmark/receipts/burst-residual-route-owner-census-v2-20261104.json",
+  "caveats": [
+    "The census matched frozen P065 exits against all physical exit truths before filtering to observable truths. Canonical observable scoring rematches directly against observable truths, so close assignments can differ.",
+    "The scorer-only route-to-actor join used camera role plus local track ID and did not use the exact camera slot encoded in the lifecycle sample ID. The pointer follow-up now joins camera role, slot and local track ID exactly."
+  ],
+  "allowed_use": "The census may motivate testing a route-pointer representation. Its reported coverage percentages are not binding scientific evidence for that model.",
+  "fresh_authority": "The route-pointer experiment must use scorer-exact observable matching and exact camera-slot route labels, then satisfy its already-frozen train population and ownership-coverage gates before fitting. Independent dev remains untouched until epoch selection."
+}

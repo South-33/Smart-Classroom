@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "failure": "The first route-pointer technical smoke prepared frozen P065 tensors under torch.inference_mode. The trainable pointer head then failed before a backward-capable technical loss could be established because inference tensors cannot be saved for backward.",
+  "failure_stage": "technical_smoke_loss_before_scientific_freeze",
+  "kind": "passage_burst_residual_route_pointer_technical_inference_abort",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026118720": "consumed_technical_only_do_not_reuse",
+    "2026118731": "retired_unused_do_not_reuse",
+    "2026118732": "retired_unused_do_not_reuse",
+    "2026118733": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false,
+  "synthetic_only": true
+}

@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "failure": "The V2 route-pointer technical smoke passed, but the planned scientific freeze would have bound run.py without binding the extracted route_data.py dependency. The scientific freeze was not written and train/dev/model generation did not start.",
+  "failure_stage": "provenance_review_before_scientific_freeze",
+  "kind": "passage_burst_residual_route_pointer_route_data_binding_abort",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026118740": "consumed_technical_only_do_not_reuse",
+    "2026118751": "retired_unused_do_not_reuse",
+    "2026118752": "retired_unused_do_not_reuse",
+    "2026118753": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false,
+  "synthetic_only": true
+}
