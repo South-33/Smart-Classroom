@@ -38,10 +38,10 @@ from pipeline.passage.training.source_binding import (
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-freeze-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-refreeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-20261104.json"
 
-SEED = 2026117290
+SEED = 2026117490
 SOURCE_COUNTS = {
     "multi_crossing": 72,
     "continuous_stream": 24,
@@ -296,6 +296,11 @@ def _freeze_payload() -> dict[str, Any]:
             "representation experiment. Dense crowd and other retained families remain context "
             "for burst population, not a positive source used to lower the close-family gate."
         ),
+        "supersedes_invalid_freeze": {
+            "path": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-freeze-20261104.json",
+            "seed": 2026117290,
+            "reason": "Seed 7290 had already been consumed by a technical-only routing smoke before the stratified run started. That run was terminated before any result receipt was created. This refreeze changes only the seed binding.",
+        },
     }
 
 
