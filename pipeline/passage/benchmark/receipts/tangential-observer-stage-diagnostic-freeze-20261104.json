@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_observer_stage_diagnostic_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_stage_replay",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026115290,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "50ef0906a4fa56649424eda5673028991fe2e5cc4adcc404321aea81f051d61e",
+  "geometry": {
+    "radius_m": 1.30,
+    "end_bearing_deg": -45.0,
+    "provenance": "Previously selected on valid phase-aligned seed 4890; reused here only as a fixed diagnosis route."
+  },
+  "profiles": {
+    "replicates": 2,
+    "source_fps": [15.0, 20.0, 30.0],
+    "camera_randomize_geometry": 0.0
+  },
+  "stages": [
+    "ideal raw procedural detections",
+    "normal stressed raw procedural detections",
+    "ideal detections after production TrackTrack",
+    "stressed detections after production TrackTrack"
+  ],
+  "fixed_width_checks": [
+    "source width supported at -1500 ms, -500 ms, and event center",
+    "normalized source width below 1.0 by -500 ms",
+    "normalized source width narrows further from -500 ms to event center"
+  ],
+  "policy": "Diagnosis only. Report per-stage pass counts on the same phased worlds and fixed camera. Do not alter detector stress, tracker settings, route geometry, FPS, offsets, or seed after seeing the result. Passage scores and reviewed-real values are not read."
+}
