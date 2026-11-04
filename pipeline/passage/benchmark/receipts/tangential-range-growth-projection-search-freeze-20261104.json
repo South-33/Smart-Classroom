@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_range_growth_projection_search_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_ideal_projection_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026115390,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "cd949fd49f5601d6f00907b89764926a7d47f0b13520fca9dd5032ed7cafe35a",
+  "distinction": "The rejected family held camera range constant while bearing moved toward the edge. This family increases camera range and edge bearing together before a direct body-clear doorway crossing.",
+  "grid": {
+    "start_radii_m": [0.90, 1.05, 1.20, 1.35],
+    "range_growth_m": [0.40, 0.70, 1.00],
+    "end_bearings_deg": [-40.0, -45.0, -50.0, -55.0],
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "fps": 30.0,
+    "minimum_eligible_candidates": 3,
+    "shortlist_size": 3
+  },
+  "fixed_checks": [
+    "full pedestrian body clears walls/partition",
+    "final source point is body-clear inside the doorway",
+    "ideal raw source width exists at -1500 ms, -500 ms, and event center",
+    "ideal normalized source width is below 1.0 by -500 ms",
+    "ideal normalized source width narrows further from -500 ms to event center"
+  ],
+  "selection": "If at least three candidates pass, shortlist the three smallest event-center width ratios, then -500 ms ratio, start radius, range growth, and end bearing. No RuntimeTape, detector stress, TrackTrack, Passage, or reviewed-real value is read.",
+  "failure_policy": "If fewer than three candidates pass, reject this route family before RuntimeTape work. Do not change the grid, checks, shortlist rule, or seed 5390 after seeing the result."
+}
