@@ -1,0 +1,65 @@
+{
+  "consumed_dev_seed": 2026118672,
+  "count_first_result_sha256": "5f45e308bbad466f1b83123414471184b37b0ea703a4df8588b07bbd3689f98b",
+  "date": "2026-11-04",
+  "decision": "residual_count_discrimination_is_primary_v4_precision_failure",
+  "diagnosis": {
+    "candidate_fp_delta": 7,
+    "learned_residual_false_additions": 5,
+    "p065_events_displaced_to_false_by_merge": 2,
+    "learned_false_additions_from_supervised_count_zero_bursts": 5,
+    "learned_false_additions_from_positive_residual_bursts": 0,
+    "loss_structure": {
+      "count": "cross_entropy_on_residual_count_0_1_2",
+      "time": "smooth_l1_on_sorted_sigmoid_time_slots_for_target_count_only",
+      "fixed_p065_event_collision_penalty": false,
+      "canonical_merged_assignment_in_training_loss": false
+    }
+  },
+  "false_additions": [
+    {
+      "burst_index": 1,
+      "emitted_at_ms": 7173.325567485768,
+      "family": "multi_crossing",
+      "target_count": 0,
+      "world_id": "burst-event-set-dev-multi-crossing-0013"
+    },
+    {
+      "burst_index": 0,
+      "emitted_at_ms": 5007.756084080709,
+      "family": "multi_crossing",
+      "target_count": 0,
+      "world_id": "burst-event-set-dev-multi-crossing-0015"
+    },
+    {
+      "burst_index": 0,
+      "emitted_at_ms": 6807.388220894472,
+      "family": "handoff_robustness",
+      "target_count": 0,
+      "world_id": "burst-event-set-dev-handoff-robustness-0001"
+    },
+    {
+      "burst_index": 1,
+      "emitted_at_ms": 10234.514925002357,
+      "family": "handoff_robustness",
+      "target_count": 0,
+      "world_id": "burst-event-set-dev-handoff-robustness-0001"
+    },
+    {
+      "burst_index": 2,
+      "emitted_at_ms": 15939.335608710988,
+      "family": "handoff_robustness",
+      "target_count": 0,
+      "world_id": "burst-event-set-dev-handoff-robustness-0001"
+    }
+  ],
+  "historical_helper_commit": "c664f9a1",
+  "interpretation": "The additive V4 precision veto is not primarily a timestamp-assignment loss defect. Every learned false addition came from a burst whose frozen synthetic target count was exactly zero. Two additional FP were unchanged P065 events displaced during canonical merged assignment after residual additions were appended. A later count-first residual model independently retained the same broad FP/duplicate failure. Do not spend a fresh run on assignment-aware timing alone, residual-time repulsion, or a post-hoc duplicate filter. Any distinct residual revisit must first improve zero-vs-positive burst discrimination without changing the frozen owner, decoder, thresholds, or consumed populations.",
+  "kind": "passage_burst_residual_v4_assignment_failure_diagnosis",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true,
+  "v4_freeze_sha256": "d29e42487f1691bb0498dcc37d611003e2a43c4dcf85ba2140e9031dbf22d650",
+  "v4_result_sha256": "43456687ee38259d86064fdef7fba7a448ca5716b57a2046506d8eb6a27c4e6b"
+}
