@@ -1,0 +1,57 @@
+{
+  "consumed_diagnostic_seeds": {
+    "2026113290": "123-world structural census; do not reuse",
+    "2026113291": "24-world route-renumber/order invariance smoke; do not reuse"
+  },
+  "date": "2026-11-04",
+  "decision": "reject_no_delay_population_before_model_selection",
+  "gate": {
+    "minimum_complete_positive_route_coverage": 0.8,
+    "observed": 0.6666666666666666,
+    "pass": false
+  },
+  "invalid_concurrent_attempt": "A later transfer-relation census accidentally started with already-consumed seed 2026113290. It was terminated before a result and is not evidence; the relation probe must use fresh seeds.",
+  "kind": "passage_event_owned_route_set_no_delay_debug_rejection",
+  "lesson": "A no-added-delay split at the P065 emission time is too early for reliable hidden-crosser route coverage. Do not weaken the 80% gate or train on 3290. A future event-owned split may reuse the already-studied bounded anchor+1500 ms causal decision, but must use fresh diagnostics and selection seeds.",
+  "population": {
+    "assigned_close_extra_truth_events": 10,
+    "candidate_set_size": {
+      "max": 8,
+      "median": 2,
+      "min": 1,
+      "p95": 5
+    },
+    "extra_truth_route_coverage": 0.625,
+    "false_p065_events": 4,
+    "p065_exit_events": 67,
+    "p065_truth_matched_exit_events": 63,
+    "phase_positive_routes": 84,
+    "positive_family_events": {
+      "dense_crowd": 1,
+      "local_multiplicity": 2,
+      "multi_crossing": 3
+    },
+    "positive_route_coverage": 0.6666666666666666,
+    "positive_split_events": 6,
+    "positive_split_events_with_complete_extra_routes": 4,
+    "raw_route_cardinality": {
+      "ap": 0.2867637042946934,
+      "auc": 0.5997267759562842
+    },
+    "residual_exit_truth_events": 27,
+    "routes": 173,
+    "worlds": 123
+  },
+  "production_action": "none_P065_retained",
+  "question": "At the existing P065 emission time, is the hidden close crosser represented reliably enough for one event-owned top-two route-phase split decision?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true,
+  "technical_smoke": {
+    "candidate_order_score_max_abs_error": 0.0,
+    "events": 13,
+    "identity_policy": "numeric local route values are camera-local routing keys only; top-two route-phase aggregation is permutation invariant",
+    "route_renumber_feature_max_abs_error": 0.0,
+    "worlds": 24
+  }
+}
