@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "continuous_stream": 16,
+    "dense_crowd": 80,
+    "handoff_robustness": 0,
+    "local_multiplicity": 64,
+    "multi_crossing": 32,
+    "tangential_edge_transfer": 96
+  },
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_synthetic_world_generation",
+  "helper_sha256": "452f19b81ea18ba3038f1aeab86a6dd2ba96e94a72768dec3e7d15c046e8f010",
+  "horizons_ms": [
+    500.0,
+    1000.0,
+    1500.0,
+    3000.0
+  ],
+  "interpretation": "Diagnosis only. Dominant loss stage localizes the synthetic observation bottleneck and cannot authorize threshold tuning, a learned side channel, runtime changes, holdout, or reviewed-real replay. If the frozen population gate fails, consume seed 6090 and stop without changing counts.",
+  "kind": "passage_destination_observation_stage_census_freeze",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "population_gate": {
+    "dense_targets_min": 4,
+    "failure": "Insufficient fresh residual population for stage localization; consume the seed and stop without retuning counts.",
+    "target_trackerless_residual_exits_min": 12
+  },
+  "production_action": "none_P065_retained",
+  "question": "For fresh frozen-P065 missed exits with tracked source support but no destination track, at which nested destination observation stage does truth evidence disappear: physical projection, configured visibility, ideal detector eligibility, or stressed/crowd raw detector retention?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026116090,
+  "seed_status": "unconsumed_at_freeze",
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "stage_contract": [
+    "physical_projection: project_visible_body is non-null before configured visibility gating",
+    "visibility_allowed_projection: physical projection exists and SyntheticVisibilityProfile allows the actor",
+    "ideal_detector_candidate: ideal_detection is non-empty after visibility allowance",
+    "raw_detector_candidate: unchanged stressed/crowd detector stream retains the scorer truth actor"
+  ],
+  "synthetic_only": true,
+  "track_context_ms": 3000.0
+}
