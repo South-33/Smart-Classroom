@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tiled_event_set_selection_harness_abort",
+  "date": "2026-11-04",
+  "decision": "technical_abort_no_scientific_result",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "attempted_chain": {
+    "train_seed": 2026116501,
+    "dev_seed": 2026116502,
+    "model_seed": 2026116503,
+    "preceding_binding_correction": "pipeline/passage/benchmark/receipts/tiled-event-set-freeze-binding-correction-20261104.json"
+  },
+  "observed_failure": "The corrected selection launch acquired the Passage heavy-job lock and spawned two synthetic dataset workers, so train generation started. The process later exited and released the lock without writing the experiment result receipt. No train population, epoch selection, independent-dev score, candidate metric, threshold, or reviewed-real result exists from this launch.",
+  "evidence_policy": "Do not infer model quality or population quality from this aborted process. Do not rescue or reuse any seed from the attempted chain. A corrected rerun must keep the scientific protocol fixed and use fresh train/dev/model seeds.",
+  "seed_disposition": {
+    "2026116501": "consumed_or_partially_consumed_train_generation_do_not_reuse",
+    "2026116502": "retired_with_ambiguous_attempted_chain_do_not_reuse",
+    "2026116503": "retired_with_ambiguous_attempted_chain_do_not_reuse"
+  }
+}

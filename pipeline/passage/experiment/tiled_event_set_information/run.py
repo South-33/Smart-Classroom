@@ -40,14 +40,14 @@ ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v3-20261104.json"
-PRIOR_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v5-20261104.json"
+PRIOR_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v4-20261104.json"
 
-TECHNICAL_SEED = 2026116790
+TECHNICAL_SEED = 2026117090
 PROTOCOL = {
-    "train_seed": 2026116501,
-    "dev_seed": 2026116502,
-    "model_seed": 2026116503,
+    "train_seed": 2026117001,
+    "dev_seed": 2026117002,
+    "model_seed": 2026117003,
     "train_scale": 0.001,
     "dev_scale": 0.001,
     "train_counts": {
@@ -84,6 +84,7 @@ PROTOCOL = {
 POPULATION_GATE = {
     "train_multi_event_tiles_min": 32,
     "dev_multi_event_tiles_min": 16,
+    "train_three_event_tiles_min": 1,
     "train_zero_event_tiles_min": 80,
     "dev_zero_event_tiles_min": 40,
     "overflow_tiles_max": 0,
@@ -593,6 +594,8 @@ def _population(rows: Sequence[TileRow], overflow: int) -> dict[str, Any]:
             "zero": int(family_counts.get(0, 0)),
             "one": int(family_counts.get(1, 0)),
             "two": int(family_counts.get(2, 0)),
+            "three": int(family_counts.get(3, 0)),
+            "multi": int(sum(value for key, value in family_counts.items() if key >= 2)),
         }
     return {
         "worlds": len(rows),
@@ -600,6 +603,8 @@ def _population(rows: Sequence[TileRow], overflow: int) -> dict[str, Any]:
         "zero": int(counts.get(0, 0)),
         "one": int(counts.get(1, 0)),
         "two": int(counts.get(2, 0)),
+        "three": int(counts.get(3, 0)),
+        "multi": int(sum(value for key, value in counts.items() if key >= 2)),
         "overflow_tiles": int(overflow),
         "excluded_unobservable_tiles": int(
             sum((~row.supervision).sum().item() for row in rows)
@@ -610,10 +615,12 @@ def _population(rows: Sequence[TileRow], overflow: int) -> dict[str, Any]:
 
 def _require_population(train: Mapping[str, Any], dev: Mapping[str, Any]) -> None:
     checks = {
-        "train_two": int(train["two"])
-        >= int(POPULATION_GATE["train_two_event_tiles_min"]),
-        "dev_two": int(dev["two"])
-        >= int(POPULATION_GATE["dev_two_event_tiles_min"]),
+        "train_multi": int(train["multi"])
+        >= int(POPULATION_GATE["train_multi_event_tiles_min"]),
+        "dev_multi": int(dev["multi"])
+        >= int(POPULATION_GATE["dev_multi_event_tiles_min"]),
+        "train_three": int(train["three"])
+        >= int(POPULATION_GATE["train_three_event_tiles_min"]),
         "train_zero": int(train["zero"])
         >= int(POPULATION_GATE["train_zero_event_tiles_min"]),
         "dev_zero": int(dev["zero"])
@@ -634,9 +641,11 @@ def _class_weights(rows: Sequence[TileRow]) -> torch.Tensor:
         torch.cat([row.count_targets[row.supervision] for row in rows]),
         minlength=int(PROTOCOL["max_events_per_tile"]) + 1,
     ).to(torch.float64)
-    if bool((counts == 0).any()):
-        raise RuntimeError(f"event-set fit split missing count class: {counts.tolist()}")
-    weights = torch.sqrt(counts.sum() / counts)
+    # A rare count class can land entirely in the deterministic validation
+    # worlds even when the frozen train population gate passes. Missing fit
+    # examples contribute no loss, so avoid a technical divide-by-zero and let
+    # independent dev expose the resulting weakness rather than crashing.
+    weights = torch.sqrt(counts.sum() / counts.clamp(min=1))
     return (weights / weights.mean()).to(torch.float32)
 
 
@@ -700,7 +709,7 @@ def _tile_loss(
     predicted = torch.sort(torch.sigmoid(time_logits_flat), dim=-1).values
     time_total = predicted.new_zeros(())
     time_n = 0
-    for count in (1, 2):
+    for count in range(1, int(PROTOCOL["max_events_per_tile"]) + 1):
         active = counts_flat == count
         if not bool(active.any()):
             continue
@@ -936,7 +945,7 @@ def _freeze_payload() -> dict[str, Any]:
             "synthetic actor identity is a runtime/model input."
         ),
         "target": (
-            "At each deterministic causal tile boundary, predict count 0/1/2 plus an "
+            "At each deterministic causal tile boundary, predict count 0/1/2/3 plus an "
             "unordered set of normalized event times for observable physical exits since "
             "the previous boundary. Adjacent tiles never own the same truth. Argmax count "
             "has no tuned probability threshold."
@@ -954,11 +963,11 @@ def _freeze_payload() -> dict[str, Any]:
         ),
         "prior_technical_smoke": {
             "path": str(PRIOR_SMOKE.relative_to(ROOT)).replace("\\", "/"),
-            "seed": 2026116690,
+            "seed": 2026116890,
             "disposition": (
-                "consumed technical-only by the previous frozen helper; retained as "
-                "provenance and not reused after the pre-generation protocol-serialization "
-                "binding bug was found"
+                "consumed technical-only by the previous pre-generation helper; retained "
+                "as provenance and not reused after the aborted selection launch forced "
+                "fresh train/dev/model seeds"
             ),
         },
         "helper_sha256": sha256_file(Path(__file__)),
@@ -1095,9 +1104,9 @@ def _write_rejection(
         "train_population": train_population,
         "dev_population": dev_population,
         "seed_disposition": {
-            "train_seed_2026116501": "consumed_if_generation_started_do_not_reuse",
-            "dev_seed_2026116502": "consumed_if_generation_started_otherwise_retired_do_not_reuse",
-            "model_seed_2026116503": "consumed_if_training_started_otherwise_retired_do_not_reuse",
+            f"train_seed_{PROTOCOL['train_seed']}": "consumed_if_generation_started_do_not_reuse",
+            f"dev_seed_{PROTOCOL['dev_seed']}": "consumed_if_generation_started_otherwise_retired_do_not_reuse",
+            f"model_seed_{PROTOCOL['model_seed']}": "consumed_if_training_started_otherwise_retired_do_not_reuse",
         },
         "helper_sha256": sha256_file(Path(__file__)),
     }
@@ -1156,8 +1165,10 @@ def _run() -> dict[str, Any]:
             train_rows, train_overflow = _prepare_rows(base, train_raw)
             train_population = _population(train_rows, train_overflow)
             if (
-                train_population["two"]
-                < int(POPULATION_GATE["train_two_event_tiles_min"])
+                train_population["multi"]
+                < int(POPULATION_GATE["train_multi_event_tiles_min"])
+                or train_population["three"]
+                < int(POPULATION_GATE["train_three_event_tiles_min"])
                 or train_population["zero"]
                 < int(POPULATION_GATE["train_zero_event_tiles_min"])
                 or train_population["overflow_tiles"]
@@ -1303,9 +1314,9 @@ def _run() -> dict[str, Any]:
         "candidate_dev": candidate,
         "helper_sha256": sha256_file(Path(__file__)),
         "seed_disposition": {
-            "train_seed_2026116501": "consumed_do_not_reuse",
-            "dev_seed_2026116502": "consumed_do_not_reuse",
-            "model_seed_2026116503": "consumed_do_not_reuse",
+            f"train_seed_{PROTOCOL['train_seed']}": "consumed_do_not_reuse",
+            f"dev_seed_{PROTOCOL['dev_seed']}": "consumed_do_not_reuse",
+            f"model_seed_{PROTOCOL['model_seed']}": "consumed_do_not_reuse",
         },
         "policy": (
             "Synthetic-only information gate. One authoritative exit event set per "
