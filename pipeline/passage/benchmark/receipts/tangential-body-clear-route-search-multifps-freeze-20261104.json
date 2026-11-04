@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_body_clear_route_search_multifps_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_runtime_tape_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026115090,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "8702d07f93109fd8b95ae3dfa5013ad10a004819acdd9f5acb7104187cd9dd5e",
+  "grid": {
+    "radii_m": [1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35],
+    "end_bearings_deg": [-35.0, -40.0, -45.0, -50.0],
+    "source_fps": [15.0, 20.0, 30.0],
+    "replicates_per_fps": 2,
+    "minimum_eligible_candidates": 2
+  },
+  "fixed_observation_checks": [
+    "single source track",
+    "at least one destination track",
+    "source width supported at -1500 ms, -500 ms, and event center",
+    "normalized source width below 1.0 by -500 ms",
+    "normalized source width narrows further from -500 ms to event center"
+  ],
+  "eligibility": "A physically valid route must pass every fixed observation check in all six profiles: two independent synthetic replicates at each of 15, 20, and 30 FPS.",
+  "selection": "Among eligible routes, minimize worst event-center normalized width ratio, then worst -500 ms ratio, radius, and end bearing.",
+  "failure_policy": "If fewer than two routes pass all six profiles, reject the grid before another matched-control design. Do not change the grid, FPS set, replicate count, observation checks, or ranking after seeing seed 5090."
+}
