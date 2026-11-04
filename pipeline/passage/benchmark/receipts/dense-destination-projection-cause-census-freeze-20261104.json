@@ -1,0 +1,38 @@
+{
+  "counterfactuals": {
+    "no_furniture": "Same camera/body/partition with furniture removed.",
+    "normal": "Exact active project_visible_body with the generated dense scene.",
+    "transparent": "Same camera/body with furniture removed and the implicit partition opening widened; isolates camera/frustum/image support.",
+    "wide_door": "Same camera/body/furniture with the implicit partition opening widened beyond the floor envelope."
+  },
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_fresh_dense_world_generation",
+  "dense_worlds": 96,
+  "destination_horizons_ms": [
+    1500.0,
+    3000.0
+  ],
+  "helper_sha256": "81c8daf7e84eae5034cb76b968b337c0e0376189a3e32706ec4db89ee97b96e6",
+  "interpretation": "Diagnosis only. A population failure consumes seed 6190 and stops without changing counts. A completed diagnosis may redirect synthetic generator fidelity work but cannot authorize camera tuning, model training, threshold changes, runtime integration, holdout, or reviewed-real replay.",
+  "kind": "passage_dense_destination_projection_cause_census_freeze",
+  "population_gate": {
+    "destination_projection_failures_1500_min": 8,
+    "exit_truths_min": 36,
+    "source_supported_exits_min": 30
+  },
+  "production_action": "none_P065_retained",
+  "production_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "question": "For fresh dense physical exits with normal inside/source projection, why does normal outside/destination projection fail: actor lifetime/state, camera frustum/image support, partition/doorway occlusion, furniture occlusion, or combined scene occlusion?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026116190,
+  "seed_status": "unconsumed_at_freeze",
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "source_window_ms": 1500.0,
+  "synthetic_only": true,
+  "target": "Dense physical exit truth with at least one normal inside-camera body projection during truth-1500..truth ms. No P065 score, detector, or tracker is used for target selection."
+}
