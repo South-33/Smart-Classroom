@@ -1,0 +1,166 @@
+{
+  "census_seed": 2026114390,
+  "counts": {
+    "continuous_stream": 12,
+    "dense_crowd": 48,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "multi_crossing": 32,
+    "tangential_edge_transfer": 24
+  },
+  "gate": {
+    "checks": {
+      "dense_focal_negative_destinations": true,
+      "dense_focal_positive_destinations": true,
+      "focal_negative_destinations": true,
+      "focal_positive_destinations": true,
+      "local_focal_positive_destinations": true,
+      "multi_focal_positive_destinations": true,
+      "negative_sources": true,
+      "positive_sources": true,
+      "tangential_focal_positive_destinations": true
+    },
+    "pass": true
+  },
+  "policy": "Structural synthetic-only population gate. No weights, threshold, epoch, confidence, memory, or acceptance values are selected from this census.",
+  "population": {
+    "by_family": {
+      "archive_failure": {
+        "candidate_pairs": 1,
+        "focal_negative_destinations": 1,
+        "focal_positive_destinations": 0,
+        "negative_sources": 1,
+        "positive_sources": 0,
+        "snapshots": 1
+      },
+      "continuous_stream": {
+        "candidate_pairs": 18,
+        "focal_negative_destinations": 7,
+        "focal_positive_destinations": 3,
+        "negative_sources": 14,
+        "positive_sources": 3,
+        "snapshots": 10
+      },
+      "crowded": {
+        "candidate_pairs": 2,
+        "focal_negative_destinations": 0,
+        "focal_positive_destinations": 1,
+        "negative_sources": 1,
+        "positive_sources": 1,
+        "snapshots": 1
+      },
+      "dense_crowd": {
+        "candidate_pairs": 1624,
+        "focal_negative_destinations": 112,
+        "focal_positive_destinations": 11,
+        "negative_sources": 769,
+        "positive_sources": 14,
+        "snapshots": 113
+      },
+      "handoff_robustness": {
+        "candidate_pairs": 4,
+        "focal_negative_destinations": 1,
+        "focal_positive_destinations": 2,
+        "negative_sources": 2,
+        "positive_sources": 2,
+        "snapshots": 3
+      },
+      "local_multiplicity": {
+        "candidate_pairs": 119,
+        "focal_negative_destinations": 24,
+        "focal_positive_destinations": 36,
+        "negative_sources": 44,
+        "positive_sources": 51,
+        "snapshots": 60
+      },
+      "mirrored_crowded": {
+        "candidate_pairs": 3,
+        "focal_negative_destinations": 1,
+        "focal_positive_destinations": 1,
+        "negative_sources": 2,
+        "positive_sources": 1,
+        "snapshots": 2
+      },
+      "multi_crossing": {
+        "candidate_pairs": 132,
+        "focal_negative_destinations": 18,
+        "focal_positive_destinations": 23,
+        "negative_sources": 38,
+        "positive_sources": 40,
+        "snapshots": 41
+      },
+      "tangential_edge_transfer": {
+        "candidate_pairs": 12,
+        "focal_negative_destinations": 0,
+        "focal_positive_destinations": 11,
+        "negative_sources": 0,
+        "positive_sources": 11,
+        "snapshots": 11
+      }
+    },
+    "candidate_pairs": 1915,
+    "focal_negative_destinations": 164,
+    "focal_positive_destinations": 88,
+    "negative_sources": 871,
+    "positive_sources": 123,
+    "snapshots": 242
+  },
+  "truth_coverage": {
+    "by_family": {
+      "archive_failure": {
+        "coverage": 0.0,
+        "covered_exit_truth": 0,
+        "observable_exit_truth": 1
+      },
+      "continuous_stream": {
+        "coverage": 0.5,
+        "covered_exit_truth": 3,
+        "observable_exit_truth": 6
+      },
+      "crowded": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 1
+      },
+      "dense_crowd": {
+        "coverage": 0.1891891891891892,
+        "covered_exit_truth": 7,
+        "observable_exit_truth": 37
+      },
+      "handoff_robustness": {
+        "coverage": 0.5,
+        "covered_exit_truth": 2,
+        "observable_exit_truth": 4
+      },
+      "local_multiplicity": {
+        "coverage": 0.7,
+        "covered_exit_truth": 28,
+        "observable_exit_truth": 40
+      },
+      "mirrored_crowded": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 1
+      },
+      "multi_crossing": {
+        "coverage": 0.45652173913043476,
+        "covered_exit_truth": 21,
+        "observable_exit_truth": 46
+      },
+      "slow_out_and_back": {
+        "coverage": 0.0,
+        "covered_exit_truth": 0,
+        "observable_exit_truth": 1
+      },
+      "tangential_edge_transfer": {
+        "coverage": 0.6666666666666666,
+        "covered_exit_truth": 8,
+        "observable_exit_truth": 12
+      }
+    },
+    "coverage": 0.47651006711409394,
+    "covered_exit_truth": 71,
+    "observable_exit_truth": 149
+  },
+  "worlds": 195
+}
