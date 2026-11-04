@@ -1,4 +1,4 @@
-﻿"""Stratify frozen P065 dense-crowd behavior by physical camera support.
+"""Stratify frozen P065 dense-crowd behavior by physical camera support.
 
 Fresh dense worlds are generated once. Each world yields the normal production-
 shaped Passage example and a scorer-only geometry sidecar from the same phased
@@ -49,7 +49,7 @@ SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-support-stratified-p065-census-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/dense-support-stratified-p065-census-20261104.json"
 
-SEED = 2026116290
+SEED = 2026116390
 DENSE_WORLDS = 128
 SOURCE_FPS = (15.0, 20.0, 30.0)
 SOURCE_WINDOW_MS = 1500.0
@@ -450,7 +450,7 @@ def _run() -> dict[str, Any]:
             "Diagnosis only. Physical support labels and close-spacing labels are scorer-only and "
             "never enter P065 inputs, thresholds, or settlement. The 750 ms close boundary is fixed "
             "from existing sub-second close synthetic families and the reproduced 688 ms dense pair; "
-            "it is not a runtime threshold. Seed 6290 is consumed regardless of outcome and no "
+            "it is not a runtime threshold. Seed 6390 is consumed regardless of outcome and no "
             "population, decoder, or support boundary may be tuned from this result."
         ),
     }
