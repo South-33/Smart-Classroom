@@ -1,0 +1,310 @@
+{
+  "bindings": {
+    "helper_sha256": "fe3693f2feb89fffbf6020ab6fd0f197376a43bd4ffee2bfe2114756b4119fdb",
+    "owner_sources": {
+      "pipeline/passage/experiment/observation_sequence_fidelity/run.py": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+      "pipeline/passage/training/train.py": "85b96dfbe8898e85661a502baf9a3c8a4f046d1c5ad4711a723980784fad3fd6",
+      "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+    }
+  },
+  "checks": {
+    "all_controls_exceed_passage_capacity": false,
+    "all_controls_have_no_crossing": true,
+    "all_positive_width_baselines_supported": false,
+    "all_positive_worlds_exceed_passage_capacity": false,
+    "all_positive_worlds_have_one_exit": true,
+    "all_realized_shared_prefixes_exact": true,
+    "all_truth_has_required_pre_roll": true,
+    "center_width_support_all": false,
+    "source_narrows_by_center": false
+  },
+  "control_summary": {
+    "normalized_source_width_median": {
+      "-1000": 1.0067340067340067,
+      "-1500": 1.0,
+      "-500": 0.994535519125683,
+      "0": 0.9946091644204852
+    },
+    "normalized_source_width_support": {
+      "-1000": 3,
+      "-1500": 3,
+      "-500": 3,
+      "0": 3
+    },
+    "scene_peak_people_median": 9.0,
+    "worlds": 4
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_generator_integration",
+  "kind": "passage_crowded_tangential_observable_fidelity_census",
+  "pair_count": 4,
+  "pairs": [
+    {
+      "build": {
+        "background_count": 14,
+        "camera_visible_candidate_points": 64,
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 18175449205616929796,
+        "subject_delay_ms": 3000.0
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 1.0067340067340067,
+          "-500.0": 1.0067340067340067,
+          "0.0": 0.9865319865319866,
+          "500.0": 0.7205387205387206,
+          "1000.0": 1.3636363636363635,
+          "1500.0": 0.9124579124579124
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 0
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 4559.741899002916,
+        "world_id": "crowded-tangential-observable-00-turnback"
+      },
+      "control_truth": [],
+      "pair_index": 0,
+      "positive_profile": {
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 1.0,
+          "-500.0": 0.7663551401869159,
+          "0.0": 2.0186915887850465,
+          "500.0": 1.658878504672897,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 4559.741899002916,
+        "world_id": "crowded-tangential-observable-00-exit"
+      },
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 4559.741899002916
+        }
+      ]
+    },
+    {
+      "build": {
+        "background_count": 14,
+        "camera_visible_candidate_points": 65,
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 14373509713009853308,
+        "subject_delay_ms": 3000.0
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 1.013477088948787,
+          "-500.0": 0.9838274932614555,
+          "0.0": 0.9946091644204852,
+          "500.0": 0.6361185983827493,
+          "1000.0": 0.477088948787062,
+          "1500.0": 0.2398921832884097
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 0
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 4878.154328790158,
+        "world_id": "crowded-tangential-observable-01-turnback"
+      },
+      "control_truth": [],
+      "pair_index": 1,
+      "positive_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 1.0246913580246915,
+          "-500.0": 1.0411522633744856,
+          "0.0": 1.0781893004115226,
+          "500.0": 1.395061728395062,
+          "1000.0": 1.7325102880658436,
+          "1500.0": 0.9176954732510288
+        },
+        "scene_peak_people": {
+          "either": 11,
+          "inside": 11,
+          "outside": 0
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 4878.154328790158,
+        "world_id": "crowded-tangential-observable-01-exit"
+      },
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 4878.154328790158
+        }
+      ]
+    },
+    {
+      "build": {
+        "background_count": 14,
+        "camera_visible_candidate_points": 64,
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 8652625013885053810,
+        "subject_delay_ms": 3000.0
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 5,
+          "inside": 5,
+          "outside": 0
+        },
+        "source_track_count": 0,
+        "truth_timestamp_ms": 4562.348993283438,
+        "world_id": "crowded-tangential-observable-02-turnback"
+      },
+      "control_truth": [],
+      "pair_index": 2,
+      "positive_profile": {
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 0.992,
+          "-500.0": 1.0,
+          "0.0": 1.6039999999999999,
+          "500.0": 0.8839999999999999,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 4562.348993283438,
+        "world_id": "crowded-tangential-observable-02-exit"
+      },
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 4562.348993283438
+        }
+      ]
+    },
+    {
+      "build": {
+        "background_count": 14,
+        "camera_visible_candidate_points": 64,
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 16495701655172574349,
+        "subject_delay_ms": 3000.0
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": 1.0,
+          "-1000.0": 1.0054644808743172,
+          "-500.0": 0.994535519125683,
+          "0.0": 1.103825136612022,
+          "500.0": 1.8797814207650274,
+          "1000.0": 1.9398907103825138,
+          "1500.0": 1.6939890710382515
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 0
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 5525.840265964502,
+        "world_id": "crowded-tangential-observable-03-turnback"
+      },
+      "control_truth": [],
+      "pair_index": 3,
+      "positive_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 8,
+          "inside": 8,
+          "outside": 0
+        },
+        "source_track_count": 0,
+        "truth_timestamp_ms": 5525.840265964502,
+        "world_id": "crowded-tangential-observable-03-exit"
+      },
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 5525.840265964502
+        }
+      ]
+    }
+  ],
+  "passage_max_people": 8,
+  "policy": "Structural synthetic-only gate. Generic pre-roll exists only so the predeclared -1500 ms diagnostic point can be measured. Background positions are selected from synthetic camera geometry and remain on the inside side. No Passage model, threshold, decoder, or reviewed-real value is selected.",
+  "protocol": {
+    "background_count": 14,
+    "background_radius_m": 0.22,
+    "background_selection": "deterministic physically valid installed-inside-camera in-frame grid; no Passage scores or reviewed-real values",
+    "observation_start_seconds": 1.0,
+    "required_baseline_ms": 1500.0,
+    "subject_clearance_m": 0.72,
+    "subject_delay_ms": 3000.0
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026114690,
+  "summary": {
+    "normalized_source_width_median": {
+      "-1000": 1.0,
+      "-1500": 1.0,
+      "-500": 1.0,
+      "0": 1.6039999999999999
+    },
+    "normalized_source_width_support": {
+      "-1000": 3,
+      "-1500": 3,
+      "-500": 3,
+      "0": 3
+    },
+    "scene_peak_people_median": 10.0,
+    "worlds": 4
+  },
+  "synthetic_only": true
+}
