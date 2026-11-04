@@ -1,0 +1,2690 @@
+{
+  "bindings": {
+    "helper_sha256": "25bd509ae672a3415f5beb40d070875991aa6c780f38e9640f72542d5a6b8bfb",
+    "owner_sources": {
+      "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+      "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+      "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+      "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+      "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+      "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+      "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+      "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+      "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+      "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+      "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+      "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+      "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+      "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+      "pipeline/passage/training/__main__.py": "70151704eebacb4c77cd625b27556e923650158023fb013409f24366012dab4f",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+      "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+      "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+      "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+      "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+      "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+      "pipeline/passage/training/rendered_busy_observation.py": "b727c47739eef1f03f32456cbd63dbd588c3b2f5cae38854937b363b1028abe7",
+      "pipeline/passage/training/rendered_observation.py": "fccca0bc45563a13863431bed2759b439c8a29c8bed3eb67a2a4e49d674b39a9",
+      "pipeline/passage/training/rendered_observation_blender.py": "337cc2311964335ab498ff0dd8caccfeb5269bc3ed99090b5a2b8454d628402a",
+      "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+      "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+      "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+      "pipeline/passage/training/scene_crossing.py": "c0042a470366b8de39775092fc0d5fa7ef10256c071f7c60773e3ac95cd02b35",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+      "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+      "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+      "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+      "pipeline/passage/training/train.py": "85b96dfbe8898e85661a502baf9a3c8a4f046d1c5ad4711a723980784fad3fd6",
+      "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5",
+      "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+      "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+      "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+      "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+      "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+      "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+      "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+      "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+      "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+    },
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "burst_records": [
+    {
+      "anchor_decision_ms": 4101.855621470575,
+      "anchor_evidence_ms": 3351.3357004543927,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "crowded",
+      "left_ms": 1851.3357004543927,
+      "readout_ms": 5601.855621470575,
+      "right_ms": 4851.335700454392,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3307.6745037239707
+      ],
+      "world_id": "pre-settlement-burst-census-crowded-0000"
+    },
+    {
+      "anchor_decision_ms": 3056.746794619225,
+      "anchor_evidence_ms": 2306.813309530352,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "mirrored_crowded",
+      "left_ms": 806.813309530352,
+      "readout_ms": 4556.746794619225,
+      "right_ms": 3806.813309530352,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2409.026560914825
+      ],
+      "world_id": "pre-settlement-burst-census-mirrored-crowded-0000"
+    },
+    {
+      "anchor_decision_ms": 7269.913888403038,
+      "anchor_evidence_ms": 6502.776411808772,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "slow_out_and_back",
+      "left_ms": 5002.776411808772,
+      "readout_ms": 8769.913888403038,
+      "right_ms": 8002.776411808772,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6069.331479848612
+      ],
+      "world_id": "pre-settlement-burst-census-slow-out-and-back-0000"
+    },
+    {
+      "anchor_decision_ms": 2206.477984301613,
+      "anchor_evidence_ms": 1439.6924436611398,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "archive_failure",
+      "left_ms": -60.307556338860195,
+      "readout_ms": 3706.477984301613,
+      "right_ms": 2939.69244366114,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        1289.2421488245877
+      ],
+      "world_id": "pre-settlement-burst-census-archive-failure-0001"
+    },
+    {
+      "anchor_decision_ms": 3634.150190557911,
+      "anchor_evidence_ms": 2867.4015812551056,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1367.4015812551056,
+      "readout_ms": 5134.150190557912,
+      "right_ms": 4367.401581255106,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3088.0453849356245,
+        4205.535515215175
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0001"
+    },
+    {
+      "anchor_decision_ms": 3941.262160605488,
+      "anchor_evidence_ms": 3174.4980218260785,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1674.4980218260785,
+      "readout_ms": 5441.262160605488,
+      "right_ms": 4674.498021826079,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2777.5144453595867,
+        3246.8271496048183,
+        3716.13985385005
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0003"
+    },
+    {
+      "anchor_decision_ms": 5907.045252528328,
+      "anchor_evidence_ms": 5157.345359248518,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3657.3453592485184,
+      "readout_ms": 7407.045252528328,
+      "right_ms": 6657.345359248518,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5114.718623135076
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0004"
+    },
+    {
+      "anchor_decision_ms": 2868.435992941088,
+      "anchor_evidence_ms": 2134.426087342362,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 634.4260873423618,
+      "readout_ms": 4368.4359929410875,
+      "right_ms": 3634.426087342362,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2118.2562894178664
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0005"
+    },
+    {
+      "anchor_decision_ms": 5535.302917504903,
+      "anchor_evidence_ms": 4768.926195232342,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3634.426087342362,
+      "readout_ms": 7035.302917504903,
+      "right_ms": 6268.926195232342,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4805.092960336951
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0005"
+    },
+    {
+      "anchor_decision_ms": 4507.720432935766,
+      "anchor_evidence_ms": 3758.3041770140144,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2258.3041770140144,
+      "readout_ms": 6007.720432935766,
+      "right_ms": 5258.304177014014,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0006"
+    },
+    {
+      "anchor_decision_ms": 3201.8920586385125,
+      "anchor_evidence_ms": 2434.8235998503633,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 934.8235998503633,
+      "readout_ms": 4701.892058638512,
+      "right_ms": 3934.8235998503633,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2330.400888760016,
+        3636.0531026463914
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0007"
+    },
+    {
+      "anchor_decision_ms": 5804.316705225718,
+      "anchor_evidence_ms": 5037.872496599179,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3934.8235998503633,
+      "readout_ms": 7304.316705225718,
+      "right_ms": 6537.872496599179,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4941.705316532768
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0007"
+    },
+    {
+      "anchor_decision_ms": 3556.379791781096,
+      "anchor_evidence_ms": 2805.6506463014416,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1305.6506463014416,
+      "readout_ms": 5056.379791781096,
+      "right_ms": 4305.650646301441,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2883.8853810576375,
+        3315.2262130366335,
+        3746.5670450156294
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0009"
+    },
+    {
+      "anchor_decision_ms": 5467.892515646848,
+      "anchor_evidence_ms": 4700.583696299698,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3200.583696299698,
+      "readout_ms": 6967.892515646848,
+      "right_ms": 6200.583696299698,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4622.894658049544
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0010"
+    },
+    {
+      "anchor_decision_ms": 4413.3698884903415,
+      "anchor_evidence_ms": 3679.2947496196048,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2179.2947496196048,
+      "readout_ms": 5913.3698884903415,
+      "right_ms": 5179.294749619605,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3723.0637181618613
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0011"
+    },
+    {
+      "anchor_decision_ms": 6810.016778349466,
+      "anchor_evidence_ms": 6075.859200287838,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 5179.294749619605,
+      "readout_ms": 8310.016778349465,
+      "right_ms": 7575.859200287838,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6051.834619882323
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0011"
+    },
+    {
+      "anchor_decision_ms": 4211.159871947369,
+      "anchor_evidence_ms": 3460.125485832962,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1960.125485832962,
+      "readout_ms": 5711.159871947369,
+      "right_ms": 4960.125485832962,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3385.4807423957086,
+        4834.334414619704
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0013"
+    },
+    {
+      "anchor_decision_ms": 3703.771417216072,
+      "anchor_evidence_ms": 2954.4793480862136,
+      "burst_index": 0,
+      "decoded_peak_count": 3,
+      "family": "multi_crossing",
+      "left_ms": 1454.4793480862136,
+      "readout_ms": 5203.771417216072,
+      "right_ms": 4454.479348086214,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2951.4659677445497,
+        3452.3242503890906,
+        3953.1825330336314
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0015"
+    },
+    {
+      "anchor_decision_ms": 4801.478435803326,
+      "anchor_evidence_ms": 4034.603559570003,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2534.603559570003,
+      "readout_ms": 6301.478435803326,
+      "right_ms": 5534.603559570003,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3893.238684558113
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0016"
+    },
+    {
+      "anchor_decision_ms": 3766.8804877647444,
+      "anchor_evidence_ms": 3000.961838482833,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1500.9618384828332,
+      "readout_ms": 5266.880487764744,
+      "right_ms": 4500.961838482834,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3032.2499388999513
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0017"
+    },
+    {
+      "anchor_decision_ms": 6002.144112341044,
+      "anchor_evidence_ms": 5268.745010835619,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4500.961838482834,
+      "readout_ms": 7502.144112341044,
+      "right_ms": 6768.745010835619,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5426.848712653226
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0017"
+    },
+    {
+      "anchor_decision_ms": 4403.981929420822,
+      "anchor_evidence_ms": 3654.32959580668,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 2154.32959580668,
+      "readout_ms": 5903.981929420822,
+      "right_ms": 5154.32959580668,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3662.587923329821,
+        4709.828428757061
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0019"
+    },
+    {
+      "anchor_decision_ms": 6452.660023212906,
+      "anchor_evidence_ms": 5703.655053913067,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 5154.32959580668,
+      "readout_ms": 7952.660023212906,
+      "right_ms": 7203.655053913067,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5757.068934184303
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0019"
+    },
+    {
+      "anchor_decision_ms": 4607.388799858823,
+      "anchor_evidence_ms": 3857.635324546015,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 2357.635324546015,
+      "readout_ms": 6107.388799858823,
+      "right_ms": 5357.635324546015,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        3789.447286448848,
+        4269.006051754388,
+        4748.564817059928
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0021"
+    },
+    {
+      "anchor_decision_ms": 5338.66336717589,
+      "anchor_evidence_ms": 4573.925309619946,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3073.9253096199463,
+      "readout_ms": 6838.66336717589,
+      "right_ms": 6073.925309619946,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4286.263480103061
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0022"
+    },
+    {
+      "anchor_decision_ms": 4074.9867528172313,
+      "anchor_evidence_ms": 3307.303577993326,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1807.3035779933261,
+      "readout_ms": 5574.986752817231,
+      "right_ms": 4807.303577993326,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3124.1581885508917
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0023"
+    },
+    {
+      "anchor_decision_ms": 6735.714971085357,
+      "anchor_evidence_ms": 5969.339937665027,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4807.303577993326,
+      "readout_ms": 8235.714971085357,
+      "right_ms": 7469.339937665027,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5709.774611441912
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0023"
+    },
+    {
+      "anchor_decision_ms": 3955.442440185667,
+      "anchor_evidence_ms": 3205.3943416750867,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1705.3943416750867,
+      "readout_ms": 5455.442440185667,
+      "right_ms": 4705.394341675086,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0024"
+    },
+    {
+      "anchor_decision_ms": 4410.899876079199,
+      "anchor_evidence_ms": 3676.0387825248945,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 2176.0387825248945,
+      "readout_ms": 5910.899876079199,
+      "right_ms": 5176.0387825248945,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3723.395519857677,
+        4861.577703549007
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0025"
+    },
+    {
+      "anchor_decision_ms": 6581.765654463483,
+      "anchor_evidence_ms": 5813.3940419308565,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 5176.0387825248945,
+      "readout_ms": 8081.765654463483,
+      "right_ms": 7313.3940419308565,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5999.759887240337
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0025"
+    },
+    {
+      "anchor_decision_ms": 3636.5331320200253,
+      "anchor_evidence_ms": 2869.657326496774,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1369.6573264967742,
+      "readout_ms": 5136.533132020026,
+      "right_ms": 4369.657326496774,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2834.783467206313,
+        3323.7918648528725,
+        3812.8002624994306
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0027"
+    },
+    {
+      "anchor_decision_ms": 5545.665380704127,
+      "anchor_evidence_ms": 4777.084929736214,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 3277.084929736214,
+      "readout_ms": 7045.665380704127,
+      "right_ms": 6277.084929736214,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4485.747103447527
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0028"
+    },
+    {
+      "anchor_decision_ms": 4201.529582162366,
+      "anchor_evidence_ms": 3451.576331622785,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1951.576331622785,
+      "readout_ms": 5701.529582162366,
+      "right_ms": 4951.576331622785,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3405.291205112979
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0029"
+    },
+    {
+      "anchor_decision_ms": 6651.400718744038,
+      "anchor_evidence_ms": 5900.785272802554,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4951.576331622785,
+      "readout_ms": 8151.400718744038,
+      "right_ms": 7400.785272802554,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5883.907295752508
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0029"
+    },
+    {
+      "anchor_decision_ms": 3600.963728069568,
+      "anchor_evidence_ms": 2833.856540191324,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1333.8565401913238,
+      "readout_ms": 5100.963728069568,
+      "right_ms": 4333.856540191324,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2649.0672395227393,
+        3700.506508815985
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0031"
+    },
+    {
+      "anchor_decision_ms": 3367.7290027198706,
+      "anchor_evidence_ms": 2634.942256716756,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1134.9422567167562,
+      "readout_ms": 4867.729002719871,
+      "right_ms": 4134.942256716757,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2641.7610385178677,
+        3119.271956778047,
+        3596.7828750382264
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0033"
+    },
+    {
+      "anchor_decision_ms": 4874.934724697312,
+      "anchor_evidence_ms": 4108.998874623043,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2608.998874623043,
+      "readout_ms": 6374.934724697312,
+      "right_ms": 5608.998874623043,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4025.8511021270897
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0034"
+    },
+    {
+      "anchor_decision_ms": 2802.4496742929164,
+      "anchor_evidence_ms": 2052.63291243092,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 552.63291243092,
+      "readout_ms": 4302.449674292917,
+      "right_ms": 3552.63291243092,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2134.80021187383
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0035"
+    },
+    {
+      "anchor_decision_ms": 4801.56718457882,
+      "anchor_evidence_ms": 4051.495610671828,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3552.63291243092,
+      "readout_ms": 6301.56718457882,
+      "right_ms": 5551.495610671828,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4050.2845250513396
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0035"
+    },
+    {
+      "anchor_decision_ms": 3803.8822168915053,
+      "anchor_evidence_ms": 3037.5278799818257,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1537.5278799818257,
+      "readout_ms": 5303.882216891505,
+      "right_ms": 4537.527879981826,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2696.6598605324752,
+        3845.468065005982
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0037"
+    },
+    {
+      "anchor_decision_ms": 4303.451982740419,
+      "anchor_evidence_ms": 3553.637823835359,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 2053.637823835359,
+      "readout_ms": 5803.451982740419,
+      "right_ms": 5053.637823835359,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        3469.134614151968,
+        3891.307055844948,
+        4313.479497537928
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0039"
+    },
+    {
+      "anchor_decision_ms": 5361.534857624918,
+      "anchor_evidence_ms": 4611.64095956894,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3111.64095956894,
+      "readout_ms": 6861.534857624918,
+      "right_ms": 6111.64095956894,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4677.1674922512075
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0040"
+    },
+    {
+      "anchor_decision_ms": 3803.516631022954,
+      "anchor_evidence_ms": 3054.358407674516,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1554.358407674516,
+      "readout_ms": 5303.516631022954,
+      "right_ms": 4554.358407674516,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3063.741091888551
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0041"
+    },
+    {
+      "anchor_decision_ms": 6258.7271254006455,
+      "anchor_evidence_ms": 5508.476437506894,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4554.358407674516,
+      "readout_ms": 7758.7271254006455,
+      "right_ms": 7008.476437506894,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5607.995744807661
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0041"
+    },
+    {
+      "anchor_decision_ms": 2943.1221084420376,
+      "anchor_evidence_ms": 2175.536091059754,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 675.5360910597542,
+      "readout_ms": 4443.122108442038,
+      "right_ms": 3675.536091059754,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2163.100117636668,
+        3556.4881935885896
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0043"
+    },
+    {
+      "anchor_decision_ms": 4540.187782033912,
+      "anchor_evidence_ms": 3774.2963691135337,
+      "burst_index": 1,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 3675.536091059754,
+      "readout_ms": 6040.187782033912,
+      "right_ms": 5274.296369113534,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4949.876269540511
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0043"
+    },
+    {
+      "anchor_decision_ms": 3778.8196287796195,
+      "anchor_evidence_ms": 3011.750648413867,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1511.750648413867,
+      "readout_ms": 5278.81962877962,
+      "right_ms": 4511.750648413867,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        3064.835504903457,
+        3504.1570448023954,
+        3943.478584701334
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0045"
+    },
+    {
+      "anchor_decision_ms": 4600.51689601766,
+      "anchor_evidence_ms": 3850.0332843263777,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2350.0332843263777,
+      "readout_ms": 6100.51689601766,
+      "right_ms": 5350.033284326378,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3734.7880889974776
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0046"
+    },
+    {
+      "anchor_decision_ms": 3608.2105070713415,
+      "anchor_evidence_ms": 2841.5067831694046,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1341.5067831694046,
+      "readout_ms": 5108.210507071341,
+      "right_ms": 4341.506783169405,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2618.0675207704103
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0047"
+    },
+    {
+      "anchor_decision_ms": 6343.48476054977,
+      "anchor_evidence_ms": 5577.1172669971065,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4341.506783169405,
+      "readout_ms": 7843.48476054977,
+      "right_ms": 7077.1172669971065,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5501.9570873154125
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0047"
+    },
+    {
+      "anchor_decision_ms": 2953.5694277049897,
+      "anchor_evidence_ms": 2203.915525404291,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 703.9155254042912,
+      "readout_ms": 4453.56942770499,
+      "right_ms": 3703.915525404291,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2144.7314187188954,
+        3554.6726819985206
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0049"
+    },
+    {
+      "anchor_decision_ms": 3804.8371967664802,
+      "anchor_evidence_ms": 3055.798355434182,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1555.7983554341822,
+      "readout_ms": 5304.837196766481,
+      "right_ms": 4555.798355434183,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        3220.4106885813867,
+        3701.744200727404,
+        4183.077712873422
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0051"
+    },
+    {
+      "anchor_decision_ms": 5408.043939406233,
+      "anchor_evidence_ms": 4640.840210141074,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 3140.840210141074,
+      "readout_ms": 6908.043939406233,
+      "right_ms": 6140.840210141074,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4378.412137307807
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0052"
+    },
+    {
+      "anchor_decision_ms": 4112.113216431993,
+      "anchor_evidence_ms": 3379.280123233756,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1879.280123233756,
+      "readout_ms": 5612.113216431993,
+      "right_ms": 4879.280123233756,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3417.1657352341726
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0053"
+    },
+    {
+      "anchor_decision_ms": 6308.865785097186,
+      "anchor_evidence_ms": 5574.439312702182,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4879.280123233756,
+      "readout_ms": 7808.865785097186,
+      "right_ms": 7074.439312702182,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5683.215447234587
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0053"
+    },
+    {
+      "anchor_decision_ms": 4209.696235515514,
+      "anchor_evidence_ms": 3442.5327666540843,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 1942.5327666540843,
+      "readout_ms": 5709.696235515514,
+      "right_ms": 4942.532766654084,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3103.2111435065144,
+        4169.621473780142
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0055"
+    },
+    {
+      "anchor_decision_ms": 5873.165552614985,
+      "anchor_evidence_ms": 5107.250904621553,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4942.532766654084,
+      "readout_ms": 7373.165552614985,
+      "right_ms": 6607.250904621553,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5236.0318040537695
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0055"
+    },
+    {
+      "anchor_decision_ms": 3200.194587731168,
+      "anchor_evidence_ms": 2433.340097129334,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 933.340097129334,
+      "readout_ms": 4700.194587731168,
+      "right_ms": 3933.340097129334,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2207.580073540415,
+        2883.123943935048,
+        3558.6678143296804
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0057"
+    },
+    {
+      "anchor_decision_ms": 4942.743939405965,
+      "anchor_evidence_ms": 4175.624623018296,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2675.624623018296,
+      "readout_ms": 6442.743939405965,
+      "right_ms": 5675.624623018296,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4048.2690820396224
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0058"
+    },
+    {
+      "anchor_decision_ms": 4267.129996281204,
+      "anchor_evidence_ms": 3500.6042326917113,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 2000.6042326917113,
+      "readout_ms": 5767.129996281204,
+      "right_ms": 5000.604232691711,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3643.0624043740545
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0059"
+    },
+    {
+      "anchor_decision_ms": 6405.114975005946,
+      "anchor_evidence_ms": 5671.486203287191,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 5000.604232691711,
+      "readout_ms": 7905.114975005946,
+      "right_ms": 7171.486203287191,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5844.280532813415
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0059"
+    },
+    {
+      "anchor_decision_ms": 3467.12621996743,
+      "anchor_evidence_ms": 2734.4062268450803,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "multi_crossing",
+      "left_ms": 1234.4062268450803,
+      "readout_ms": 4967.12621996743,
+      "right_ms": 4234.40622684508,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2891.643179717045,
+        3919.235549477455
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0061"
+    },
+    {
+      "anchor_decision_ms": 5633.371439661851,
+      "anchor_evidence_ms": 4868.278109876992,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "multi_crossing",
+      "left_ms": 4234.40622684508,
+      "readout_ms": 7133.371439661851,
+      "right_ms": 6368.278109876992,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4946.827919237864
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0061"
+    },
+    {
+      "anchor_decision_ms": 3304.4239314604806,
+      "anchor_evidence_ms": 2569.8633902543597,
+      "burst_index": 0,
+      "decoded_peak_count": 3,
+      "family": "multi_crossing",
+      "left_ms": 1069.8633902543597,
+      "readout_ms": 4804.42393146048,
+      "right_ms": 4069.8633902543597,
+      "truth_exit_count": 3,
+      "truth_timestamps_ms": [
+        2591.8141666009387,
+        3274.485544932049,
+        3957.1569232631596
+      ],
+      "world_id": "pre-settlement-burst-census-multi-crossing-0063"
+    },
+    {
+      "anchor_decision_ms": 10172.297073200358,
+      "anchor_evidence_ms": 9406.810516274163,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 7906.810516274163,
+      "readout_ms": 11672.297073200358,
+      "right_ms": 10906.810516274163,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        9446.138406927517
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0001"
+    },
+    {
+      "anchor_decision_ms": 5868.331649490451,
+      "anchor_evidence_ms": 5134.343054228689,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 3634.3430542286887,
+      "readout_ms": 7368.331649490451,
+      "right_ms": 6634.343054228689,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5343.171639407983
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0002"
+    },
+    {
+      "anchor_decision_ms": 10140.212697859046,
+      "anchor_evidence_ms": 9371.678570910164,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 7871.678570910164,
+      "readout_ms": 11640.212697859046,
+      "right_ms": 10871.678570910164,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        9147.869140943165
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0005"
+    },
+    {
+      "anchor_decision_ms": 11238.80615873751,
+      "anchor_evidence_ms": 10472.987880589635,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 8972.987880589635,
+      "readout_ms": 12738.80615873751,
+      "right_ms": 11972.987880589635,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10355.161406602418
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0009"
+    },
+    {
+      "anchor_decision_ms": 5935.258021401678,
+      "anchor_evidence_ms": 5168.589636221998,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 3668.5896362219983,
+      "readout_ms": 7435.258021401678,
+      "right_ms": 6668.589636221998,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4946.036921482743
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0010"
+    },
+    {
+      "anchor_decision_ms": 11207.782218791692,
+      "anchor_evidence_ms": 10440.023224781111,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 8940.023224781111,
+      "readout_ms": 12707.782218791692,
+      "right_ms": 11940.023224781111,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10153.204045722792
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0013"
+    },
+    {
+      "anchor_decision_ms": 6307.903083050121,
+      "anchor_evidence_ms": 5556.037746315944,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 4056.037746315944,
+      "readout_ms": 7807.903083050121,
+      "right_ms": 7056.037746315944,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5524.1048377202305
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0014"
+    },
+    {
+      "anchor_decision_ms": 10951.642116244919,
+      "anchor_evidence_ms": 10203.1274930094,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 8703.1274930094,
+      "readout_ms": 12451.642116244919,
+      "right_ms": 11703.1274930094,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10004.800083280079
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0017"
+    },
+    {
+      "anchor_decision_ms": 5810.374242046843,
+      "anchor_evidence_ms": 5044.20036311526,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 3544.20036311526,
+      "readout_ms": 7310.374242046843,
+      "right_ms": 6544.20036311526,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4746.008201530407
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0018"
+    },
+    {
+      "anchor_decision_ms": 10003.831688059003,
+      "anchor_evidence_ms": 9237.229175067585,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 7737.229175067585,
+      "readout_ms": 11503.831688059003,
+      "right_ms": 10737.229175067585,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        8996.173186231621
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0021"
+    },
+    {
+      "anchor_decision_ms": 5204.023412001335,
+      "anchor_evidence_ms": 4454.238036230323,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "continuous_stream",
+      "left_ms": 2954.238036230323,
+      "readout_ms": 6704.023412001335,
+      "right_ms": 5954.238036230323,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4443.698840337828
+      ],
+      "world_id": "pre-settlement-burst-census-continuous-stream-0022"
+    },
+    {
+      "anchor_decision_ms": 4405.463065267027,
+      "anchor_evidence_ms": 3655.9667647437,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 2155.9667647437,
+      "readout_ms": 5905.463065267027,
+      "right_ms": 5155.9667647437,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3566.307325277508,
+        3882.0851877304567
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0001"
+    },
+    {
+      "anchor_decision_ms": 4636.001951170369,
+      "anchor_evidence_ms": 3869.4364133055715,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2369.4364133055715,
+      "readout_ms": 6136.001951170369,
+      "right_ms": 5369.4364133055715,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3831.0126253312237
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0003"
+    },
+    {
+      "anchor_decision_ms": 3270.4276143303973,
+      "anchor_evidence_ms": 2503.5351597807626,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1003.5351597807626,
+      "readout_ms": 4770.427614330398,
+      "right_ms": 4003.5351597807626,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2255.7344070909817
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0004"
+    },
+    {
+      "anchor_decision_ms": 3104.265491989236,
+      "anchor_evidence_ms": 2372.1230089598575,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 872.1230089598575,
+      "readout_ms": 4604.265491989236,
+      "right_ms": 3872.1230089598575,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2441.253057532159,
+        2613.9549133760665
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0007"
+    },
+    {
+      "anchor_decision_ms": 4506.86389122044,
+      "anchor_evidence_ms": 3757.121885768147,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2257.121885768147,
+      "readout_ms": 6006.86389122044,
+      "right_ms": 5257.121885768147,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3737.4532439828104
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0009"
+    },
+    {
+      "anchor_decision_ms": 4706.4980465705075,
+      "anchor_evidence_ms": 3955.9766890530436,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 2455.9766890530436,
+      "readout_ms": 6206.4980465705075,
+      "right_ms": 5455.976689053044,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3923.610113787589
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0010"
+    },
+    {
+      "anchor_decision_ms": 3670.055059651158,
+      "anchor_evidence_ms": 2936.8161770384277,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 1436.8161770384277,
+      "readout_ms": 5170.055059651158,
+      "right_ms": 4436.816177038428,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3034.9663177605958,
+        3084.646281397718
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0013"
+    },
+    {
+      "anchor_decision_ms": 4669.322513361925,
+      "anchor_evidence_ms": 3903.5998029239263,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2403.5998029239263,
+      "readout_ms": 6169.322513361925,
+      "right_ms": 5403.599802923926,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3743.211598190329
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0015"
+    },
+    {
+      "anchor_decision_ms": 4935.2122231011335,
+      "anchor_evidence_ms": 4167.968231398105,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2667.9682313981048,
+      "readout_ms": 6435.2122231011335,
+      "right_ms": 5667.968231398105,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3955.618665929023
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0016"
+    },
+    {
+      "anchor_decision_ms": 4274.193309076595,
+      "anchor_evidence_ms": 3506.9994490943927,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 2006.9994490943927,
+      "readout_ms": 5774.193309076595,
+      "right_ms": 5006.999449094393,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3274.9290150500774,
+        3576.5390873710144
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0019"
+    },
+    {
+      "anchor_decision_ms": 3208.998410772799,
+      "anchor_evidence_ms": 2441.0013550505114,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 941.0013550505114,
+      "readout_ms": 4708.9984107728,
+      "right_ms": 3941.0013550505114,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2293.6232110482556
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0021"
+    },
+    {
+      "anchor_decision_ms": 3651.7662400692693,
+      "anchor_evidence_ms": 2902.4902092664643,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1402.4902092664643,
+      "readout_ms": 5151.76624006927,
+      "right_ms": 4402.490209266464,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2843.767009746287
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0022"
+    },
+    {
+      "anchor_decision_ms": 3351.889127958567,
+      "anchor_evidence_ms": 2600.881335768166,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1100.881335768166,
+      "readout_ms": 4851.889127958567,
+      "right_ms": 4100.8813357681665,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2575.3966397377603,
+        3092.8771557654145
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0025"
+    },
+    {
+      "anchor_decision_ms": 4668.214500875401,
+      "anchor_evidence_ms": 3934.9712051584165,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2434.9712051584165,
+      "readout_ms": 6168.214500875401,
+      "right_ms": 5434.9712051584165,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0026"
+    },
+    {
+      "anchor_decision_ms": 4544.831929578333,
+      "anchor_evidence_ms": 3779.183275681492,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2279.183275681492,
+      "readout_ms": 6044.831929578333,
+      "right_ms": 5279.183275681492,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3616.8247867247396
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0027"
+    },
+    {
+      "anchor_decision_ms": 3369.7420810923513,
+      "anchor_evidence_ms": 2638.119970577842,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 1138.1199705778422,
+      "readout_ms": 4869.742081092351,
+      "right_ms": 4138.119970577842,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2561.9868218281213,
+        2716.7059458832923
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0031"
+    },
+    {
+      "anchor_decision_ms": 3200.636606680015,
+      "anchor_evidence_ms": 2433.5605841620913,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 933.5605841620913,
+      "readout_ms": 4700.636606680015,
+      "right_ms": 3933.5605841620913,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2327.5530862911796
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0033"
+    },
+    {
+      "anchor_decision_ms": 3937.4794647833846,
+      "anchor_evidence_ms": 3169.7023400772982,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1669.7023400772982,
+      "readout_ms": 5437.479464783384,
+      "right_ms": 4669.702340077298,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3116.850726667731
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0034"
+    },
+    {
+      "anchor_decision_ms": 3601.177146444988,
+      "anchor_evidence_ms": 2852.757644810156,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 1352.7576448101559,
+      "readout_ms": 5101.1771464449885,
+      "right_ms": 4352.757644810155,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2911.718603022583,
+        3312.3996113986786
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0037"
+    },
+    {
+      "anchor_decision_ms": 3978.0000813217575,
+      "anchor_evidence_ms": 3209.367907085368,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1709.3679070853682,
+      "readout_ms": 5478.0000813217575,
+      "right_ms": 4709.367907085369,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3079.5345081921637
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0039"
+    },
+    {
+      "anchor_decision_ms": 4070.158942486144,
+      "anchor_evidence_ms": 3336.8019424862396,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1836.8019424862396,
+      "readout_ms": 5570.158942486144,
+      "right_ms": 4836.80194248624,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3363.1784699563004
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0040"
+    },
+    {
+      "anchor_decision_ms": 4308.633851767273,
+      "anchor_evidence_ms": 3558.6715975806874,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 2058.6715975806874,
+      "readout_ms": 5808.633851767273,
+      "right_ms": 5058.671597580687,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3545.8671351253683,
+        3838.8435393700456
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0043"
+    },
+    {
+      "anchor_decision_ms": 3804.1843470152567,
+      "anchor_evidence_ms": 3035.2171308607826,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1535.2171308607826,
+      "readout_ms": 5304.184347015256,
+      "right_ms": 4535.217130860783,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3048.3713190065528
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0045"
+    },
+    {
+      "anchor_decision_ms": 3138.869648274057,
+      "anchor_evidence_ms": 2372.098825734739,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 872.098825734739,
+      "readout_ms": 4638.869648274057,
+      "right_ms": 3872.098825734739,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2356.5169039406833
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0046"
+    },
+    {
+      "anchor_decision_ms": 4276.6170688688835,
+      "anchor_evidence_ms": 3508.1388535300093,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 2008.1388535300093,
+      "readout_ms": 5776.6170688688835,
+      "right_ms": 5008.138853530009,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        3645.90334681465,
+        3903.145242587157
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0049"
+    },
+    {
+      "anchor_decision_ms": 4670.371161464351,
+      "anchor_evidence_ms": 3903.4474711591,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2403.4474711591,
+      "readout_ms": 6170.371161464351,
+      "right_ms": 5403.4474711591,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3571.4373701940062
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0051"
+    },
+    {
+      "anchor_decision_ms": 3933.496305127283,
+      "anchor_evidence_ms": 3167.556735852126,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 1667.5567358521262,
+      "readout_ms": 5433.4963051272825,
+      "right_ms": 4667.556735852126,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3298.9815059333732
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0052"
+    },
+    {
+      "anchor_decision_ms": 3683.6312348122756,
+      "anchor_evidence_ms": 2916.5564152676143,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1416.5564152676143,
+      "readout_ms": 5183.631234812276,
+      "right_ms": 4416.556415267614,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2812.801580605315,
+        3299.1943723137388
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0055"
+    },
+    {
+      "anchor_decision_ms": 4003.8802702590656,
+      "anchor_evidence_ms": 3239.2068168049323,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1739.2068168049323,
+      "readout_ms": 5503.880270259066,
+      "right_ms": 4739.206816804932,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0056"
+    },
+    {
+      "anchor_decision_ms": 4401.43471880191,
+      "anchor_evidence_ms": 3650.4431327534257,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 2150.4431327534257,
+      "readout_ms": 5901.43471880191,
+      "right_ms": 5150.443132753426,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3702.374819636882
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0057"
+    },
+    {
+      "anchor_decision_ms": 3370.842004594921,
+      "anchor_evidence_ms": 2603.901295298582,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "local_multiplicity",
+      "left_ms": 1103.9012952985822,
+      "readout_ms": 4870.842004594921,
+      "right_ms": 4103.901295298582,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        2615.0694468692013,
+        3017.3739766663757
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0061"
+    },
+    {
+      "anchor_decision_ms": 3869.6477311275576,
+      "anchor_evidence_ms": 3104.1088177919746,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "local_multiplicity",
+      "left_ms": 1604.1088177919746,
+      "readout_ms": 5369.647731127558,
+      "right_ms": 4604.108817791975,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2906.341246438052
+      ],
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0063"
+    },
+    {
+      "anchor_decision_ms": 15634.978266732078,
+      "anchor_evidence_ms": 14869.552064360378,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "handoff_robustness",
+      "left_ms": 13369.552064360378,
+      "readout_ms": 17134.978266732076,
+      "right_ms": 16369.552064360378,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-handoff-robustness-0000"
+    },
+    {
+      "anchor_decision_ms": 13510.575518020421,
+      "anchor_evidence_ms": 12777.770954936523,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "handoff_robustness",
+      "left_ms": 11277.770954936523,
+      "readout_ms": 15010.575518020421,
+      "right_ms": 14277.770954936523,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        12764.915063097573
+      ],
+      "world_id": "pre-settlement-burst-census-handoff-robustness-0001"
+    },
+    {
+      "anchor_decision_ms": 13710.310468694037,
+      "anchor_evidence_ms": 12974.522872223863,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "handoff_robustness",
+      "left_ms": 11474.522872223863,
+      "readout_ms": 15210.310468694037,
+      "right_ms": 14474.522872223863,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-handoff-robustness-0004"
+    },
+    {
+      "anchor_decision_ms": 9571.299429361678,
+      "anchor_evidence_ms": 8806.074849995248,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "handoff_robustness",
+      "left_ms": 7306.074849995248,
+      "readout_ms": 11071.299429361678,
+      "right_ms": 10306.074849995248,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        8859.180394201452
+      ],
+      "world_id": "pre-settlement-burst-census-handoff-robustness-0005"
+    },
+    {
+      "anchor_decision_ms": 6838.240501713291,
+      "anchor_evidence_ms": 6071.0437435454905,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "handoff_robustness",
+      "left_ms": 4571.0437435454905,
+      "readout_ms": 8338.240501713291,
+      "right_ms": 7571.0437435454905,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6073.6223681789725
+      ],
+      "world_id": "pre-settlement-burst-census-handoff-robustness-0007"
+    },
+    {
+      "anchor_decision_ms": 7261.046596701386,
+      "anchor_evidence_ms": 6511.430374371456,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 5011.430374371456,
+      "readout_ms": 8761.046596701386,
+      "right_ms": 8011.430374371456,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6803.604224304553
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0001"
+    },
+    {
+      "anchor_decision_ms": 4904.570270533041,
+      "anchor_evidence_ms": 4153.852572003355,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 2653.852572003355,
+      "readout_ms": 6404.570270533041,
+      "right_ms": 5653.852572003355,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4145.753154725224
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0003"
+    },
+    {
+      "anchor_decision_ms": 11302.644387444669,
+      "anchor_evidence_ms": 10552.621016992885,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 9052.621016992885,
+      "readout_ms": 12802.644387444669,
+      "right_ms": 12052.621016992885,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10587.320381012305
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0003"
+    },
+    {
+      "anchor_decision_ms": 7760.801580634445,
+      "anchor_evidence_ms": 7010.3235861411395,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 5510.3235861411395,
+      "readout_ms": 9260.801580634445,
+      "right_ms": 8510.32358614114,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        7042.500673951731
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0011"
+    },
+    {
+      "anchor_decision_ms": 7134.137109712669,
+      "anchor_evidence_ms": 6366.707351546498,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "dense_crowd",
+      "left_ms": 4866.707351546498,
+      "readout_ms": 8634.137109712668,
+      "right_ms": 7866.707351546498,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        6305.154651514418,
+        7311.34674808209
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0014"
+    },
+    {
+      "anchor_decision_ms": 10767.536876184655,
+      "anchor_evidence_ms": 10034.96873069043,
+      "burst_index": 1,
+      "decoded_peak_count": 2,
+      "family": "dense_crowd",
+      "left_ms": 8534.96873069043,
+      "readout_ms": 12267.536876184655,
+      "right_ms": 11534.96873069043,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        9978.976862527465,
+        10983.585447720352
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0014"
+    },
+    {
+      "anchor_decision_ms": 16937.318213020273,
+      "anchor_evidence_ms": 16170.60729136012,
+      "burst_index": 2,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 14670.60729136012,
+      "readout_ms": 18437.318213020273,
+      "right_ms": 17670.60729136012,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        16156.258380434838
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0014"
+    },
+    {
+      "anchor_decision_ms": 9410.118642923497,
+      "anchor_evidence_ms": 8644.611570776735,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 7144.611570776735,
+      "readout_ms": 10910.118642923497,
+      "right_ms": 10144.611570776735,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        8373.531615666478
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0020"
+    },
+    {
+      "anchor_decision_ms": 5808.500830606249,
+      "anchor_evidence_ms": 5041.435213621735,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 3541.435213621735,
+      "readout_ms": 7308.500830606249,
+      "right_ms": 6541.435213621735,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4948.3567477256365
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0025"
+    },
+    {
+      "anchor_decision_ms": 4251.421460241947,
+      "anchor_evidence_ms": 3503.3637416878773,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 2003.3637416878773,
+      "readout_ms": 5751.421460241947,
+      "right_ms": 5003.363741687877,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3828.660806134466
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0027"
+    },
+    {
+      "anchor_decision_ms": 6202.523629851269,
+      "anchor_evidence_ms": 5452.945842690921,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 5003.363741687877,
+      "readout_ms": 7702.523629851269,
+      "right_ms": 6952.945842690921,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5793.345722627683
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0027"
+    },
+    {
+      "anchor_decision_ms": 6872.5,
+      "anchor_evidence_ms": 6104.944162410452,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 4604.944162410452,
+      "readout_ms": 8372.5,
+      "right_ms": 7604.944162410452,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6362.634864334316
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0028"
+    },
+    {
+      "anchor_decision_ms": 5470.23009631978,
+      "anchor_evidence_ms": 4701.164580700578,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 3201.164580700578,
+      "readout_ms": 6970.23009631978,
+      "right_ms": 6201.164580700578,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4139.360419890122
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0030"
+    },
+    {
+      "anchor_decision_ms": 7835.010292959589,
+      "anchor_evidence_ms": 7069.025541001857,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "dense_crowd",
+      "left_ms": 5569.025541001857,
+      "readout_ms": 9335.010292959589,
+      "right_ms": 8569.025541001858,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6861.687991141551
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0033"
+    },
+    {
+      "anchor_decision_ms": 2800.46844289829,
+      "anchor_evidence_ms": 2050.6603329156906,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 550.6603329156906,
+      "readout_ms": 4300.46844289829,
+      "right_ms": 3550.6603329156906,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2228.216672301377
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0035"
+    },
+    {
+      "anchor_decision_ms": 8851.951800698691,
+      "anchor_evidence_ms": 8100.5397997274395,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 6600.5397997274395,
+      "readout_ms": 10351.951800698691,
+      "right_ms": 9600.53979972744,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        8026.47756074268
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0035"
+    },
+    {
+      "anchor_decision_ms": 4337.370040521498,
+      "anchor_evidence_ms": 3571.2489432420116,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 2071.2489432420116,
+      "readout_ms": 5837.370040521498,
+      "right_ms": 5071.248943242012,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3589.170140962072
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0038"
+    },
+    {
+      "anchor_decision_ms": 8408.557861504076,
+      "anchor_evidence_ms": 7675.267999836433,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 6175.267999836433,
+      "readout_ms": 9908.557861504076,
+      "right_ms": 9175.267999836433,
+      "truth_exit_count": 2,
+      "truth_timestamps_ms": [
+        7756.728186695818,
+        8825.983398722205
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0038"
+    },
+    {
+      "anchor_decision_ms": 10433.931074166449,
+      "anchor_evidence_ms": 9667.780386964248,
+      "burst_index": 2,
+      "decoded_peak_count": 2,
+      "family": "dense_crowd",
+      "left_ms": 9175.267999836433,
+      "readout_ms": 11933.931074166449,
+      "right_ms": 11167.780386964248,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10738.398086500787
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0038"
+    },
+    {
+      "anchor_decision_ms": 8010.089702895799,
+      "anchor_evidence_ms": 7243.73154229354,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 5743.73154229354,
+      "readout_ms": 9510.089702895799,
+      "right_ms": 8743.731542293539,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0039"
+    },
+    {
+      "anchor_decision_ms": 7100.447506950748,
+      "anchor_evidence_ms": 6351.07293403309,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 4851.07293403309,
+      "readout_ms": 8600.447506950748,
+      "right_ms": 7851.07293403309,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6490.4803354588785
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0041"
+    },
+    {
+      "anchor_decision_ms": 6887.057055738779,
+      "anchor_evidence_ms": 6137.433903012083,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 4637.433903012083,
+      "readout_ms": 8387.05705573878,
+      "right_ms": 7637.433903012083,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6234.5238941760335
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0043"
+    },
+    {
+      "anchor_decision_ms": 5803.339635601108,
+      "anchor_evidence_ms": 5054.151660575191,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 3554.1516605751913,
+      "readout_ms": 7303.339635601108,
+      "right_ms": 6554.151660575191,
+      "truth_exit_count": 0,
+      "truth_timestamps_ms": [],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0048"
+    },
+    {
+      "anchor_decision_ms": 5608.934839201743,
+      "anchor_evidence_ms": 4876.03080236168,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 3376.03080236168,
+      "readout_ms": 7108.934839201743,
+      "right_ms": 6376.03080236168,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        4948.313032008811
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0049"
+    },
+    {
+      "anchor_decision_ms": 11003.854860431586,
+      "anchor_evidence_ms": 10253.218869713108,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 8753.218869713108,
+      "readout_ms": 12503.854860431586,
+      "right_ms": 11753.218869713108,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        10433.060324744287
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0051"
+    },
+    {
+      "anchor_decision_ms": 7412.869294327294,
+      "anchor_evidence_ms": 6645.982109236508,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 5145.982109236508,
+      "readout_ms": 8912.869294327294,
+      "right_ms": 8145.982109236508,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        6524.941038544023
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0052"
+    },
+    {
+      "anchor_decision_ms": 6071.324061814006,
+      "anchor_evidence_ms": 5304.87357040245,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 3804.8735704024502,
+      "readout_ms": 7571.324061814006,
+      "right_ms": 6804.87357040245,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5290.8097203052475
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0054"
+    },
+    {
+      "anchor_decision_ms": 5570.227298336761,
+      "anchor_evidence_ms": 4837.351809858667,
+      "burst_index": 0,
+      "decoded_peak_count": 2,
+      "family": "dense_crowd",
+      "left_ms": 3337.3518098586674,
+      "readout_ms": 7070.227298336761,
+      "right_ms": 6337.351809858667,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        5078.197303120914
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0059"
+    },
+    {
+      "anchor_decision_ms": 10341.61857540262,
+      "anchor_evidence_ms": 9575.290064094634,
+      "burst_index": 1,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 8075.290064094634,
+      "readout_ms": 11841.61857540262,
+      "right_ms": 11075.290064094634,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        9730.308732087069
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0059"
+    },
+    {
+      "anchor_decision_ms": 9273.846700804193,
+      "anchor_evidence_ms": 8507.436370428413,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 7007.436370428413,
+      "readout_ms": 10773.846700804193,
+      "right_ms": 10007.436370428413,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        8598.358784739761
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0060"
+    },
+    {
+      "anchor_decision_ms": 18654.41534474841,
+      "anchor_evidence_ms": 17905.695658667566,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "dense_crowd",
+      "left_ms": 16405.695658667566,
+      "readout_ms": 20154.41534474841,
+      "right_ms": 19405.695658667566,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        17810.39041280216
+      ],
+      "world_id": "pre-settlement-burst-census-dense-crowd-0062"
+    },
+    {
+      "anchor_decision_ms": 3135.8815211178558,
+      "anchor_evidence_ms": 2368.5683539618844,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 868.5683539618844,
+      "readout_ms": 4635.881521117855,
+      "right_ms": 3868.5683539618844,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2237.725384799257
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0002"
+    },
+    {
+      "anchor_decision_ms": 2968.542127914831,
+      "anchor_evidence_ms": 2234.748664335255,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 734.748664335255,
+      "readout_ms": 4468.54212791483,
+      "right_ms": 3734.748664335255,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2361.575020873202
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0004"
+    },
+    {
+      "anchor_decision_ms": 2608.6830672323103,
+      "anchor_evidence_ms": 1858.4778989879728,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 358.4778989879728,
+      "readout_ms": 4108.68306723231,
+      "right_ms": 3358.477898987973,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        1856.8166180580401
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0006"
+    },
+    {
+      "anchor_decision_ms": 3254.077150497777,
+      "anchor_evidence_ms": 2503.813407850081,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 1003.8134078500811,
+      "readout_ms": 4754.0771504977765,
+      "right_ms": 4003.813407850081,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2554.3743717457937
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0008"
+    },
+    {
+      "anchor_decision_ms": 4276.895606674848,
+      "anchor_evidence_ms": 3511.4122545647433,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 2011.4122545647433,
+      "readout_ms": 5776.895606674848,
+      "right_ms": 5011.412254564743,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        3076.990358114527
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0010"
+    },
+    {
+      "anchor_decision_ms": 3000.183160379388,
+      "anchor_evidence_ms": 2235.1531664730114,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 735.1531664730114,
+      "readout_ms": 4500.183160379388,
+      "right_ms": 3735.1531664730114,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        2122.930778211784
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0012"
+    },
+    {
+      "anchor_decision_ms": 2305.2692539430273,
+      "anchor_evidence_ms": 1555.8248577305262,
+      "burst_index": 0,
+      "decoded_peak_count": 1,
+      "family": "tangential_edge_transfer",
+      "left_ms": 55.82485773052622,
+      "readout_ms": 3805.2692539430273,
+      "right_ms": 3055.824857730526,
+      "truth_exit_count": 1,
+      "truth_timestamps_ms": [
+        1522.9781182871516
+      ],
+      "world_id": "pre-settlement-burst-census-tangential-edge-transfer-tangential-edge-0014"
+    }
+  ],
+  "by_family": {
+    "dense_crowd": {
+      "close_clusters": 1,
+      "coverage": 0.0,
+      "covered": 0,
+      "triple_plus_clusters": 0,
+      "triple_plus_coverage": null,
+      "triple_plus_covered": 0
+    },
+    "local_multiplicity": {
+      "close_clusters": 11,
+      "coverage": 1.0,
+      "covered": 11,
+      "triple_plus_clusters": 0,
+      "triple_plus_coverage": null,
+      "triple_plus_covered": 0
+    },
+    "multi_crossing": {
+      "close_clusters": 11,
+      "coverage": 1.0,
+      "covered": 11,
+      "triple_plus_clusters": 11,
+      "triple_plus_coverage": 1.0,
+      "triple_plus_covered": 11
+    }
+  },
+  "checks": {
+    "close_coverage": true,
+    "close_population": false,
+    "local_close_coverage": true,
+    "multi_burst_population": true,
+    "multi_close_coverage": true,
+    "single_burst_population": true,
+    "triple_coverage": true,
+    "triple_population": true
+  },
+  "close_gap_ms": 750.0,
+  "cluster_records": [
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3716.13985385005,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 938.6254084904631,
+      "start_ms": 2777.5144453595867,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0003"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3746.5670450156294,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 862.681663957992,
+      "start_ms": 2883.8853810576375,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0009"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3953.1825330336314,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 1001.7165652890817,
+      "start_ms": 2951.4659677445497,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0015"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 4748.564817059928,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 959.1175306110799,
+      "start_ms": 3789.447286448848,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0021"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3812.8002624994306,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 978.0167952931174,
+      "start_ms": 2834.783467206313,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0027"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3596.7828750382264,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 955.0218365203586,
+      "start_ms": 2641.7610385178677,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0033"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 4313.479497537928,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 844.3448833859602,
+      "start_ms": 3469.134614151968,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0039"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3943.478584701334,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 878.6430797978769,
+      "start_ms": 3064.835504903457,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0045"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 4183.077712873422,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 962.667024292035,
+      "start_ms": 3220.4106885813867,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0051"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3558.6678143296804,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 1351.0877407892654,
+      "start_ms": 2207.580073540415,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0057"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3957.1569232631596,
+      "family": "multi_crossing",
+      "owner_burst_index": 0,
+      "size": 3,
+      "span_ms": 1365.3427566622208,
+      "start_ms": 2591.8141666009387,
+      "world_id": "pre-settlement-burst-census-multi-crossing-0063"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3882.0851877304567,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 315.77786245294874,
+      "start_ms": 3566.307325277508,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0001"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 2613.9549133760665,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 172.70185584390765,
+      "start_ms": 2441.253057532159,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0007"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3084.646281397718,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 49.679963637122455,
+      "start_ms": 3034.9663177605958,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0013"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3576.5390873710144,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 301.610072320937,
+      "start_ms": 3274.9290150500774,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0019"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3092.8771557654145,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 517.4805160276542,
+      "start_ms": 2575.3966397377603,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0025"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 2716.7059458832923,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 154.71912405517105,
+      "start_ms": 2561.9868218281213,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0031"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3312.3996113986786,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 400.68100837609563,
+      "start_ms": 2911.718603022583,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0037"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3838.8435393700456,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 292.97640424467727,
+      "start_ms": 3545.8671351253683,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0043"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3903.145242587157,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 257.2418957725072,
+      "start_ms": 3645.90334681465,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0049"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3299.1943723137388,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 486.39279170842383,
+      "start_ms": 2812.801580605315,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0055"
+    },
+    {
+      "cluster_index": 0,
+      "covered_by_one_burst": true,
+      "end_ms": 3017.3739766663757,
+      "family": "local_multiplicity",
+      "owner_burst_index": 0,
+      "size": 2,
+      "span_ms": 402.3045297971744,
+      "start_ms": 2615.0694468692013,
+      "world_id": "pre-settlement-burst-census-local-multiplicity-0061"
+    },
+    {
+      "cluster_index": 4,
+      "covered_by_one_burst": false,
+      "end_ms": 11188.218861251538,
+      "family": "dense_crowd",
+      "owner_burst_index": null,
+      "size": 2,
+      "span_ms": 449.8207747507513,
+      "start_ms": 10738.398086500787,
+      "world_id": "pre-settlement-burst-census-dense-crowd-0038"
+    }
+  ],
+  "counts": {
+    "continuous_stream": 24,
+    "dense_crowd": 64,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "multi_crossing": 64,
+    "tangential_edge_transfer": 16
+  },
+  "date": "2026-11-04",
+  "decision": "burst_anchor_information_reject",
+  "gate": {
+    "close_cluster_coverage_min": 0.85,
+    "close_clusters_min": 24,
+    "failure": "Stop before a learned burst model. Do not tune the 750 ms close gap, 1.5 s history/wait, decoder thresholds/prominence, family counts, or seed.",
+    "local_close_cluster_coverage_min": 0.8,
+    "multi_close_cluster_coverage_min": 0.8,
+    "multi_truth_bursts_min": 12,
+    "single_truth_bursts_min": 24,
+    "triple_cluster_coverage_min": 0.8,
+    "triple_clusters_min": 8
+  },
+  "history_ms": 1500.0,
+  "kind": "passage_pre_settlement_burst_census",
+  "policy": "Diagnosis only. Burst anchors are frozen-P065 decoded exit peaks before support settlement. Physical truth is scorer-only. This result cannot authorize threshold tuning, route matching, a learned head, runtime changes, holdout, or reviewed-real replay.",
+  "production_action": "none_P065_retained",
+  "question": "Can the first frozen-P065 decoded exit peak, before support settlement, open one causal non-overlapping burst that owns the complete nearby close-exit sequence without a global wall-clock tile?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026117190,
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "summary": {
+    "burst_truth_count_histogram": {
+      "0": 8,
+      "1": 106,
+      "2": 25,
+      "3": 11
+    },
+    "bursts": 150,
+    "close_cluster_coverage": 0.9565217391304348,
+    "close_clusters": 23,
+    "close_clusters_covered": 22,
+    "decoded_exit_peaks": 188,
+    "multi_truth_bursts": 36,
+    "single_truth_bursts": 106,
+    "triple_plus_cluster_coverage": 1.0,
+    "triple_plus_clusters": 11,
+    "triple_plus_clusters_covered": 11,
+    "worlds": 247
+  },
+  "synthetic_only": true,
+  "wait_ms": 1500.0
+}
