@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_complete_route_owner_census_v1_drift_abort",
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "technical_smoke": "pipeline/passage/benchmark/receipts/burst-residual-complete-route-owner-census-smoke-20261104.json",
+  "freeze": "pipeline/passage/benchmark/receipts/burst-residual-complete-route-owner-census-freeze-20261104.json",
+  "failure": "The v1 technical smoke and freeze were produced from different helper hashes while the complete-observation census harness was still being corrected. No scientific result was generated, so the frozen scientific seed is retired unused.",
+  "seed_disposition": {
+    "2026118860": "consumed_technical_only_do_not_reuse",
+    "2026118870": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false
+}

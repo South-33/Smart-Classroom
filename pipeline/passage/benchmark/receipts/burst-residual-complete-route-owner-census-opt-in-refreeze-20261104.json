@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-04",
+  "decision": "refreeze_before_scientific_generation",
+  "kind": "passage_burst_residual_complete_route_owner_census_opt_in_refreeze",
+  "production_action": "none_P065_retained",
+  "reason": "Technical seed 8860 completed before scorer-label retention was made opt-in. The final training API keeps scorer labels absent by default and retains them only for diagnostics that request them, so the old smoke cannot bind the final helper bytes.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seed_disposition": {
+    "2026118870": "retired_unused_do_not_reuse"
+  },
+  "synthetic_only": true,
+  "technical_seed": 2026118860,
+  "technical_seed_disposition": "consumed_technical_only_do_not_reuse",
+  "technical_smoke": "pipeline/passage/benchmark/receipts/burst-residual-complete-route-owner-census-smoke-20261104.json"
+}

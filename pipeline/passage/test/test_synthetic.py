@@ -158,6 +158,52 @@ def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
     assert max(peak_tracks(item, "outside") for item in items) >= 3
 
 
+def test_synthetic_scorer_labels_are_opt_in_and_runtime_aligned() -> None:
+    counts = CurriculumCounts(
+        ordinary=1,
+        crowded=0,
+        mirrored_crowded=0,
+        reverse_edge_negative=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+    )
+    item = build_curriculum(
+        split="unit-retained-scorer-labels",
+        counts=counts,
+        base_seed=3580,
+    )[0]
+
+    default = samples_for_world(item, include_pose=False)
+    assert default.scorer_labels == ()
+
+    retained = samples_for_world(
+        item,
+        include_pose=False,
+        retain_scorer_labels=True,
+    )
+    assert retained.tape is not None
+    assert len(retained.scorer_labels) == len(retained.tape.observations)
+    assert retained.scorer_labels
+    for observation, label in zip(
+        retained.tape.observations,
+        retained.scorer_labels,
+        strict=True,
+    ):
+        assert (
+            observation["slot_id"],
+            observation["camera_role"],
+            observation["local_track_id"],
+            observation["frame_index"],
+        ) == (
+            label["slot_id"],
+            label["camera_role"],
+            label["local_track_id"],
+            label["frame_index"],
+        )
+        assert "actor_id" not in observation
+        assert "actor_ids" not in observation
+
+
 def test_continuous_stream_worlds_keep_background_active_across_repeated_events() -> None:
     worlds = generate_continuous_stream_worlds(4, split="unit-continuous", base_seed=1234)
 

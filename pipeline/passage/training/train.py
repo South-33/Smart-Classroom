@@ -119,6 +119,7 @@ class WorldSampleBuild:
     observable_event_keys: set[tuple[str, str, str, float]]
     sequence_omitted_event_keys: set[tuple[str, str, str, float]]
     tape: RuntimeTape | None = None
+    scorer_labels: tuple[Mapping[str, Any], ...] = ()
     reacquired_actor_role_pairs: int = 0
     max_same_track_gap_ms: float = 0.0
     concurrent_actor_role_pairs: int = 0
@@ -464,6 +465,7 @@ def samples_for_world(
     camera_pitch_sensitivity: bool = False,
     retire_tracks: bool = True,
     include_pose: bool = True,
+    retain_scorer_labels: bool = False,
 ) -> WorldSampleBuild:
     """Build samples from one synthetic world through the shared runtime tape."""
 
@@ -547,6 +549,8 @@ def samples_for_world(
         lifecycle_counters=lifecycle_counters,
     )
     build.tape = tape
+    if retain_scorer_labels:
+        build.scorer_labels = tuple(dict(label) for label in labels)
     return build
 
 
