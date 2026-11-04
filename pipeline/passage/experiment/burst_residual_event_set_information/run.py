@@ -27,6 +27,10 @@ from torch import nn
 
 from pipeline.passage import scene_crossing as live
 from pipeline.passage.training import scene_crossing as training
+from pipeline.passage.training.train import (
+    DEFAULT_EVENT_ASSOCIATION_MS,
+    _match_events_to_truth,
+)
 from pipeline.passage.training.curriculum import CurriculumCounts, build_curriculum
 from pipeline.passage.training.resource_policy import (
     exclusive_heavy_job,
@@ -41,7 +45,7 @@ FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-in
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-result-20261104.json"
 SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-routing-smoke-20261104.json"
 
-TECHNICAL_SEED = 2026118490
+TECHNICAL_SEED = 2026118590
 PROTOCOL = {
     "train_seed": 2026118501,
     "dev_seed": 2026118502,
@@ -747,10 +751,10 @@ def _prepare_rows(
         exit_events = [
             event for event in baseline_events if event.direction == "exit"
         ]
-        _pairs, _matched_events, matched_truth = training._match_events_to_truth(
+        _pairs, _matched_events, matched_truth = _match_events_to_truth(
             exit_events,
             exit_truths,
-            event_association_ms=training.DEFAULT_EVENT_ASSOCIATION_MS,
+            event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
         )
         matched_exit_keys = frozenset(
             exit_truths[truth_index].key for truth_index in matched_truth

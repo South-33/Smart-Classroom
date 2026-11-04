@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-04",
+  "decision": "technical_abort_no_scientific_result",
+  "failure": "Residual-label preparation called the event matcher through pipeline.passage.training.scene_crossing instead of pipeline.passage.training.train. The technical run stopped before any train/dev/model seed was used.",
+  "kind": "passage_burst_residual_event_set_routing_smoke_abort",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026118490,
+  "seed_disposition": "consumed_technical_only_do_not_reuse"
+}
