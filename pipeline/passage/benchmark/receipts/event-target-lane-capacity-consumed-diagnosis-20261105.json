@@ -1,0 +1,102 @@
+{
+  "by_family": {
+    "archive_failure": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 1,
+      "supported_targets": 1,
+      "worlds": 1
+    },
+    "continuous_stream": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 9,
+      "supported_targets": 9,
+      "worlds": 9
+    },
+    "crowded": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 1,
+      "supported_targets": 1,
+      "worlds": 1
+    },
+    "dense_crowd": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 72,
+      "supported_targets": 72,
+      "worlds": 35
+    },
+    "handoff_robustness": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 4,
+      "supported_targets": 4,
+      "worlds": 4
+    },
+    "local_multiplicity": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 88,
+      "supported_targets": 88,
+      "worlds": 65
+    },
+    "mirrored_crowded": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 1,
+      "supported_targets": 1,
+      "worlds": 1
+    },
+    "multi_crossing": {
+      "collapsed_worlds": 1,
+      "rendered_unit_centers": 198,
+      "supported_targets": 199,
+      "worlds": 90
+    },
+    "slow_out_and_back": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 1,
+      "supported_targets": 1,
+      "worlds": 1
+    },
+    "tangential_edge_transfer": {
+      "collapsed_worlds": 0,
+      "rendered_unit_centers": 6,
+      "supported_targets": 6,
+      "worlds": 6
+    }
+  },
+  "cache": {
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/53562b755e1a791f66373456194cfb1992004b3b12de16f55c8849683c2ad66d.pt",
+    "sha256": "899eb09b38611afba223230a8416f73a22c332cd2cbd888ac16d8ee466d2ca77"
+  },
+  "collapsed": [
+    {
+      "family": "multi_crossing",
+      "rendered_unit_centers": 2,
+      "supported_targets": 3,
+      "target_ms": [
+        4908.675942,
+        4908.675942,
+        4908.675942
+      ],
+      "world_id": "burst-event-set-train-multi-crossing-0027"
+    }
+  ],
+  "consumed_seed": 2026120211,
+  "date": "2026-11-05",
+  "diagnosis_only": true,
+  "interpretation": "The installed two-lane heatmap target preserves essentially all supported close multiplicity in this consumed population. Target-lane collapse is not a credible explanation for the current close/multi miss rate; do not tune lane reuse or heatmap rendering from this diagnosis.",
+  "kind": "passage_event_target_lane_capacity_consumed_diagnosis",
+  "policy": "Consumed cached synthetic diagnosis only. No threshold/model/decoder selection and no fresh seed.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "already_consumed_do_not_reuse",
+  "synthetic_only": true,
+  "target_contract": {
+    "decision_delay_ms": 700.0,
+    "event_lane_reuse_ms": 600.0,
+    "event_lanes": [
+      "primary",
+      "overflow"
+    ],
+    "heatmap_radius_ms": 225.0,
+    "heatmap_sigma_ms": 75.0
+  }
+}
