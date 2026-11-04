@@ -5,15 +5,65 @@ import math
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
+    _contact_sheets,
+    _review_window_summary,
     review_plan,
     review_window,
     score_physical_return_visits,
     score_reviewed_return_purity,
     score_third_visit_convergence,
 )
+
+
+def test_contact_sheets_group_case_images_without_rewriting_sources(tmp_path) -> None:
+    sources = []
+    for index in range(7):
+        path = tmp_path / f"case-{index}.jpg"
+        Image.new("RGB", (900, 390), "white").save(path)
+        sources.append(path)
+
+    count = _contact_sheets(
+        sources,
+        tmp_path / "overview",
+        stem="returns",
+    )
+
+    assert count == 2
+    assert (tmp_path / "overview" / "returns-01.jpg").is_file()
+    assert (tmp_path / "overview" / "returns-02.jpg").is_file()
+    assert all(path.is_file() for path in sources)
+
+
+def test_review_window_summary_keeps_counts_not_case_lists() -> None:
+    window = {
+        "start": 1.0,
+        "end": 2.0,
+        "encounters": 4,
+        "action_counts": {"match_locked": 1, "unresolved": 3},
+        "half_returns": [{"encounter_id": "return"}],
+        "half_return_count": 1,
+        "creations": [],
+        "creation_count": 0,
+        "full_matches": [],
+        "full_match_count": 0,
+        "unresolved": [{"encounter_id": "u1"}],
+        "unresolved_count": 3,
+    }
+
+    assert _review_window_summary(window) == {
+        "start": 1.0,
+        "end": 2.0,
+        "encounters": 4,
+        "action_counts": {"match_locked": 1, "unresolved": 3},
+        "half_return_count": 1,
+        "creation_count": 0,
+        "full_match_count": 0,
+        "unresolved_count": 3,
+    }
 
 
 def _row(index: int, angle: float, *, encounter: str) -> dict:
