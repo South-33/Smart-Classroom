@@ -1,0 +1,1717 @@
+{
+  "date": "2026-11-04",
+  "decision": "tangential_close_composition_fail",
+  "gate": {
+    "checks": {
+      "clean_controls": false,
+      "clean_useful_pairs": false,
+      "control_fully_observable": true,
+      "pairs": true,
+      "physical_clearance": true,
+      "positive_fully_observable": true,
+      "source_fps_population": true,
+      "target_miss_rate": true,
+      "target_observable": true
+    },
+    "pass": false
+  },
+  "helper_sha256": "92d2ca82268c804628f74133105f5d974f8d756cf0912cc822da1d858987f6c1",
+  "kind": "passage_tangential_close_composition_census_result",
+  "pairs": [
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3484.0086127310906,
+        4188.242861094452
+      ],
+      "pair_index": 0,
+      "physical_min_distance_m": 0.34243408942873615,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3484.0086127310906,
+        4188.242861094452,
+        4805.070162891148
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3611.160861169168,
+        4224.111364599525
+      ],
+      "pair_index": 1,
+      "physical_min_distance_m": 0.33783181389321526,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3611.160861169168,
+        4224.111364599525,
+        4891.617798224382
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3839.7123612600963,
+        4507.441958541283
+      ],
+      "pair_index": 2,
+      "physical_min_distance_m": 0.3256703160525297,
+      "positive_event_count": 3,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3839.7123612600963,
+        4507.441958541283,
+        5142.295460582063
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3873.707095211924,
+        4527.641270682457
+      ],
+      "pair_index": 3,
+      "physical_min_distance_m": 0.3335169033153981,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3873.707095211924,
+        4527.641270682457,
+        5193.319760055454
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3314.873995075683,
+        4038.59434247258
+      ],
+      "pair_index": 4,
+      "physical_min_distance_m": 0.36556077134556303,
+      "positive_event_count": 3,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3314.873995075683,
+        4038.59434247258,
+        4640.771733653796
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 1,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        4054.6800215175917,
+        4699.381532673178
+      ],
+      "pair_index": 5,
+      "physical_min_distance_m": 0.3716311125497487,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        4054.6800215175917,
+        4699.381532673178,
+        5315.931931562562
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        4291.128448202245,
+        4940.014159549744
+      ],
+      "pair_index": 6,
+      "physical_min_distance_m": 0.3857554853481565,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        4291.128448202245,
+        4940.014159549744,
+        5541.512560822257
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 0,
+      "control_extra_events": 0,
+      "control_observable_truths": 0,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3315.863103041218,
+        3976.775957637483
+      ],
+      "pair_index": 7,
+      "physical_min_distance_m": 0.341726813229008,
+      "positive_event_count": 0,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 1,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3315.863103041218,
+        3976.775957637483,
+        4583.69971637293
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3847.454831966299,
+        4544.413032434711
+      ],
+      "pair_index": 8,
+      "physical_min_distance_m": 0.29054978182055424,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3847.454831966299,
+        4544.413032434711,
+        5189.147902099074
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3028.7635779723805,
+        3710.97214733492
+      ],
+      "pair_index": 9,
+      "physical_min_distance_m": 0.32918259671456546,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3028.7635779723805,
+        3710.97214733492,
+        4344.60979165829
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": false
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3624.4489289019425,
+        4287.258052573574
+      ],
+      "pair_index": 10,
+      "physical_min_distance_m": 0.3623827945281451,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3624.4489289019425,
+        4287.258052573574,
+        4934.38915997426
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        4073.49644288769,
+        4684.820214966442
+      ],
+      "pair_index": 11,
+      "physical_min_distance_m": 0.35885111312340107,
+      "positive_event_count": 1,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        4073.49644288769,
+        4684.820214966442,
+        5374.103805068807
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3600.2899784790297,
+        4233.510152419014
+      ],
+      "pair_index": 12,
+      "physical_min_distance_m": 0.3757771346898991,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3600.2899784790297,
+        4233.510152419014,
+        4930.490409800287
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3273.4702741765436,
+        3937.42253214672
+      ],
+      "pair_index": 13,
+      "physical_min_distance_m": 0.3216335893794482,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3273.4702741765436,
+        3937.42253214672,
+        4552.380808253822
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4032.190786395382,
+        4714.204586860708
+      ],
+      "pair_index": 14,
+      "physical_min_distance_m": 0.39642710459112607,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        4032.190786395382,
+        4714.204586860708,
+        5363.071800455759
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3153.110703718132,
+        3767.487614981447
+      ],
+      "pair_index": 15,
+      "physical_min_distance_m": 0.3567514604030231,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3153.110703718132,
+        3767.487614981447,
+        4462.89608459551
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": false
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 0,
+      "control_extra_events": 0,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        2808.3095515586556,
+        3490.2814877067167
+      ],
+      "pair_index": 16,
+      "physical_min_distance_m": 0.3215728003175876,
+      "positive_event_count": 0,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        2808.3095515586556,
+        3490.2814877067167,
+        4127.027757957519
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3525.429499055423,
+        4212.47033092374
+      ],
+      "pair_index": 17,
+      "physical_min_distance_m": 0.35006715749044937,
+      "positive_event_count": 4,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3525.429499055423,
+        4212.47033092374,
+        4858.359644756763
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4068.8471021478954,
+        4736.599853919428
+      ],
+      "pair_index": 18,
+      "physical_min_distance_m": 0.3365242525543294,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4068.8471021478954,
+        4736.599853919428,
+        5408.654975220191
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3774.594454511575,
+        4494.85700542731
+      ],
+      "pair_index": 19,
+      "physical_min_distance_m": 0.3424458992512105,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3774.594454511575,
+        4494.85700542731,
+        5106.5104215671845
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3228.1706028772933,
+        3851.1954546342336
+      ],
+      "pair_index": 20,
+      "physical_min_distance_m": 0.2649792350523108,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3228.1706028772933,
+        3851.1954546342336,
+        4485.708172039134
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3481.3529420157433,
+        4083.011325354786
+      ],
+      "pair_index": 21,
+      "physical_min_distance_m": 0.34205943084953794,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3481.3529420157433,
+        4083.011325354786,
+        4744.997773915732
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3357.430913721279,
+        3996.945474529348
+      ],
+      "pair_index": 22,
+      "physical_min_distance_m": 0.2631633035006001,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3357.430913721279,
+        3996.945474529348,
+        4680.853868403932
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 0,
+      "control_extra_events": 0,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3891.5655669041416,
+        4478.613752409594
+      ],
+      "pair_index": 23,
+      "physical_min_distance_m": 0.25875466187204266,
+      "positive_event_count": 1,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3891.5655669041416,
+        4478.613752409594,
+        5162.314917559635
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3290.5619753350734,
+        3859.7242199067714
+      ],
+      "pair_index": 24,
+      "physical_min_distance_m": 0.3337713848479907,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3290.5619753350734,
+        3859.7242199067714,
+        4540.610497837165
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4241.548630120504,
+        4865.53682068237
+      ],
+      "pair_index": 25,
+      "physical_min_distance_m": 0.3072723656283635,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4241.548630120504,
+        4865.53682068237,
+        5518.421180292741
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3805.768684227435,
+        4473.760528401298
+      ],
+      "pair_index": 26,
+      "physical_min_distance_m": 0.30773969736498025,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3805.768684227435,
+        4473.760528401298,
+        5151.314985949225
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3602.9341042132733,
+        4202.412116005518
+      ],
+      "pair_index": 27,
+      "physical_min_distance_m": 0.3516503619892849,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3602.9341042132733,
+        4202.412116005518,
+        4882.891250805622
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3103.5804637124675,
+        3835.2120067577625
+      ],
+      "pair_index": 28,
+      "physical_min_distance_m": 0.3482488961839003,
+      "positive_event_count": 4,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3103.5804637124675,
+        3835.2120067577625,
+        4443.569620446787
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4386.591436553704,
+        5003.089004035103
+      ],
+      "pair_index": 29,
+      "physical_min_distance_m": 0.30616252725153026,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4386.591436553704,
+        5003.089004035103,
+        5665.383210680058
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3269.617498212084,
+        3972.338934373751
+      ],
+      "pair_index": 30,
+      "physical_min_distance_m": 0.3592278787410364,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3269.617498212084,
+        3972.338934373751,
+        4608.962732410248
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3827.8803067959243,
+        4462.005180988395
+      ],
+      "pair_index": 31,
+      "physical_min_distance_m": 0.3784243830826754,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3827.8803067959243,
+        4462.005180988395,
+        5129.5311070323205
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3102.792661789994,
+        3772.1895836190533
+      ],
+      "pair_index": 32,
+      "physical_min_distance_m": 0.3163264457517828,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3102.792661789994,
+        3772.1895836190533,
+        4449.236805625315
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3477.845944980516,
+        4127.461227919305
+      ],
+      "pair_index": 33,
+      "physical_min_distance_m": 0.27746231834561574,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3477.845944980516,
+        4127.461227919305,
+        4772.0813530834
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3613.3123263543357,
+        4254.497984333883
+      ],
+      "pair_index": 34,
+      "physical_min_distance_m": 0.27666970464931095,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3613.3123263543357,
+        4254.497984333883,
+        4909.346489515348
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 4,
+      "control_extra_events": 2,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3322.197545322022,
+        3980.6244745519675
+      ],
+      "pair_index": 35,
+      "physical_min_distance_m": 0.32799283908255017,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3322.197545322022,
+        3980.6244745519675,
+        4659.324425219109
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3376.917664340534,
+        4063.380886471391
+      ],
+      "pair_index": 36,
+      "physical_min_distance_m": 0.3447164166409032,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3376.917664340534,
+        4063.380886471391,
+        4697.576047583313
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3793.528275509966,
+        4413.059514790972
+      ],
+      "pair_index": 37,
+      "physical_min_distance_m": 0.29007798257562767,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3793.528275509966,
+        4413.059514790972,
+        5045.930533071687
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3892.4669110378973,
+        4511.511339257073
+      ],
+      "pair_index": 38,
+      "physical_min_distance_m": 0.27735447009334835,
+      "positive_event_count": 3,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3892.4669110378973,
+        4511.511339257073,
+        5211.403759631924
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 1,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3179.4352125926907,
+        3876.535206196839
+      ],
+      "pair_index": 39,
+      "physical_min_distance_m": 0.36129538786673093,
+      "positive_event_count": 1,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3179.4352125926907,
+        3876.535206196839,
+        4513.502373237691
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3976.9864502130467,
+        4636.378868735834
+      ],
+      "pair_index": 40,
+      "physical_min_distance_m": 0.3674917431502769,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3976.9864502130467,
+        4636.378868735834,
+        5269.248001164436
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3522.2436535137504,
+        4164.825187263086
+      ],
+      "pair_index": 41,
+      "physical_min_distance_m": 0.2844546433877596,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3522.2436535137504,
+        4164.825187263086,
+        4805.547543044611
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": true,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4092.6183627729906,
+        4719.019708921391
+      ],
+      "pair_index": 42,
+      "physical_min_distance_m": 0.32205834865297317,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4092.6183627729906,
+        4719.019708921391,
+        5374.0018880314865
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4159.249673290725,
+        4824.3249035039225
+      ],
+      "pair_index": 43,
+      "physical_min_distance_m": 0.3491043389953424,
+      "positive_event_count": 4,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4159.249673290725,
+        4824.3249035039225,
+        5452.4043498691835
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3195.80264699518,
+        3873.3178987978927
+      ],
+      "pair_index": 44,
+      "physical_min_distance_m": 0.3581249997062259,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3195.80264699518,
+        3873.3178987978927,
+        4520.183523256608
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3260.9461322445495,
+        3880.9791258872083
+      ],
+      "pair_index": 45,
+      "physical_min_distance_m": 0.2696516231174105,
+      "positive_event_count": 1,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3260.9461322445495,
+        3880.9791258872083,
+        4528.856548296319
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": false
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3152.535981993158,
+        3754.0641031642995
+      ],
+      "pair_index": 46,
+      "physical_min_distance_m": 0.31977203028305967,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3152.535981993158,
+        3754.0641031642995,
+        4424.880847895205
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3216.671838897981,
+        3867.4057048717505
+      ],
+      "pair_index": 47,
+      "physical_min_distance_m": 0.34295143549173623,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3216.671838897981,
+        3867.4057048717505,
+        4560.896659215563
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4549.205957308071,
+        5222.650879178091
+      ],
+      "pair_index": 48,
+      "physical_min_distance_m": 0.3542370905091036,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4549.205957308071,
+        5222.650879178091,
+        5837.4310727084385
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3908.41362594189,
+        4536.852196550721
+      ],
+      "pair_index": 49,
+      "physical_min_distance_m": 0.34940702684603275,
+      "positive_event_count": 4,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3908.41362594189,
+        4536.852196550721,
+        5224.877898354719
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3265.029875552874,
+        3869.4792307656576
+      ],
+      "pair_index": 50,
+      "physical_min_distance_m": 0.2843725525415818,
+      "positive_event_count": 4,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3265.029875552874,
+        3869.4792307656576,
+        4545.866885356268
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 1,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3318.9461231455375,
+        3886.182215798532
+      ],
+      "pair_index": 51,
+      "physical_min_distance_m": 0.32866228311194595,
+      "positive_event_count": 0,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 1,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        3318.9461231455375,
+        3886.182215798532,
+        4580.722313028072
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": false
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3120.9800131635247,
+        3817.917245950176
+      ],
+      "pair_index": 52,
+      "physical_min_distance_m": 0.3732618904614232,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3120.9800131635247,
+        3817.917245950176,
+        4441.602714709659
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3372.0081907158315,
+        4028.134205162802
+      ],
+      "pair_index": 53,
+      "physical_min_distance_m": 0.3937158961388484,
+      "positive_event_count": 3,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3372.0081907158315,
+        4028.134205162802,
+        4684.151630420572
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 1,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        4121.51822938111,
+        4744.051865949171
+      ],
+      "pair_index": 54,
+      "physical_min_distance_m": 0.2962252323631366,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 2,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        4121.51822938111,
+        4744.051865949171,
+        5375.610828726979
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3874.826788366511,
+        4538.215435380427
+      ],
+      "pair_index": 55,
+      "physical_min_distance_m": 0.29774289548748945,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3874.826788366511,
+        4538.215435380427,
+        5199.692936278078
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3701.3025652066635,
+        4351.951466611582
+      ],
+      "pair_index": 56,
+      "physical_min_distance_m": 0.3878423342005927,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3701.3025652066635,
+        4351.951466611582,
+        5010.211840560471
+      ],
+      "source_fps": 30.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        3062.863401260989,
+        3781.0461777390074
+      ],
+      "pair_index": 57,
+      "physical_min_distance_m": 0.3408613474400947,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3062.863401260989,
+        3781.0461777390074,
+        4384.097306531902
+      ],
+      "source_fps": 15.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        2837.79883824688,
+        3536.474445393518
+      ],
+      "pair_index": 58,
+      "physical_min_distance_m": 0.3505569342531187,
+      "positive_event_count": 1,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        2837.79883824688,
+        3536.474445393518,
+        4187.284615315767
+      ],
+      "source_fps": 20.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 3,
+      "control_extra_events": 1,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3994.566356050784,
+        4624.645415249653
+      ],
+      "pair_index": 59,
+      "physical_min_distance_m": 0.3808406702816689,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3994.566356050784,
+        4624.645415249653,
+        5251.200759836813
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        2878.5436911974775,
+        3584.8474713120804
+      ],
+      "pair_index": 60,
+      "physical_min_distance_m": 0.33770751241305036,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        2878.5436911974775,
+        3584.8474713120804,
+        4226.352759242664
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        4036.076383679503,
+        4681.657902282816
+      ],
+      "pair_index": 61,
+      "physical_min_distance_m": 0.3293208517803736,
+      "positive_event_count": 3,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        4036.076383679503,
+        4681.657902282816,
+        5371.63380087006
+      ],
+      "source_fps": 20.0,
+      "target_matched": true,
+      "target_observable": true
+    },
+    {
+      "clean_control": true,
+      "clean_useful_pair": false,
+      "control_event_count": 2,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": true,
+      "control_truth_ms": [
+        3850.6592640167983,
+        4480.033075833644
+      ],
+      "pair_index": 62,
+      "physical_min_distance_m": 0.2868299090260175,
+      "positive_event_count": 3,
+      "positive_extra_events": 1,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": true,
+      "positive_truth_ms": [
+        3850.6592640167983,
+        4480.033075833644,
+        5166.389413082478
+      ],
+      "source_fps": 30.0,
+      "target_matched": false,
+      "target_observable": true
+    },
+    {
+      "clean_control": false,
+      "clean_useful_pair": false,
+      "control_event_count": 1,
+      "control_extra_events": 0,
+      "control_observable_truths": 2,
+      "control_ordinary_both_matched": false,
+      "control_truth_ms": [
+        2937.634759107953,
+        3548.5478992347707
+      ],
+      "pair_index": 63,
+      "physical_min_distance_m": 0.3661431229874021,
+      "positive_event_count": 2,
+      "positive_extra_events": 0,
+      "positive_observable_truths": 3,
+      "positive_ordinary_both_matched": false,
+      "positive_truth_ms": [
+        2937.634759107953,
+        3548.5478992347707,
+        4223.578999665349
+      ],
+      "source_fps": 15.0,
+      "target_matched": true,
+      "target_observable": true
+    }
+  ],
+  "policy": "Ranges are composed only from the existing synthetic tangential and close-crossing physical contracts. Reviewed sequence evidence only motivates testing the combination and does not select parameters.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026119120,
+  "seed_disposition": "consumed_design_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "clean_controls": 27,
+    "clean_useful_pairs": 10,
+    "control_fully_observable": 56,
+    "pairs": 64,
+    "physical_min_distance_m": {
+      "median": 0.3408613474400947,
+      "min": 0.25875466187204266
+    },
+    "positive_fully_observable": 53,
+    "positive_ordinary_both_matched": 44,
+    "source_fps": {
+      "15": 22,
+      "20": 21,
+      "30": 21
+    },
+    "target_miss_rate": 0.43333333333333335,
+    "target_missed": 26,
+    "target_observable": 60
+  },
+  "synthetic_only": true,
+  "training_crowded_worlds_sha256": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+  "training_scene_crossing_sha256": "c0042a470366b8de39775092fc0d5fa7ef10256c071f7c60773e3ac95cd02b35",
+  "training_worlds_sha256": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+}

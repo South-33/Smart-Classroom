@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_close_composition_v4_control_failure_diagnostic",
+  "date": "2026-11-04",
+  "decision": "reject_procedural_composition_before_training",
+  "source_result": "pipeline/passage/benchmark/receipts/tangential-close-composition-census-v4-20261104.json",
+  "source_result_sha256": "8187507bcf18cb2a5dad807b7499f7c4e09e1ca865b9f0652fe9e3ce2fcd13ad",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "population": {
+    "pairs": 64,
+    "target_observable": 60,
+    "target_missed": 26,
+    "target_miss_rate": 0.43333333333333335,
+    "clean_controls": 27,
+    "clean_useful_pairs": 10
+  },
+  "control_failures": {
+    "unclean_controls": 37,
+    "ordinary_close_exit_missed": 16,
+    "extra_event": 25,
+    "both_miss_and_extra": 4,
+    "miss_only": 12,
+    "extra_only": 21
+  },
+  "by_source_fps": {
+    "15": {"pairs": 22, "clean_controls": 11, "clean_useful_pairs": 3, "target_missed": 6, "control_ordinary_miss": 9, "control_extra_event": 5},
+    "20": {"pairs": 21, "clean_controls": 11, "clean_useful_pairs": 5, "target_missed": 10, "control_ordinary_miss": 3, "control_extra_event": 7},
+    "30": {"pairs": 21, "clean_controls": 5, "clean_useful_pairs": 2, "target_missed": 10, "control_ordinary_miss": 4, "control_extra_event": 13}
+  },
+  "interpretation": "The composition reproduces strong third-exit pressure, but the matched turnback branch is not a selective negative. Most control failures include an extra event, and 30 FPS controls are especially noisy. Training on this consumed family would teach from a procedural observation ambiguity rather than isolate the reviewed crowded close source-edge mechanism.",
+  "next_step": "Do not tune geometry or pair selection on seed 2026119120. If observation fidelity continues, move the already-qualified tangential source path and matched close actors through the full-resolution RGB renderer plus production detector and TrackTrack, with a small predetermined matched exit/turnback diagnostic before any training family is created."
+}
