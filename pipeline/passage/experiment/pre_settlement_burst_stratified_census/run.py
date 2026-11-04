@@ -38,10 +38,10 @@ from pipeline.passage.training.source_binding import (
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-refreeze-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-final-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-20261104.json"
 
-SEED = 2026117590
+SEED = 2026118090
 SOURCE_COUNTS = {
     "multi_crossing": 72,
     "continuous_stream": 24,
@@ -300,6 +300,11 @@ def _freeze_payload() -> dict[str, Any]:
             "path": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-freeze-20261104.json",
             "seed": 2026117290,
             "reason": "Seed 7290 had already been consumed by a technical-only routing smoke before the stratified run started. That run was terminated before any result receipt was created. This refreeze changes only the seed binding.",
+        },
+        "supersedes_unused_reservation": {
+            "path": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-refreeze-20261104.json",
+            "seed": 2026117590,
+            "reason": "Seed 7590 was frozen but not generated after another active worktree independently reserved the same scientific seed. Seed 8090 was verified absent from every active worktree before this final binding.",
         },
     }
 
