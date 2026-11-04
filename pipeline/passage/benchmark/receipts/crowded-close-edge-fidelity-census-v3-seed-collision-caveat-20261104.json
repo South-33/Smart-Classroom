@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "passage_crowded_close_edge_fidelity_census_v3_seed_collision_caveat",
+  "date": "2026-11-04",
+  "decision": "diagnostic_only_seed_not_fresh",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "seed": 2026119110,
+  "prior_use": {
+    "path": "pipeline/passage/benchmark/receipts/tangential-close-composition-census-v4-smoke-20261104.json",
+    "sha256": "168919b55de0c6cc66f2226152d97494d02bf4bfc1ba06ec79a54b168c5a43c7",
+    "disposition": "consumed_technical_only_do_not_reuse"
+  },
+  "affected_result": {
+    "path": "pipeline/passage/benchmark/receipts/crowded-close-edge-fidelity-census-v3-20261104.json",
+    "sha256": "d5ce7fa4ae6dd4f63542bcaa8c9f75adfc021484e0898f28102152b055d42ae7"
+  },
+  "allowed_use": "Diagnosis only. The failed procedural result may corroborate independent procedural-route rejections, but it cannot qualify or close a mechanism by itself and must not be called fresh scientific evidence.",
+  "next_step": "Use the separately frozen full-resolution rendered crowded-edge protocol with untouched scientific phase seed 2026119260 and background search range 2026119250-2026119259."
+}
