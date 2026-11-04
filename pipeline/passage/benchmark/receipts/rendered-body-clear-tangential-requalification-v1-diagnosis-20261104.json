@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-04",
+  "decision": "close_historical_route_and_static_preroll_antecedent",
+  "diagnosis": {
+    "baseline_occurs_during_stationary_hold": true,
+    "baseline_offset_ms": -1500.0,
+    "baseline_world_ms": 1498.3168067388165,
+    "corrected_held_start_heading_xy": [
+      -0.10088657,
+      0.00043042
+    ],
+    "corrected_positive_runtime_observations": 0,
+    "corrected_positive_source_track_ids": [],
+    "corrected_raw_destination_supported": true,
+    "corrected_raw_source": {
+      "baseline": {
+        "confidence": 0.0556,
+        "frame_index": 22,
+        "target_iou": 0.962164139699239
+      },
+      "minus500": {
+        "best_candidate_confidence": 0.068,
+        "frame_index": 37,
+        "target_iou": 0.1370740092743316
+      },
+      "near_final": {
+        "confidence": 0.213369,
+        "frame_index": 41,
+        "target_iou": 0.867892417813261
+      }
+    },
+    "historical_held_start_heading_xy": [
+      0.35,
+      -1.2
+    ],
+    "historical_source_track_ids": [
+      1
+    ],
+    "historical_width_fraction": {
+      "baseline": 0.39375,
+      "final": 0.196875,
+      "minus500": 0.26927083333333335
+    },
+    "physical_crossing_ms": 2998.3168067388165,
+    "source_pre_roll_ms": 2200.0
+  },
+  "historical_antecedent": "pipeline/passage/benchmark/receipts/rendered-body-clear-tangential-fidelity-20261104.json",
+  "historical_antecedent_sha256": "5e42446369c32c172ae53d110f1ce9cfe2ff4d15ae6b50d88700ee9c6b3cf9bc",
+  "interpretation": "The historical isolated RGB narrowing antecedent depended on a renderer defect during a 2.2 s stationary source hold. After the generic heading repair, the exact route at zero gait phase no longer forms the source track required by the gate; the positive branch produced zero RuntimeTape observations even though raw destination detector support remained. The old route is therefore not a valid corrected-renderer observation-fidelity owner.",
+  "kind": "passage_rendered_body_clear_tangential_requalification_diagnosis",
+  "next_question": "Do not tune this consumed route, pose phase, detector, TrackTrack or Passage. If RGB fidelity continues, replace the artificial stationary pre-roll with a fresh physically continuous source approach selected without Passage scores, then test the corrected renderer with matched exit/turnback controls before adding crowd context.",
+  "production_action": "none_P065_retained",
+  "result_gate": {
+    "checks": {
+      "control_path_clear": true,
+      "control_prebranch_widths_exact": false,
+      "control_source_baseline": false,
+      "control_source_minus500": false,
+      "control_source_single_track": false,
+      "control_truth_count": true,
+      "equal_actor_duration": true,
+      "positive_path_clear": true,
+      "positive_raw_destination_support": true,
+      "positive_source_baseline": false,
+      "positive_source_final": false,
+      "positive_source_minus500": false,
+      "positive_source_narrows_by_minus500": false,
+      "positive_source_narrows_further_by_final": false,
+      "positive_source_single_track": false,
+      "positive_truth_count": true,
+      "prebranch_pixels_exact": true,
+      "shared_prefix_headings": true
+    },
+    "pass": false
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_result": "pipeline/passage/benchmark/receipts/rendered-body-clear-tangential-requalification-v1-20261104.json",
+  "source_result_sha256": "35d855ae9df1c417f10e9c4f078654ee8527cd6b2af1473048a95931eacbb282",
+  "synthetic_only": true
+}

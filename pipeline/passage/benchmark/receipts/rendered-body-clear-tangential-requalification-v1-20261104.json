@@ -1,0 +1,130 @@
+{
+  "bindings": {
+    "asset_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "helper_sha256": "e0de4acd3f20fad8057a23f633dc5559eac72803fb59c59437b77b05e908c03a",
+    "prior_rgb_sha256": "5e42446369c32c172ae53d110f1ce9cfe2ff4d15ae6b50d88700ee9c6b3cf9bc",
+    "render_owner_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "v3_diagnosis_sha256": "17cedbe2d49ae26920235ab9f408b622b214ce8ff4bef6d461a1398272fb3cc9"
+  },
+  "control": {
+    "animation_phase_offset_fraction": 0.0,
+    "branch": "control",
+    "frame_set_sha256": "edf563c6deebfd762e251f61aa2554a37da9e4983d5b629895e4cd80a2596d5b",
+    "manifest_sha256": "aa2459ab0fc6d6972c4527ff7cf06da7f22c3b1a41cf58aad6b73962ab035eee",
+    "observations": 15,
+    "perception_detail_sha256": "f2dc9f78b73cdf60fab81ce6d5b56590ad92e4227ef978c2cf058d3bf733fbec",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "b23531bb0225bae131052fcd357f0e902dcc594f843c3b6bdac76e24902e7c97",
+    "profile": {
+      "baseline": null,
+      "clean_rows": 12,
+      "final": null,
+      "minus500": null,
+      "track_ids": []
+    },
+    "raw_destination": {
+      "count": 0,
+      "first": null,
+      "max_target_iou": null,
+      "supported": false
+    },
+    "render_wall_seconds": 95.16114609999931,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "runtime_tape_sha256": "33882816a1274743c886e3ad2ec5cb73835b52309b6a3e6248e6389aa31994e7",
+    "source_frames": 76,
+    "spec_sha256": "c91d698d78f8e4b58b2375a75dd2cd40d757862698bb567c04e2bf8ca378ab5f"
+  },
+  "date": "2026-11-04",
+  "decision": "corrected_isolated_rgb_mechanism_fail",
+  "gate": {
+    "checks": {
+      "control_path_clear": true,
+      "control_prebranch_widths_exact": false,
+      "control_source_baseline": false,
+      "control_source_minus500": false,
+      "control_source_single_track": false,
+      "control_truth_count": true,
+      "equal_actor_duration": true,
+      "positive_path_clear": true,
+      "positive_raw_destination_support": true,
+      "positive_source_baseline": false,
+      "positive_source_final": false,
+      "positive_source_minus500": false,
+      "positive_source_narrows_by_minus500": false,
+      "positive_source_narrows_further_by_final": false,
+      "positive_source_single_track": false,
+      "positive_truth_count": true,
+      "prebranch_pixels_exact": true,
+      "shared_prefix_headings": true
+    },
+    "pass": false
+  },
+  "kind": "passage_rendered_body_clear_tangential_requalification",
+  "physical": {
+    "branch_ms": 2738.316806738817,
+    "checks": {
+      "control_path_clear": true,
+      "control_truth_count": true,
+      "equal_actor_duration": true,
+      "positive_path_clear": true,
+      "positive_truth_count": true,
+      "shared_prefix_headings": true
+    },
+    "control_duration_ms": 4948.316806738817,
+    "control_truth": [],
+    "pass": true,
+    "positive_duration_ms": 4948.316806738817,
+    "positive_truth": [
+      {
+        "actor_id": "primary-edge",
+        "direction": "exit",
+        "timestamp_ms": 2998.3168067388165
+      }
+    ]
+  },
+  "policy": "Full-resolution synthetic RGB perception requalification only. Passage is not scored and zero gait phase is fixed before rendering.",
+  "positive": {
+    "animation_phase_offset_fraction": 0.0,
+    "branch": "positive",
+    "frame_set_sha256": "f02a8361b46c913571e86a56553a239ac1b5b6b4d2b6525db61d3728a2bbbb26",
+    "manifest_sha256": "db6f11a956cc015ed35f1e8c4f577378407581390a40d8ba6c8deff5f8211e43",
+    "observations": 0,
+    "perception_detail_sha256": "a7bf895c129fda51fc51f9c7ec0c539ab4084d5ea9502156e01c04896712e4c9",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "b23531bb0225bae131052fcd357f0e902dcc594f843c3b6bdac76e24902e7c97",
+    "profile": {
+      "baseline": null,
+      "clean_rows": 0,
+      "final": null,
+      "minus500": null,
+      "track_ids": []
+    },
+    "raw_destination": {
+      "count": 8,
+      "first": {
+        "confidence": 0.05672,
+        "frame_index": 54,
+        "target_iou": 0.6816551822633405,
+        "timestamp_ms": 3600.0
+      },
+      "max_target_iou": 0.855043729798509,
+      "supported": true
+    },
+    "render_wall_seconds": 92.157247799998,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "runtime_tape_sha256": "8cc759ce3cb1a4d0a184278cd57e6bbcf33e788845db74d116f6d00a3cad0487",
+    "source_frames": 76,
+    "spec_sha256": "5eb297116e7104e86172f4c4dd87a96610c62ea88b91d3f5d99193fdf29ebe71"
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true
+}
