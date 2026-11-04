@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "passage_event_owned_anonymous_route_count_debug_harness_failure",
+  "date": "2026-11-04",
+  "decision": "no_population_evidence_seed_consumed",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_debug_seed": 2026115690,
+  "retired_companion_technical_seed": 2026115691,
+  "failure_stage": "debug_census_harness_summary_before_population_output",
+  "failure": "The helper was concurrently refactored from route-level auxiliary ownership to event-level-only supervision while the 5690 process was running. The running process reached a stale _candidate_summary path that expected CachedRoute.aux_label after the dataclass no longer exposed that field, raising AttributeError before a census result was emitted.",
+  "evidence_policy": "Do not infer route-set coverage, cardinality quality, classifier quality, or acceptance from this failed run. Do not reuse seed 5690. Seed 5691 was never run but is retired with the failed diagnostic pair to keep provenance unambiguous.",
+  "next_diagnostic_seeds": {
+    "debug": 2026115790,
+    "technical": 2026115791
+  }
+}

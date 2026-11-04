@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "kind": "passage_event_owned_anonymous_route_count_debug_census",
+  "date": "2026-11-04",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "debug_seed": 2026115790,
+  "helper_sha256": "bef70bb949ec157201bd8fc104ea166a202ad9c40fa9e54a102db0ffde48e758",
+  "worlds": 123,
+  "events": 86,
+  "positives": 8,
+  "negatives": 78,
+  "false_p065_events": 7,
+  "routes": 304,
+  "population": {
+    "p065_exit_events": 86,
+    "p065_truth_matched_exit_events": 79,
+    "residual_exit_truth_events": 15,
+    "assigned_close_extra_truth_events": 9,
+    "positive_split_events": 8,
+    "negative_split_events": 78,
+    "incomplete_split_decisions": 0,
+    "candidate_set_size": {
+      "min": 1,
+      "median": 2,
+      "p95": 10,
+      "max": 11
+    }
+  },
+  "positive_events_by_family": {
+    "dense_crowd": 2,
+    "local_multiplicity": 1,
+    "multi_crossing": 5
+  },
+  "raw_route_cardinality": {
+    "overall_ap": 0.1914708174398097,
+    "overall_auc": 0.6794871794871795,
+    "dense_crowd_ap": 0.30952380952380953,
+    "local_multiplicity_ap": 0.03333333333333333,
+    "multi_crossing_ap": 0.20833333333333334
+  },
+  "interpretation": "The event-owned population contains both positive and negative decisions with bounded route-set sizes and no incomplete decision windows. Raw route cardinality is a poor multiplicity signal, so any later gain must use anonymous trace content rather than route count alone. This census does not select weights, architecture, threshold or acceptance parameters."
+}

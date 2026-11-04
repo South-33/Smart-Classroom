@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "passage_event_owned_anonymous_route_count_routing_smoke",
+  "date": "2026-11-04",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "technical_seed": 2026115891,
+  "helper_sha256": "bef70bb949ec157201bd8fc104ea166a202ad9c40fa9e54a102db0ffde48e758",
+  "worlds": 24,
+  "events": 14,
+  "route_renumber_feature_max_abs_error": 0.0,
+  "candidate_order_score_max_abs_error": 0.0,
+  "identity_policy": "Numeric local route values are equality/routing keys only. Renumbering route values changes no learned tensor, candidate ordering is permutation invariant, and no synthetic actor-to-route ownership is built.",
+  "note": "The original companion technical seed 2026115691 was retired with the failed 5690 diagnostic pair. This fresh smoke overrides only the diagnostic TECHNICAL_SEED at invocation; it does not alter the frozen learning protocol or selection seeds."
+}
