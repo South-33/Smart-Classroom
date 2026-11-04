@@ -1,0 +1,3551 @@
+{
+  "bindings": {
+    "helper_sha256": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "real_manifest": {
+      "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+      "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+    },
+    "real_report": {
+      "path": "pipeline\\passage\\output\\tmp\\p065-fixed-camera-integrity.json",
+      "sha256": "01372cc8e1dce72fa5e40ad2fbc88b42bcb8c8920b9133544a018cd51ed6a932"
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "diagnosis_only_no_model_selection",
+  "derived_postprocess": "Normalized source-width trajectories were derived only from raw real/synthetic profiles already stored in this receipt; no data were regenerated and seed 2026114190 was not reused.",
+  "interpretation_limit": "This is a diagnosis census, not a distribution-matching objective. A large gap may justify investigating a generic physical/perception cause. It must not be optimized directly against these reviewed windows.",
+  "kind": "passage_observation_sequence_fidelity_census",
+  "policy": "Reviewed real labels select and describe diagnosis windows only. They do not set synthetic generator parameters, model weights, epochs, thresholds, decoder settings, or acceptance criteria. Synthetic actor identity is scorer-only after the RuntimeTape exists.",
+  "real_miss_census": {
+    "close_neighbor_within_3000ms": 13,
+    "entry_misses": 13,
+    "exit_misses": 25,
+    "fragmented_same_camera": 2,
+    "misses": 38,
+    "one_view": 5,
+    "repeated_session": 17,
+    "scene_peak_people_ge_3": 23,
+    "scene_peak_people_ge_5": 19
+  },
+  "real_miss_sequence_aggregate": {
+    "destination_first_relative_ms_median": -9.209434192634035,
+    "destination_track_count_median": 1.0,
+    "scene_peak_people_median": 9.0,
+    "source_last_relative_ms_median": -127.419411942632,
+    "source_track_count_median": 1.0,
+    "trajectory": {
+      "destination": [
+        {
+          "bbox_height_median": 0.674074074074074,
+          "bbox_width_median": 0.0671875,
+          "detector_confidence_median": 0.67236328125,
+          "offset_ms": -1500.0,
+          "pose_mean_confidence_median": 0.0267943774952608,
+          "pose_visible_fraction_median": 0.0,
+          "support_fraction": 0.1111111111111111
+        },
+        {
+          "bbox_height_median": 0.774074074074074,
+          "bbox_width_median": 0.32916666666666666,
+          "detector_confidence_median": 0.88330078125,
+          "offset_ms": -1000.0,
+          "pose_mean_confidence_median": 0.057711404912612015,
+          "pose_visible_fraction_median": 0.058823529411764705,
+          "support_fraction": 0.1111111111111111
+        },
+        {
+          "bbox_height_median": 0.6509259259259259,
+          "bbox_width_median": 0.36614583333333334,
+          "detector_confidence_median": 0.88134765625,
+          "offset_ms": -500.0,
+          "pose_mean_confidence_median": 0.10558402888915117,
+          "pose_visible_fraction_median": 0.1764705882352941,
+          "support_fraction": 0.2222222222222222
+        },
+        {
+          "bbox_height_median": 0.7115740740740741,
+          "bbox_width_median": 0.17239583333333333,
+          "detector_confidence_median": 0.4647216796875,
+          "offset_ms": 0.0,
+          "pose_mean_confidence_median": 0.09892584295833812,
+          "pose_visible_fraction_median": 0.11764705882352941,
+          "support_fraction": 0.8888888888888888
+        },
+        {
+          "bbox_height_median": 0.700925925925926,
+          "bbox_width_median": 0.35572916666666665,
+          "detector_confidence_median": 0.5458984375,
+          "offset_ms": 500.0,
+          "pose_mean_confidence_median": 0.188563792144551,
+          "pose_visible_fraction_median": 0.23529411764705882,
+          "support_fraction": 0.7777777777777778
+        },
+        {
+          "bbox_height_median": 0.6087962962962963,
+          "bbox_width_median": 0.421875,
+          "detector_confidence_median": 0.842041015625,
+          "offset_ms": 1000.0,
+          "pose_mean_confidence_median": 0.14494042361483855,
+          "pose_visible_fraction_median": 0.20588235294117646,
+          "support_fraction": 0.6666666666666666
+        },
+        {
+          "bbox_height_median": 0.5828703703703704,
+          "bbox_width_median": 0.40494791666666663,
+          "detector_confidence_median": 0.92724609375,
+          "offset_ms": 1500.0,
+          "pose_mean_confidence_median": 0.21295648287324345,
+          "pose_visible_fraction_median": 0.23529411764705882,
+          "support_fraction": 0.6666666666666666
+        }
+      ],
+      "source": [
+        {
+          "bbox_height_median": 0.6712962962962963,
+          "bbox_width_median": 0.42708333333333337,
+          "detector_confidence_median": 0.90283203125,
+          "offset_ms": -1500.0,
+          "pose_mean_confidence_median": 0.3114271146409652,
+          "pose_visible_fraction_median": 0.35294117647058826,
+          "support_fraction": 0.8888888888888888
+        },
+        {
+          "bbox_height_median": 0.5805555555555556,
+          "bbox_width_median": 0.37135416666666665,
+          "detector_confidence_median": 0.74169921875,
+          "offset_ms": -1000.0,
+          "pose_mean_confidence_median": 0.23035683351404526,
+          "pose_visible_fraction_median": 0.29411764705882354,
+          "support_fraction": 0.7777777777777778
+        },
+        {
+          "bbox_height_median": 0.5777777777777777,
+          "bbox_width_median": 0.2953125,
+          "detector_confidence_median": 0.7373046875,
+          "offset_ms": -500.0,
+          "pose_mean_confidence_median": 0.07838050056906308,
+          "pose_visible_fraction_median": 0.11764705882352941,
+          "support_fraction": 0.7777777777777778
+        },
+        {
+          "bbox_height_median": 0.5231481481481481,
+          "bbox_width_median": 0.140625,
+          "detector_confidence_median": 0.618408203125,
+          "offset_ms": 0.0,
+          "pose_mean_confidence_median": 0.1717101826387293,
+          "pose_visible_fraction_median": 0.23529411764705882,
+          "support_fraction": 0.6666666666666666
+        },
+        {
+          "bbox_height_median": 0.2814814814814815,
+          "bbox_width_median": 0.10989583333333333,
+          "detector_confidence_median": 0.6962890625,
+          "offset_ms": 500.0,
+          "pose_mean_confidence_median": 0.30129466337316174,
+          "pose_visible_fraction_median": 0.4117647058823529,
+          "support_fraction": 0.3333333333333333
+        },
+        {
+          "bbox_height_median": 0.2814814814814815,
+          "bbox_width_median": 0.12447916666666667,
+          "detector_confidence_median": 0.57177734375,
+          "offset_ms": 1000.0,
+          "pose_mean_confidence_median": 0.3854892955106847,
+          "pose_visible_fraction_median": 0.47058823529411764,
+          "support_fraction": 0.3333333333333333
+        },
+        {
+          "bbox_height_median": 0.2796296296296296,
+          "bbox_width_median": 0.09166666666666666,
+          "detector_confidence_median": 0.44287109375,
+          "offset_ms": 1500.0,
+          "pose_mean_confidence_median": 0.2585320192224839,
+          "pose_visible_fraction_median": 0.35294117647058826,
+          "support_fraction": 0.3333333333333333
+        }
+      ]
+    },
+    "windows": 9
+  },
+  "real_selection_policy": {
+    "groups": {
+      "close_dense_exit": 5,
+      "fragmented_entry": 1,
+      "hard_negative_crowd": 1,
+      "isolated_dense_exit": 2,
+      "one_view_exit": 1
+    },
+    "ordering": "Within each group, highest anonymous scene population first, then session/event id; prefer a new session for dense groups.",
+    "windows": 10
+  },
+  "schema_version": 1,
+  "selected_real_windows": [
+    {
+      "close_neighbor": true,
+      "direction": "exit",
+      "event_id": "exit-00175333-00177067",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": -1361.672666307073,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1919.565237307077,
+            "last_relative_ms": 1520.8640666929132,
+            "max_same_track_gap_ms": 1467.731386999978,
+            "observations": 21,
+            "track_ids": [
+              2416
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9027777777777778,
+                  "bbox_height": 0.3314814814814815,
+                  "bbox_width": 0.0828125,
+                  "detector_confidence": 0.50390625,
+                  "pose_mean_confidence": 0.5042347627527574,
+                  "pose_visible_fraction": 0.7058823529411765
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.7972222222222223,
+                  "bbox_height": 0.23425925925925925,
+                  "bbox_width": 0.10260416666666666,
+                  "detector_confidence": 0.0966796875,
+                  "pose_mean_confidence": 0.22922874899471507,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.7296296296296296,
+                  "bbox_height": 0.19074074074074074,
+                  "bbox_width": 0.06354166666666666,
+                  "detector_confidence": 0.322509765625,
+                  "pose_mean_confidence": 0.30129466337316174,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.7518518518518519,
+                  "bbox_height": 0.21296296296296297,
+                  "bbox_width": 0.0625,
+                  "detector_confidence": 0.5390625,
+                  "pose_mean_confidence": 0.3854892955106847,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.687037037037037,
+                  "bbox_height": 0.14907407407407408,
+                  "bbox_width": 0.0640625,
+                  "detector_confidence": 0.42236328125,
+                  "pose_mean_confidence": 0.2585320192224839,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1361.672666307073,
+            "last_relative_ms": 805.0217296929331,
+            "max_same_track_gap_ms": 101.67503399998532,
+            "observations": 33,
+            "track_ids": [
+              164
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.674074074074074,
+                  "bbox_width": 0.0671875,
+                  "detector_confidence": 0.67236328125,
+                  "pose_mean_confidence": 0.0267943774952608,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.774074074074074,
+                  "bbox_width": 0.32916666666666666,
+                  "detector_confidence": 0.88330078125,
+                  "pose_mean_confidence": 0.057711404912612015,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.6462962962962963,
+                  "bbox_width": 0.40625,
+                  "detector_confidence": 0.93701171875,
+                  "pose_mean_confidence": 0.16615694410660686,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.5731481481481482,
+                  "bbox_width": 0.3567708333333333,
+                  "detector_confidence": 0.93603515625,
+                  "pose_mean_confidence": 0.21864069910610423,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.5583333333333333,
+                  "bbox_width": 0.35572916666666665,
+                  "detector_confidence": 0.5458984375,
+                  "pose_mean_confidence": 0.26418211880852194,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.287962962962963,
+                  "bbox_width": 0.23072916666666668,
+                  "detector_confidence": 0.1446533203125,
+                  "pose_mean_confidence": 0.06692751716164981,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 12,
+          "inside": 12,
+          "outside": 3
+        },
+        "source_last_relative_ms": 1520.8640666929132,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "close_dense_exit",
+      "session_id": "20260929_102235_7652d850"
+    },
+    {
+      "close_neighbor": true,
+      "direction": "exit",
+      "event_id": "exit-00029600-00031200",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": -24.735167000002548,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1969.323862000001,
+            "last_relative_ms": -266.48650500000076,
+            "max_same_track_gap_ms": 133.57064600000012,
+            "observations": 25,
+            "track_ids": [
+              101
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.5574074074074075,
+                  "bbox_width": 0.31302083333333336,
+                  "detector_confidence": 0.8984375,
+                  "pose_mean_confidence": 0.33234194797628064,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.5805555555555556,
+                  "bbox_width": 0.3385416666666667,
+                  "detector_confidence": 0.8447265625,
+                  "pose_mean_confidence": 0.2850554971133961,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.6018518518518519,
+                  "bbox_width": 0.2953125,
+                  "detector_confidence": 0.7373046875,
+                  "pose_mean_confidence": 0.07838050056906308,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9898148148148148,
+                  "bbox_height": 0.562037037037037,
+                  "bbox_width": 0.14947916666666666,
+                  "detector_confidence": 0.57373046875,
+                  "pose_mean_confidence": 0.048471506904153264,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -24.735167000002548,
+            "last_relative_ms": 1874.6683469999953,
+            "max_same_track_gap_ms": 1399.815389000003,
+            "observations": 9,
+            "track_ids": [
+              25
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.3824074074074074,
+                  "bbox_width": 0.13125,
+                  "detector_confidence": 0.32421875,
+                  "pose_mean_confidence": 0.08050368813907399,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.42407407407407405,
+                  "bbox_width": 0.37395833333333334,
+                  "detector_confidence": 0.64794921875,
+                  "pose_mean_confidence": 0.174043290755328,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 11,
+          "inside": 11,
+          "outside": 3
+        },
+        "source_last_relative_ms": -266.48650500000076,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "close_dense_exit",
+      "session_id": "20260926_095952_0f954166"
+    },
+    {
+      "close_neighbor": true,
+      "direction": "exit",
+      "event_id": "exit-00006067-00007667",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": 173.17071843517806,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1968.2913195648216,
+            "last_relative_ms": 1301.0671794351774,
+            "max_same_track_gap_ms": 133.53582599999936,
+            "observations": 48,
+            "track_ids": [
+              111
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.3888888888888889,
+                  "bbox_width": 0.3026041666666667,
+                  "detector_confidence": 0.79052734375,
+                  "pose_mean_confidence": 0.2905122813056497,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.4666666666666667,
+                  "bbox_width": 0.30364583333333334,
+                  "detector_confidence": 0.74169921875,
+                  "pose_mean_confidence": 0.23035683351404526,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.5777777777777777,
+                  "bbox_width": 0.31927083333333334,
+                  "detector_confidence": 0.8115234375,
+                  "pose_mean_confidence": 0.059483696432674635,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.4842592592592593,
+                  "bbox_width": 0.13177083333333334,
+                  "detector_confidence": 0.8935546875,
+                  "pose_mean_confidence": 0.23905810889075785,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.4935185185185185,
+                  "bbox_width": 0.13229166666666667,
+                  "detector_confidence": 0.89208984375,
+                  "pose_mean_confidence": 0.24530884097604191,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.487962962962963,
+                  "bbox_width": 0.12760416666666666,
+                  "detector_confidence": 0.88427734375,
+                  "pose_mean_confidence": 0.24247310442083023,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.4824074074074074,
+                  "bbox_width": 0.09166666666666666,
+                  "detector_confidence": 0.556640625,
+                  "pose_mean_confidence": 0.2006351527045755,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 173.17071843517806,
+            "last_relative_ms": 1972.005841435178,
+            "max_same_track_gap_ms": 133.9226609999987,
+            "observations": 28,
+            "track_ids": [
+              28
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9916666666666667,
+                  "bbox_height": 0.37222222222222223,
+                  "bbox_width": 0.16770833333333332,
+                  "detector_confidence": 0.63623046875,
+                  "pose_mean_confidence": 0.04871340358958525,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.3351851851851852,
+                  "bbox_width": 0.33229166666666665,
+                  "detector_confidence": 0.4638671875,
+                  "pose_mean_confidence": 0.10157540265251608,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.4074074074074074,
+                  "bbox_width": 0.4041666666666667,
+                  "detector_confidence": 0.662109375,
+                  "pose_mean_confidence": 0.0902236489688649,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.4324074074074074,
+                  "bbox_width": 0.30885416666666665,
+                  "detector_confidence": 0.79443359375,
+                  "pose_mean_confidence": 0.19874722817364862,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_last_relative_ms": 1301.0671794351774,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "close_dense_exit",
+      "session_id": "20260926_100059_24f86057"
+    },
+    {
+      "close_neighbor": true,
+      "direction": "exit",
+      "event_id": "exit-00035933-00037467",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": -46.249451263516676,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1986.0668442635142,
+            "last_relative_ms": -650.9127562635185,
+            "max_same_track_gap_ms": 198.9542169999986,
+            "observations": 18,
+            "track_ids": [
+              3504
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.9925925925925926,
+                  "bbox_width": 0.6515625,
+                  "detector_confidence": 0.9375,
+                  "pose_mean_confidence": 0.18819716397453756,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9462962962962963,
+                  "bbox_height": 0.9407407407407408,
+                  "bbox_width": 0.4015625,
+                  "detector_confidence": 0.4931640625,
+                  "pose_mean_confidence": 0.0,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.2824074074074074,
+                  "bbox_width": 0.2604166666666667,
+                  "detector_confidence": 0.491455078125,
+                  "pose_mean_confidence": 0.0868063534007353,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -46.249451263516676,
+            "last_relative_ms": 254.58098173648614,
+            "max_same_track_gap_ms": 100.99310900000273,
+            "observations": 5,
+            "track_ids": [
+              1709
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.7194444444444444,
+                  "bbox_height": 0.18333333333333332,
+                  "bbox_width": 0.06354166666666666,
+                  "detector_confidence": 0.413818359375,
+                  "pose_mean_confidence": 0.4554479262408088,
+                  "pose_visible_fraction": 0.7058823529411765
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.7305555555555555,
+                  "bbox_height": 0.19166666666666668,
+                  "bbox_width": 0.057291666666666664,
+                  "detector_confidence": 0.09503173828125,
+                  "pose_mean_confidence": 0.37778248506433826,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 8,
+          "inside": 8,
+          "outside": 6
+        },
+        "source_last_relative_ms": -650.9127562635185,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "close_dense_exit",
+      "session_id": "20260923_090339_f1fc32d7"
+    },
+    {
+      "close_neighbor": true,
+      "direction": "exit",
+      "event_id": "exit-00005333-00006133",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": 6.316298614734478,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1969.3193713852652,
+            "last_relative_ms": -200.80710438526512,
+            "max_same_track_gap_ms": 100.16736799999944,
+            "observations": 27,
+            "track_ids": [
+              7
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.8629629629629629,
+                  "bbox_width": 0.5932291666666667,
+                  "detector_confidence": 0.9375,
+                  "pose_mean_confidence": 0.2664110870922313,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.8935185185185185,
+                  "bbox_width": 0.55625,
+                  "detector_confidence": 0.8720703125,
+                  "pose_mean_confidence": 0.30663350049187155,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.9833333333333333,
+                  "bbox_width": 0.5208333333333334,
+                  "detector_confidence": 0.85400390625,
+                  "pose_mean_confidence": 0.28747453058467193,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.987037037037037,
+                  "bbox_height": 0.9768518518518519,
+                  "bbox_width": 0.3614583333333333,
+                  "detector_confidence": 0.583984375,
+                  "pose_mean_confidence": 0.11419161628274356,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 6.316298614734478,
+            "last_relative_ms": 1972.072667614735,
+            "max_same_track_gap_ms": 129.472538,
+            "observations": 30,
+            "track_ids": [
+              134
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.9685185185185186,
+                  "bbox_width": 0.17708333333333334,
+                  "detector_confidence": 0.89892578125,
+                  "pose_mean_confidence": 0.09727203144746668,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.700925925925926,
+                  "bbox_width": 0.44375,
+                  "detector_confidence": 0.8701171875,
+                  "pose_mean_confidence": 0.33008609098546643,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.5592592592592592,
+                  "bbox_width": 0.32916666666666666,
+                  "detector_confidence": 0.75927734375,
+                  "pose_mean_confidence": 0.35158468695247874,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.5648148148148148,
+                  "bbox_width": 0.3109375,
+                  "detector_confidence": 0.947265625,
+                  "pose_mean_confidence": 0.41084802851957436,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 5,
+          "inside": 5,
+          "outside": 3
+        },
+        "source_last_relative_ms": -200.80710438526512,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "close_dense_exit",
+      "session_id": "20260926_083147_f264d15d"
+    },
+    {
+      "close_neighbor": false,
+      "direction": "exit",
+      "event_id": "exit-00168667-00170733",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": 95.45207095489604,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1969.4576180450968,
+            "last_relative_ms": 1969.3939559549035,
+            "max_same_track_gap_ms": 365.1777239999792,
+            "observations": 55,
+            "track_ids": [
+              1025
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.899074074074074,
+                  "bbox_height": 0.17592592592592593,
+                  "bbox_width": 0.084375,
+                  "detector_confidence": 0.1859130859375,
+                  "pose_mean_confidence": 0.6160314223345589,
+                  "pose_visible_fraction": 0.8235294117647058
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.2777777777777778,
+                  "bbox_width": 0.10625,
+                  "detector_confidence": 0.69921875,
+                  "pose_mean_confidence": 0.4575105554917279,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.2777777777777778,
+                  "bbox_width": 0.10833333333333334,
+                  "detector_confidence": 0.6826171875,
+                  "pose_mean_confidence": 0.42435769473805146,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.2777777777777778,
+                  "bbox_width": 0.1078125,
+                  "detector_confidence": 0.65283203125,
+                  "pose_mean_confidence": 0.4155740176930147,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.2814814814814815,
+                  "bbox_width": 0.10989583333333333,
+                  "detector_confidence": 0.6962890625,
+                  "pose_mean_confidence": 0.4184866512522978,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9888888888888889,
+                  "bbox_height": 0.2814814814814815,
+                  "bbox_width": 0.12447916666666667,
+                  "detector_confidence": 0.57177734375,
+                  "pose_mean_confidence": 0.41329148236443014,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9888888888888889,
+                  "bbox_height": 0.2796296296296296,
+                  "bbox_width": 0.15208333333333332,
+                  "detector_confidence": 0.44287109375,
+                  "pose_mean_confidence": 0.37926169002757354,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 95.45207095489604,
+            "last_relative_ms": 1961.8003649548918,
+            "max_same_track_gap_ms": 103.51818700000877,
+            "observations": 28,
+            "track_ids": [
+              98
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9879629629629629,
+                  "bbox_height": 0.85,
+                  "bbox_width": 0.4119791666666667,
+                  "detector_confidence": 0.391357421875,
+                  "pose_mean_confidence": 0.10586850432788625,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.7555555555555555,
+                  "bbox_width": 0.4864583333333333,
+                  "detector_confidence": 0.921875,
+                  "pose_mean_confidence": 0.15579257993137136,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.6583333333333333,
+                  "bbox_width": 0.47239583333333335,
+                  "detector_confidence": 0.93701171875,
+                  "pose_mean_confidence": 0.22546078527674956,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.6324074074074074,
+                  "bbox_width": 0.4359375,
+                  "detector_confidence": 0.947265625,
+                  "pose_mean_confidence": 0.22716573757283828,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 15,
+          "inside": 15,
+          "outside": 4
+        },
+        "source_last_relative_ms": 1969.3939559549035,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "isolated_dense_exit",
+      "session_id": "20260929_084635_5a16453e"
+    },
+    {
+      "close_neighbor": false,
+      "direction": "exit",
+      "event_id": "exit-00024000-00025400",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": 294.68228649999946,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1989.7037644999982,
+            "last_relative_ms": -54.03171949999887,
+            "max_same_track_gap_ms": 102.08648499999981,
+            "observations": 29,
+            "track_ids": [
+              1696
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.7851851851851852,
+                  "bbox_width": 0.5411458333333333,
+                  "detector_confidence": 0.94384765625,
+                  "pose_mean_confidence": 0.3620583800708546,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.9925925925925926,
+                  "bbox_width": 0.78125,
+                  "detector_confidence": 0.91845703125,
+                  "pose_mean_confidence": 0.2286363769980038,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.9851851851851852,
+                  "bbox_width": 0.428125,
+                  "detector_confidence": 0.8447265625,
+                  "pose_mean_confidence": 0.07480521412456737,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.987037037037037,
+                  "bbox_width": 0.26614583333333336,
+                  "detector_confidence": 0.8720703125,
+                  "pose_mean_confidence": 0.054156636490541345,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 294.68228649999946,
+            "last_relative_ms": 1996.5993455000025,
+            "max_same_track_gap_ms": 102.0032629999987,
+            "observations": 27,
+            "track_ids": [
+              143
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9814814814814815,
+                  "bbox_height": 0.8722222222222222,
+                  "bbox_width": 0.05,
+                  "detector_confidence": 0.515625,
+                  "pose_mean_confidence": 0.038703694063074445,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9888888888888889,
+                  "bbox_height": 0.8925925925925926,
+                  "bbox_width": 0.31875,
+                  "detector_confidence": 0.203857421875,
+                  "pose_mean_confidence": 0.0696407065672033,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.6824074074074075,
+                  "bbox_width": 0.4395833333333333,
+                  "detector_confidence": 0.93017578125,
+                  "pose_mean_confidence": 0.13231000830145442,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.600925925925926,
+                  "bbox_width": 0.4630208333333333,
+                  "detector_confidence": 0.9482421875,
+                  "pose_mean_confidence": 0.22935719700420604,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 14,
+          "inside": 14,
+          "outside": 1
+        },
+        "source_last_relative_ms": -54.03171949999887,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "repeated_session": true,
+      "selection_group": "isolated_dense_exit",
+      "session_id": "20260929_094635_4056d1af"
+    },
+    {
+      "close_neighbor": false,
+      "direction": "exit",
+      "event_id": "exit-00007600-00008667",
+      "fragmented": false,
+      "one_view": true,
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_role": "outside",
+        "destination_track_count": 0,
+        "roles": {
+          "inside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 2,
+          "inside": 1,
+          "outside": 2
+        },
+        "source_last_relative_ms": null,
+        "source_role": "inside",
+        "source_track_count": 0
+      },
+      "repeated_session": false,
+      "selection_group": "one_view_exit",
+      "session_id": "20261102_154149_abbea579"
+    },
+    {
+      "close_neighbor": false,
+      "direction": "entry",
+      "event_id": "entry-00001867-00003667",
+      "fragmented": true,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": -546.2317871973901,
+        "destination_role": "inside",
+        "destination_track_count": 2,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -546.2317871973901,
+            "last_relative_ms": 1985.1044638026096,
+            "max_same_track_gap_ms": 165.838573,
+            "observations": 45,
+            "track_ids": [
+              2608,
+              2609
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.6555555555555556,
+                  "bbox_width": 0.3260416666666667,
+                  "detector_confidence": 0.82568359375,
+                  "pose_mean_confidence": 0.04501111367169548,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9861111111111112,
+                  "bbox_height": 0.9231481481481482,
+                  "bbox_width": 0.8083333333333333,
+                  "detector_confidence": 0.07452392578125,
+                  "pose_mean_confidence": 0.10057965446920956,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9888888888888889,
+                  "bbox_height": 0.9805555555555555,
+                  "bbox_width": 0.8375,
+                  "detector_confidence": 0.8115234375,
+                  "pose_mean_confidence": 0.188563792144551,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.987037037037037,
+                  "bbox_width": 0.6166666666666667,
+                  "detector_confidence": 0.9248046875,
+                  "pose_mean_confidence": 0.15757083892822266,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.9833333333333333,
+                  "bbox_width": 0.6322916666666667,
+                  "detector_confidence": 0.9072265625,
+                  "pose_mean_confidence": 0.18459219091078816,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1951.8900201973902,
+            "last_relative_ms": -418.34919019739027,
+            "max_same_track_gap_ms": 133.28440799999998,
+            "observations": 23,
+            "track_ids": [
+              1574
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.9888888888888889,
+                  "bbox_width": 0.7895833333333333,
+                  "detector_confidence": 0.9072265625,
+                  "pose_mean_confidence": 0.22533843096564798,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9935185185185185,
+                  "bbox_height": 0.4787037037037037,
+                  "bbox_width": 0.37135416666666665,
+                  "detector_confidence": 0.315673828125,
+                  "pose_mean_confidence": 0.03187987383674173,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9898148148148148,
+                  "bbox_height": 0.5074074074074074,
+                  "bbox_width": 0.2552083333333333,
+                  "detector_confidence": 0.67578125,
+                  "pose_mean_confidence": 0.04100507848403033,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 1
+        },
+        "source_last_relative_ms": -418.34919019739027,
+        "source_role": "outside",
+        "source_track_count": 1
+      },
+      "repeated_session": false,
+      "selection_group": "fragmented_entry",
+      "session_id": "20260923_075556_2a3f219f"
+    },
+    {
+      "close_neighbor": false,
+      "description": "passersby walk along outside corridor during lecture without entering",
+      "direction": "none",
+      "event_id": "hard-negative-1",
+      "fragmented": false,
+      "one_view": false,
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_role": null,
+        "destination_track_count": null,
+        "roles": {},
+        "scene_peak_people": {
+          "either": 17,
+          "inside": 17,
+          "outside": 1
+        },
+        "source_last_relative_ms": null,
+        "source_role": null,
+        "source_track_count": null
+      },
+      "repeated_session": false,
+      "selection_group": "hard_negative_crowd",
+      "session_id": "20260929_081635_aa6cbe46"
+    }
+  ],
+  "shape_comparison": {
+    "destination_first_relative_ms_median": {
+      "real": -9.209434192634035,
+      "synthetic": 540.2473899273405,
+      "synthetic_minus_real": 549.4568241199745
+    },
+    "scene_peak_people_median": {
+      "real": 9.0,
+      "synthetic": 2.0,
+      "synthetic_minus_real": -7.0
+    },
+    "source_confidence_center_minus_minus1500": {
+      "real": -0.284423828125,
+      "synthetic": -0.20708350837230682,
+      "synthetic_minus_real": 0.07734031975269318
+    },
+    "source_height_center_over_minus1500": {
+      "real": 0.7793103448275862,
+      "synthetic": 1.3768796992481203,
+      "synthetic_minus_real": 0.597569354420534
+    },
+    "source_last_relative_ms_median": {
+      "real": -127.419411942632,
+      "synthetic": -64.85561887963831,
+      "synthetic_minus_real": 62.56379306299368
+    },
+    "source_pose_center_minus_minus1500": {
+      "real": -0.13971693200223587,
+      "synthetic": -0.2793534750269507,
+      "synthetic_minus_real": -0.13963654302471482
+    },
+    "source_width_center_over_minus1500": {
+      "real": 0.3292682926829268,
+      "synthetic": 0.8800675675675675,
+      "synthetic_minus_real": 0.5507992748846408
+    }
+  },
+  "synthetic_protocol": {
+    "counts": {
+      "continuous_stream": 1,
+      "dense_crowd": 4,
+      "local_multiplicity": 2,
+      "multi_crossing": 2,
+      "tangential_edge_transfer": 1
+    },
+    "seed": 2026114190,
+    "selection_per_world": "One observable exit (fallback any observable truth) with the smallest distance to another truth event; scorer identity selects its anonymous camera-local fragments only after runtime observations are built.",
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "worlds": 10
+  },
+  "synthetic_sequence_aggregate": {
+    "destination_first_relative_ms_median": 540.2473899273405,
+    "destination_track_count_median": 1.0,
+    "scene_peak_people_median": 2.0,
+    "source_last_relative_ms_median": -64.85561887963831,
+    "source_track_count_median": 1.0,
+    "trajectory": {
+      "destination": [
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": -1500.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        },
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": -1000.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        },
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": -500.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        },
+        {
+          "bbox_height_median": 0.5518518518518518,
+          "bbox_width_median": 0.190625,
+          "detector_confidence_median": 0.3335667997598648,
+          "offset_ms": 0.0,
+          "pose_mean_confidence_median": 0.22430359702625804,
+          "pose_visible_fraction_median": 0.23529411764705882,
+          "support_fraction": 0.2
+        },
+        {
+          "bbox_height_median": 0.5837962962962964,
+          "bbox_width_median": 0.18671875,
+          "detector_confidence_median": 0.41490012407302856,
+          "offset_ms": 500.0,
+          "pose_mean_confidence_median": 0.2578329492757535,
+          "pose_visible_fraction_median": 0.29411764705882354,
+          "support_fraction": 0.4
+        },
+        {
+          "bbox_height_median": 0.5342592592592592,
+          "bbox_width_median": 0.15,
+          "detector_confidence_median": 0.42030948400497437,
+          "offset_ms": 1000.0,
+          "pose_mean_confidence_median": 0.3495678413173129,
+          "pose_visible_fraction_median": 0.38235294117647056,
+          "support_fraction": 0.6
+        },
+        {
+          "bbox_height_median": 0.5166666666666667,
+          "bbox_width_median": 0.14583333333333334,
+          "detector_confidence_median": 0.3733483850955963,
+          "offset_ms": 1500.0,
+          "pose_mean_confidence_median": 0.37925131002660184,
+          "pose_visible_fraction_median": 0.47058823529411764,
+          "support_fraction": 0.7
+        }
+      ],
+      "source": [
+        {
+          "bbox_height_median": 0.4925925925925926,
+          "bbox_width_median": 0.15416666666666667,
+          "detector_confidence_median": 0.6301227509975433,
+          "offset_ms": -1500.0,
+          "pose_mean_confidence_median": 0.34834941668326364,
+          "pose_visible_fraction_median": 0.4117647058823529,
+          "support_fraction": 0.8
+        },
+        {
+          "bbox_height_median": 0.5092592592592593,
+          "bbox_width_median": 0.14583333333333334,
+          "detector_confidence_median": 0.6504257321357727,
+          "offset_ms": -1000.0,
+          "pose_mean_confidence_median": 0.4878432882799055,
+          "pose_visible_fraction_median": 0.47058823529411764,
+          "support_fraction": 0.9
+        },
+        {
+          "bbox_height_median": 0.5254629629629629,
+          "bbox_width_median": 0.25286458333333334,
+          "detector_confidence_median": 0.5932331085205078,
+          "offset_ms": -500.0,
+          "pose_mean_confidence_median": 0.2842717011226341,
+          "pose_visible_fraction_median": 0.2647058823529412,
+          "support_fraction": 0.8
+        },
+        {
+          "bbox_height_median": 0.6782407407407407,
+          "bbox_width_median": 0.13567708333333334,
+          "detector_confidence_median": 0.4230392426252365,
+          "offset_ms": 0.0,
+          "pose_mean_confidence_median": 0.06899594165631295,
+          "pose_visible_fraction_median": 0.058823529411764705,
+          "support_fraction": 0.6
+        },
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": 500.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        },
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": 1000.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        },
+        {
+          "bbox_height_median": null,
+          "bbox_width_median": null,
+          "detector_confidence_median": null,
+          "offset_ms": 1500.0,
+          "pose_mean_confidence_median": null,
+          "pose_visible_fraction_median": null,
+          "support_fraction": 0.0
+        }
+      ]
+    },
+    "windows": 10
+  },
+  "synthetic_windows": [
+    {
+      "family": "multi_crossing",
+      "nearest_truth_ms": 1253.683290211242,
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_role": "inside",
+        "destination_track_count": 0,
+        "roles": {
+          "inside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1745.6500094379262,
+            "last_relative_ms": -849.6609363851926,
+            "max_same_track_gap_ms": 65.29056814526757,
+            "observations": 27,
+            "track_ids": [
+              2
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.5148148148148148,
+                  "bbox_width": 0.203125,
+                  "detector_confidence": 0.5291420817375183,
+                  "pose_mean_confidence": 0.34960106097380905,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9805555555555555,
+                  "bbox_height": 0.525,
+                  "bbox_width": 0.14583333333333334,
+                  "detector_confidence": 0.5252127647399902,
+                  "pose_mean_confidence": 0.15332168452304734,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 1,
+          "inside": 0,
+          "outside": 1
+        },
+        "source_last_relative_ms": -849.6609363851926,
+        "source_role": "outside",
+        "source_track_count": 1
+      },
+      "seed": 17725352792626319585,
+      "truth_direction": "entry",
+      "truth_timestamp_ms": 3554.4420325429264,
+      "world_id": "observation-sequence-fidelity-multi-crossing-0000"
+    },
+    {
+      "family": "multi_crossing",
+      "nearest_truth_ms": 1288.8752512175483,
+      "profile": {
+        "destination_first_relative_ms": 540.2473899273405,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1936.6887970596613,
+            "last_relative_ms": -64.85561887963831,
+            "max_same_track_gap_ms": 100.86047598726645,
+            "observations": 55,
+            "track_ids": [
+              3
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9916666666666667,
+                  "bbox_height": 0.4703703703703704,
+                  "bbox_width": 0.125,
+                  "detector_confidence": 0.5984453558921814,
+                  "pose_mean_confidence": 0.0,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9990740740740741,
+                  "bbox_height": 0.5092592592592593,
+                  "bbox_width": 0.13489583333333333,
+                  "detector_confidence": 0.5924597978591919,
+                  "pose_mean_confidence": 0.5260754748904968,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.5518518518518518,
+                  "bbox_width": 0.19166666666666668,
+                  "detector_confidence": 0.21251876652240753,
+                  "pose_mean_confidence": 0.3660783334429759,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.6925925925925925,
+                  "bbox_width": 0.121875,
+                  "detector_confidence": 0.44522225856781006,
+                  "pose_mean_confidence": 0.06720356819192495,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 540.2473899273405,
+            "last_relative_ms": 1870.1339515379473,
+            "max_same_track_gap_ms": 97.68659431870401,
+            "observations": 38,
+            "track_ids": [
+              9
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9342592592592592,
+                  "bbox_height": 0.7037037037037037,
+                  "bbox_width": 0.11770833333333333,
+                  "detector_confidence": 0.4564518630504608,
+                  "pose_mean_confidence": 0.127875906702898,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9916666666666667,
+                  "bbox_height": 0.6768518518518518,
+                  "bbox_width": 0.26510416666666664,
+                  "detector_confidence": 0.5917145609855652,
+                  "pose_mean_confidence": 0.4086630821830648,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9814814814814815,
+                  "bbox_height": 0.625,
+                  "bbox_width": 0.20416666666666666,
+                  "detector_confidence": 0.6052511930465698,
+                  "pose_mean_confidence": 0.37925131002660184,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 2,
+          "inside": 2,
+          "outside": 2
+        },
+        "source_last_relative_ms": -64.85561887963831,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "seed": 8800225524001031862,
+      "truth_direction": "exit",
+      "truth_timestamp_ms": 3661.508574981082,
+      "world_id": "observation-sequence-fidelity-multi-crossing-0001"
+    },
+    {
+      "family": "continuous_stream",
+      "nearest_truth_ms": 5578.874554606605,
+      "profile": {
+        "destination_first_relative_ms": 141.03686541440857,
+        "destination_role": "inside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": 141.03686541440857,
+            "last_relative_ms": 1976.9793145763015,
+            "max_same_track_gap_ms": 34.731682629975694,
+            "observations": 56,
+            "track_ids": [
+              3
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.5462962962962963,
+                  "bbox_width": 0.25104166666666666,
+                  "detector_confidence": 0.32503217458724976,
+                  "pose_mean_confidence": 0.21619669681497136,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9935185185185185,
+                  "bbox_height": 0.4638888888888889,
+                  "bbox_width": 0.23125,
+                  "detector_confidence": 0.3733483850955963,
+                  "pose_mean_confidence": 0.2598352116149138,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.4305555555555556,
+                  "bbox_width": 0.14010416666666667,
+                  "detector_confidence": 0.1654784232378006,
+                  "pose_mean_confidence": 0.31013052829075605,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9935185185185185,
+                  "bbox_height": 0.4185185185185185,
+                  "bbox_width": 0.12395833333333334,
+                  "detector_confidence": 0.3733483850955963,
+                  "pose_mean_confidence": 0.47376860105706486,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1993.9439009124776,
+            "last_relative_ms": -391.12065921765407,
+            "max_same_track_gap_ms": 138.0453542592968,
+            "observations": 44,
+            "track_ids": [
+              2
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.987037037037037,
+                  "bbox_height": 0.4305555555555556,
+                  "bbox_width": 0.2,
+                  "detector_confidence": 0.7980964779853821,
+                  "pose_mean_confidence": 0.3470977723927182,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.4740740740740741,
+                  "bbox_width": 0.28489583333333335,
+                  "detector_confidence": 0.7980964779853821,
+                  "pose_mean_confidence": 0.4048792386208387,
+                  "pose_visible_fraction": 0.4117647058823529
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9212962962962963,
+                  "bbox_height": 0.487962962962963,
+                  "bbox_width": 0.253125,
+                  "detector_confidence": 0.6273884177207947,
+                  "pose_mean_confidence": 0.10505253515507587,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 2,
+          "inside": 2,
+          "outside": 1
+        },
+        "source_last_relative_ms": -391.12065921765407,
+        "source_role": "outside",
+        "source_track_count": 1
+      },
+      "seed": 4044549196258837300,
+      "truth_direction": "entry",
+      "truth_timestamp_ms": 4757.9200397582745,
+      "world_id": "observation-sequence-fidelity-continuous-stream-0000"
+    },
+    {
+      "family": "local_multiplicity",
+      "nearest_truth_ms": 64.71093205398756,
+      "profile": {
+        "destination_first_relative_ms": 1687.5709675623216,
+        "destination_role": "inside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": 1687.5709675623216,
+            "last_relative_ms": 1852.9840839608878,
+            "max_same_track_gap_ms": 66.43810280385333,
+            "observations": 5,
+            "track_ids": [
+              4
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9833333333333333,
+                  "bbox_height": 0.3962962962962963,
+                  "bbox_width": 0.10416666666666667,
+                  "detector_confidence": 0.29921120405197144,
+                  "pose_mean_confidence": 0.3591093819533639,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1679.7267227470966,
+            "last_relative_ms": -387.93454879226806,
+            "max_same_track_gap_ms": 164.4264870783245,
+            "observations": 36,
+            "track_ids": [
+              2
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.3731481481481482,
+                  "bbox_width": 0.18177083333333333,
+                  "detector_confidence": 0.72933030128479,
+                  "pose_mean_confidence": 0.28792908846619814,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.38055555555555554,
+                  "bbox_width": 0.23958333333333334,
+                  "detector_confidence": 0.6766811013221741,
+                  "pose_mean_confidence": 0.28756183707703126,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.4111111111111111,
+                  "bbox_width": 0.2916666666666667,
+                  "detector_confidence": 0.5786502957344055,
+                  "pose_mean_confidence": 0.1839481569443117,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 2,
+          "inside": 2,
+          "outside": 2
+        },
+        "source_last_relative_ms": -387.93454879226806,
+        "source_role": "outside",
+        "source_track_count": 1
+      },
+      "seed": 9544813030455971020,
+      "truth_direction": "entry",
+      "truth_timestamp_ms": 2313.560781725165,
+      "world_id": "observation-sequence-fidelity-local-multiplicity-0000"
+    },
+    {
+      "family": "local_multiplicity",
+      "nearest_truth_ms": 208.37998046073562,
+      "profile": {
+        "destination_first_relative_ms": 1197.9935731328173,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1905.5767050307963,
+            "last_relative_ms": -8.770023143157687,
+            "max_same_track_gap_ms": 232.41184000099838,
+            "observations": 52,
+            "track_ids": [
+              3
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.4074074074074074,
+                  "bbox_width": 0.0578125,
+                  "detector_confidence": 0.6618001461029053,
+                  "pose_mean_confidence": 0.5064661498181522,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9962962962962963,
+                  "bbox_height": 0.41203703703703703,
+                  "bbox_width": 0.06770833333333333,
+                  "detector_confidence": 0.15605567395687103,
+                  "pose_mean_confidence": 0.5957330319249783,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.42407407407407405,
+                  "bbox_width": 0.1078125,
+                  "detector_confidence": 0.6078159213066101,
+                  "pose_mean_confidence": 0.3454451550496742,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9490740740740741,
+                  "bbox_height": 0.41203703703703703,
+                  "bbox_width": 0.0984375,
+                  "detector_confidence": 0.40085622668266296,
+                  "pose_mean_confidence": 0.0010000000474974513,
+                  "pose_visible_fraction": 0.0
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 1197.9935731328173,
+            "last_relative_ms": 1931.2846486173498,
+            "max_same_track_gap_ms": 37.03090782355048,
+            "observations": 23,
+            "track_ids": [
+              6
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 1.0,
+                  "bbox_height": 0.5268518518518519,
+                  "bbox_width": 0.15989583333333332,
+                  "detector_confidence": 0.49851754307746887,
+                  "pose_mean_confidence": 0.23206913474645904,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9972222222222222,
+                  "bbox_height": 0.5166666666666667,
+                  "bbox_width": 0.14583333333333334,
+                  "detector_confidence": 0.21377697587013245,
+                  "pose_mean_confidence": 0.3224257255342844,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 2,
+          "inside": 2,
+          "outside": 2
+        },
+        "source_last_relative_ms": -8.770023143157687,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "seed": 745954029338262947,
+      "truth_direction": "exit",
+      "truth_timestamp_ms": 3635.0570226556533,
+      "world_id": "observation-sequence-fidelity-local-multiplicity-0001"
+    },
+    {
+      "family": "dense_crowd",
+      "nearest_truth_ms": null,
+      "profile": {
+        "destination_first_relative_ms": 313.0630360800833,
+        "destination_role": "inside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": 313.0630360800833,
+            "last_relative_ms": 1961.2140288026376,
+            "max_same_track_gap_ms": 103.86408115349695,
+            "observations": 31,
+            "track_ids": [
+              15
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.6675925925925926,
+                  "bbox_width": 0.2078125,
+                  "detector_confidence": 0.6675574779510498,
+                  "pose_mean_confidence": 0.3300591030582676,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9990740740740741,
+                  "bbox_height": 0.5416666666666666,
+                  "bbox_width": 0.1109375,
+                  "detector_confidence": 0.6675574779510498,
+                  "pose_mean_confidence": 0.476062746348736,
+                  "pose_visible_fraction": 0.5294117647058824
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9935185185185185,
+                  "bbox_height": 0.5222222222222223,
+                  "bbox_width": 0.18020833333333333,
+                  "detector_confidence": 0.6675574779510498,
+                  "pose_mean_confidence": 0.6198399176218492,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": -1978.7597111274463,
+            "last_relative_ms": -287.56524928573435,
+            "max_same_track_gap_ms": 201.08312260158255,
+            "observations": 31,
+            "track_ids": [
+              1
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.7175925925925926,
+                  "bbox_width": 0.14947916666666666,
+                  "detector_confidence": 0.27388522028923035,
+                  "pose_mean_confidence": 0.25175576660480786,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.9861111111111112,
+                  "bbox_width": 0.3302083333333333,
+                  "detector_confidence": 0.6504257321357727,
+                  "pose_mean_confidence": 0.22659837720943066,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9879629629629629,
+                  "bbox_height": 0.9666666666666667,
+                  "bbox_width": 0.30416666666666664,
+                  "detector_confidence": 0.2671714425086975,
+                  "pose_mean_confidence": 0.059764705927056426,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9694444444444444,
+                  "bbox_height": 0.9527777777777777,
+                  "bbox_width": 0.48072916666666665,
+                  "detector_confidence": 0.05649237334728241,
+                  "pose_mean_confidence": 0.05290717752102543,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": -287.56524928573435,
+        "source_role": "outside",
+        "source_track_count": 1
+      },
+      "seed": 12930499712603846540,
+      "truth_direction": "entry",
+      "truth_timestamp_ms": 5236.907539819241,
+      "world_id": "observation-sequence-fidelity-dense-crowd-0000"
+    },
+    {
+      "family": "dense_crowd",
+      "nearest_truth_ms": null,
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_role": "outside",
+        "destination_track_count": 0,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1987.306997625406,
+            "last_relative_ms": -42.23303682040023,
+            "max_same_track_gap_ms": 296.46406675023763,
+            "observations": 35,
+            "track_ids": [
+              3
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.549074074074074,
+                  "bbox_width": 0.15885416666666666,
+                  "detector_confidence": 0.920547366142273,
+                  "pose_mean_confidence": 0.5893721908933538,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9953703703703703,
+                  "bbox_height": 0.5861111111111111,
+                  "bbox_width": 0.109375,
+                  "detector_confidence": 0.9166245460510254,
+                  "pose_mean_confidence": 0.5479726680376402,
+                  "pose_visible_fraction": 0.5882352941176471
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.6222222222222222,
+                  "bbox_width": 0.2526041666666667,
+                  "detector_confidence": 0.9166245460510254,
+                  "pose_mean_confidence": 0.2561849626876852,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9916666666666667,
+                  "bbox_height": 0.6638888888888889,
+                  "bbox_width": 0.13697916666666668,
+                  "detector_confidence": 0.8095639944076538,
+                  "pose_mean_confidence": 0.10890858600546113,
+                  "pose_visible_fraction": 0.11764705882352941
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 7,
+          "inside": 7,
+          "outside": 1
+        },
+        "source_last_relative_ms": -42.23303682040023,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "seed": 18204888234614674072,
+      "truth_direction": "exit",
+      "truth_timestamp_ms": 5539.262837997296,
+      "world_id": "observation-sequence-fidelity-dense-crowd-0001"
+    },
+    {
+      "family": "dense_crowd",
+      "nearest_truth_ms": 2534.2085894266274,
+      "profile": {
+        "destination_first_relative_ms": 66.18023882874877,
+        "destination_role": "inside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": 66.18023882874877,
+            "last_relative_ms": 1972.5332745302067,
+            "max_same_track_gap_ms": 69.52950071649866,
+            "observations": 55,
+            "track_ids": [
+              15
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9935185185185185,
+                  "bbox_height": 0.5574074074074075,
+                  "bbox_width": 0.13020833333333334,
+                  "detector_confidence": 0.34210142493247986,
+                  "pose_mean_confidence": 0.23241049723754473,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9898148148148148,
+                  "bbox_height": 0.5,
+                  "bbox_width": 0.165625,
+                  "detector_confidence": 0.34210142493247986,
+                  "pose_mean_confidence": 0.2558306869365932,
+                  "pose_visible_fraction": 0.35294117647058826
+                },
+                "offset_ms": 500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9694444444444444,
+                  "bbox_height": 0.45185185185185184,
+                  "bbox_width": 0.1234375,
+                  "detector_confidence": 0.34210142493247986,
+                  "pose_mean_confidence": 0.38900515434386973,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9722222222222222,
+                  "bbox_height": 0.4361111111111111,
+                  "bbox_width": 0.08489583333333334,
+                  "detector_confidence": 0.3593367040157318,
+                  "pose_mean_confidence": 0.46760430984774276,
+                  "pose_visible_fraction": 0.5294117647058824
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 8,
+          "inside": 8,
+          "outside": 2
+        },
+        "source_last_relative_ms": null,
+        "source_role": "outside",
+        "source_track_count": 0
+      },
+      "seed": 2192172716132277106,
+      "truth_direction": "entry",
+      "truth_timestamp_ms": 5475.269180908751,
+      "world_id": "observation-sequence-fidelity-dense-crowd-0002"
+    },
+    {
+      "family": "dense_crowd",
+      "nearest_truth_ms": 1122.6240709137128,
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_role": "outside",
+        "destination_track_count": 0,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1968.7310833121892,
+            "last_relative_ms": -8.295196036077868,
+            "max_same_track_gap_ms": 133.29815356732706,
+            "observations": 49,
+            "track_ids": [
+              1
+            ],
+            "trajectory": [
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9907407407407407,
+                  "bbox_height": 0.55,
+                  "bbox_width": 0.12708333333333333,
+                  "detector_confidence": 0.22820724546909332,
+                  "pose_mean_confidence": 0.7649411764817641,
+                  "pose_visible_fraction": 0.7647058823529411
+                },
+                "offset_ms": -1500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9981481481481481,
+                  "bbox_height": 0.6,
+                  "bbox_width": 0.2046875,
+                  "detector_confidence": 0.2222503423690796,
+                  "pose_mean_confidence": 0.4878432882799055,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9824074074074074,
+                  "bbox_height": 0.7055555555555556,
+                  "bbox_width": 0.3302083333333333,
+                  "detector_confidence": 0.0887281596660614,
+                  "pose_mean_confidence": 0.312358439557583,
+                  "pose_visible_fraction": 0.29411764705882354
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9259259259259259,
+                  "bbox_height": 0.8462962962962963,
+                  "bbox_width": 0.22604166666666667,
+                  "detector_confidence": 0.1745661050081253,
+                  "pose_mean_confidence": 0.07078831512070097,
+                  "pose_visible_fraction": 0.058823529411764705
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": null,
+            "last_relative_ms": null,
+            "max_same_track_gap_ms": null,
+            "observations": 0,
+            "track_ids": [],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 3,
+          "inside": 3,
+          "outside": 0
+        },
+        "source_last_relative_ms": -8.295196036077868,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "seed": 13412727037158268567,
+      "truth_direction": "exit",
+      "truth_timestamp_ms": 6072.675927502569,
+      "world_id": "observation-sequence-fidelity-dense-crowd-0003"
+    },
+    {
+      "family": "tangential_edge_transfer",
+      "nearest_truth_ms": null,
+      "profile": {
+        "destination_first_relative_ms": 875.2688246872708,
+        "destination_role": "outside",
+        "destination_track_count": 1,
+        "roles": {
+          "inside": {
+            "first_relative_ms": -1069.3043467370262,
+            "last_relative_ms": 20.03990707299363,
+            "max_same_track_gap_ms": 131.91883645646817,
+            "observations": 31,
+            "track_ids": [
+              1
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9925925925925926,
+                  "bbox_height": 0.4638888888888889,
+                  "bbox_width": 0.09270833333333334,
+                  "detector_confidence": 0.7813775539398193,
+                  "pose_mean_confidence": 0.5893825954100227,
+                  "pose_visible_fraction": 0.6470588235294118
+                },
+                "offset_ms": -1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9990740740740741,
+                  "bbox_height": 0.49907407407407406,
+                  "bbox_width": 0.14895833333333333,
+                  "detector_confidence": 0.7768586874008179,
+                  "pose_mean_confidence": 0.44856530258788124,
+                  "pose_visible_fraction": 0.47058823529411764
+                },
+                "offset_ms": -500.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.975925925925926,
+                  "bbox_height": 0.5305555555555556,
+                  "bbox_width": 0.134375,
+                  "detector_confidence": 0.6459587216377258,
+                  "pose_mean_confidence": 0.20355122867177294,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 0.0,
+                "present": true
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 1500.0,
+                "present": false
+              }
+            ]
+          },
+          "outside": {
+            "first_relative_ms": 875.2688246872708,
+            "last_relative_ms": 1983.3440770413727,
+            "max_same_track_gap_ms": 135.05568171768846,
+            "observations": 30,
+            "track_ids": [
+              2
+            ],
+            "trajectory": [
+              {
+                "metrics": null,
+                "offset_ms": -1500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -1000.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": -500.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 0.0,
+                "present": false
+              },
+              {
+                "metrics": null,
+                "offset_ms": 500.0,
+                "present": false
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9990740740740741,
+                  "bbox_height": 0.6203703703703703,
+                  "bbox_width": 0.19010416666666666,
+                  "detector_confidence": 0.1494477242231369,
+                  "pose_mean_confidence": 0.158144011922345,
+                  "pose_visible_fraction": 0.17647058823529413
+                },
+                "offset_ms": 1000.0,
+                "present": true
+              },
+              {
+                "metrics": {
+                  "bbox_bottom": 0.9944444444444445,
+                  "bbox_height": 0.5546296296296296,
+                  "bbox_width": 0.19375,
+                  "detector_confidence": 0.4166446924209595,
+                  "pose_mean_confidence": 0.24573420201811721,
+                  "pose_visible_fraction": 0.23529411764705882
+                },
+                "offset_ms": 1500.0,
+                "present": true
+              }
+            ]
+          }
+        },
+        "scene_peak_people": {
+          "either": 1,
+          "inside": 1,
+          "outside": 1
+        },
+        "source_last_relative_ms": 20.03990707299363,
+        "source_role": "inside",
+        "source_track_count": 1
+      },
+      "seed": 6077063837190035070,
+      "truth_direction": "exit",
+      "truth_timestamp_ms": 1420.351299214783,
+      "world_id": "observation-sequence-fidelity-tangential-edge-transfer-tangential-edge-0000"
+    }
+  ],
+  "targeted_sequence_comparison": {
+    "diagnosis": "The selected reviewed dense exit misses narrow gradually toward the handoff, while fresh dense synthetic crossings typically broaden before narrowing late. The sparse tangential family has the intended edge-transfer geometry but does not carry dense scene context. This supports testing the combination of tangential source geometry with crowded/close activity before more Passage readout changes.",
+    "metric": "Subject source-box width at each relative time divided by that same window's width at -1500 ms. This avoids comparing different support populations at different offsets.",
+    "real_dense_exit_misses": {
+      "scene_peak_people_median": 11.0,
+      "trajectory": [
+        {
+          "median_width_over_minus1500": 1.0,
+          "offset_ms": -1500.0,
+          "supported_windows": 7
+        },
+        {
+          "median_width_over_minus1500": 1.0424865614108443,
+          "offset_ms": -1000.0,
+          "supported_windows": 6
+        },
+        {
+          "median_width_over_minus1500": 0.9106953730905032,
+          "offset_ms": -500.0,
+          "supported_windows": 6
+        },
+        {
+          "median_width_over_minus1500": 0.5505627329580935,
+          "offset_ms": 0.0,
+          "supported_windows": 6
+        },
+        {
+          "median_width_over_minus1500": 0.7672955974842767,
+          "offset_ms": 500.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": 0.7547169811320755,
+          "offset_ms": 1000.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": 0.7735849056603773,
+          "offset_ms": 1500.0,
+          "supported_windows": 3
+        }
+      ],
+      "windows": 7
+    },
+    "synthetic_dense_crowd": {
+      "scene_peak_people_median": 7.5,
+      "trajectory": [
+        {
+          "median_width_over_minus1500": 1.0,
+          "offset_ms": -1500.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": 1.610655737704918,
+          "offset_ms": -1000.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": 2.0348432055749126,
+          "offset_ms": -500.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": 1.778688524590164,
+          "offset_ms": 0.0,
+          "supported_windows": 3
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 500.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 1000.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 1500.0,
+          "supported_windows": 0
+        }
+      ],
+      "windows": 4
+    },
+    "synthetic_tangential_edge_transfer": {
+      "scene_peak_people_median": 1.0,
+      "trajectory": [
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": -1500.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": -1000.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": -500.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 0.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 500.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 1000.0,
+          "supported_windows": 0
+        },
+        {
+          "median_width_over_minus1500": null,
+          "offset_ms": 1500.0,
+          "supported_windows": 0
+        }
+      ],
+      "windows": 1
+    }
+  }
+}
