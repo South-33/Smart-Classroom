@@ -32,7 +32,7 @@ from pipeline.passage.training.train import (
     DEFAULT_EVENT_ASSOCIATION_MS,
     _match_events_to_truth,
 )
-from pipeline.passage.training.curriculum import CurriculumCounts, build_curriculum
+from pipeline.passage.training.curriculum import DEFAULT_COUNTS, CurriculumCounts, build_curriculum
 from pipeline.passage.training.resource_policy import (
     exclusive_heavy_job,
     lower_current_process_priority,
@@ -41,9 +41,10 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v1-freeze-20261104.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v1-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v1-smoke-20261104.json"
+V1_RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v1-result-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v2-freeze-20261104.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v2-result-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-token-query-v2-smoke-20261104.json"
 RAW_TOKEN_CENSUS = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-anonymous-token-census-v1-20261104.json"
 RAW_PEAK_CLOSURE = ROOT / "pipeline/passage/benchmark/receipts/close-raw-peak-proposal-census-v1-20261104.json"
 ADDITIVE_V4 = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-v4-result-20261104.json"
@@ -52,11 +53,11 @@ ASSIGNMENT_DIAG = ROOT / (
     "burst-residual-v4-assignment-failure-diagnosis-20261104.json"
 )
 
-TECHNICAL_SEED = 2026120100
+TECHNICAL_SEED = 2026120120
 PROTOCOL = {
-    "train_seed": 2026120111,
-    "dev_seed": 2026120112,
-    "model_seed": 2026120113,
+    "train_seed": 2026120121,
+    "dev_seed": 2026120122,
+    "model_seed": 2026120123,
     "train_source_counts": {
         "multi_crossing": 144,
         "continuous_stream": 24,
@@ -88,6 +89,7 @@ PROTOCOL = {
     "weight_decay": 1e-4,
     "fit_fraction": 0.8,
     "dataset_workers": 2,
+    "cache_scale": 1e-9,
 }
 
 PATTERN_SELECTION = {
@@ -219,18 +221,17 @@ def _selected_items(prefix: str, *, seed: int) -> tuple[tuple[Any, ...], dict[st
     }
 
 
-def _cached_selected_examples(
-    prefix: str,
-) -> tuple[list[BurstExample], dict[str, int]]:
-    items, pattern_population = _selected_items(
-        prefix,
-        seed=int(PROTOCOL[f"{prefix}_seed"]),
-    )
-    counts = PROTOCOL[f"{prefix}_source_counts"]
+def _cached_examples_for_items(
+    *,
+    split: str,
+    seed: int,
+    counts: Mapping[str, int],
+    items: Sequence[Any],
+) -> list[BurstExample]:
     examples = training.build_examples(
-        split=f"burst-event-set-{prefix}",
-        scale=0.0,
-        seed=int(PROTOCOL[f"{prefix}_seed"]),
+        split=str(split),
+        scale=float(PROTOCOL["cache_scale"]),
+        seed=int(seed),
         multi_crossing=int(counts["multi_crossing"]),
         continuous_stream=int(counts["continuous_stream"]),
         local_multiplicity=int(counts["local_multiplicity"]),
@@ -253,7 +254,23 @@ def _cached_selected_examples(
                 pattern=str(getattr(item.world, "pattern", "unknown")),
             )
         )
-    return selected, pattern_population
+    return selected
+
+
+def _cached_selected_examples(
+    prefix: str,
+) -> tuple[list[BurstExample], dict[str, int]]:
+    seed = int(PROTOCOL[f"{prefix}_seed"])
+    items, pattern_population = _selected_items(prefix, seed=seed)
+    return (
+        _cached_examples_for_items(
+            split=f"burst-event-set-{prefix}",
+            seed=seed,
+            counts=PROTOCOL[f"{prefix}_source_counts"],
+            items=items,
+        ),
+        pattern_population,
+    )
 
 
 @dataclass(slots=True)
@@ -771,17 +788,26 @@ def _burst_loss(model:ResidualTokenQueryModel,rows:Sequence[BurstRow],*,device:t
 
 
 @torch.inference_mode()
-def _predict_exit_rows(model:ResidualTokenQueryModel,rows:Sequence[BurstRow],*,device:torch.device)->dict[str,list[Any]]:
+def _predict_exit_rows(model:ResidualTokenQueryModel,rows:Sequence[BurstRow],*,device:torch.device)->tuple[dict[str,list[Any]],list[dict[str,Any]]]:
     from pipeline.passage.settlement import SettledEvent
-    output={}; boundary=float(PROTOCOL["existence_boundary_logit"]); model.eval()
+    output={}; diagnostics=[]; boundary=float(PROTOCOL["existence_boundary_logit"]); model.eval()
     for row in rows:
         events=[]
         for burst_index in range(len(row.anchor_indices)):
-            existence,time_logits=model.forward_tokens(_burst_tokens(row,burst_index,device=device),row.owner_meta[burst_index].to(device)); fractions=torch.sigmoid(time_logits).cpu(); active=[i for i,v in enumerate(existence.cpu().tolist()) if float(v)>=boundary]; active.sort(key=lambda i:float(fractions[i])); start_ms=float(row.interval_starts_ms[burst_index]); end_ms=float(row.interval_ends_ms[burst_index]); width=max(1e-6,end_ms-start_ms)
+            tokens=_burst_tokens(row,burst_index,device=device); existence,time_logits=model.forward_tokens(tokens,row.owner_meta[burst_index].to(device)); fractions=torch.sigmoid(time_logits).cpu(); existence_cpu=existence.cpu(); active=[i for i,v in enumerate(existence_cpu.tolist()) if float(v)>=boundary]; active.sort(key=lambda i:float(fractions[i])); start_ms=float(row.interval_starts_ms[burst_index]); end_ms=float(row.interval_ends_ms[burst_index]); width=max(1e-6,end_ms-start_ms)
+            diagnostics.append({"world_id":row.world_id,"family":row.family,"pattern":row.pattern,"burst_index":int(burst_index),"supervised":bool(row.supervision[burst_index]),"target_count":int(row.count_targets[burst_index]) if bool(row.supervision[burst_index]) else None,"token_count":int(len(tokens)),"existence_logits":[float(value) for value in existence_cpu.tolist()],"time_fractions":[float(value) for value in fractions.tolist()],"interval_start_ms":start_ms,"interval_end_ms":end_ms,"readout_ms":float(row.readout_ms[burst_index])})
             for query_index in active:
                 evidence_ms=start_ms+float(fractions[query_index])*width; events.append(SettledEvent(stream_id=row.world_id,direction="exit",emitted_at_ms=float(row.readout_ms[burst_index]),evidence_ids=(f"token-query:{burst_index}:{query_index}",),evidence_timestamps_ms=(evidence_ms,),settlement="single"))
         output[row.world_id]=events
-    return output
+    return output,diagnostics
+
+
+def _model_state_sha256(model: nn.Module) -> str:
+    digest=hashlib.sha256()
+    for name,value in sorted(model.state_dict().items()):
+        tensor=value.detach().cpu().contiguous()
+        digest.update(name.encode("utf-8")); digest.update(str(tensor.dtype).encode("ascii")); digest.update(str(tuple(tensor.shape)).encode("ascii")); digest.update(tensor.numpy().tobytes())
+    return digest.hexdigest()
 
 
 @torch.inference_mode()
@@ -981,12 +1007,19 @@ def _accept(
 
 
 def _antecedents() -> dict[str, Any]:
+    v1 = json.loads(V1_RESULT.read_text(encoding="utf-8"))
     raw_tokens = json.loads(RAW_TOKEN_CENSUS.read_text(encoding="utf-8"))
     raw_peaks = json.loads(RAW_PEAK_CLOSURE.read_text(encoding="utf-8"))
     additive = json.loads(ADDITIVE_V4.read_text(encoding="utf-8"))
     assignment = json.loads(ASSIGNMENT_DIAG.read_text(encoding="utf-8"))
     owner_path = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-20261104.json"
     owner = json.loads(owner_path.read_text(encoding="utf-8"))
+    if (
+        v1.get("decision") != "reject_before_runtime_integration"
+        or v1.get("failure_stage") != "train_generation"
+        or v1.get("failure", {}).get("message") != "scale factor must be positive"
+    ):
+        raise RuntimeError("token-query V1 technical rejection changed")
     if raw_tokens.get("decision") != "anonymous_token_information_fail":
         raise RuntimeError("anonymous-token antecedent changed")
     if float(raw_tokens["summary"]["overall"]["residual_token_coverage"]) < 0.95:
@@ -1000,6 +1033,8 @@ def _antecedents() -> dict[str, Any]:
     if owner.get("decision") != "burst_anchor_information_pass":
         raise RuntimeError("qualified burst owner antecedent changed")
     return {
+        "v1_result_sha256": sha256_file(V1_RESULT),
+        "v1_failure_stage": v1["failure_stage"],
         "qualified_owner_result_sha256": sha256_file(owner_path),
         "raw_token_census_sha256": sha256_file(RAW_TOKEN_CENSUS),
         "raw_token_coverage": float(raw_tokens["summary"]["overall"]["residual_token_coverage"]),
@@ -1024,7 +1059,7 @@ def _freeze_payload() -> dict[str, Any]:
         raise RuntimeError("token-query technical smoke scored-source binding changed")
     return {
         "schema_version": 1,
-        "kind": "passage_burst_residual_token_query_v1_freeze",
+        "kind": "passage_burst_residual_token_query_v2_freeze",
         "date": "2026-11-04",
         "status": "frozen_before_fresh_train_or_dev_generation",
         "question": (
@@ -1120,10 +1155,44 @@ def _technical_smoke() -> dict[str, Any]:
     if seen_patterns != wanted_patterns or seen_context != wanted_context:
         raise RuntimeError("technical smoke did not find every retained pattern/context family")
     owners = source_bindings(scored_runtime_only=True)
-    with exclusive_heavy_job(ROOT, action="burst-residual-token-query-v1-smoke"):
-        wrapped=[_example_for_item(training._apply_source_fps_domain_randomization(item,PROTOCOL["source_fps"])) for item in selected]
+    smoke_counts = {
+        "multi_crossing": 12,
+        "continuous_stream": 4,
+        "local_multiplicity": 12,
+        "handoff_robustness": 8,
+        "dense_crowd": 8,
+        "tangential_edge_transfer": 4,
+    }
+    cache_split="burst-residual-token-query-smoke"
+    cache_counts=DEFAULT_COUNTS.scaled(float(PROTOCOL["cache_scale"])); cache_counts=replace(
+        cache_counts,
+        multi_crossing=smoke_counts["multi_crossing"],
+        continuous_stream=smoke_counts["continuous_stream"],
+        local_multiplicity=smoke_counts["local_multiplicity"],
+        handoff_robustness=smoke_counts["handoff_robustness"],
+        dense_crowd=smoke_counts["dense_crowd"],
+        tangential_edge_transfer=smoke_counts["tangential_edge_transfer"],
+    )
+    cache_binding=training._example_cache_binding(split=cache_split,counts=cache_counts,seed=TECHNICAL_SEED,source_fps_values=PROTOCOL["source_fps"],family_specs=(),family_count=100)
+    cache_path=training._example_cache_path(cache_binding)
+    if cache_path.exists():
+        raise RuntimeError(f"token-query cache smoke path already exists: {cache_path}")
+    with exclusive_heavy_job(ROOT, action="burst-residual-token-query-v2-smoke"):
+        selected_randomized=[training._apply_source_fps_domain_randomization(item,PROTOCOL["source_fps"]) for item in selected]
+        wrapped=[_example_for_item(item) for item in selected_randomized]
         base,_metadata,source_sha=live.load_scene_crossing_checkpoint(SOURCE)
         prepared,_overflow=_prepare_rows(base,wrapped)
+        cache_started=time.perf_counter(); cache_first=_cached_examples_for_items(split=cache_split,seed=TECHNICAL_SEED,counts=smoke_counts,items=selected_randomized); cache_first_seconds=time.perf_counter()-cache_started
+        cache_started=time.perf_counter(); cache_second=_cached_examples_for_items(split=cache_split,seed=TECHNICAL_SEED,counts=smoke_counts,items=selected_randomized); cache_hit_seconds=time.perf_counter()-cache_started
+        if len(cache_first)!=len(cache_second) or len(cache_first)!=len(wrapped):
+            raise RuntimeError("token-query cache smoke selected-example count changed")
+        cache_max_error=0.0
+        for direct_row,first_wrapped,second_wrapped in zip(wrapped,cache_first,cache_second,strict=True):
+            first_row=first_wrapped.example; second_row=second_wrapped.example; direct=direct_row.example
+            if direct.world_id!=first_row.world_id or first_row.world_id!=second_row.world_id or direct.observable_event_keys!=first_row.observable_event_keys or first_row.observable_event_keys!=second_row.observable_event_keys or not torch.equal(direct.people_mask,first_row.people_mask) or not torch.equal(first_row.people_mask,second_row.people_mask) or not torch.equal(direct.timestamps_ms,first_row.timestamps_ms) or not torch.equal(first_row.timestamps_ms,second_row.timestamps_ms):
+                raise RuntimeError("token-query cache smoke selected metadata/mask mismatch")
+            cache_max_error=max(cache_max_error,float((direct.people-first_row.people).abs().max()),float((first_row.people-second_row.people).abs().max()),float((direct.camera_meta-first_row.camera_meta).abs().max()),float((first_row.camera_meta-second_row.camera_meta).abs().max()),float((direct.lifecycle_events-first_row.lifecycle_events).abs().max()),float((first_row.lifecycle_events-second_row.lifecycle_events).abs().max()))
+        cache_path.unlink(missing_ok=True)
     if source_bindings(scored_runtime_only=True) != owners:
         raise RuntimeError("Passage scored sources changed during token-query smoke")
     usable=[row for row in prepared if bool(row.supervision.any())]
@@ -1145,7 +1214,7 @@ def _technical_smoke() -> dict[str, Any]:
         forced=replace(first,count_targets=forced_counts,time_targets=forced_times,supervision=forced_supervision)
         forced_loss,_forced_exist,max_count_time_loss=_burst_loss(model,[forced],device=torch.device("cpu"))
     result={
-        "schema_version":1, "kind":"passage_burst_residual_token_query_v1_smoke",
+        "schema_version":1, "kind":"passage_burst_residual_token_query_v2_smoke",
         "date":"2026-11-04", "seed":TECHNICAL_SEED,
         "seed_disposition":"consumed_technical_only_do_not_reuse",
         "source_p065_sha256":source_sha, "worlds":len(wrapped),
@@ -1155,6 +1224,7 @@ def _technical_smoke() -> dict[str, Any]:
         "empty_token_outputs_finite":bool(torch.isfinite(empty[0]).all() and torch.isfinite(empty[1]).all()),
         "finite_loss":bool(torch.isfinite(loss)), "max_count_finite_loss":bool(torch.isfinite(forced_loss)),
         "max_count_time_loss":max_count_time_loss, "existence_loss":exist_loss, "time_loss":time_loss,
+        "cache_smoke":{"selected_worlds":len(cache_first),"first_build_seconds":cache_first_seconds,"cache_hit_seconds":cache_hit_seconds,"speedup":cache_first_seconds/max(cache_hit_seconds,1e-9),"direct_cache_hit_max_tensor_error":cache_max_error},
         "helper_sha256":sha256_file(Path(__file__)),
         "owner_sources": owners,
         "policy":"Technical mechanics only; no population, epoch, dev, holdout, or reviewed-real interpretation.",
@@ -1165,6 +1235,8 @@ def _technical_smoke() -> dict[str, Any]:
         raise RuntimeError("token-query smoke produced non-finite output/loss")
     if max_count_time_loss <= 0.0:
         raise RuntimeError("token-query max-count timing path was not exercised")
+    if cache_max_error > 0.0:
+        raise RuntimeError(f"token-query cache smoke tensor mismatch: {cache_max_error}")
     SMOKE.parent.mkdir(parents=True,exist_ok=True)
     SMOKE.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     return result
@@ -1178,7 +1250,7 @@ def _write_rejection(
     validation_population: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     result={
-        "schema_version":1, "kind":"passage_burst_residual_token_query_v1_result",
+        "schema_version":1, "kind":"passage_burst_residual_token_query_v2_result",
         "date":"2026-11-04", "decision":"reject_before_runtime_integration",
         "failure_stage":stage, "failure":{"type":type(error).__name__,"message":str(error)},
         "synthetic_only":True, "reviewed_real_used":False, "production_action":"none_P065_retained",
@@ -1224,7 +1296,7 @@ def _run() -> dict[str, Any]:
     train_population=dev_population=fit_population=validation_population=None
     train_pattern_population=dev_pattern_population=None
     stage="train_generation"
-    with exclusive_heavy_job(ROOT,action="burst-residual-token-query-v1"):
+    with exclusive_heavy_job(ROOT,action="burst-residual-token-query-v2"):
         try:
             train_rows,train_overflow,train_pattern_population=_build_prepared("train",base,retain_example=False)
             train_population=_population(train_rows,train_overflow); _require_train_population(train_population)
@@ -1259,13 +1331,13 @@ def _run() -> dict[str, Any]:
             if source_bindings(scored_runtime_only=True)!=freeze["owner_sources"]:
                 raise RuntimeError("Passage scored sources changed during token-query run")
             stage="independent_dev_scoring"
-            predicted_exits=_predict_exit_rows(model,dev_rows,device=device); baseline_events=_baseline_events(base,dev_rows,device=device); candidate_events=_candidate_events(predicted_exits,baseline_events)
+            predicted_exits,dev_query_predictions=_predict_exit_rows(model,dev_rows,device=device); baseline_events=_baseline_events(base,dev_rows,device=device); candidate_events=_candidate_events(predicted_exits,baseline_events)
             candidate=_score_groups(dev_rows,candidate_events); baseline=_score_groups(dev_rows,baseline_events); acceptance=_accept(candidate,baseline)
         except Exception as error:
             return _write_rejection(stage=stage,error=error,train_population=train_population,dev_population=dev_population,fit_population=fit_population,validation_population=validation_population)
 
     result={
-        "schema_version":1,"kind":"passage_burst_residual_token_query_v1_result","date":"2026-11-04",
+        "schema_version":1,"kind":"passage_burst_residual_token_query_v2_result","date":"2026-11-04",
         "decision":"eligible_for_fresh_additive_holdout" if acceptance["pass"] else "reject_before_runtime_integration",
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "source_model_sha256":source_sha,"thresholds_unchanged":metadata["thresholds"],
@@ -1273,7 +1345,7 @@ def _run() -> dict[str, Any]:
         "train_population":train_population,"dev_population":dev_population,"fit_population":fit_population,"validation_population":validation_population,
         "train_pattern_population":train_pattern_population,"dev_pattern_population":dev_pattern_population,
         "selected_epoch":best_epoch,"selected_validation_loss":best_loss,"history":history,
-        "baseline_dev":baseline,"candidate_dev":candidate,"helper_sha256":sha256_file(Path(__file__)),
+        "baseline_dev":baseline,"candidate_dev":candidate,"dev_query_predictions":dev_query_predictions,"selected_model_state_sha256":_model_state_sha256(model),"helper_sha256":sha256_file(Path(__file__)),
         "seed_disposition":{f"train_seed_{PROTOCOL['train_seed']}":"consumed_do_not_reuse",f"dev_seed_{PROTOCOL['dev_seed']}":"consumed_do_not_reuse",f"model_seed_{PROTOCOL['model_seed']}":"consumed_do_not_reuse"},
         "policy":"Synthetic-only gate. P065 burst ownership and every P065 event remain exact. Two anonymous person-time queries add exits only at fixed zero-logit existence boundary. No identity, route input, token pruning, threshold search, holdout, or reviewed-real replay.",
     }
