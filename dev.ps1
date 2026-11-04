@@ -608,7 +608,9 @@ function Invoke-PassageJobStatus {
 
     $resultFile = $null
     if ($jobAction -and (Test-Path -LiteralPath $receipts -PathType Container)) {
-        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction-result-*.json" |
+        $escapedAction = [regex]::Escape($jobAction)
+        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction*.json" |
+            Where-Object { $_.Name -match "^$escapedAction(?:-result)?-\d{8}\.json$" } |
             Sort-Object LastWriteTime -Descending |
             Select-Object -First 1
     }
