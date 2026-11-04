@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "rendered_tangential_close_fidelity_technical_construction_correction",
+  "date": "2026-11-04",
+  "decision": "technical_construction_corrected_before_render",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_seed": 2026119131,
+  "scientific_seed_2026119140_used": false,
+  "failure": "The corrected v2 helper could not construct a three-actor pair above the frozen 0.20 m separation floor. The first ordinary right-side exit intersected the target's shared source arc before rendering.",
+  "diagnosis": "Technical-only center-distance checks showed the original right-side ordinary lanes were the cause. Moving both ordinary exits to two adjacent articulated-body-safe lanes on the opposite doorway side retained the frozen 600-700 ms and 1250-1350 ms close timings while keeping tested minimum pair separation above 0.20 m.",
+  "changes": {
+    "first_x_m": [1.90, 1.96],
+    "second_x_m": [1.99, 2.05],
+    "technical_seed": 2026119147
+  },
+  "unchanged": [
+    "qualified RGB target route",
+    "full-resolution scientific seed 2026119140",
+    "close timing windows",
+    "0.20 m physical-clearance floor",
+    "target and ordinary actor durations/heights",
+    "15/20 FPS scientific cadence",
+    "P065 and production perception settings",
+    "scientific acceptance gates"
+  ]
+}

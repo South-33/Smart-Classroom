@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "rendered_tangential_close_fidelity_smoke_binding_rejection",
+  "date": "2026-11-04",
+  "decision": "technical_smoke_binding_rejected",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source_smoke": "pipeline/passage/benchmark/receipts/rendered-tangential-close-fidelity-v1-smoke-20261104.json",
+  "consumed_technical_seed": 2026119130,
+  "smoke_helper_sha256": "d933712d35bd5bade623019f1311fc9e40d7c3e586b13a7e65100a68220cc4bb",
+  "replacement_helper_sha256_before_retry": "061f620aaf533ce68f129cc7c8351d02fed823dd4107fac359b382fda3339dc4",
+  "reason": "The helper changed after the technical smoke. The replacement binds the target route directly to the previously qualified RGB receipt and adds deterministic physical-clearance retries, so the old smoke cannot authorize a freeze.",
+  "scientific_seed_2026119140_used": false,
+  "retry_policy": "Use a fresh technical seed and rerun only the low-resolution plumbing smoke. Keep scientific seed 2026119140 and the full-resolution scientific protocol unchanged."
+}
