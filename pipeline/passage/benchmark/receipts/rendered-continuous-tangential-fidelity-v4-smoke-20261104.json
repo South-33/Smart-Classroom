@@ -1,0 +1,289 @@
+{
+  "bindings": {
+    "asset_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "held_route_diagnosis_sha256": "b147399b0d572dead9321ca294e1ac9ee0df2deb63920023f4f51975c19aa8eb",
+    "helper_sha256": "4571b36dad374a5494995bfda84b1632b5e391d35da95686b7dc6a38f6bdd249",
+    "render_owner_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "worlds_sha256": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+  },
+  "date": "2026-11-04",
+  "kind": "passage_rendered_continuous_tangential_fidelity_smoke",
+  "pair": {
+    "checks": {
+      "control_prebranch_baseline_width_exact": true,
+      "control_source_baseline": true,
+      "physical": true,
+      "positive_raw_destination_support": true,
+      "positive_source_baseline": true,
+      "positive_source_final": true,
+      "positive_source_minus500": true,
+      "positive_source_narrows_by_minus500": false,
+      "positive_source_narrows_further_by_final": true,
+      "positive_source_single_track": true,
+      "prebranch_pixels_exact": true
+    },
+    "control": {
+      "animation_phase_offset_fraction": 0.0,
+      "branch": "control",
+      "frame_set_sha256": "15fa04846a96343e76fa291006eeab63cd02fe704c710d18de126f14420acc5b",
+      "manifest_sha256": "977877ff635b6b6c3f764aec00343335f50f6728b5ea96a3aeb3939987f1c245",
+      "observations": 43,
+      "perception_detail_sha256": "82b2f11919d1c5f65d9318922404dd6f900b0e2b209879979db64721aa51172c",
+      "prefix_images": 78,
+      "prefix_pixel_sha256": "53ba5d9f11df5afd4c1cb7ed53c2873fbfe959dda3269d530e68576a021dd802",
+      "profile": {
+        "baseline": {
+          "bbox": [
+            254.0,
+            195.0,
+            332.0,
+            359.0
+          ],
+          "confidence": 0.8052665591239929,
+          "frame_index": 22,
+          "timestamp_ms": 1466.6666666666665,
+          "track_id": 4,
+          "width_fraction": 0.121875
+        },
+        "baseline_target_ms": 1499.9999999999995,
+        "clean_rows": 42,
+        "final": {
+          "bbox": [
+            0.0,
+            198.0,
+            100.0,
+            357.0
+          ],
+          "confidence": 0.2575686275959015,
+          "frame_index": 45,
+          "timestamp_ms": 3000.0,
+          "track_id": 4,
+          "width_fraction": 0.15625
+        },
+        "minus500": {
+          "bbox": [
+            0.0,
+            191.0,
+            126.0,
+            356.0
+          ],
+          "confidence": 0.6224403977394104,
+          "frame_index": 37,
+          "timestamp_ms": 2466.666666666667,
+          "track_id": 4,
+          "width_fraction": 0.196875
+        },
+        "minus500_target_ms": 2499.9999999999995,
+        "track_ids": [
+          4
+        ]
+      },
+      "raw_destination": {
+        "count": 0,
+        "first": null,
+        "max_target_iou": null,
+        "supported": false
+      },
+      "render_wall_seconds": 39.07914170000004,
+      "resolution": [
+        640,
+        360
+      ],
+      "runtime_tape_sha256": "7739ab5c60e37baf09bb06956b1df40a6360ca741a4433f7f66931fd836cf9fc",
+      "source_frames": 79,
+      "spec_sha256": "57ca8d688c06850b2dc969f2ba9634cb326ab5a0868c515edb2761a61bb9810d"
+    },
+    "mechanism_pass": false,
+    "physical": {
+      "branch_ms": 2538.8123029439794,
+      "checks": {
+        "baseline_after_motion_start": true,
+        "baseline_before_branch": true,
+        "continuous_from_frame_zero": true,
+        "control_path_clear": true,
+        "crossing_clock": true,
+        "equal_actor_duration": true,
+        "ideal_prebaseline_support": true,
+        "positive_path_clear": true,
+        "shared_prefix_headings": true
+      },
+      "control_duration_ms": 5144.379945477785,
+      "ideal_prebaseline_support_frames": 23,
+      "pass": true,
+      "positive_duration_ms": 5144.379945477785,
+      "route": {
+        "baseline_ms": 1500.0,
+        "branch_ms": 2538.8123029439794,
+        "control_points": [
+          [
+            2.860617071934544,
+            2.8427322999849913
+          ],
+          [
+            1.899465226166079,
+            0.6464350993135026
+          ],
+          [
+            1.8583278772673153,
+            0.5524334651001657
+          ],
+          [
+            1.82422431106882,
+            0.4556577683486488
+          ],
+          [
+            1.7973397076201982,
+            0.3566334945234553
+          ],
+          [
+            -0.043200033091010726,
+            0.3566334945234553
+          ],
+          [
+            -0.043200033091010726,
+            0.3566334945234553
+          ]
+        ],
+        "crossing_ms": 2999.9999999999995,
+        "height_m": 1.7098060849611678,
+        "lead_distance_m": 2.3974015650911604,
+        "lead_duration_ms": 2249.9219713914545,
+        "mid_ms": 2500.0,
+        "native_initial_speed_m_s": 1.0655487592791932,
+        "original_control_world_id": "rendered-continuous-tangential-smoke-tangential-edge-0001",
+        "original_crossing_ms": 750.0780286085457,
+        "original_positive_world_id": "rendered-continuous-tangential-smoke-tangential-edge-0000",
+        "positive_points": [
+          [
+            2.860617071934544,
+            2.8427322999849913
+          ],
+          [
+            1.899465226166079,
+            0.6464350993135026
+          ],
+          [
+            1.8583278772673153,
+            0.5524334651001657
+          ],
+          [
+            1.82422431106882,
+            0.4556577683486488
+          ],
+          [
+            1.7973397076201982,
+            0.3566334945234553
+          ],
+          [
+            1.9321241914896141,
+            0.3566334945234553
+          ],
+          [
+            1.9321241914896141,
+            0.0
+          ],
+          [
+            2.3721058896876146,
+            -1.2753609821582834
+          ],
+          [
+            2.3721058896876146,
+            -1.2753609821582834
+          ]
+        ],
+        "route_seed": 2026119304,
+        "split": "rendered-continuous-tangential-smoke",
+        "start_x_m": 2.860617071934544,
+        "start_y_m": 2.8427322999849913
+      }
+    },
+    "positive": {
+      "animation_phase_offset_fraction": 0.0,
+      "branch": "positive",
+      "frame_set_sha256": "157e6fad9928775e05994ad36dfac94ac6963092e748fb458eeeacc098e6648d",
+      "manifest_sha256": "ba48d69c6c9114e2731562c77490c88a6a8e3b27419723e521c847cf1f955516",
+      "observations": 56,
+      "perception_detail_sha256": "525fa4425fc6f063a0ec3719aaff9ab21e24ed88c646fdbd0f3440c91aac6598",
+      "prefix_images": 78,
+      "prefix_pixel_sha256": "53ba5d9f11df5afd4c1cb7ed53c2873fbfe959dda3269d530e68576a021dd802",
+      "profile": {
+        "baseline": {
+          "bbox": [
+            254.0,
+            195.0,
+            332.0,
+            359.0
+          ],
+          "confidence": 0.8052665591239929,
+          "frame_index": 22,
+          "timestamp_ms": 1466.6666666666665,
+          "track_id": 1,
+          "width_fraction": 0.121875
+        },
+        "baseline_target_ms": 1499.9999999999995,
+        "clean_rows": 36,
+        "final": {
+          "bbox": [
+            0.0,
+            173.0,
+            80.0,
+            355.0
+          ],
+          "confidence": 0.3558766543865204,
+          "frame_index": 41,
+          "timestamp_ms": 2733.3333333333335,
+          "track_id": 1,
+          "width_fraction": 0.125
+        },
+        "minus500": {
+          "bbox": [
+            0.0,
+            191.0,
+            126.0,
+            356.0
+          ],
+          "confidence": 0.6224403977394104,
+          "frame_index": 37,
+          "timestamp_ms": 2466.666666666667,
+          "track_id": 1,
+          "width_fraction": 0.196875
+        },
+        "minus500_target_ms": 2499.9999999999995,
+        "track_ids": [
+          1
+        ]
+      },
+      "raw_destination": {
+        "count": 10,
+        "first": {
+          "confidence": 0.119302,
+          "frame_index": 54,
+          "target_iou": 0.4687093379039283,
+          "timestamp_ms": 3600.0
+        },
+        "max_target_iou": 0.8512317260851333,
+        "supported": true
+      },
+      "render_wall_seconds": 36.02939139999944,
+      "resolution": [
+        640,
+        360
+      ],
+      "runtime_tape_sha256": "03897ac10793fcad814846066f6415f0b915edad75341ecbed09ec1c29891b21",
+      "source_frames": 79,
+      "spec_sha256": "5652951af1d4495703cf4c9ce4b7c6dfe7455d8661716a33da496698a40b18d3"
+    },
+    "rendered": true,
+    "route_seed": 2026119304
+  },
+  "pass": true,
+  "policy": "Low-resolution smoke validates only the generator-owned continuous matched render/perception plumbing. Its mechanism score is diagnostic and does not select routes or gates.",
+  "prefix_pixels_exact": true,
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "synthetic_only": true,
+  "technical_route_seed": 2026119304
+}
