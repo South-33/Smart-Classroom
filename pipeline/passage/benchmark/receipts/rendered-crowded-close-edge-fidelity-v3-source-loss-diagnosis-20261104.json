@@ -1,0 +1,103 @@
+{
+  "antecedent_mismatch": {
+    "historical_held_start_heading_xy": [
+      0.35,
+      -1.2
+    ],
+    "historical_isolated_animation_phase_offset_fraction": null,
+    "historical_phase_source": "path_distance_m",
+    "v3_corrected_held_start_heading_xy": [
+      -0.10088657,
+      0.00043042
+    ],
+    "v3_phase_source": "path_distance_m",
+    "v3_target_animation_phase_offset_fraction": 0.8626530617759833
+  },
+  "consumed": {
+    "background_seed": 2026119251,
+    "scientific_phase_seed": 2026119260
+  },
+  "date": "2026-11-04",
+  "decision": "close_exact_v3_and_requalify_isolated_corrected_owner",
+  "interpretation": "The V3 scorer is not hiding a tracked target. The source target remains a high-IoU raw detector candidate but at roughly 0.10 confidence, so production TrackTrack never exposes the source track required by the narrowing gate. Direct ideal-body overlap with selected backgrounds is negligible at and after the -500 ms sample. However V3 also changed two target appearance variables relative to the isolated RGB antecedent: the generic owner now removes the historical future-tail held-heading leak, and multi-actor rendering adds a seeded gait-phase offset. Therefore V3 validly rejects this exact crowded composition but cannot isolate crowd as the cause of source loss.",
+  "kind": "passage_rendered_crowded_close_edge_fidelity_v3_source_loss_diagnosis",
+  "next_question": "Before any new crowd composition or model change, rerender the isolated body-clear route under the corrected render owner with a fixed zero gait-phase offset and a matched corrected-heading turnback control. Re-establish source tracking/narrowing there on fresh render seeds. Do not tune the consumed V3 crowd, scorer thresholds, detector, TrackTrack or Passage.",
+  "observed": {
+    "ideal_target_background_overlap": {
+      "baseline": {
+        "actor_id": "dense-0000-1",
+        "max_iou": 0.04787733927169747
+      },
+      "minus500": {
+        "actor_id": "dense-0000-7",
+        "max_iou": 0.0
+      },
+      "near_final": {
+        "actor_id": "dense-0000-7",
+        "max_iou": 0.0
+      }
+    },
+    "positive_raw_destination_support": {
+      "count": 10,
+      "first": {
+        "confidence": 0.367317,
+        "frame_index": 54,
+        "runner_iou": 0.0,
+        "target_iou": 0.7482846281993717,
+        "timestamp_ms": 3600.0
+      },
+      "max_target_iou": 0.9265434568307678,
+      "supported": true
+    },
+    "positive_source_clean_track_rows": 0,
+    "positive_source_track_ids": [],
+    "prebranch_pixels_exact": true,
+    "raw_source_target": {
+      "baseline": {
+        "bbox_px": [
+          3,
+          482,
+          770,
+          1072
+        ],
+        "confidence": 0.116918,
+        "frame_index": 22,
+        "margin": 0.8356401347495749,
+        "runner_iou": 0.04748523614143691,
+        "target_iou": 0.8831253708910118
+      },
+      "minus500": {
+        "bbox_px": [
+          1,
+          504,
+          587,
+          1072
+        ],
+        "confidence": 0.095281,
+        "frame_index": 37,
+        "margin": 0.8493658617633741,
+        "runner_iou": 0.005058536881124526,
+        "target_iou": 0.8544243986444987
+      },
+      "near_final": {
+        "bbox_px": [
+          2,
+          508,
+          381,
+          1072
+        ],
+        "confidence": 0.111411,
+        "frame_index": 41,
+        "margin": 0.8267548864893156,
+        "runner_iou": 0.0,
+        "target_iou": 0.8267548864893156
+      }
+    }
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_result": "pipeline/passage/benchmark/receipts/rendered-crowded-close-edge-fidelity-v3-20261104.json",
+  "source_result_sha256": "1d5d403dd8a3d3f87032f9e7517e8dc0d9ca6e0a718733d56b03444b97408385",
+  "synthetic_only": true
+}
