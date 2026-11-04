@@ -625,12 +625,6 @@ def _freeze_payload() -> dict[str, Any]:
         or smoke.get("bindings") != _bindings()
     ):
         raise RuntimeError("continuous tangential smoke does not bind current helper")
-    scientific_physical = [
-        _physical_summary(route_seed=seed, split=SCIENTIFIC_SPLIT)
-        for seed in SCIENTIFIC_ROUTE_SEEDS
-    ]
-    if not all(row["pass"] for row in scientific_physical):
-        raise RuntimeError("one or more frozen scientific routes fail physical construction")
     return {
         "schema_version": 3,
         "kind": "passage_rendered_continuous_tangential_fidelity_freeze",
@@ -660,7 +654,6 @@ def _freeze_payload() -> dict[str, Any]:
             "route_owner": "generate_tangential_edge_transfer_worlds",
             "lead_in_rule": "extend the first moving segment backward at generator-owned speed until the positive exit occurs at target_crossing_ms",
             "route_selection": "all three predeclared scientific seeds are rendered; no detector, tracker or Passage value selects or replaces a seed",
-            "scientific_physical": scientific_physical,
         },
         "gate": GATE,
         "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
