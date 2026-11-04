@@ -1,11 +1,20 @@
 {
+  "binding_correction": {
+    "current_committed_helper_sha256": "0035d4cf41a334d4d5cc87109e6c6ebeb42264e3cc842233e82d4fedc1136585",
+    "first_committed_helper_sha256": "9f1605433b700eff12cf9a8573fcceb0b1d9d8056ac2cb4680c3f4de5babd38d",
+    "original_precommit_helper_sha256": "c19db373a7fd7441c841f576b7f6990ebfa2de12a5d75e073bebcec11f498736",
+    "reason": "Git normalized the first helper from CRLF working-tree bytes to LF at commit. No synthetic generation started. Seed 6290 was retired unconsumed and the normalized helper was moved to fresh seed 6390 before the final freeze.",
+    "retired_seed": 2026116290,
+    "retired_seed_consumed": false,
+    "stage": "before_seed_consumption"
+  },
   "close_same_direction_ms": 750.0,
   "date": "2026-11-04",
   "decision_stage": "freeze_before_fresh_dense_runtime_generation",
   "dense_worlds": 128,
   "destination_window_ms": 1500.0,
-  "helper_sha256": "c19db373a7fd7441c841f576b7f6990ebfa2de12a5d75e073bebcec11f498736",
-  "interpretation": "Diagnosis only. Population failure consumes seed 6290 and stops without changing world count, support windows, close boundary, or P065 decoder. Completed metrics choose the next synthetic representation target but cannot authorize training, runtime changes, holdout, or reviewed-real replay by themselves.",
+  "helper_sha256": "0035d4cf41a334d4d5cc87109e6c6ebeb42264e3cc842233e82d4fedc1136585",
+  "interpretation": "Diagnosis only. Population failure consumes seed 6390 and stops without changing world count, support windows, close boundary, or P065 decoder. Completed metrics choose the next synthetic representation target but cannot authorize training, runtime changes, holdout, or reviewed-real replay by themselves.",
   "kind": "passage_dense_support_stratified_p065_census_freeze",
   "population_gate": {
     "close_source_destination_projectable_exits_min": 8,
@@ -18,7 +27,7 @@
   "reviewed_real_used": false,
   "schema_version": 1,
   "scoring": "Frozen P065 weights, installed checkpoint thresholds/prominence, production settlement, canonical anonymous event/truth matcher. Geometry support is scorer-only and never enters P065.",
-  "seed": 2026116290,
+  "seed": 2026116390,
   "seed_status": "unconsumed_at_freeze",
   "source_fps": [
     15.0,
