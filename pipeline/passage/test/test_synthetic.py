@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pipeline.passage.training.classroom_scene import reference_classroom
 from pipeline.passage.training.curriculum import CurriculumCounts, build_curriculum
 from pipeline.passage.training.crowd_motion import _wall_clear
 from pipeline.passage.training.timing import apply_temporal_phase
@@ -72,6 +73,39 @@ def test_tangential_edge_transfer_worlds_keep_matched_physical_prefix() -> None:
         assert truth_for_crowded_world(control) == []
         assert min(row[2] for row in control_actor.floor_trajectory) > 0.0
         assert control_actor.floor_trajectory[-1][1] < positive.scene.doorway_min_x
+
+
+def test_tangential_edge_transfer_can_use_authored_camera_scene() -> None:
+    scene, cameras = reference_classroom()
+    authored = generate_tangential_edge_transfer_worlds(
+        2,
+        split="unit-tangential-authored-scene",
+        base_seed=24681,
+        scene=scene,
+    )
+    legacy = generate_tangential_edge_transfer_worlds(
+        2,
+        split="unit-tangential-authored-scene",
+        base_seed=24681,
+    )
+
+    assert all(world.scene == scene for world in authored)
+    assert cameras["inside"].origin == (3.1537, 0.2211, 1.616)
+    assert authored[0].actors[0].floor_trajectory != legacy[0].actors[0].floor_trajectory
+    positive, control = authored
+    exit_points = [(row[1], row[2]) for row in positive.actors[0].floor_trajectory]
+    control_points = [(row[1], row[2]) for row in control.actors[0].floor_trajectory]
+    assert all(
+        _wall_clear(before, after, _TANGENTIAL_BODY_CLEARANCE_M, scene)
+        for actor in (positive.actors[0], control.actors[0])
+        for before, after in zip(
+            [(row[1], row[2]) for row in actor.floor_trajectory],
+            [(row[1], row[2]) for row in actor.floor_trajectory][1:],
+        )
+    )
+    assert [truth.direction for truth in truth_for_crowded_world(positive)] == ["exit"]
+    assert truth_for_crowded_world(control) == []
+    assert exit_points[:4] == control_points[:4]
 
 
 def test_tangential_edge_transfer_is_optional_curriculum_family() -> None:

@@ -128,6 +128,7 @@ def generate_tangential_edge_transfer_worlds(
     *,
     split: str,
     base_seed: int = 20261103,
+    scene: Scene | None = None,
 ) -> list[CrowdedWorld]:
     """Generate matched source-edge exits and same-side turnback controls.
 
@@ -153,14 +154,15 @@ def generate_tangential_edge_transfer_worlds(
     # lazily to avoid a module cycle through geometry -> physical_worlds.
     from pipeline.passage.training.geometry import recording_constrained_cameras
 
-    inside = recording_constrained_cameras()["inside"]
+    explicit_scene = scene is not None
+    active_scene = Scene() if scene is None else scene
+    inside = recording_constrained_cameras(scene=active_scene)["inside"]
     fx, fy = float(inside.forward[0]), float(inside.forward[1])
     norm = math.hypot(fx, fy)
     if norm <= 1e-12:
         raise RuntimeError("inside camera horizontal direction is degenerate")
     forward_xy = (fx / norm, fy / norm)
     camera_xy = (float(inside.origin[0]), float(inside.origin[1]))
-    scene = Scene()
     worlds: list[CrowdedWorld] = []
 
     for index in range(count):
@@ -196,7 +198,20 @@ def generate_tangential_edge_transfer_worlds(
         # partition into the doorway before crossing.
         prefix_rows = []
         for point in raw_prefix:
-            if point[1] < _TANGENTIAL_BODY_CLEARANCE_M - 1e-9:
+            if explicit_scene:
+                # Explicit authored scenes can contain wall thickness and
+                # transparent colliders that the historical y-only partition
+                # approximation cannot represent. Import lazily to avoid the
+                # worlds <-> crowd_motion module cycle at import time.
+                from pipeline.passage.training.crowd_motion import _wall_clear
+
+                if not _wall_clear(point, point, _TANGENTIAL_BODY_CLEARANCE_M, active_scene):
+                    break
+                if prefix_rows and not _wall_clear(
+                    prefix_rows[-1], point, _TANGENTIAL_BODY_CLEARANCE_M, active_scene
+                ):
+                    break
+            elif point[1] < _TANGENTIAL_BODY_CLEARANCE_M - 1e-9:
                 break
             prefix_rows.append(point)
         prefix = tuple(prefix_rows)
@@ -205,8 +220,8 @@ def generate_tangential_edge_transfer_worlds(
 
         speed_m_s = rng.uniform(0.75, 1.25)
         crossing_x = rng.uniform(
-            max(1.68, scene.doorway_min_x + _TANGENTIAL_BODY_CLEARANCE_M),
-            min(2.12, scene.doorway_max_x - _TANGENTIAL_BODY_CLEARANCE_M),
+            max(1.68, active_scene.doorway_min_x + _TANGENTIAL_BODY_CLEARANCE_M),
+            min(2.12, active_scene.doorway_max_x - _TANGENTIAL_BODY_CLEARANCE_M),
         )
         approach = (crossing_x, prefix[-1][1])
         outside_end = (
@@ -222,10 +237,24 @@ def generate_tangential_edge_transfer_worlds(
             prefix[-1][0] - positive_tail_distance_m,
             prefix[-1][1],
         )
-        if retreat[0] < scene.floor_min_x + _TANGENTIAL_BODY_CLEARANCE_M:
+        if retreat[0] < active_scene.floor_min_x + _TANGENTIAL_BODY_CLEARANCE_M:
             raise RuntimeError("tangential control retreat escaped the room floor")
         exit_points = (*prefix, approach, (crossing_x, 0.0), outside_end)
         control_points = (*prefix, retreat)
+        if explicit_scene:
+            from pipeline.passage.training.crowd_motion import _wall_clear
+
+            for label, candidate_points in (
+                ("exit", exit_points),
+                ("control", control_points),
+            ):
+                if not all(
+                    _wall_clear(before, after, _TANGENTIAL_BODY_CLEARANCE_M, active_scene)
+                    for before, after in zip(candidate_points, candidate_points[1:])
+                ):
+                    raise RuntimeError(
+                        f"authored-scene tangential {label} route lost physical wall clearance"
+                    )
         max_distance_m = max(
             sum(math.dist(a, b) for a, b in zip(points, points[1:]))
             for points in (exit_points, control_points)
@@ -266,7 +295,7 @@ def generate_tangential_edge_transfer_worlds(
                     else "tangential_edge_turnback"
                 ),
                 actors=(actor,),
-                scene=scene,
+                scene=active_scene,
             )
         )
     return worlds
