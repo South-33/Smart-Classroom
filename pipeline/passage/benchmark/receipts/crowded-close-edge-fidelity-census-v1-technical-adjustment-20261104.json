@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "kind": "passage_crowded_close_edge_fidelity_census_technical_adjustment",
+  "date": "2026-11-04",
+  "decision": "technical_only_adjust_before_freeze",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_seed": 2026119100,
+  "source_smoke": "pipeline/passage/benchmark/receipts/crowded-close-edge-fidelity-census-v1-smoke-20261104.json",
+  "observations": {
+    "visible_scene_peak_people_median": 7.5,
+    "planned_scene_peak_gate": 8.0,
+    "monotone_narrowing_pairs": 1,
+    "pairs": 2,
+    "flat_center_case": "The 15 FPS radius 1.10 m / -35 degree route narrowed by -500 ms but the nearest center sample had the same normalized width."
+  },
+  "changes_before_scientific_freeze": [
+    "Increase fixed non-crossing background actors from 10 to 12 so the technical composition reaches the already-planned crowded-context gate.",
+    "Treat center width equal to the -500 ms sampled width as retained narrowing after requiring -500 ms width below baseline; this avoids claiming sub-frame monotonicity at 15 FPS."
+  ],
+  "unchanged": [
+    "six historically eligible routes",
+    "15/20/30 FPS cycle",
+    "550 ms companion-exit gap",
+    "two-thirds scientific narrowing gate",
+    "matched positive/control construction",
+    "all truth, observability, parity and no-unintended-crossing checks"
+  ],
+  "scientific_seed_used": false
+}

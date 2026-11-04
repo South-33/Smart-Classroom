@@ -1,0 +1,105 @@
+{
+  "background_count": 12,
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/tangential-body-clear-route-search-phase-aligned-20261104.json": "c4ee07bbe5be8822bce0a87772e5b971ebf4940c19fc124ed492a8ebeb25a91d",
+    "pipeline/passage/experiment/observation_sequence_fidelity/run.py": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+  },
+  "companion_gap_ms": 550.0,
+  "date": "2026-11-04",
+  "fps_cycle": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "gate": {
+    "all_close_gap_within_ms": 650.0,
+    "all_control_one_exit": true,
+    "all_fps_represented": true,
+    "all_no_unintended_crossings": true,
+    "all_positive_two_exits": true,
+    "all_routes_represented": true,
+    "all_shared_prefix_exact": true,
+    "control_predivergence_parity_fraction_min": 0.8,
+    "pairs_min": 12,
+    "positive_destination_track_coverage_min": 0.75,
+    "positive_monotone_narrowing_fraction_min": 0.6666666666666666,
+    "positive_primary_track_coverage_min": 0.9,
+    "positive_width_baseline_coverage_min": 0.8,
+    "scene_peak_people_median_min": 8.0
+  },
+  "helper_sha256": "2dbe95a8756b78aa2f6770656555b990eaca77f6b4cf980f5af5888640a26073",
+  "if_fails": "Close crowded edge-route composition rather than tuning routes, cadence, crowd count, close gap, or gates on the consumed scientific seed.",
+  "if_passes": "Authorizes generator integration work and a separately frozen synthetic transfer experiment. It does not authorize Passage model selection or production changes.",
+  "kind": "passage_crowded_close_edge_fidelity_census_freeze",
+  "pair_count": 12,
+  "policy": "No reviewed-real values, Passage logits, thresholds, decoder settings, actor identity at runtime, or model fitting are used. Actor identity is scorer-only for synthetic observation profiling after RuntimeTape construction.",
+  "prior_route_evidence": {
+    "decision": "eligible_for_fresh_matched_control_design",
+    "eligible_routes": [
+      [
+        1.1,
+        -45.0
+      ],
+      [
+        1.1,
+        -35.0
+      ],
+      [
+        1.15,
+        -45.0
+      ],
+      [
+        1.2,
+        -45.0
+      ],
+      [
+        1.2,
+        -40.0
+      ],
+      [
+        1.3,
+        -45.0
+      ]
+    ],
+    "path": "pipeline/passage/benchmark/receipts/tangential-body-clear-route-search-phase-aligned-20261104.json",
+    "sha256": "c4ee07bbe5be8822bce0a87772e5b971ebf4940c19fc124ed492a8ebeb25a91d"
+  },
+  "production_action": "none_P065_retained",
+  "question": "Do previously qualified phase-aligned edge-narrowing routes retain their observation mechanism when composed with one close ordinary exit and crowded non-crossing context?",
+  "reviewed_real_used": false,
+  "routes": [
+    [
+      1.1,
+      -35.0
+    ],
+    [
+      1.1,
+      -45.0
+    ],
+    [
+      1.15,
+      -45.0
+    ],
+    [
+      1.2,
+      -40.0
+    ],
+    [
+      1.2,
+      -45.0
+    ],
+    [
+      1.3,
+      -45.0
+    ]
+  ],
+  "schema_version": 1,
+  "scientific_seed": 2026119110,
+  "status": "frozen_before_fresh_scientific_generation",
+  "synthetic_only": true,
+  "technical_seed": 2026119102,
+  "technical_smoke": "pipeline/passage/benchmark/receipts/crowded-close-edge-fidelity-census-v3-smoke-20261104.json"
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "passage_crowded_close_edge_fidelity_census_parity_correction",
+  "date": "2026-11-04",
+  "decision": "technical_harness_correction_before_freeze",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_seed": 2026119101,
+  "source_smoke": "pipeline/passage/benchmark/receipts/crowded-close-edge-fidelity-census-v2-smoke-20261104.json",
+  "issue": "The matched-prefix parity check used -500 ms. For the radius 1.10 m / -35 degree route, the final common source point is slightly more than 500 ms before the physical crossing, so the positive and control tails have already diverged by that probe time.",
+  "correction": "Check matched-prefix observation parity at -1500 ms and -1000 ms, which remain inside the common pre-branch arc for every frozen route.",
+  "unchanged": [
+    "scientific seed 2026119110 remains unused",
+    "12-pair population",
+    "six historically eligible routes",
+    "15/20/30 FPS cycle",
+    "550 ms companion gap",
+    "12 non-crossing background actors",
+    "two-thirds monotone-narrowing gate",
+    "crowd, truth, observability and no-unintended-crossing gates"
+  ]
+}
