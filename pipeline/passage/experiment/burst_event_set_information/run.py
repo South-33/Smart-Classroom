@@ -37,15 +37,15 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-information-freeze-20261104.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-information-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-routing-smoke-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-information-v2-freeze-20261104.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-information-v2-result-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-routing-smoke-v2-20261104.json"
 
-TECHNICAL_SEED = 2026118280
+TECHNICAL_SEED = 2026118380
 PROTOCOL = {
-    "train_seed": 2026118301,
-    "dev_seed": 2026118302,
-    "model_seed": 2026118303,
+    "train_seed": 2026118401,
+    "dev_seed": 2026118402,
+    "model_seed": 2026118403,
     "train_source_counts": {
         "multi_crossing": 144,
         "continuous_stream": 24,
@@ -815,6 +815,39 @@ def _split_fit_validation(rows: Sequence[BurstRow]):
         )
         validation.extend(ordered[:validation_count])
         fit.extend(ordered[validation_count:])
+    validation_zero = sum(
+        int(((row.count_targets == 0) & row.supervision).sum().item())
+        for row in validation
+    )
+    required_validation_zero = int(POPULATION_GATE["validation_zero_bursts_min"])
+    if validation_zero < required_validation_zero:
+        fit_zero = sum(
+            int(((row.count_targets == 0) & row.supervision).sum().item())
+            for row in fit
+        )
+        required_fit_zero = int(POPULATION_GATE["fit_zero_bursts_min"])
+        candidates = []
+        for fit_index, row in enumerate(fit):
+            zero_count = int(
+                ((row.count_targets == 0) & row.supervision).sum().item()
+            )
+            if zero_count <= 0 or fit_zero - zero_count < required_fit_zero:
+                continue
+            positive_multi = int(
+                ((row.count_targets >= 2) & row.supervision).sum().item()
+            )
+            candidates.append(
+                (
+                    positive_multi > 0,
+                    zero_count,
+                    hashlib.sha256(row.world_id.encode()).hexdigest(),
+                    fit_index,
+                )
+            )
+        if candidates:
+            moved_index = min(candidates, key=lambda item: item[:3])[3]
+            moved = fit.pop(moved_index)
+            validation.append(moved)
     if not fit or not validation:
         raise RuntimeError("burst event-set train split produced an empty partition")
     return fit, validation
@@ -1377,7 +1410,10 @@ def _freeze_payload() -> dict[str, Any]:
         "selection": (
             "Minimum count CE + fixed 2x timing SmoothL1 on a deterministic pattern-stratified "
             "80/20 split of fresh train worlds. Frozen fit/validation population minimums must "
-            "pass before optimization. Independent dev remains untouched until epoch selection. "
+            "pass before optimization. If the initial split has no zero-truth validation burst, "
+            "one deterministic zero-containing fit world is moved to validation only when the "
+            "frozen fit zero minimum remains satisfied. Independent dev remains untouched until "
+            "epoch selection. "
             "P065 entries remain exact; only exit predictions are replaced for scoring."
         ),
         "protocol": PROTOCOL,
@@ -1399,6 +1435,23 @@ def _freeze_payload() -> dict[str, Any]:
             ),
             "seed": 2026118190,
             "decision": "burst_anchor_information_pass",
+        },
+        "supersedes_train_split_rejection": {
+            "freeze": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-event-set-information-freeze-20261104.json"
+            ),
+            "result": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-event-set-information-result-20261104.json"
+            ),
+            "seed_chain": [2026118301, 2026118302, 2026118303],
+            "reason": (
+                "The first fresh train population passed every full-train minimum, but its "
+                "pattern-stratified validation partition contained no zero-truth burst. No "
+                "optimizer step or independent dev generation occurred. This retry changes "
+                "only deterministic train-label partitioning and uses fresh seeds."
+            ),
         },
         "helper_sha256": sha256_file(Path(__file__)),
         "owner_sources": owners,
