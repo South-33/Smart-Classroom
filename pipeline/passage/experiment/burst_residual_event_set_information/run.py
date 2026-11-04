@@ -1024,6 +1024,10 @@ def _require_population(train: Mapping[str, Any], dev: Mapping[str, Any]) -> Non
         >= int(POPULATION_GATE["train_positive_bursts_min"]),
         "dev_positive": int(dev["positive"])
         >= int(POPULATION_GATE["dev_positive_bursts_min"]),
+        "train_count2": int(train["two"])
+        >= int(POPULATION_GATE["train_count2_bursts_min"]),
+        "dev_count2": int(dev["two"])
+        >= int(POPULATION_GATE["dev_count2_bursts_min"]),
         "train_triple_close_positive": int(
             sum(
                 value
@@ -1059,6 +1063,8 @@ def _require_train_population(train: Mapping[str, Any]) -> None:
         >= int(POPULATION_GATE["train_zero_bursts_min"]),
         "train_positive": int(train["positive"])
         >= int(POPULATION_GATE["train_positive_bursts_min"]),
+        "train_count2": int(train["two"])
+        >= int(POPULATION_GATE["train_count2_bursts_min"]),
         "train_triple_close_positive": int(
             sum(
                 value
@@ -1091,6 +1097,8 @@ def _require_fit_validation_population(
         >= int(POPULATION_GATE["fit_positive_bursts_min"]),
         "validation_positive": int(validation["positive"])
         >= int(POPULATION_GATE["validation_positive_bursts_min"]),
+        "fit_count2": int(fit["two"])
+        >= int(POPULATION_GATE["fit_count2_bursts_min"]),
         "fit_triple_close_positive": int(
             sum(
                 value
