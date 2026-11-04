@@ -1,0 +1,3822 @@
+{
+  "bindings": {
+    "antecedent_sha256": "46f8c6a3b8ab3e60e8e673d4c53d34da6606d411aabeac92ef2e5a0497c74da8",
+    "classroom_scene_sha256": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "crowded_worlds_sha256": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "geometry_sha256": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "helper_sha256": "4a4b2d1ea72c3541c1241fe77ffd9ba667c143ca34108320827e76a893463187",
+    "motion_sha256": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "train_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806"
+  },
+  "checkpoint_offsets_ms": [
+    -1500.0,
+    -500.0,
+    0.0
+  ],
+  "criterion": {
+    "monotone_narrow_fraction_gain_min": 0.1,
+    "recovered_mid_ratio_median_complete_lt": 1.0,
+    "selection_authority": "none_consumed_population_diagnosis_only"
+  },
+  "date": "2026-11-04",
+  "decision": "recovered_mount_source_width_mechanism_not_supported",
+  "effects_vs_current": {
+    "recovered_origins_implicit_scene": {
+      "monotone_narrow_fraction_delta": -0.1206896551724138,
+      "narrow_by_minus500_fraction_delta": -0.1206896551724138
+    },
+    "recovered_owner": {
+      "monotone_narrow_fraction_delta": -0.1206896551724138,
+      "narrow_by_minus500_fraction_delta": -0.1206896551724138
+    }
+  },
+  "kind": "passage_reference_mount_source_width_diagnosis",
+  "policy": "Diagnosis only on the exact already-consumed reference-mount population. No detector, tracker, Passage score, reviewed-real value, fitted camera value, or new seed is used. A positive result could justify only a separately frozen fresh confirmation.",
+  "production_action": "none_P065_retained",
+  "records": [
+    {
+      "actor_id": "dense-0001-0",
+      "truth_timestamp_ms": 6732.8392838469745,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.058681616898938076,
+            0.17866842775055394,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06404765168460287,
+            0.25476820677199874,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06404765168460287,
+            0.25476820677199874,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0001"
+    },
+    {
+      "actor_id": "dense-0003-0",
+      "truth_timestamp_ms": 5298.320299747282,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8357700214455723,
+          "complete": true,
+          "mid_ratio": 1.2888114482346908,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.17473424975499802,
+            0.22519950148294116,
+            0.14603764766501068
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14057183241316315,
+            0.16288327871401495,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14057183241316315,
+            0.16288327871401495,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0003"
+    },
+    {
+      "actor_id": "dense-0003-1",
+      "truth_timestamp_ms": 7326.865127988275,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.6171881381011156,
+          "complete": true,
+          "mid_ratio": 1.8614455109521268,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12142532786485613,
+            0.22602663146992666,
+            0.07494227202322806
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13733239585203924,
+            0.15305129033804998,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13733239585203924,
+            0.15305129033804998,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0003"
+    },
+    {
+      "actor_id": "dense-0004-1",
+      "truth_timestamp_ms": 5627.384652161995,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05357322142752044,
+            0.1700518794396394,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05732033769597607,
+            0.2138238014971541,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05732033769597607,
+            0.2138238014971541,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0004"
+    },
+    {
+      "actor_id": "dense-0006-0",
+      "truth_timestamp_ms": 6076.390261879393,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.0378712917377535,
+          "complete": true,
+          "mid_ratio": 1.6509879697693983,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09181463893125658,
+            0.15158486432422566,
+            0.0952917779080187
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12957910958153165,
+            0.18366529942797877,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12957910958153165,
+            0.18366529942797877,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0006"
+    },
+    {
+      "actor_id": "dense-0006-1",
+      "truth_timestamp_ms": 5710.656180725948,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 2.263615981548548,
+          "complete": true,
+          "mid_ratio": 3.778479306316013,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12693742362795177,
+            0.4796304283752851,
+            0.2873375807808299
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1588849635351739,
+            0.5994850189618443,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1588849635351739,
+            0.5994850189618443,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0006"
+    },
+    {
+      "actor_id": "dense-0009-0",
+      "truth_timestamp_ms": 7331.3326471768205,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.9965401694293065,
+          "complete": true,
+          "mid_ratio": 2.832733944034315,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05743919197047743,
+            0.16270994881267467,
+            0.057240462098142035
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.0667633507530016,
+            0.208664593027701,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.0667633507530016,
+            0.208664593027701,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0009"
+    },
+    {
+      "actor_id": "dense-0011-1",
+      "truth_timestamp_ms": 3474.008198877458,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.943307546521464,
+          "complete": true,
+          "mid_ratio": 1.8242591723333803,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16237036210833036,
+            0.296205622391214,
+            0.1531651879082108
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1880925159533478,
+            0.39309157041219067,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1880925159533478,
+            0.39309157041219067,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0011"
+    },
+    {
+      "actor_id": "dense-0012-1",
+      "truth_timestamp_ms": 2951.4705038039037,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.7379639520919645,
+          "complete": true,
+          "mid_ratio": 1.4884197282440148,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1497169794107283,
+            0.222841705808031,
+            0.11048573382121235
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.18580294009346854,
+            0.17416674587556802,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.18580294009346854,
+            0.17416674587556802,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0012"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "truth_timestamp_ms": 5012.741324839996,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.198683067076772,
+          "complete": true,
+          "mid_ratio": 2.5848178695082384,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05722127912739765,
+            0.14790658480461621,
+            0.0685901783664851
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1708203841233991,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1708203841233991,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "truth_timestamp_ms": 8258.144472288253,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.2288765089200226,
+          "complete": true,
+          "mid_ratio": 1.3141496134977602,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.19294749864139107,
+            0.2535618807649437,
+            0.2371086485352835
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1830469040263459,
+            0.3367107368044324,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1830469040263459,
+            0.3367107368044324,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "truth_timestamp_ms": 11527.29492901848,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 2.594437693891226,
+          "complete": true,
+          "mid_ratio": 2.422971257783029,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.0882790086033302,
+            0.21389750051144982,
+            0.22903438749982769
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.23954612024484578,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.23954612024484578,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "truth_timestamp_ms": 6901.191594837163,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.040288485676264,
+          "complete": true,
+          "mid_ratio": 2.0026916428177453,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14159400573217826,
+            0.2835691319529213,
+            0.14729861380396395
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16053516028516082,
+            0.3999026678340107,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16053516028516082,
+            0.3999026678340107,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "truth_timestamp_ms": 10233.759794802216,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.21289208991011338,
+            0.07060355867997317
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.24646235106952888,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.24646235106952888,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "truth_timestamp_ms": 13225.781747846382,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2727605739466676,
+            0.25521259203379676
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.35974419425563664,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.35974419425563664,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0017-0",
+      "truth_timestamp_ms": 9261.781748586733,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.18904945080162133,
+          "complete": true,
+          "mid_ratio": 1.8927555830855662,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.10802832986916246,
+            0.20447122449126648,
+            0.020422696432781547
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12326600982602715,
+            0.12931514797506452,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12326600982602715,
+            0.12931514797506452,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0017"
+    },
+    {
+      "actor_id": "dense-0019-0",
+      "truth_timestamp_ms": 6052.8213187926885,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.9971316223055294,
+          "complete": true,
+          "mid_ratio": 1.5304462954972071,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07201348411218676,
+            0.11021276998534321,
+            0.07180692224065825
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07814767319925811,
+            0.15209662183541753,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07814767319925811,
+            0.15209662183541753,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0019"
+    },
+    {
+      "actor_id": "dense-0020-1",
+      "truth_timestamp_ms": 7430.945453702226,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8831658713920546,
+          "complete": true,
+          "mid_ratio": 1.7762648431699406,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11912287995583105,
+            0.2115937836826959,
+            0.10520526207892265
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1412396116659579,
+            0.14118673168087673,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1412396116659579,
+            0.14118673168087673,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0020"
+    },
+    {
+      "actor_id": "dense-0022-1",
+      "truth_timestamp_ms": 5485.325443717955,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.04819844834518486,
+          "complete": true,
+          "mid_ratio": 1.4090081590999262,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12057819096398023,
+            0.16989565487775712,
+            0.005811681708733237
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13985253699386088,
+            0.17197592933327185,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13985253699386088,
+            0.17197592933327185,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0022"
+    },
+    {
+      "actor_id": "dense-0025-0",
+      "truth_timestamp_ms": 5757.35800963371,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8719479975758457,
+          "complete": true,
+          "mid_ratio": 1.3969200962119166,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16694612692189667,
+            0.23321039968194274,
+            0.14556834107259078
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11373338540238868,
+            0.1504319591563604,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11373338540238868,
+            0.1504319591563604,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0025"
+    },
+    {
+      "actor_id": "dense-0027-0",
+      "truth_timestamp_ms": 4888.87394128423,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14770171880569183,
+            0.2625435767377062,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.17396199549741512,
+            0.10881091633219189,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.17396199549741512,
+            0.10881091633219189,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0027"
+    },
+    {
+      "actor_id": "dense-0027-1",
+      "truth_timestamp_ms": 6746.388039712578,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.1317142895089194,
+          "complete": true,
+          "mid_ratio": 1.3396859182869112,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1899962620113077,
+            0.25453531674369934,
+            0.025025222660169887
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14170368503623307,
+            0.19061797729274002,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14170368503623307,
+            0.19061797729274002,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0027"
+    },
+    {
+      "actor_id": "dense-0028-1",
+      "truth_timestamp_ms": 4804.489289718307,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.3182133938240956,
+          "complete": true,
+          "mid_ratio": 2.920717754988122,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07522739823039398,
+            0.21971799767307373,
+            0.09916576392984441
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08066370972785677,
+            0.16090493716999413,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08066370972785677,
+            0.16090493716999413,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0028"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "truth_timestamp_ms": 5647.678336297407,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.23833777126774186,
+            0.20952394940138486,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12901594618213247,
+            0.2407387241483742,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12901594618213247,
+            0.2407387241483742,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "truth_timestamp_ms": 8989.228317204774,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.047596674099972466,
+            0.24763817996506912,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2322956710874059,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2322956710874059,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "truth_timestamp_ms": 12927.839673028007,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.20518569207086285,
+            0.18364612712684406,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2721286819591611,
+            0.20456307921702072,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2721286819591611,
+            0.20456307921702072,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "truth_timestamp_ms": 4727.254662352133,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8484338546391295,
+          "complete": true,
+          "mid_ratio": 2.0221249455307406,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08092436220692711,
+            0.16363917151979243,
+            0.06865896856143626
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09076549919568938,
+            0.1837542354862861,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09076549919568938,
+            0.1837542354862861,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "truth_timestamp_ms": 7631.538551975767,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 2.888781478607153,
+          "complete": true,
+          "mid_ratio": 21.253490073326116,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.008234595484340801,
+            0.17501389338429327,
+            0.0237879469189858
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.20648234509282534,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.20648234509282534,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "truth_timestamp_ms": 11382.821002934961,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.1352380056534996,
+          "complete": true,
+          "mid_ratio": 0.750927998484969,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.17400873106714124,
+            0.13066802813915762,
+            0.02353259375581634
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15325005077686485,
+            0.17686906443725844,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15325005077686485,
+            0.17686906443725844,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0033-0",
+      "truth_timestamp_ms": 5745.389323330056,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5339576146996057,
+          "complete": true,
+          "mid_ratio": 2.1657935920230225,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1013555710144236,
+            0.21951524621887303,
+            0.054119578935378124
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.10811008891918956,
+            0.15409988991546536,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.10811008891918956,
+            0.15409988991546536,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0033"
+    },
+    {
+      "actor_id": "dense-0035-0",
+      "truth_timestamp_ms": 5996.577131628306,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.7109880901764316,
+          "complete": true,
+          "mid_ratio": 2.291783033575176,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.10420255608211224,
+            0.23880965008415062,
+            0.07408677634032348
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1180388288492619,
+            0.1557691203595097,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1180388288492619,
+            0.1557691203595097,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0035"
+    },
+    {
+      "actor_id": "dense-0035-1",
+      "truth_timestamp_ms": 3899.091931623787,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.7176229523324024,
+            0.19012517294905193
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.6830738874626002,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.6830738874626002,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0035"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "truth_timestamp_ms": 5348.2114073485345,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.13330920347537542,
+            0.007638983786270555
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.14887509333724616,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.14887509333724616,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "truth_timestamp_ms": 10436.194911996285,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09153272898873333,
+            0.09637074681949578,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            null,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            null,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "truth_timestamp_ms": 13765.212290736124,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1754438698458563,
+            0.05478883199806965
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.20261027182356486,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.20261027182356486,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "truth_timestamp_ms": 6214.284495926213,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8529618704364506,
+          "complete": true,
+          "mid_ratio": 2.3769669339176263,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06713934982322485,
+            0.1595880144945337,
+            0.057267305405105044
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07270160276643231,
+            0.13016101058860652,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07270160276643231,
+            0.13016101058860652,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "truth_timestamp_ms": 13130.252539746294,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.6038550193711008,
+          "complete": true,
+          "mid_ratio": 1.4936759582328596,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13420684991523413,
+            0.2004615451485509,
+            0.08104147995529812
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.25120132072582385,
+            0.23493719388473272,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.25120132072582385,
+            0.23493719388473272,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "truth_timestamp_ms": 16071.898968934962,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.03257678010040728,
+          "complete": true,
+          "mid_ratio": 0.958010353086377,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.25339373854588937,
+            0.2427538249342246,
+            0.008254752099429533
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1822925400719976,
+            0.3282325693822637,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1822925400719976,
+            0.3282325693822637,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0041-0",
+      "truth_timestamp_ms": 6314.3249945282,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.7243536358419638,
+          "complete": true,
+          "mid_ratio": 2.7529351749198305,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07884852723963913,
+            0.21706488412862696,
+            0.13596274462645586
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08773922782938363,
+            0.14810332045385,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08773922782938363,
+            0.14810332045385,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0041"
+    },
+    {
+      "actor_id": "dense-0043-0",
+      "truth_timestamp_ms": 6879.441159475399,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.24414046596447034,
+          "complete": true,
+          "mid_ratio": 1.4283638053386665,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2185115332233861,
+            0.31211396510534223,
+            0.05334750753976832
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.19867279175082816,
+            0.2145919637265959,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.19867279175082816,
+            0.2145919637265959,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0043"
+    },
+    {
+      "actor_id": "dense-0043-1",
+      "truth_timestamp_ms": 5733.448235581203,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5975660254867474,
+          "complete": true,
+          "mid_ratio": 1.6827301435729625,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13023073627332332,
+            0.21914318554682197,
+            0.07782146347106261
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14017116191304257,
+            0.18143695073912483,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14017116191304257,
+            0.18143695073912483,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0043"
+    },
+    {
+      "actor_id": "dense-0044-1",
+      "truth_timestamp_ms": 5277.159900112003,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.05517540732144789,
+          "complete": true,
+          "mid_ratio": 2.5139115885511805,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07972749396559778,
+            0.20042787100626056,
+            0.0043989969542701365
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08754380745647529,
+            0.17024185636133485,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08754380745647529,
+            0.17024185636133485,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0044"
+    },
+    {
+      "actor_id": "dense-0046-0",
+      "truth_timestamp_ms": 6965.555361222123,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 35.864834343856884,
+          "complete": true,
+          "mid_ratio": 38.32033464540212,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.004961664789045095,
+            0.19013265511451655,
+            0.17794928572884997
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.255162696046437,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.255162696046437,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0046"
+    },
+    {
+      "actor_id": "dense-0046-1",
+      "truth_timestamp_ms": 7258.530847588341,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12981277404875963,
+            0.2197635910341233,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15804325142428113,
+            0.1242761950043952,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15804325142428113,
+            0.1242761950043952,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0046"
+    },
+    {
+      "actor_id": "dense-0049-0",
+      "truth_timestamp_ms": 4111.543974331125,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8104959478845891,
+          "complete": true,
+          "mid_ratio": 1.570414794086594,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13725581921435084,
+            0.21554856906869155,
+            0.11124528529681109
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08211887527359346,
+            0.13724301899364544,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08211887527359346,
+            0.13724301899364544,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0049"
+    },
+    {
+      "actor_id": "dense-0051-0",
+      "truth_timestamp_ms": 5010.989874742997,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.1086099559687355,
+          "complete": true,
+          "mid_ratio": 3.002039654978908,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07563828401475507,
+            0.22706912804685198,
+            0.08385335471114833
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08779076889674432,
+            0.16661534631536903,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08779076889674432,
+            0.16661534631536903,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0051"
+    },
+    {
+      "actor_id": "dense-0054-0",
+      "truth_timestamp_ms": 6676.403020065919,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.035382151060705205,
+          "complete": true,
+          "mid_ratio": 1.063585626170085,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.157403189484686,
+            0.16741176984923828,
+            0.005569263427783966
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.21488172425096314,
+            0.20419561057592775,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.21488172425096314,
+            0.20419561057592775,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-0",
+      "truth_timestamp_ms": 12431.694962075928,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.14027182662669863,
+          "complete": true,
+          "mid_ratio": 0.8165389109861085,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.19592565305541618,
+            0.15998091938011166,
+            0.027482849237112045
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.26696617866037264,
+            0.15258150425543443,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.26696617866037264,
+            0.15258150425543443,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-1",
+      "truth_timestamp_ms": 4534.514709892008,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.3765153605880265,
+          "complete": true,
+          "mid_ratio": 3.597416375459271,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06183561576391104,
+            0.22244845673570104,
+            0.08511767493044266
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06700456238049224,
+            0.14961698757235134,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06700456238049224,
+            0.14961698757235134,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-1",
+      "truth_timestamp_ms": 8875.288650306436,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5082325916848585,
+          "complete": true,
+          "mid_ratio": 0.9267364121349058,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.18727983825400105,
+            0.1735590453687184,
+            0.09518171756615204
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2605298669508623,
+            0.23299440491354176,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2605298669508623,
+            0.23299440491354176,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0057-0",
+      "truth_timestamp_ms": 8992.15052773143,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.2527411638482537,
+          "complete": true,
+          "mid_ratio": 2.1596110260527137,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1179018766684596,
+            0.2546221928455125,
+            0.14770053419753934
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14047116874709223,
+            0.19728764920723751,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14047116874709223,
+            0.19728764920723751,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0057"
+    },
+    {
+      "actor_id": "dense-0059-0",
+      "truth_timestamp_ms": 5783.586434994209,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 2.2722649360601057,
+          "complete": true,
+          "mid_ratio": 5.565121225698328,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.038597724304990304,
+            0.21480101479335378,
+            0.08770425554994438
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.04269419841071968,
+            0.2569848084788747,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.04269419841071968,
+            0.2569848084788747,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0059"
+    },
+    {
+      "actor_id": "dense-0059-1",
+      "truth_timestamp_ms": 6832.510695500897,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14005999018734788,
+            0.1451265785687486,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16286142679956558,
+            0.16360728437443778,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16286142679956558,
+            0.16360728437443778,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0059"
+    },
+    {
+      "actor_id": "dense-0060-1",
+      "truth_timestamp_ms": 7900.255125686825,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.1742584256709272,
+          "complete": true,
+          "mid_ratio": 1.5409767129271432,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1327390908156799,
+            0.20454784784208394,
+            0.1558699958062105
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15704993543498258,
+            0.2521318536480214,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15704993543498258,
+            0.2521318536480214,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0060"
+    },
+    {
+      "actor_id": "dense-0062-0",
+      "truth_timestamp_ms": 8958.527644075166,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.3677143999877546,
+          "complete": true,
+          "mid_ratio": 2.647463068405394,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09396955721991578,
+            0.24878093229413445,
+            0.12852351657015207
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2493211818215779,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2493211818215779,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0062"
+    },
+    {
+      "actor_id": "dense-0062-1",
+      "truth_timestamp_ms": 8955.162493561618,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.6160984737151308,
+          "complete": true,
+          "mid_ratio": 1.967697443300841,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11104110774766975,
+            0.21849530381638296,
+            0.06841225700297672
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.132166974742518,
+            0.15910283755871452,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.132166974742518,
+            0.15910283755871452,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0062"
+    },
+    {
+      "actor_id": "dense-0065-0",
+      "truth_timestamp_ms": 6517.165245113699,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.3606572746354655,
+          "complete": true,
+          "mid_ratio": 1.5600087820106978,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06748873931903342,
+            0.10528302602452282,
+            0.0918290441104194
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07225997192170203,
+            0.13269464698841385,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07225997192170203,
+            0.13269464698841385,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0065"
+    },
+    {
+      "actor_id": "dense-0067-0",
+      "truth_timestamp_ms": 6686.286065588933,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.027850621847056636,
+          "complete": true,
+          "mid_ratio": 1.2897421715672128,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.17300216648160086,
+            0.22312818988381236,
+            0.004818217917400602
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1145870692529344,
+            0.1416885105627489,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1145870692529344,
+            0.1416885105627489,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0067"
+    },
+    {
+      "actor_id": "dense-0067-1",
+      "truth_timestamp_ms": 4823.6762287367,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.9463902462448435,
+          "complete": true,
+          "mid_ratio": 2.355801239594014,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06558201464734796,
+            0.15449819140129512,
+            0.06206617899133657
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07385277967532389,
+            0.1807264849944761,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07385277967532389,
+            0.1807264849944761,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0067"
+    },
+    {
+      "actor_id": "dense-0070-0",
+      "truth_timestamp_ms": 7762.803000452324,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14328028087817443,
+            0.292230044829053,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.18273661242588085,
+            0.11656066603384788,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.18273661242588085,
+            0.11656066603384788,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-0",
+      "truth_timestamp_ms": 12582.292371383786,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13800609598759253,
+            0.1655760419283796,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16007025712506434,
+            0.12026955044733316,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16007025712506434,
+            0.12026955044733316,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "truth_timestamp_ms": 6446.365811184752,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.6365923440005402,
+          "complete": true,
+          "mid_ratio": 1.4427291930514654,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12855599393591455,
+            0.18547148539309108,
+            0.08183776151498308
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12424987359996814,
+            0.1169473662792558,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12424987359996814,
+            0.1169473662792558,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "truth_timestamp_ms": 9853.285873304118,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1277855889871096,
+            0.20435884203617072,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2652162001895711,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2652162001895711,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "truth_timestamp_ms": 13669.027081627672,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.363928376380105,
+          "complete": true,
+          "mid_ratio": 0.7521475639981087,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.1979356771083901,
+            0.1488768373653918,
+            0.07203440959775313
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2814143952237825,
+            0.13771157879386314,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2814143952237825,
+            0.13771157879386314,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0073-0",
+      "truth_timestamp_ms": 5532.614402887331,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 1.184580654866426,
+          "complete": true,
+          "mid_ratio": 1.8806721401591766,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11235117737725578,
+            0.2112957292074869,
+            0.13308903127256363
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13459546577425538,
+            0.21561042230380945,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13459546577425538,
+            0.21561042230380945,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0073"
+    },
+    {
+      "actor_id": "dense-0075-0",
+      "truth_timestamp_ms": 6401.044682696523,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.06249002351075501,
+          "complete": true,
+          "mid_ratio": 2.4612713049756225,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06861791871203232,
+            0.16888731433307497,
+            0.004287935353573976
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07412895610191014,
+            0.19693083249025145,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07412895610191014,
+            0.19693083249025145,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0075"
+    },
+    {
+      "actor_id": "dense-0075-1",
+      "truth_timestamp_ms": 7243.701613041155,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5426626595372379,
+          "complete": true,
+          "mid_ratio": 1.815660359356457,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11899298144791341,
+            0.21605083945661469,
+            0.0645730477787899
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14241452327819798,
+            0.152862783882533,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.14241452327819798,
+            0.152862783882533,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0075"
+    },
+    {
+      "actor_id": "dense-0076-1",
+      "truth_timestamp_ms": 4740.577263286074,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.39597936932883016,
+          "complete": true,
+          "mid_ratio": 1.4875813337127637,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13511614895671856,
+            0.20099626107116783,
+            0.053503207450021684
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12282384812596377,
+            0.13194080496558722,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12282384812596377,
+            0.13194080496558722,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0076"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "truth_timestamp_ms": 7586.681241694824,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5428581681501169,
+          "complete": true,
+          "mid_ratio": 1.5301872733373,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12717011809699333,
+            0.19459409626082066,
+            0.06903533735356783
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16004148190862122,
+            0.25971858712468326,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.16004148190862122,
+            0.25971858712468326,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "truth_timestamp_ms": 12139.332446014003,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.3773983353867568,
+          "complete": true,
+          "mid_ratio": 0.6842527200451889,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.24856668944500146,
+            0.17008243336537,
+            0.09380865482914048
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2719152862550745,
+            0.2542893927550575,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.2719152862550745,
+            0.2542893927550575,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "truth_timestamp_ms": 16440.293982815794,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.5248845808993394,
+          "complete": true,
+          "mid_ratio": 1.097735091973691,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.21692578007120436,
+            0.2381270411379282,
+            0.11386099715893637
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.26812425367979664,
+            0.31664548427518735,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.26812425367979664,
+            0.31664548427518735,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0081-0",
+      "truth_timestamp_ms": 5189.833096143328,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.06691438507367628,
+            0.20003644355452252,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07496919532673847,
+            0.2223621465901948,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.07496919532673847,
+            0.2223621465901948,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0081"
+    },
+    {
+      "actor_id": "dense-0083-0",
+      "truth_timestamp_ms": 6438.377753129325,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.8588113281435876,
+          "complete": true,
+          "mid_ratio": 1.7428424102962436,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.08502639757596456,
+            0.14818761169010075,
+            0.07302163342947884
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09420927153746692,
+            0.13056223740899925,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09420927153746692,
+            0.13056223740899925,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0083"
+    },
+    {
+      "actor_id": "dense-0083-1",
+      "truth_timestamp_ms": 7867.575912865858,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.12295917086366502,
+            0.11967144584984861,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13658499682514696,
+            0.1604704271345611,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.13658499682514696,
+            0.1604704271345611,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0083"
+    },
+    {
+      "actor_id": "dense-0084-1",
+      "truth_timestamp_ms": 5827.336031590523,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.2301337665506118,
+          "complete": true,
+          "mid_ratio": 1.2087435132670445,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.20656518318833386,
+            0.24968432524571732,
+            0.04753762364534839
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.22863735858278228,
+            0.16836869071215615,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.22863735858278228,
+            0.16836869071215615,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0084"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "truth_timestamp_ms": 5270.077335983024,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.15249335823067428,
+            0.0150394968310905
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1840395132607547,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1840395132607547,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "truth_timestamp_ms": 7312.866601285505,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.21465943730286152,
+            0.15763764900148716
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.26763091842188924,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.26763091842188924,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "truth_timestamp_ms": 9648.412732690429,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.17022219706758174,
+            0.08910461100864021
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.21723594688492778,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.21723594688492778,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "truth_timestamp_ms": 11850.442433343573,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.22185642734340708,
+            0.10625469800311957
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2562583762328047,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.2562583762328047,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0089-0",
+      "truth_timestamp_ms": 5901.627547259803,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.09771011975879057,
+            0.20878537289194168,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11099350922253208,
+            0.22588820177111893,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11099350922253208,
+            0.22588820177111893,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0089"
+    },
+    {
+      "actor_id": "dense-0091-0",
+      "truth_timestamp_ms": 10542.712381076579,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.23610823416505078,
+          "complete": true,
+          "mid_ratio": 1.3515641627088688,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1552202638431533,
+            0.20979014593662118,
+            0.036648782402640204
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1922657264825947,
+            0.1386224274960182,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1922657264825947,
+            0.1386224274960182,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0091"
+    },
+    {
+      "actor_id": "dense-0091-1",
+      "truth_timestamp_ms": 7062.9823810772505,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.05950511667844373,
+            0.19761366205378034,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.0704060066889881,
+            0.10845378266365865,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.0704060066889881,
+            0.10845378266365865,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0091"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "truth_timestamp_ms": 6516.4179371360615,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.14892315410883436,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1657287874828122,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1657287874828122,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "truth_timestamp_ms": 9851.78296990418,
+      "variants": {
+        "current_owner": {
+          "center_ratio": 0.054513136487870664,
+          "complete": true,
+          "mid_ratio": 0.40046759457879905,
+          "monotone_narrow": true,
+          "narrow_by_minus500": true,
+          "widths": [
+            0.308985795255209,
+            0.12373879818487084,
+            0.016843784829560466
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.21432545205217732,
+            0.14418222229417813,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.21432545205217732,
+            0.14418222229417813,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "truth_timestamp_ms": 13118.318248368822,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.15981458791852937,
+            0.10630953120732925,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11468289122439579,
+            0.13107790125138977,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.11468289122439579,
+            0.13107790125138977,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-1",
+      "truth_timestamp_ms": 7223.95871789799,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1887926128267022,
+            0.20343428035249306,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1276311392938992,
+            0.10938557526061583,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            0.1276311392938992,
+            0.10938557526061583,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-1",
+      "truth_timestamp_ms": 10785.425945637297,
+      "variants": {
+        "current_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.29113021799238875,
+            null
+          ]
+        },
+        "recovered_origins_implicit_scene": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1408847191318925,
+            null
+          ]
+        },
+        "recovered_owner": {
+          "center_ratio": null,
+          "complete": false,
+          "mid_ratio": null,
+          "monotone_narrow": false,
+          "narrow_by_minus500": false,
+          "widths": [
+            null,
+            0.1408847191318925,
+            null
+          ]
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    }
+  ],
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026119490,
+  "seed_disposition": "already_consumed_antecedent_diagnosis_only",
+  "summaries": {
+    "current_owner": {
+      "center_ratio_median_complete": 0.7742299499882768,
+      "cohort": "current_owner_complete_three_checkpoint_profile",
+      "cohort_records": 58,
+      "complete_fraction_on_cohort": 1.0,
+      "complete_profiles": 58,
+      "mid_ratio_median_complete": 1.7127862769346032,
+      "monotone_narrow": 7,
+      "monotone_narrow_fraction_on_cohort": 0.1206896551724138,
+      "narrow_by_minus500": 7,
+      "narrow_by_minus500_fraction_on_cohort": 0.1206896551724138
+    },
+    "recovered_origins_implicit_scene": {
+      "center_ratio_median_complete": null,
+      "cohort": "current_owner_complete_three_checkpoint_profile",
+      "cohort_records": 58,
+      "complete_fraction_on_cohort": 0.0,
+      "complete_profiles": 0,
+      "mid_ratio_median_complete": null,
+      "monotone_narrow": 0,
+      "monotone_narrow_fraction_on_cohort": 0.0,
+      "narrow_by_minus500": 0,
+      "narrow_by_minus500_fraction_on_cohort": 0.0
+    },
+    "recovered_owner": {
+      "center_ratio_median_complete": null,
+      "cohort": "current_owner_complete_three_checkpoint_profile",
+      "cohort_records": 58,
+      "complete_fraction_on_cohort": 0.0,
+      "complete_profiles": 0,
+      "mid_ratio_median_complete": null,
+      "monotone_narrow": 0,
+      "monotone_narrow_fraction_on_cohort": 0.0,
+      "narrow_by_minus500": 0,
+      "narrow_by_minus500_fraction_on_cohort": 0.0
+    }
+  },
+  "synthetic_only": true
+}
