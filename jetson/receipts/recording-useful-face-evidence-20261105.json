@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-05",
+  "purpose": "Preserve denser identity-review footage without broadening Passage event semantics or adding camera/model work.",
+  "existing_recorder_contract": {
+    "healthy_pair_acquisition_fps": 15.0,
+    "background_write_fps": 2.0,
+    "event_write_fps": 15.0,
+    "retrospective_lookback_seconds": 3.0,
+    "event_post_roll_seconds": 10.0,
+    "passage_event_trigger": "paired_bottom_contact",
+    "finding": "The recorder already acquires paired A+B frames at event rate before deciding what to encode. The existing paired-bottom trigger retrospectively preserves the buffered lead-up at event rate, so late second-camera confirmation does not lose those source pairs."
+  },
+  "archive_audit": {
+    "window_start_local": "2026-10-30T00:00:00+07:00",
+    "sessions": 7862,
+    "background_sessions": 7400,
+    "context_sessions": 225,
+    "event_sessions": 237,
+    "sessions_with_people": 1363,
+    "background_sessions_with_people": 941,
+    "one_side_contact_background_sessions": 819,
+    "contact_without_paired_event_sessions": 826,
+    "background_sessions_with_known_identity": 12,
+    "generic_face_work_tracker_epochs_in_background": 1640,
+    "useful_face_tracker_epochs_in_background": 88,
+    "queued_candidate_capture_tracker_epochs_observed_in_background": 57,
+    "useful_face_definition": "face_capture.pad_status == live and face_capture.quality.eligible == true",
+    "useful_face_windows_before_overlap_minutes": 8.8,
+    "useful_face_windows_after_overlap_minutes": 8.56,
+    "useful_face_merged_windows": 80,
+    "per_day_overlap_adjusted_minutes": {
+      "2026-10-31": 3.08,
+      "2026-11-02": 2.28,
+      "2026-11-03": 2.69,
+      "2026-11-04": 0.5
+    },
+    "estimated_bytes_at_historical_mixed_event_rate_mib": 712.9,
+    "estimated_bytes_at_measured_peak_event_rate_mib": 2002.7,
+    "limits": "The archive exposes only frames that were actually retained. A 2 FPS background sample can miss a transient live status, so the useful-face counts are an evidence-volume estimate, not a complete runtime opportunity count."
+  },
+  "selected_behavior": {
+    "trigger": "first observed PAD-live, capture-quality-eligible face per camera/tracker epoch",
+    "pre_seconds": 3.0,
+    "post_seconds": 3.0,
+    "write_fps": 15.0,
+    "retention_class": "background",
+    "sampling_reason": "useful_face_capture",
+    "creates_event_group": false,
+    "changes_passage_routing": false,
+    "changes_identity_routing": false,
+    "adds_camera_or_model_inference": false,
+    "same_epoch_retrigger": false
+  },
+  "rejected_alternatives": {
+    "one_side_bottom_contact": "Too broad: 819 recent background sessions already contain one-sided bottom contact.",
+    "any_recognition_work": "Too broad: 1640 recent background tracker epochs showed some face-recognition work.",
+    "queued_only_face_capture": "Narrower but more transient in the 250 ms status-poll path. Quality-eligible plus PAD-live is still sparse and is a more stable useful-evidence signal."
+  },
+  "cost_checks": {
+    "status_poll_interval_seconds": 0.25,
+    "laptop_helper_microseconds_per_poll": {
+      "10_tracks": 5.5,
+      "50_tracks": 14.5,
+      "100_tracks": 24.4
+    },
+    "note": "The helper reads already-published dictionaries only. The recorder was already requesting paired source frames at up to 15 FPS; selected windows add encoder/storage work, not detector, pose, PAD or face inference work."
+  },
+  "verification": {
+    "focused_retrospective_tests": "3 passed",
+    "recording_suite": "199 passed",
+    "pyflakes": "passed",
+    "diff_check": "passed",
+    "recorder_only_deploy": "passed",
+    "engine_pid_unchanged": true,
+    "engine_restart_count": 0,
+    "live_camera_A_fps": 30.0,
+    "live_camera_B_fps": 30.0,
+    "live_idle_recorder_mode": "background",
+    "live_idle_recorder_fps": 2.0,
+    "live_health": "PASS"
+  }
+}
