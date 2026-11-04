@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-05",
+  "decoder_manual_event_count": 2,
+  "decoder_manual_evidence_ms": [
+    0.0,
+    0.0
+  ],
+  "decoder_phase_switch_event_count": 1,
+  "decoder_reset_discard_event_count": 1,
+  "decoder_same_interval_event_count": 2,
+  "eligible_worlds_used": 4,
+  "finite_loss": true,
+  "first_head_gradient_l1": 1.8182943630963564,
+  "forced_multi_event_interval_finite_loss": true,
+  "forced_multi_event_reset_segments": 5,
+  "helper_sha256": "13cf4f8c970d78315f5cf715c0214eb54dc3433adb7395b840d6e2ddfab40137",
+  "kind": "passage_global_exit_ordered_renewal_v1_smoke",
+  "loss_diagnostics": {
+    "first_segments": 4.0,
+    "intervals": 591.0,
+    "mean_integrated_intensity": 0.04556078959237501,
+    "mean_nll": 0.10567478090524673,
+    "repeat_segments": 12.0,
+    "reset_segments": 16.0,
+    "target_events": 12.0
+  },
+  "policy": "Technical-only smoke. Proves production feature parity, local route-ID numeric invariance, nonzero first/repeat-head gradients, finite reset-segment Poisson loss, same-interval multiplicity, reset discard, and authoritative event-order switching. No population/model selection or reviewed-real use.",
+  "repeat_head_gradient_l1": 3.0524604311212897,
+  "route_numeric_renumber_logit_max_error": 0.0,
+  "schema_version": 1,
+  "seed": 2026120916,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "worlds": 8
+}
