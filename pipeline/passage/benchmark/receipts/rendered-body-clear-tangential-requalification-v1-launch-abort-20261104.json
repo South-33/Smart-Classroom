@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-04",
+  "decision": "abort_before_render_freeze_encoding_only",
+  "failure": "The first full-resolution launch stopped while parsing the freeze because the JSON file contained a UTF-8 BOM.",
+  "kind": "passage_rendered_body_clear_tangential_requalification_launch_abort",
+  "production_action": "none_P065_retained",
+  "render_output_created": false,
+  "repair": "Rewrite the already-frozen JSON content as UTF-8 without BOM. Protocol, helper, gates, source bindings and render settings are unchanged.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_render_used": false,
+  "synthetic_only": true
+}
