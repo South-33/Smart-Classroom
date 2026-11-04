@@ -1,0 +1,136 @@
+{
+  "bindings": {
+    "asset_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "helper_sha256": "e0de4acd3f20fad8057a23f633dc5559eac72803fb59c59437b77b05e908c03a",
+    "prior_rgb_sha256": "5e42446369c32c172ae53d110f1ce9cfe2ff4d15ae6b50d88700ee9c6b3cf9bc",
+    "render_owner_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "v3_diagnosis_sha256": "17cedbe2d49ae26920235ab9f408b622b214ce8ff4bef6d461a1398272fb3cc9"
+  },
+  "control": {
+    "animation_phase_offset_fraction": 0.0,
+    "branch": "control",
+    "frame_set_sha256": "0d3bf9fb0d7b07d3d07596d7eadc2797009a2efa2503d802e1dd60966b2a6244",
+    "manifest_sha256": "b1dabba52cdd4f66bb796be0fd5984e51b81695f8aaa515196e267cea29377f0",
+    "observations": 22,
+    "perception_detail_sha256": "fb63a36443718040b3f41f51dd37d10e1fe8a40ee6550475957fc1e3b291fb32",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "8f4e78b39104db7a3278b414b24cc98b3db1f3dbfb97ae7641c8bc32253943db",
+    "profile": {
+      "baseline": null,
+      "clean_rows": 19,
+      "final": {
+        "bbox": [
+          0.0,
+          174.0,
+          185.0,
+          356.0
+        ],
+        "confidence": 0.0855892226099968,
+        "frame_index": 44,
+        "timestamp_ms": 2933.333333333333,
+        "track_id": 4,
+        "width_fraction": 0.2890625
+      },
+      "minus500": null,
+      "track_ids": [
+        4
+      ]
+    },
+    "raw_destination": {
+      "count": 0,
+      "first": null,
+      "max_target_iou": null,
+      "supported": false
+    },
+    "render_wall_seconds": 30.98459489999732,
+    "resolution": [
+      640,
+      360
+    ],
+    "runtime_tape_sha256": "ebc44179dc9538be830ce8d62444e0a7658cb271e11947705355560fd6ac43dc",
+    "source_frames": 76,
+    "spec_sha256": "dd58919170fefdef71d9faf1dacb92e868d994019b7d8c5b75e3d8cb49220bff"
+  },
+  "date": "2026-11-04",
+  "kind": "passage_rendered_body_clear_tangential_requalification_smoke",
+  "pass": true,
+  "physical": {
+    "branch_ms": 2738.316806738817,
+    "checks": {
+      "control_path_clear": true,
+      "control_truth_count": true,
+      "equal_actor_duration": true,
+      "positive_path_clear": true,
+      "positive_truth_count": true,
+      "shared_prefix_headings": true
+    },
+    "control_duration_ms": 4948.316806738817,
+    "control_truth": [],
+    "pass": true,
+    "positive_duration_ms": 4948.316806738817,
+    "positive_truth": [
+      {
+        "actor_id": "primary-edge",
+        "direction": "exit",
+        "timestamp_ms": 2998.3168067388165
+      }
+    ]
+  },
+  "policy": "Low-resolution deterministic zero-phase smoke validates only matched render/perception plumbing. It does not qualify the source-edge mechanism.",
+  "positive": {
+    "animation_phase_offset_fraction": 0.0,
+    "branch": "positive",
+    "frame_set_sha256": "05a1a236470cffdd92ae6cb634e18789b6d765eb9868008eab95f903aa527e11",
+    "manifest_sha256": "2b269ca2a02034a9ec130e040a6e07c1bd1f077088dbb4936d6a62ed19559e33",
+    "observations": 18,
+    "perception_detail_sha256": "03f550fe665961ebccd9660eb0fca342d3a8f66f4483a613e5ce03028f7f86e7",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "8f4e78b39104db7a3278b414b24cc98b3db1f3dbfb97ae7641c8bc32253943db",
+    "profile": {
+      "baseline": null,
+      "clean_rows": 2,
+      "final": {
+        "bbox": [
+          0.0,
+          172.0,
+          125.0,
+          356.0
+        ],
+        "confidence": 0.5407088398933411,
+        "frame_index": 41,
+        "timestamp_ms": 2733.3333333333335,
+        "track_id": 1,
+        "width_fraction": 0.1953125
+      },
+      "minus500": null,
+      "track_ids": [
+        1
+      ]
+    },
+    "raw_destination": {
+      "count": 8,
+      "first": {
+        "confidence": 0.064722,
+        "frame_index": 54,
+        "target_iou": 0.6789376637946137,
+        "timestamp_ms": 3600.0
+      },
+      "max_target_iou": 0.8558000555980206,
+      "supported": true
+    },
+    "render_wall_seconds": 30.776467200001207,
+    "resolution": [
+      640,
+      360
+    ],
+    "runtime_tape_sha256": "b287a8cfb3f545d3bf35d5cd3851a318312aa18e5ce2f02a5ee6701ef13acd62",
+    "source_frames": 76,
+    "spec_sha256": "37185b918321771cd13aca91ac3fda5dd27aa96da8d244f1a32310ca6a71651a"
+  },
+  "prefix_pixels_exact": true,
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true
+}
