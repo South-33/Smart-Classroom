@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "passage_close_pool_component_isolation_v4_source_race_abort",
+  "date": "2026-11-04",
+  "decision": "retire_v4_after_helper_changed_post_smoke",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "technical_seed": 2026119920,
+  "technical_seed_disposition": "consumed_technical_only_do_not_reuse",
+  "scientific_seed": 2026119930,
+  "scientific_seed_disposition": "unused_retired_do_not_reuse",
+  "smoke": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v4-smoke-20261104.json",
+  "smoke_sha256": "f635d1efcda515da4ffa623082852d98d5f32fb5670d340aa1acaa857fae69b0",
+  "smoke_bound_helper_sha256": "e53bcc406074a771f6ab6cbf1486f47c8136ea0adf97345a0138bc2803ded7bf",
+  "post_smoke_helper_sha256": "c583fa94060085e2462e2dda34512167f56ed05fc6280df8ec879f576c8bbffc",
+  "reason": "The canonical-assignment V4 technical smoke completed, but the helper changed afterward before any scientific freeze or run. The smoke therefore cannot bind the stabilized helper. Its descriptive metrics are untrusted mechanics evidence only and scientific seed 2026119930 is retired rather than rebound.",
+  "v5": {
+    "technical_seed": 2026119960,
+    "scientific_seed": 2026119970,
+    "policy": "Same families, counts, pooling interventions, canonical assignment, decoder and gates; provenance-only retry."
+  }
+}
