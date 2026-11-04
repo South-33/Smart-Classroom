@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "failure": "The first scientific launch stopped at freeze verification because the live protocol held source_fps as a tuple while the JSON freeze reloaded it as a list. The values were equal but direct Python container comparison failed.",
+  "failure_stage": "freeze_integrity_before_checkpoint_load_or_world_generation",
+  "kind": "passage_burst_residual_route_owner_census_serialization_abort",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026118680": "consumed_technical_only_do_not_reuse",
+    "2026118690": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false,
+  "synthetic_only": true,
+  "v1_freeze": "pipeline/passage/benchmark/receipts/burst-residual-route-owner-census-freeze-20261104.json",
+  "v1_smoke": "pipeline/passage/benchmark/receipts/burst-residual-route-owner-census-smoke-20261104.json"
+}

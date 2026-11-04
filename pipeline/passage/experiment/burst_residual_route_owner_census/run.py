@@ -42,19 +42,19 @@ ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-route-owner-census-freeze-20261104.json"
+    "burst-residual-route-owner-census-v2-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-route-owner-census-smoke-20261104.json"
+    "burst-residual-route-owner-census-v2-smoke-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-route-owner-census-20261104.json"
+    "burst-residual-route-owner-census-v2-20261104.json"
 )
 
-TECHNICAL_SEED = 2026118680
-SCIENTIFIC_SEED = 2026118690
+TECHNICAL_SEED = 2026118700
+SCIENTIFIC_SEED = 2026118710
 PROTOCOL = {
     "seed": SCIENTIFIC_SEED,
     "source_counts": {
@@ -65,7 +65,7 @@ PROTOCOL = {
         "dense_crowd": 64,
         "tangential_edge_transfer": 16,
     },
-    "source_fps": (15.0, 20.0, 30.0),
+    "source_fps": [15.0, 20.0, 30.0],
     "history_ms": 1500.0,
     "wait_ms": 1500.0,
     "close_gap_ms": 750.0,
@@ -918,6 +918,28 @@ def _freeze_payload() -> dict[str, Any]:
                 "preserving most families, but free residual timestamps still "
                 "added multi-crossing duplicates/FP and handoff FP. This census "
                 "tests route ownership only and does not replay consumed dev."
+            ),
+        },
+        "supersedes_serialization_abort": {
+            "freeze": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-route-owner-census-freeze-20261104.json"
+            ),
+            "technical_smoke": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-route-owner-census-smoke-20261104.json"
+            ),
+            "abort": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-route-owner-census-serialization-abort-"
+                "20261104.json"
+            ),
+            "retired_seed_chain": [2026118680, 2026118690],
+            "reason": (
+                "The first scientific launch stopped at freeze verification "
+                "before P065 loading or world generation because JSON converted "
+                "the frozen source_fps tuple to a list. V2 stores that protocol "
+                "field as a list and uses fresh seeds."
             ),
         },
         "identity_policy": (
