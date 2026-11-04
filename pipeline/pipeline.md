@@ -473,12 +473,14 @@ review. When the automatic recording archive is available, each window event
 also gets a source-bound `recording_context` when possible. The reviewer first
 uses the exact saved `engine_run_id:slot:source_frame_index`; older 2 FPS footage
 that thinned away that exact frame may fall back only to the nearest saved frame
-from the same engine run and camera within 90 source frames. The manifest marks
-that distinction as `match_kind=exact|nearest` and records `frame_delta`, video
-file, sample/video index and encoded time. No timestamp-only identity inference
-is used. This is the normal way to accumulate new purity and physical-return
-evidence without separate timestamp/root-age/video-location queries or a
-regenerated full profile/pair atlas.
+from the same engine run and camera within 3.0 seconds on the shared source
+monotonic clock. The manifest marks that distinction as
+`match_kind=exact|nearest` and records both `source_time_delta_ms` and
+`frame_delta` plus video file, sample/video index and encoded time. Source time
+only bounds a same-run/same-camera video fallback; it never infers identity.
+This is the normal way to accumulate new purity and physical-return evidence
+without separate timestamp/root-age/video-location queries or a regenerated
+full profile/pair atlas.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
@@ -532,15 +534,17 @@ The same packet now resolves representative capture frames back into retained
 recordings without decoding video. It scans only recording sessions near the
 reviewed encounter times, then matches the exact frame keys already stored in
 `timing.jsonl`; if an old low-rate recording omitted the exact source frame, a
-same-run/same-camera fallback is capped at 90 source frames and remains visibly
-approximate. On the November 4 frozen window this reduced candidate-session
+same-run/same-camera fallback is capped at 3.0 source-clock seconds and remains
+visibly approximate. On the November 4 frozen window this reduced candidate-session
 inspection from 715 to 56, attached video context to 27/27 events (0 exact, 27
-nearest in the historical 2 FPS footage), and added about 0.19 seconds to a
-roughly four-second Jetson packet build. Return and unresolved case sheets print
-the session, camera, video time, FPS and exact/nearest delta directly in the
-header, so the compact overview can route a reviewer into video without first
-opening `manifest.json`. Future useful-face 15 FPS background windows are
-expected to convert more of those links from nearest to exact.
+nearest in the historical 2 FPS footage), and added about 0.2 seconds to a
+roughly four-second Jetson packet build. The real fallback offsets were 1.46 s
+median and 2.10 s maximum; none exceeded the 3.0 s gate. Return and unresolved
+case sheets print the session, camera, video time, FPS and exact/nearest source
+time plus frame delta directly in the header, so the compact overview can route
+a reviewer into video without first opening `manifest.json`. Future useful-face
+15 FPS background windows are expected to convert more of those links from
+nearest to exact.
 
 When independently reviewed visit labels already exist, `candidates --labels`
 can read private JSONL bound to exact `source_face_sha256` values. Changed sources

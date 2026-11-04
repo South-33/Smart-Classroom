@@ -40,7 +40,7 @@ from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.timing import load_timing_rows
 
 
-RECORDING_CONTEXT_MAX_FRAME_DELTA = 90
+RECORDING_CONTEXT_MAX_TIME_DELTA_MS = 3_000.0
 
 
 def _sha256(path: Path) -> str:
@@ -77,7 +77,7 @@ def _recording_context_by_capture(
         }
 
     by_capture = {str(row["capture_id"]): row for row in rows}
-    wanted: dict[str, tuple[str, float, str, str, int]] = {}
+    wanted: dict[str, tuple[str, float, str, str, int, float]] = {}
     run_ids: set[str] = set()
     for event in events:
         capture_id = str(event["representative_capture_id"])
@@ -94,6 +94,7 @@ def _recording_context_by_capture(
             run_id,
             slot,
             frame_index,
+            float(row["timestamp_ms"]),
         )
         run_ids.add(run_id)
     if not wanted:
@@ -133,9 +134,20 @@ def _recording_context_by_capture(
 
     found: dict[str, dict[str, Any]] = {}
     nearest: dict[str, dict[str, Any]] = {}
-    requested_by_source: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
-    for capture_id, _created_at, run_id, slot, frame_index in wanted.values():
-        requested_by_source[(run_id, slot)].append((capture_id, frame_index))
+    requested_by_source: dict[
+        tuple[str, str], list[tuple[str, int, float]]
+    ] = defaultdict(list)
+    for (
+        capture_id,
+        _created_at,
+        run_id,
+        slot,
+        frame_index,
+        timestamp_ms,
+    ) in wanted.values():
+        requested_by_source[(run_id, slot)].append(
+            (capture_id, frame_index, timestamp_ms)
+        )
     for session_dir in sorted(candidates):
         manifest_path = session_dir / "manifest.json"
         try:
@@ -157,6 +169,16 @@ def _recording_context_by_capture(
             if isinstance(raw_sampling_reasons, list)
             else []
         )
+        timing_metadata = manifest.get("timing")
+        timing_metadata = (
+            timing_metadata if isinstance(timing_metadata, Mapping) else {}
+        )
+        anchor = timing_metadata.get("anchor")
+        anchor = anchor if isinstance(anchor, Mapping) else {}
+        try:
+            anchor_monotonic_ms = int(str(anchor["monotonic_ns"])) / 1_000_000.0
+        except (KeyError, TypeError, ValueError):
+            anchor_monotonic_ms = None
         for timing in load_timing_rows(session_dir, manifest):
             cameras = timing.get("cameras")
             cameras = cameras if isinstance(cameras, Mapping) else {}
@@ -193,28 +215,44 @@ def _recording_context_by_capture(
                         **base_location,
                         "match_kind": "exact",
                         "frame_delta": 0,
+                        "source_time_delta_ms": 0.0,
                     }
                     current = found.get(capture_id)
                     if current is None or location["target_fps"] > current["target_fps"]:
                         found[capture_id] = location
                     nearest.pop(capture_id, None)
-                for capture_id, requested_frame in source_requests:
+                source_offset_ms = camera.get("source_offset_ms")
+                try:
+                    saved_source_timestamp_ms = (
+                        None
+                        if anchor_monotonic_ms is None
+                        else anchor_monotonic_ms + float(source_offset_ms)
+                    )
+                except (TypeError, ValueError):
+                    saved_source_timestamp_ms = None
+                if saved_source_timestamp_ms is None:
+                    continue
+                for capture_id, requested_frame, requested_timestamp_ms in source_requests:
                     if capture_id in found:
                         continue
                     frame_delta = abs(frame_index - requested_frame)
-                    if frame_delta > RECORDING_CONTEXT_MAX_FRAME_DELTA:
+                    time_delta_ms = abs(
+                        saved_source_timestamp_ms - requested_timestamp_ms
+                    )
+                    if time_delta_ms > RECORDING_CONTEXT_MAX_TIME_DELTA_MS:
                         continue
                     location = {
                         **base_location,
                         "match_kind": "nearest",
                         "frame_delta": frame_delta,
+                        "source_time_delta_ms": round(time_delta_ms, 3),
                     }
                     current = nearest.get(capture_id)
                     if (
                         current is None
-                        or frame_delta < int(current["frame_delta"])
+                        or time_delta_ms < float(current["source_time_delta_ms"])
                         or (
-                            frame_delta == int(current["frame_delta"])
+                            time_delta_ms == float(current["source_time_delta_ms"])
                             and location["target_fps"] > current["target_fps"]
                         )
                     ):
@@ -692,7 +730,12 @@ def _recording_context_caption(row: Mapping[str, Any]) -> str | None:
     fps = float(context.get("target_fps") or 0.0)
     match_kind = str(context.get("match_kind") or "")
     delta = int(context.get("frame_delta") or 0)
-    match_text = "exact" if match_kind == "exact" else f"nearest +{delta}f"
+    time_delta_ms = float(context.get("source_time_delta_ms") or 0.0)
+    match_text = (
+        "exact"
+        if match_kind == "exact"
+        else f"nearest {time_delta_ms / 1000.0:.1f}s/{delta}f"
+    )
     return f"video={session_id} {slot} @{at_seconds:.1f}s {fps:g}fps {match_text}"
 
 
