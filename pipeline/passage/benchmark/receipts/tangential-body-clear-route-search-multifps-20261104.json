@@ -1,0 +1,3760 @@
+{
+  "bindings": {
+    "helper_sha256": "8702d07f93109fd8b95ae3dfa5013ad10a004819acdd9f5acb7104187cd9dd5e"
+  },
+  "date": "2026-11-04",
+  "decision": "reject_grid_before_control_design",
+  "grid": {
+    "candidates": 28,
+    "eligible_candidates": 0,
+    "end_bearings_deg": [
+      -35.0,
+      -40.0,
+      -45.0,
+      -50.0
+    ],
+    "minimum_eligible_candidates": 2,
+    "physical_candidates": 19,
+    "radii_m": [
+      1.05,
+      1.1,
+      1.15,
+      1.2,
+      1.25,
+      1.3,
+      1.35
+    ],
+    "replicates_per_fps": 2,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ]
+  },
+  "kind": "passage_tangential_body_clear_route_search_multifps",
+  "policy": "Fresh synthetic-only multi-FPS geometry/observation search. No Passage score, threshold, decoder value, or reviewed-real value is read.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.2020768236115176,
+          0.48529917482773444
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.8432835820895522,
+              "0": 0.8955223880597015,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4761.843931742432
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.4065934065934067,
+              "-1500": 1.0,
+              "-500": 1.4010989010989012,
+              "0": 2.197802197802198,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3952.3446844620853
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9840637450199201,
+              "-1500": 1.0,
+              "-500": 0.944223107569721,
+              "0": 1.3625498007968126,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4561.313448099844
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.984251968503937,
+              "-1500": 1.0,
+              "-500": 0.921259842519685,
+              "0": 0.7244094488188977,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3895.8204374124216
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.3071895424836604,
+              "-1500": 1.0,
+              "-500": 2.0196078431372553,
+              "0": 2.764705882352941,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3296.369214338407
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9890909090909091,
+              "-1500": 1.0,
+              "-500": 0.9090909090909092,
+              "0": 0.8072727272727274,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3212.4348963685648
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1670227481747966,
+          0.40067115049195223
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0152671755725193,
+              "-1500": 1.0,
+              "-500": 0.8358778625954199,
+              "0": 1.0152671755725193,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3305.8983912782696
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.2995391705069126,
+              "-1500": 1.0,
+              "-500": 1.391705069124424,
+              "0": 1.1152073732718895,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3389.481052880212
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4171.705551739022
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.8253968253968254,
+              "0": 0.9968253968253968,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3162.8932358819975
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": false,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": 1.191358024691358,
+              "-1500": 1.0,
+              "-500": 1.3209876543209877,
+              "0": 2.524691358024691,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3940.8950641403985
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.1747572815533982,
+              "-1500": 1.0,
+              "-500": 1.2669902912621358,
+              "0": 1.1601941747572817,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3428.699744252116
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1394778823964784,
+          0.3133099973576468
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.003831417624521,
+              "-1500": 1.0,
+              "-500": 0.8084291187739464,
+              "0": 0.8275862068965518,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4055.3246020432766
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9962546816479401,
+              "-1500": 1.0,
+              "-500": 0.9250936329588013,
+              "0": 0.9962546816479401,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3205.935950218947
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.993103448275862,
+              "-1500": 1.0,
+              "-500": 0.9068965517241381,
+              "0": 0.5862068965517242,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3987.5641700604383
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.7665505226480837,
+              "0": 0.9024390243902439,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4101.586516933448
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3483.2316792454585
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.8487972508591065,
+              "0": 0.7010309278350516,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4624.366863889767
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.1196518593371816,
+          0.22388058655027698
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1567614342596855,
+          0.5064300879147694
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9913793103448276,
+              "0": 1.1594827586206897,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3250.6250185630133
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0047846889952152,
+              "-1500": 1.0,
+              "-500": 1.172248803827751,
+              "0": 1.6172248803827751,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3637.375222040745
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4724.630725445023
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0222222222222224,
+              "-1500": 1.0,
+              "-500": 1.0044444444444445,
+              "0": 1.222222222222222,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3993.649473479256
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.00398406374502,
+              "-1500": 1.0,
+              "-500": 0.7290836653386453,
+              "0": 0.9880478087649402,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4745.559300143084
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3323.142676106876
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.120038117135501,
+          0.4177721576582356
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3759.729667519239
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.997134670487106,
+              "-1500": 1.0,
+              "-500": 0.8939828080229227,
+              "0": 0.6934097421203439,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4143.829138364612
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.87248322147651,
+              "0": 0.5671140939597316,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4779.099889262206
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9908536585365854,
+              "-1500": 1.0,
+              "-500": 0.8780487804878049,
+              "0": 0.7896341463414633,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4704.553671702961
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0083333333333333,
+              "-1500": 1.0,
+              "-500": 0.9,
+              "0": 1.0541666666666667,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3633.6534984144578
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0085470085470085,
+              "-1500": 1.0,
+              "-500": 0.8803418803418803,
+              "0": 1.341880341880342,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3953.0375245697605
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.091181591082025,
+          0.32625094961277296
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9962962962962963,
+              "-1500": 1.0,
+              "-500": 0.8851851851851852,
+              "0": 1.5037037037037038,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3280.6932341080424
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4453.535789611576
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9770992366412214,
+              "-1500": 1.0,
+              "-500": 0.8282442748091604,
+              "0": 0.7977099236641222,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4426.837705740218
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.964824120603015,
+              "-1500": 1.0,
+              "-500": 1.2311557788944723,
+              "0": 1.9447236180904521,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3873.813766572745
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9916666666666667,
+              "-1500": 1.0,
+              "-500": 0.8875,
+              "0": 1.3458333333333334,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4085.065981142332
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0438596491228072,
+              "-1500": 1.0,
+              "-500": 1.1973684210526316,
+              "0": 1.0526315789473684,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4454.022581185218
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.0704114716865716,
+          0.23256299543362352
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.111446044907853,
+          0.5275610010018044
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9967845659163987,
+              "-1500": 1.0,
+              "-500": 0.652733118971061,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3383.7406033630396
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.3414634146341462,
+              "-1500": 1.0,
+              "-500": 2.0060975609756095,
+              "0": 2.1097560975609757,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3483.091400992
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.3216783216783217,
+              "-1500": 1.0,
+              "-500": 2.0,
+              "0": 2.195804195804196,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3570.37712817799
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0153846153846156,
+              "-1500": 1.0,
+              "-500": 1.3153846153846156,
+              "0": 0.8653846153846154,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3471.8220977672395
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4300.164221564292
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.2988505747126438,
+              "-1500": 1.0,
+              "-500": 1.988505747126437,
+              "0": 1.3505747126436782,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3388.1637446209725
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0730534860962058,
+          0.43487316482451904
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.2625000000000002,
+              "-1500": 1.0,
+              "-500": 1.2125000000000001,
+              "0": 2.2,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 3361.6100040922424
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9966216216216216,
+              "-1500": 1.0,
+              "-500": 0.885135135135135,
+              "0": 0.8006756756756757,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4045.4037230966533
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.98576512455516,
+              "-1500": 1.0,
+              "-500": 0.8398576512455516,
+              "0": 1.4056939501779357,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4816.237967900206
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0131004366812226,
+              "-1500": 1.0,
+              "-500": 0.9956331877729256,
+              "0": 1.427947598253275,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3566.298076129914
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.003717472118959,
+              "-1500": 1.0,
+              "-500": 0.8847583643122676,
+              "0": 0.7992565055762082,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4804.48655852597
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": false,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": 1.235897435897436,
+              "-1500": 1.0,
+              "-500": 1.5076923076923079,
+              "0": 1.6256410256410256,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4668.728809802948
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.042885299767572,
+          0.33919190186789894
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9937694704049844,
+              "-1500": 1.0,
+              "-500": 0.8380062305295951,
+              "0": 0.7694704049844237,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3822.4535055155593
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3471.2280442444176
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9894179894179894,
+              "-1500": 1.0,
+              "-500": 0.9100529100529101,
+              "0": 2.0634920634920637,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3995.0572664424813
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9625468164794007,
+              "0": 0.9925093632958801,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4332.646359660801
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0035971223021583,
+              "-1500": 1.0,
+              "-500": 0.856115107913669,
+              "0": 0.7446043165467625,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4235.753872751025
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.8807339449541285,
+              "0": 1.5045871559633028,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3575.3796818383794
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.021171084035961,
+          0.24124540431697
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0661306555560204,
+          0.5486919140888393
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": false,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": 0.9950248756218906,
+              "-1500": 1.0,
+              "-500": 1.6417910447761193,
+              "0": 1.537313432835821,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 3543.428148060352
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9655172413793104,
+              "-1500": 1.0,
+              "-500": 1.3004926108374386,
+              "0": 1.1182266009852218,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4325.26432879455
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.338235294117647,
+              "-1500": 1.0,
+              "-500": 2.198529411764706,
+              "0": 2.25,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4533.881978979051
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9772727272727274,
+              "-1500": 1.0,
+              "-500": 1.3,
+              "0": 1.5818181818181818,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4697.106089052557
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.120689655172414,
+              "0": 0.7344827586206897,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4712.944220769453
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.2857142857142858,
+              "0": 0.912442396313364,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3541.9007177215826
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0260688550569106,
+          0.4519741719908025
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.2674418604651163,
+              "-1500": 1.0,
+              "-500": 1.558139534883721,
+              "0": 1.5,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4767.736871038073
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0113636363636362,
+              "-1500": 1.0,
+              "-500": 0.9204545454545453,
+              "0": 1.0151515151515151,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4290.9308612474515
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9950980392156863,
+              "-1500": 1.0,
+              "-500": 1.0245098039215688,
+              "0": 1.0294117647058825,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4241.178975523879
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4434.450441188623
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9893617021276596,
+              "0": 1.4734042553191489,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3520.0751288250253
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9929577464788732,
+              "-1500": 1.0,
+              "-500": 0.9295774647887325,
+              "0": 0.6267605633802817,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4186.455686319375
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9945890084531182,
+          0.3521328541230249
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9783549783549783,
+              "-1500": 1.0,
+              "-500": 0.935064935064935,
+              "0": 1.1948051948051948,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3434.0344779182633
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.97,
+              "-1500": 1.0,
+              "-500": 0.8766666666666667,
+              "0": 0.6066666666666667,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3541.1408353990064
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.015209125475285,
+              "0": 0.6920152091254752,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4311.634954213486
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9919028340080972,
+              "-1500": 1.0,
+              "-500": 0.882591093117409,
+              "0": 1.0647773279352228,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4202.738616570971
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9555555555555556,
+              "0": 1.208888888888889,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3469.383835961109
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": false,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": 1.0436893203883497,
+              "-1500": 1.0,
+              "-500": 1.1310679611650487,
+              "0": 0.883495145631068,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4686.882440112605
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          1.9719306963853507,
+          0.24992781320031654
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.020815266204188,
+          0.5698228271758743
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7625,
+              "-1500": 1.0,
+              "-500": 1.3666666666666667,
+              "0": 1.4458333333333333,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4588.724435947779
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7786561264822134,
+              "-1500": 1.0,
+              "-500": 1.458498023715415,
+              "0": 0.8656126482213439,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3838.4557409129784
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.6958762886597938,
+              "-1500": 1.0,
+              "-500": 1.211340206185567,
+              "0": 1.324742268041237,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4943.966547583437
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4758.100036391836
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.3064516129032258,
+              "-1500": 1.0,
+              "-500": 1.7983870967741935,
+              "0": 3.3064516129032255,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3718.961045288592
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.731958762886598,
+              "-1500": 1.0,
+              "-500": 1.2749140893470792,
+              "0": 0.7525773195876289,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4486.588139859232
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9790842240176147,
+          0.4690751791570859
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.2244897959183672,
+              "-1500": 1.0,
+              "-500": 1.5374149659863945,
+              "0": 2.1156462585034013,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4385.96223575149
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.085308056872038,
+              "0": 1.1848341232227488,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3622.736263836263
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9855072463768115,
+              "-1500": 1.0,
+              "-500": 1.0289855072463767,
+              "0": 1.714975845410628,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4516.226843224604
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.134199134199134,
+              "0": 0.6883116883116883,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3368.074902650044
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0090497737556563,
+              "-1500": 1.0,
+              "-500": 0.9185520361990951,
+              "0": 1.0135746606334843,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4565.284736290253
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.170403587443946,
+              "0": 0.6726457399103138,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3404.621898389296
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9462927171386648,
+          0.365073806378151
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3984.4355148908317
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9917355371900827,
+              "-1500": 1.0,
+              "-500": 1.0206611570247932,
+              "0": 0.8884297520661157,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4102.872751974179
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9961977186311786,
+              "-1500": 1.0,
+              "-500": 0.8136882129277566,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3830.8961967043847
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0034364261168385,
+              "-1500": 1.0,
+              "-500": 0.8591065292096222,
+              "0": 0.7835051546391752,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4515.033514179561
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9556451612903225,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4024.075883509663
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.995575221238938,
+              "-1500": 1.0,
+              "-500": 1.0442477876106195,
+              "0": 0.8761061946902654,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4211.746071117125
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          1.9226903087347404,
+          0.2586102220836631
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9754998768523553,
+          0.5909537402629094
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.6869565217391304,
+              "-1500": 1.0,
+              "-500": 1.2086956521739132,
+              "0": 0.8043478260869565,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3572.8574315373085
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7555555555555556,
+              "-1500": 1.0,
+              "-500": 1.3733333333333335,
+              "0": 0.7422222222222222,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4868.973319534246
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7282051282051282,
+              "-1500": 1.0,
+              "-500": 1.5230769230769232,
+              "0": 0.9948717948717949,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4495.013625007589
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7892561983471074,
+              "-1500": 1.0,
+              "-500": 1.4256198347107438,
+              "0": 0.9049586776859504,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4504.835549885025
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7311827956989246,
+              "-1500": 1.0,
+              "-500": 1.2634408602150538,
+              "0": 1.5483870967741935,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3516.3329014588126
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.7135678391959799,
+              "-1500": 1.0,
+              "-500": 1.5125628140703515,
+              "0": 0.6231155778894473,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3958.539467523972
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9320995929783196,
+          0.48617618632336945
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9953917050691244,
+              "-1500": 1.0,
+              "-500": 0.9953917050691244,
+              "0": 0.9539170506912443,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4301.080355275536
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": true,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.8953488372093024,
+              "0": 0.8372093023255814,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3653.5177964975255
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0086580086580086,
+              "-1500": 1.0,
+              "-500": 0.9264069264069265,
+              "0": 1.502164502164502,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4496.370557143895
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.2112068965517242,
+              "0": 1.4094827586206897,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4414.499798748673
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 1.0146341463414634,
+              "0": 1.1317073170731708,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4020.999303241688
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0145631067961165,
+              "-1500": 1.0,
+              "-500": 1.0388349514563109,
+              "0": 0.9320388349514565,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3284.9769289927367
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8979964258242115,
+          0.3780147586332771
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.111731843575419,
+              "-1500": 1.0,
+              "-500": 1.307262569832402,
+              "0": 1.46927374301676,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4124.015065644633
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 3600.5779647921127
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.9951690821256037,
+              "-1500": 1.0,
+              "-500": 1.0048309178743962,
+              "0": 1.1159420289855073,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4364.389176152254
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.1144578313253013,
+              "-1500": 1.0,
+              "-500": 1.4457831325301205,
+              "0": 1.7771084337349399,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3203.7331716821814
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": true,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.0,
+              "-1500": 1.0,
+              "-500": 0.9479166666666666,
+              "0": 1.484375,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3474.3054396795937
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 1.1061452513966479,
+              "-1500": 1.0,
+              "-500": 1.4134078212290504,
+              "0": 1.3966480446927374,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4240.82821562507
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8734499210841298,
+          0.2672926309670096
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9301844875005227,
+          0.6120846533499443
+        ],
+        "pass": true
+      },
+      "profiles": [
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": false,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": false
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": 1.185483870967742,
+              "-1500": 1.0,
+              "-500": 2.4032258064516125,
+              "0": 2.2661290322580645,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 2,
+            "truth_timestamp_ms": 4836.670470557094
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": true,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4706.944833126829
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.6448979591836735,
+              "-1500": 1.0,
+              "-500": 1.326530612244898,
+              "0": 0.5836734693877551,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3834.1871879374357
+          },
+          "replicate": 0
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": true,
+            "single_source_track": true
+          },
+          "fps": 15.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.6338582677165354,
+              "-1500": 1.0,
+              "-500": 1.200787401574803,
+              "0": 0.9409448818897638,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 3649.7341879489536
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": true,
+            "center_supported": true,
+            "destination_supported": true,
+            "minus500_supported": true,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": true
+          },
+          "fps": 20.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 1,
+            "normalized_source_width": {
+              "-1000": 0.6647727272727273,
+              "-1500": 1.0,
+              "-500": 1.4886363636363635,
+              "0": 1.778409090909091,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 1,
+            "truth_timestamp_ms": 4849.230422056581
+          },
+          "replicate": 1
+        },
+        {
+          "checks": {
+            "baseline_supported": false,
+            "center_supported": false,
+            "destination_supported": false,
+            "minus500_supported": false,
+            "narrow_by_minus500": false,
+            "narrows_further_by_center": false,
+            "single_source_track": false
+          },
+          "fps": 30.0,
+          "pass": false,
+          "profile": {
+            "destination_track_count": 0,
+            "normalized_source_width": {
+              "-1000": null,
+              "-1500": null,
+              "-500": null,
+              "0": null,
+              "1000": null,
+              "1500": null,
+              "500": null
+            },
+            "source_track_count": 0,
+            "truth_timestamp_ms": 4237.623145566085
+          },
+          "replicate": 1
+        }
+      ],
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8851149619390242,
+          0.5032771934896529
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.849700134509758,
+          0.3909557108884031
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8242095334335193,
+          0.2759750398503561
+        ],
+        "pass": false
+      },
+      "profiles": [],
+      "radius_m": 1.35
+    }
+  ],
+  "schema_version": 1,
+  "search_seed": 2026115090,
+  "selected": null,
+  "selection": "Among routes passing all six frozen observation profiles, minimize worst event-center width ratio, then worst -500 ms ratio, radius, and end bearing.",
+  "synthetic_only": true
+}
