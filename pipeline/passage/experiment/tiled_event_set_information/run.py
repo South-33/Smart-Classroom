@@ -40,9 +40,10 @@ ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json"
+PRIOR_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-20261104.json"
 
-TECHNICAL_SEED = 2026116590
+TECHNICAL_SEED = 2026116690
 PROTOCOL = {
     "train_seed": 2026116501,
     "dev_seed": 2026116502,
@@ -67,7 +68,7 @@ PROTOCOL = {
     },
     "source_fps": (15.0, 20.0, 30.0),
     "tile_ms": 750.0,
-    "max_events_per_tile": 2,
+    "max_events_per_tile": 3,
     "track_dilations": (1, 2, 4, 8),
     "tile_dilations": (1, 2, 4, 8, 16),
     "hidden_dim": 64,
@@ -81,8 +82,8 @@ PROTOCOL = {
 }
 
 POPULATION_GATE = {
-    "train_two_event_tiles_min": 32,
-    "dev_two_event_tiles_min": 16,
+    "train_multi_event_tiles_min": 32,
+    "dev_multi_event_tiles_min": 16,
     "train_zero_event_tiles_min": 80,
     "dev_zero_event_tiles_min": 40,
     "overflow_tiles_max": 0,
@@ -951,6 +952,14 @@ def _freeze_payload() -> dict[str, Any]:
         "technical_seed_status": (
             "must already be consumed only by routing/feature-parity smoke"
         ),
+        "prior_technical_smoke": {
+            "path": str(PRIOR_SMOKE.relative_to(ROOT)).replace("\\", "/"),
+            "seed": 2026116590,
+            "disposition": (
+                "consumed technical-only by the pre-freeze helper; retained as "
+                "provenance and not reused after helper correctness fixes"
+            ),
+        },
         "helper_sha256": sha256_file(Path(__file__)),
         "owner_sources": owners,
         "if_passes": (
