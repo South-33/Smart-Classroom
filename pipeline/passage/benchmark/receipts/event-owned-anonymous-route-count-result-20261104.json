@@ -1,0 +1,582 @@
+{
+  "acceptance": {
+    "checks": {
+      "close_family_dev_tp": true,
+      "dense_crowd_dev_fp": false,
+      "fixed_boundary_dev_fp": false,
+      "fixed_boundary_dev_tp": false,
+      "overall_ap": false,
+      "overall_auc": false
+    },
+    "pass": false,
+    "required_close_recoveries": 2
+  },
+  "baseline_dev": {
+    "by_family": {
+      "archive_failure": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "positives": 0
+      },
+      "continuous_stream": {
+        "ap": null,
+        "auc": null,
+        "events": 4,
+        "positives": 0
+      },
+      "crowded": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "positives": 0
+      },
+      "dense_crowd": {
+        "ap": 0.058823529411764705,
+        "auc": 0.058823529411764705,
+        "events": 18,
+        "positives": 1
+      },
+      "handoff_robustness": {
+        "ap": null,
+        "auc": null,
+        "events": 2,
+        "positives": 0
+      },
+      "local_multiplicity": {
+        "ap": 0.08571428571428572,
+        "auc": 0.48333333333333334,
+        "events": 32,
+        "positives": 2
+      },
+      "mirrored_crowded": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "positives": 0
+      },
+      "multi_crossing": {
+        "ap": 0.47076023391812866,
+        "auc": 0.6486486486486487,
+        "events": 40,
+        "positives": 3
+      },
+      "slow_out_and_back": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "positives": 0
+      },
+      "tangential_edge_transfer": {
+        "ap": null,
+        "auc": null,
+        "events": 8,
+        "positives": 0
+      }
+    },
+    "overall": {
+      "ap": 0.24575405799379701,
+      "auc": 0.4934640522875817,
+      "events": 108,
+      "positives": 6
+    }
+  },
+  "candidate_dev": {
+    "by_family": {
+      "archive_failure": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "continuous_stream": {
+        "ap": null,
+        "auc": null,
+        "events": 4,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "crowded": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "ap": 0.1,
+        "auc": 0.47058823529411764,
+        "events": 18,
+        "fn": 1,
+        "fp": 4,
+        "positives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "handoff_robustness": {
+        "ap": null,
+        "auc": null,
+        "events": 2,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "local_multiplicity": {
+        "ap": 0.06573275862068965,
+        "auc": 0.3,
+        "events": 32,
+        "fn": 2,
+        "fp": 0,
+        "positives": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "mirrored_crowded": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "multi_crossing": {
+        "ap": 0.712121212121212,
+        "auc": 0.8288288288288288,
+        "events": 40,
+        "fn": 1,
+        "fp": 18,
+        "positives": 3,
+        "precision": 0.1,
+        "recall": 0.6666666666666666,
+        "tp": 2
+      },
+      "slow_out_and_back": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "tangential_edge_transfer": {
+        "ap": null,
+        "auc": null,
+        "events": 8,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      }
+    },
+    "overall": {
+      "ap": 0.387574823422453,
+      "auc": 0.6356209150326797,
+      "events": 108,
+      "fn": 4,
+      "fp": 22,
+      "positives": 6,
+      "precision": 0.08333333333333333,
+      "recall": 0.3333333333333333,
+      "tp": 2
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_runtime_split",
+  "dev_population": {
+    "assigned_close_extra_truth_events": 6,
+    "candidate_set_size": {
+      "max": 13,
+      "median": 2,
+      "min": 1,
+      "p95": 9
+    },
+    "incomplete_split_decisions": 0,
+    "negative_split_events": 102,
+    "p065_exit_events": 108,
+    "p065_truth_matched_exit_events": 103,
+    "positive_split_events": 6,
+    "residual_exit_truth_events": 24
+  },
+  "dev_summary": {
+    "by_family": {
+      "archive_failure": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 1
+      },
+      "continuous_stream": {
+        "events": 4,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 6
+      },
+      "crowded": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 1
+      },
+      "dense_crowd": {
+        "events": 18,
+        "false_p065_events": 3,
+        "positives": 1,
+        "routes": 147
+      },
+      "handoff_robustness": {
+        "events": 2,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 4
+      },
+      "local_multiplicity": {
+        "events": 32,
+        "false_p065_events": 2,
+        "positives": 2,
+        "routes": 61
+      },
+      "mirrored_crowded": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 2
+      },
+      "multi_crossing": {
+        "events": 40,
+        "false_p065_events": 0,
+        "positives": 3,
+        "routes": 115
+      },
+      "slow_out_and_back": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 1
+      },
+      "tangential_edge_transfer": {
+        "events": 8,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 8
+      }
+    },
+    "events": 108,
+    "false_p065_events": 5,
+    "negatives": 102,
+    "positives": 6,
+    "routes": 346
+  },
+  "event_pos_weight": 6.894736842105263,
+  "fixed_probability_boundary": 0.5,
+  "helper_sha256": "bef70bb949ec157201bd8fc104ea166a202ad9c40fa9e54a102db0ffde48e758",
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.135253097329821,
+      "validation_loss": 1.0434967279434204
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.1082756178719657,
+      "validation_loss": 0.9899503588676453
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.2429031559399195,
+      "validation_loss": 0.9489988684654236
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.9795033846582685,
+      "validation_loss": 0.9318768382072449
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.9541784610067096,
+      "validation_loss": 0.9197580814361572
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.0936560460499354,
+      "validation_loss": 0.9031651616096497
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.9321631959506443,
+      "validation_loss": 0.8986155986785889
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.9022945846830096,
+      "validation_loss": 0.8953573107719421
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.9381978767258781,
+      "validation_loss": 0.8863865733146667
+    },
+    {
+      "epoch": 10,
+      "train_loss": 1.0140969710690635,
+      "validation_loss": 0.8852468729019165
+    }
+  ],
+  "kind": "passage_event_owned_anonymous_route_count_result",
+  "policy": "Synthetic-only information gate. One event-level anonymous route-set count decision per already-settled P065 exit at the established delayed causal deadline. No actor-to-route supervision, route-coverage gate, free-standing event emission, cross-camera identity, threshold tuning, or reviewed-real replay.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 24,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 40,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026115602,
+    "epochs": 10,
+    "learning_rate": 0.0003,
+    "min_dev_negative_events": 24,
+    "min_dev_positive_events": 6,
+    "min_train_negative_events": 48,
+    "min_train_positive_events": 12,
+    "model_seed": 2026115603,
+    "multiplicity_window_ms": 1500.0,
+    "route_cache_ms": 3000.0,
+    "route_hidden_dim": 64,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "split_wait_ms": 1500.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 24
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026115601,
+    "validation_modulus": 5,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selected_epoch": 10,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "train_population": {
+    "assigned_close_extra_truth_events": 28,
+    "candidate_set_size": {
+      "max": 14,
+      "median": 2,
+      "min": 1,
+      "p95": 8
+    },
+    "incomplete_split_decisions": 0,
+    "negative_split_events": 178,
+    "p065_exit_events": 203,
+    "p065_truth_matched_exit_events": 194,
+    "positive_split_events": 25,
+    "residual_exit_truth_events": 56
+  },
+  "train_summary": {
+    "by_family": {
+      "archive_failure": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 1
+      },
+      "continuous_stream": {
+        "events": 13,
+        "false_p065_events": 1,
+        "positives": 0,
+        "routes": 19
+      },
+      "crowded": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 2
+      },
+      "dense_crowd": {
+        "events": 25,
+        "false_p065_events": 2,
+        "positives": 6,
+        "routes": 217
+      },
+      "handoff_robustness": {
+        "events": 8,
+        "false_p065_events": 1,
+        "positives": 0,
+        "routes": 18
+      },
+      "local_multiplicity": {
+        "events": 75,
+        "false_p065_events": 4,
+        "positives": 5,
+        "routes": 151
+      },
+      "mirrored_crowded": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 3
+      },
+      "multi_crossing": {
+        "events": 70,
+        "false_p065_events": 1,
+        "positives": 14,
+        "routes": 200
+      },
+      "slow_out_and_back": {
+        "events": 1,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 1
+      },
+      "tangential_edge_transfer": {
+        "events": 8,
+        "false_p065_events": 0,
+        "positives": 0,
+        "routes": 9
+      }
+    },
+    "events": 203,
+    "false_p065_events": 9,
+    "negatives": 178,
+    "positives": 25,
+    "routes": 621
+  },
+  "validation_metrics": {
+    "by_family": {
+      "continuous_stream": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "ap": 0.6666666666666666,
+        "auc": 0.6666666666666666,
+        "events": 8,
+        "fn": 1,
+        "fp": 0,
+        "positives": 2,
+        "precision": 1.0,
+        "recall": 0.5,
+        "tp": 1
+      },
+      "handoff_robustness": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "local_multiplicity": {
+        "ap": 1.0,
+        "auc": 1.0,
+        "events": 21,
+        "fn": 0,
+        "fp": 0,
+        "positives": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 1
+      },
+      "multi_crossing": {
+        "ap": 0.6984126984126983,
+        "auc": 0.8958333333333334,
+        "events": 19,
+        "fn": 0,
+        "fp": 8,
+        "positives": 3,
+        "precision": 0.2727272727272727,
+        "recall": 1.0,
+        "tp": 3
+      },
+      "slow_out_and_back": {
+        "ap": null,
+        "auc": null,
+        "events": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "tangential_edge_transfer": {
+        "ap": null,
+        "auc": null,
+        "events": 2,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      }
+    },
+    "overall": {
+      "ap": 0.5106388013364757,
+      "auc": 0.8049645390070922,
+      "events": 53,
+      "fn": 1,
+      "fp": 8,
+      "positives": 6,
+      "precision": 0.38461538461538464,
+      "recall": 0.8333333333333334,
+      "tp": 5
+    }
+  }
+}
