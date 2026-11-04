@@ -1,0 +1,195 @@
+{
+  "acceptance": {
+    "continuous_fp_fn_nonincrease": true,
+    "dense_duplicates_nonincrease": true,
+    "dense_fn_nonincrease": true,
+    "dense_fp_nonincrease": true,
+    "failure": "Reject before runtime integration or holdout. Do not tune tile width, event count, loss weights, argmax count, family counts, or consumed seeds on independent dev.",
+    "handoff_fp_fn_nonincrease": true,
+    "local_multiplicity_duplicates_nonincrease": true,
+    "local_multiplicity_fn_nonincrease": true,
+    "local_multiplicity_fp_nonincrease": true,
+    "multi_crossing_duplicates_nonincrease": true,
+    "multi_crossing_fp_nonincrease": true,
+    "multi_crossing_tp_gain_min": 3,
+    "overall_duplicates_nonincrease": true,
+    "overall_fp_nonincrease": true,
+    "overall_tp_nondecrease": true,
+    "tangential_fp_fn_nonincrease": true
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_runtime_integration",
+  "dev_population": null,
+  "failure": {
+    "message": "train event-set population failed frozen minimums: {'worlds': 367, 'tiles': 6851, 'zero': 6604, 'one': 229, 'two': 18, 'three': 0, 'multi': 18, 'overflow_tiles': 0, 'excluded_unobservable_tiles': 23, 'by_family': {'archive_failure': {'zero': 20, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'continuous_stream': {'zero': 722, 'one': 12, 'two': 0, 'three': 0, 'multi': 0}, 'crowded': {'zero': 9, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'dense_crowd': {'zero': 3333, 'one': 61, 'two': 1, 'three': 0, 'multi': 1}, 'handoff_robustness': {'zero': 349, 'one': 8, 'two': 0, 'three': 0, 'multi': 0}, 'local_multiplicity': {'zero': 1175, 'one': 50, 'two': 13, 'three': 0, 'multi': 13}, 'mirrored_crowded': {'zero': 9, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'multi_crossing': {'zero': 668, 'one': 78, 'two': 4, 'three': 0, 'multi': 4}, 'ordinary': {'zero': 10, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'reverse_edge_negative': {'zero': 12, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'slow_out_and_back': {'zero': 32, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'tangential_edge_transfer': {'zero': 265, 'one': 16, 'two': 0, 'three': 0, 'multi': 0}}}",
+    "type": "RuntimeError"
+  },
+  "failure_stage": "train_generation",
+  "helper_sha256": "574768f33629ab9d433a5faec823acd0e9419fc546de530bf117c55a22a0ff6c",
+  "kind": "passage_tiled_event_set_information_result",
+  "population_gate": {
+    "dev_multi_event_tiles_min": 16,
+    "dev_zero_event_tiles_min": 40,
+    "overflow_tiles_max": 0,
+    "train_multi_event_tiles_min": 32,
+    "train_three_event_tiles_min": 1,
+    "train_zero_event_tiles_min": 80
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026117002,
+    "epochs": 10,
+    "fit_fraction": 0.8,
+    "hidden_dim": 64,
+    "learning_rate": 0.0003,
+    "max_events_per_tile": 3,
+    "model_seed": 2026117003,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "tile_dilations": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "tile_ms": 750.0,
+    "time_loss_weight": 2.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026117001,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "dev_seed_2026117002": "consumed_if_generation_started_otherwise_retired_do_not_reuse",
+    "model_seed_2026117003": "consumed_if_training_started_otherwise_retired_do_not_reuse",
+    "train_seed_2026117001": "consumed_if_generation_started_do_not_reuse"
+  },
+  "synthetic_only": true,
+  "train_population": {
+    "by_family": {
+      "archive_failure": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 20
+      },
+      "continuous_stream": {
+        "multi": 0,
+        "one": 12,
+        "three": 0,
+        "two": 0,
+        "zero": 722
+      },
+      "crowded": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 9
+      },
+      "dense_crowd": {
+        "multi": 1,
+        "one": 61,
+        "three": 0,
+        "two": 1,
+        "zero": 3333
+      },
+      "handoff_robustness": {
+        "multi": 0,
+        "one": 8,
+        "three": 0,
+        "two": 0,
+        "zero": 349
+      },
+      "local_multiplicity": {
+        "multi": 13,
+        "one": 50,
+        "three": 0,
+        "two": 13,
+        "zero": 1175
+      },
+      "mirrored_crowded": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 9
+      },
+      "multi_crossing": {
+        "multi": 4,
+        "one": 78,
+        "three": 0,
+        "two": 4,
+        "zero": 668
+      },
+      "ordinary": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 10
+      },
+      "reverse_edge_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 12
+      },
+      "slow_out_and_back": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 32
+      },
+      "tangential_edge_transfer": {
+        "multi": 0,
+        "one": 16,
+        "three": 0,
+        "two": 0,
+        "zero": 265
+      }
+    },
+    "excluded_unobservable_tiles": 23,
+    "multi": 18,
+    "one": 229,
+    "overflow_tiles": 0,
+    "three": 0,
+    "tiles": 6851,
+    "two": 18,
+    "worlds": 367,
+    "zero": 6604
+  }
+}
