@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "passage_raw_destination_detector_support_census_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_synthetic_world_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026115990,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "6b40a88dc44aad922341f8431872f3a4db5dc1598229358e0b96bff4ca2a8e24",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "population": {
+    "scale": 0.001,
+    "multi_crossing": 32,
+    "continuous_stream": 16,
+    "local_multiplicity": 64,
+    "handoff_robustness": 0,
+    "dense_crowd": 64,
+    "tangential_edge_transfer": 48,
+    "source_fps": [15.0, 20.0, 30.0],
+    "dataset_workers": 2
+  },
+  "target": "P065-missed physical exit truths with tracked inside/source actor support but no tracked outside/destination actor support within the canonical 3000 ms association window.",
+  "raw_support": {
+    "cumulative_absolute_horizons_ms": [500.0, 1000.0, 1500.0, 3000.0],
+    "coverage_definition": "At least one raw outside detector candidate whose scorer-only synthetic actor label contains the truth actor within the absolute truth-centered horizon.",
+    "competition_horizon_ms": 1500.0,
+    "competition_metric": "Rank distinct raw outside actors by maximum detector confidence inside the horizon; synthetic actor identity is scorer-only and never a runtime feature.",
+    "descriptive_tracker_tiers": {
+      "high_tier": 0.25,
+      "new_track": 0.30,
+      "use": "Report candidate run structure only; these values are not tuned and do not define raw coverage."
+    },
+    "detector_artifacts": "Included worlds must have zero duplicate/merge artifact probability so the recorded raw stream is exactly the tracker input."
+  },
+  "gate": {
+    "target_trackerless_residual_exits_min": 12,
+    "tangential_targets_min": 4,
+    "dense_targets_min": 4,
+    "raw_truth_actor_coverage_1500_min": 0.70,
+    "tangential_raw_coverage_1500_min": 0.75,
+    "dense_raw_coverage_1500_min": 0.50,
+    "truth_actor_top1_max_confidence_1500_min": 0.70,
+    "dense_truth_actor_top1_max_confidence_1500_min": 0.50
+  },
+  "failure_policy": "Reject before any raw-detector Passage side channel. Do not tune detector, tracker, support horizons, population counts, confidence references, gate values, or seed 5990 after seeing the result.",
+  "pass_policy": "A pass only permits a separately frozen learned information gate with explicit negative controls. It does not authorize runtime integration, threshold changes, model training, holdout, or reviewed-real replay."
+}
