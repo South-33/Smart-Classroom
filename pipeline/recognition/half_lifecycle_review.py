@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 import sqlite3
 from typing import Any, Mapping
+from urllib.parse import urlencode
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -179,6 +180,10 @@ def _recording_context_by_capture(
             anchor_monotonic_ms = int(str(anchor["monotonic_ns"])) / 1_000_000.0
         except (KeyError, TypeError, ValueError):
             anchor_monotonic_ms = None
+        try:
+            anchor_wall_ms = int(str(anchor["wall_unix_ns"])) / 1_000_000.0
+        except (KeyError, TypeError, ValueError):
+            anchor_wall_ms = None
         for timing in load_timing_rows(session_dir, manifest):
             cameras = timing.get("cameras")
             cameras = cameras if isinstance(cameras, Mapping) else {}
@@ -209,6 +214,33 @@ def _recording_context_by_capture(
                     "sampling_reasons": sampling_reasons,
                     "pairing_quality": timing.get("pairing_quality"),
                 }
+                source_offset_ms = camera.get("source_offset_ms")
+                try:
+                    saved_source_timestamp_ms = (
+                        None
+                        if anchor_monotonic_ms is None
+                        else anchor_monotonic_ms + float(source_offset_ms)
+                    )
+                except (TypeError, ValueError):
+                    saved_source_timestamp_ms = None
+                try:
+                    saved_source_wall_ms = (
+                        None
+                        if anchor_wall_ms is None
+                        else anchor_wall_ms + float(source_offset_ms)
+                    )
+                except (TypeError, ValueError):
+                    saved_source_wall_ms = None
+                if saved_source_wall_ms is not None:
+                    base_location["source_wall_unix_ms"] = round(saved_source_wall_ms, 3)
+                    base_location["dashboard_path"] = "/?" + urlencode(
+                        {
+                            "page": "recordings",
+                            "session": session_dir.name,
+                            "at": f"{base_location['encoded_at_seconds']:.6f}",
+                            "wall": f"{saved_source_wall_ms:.3f}",
+                        }
+                    )
                 if exact_request is not None:
                     capture_id = exact_request[0]
                     location = {
@@ -221,15 +253,6 @@ def _recording_context_by_capture(
                     if current is None or location["target_fps"] > current["target_fps"]:
                         found[capture_id] = location
                     nearest.pop(capture_id, None)
-                source_offset_ms = camera.get("source_offset_ms")
-                try:
-                    saved_source_timestamp_ms = (
-                        None
-                        if anchor_monotonic_ms is None
-                        else anchor_monotonic_ms + float(source_offset_ms)
-                    )
-                except (TypeError, ValueError):
-                    saved_source_timestamp_ms = None
                 if saved_source_timestamp_ms is None:
                     continue
                 for capture_id, requested_frame, requested_timestamp_ms in source_requests:

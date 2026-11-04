@@ -544,7 +544,11 @@ case sheets print the session, camera, video time, FPS and exact/nearest source
 time plus frame delta directly in the header, so the compact overview can route
 a reviewer into video without first opening `manifest.json`. Future useful-face
 15 FPS background windows are expected to convert more of those links from
-nearest to exact.
+nearest to exact. Each resolved context also carries a portable dashboard path
+with the session ID, recording-local second and source-wall millisecond time.
+The dashboard uses session+recording-local time for the actual saved-frame seek;
+wall time selects the correct campus day only. These navigation fields never
+participate in identity routing or review truth.
 
 When independently reviewed visit labels already exist, `candidates --labels`
 can read private JSONL bound to exact `source_face_sha256` values. Changed sources

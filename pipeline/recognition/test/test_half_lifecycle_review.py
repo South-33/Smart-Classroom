@@ -42,7 +42,10 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
                 "videos": {"A": "camera-a.mp4", "B": "camera-b.mp4"},
                 "timing": {
                     "index_file": "timing.jsonl",
-                    "anchor": {"monotonic_ns": "1000000000"},
+                    "anchor": {
+                        "monotonic_ns": "1000000000",
+                        "wall_unix_ns": "2000000000000",
+                    },
                 },
             }
         ),
@@ -106,6 +109,11 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
         "retention_class": "background",
         "sampling_reasons": ["useful_face_capture"],
         "pairing_quality": "engine_dispatch",
+        "source_wall_unix_ms": 2000500.0,
+        "dashboard_path": (
+            "/?page=recordings&session=20261104_141500_deadbeef"
+            "&at=0.267000&wall=2000500.000"
+        ),
     }
 
 
@@ -120,7 +128,10 @@ def test_recording_context_does_not_guess_when_exact_frame_is_missing(tmp_path) 
                 "metadata": {"engine_run_id": "run-a", "retention_class": "background"},
                 "timing": {
                     "index_file": "timing.jsonl",
-                    "anchor": {"monotonic_ns": "1000000000"},
+                    "anchor": {
+                        "monotonic_ns": "1000000000",
+                        "wall_unix_ns": "2000000000000",
+                    },
                 },
             }
         ),
@@ -179,7 +190,10 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
                 "videos": {"A": "camera-a.mp4"},
                 "timing": {
                     "index_file": "timing.jsonl",
-                    "anchor": {"monotonic_ns": "1000000000"},
+                    "anchor": {
+                        "monotonic_ns": "1000000000",
+                        "wall_unix_ns": "2000000000000",
+                    },
                 },
             }
         ),
@@ -227,6 +241,10 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
     assert contexts["capture-a"]["frame_delta"] == 377
     assert contexts["capture-a"]["source_time_delta_ms"] == 100.0
     assert contexts["capture-a"]["encoded_at_seconds"] == 1.5
+    assert contexts["capture-a"]["dashboard_path"] == (
+        "/?page=recordings&session=20261104_141500_deadbeef"
+        "&at=1.500000&wall=2000500.000"
+    )
 
 
 def test_recording_context_caption_keeps_match_kind_visible() -> None:
