@@ -261,6 +261,13 @@ def main() -> int:
     video.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     video.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY_PATH)
     video.add_argument(
+        "--target-label",
+        help=(
+            "Optional enrolled label for replay accounting. This records candidate/accepted "
+            "frames and tracks for that label; it does not create identity ground truth."
+        ),
+    )
+    video.add_argument(
         "--output",
         type=Path,
         help="Run name under jetson/benchmark/output, or an explicit path",
@@ -355,8 +362,14 @@ def main() -> int:
             args.output,
             datetime.now(timezone.utc).strftime("video-%Y%m%dT%H%M%S.%fZ"),
         )
-        print(json.dumps(run_video(args.manifest.resolve(), output.resolve(),
-                                  args.config.resolve(), args.registry.resolve(), args.case), indent=2))
+        print(json.dumps(run_video(
+            args.manifest.resolve(),
+            output.resolve(),
+            args.config.resolve(),
+            args.registry.resolve(),
+            args.case,
+            args.target_label,
+        ), indent=2))
     elif args.action == "inventory":
         from .collect import inventory
         print(json.dumps(inventory(args.root, args.limit), indent=2))

@@ -95,8 +95,14 @@ def selected_windows(manifest: Path, case: str | None = None) -> list[dict]:
     return windows
 
 
-def run_video(manifest: Path, output: Path, config: Path, registry: Path,
-              case: str | None = None) -> dict:
+def run_video(
+    manifest: Path,
+    output: Path,
+    config: Path,
+    registry: Path,
+    case: str | None = None,
+    target_label: str | None = None,
+) -> dict:
     from .run import device_lock, PilotServices, service_settings
 
     # Verify data before pausing the pilot. No source file is edited or copied.
@@ -108,6 +114,8 @@ def run_video(manifest: Path, output: Path, config: Path, registry: Path,
     summary = {
         "purpose": "video", "scope": "recorded production inference",
         "manifest_sha256": file_sha(manifest), "windows": [],
+        "target_label": target_label,
+        "identity_accounting_enabled": target_label is not None,
         "quality_scored": False, "completed": False, "services_restored": False,
         "limits": [
             "Crossings are scored only on existing reviewed intervals; named identity truth is absent.",
@@ -134,6 +142,8 @@ def run_video(manifest: Path, output: Path, config: Path, registry: Path,
                            "--timing-jsonl", str(source / "timing.jsonl"),
                            "--pair-log", str(output / f"{name}.jsonl"),
                            "--output", str(result_path), "--summary-only"]
+                if target_label is not None:
+                    command.extend(["--target-label", target_label])
                 with (output / f"{name}.log").open("w", encoding="utf-8") as log:
                     subprocess.run(command, cwd=ROOT, env=environment, stdout=log,
                                    stderr=subprocess.STDOUT, check=True)
@@ -148,6 +158,7 @@ def run_video(manifest: Path, output: Path, config: Path, registry: Path,
                 summary["windows"].append({"case": name, "pairs": result["timed_pairs"],
                                            "report": result_path.name,
                                            "candidate_capture": result.get("candidate_capture"),
+                                           "identity_outcomes": result.get("identity_outcomes"),
                                            "passage": {key: result.get("passage", {}).get(key) for key in
                                                        ("enabled", "model_sha256", "sample_total", "event_history_total")},
                                            "crossing_quality": None if crossing_quality is None else {
