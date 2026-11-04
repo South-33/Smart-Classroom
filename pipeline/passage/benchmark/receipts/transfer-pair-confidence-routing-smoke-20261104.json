@@ -1,0 +1,9 @@
+{
+  "candidate_sets": 23,
+  "feature_tensor_parity": true,
+  "identity_policy": "numeric camera-local tracker IDs route ephemeral state only; synthetic actor labels are scorer-only and never model inputs",
+  "route_renumber_no_match_logit_max_abs_error": 0.0,
+  "route_renumber_sorted_pair_logit_max_abs_error": 0.0,
+  "technical_seed": 2026113991,
+  "worlds": 16
+}

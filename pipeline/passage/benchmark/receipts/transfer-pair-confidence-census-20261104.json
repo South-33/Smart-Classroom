@@ -1,0 +1,150 @@
+{
+  "census_seed": 2026113990,
+  "counts": {
+    "continuous_stream": 12,
+    "dense_crowd": 48,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "multi_crossing": 32,
+    "tangential_edge_transfer": 24
+  },
+  "gate": {
+    "checks": {
+      "dense_negative_sets": true,
+      "dense_positive_sets": true,
+      "local_positive_sets": true,
+      "multi_positive_sets": true,
+      "negative_sets": true,
+      "positive_sets": true,
+      "tangential_positive_sets": true
+    },
+    "pass": true
+  },
+  "policy": "Structural synthetic-only population gate. No weights, threshold, epoch, confidence, memory, or acceptance values are selected from this census.",
+  "population": {
+    "by_family": {
+      "archive_failure": {
+        "candidate_pairs": 3,
+        "negative_sets": 2,
+        "positive_sets": 1,
+        "sets": 3
+      },
+      "continuous_stream": {
+        "candidate_pairs": 15,
+        "negative_sets": 7,
+        "positive_sets": 3,
+        "sets": 10
+      },
+      "crowded": {
+        "candidate_pairs": 3,
+        "negative_sets": 1,
+        "positive_sets": 1,
+        "sets": 2
+      },
+      "dense_crowd": {
+        "candidate_pairs": 1243,
+        "negative_sets": 161,
+        "positive_sets": 12,
+        "sets": 173
+      },
+      "handoff_robustness": {
+        "candidate_pairs": 8,
+        "negative_sets": 0,
+        "positive_sets": 4,
+        "sets": 4
+      },
+      "local_multiplicity": {
+        "candidate_pairs": 101,
+        "negative_sets": 24,
+        "positive_sets": 37,
+        "sets": 61
+      },
+      "mirrored_crowded": {
+        "candidate_pairs": 3,
+        "negative_sets": 1,
+        "positive_sets": 1,
+        "sets": 2
+      },
+      "multi_crossing": {
+        "candidate_pairs": 119,
+        "negative_sets": 11,
+        "positive_sets": 37,
+        "sets": 48
+      },
+      "slow_out_and_back": {
+        "candidate_pairs": 2,
+        "negative_sets": 0,
+        "positive_sets": 2,
+        "sets": 2
+      },
+      "tangential_edge_transfer": {
+        "candidate_pairs": 10,
+        "negative_sets": 0,
+        "positive_sets": 9,
+        "sets": 9
+      }
+    },
+    "candidate_pairs": 1507,
+    "negative_sets": 207,
+    "positive_sets": 107,
+    "sets": 314
+  },
+  "truth_coverage": {
+    "by_family": {
+      "archive_failure": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 1
+      },
+      "continuous_stream": {
+        "coverage": 0.2,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 5
+      },
+      "crowded": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 1
+      },
+      "dense_crowd": {
+        "coverage": 0.3333333333333333,
+        "covered_exit_truth": 10,
+        "observable_exit_truth": 30
+      },
+      "handoff_robustness": {
+        "coverage": 0.75,
+        "covered_exit_truth": 3,
+        "observable_exit_truth": 4
+      },
+      "local_multiplicity": {
+        "coverage": 0.6585365853658537,
+        "covered_exit_truth": 27,
+        "observable_exit_truth": 41
+      },
+      "mirrored_crowded": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "observable_exit_truth": 1
+      },
+      "multi_crossing": {
+        "coverage": 0.8222222222222222,
+        "covered_exit_truth": 37,
+        "observable_exit_truth": 45
+      },
+      "slow_out_and_back": {
+        "coverage": 0.0,
+        "covered_exit_truth": 0,
+        "observable_exit_truth": 1
+      },
+      "tangential_edge_transfer": {
+        "coverage": 0.6666666666666666,
+        "covered_exit_truth": 8,
+        "observable_exit_truth": 12
+      }
+    },
+    "coverage": 0.6312056737588653,
+    "covered_exit_truth": 89,
+    "observable_exit_truth": 141
+  },
+  "worlds": 195
+}
