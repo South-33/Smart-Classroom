@@ -1,0 +1,30 @@
+{
+  "correction": {
+    "helper_sha256": "3c5640b36a2ca564c847c022109768c06ec41c1bd72c00b77152e3ba5ed5f1f0",
+    "policy": "Normalize the in-memory freeze payload through JSON before binding comparison; no experiment setting changed.",
+    "technical_seed": 2026116790,
+    "technical_smoke": "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v3-20261104.json"
+  },
+  "date": "2026-11-04",
+  "decision": "pre_generation_harness_failure_corrected",
+  "failed_chain": {
+    "commit": "96fab3e7",
+    "helper_sha256": "5228bb58292b60c3b8fb220f9055032324d4624ce5a3ee9de367b944865bf596",
+    "technical_seed": 2026116690,
+    "technical_smoke": "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json"
+  },
+  "failure": "The first frozen run deserialized tuple-valued protocol fields from JSON as lists and compared them directly with in-memory tuples, so it stopped on protocol binding before any train/dev world generation or model fitting.",
+  "failure_stage": "freeze_binding_before_train_generation",
+  "kind": "passage_tiled_event_set_freeze_binding_correction",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026116501": "unconsumed_keep_for_corrected_frozen_run",
+    "2026116502": "unconsumed_keep_for_corrected_frozen_run",
+    "2026116503": "unconsumed_keep_for_corrected_frozen_run",
+    "2026116690": "consumed_technical_only_do_not_reuse",
+    "2026116790": "consumed_technical_only_by_corrected_helper_do_not_reuse"
+  },
+  "synthetic_only": true
+}
