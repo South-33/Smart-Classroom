@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_heading_clipping_diagnostic_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_deterministic_clipping_diagnostic",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "251270b16ec6860af12840cb488f41af93f80ed47ce5f656b0a0bfe6751a3aeb",
+  "grid": {
+    "anchor_fractions": [0.0, 0.20, 0.40],
+    "start_radius_ratios": [0.45, 0.60, 0.75],
+    "final_yaw_offsets_deg": [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0],
+    "body_heights_m": [1.55, 1.72, 1.90],
+    "gait_phases": [0.0, 0.25, 0.50, 0.75]
+  },
+  "question": "Does bounded body-facing variation create genuine source-width narrowing before image clipping on the same fixed body-clear center paths?",
+  "measurements": [
+    "raw image-plane width after partition occlusion but before frame clipping",
+    "clipped ideal-detection width",
+    "articulated partition clearance sampled along each source segment",
+    "raw and clipped monotone narrowing across every fixed height/gait case"
+  ],
+  "policy": "Diagnosis only. Visibility thresholds from the rejected heading gate are not reused or retuned. No stochastic observation seed, RuntimeTape, detector stress, tracking, Passage output, threshold, decoder value, or reviewed-real value is read.",
+  "interpretation": "Raw monotone candidates show a clipping-independent geometric heading signal. Clipped-only monotone candidates indicate image-edge clipping rather than raw geometric narrowing. This diagnostic does not authorize RuntimeTape or model work by itself."
+}
