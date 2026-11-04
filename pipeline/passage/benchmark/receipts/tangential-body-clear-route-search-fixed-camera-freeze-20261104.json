@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_body_clear_route_search_fixed_camera_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_runtime_tape_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026115190,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "8d871498138c2abe326b2984514b590f86c4593023f817df8e52b4b697a7bf6c",
+  "distinction_from_seed_5090": "The 28-route grid, two replicates, 15/20/30 FPS set, observation checks, eligibility rule, and ranking are unchanged. Only camera mount/optics randomization is disabled so the nominal-camera-relative route is observed by the nominal installed camera geometry.",
+  "grid": {
+    "radii_m": [1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35],
+    "end_bearings_deg": [-35.0, -40.0, -45.0, -50.0],
+    "source_fps": [15.0, 20.0, 30.0],
+    "replicates_per_fps": 2,
+    "minimum_eligible_candidates": 2,
+    "camera_randomize_geometry": 0.0
+  },
+  "fixed_observation_checks": [
+    "single source track",
+    "at least one destination track",
+    "source width supported at -1500 ms, -500 ms, and event center",
+    "normalized source width below 1.0 by -500 ms",
+    "normalized source width narrows further from -500 ms to event center"
+  ],
+  "eligibility": "A physically valid route must pass every fixed observation check in all six profiles.",
+  "selection": "Among eligible routes, minimize worst event-center normalized width ratio, then worst -500 ms ratio, radius, and end bearing.",
+  "failure_policy": "If fewer than two routes pass, stop camera-fixed geometry work before another matched-control design. Do not change the grid, camera setting, FPS set, replicate count, checks, ranking, or seed 5190 after seeing the result."
+}
