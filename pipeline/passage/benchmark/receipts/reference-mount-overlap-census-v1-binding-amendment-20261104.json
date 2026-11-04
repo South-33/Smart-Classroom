@@ -1,0 +1,21 @@
+{
+  "binding_changes": {
+    "helper_sha256": {
+      "new": "ea55b3479e5cbf1d45a774cd55bc222e9d365554e54779f039b7d91bc356ffe1",
+      "old": "465a3527249298d6e0c550d0b275c4a667205c27edec10d122c5e1fa392466b7"
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "refreeze_before_scientific_generation_helper_binding_only",
+  "kind": "passage_reference_mount_overlap_census_binding_amendment",
+  "owner_sources_changed": false,
+  "production_action": "none_P065_retained",
+  "protocol_changed": false,
+  "reason": "The first launch stopped in _require_freeze before _items() because a post-freeze helper correction changed only helper bytes. The correction fixed paired-cohort denominators and disabled camera-domain randomization consistently; the frozen protocol already described those final semantics. Regenerate the freeze against the final helper before any fresh population generation.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_population_generated": false,
+  "seed": 2026119490,
+  "seed_status": "unconsumed_at_amendment",
+  "synthetic_only": true
+}
