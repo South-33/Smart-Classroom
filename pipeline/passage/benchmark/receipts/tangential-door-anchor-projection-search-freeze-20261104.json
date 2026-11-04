@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_deterministic_projection_search",
+  "failure_policy": "If fewer than two candidates pass, reject before RuntimeTape and do not change this grid/check set after seeing the result.",
+  "fixed_checks": [
+    "full pedestrian body clears walls/partition",
+    "final source anchor is chosen inside the body-clear doorway before camera-relative approach is constructed",
+    "ideal source projection exists at first, penultimate and final source points for every fixed body height/gait phase",
+    "penultimate source width is below starting width for every body height/gait phase",
+    "final source width is below penultimate width for every body height/gait phase",
+    "ideal destination projection exists for every fixed body height/gait phase"
+  ],
+  "grid": {
+    "anchor_fractions": [
+      0.0,
+      0.2,
+      0.4
+    ],
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "body_heights_m": [
+      1.55,
+      1.72,
+      1.9
+    ],
+    "gait_phases": [
+      0.0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "minimum_eligible_candidates": 2,
+    "start_radius_ratios": [
+      0.45,
+      0.6,
+      0.75
+    ]
+  },
+  "helper_sha256": "e0f6537a4018bc9b7ab80bab6844753f2950bc4416d23e69579defa3eb0f828d",
+  "kind": "passage_tangential_door_anchor_projection_search_freeze",
+  "policy": "Deterministic geometry/projection selection only; no stochastic observation seed, RuntimeTape, detector stress, tracking, Passage output, threshold, decoder value, or reviewed-real value is read.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selection": "Among eligible deterministic candidates, minimize worst final/start source width ratio, then worst penultimate/start ratio, anchor fraction, and start-radius ratio.",
+  "synthetic_only": true
+}
