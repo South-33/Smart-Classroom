@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-04",
+  "decision": "retire_v1_due_to_reused_technical_seed",
+  "duplicate_helper": {
+    "scientific_seed": 2026119870,
+    "scientific_seed_disposition": "unused_retired_do_not_reuse",
+    "technical_seed": 2026119860,
+    "technical_seed_disposition": "consumed_technical_only_do_not_reuse",
+    "technical_output_disposition": "uncommitted_duplicate_removed_in_favor_of_single_pool_component_owner"
+  },
+  "failure": "The V1 pool-component smoke used seed 2026119840 after the overflow-only route-isolation probe had already recorded that seed as retired_without_generation_do_not_reuse. The V1 smoke and freeze are therefore provenance-invalid and cannot authorize science. Scientific seed 2026119850 was nevertheless consumed before this conflict was noticed; its bound raw result is retained only as untrusted history and must not be used for selection or qualification.",
+  "kind": "passage_close_pool_component_isolation_v1_seed_provenance_correction",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true,
+  "v1_freeze_sha256": "67e401437cba51b089f7dafc3a2dfac5c857aaac46d21ff4daa9de91cd62c6ea",
+  "v1_scientific_seed": 2026119850,
+  "v1_scientific_seed_disposition": "consumed_scientific_on_invalid_v1_freeze_untrusted_do_not_reuse",
+  "v1_result": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v1-20261104.json",
+  "v1_result_sha256": "3726c0f22e0971639516c18fb397281017be04c56ed3a54d3252cac7b49d848f",
+  "v1_smoke_sha256": "eb233acf76168a136c42ad9fa12d83bf142a4a08b8116aa9d7133c6b6815a950",
+  "v1_technical_seed": 2026119840,
+  "v1_technical_seed_disposition": "invalid_reuse_do_not_reuse",
+  "v2_scientific_seed": 2026119890,
+  "v2_technical_seed": 2026119880
+}

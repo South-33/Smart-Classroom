@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-04",
+  "decision": "retire_v2_after_antecedent_binding_changed",
+  "failure": "V2 technical smoke completed on fresh seed 2026119880, but the bound V1 provenance-correction receipt was amended afterward to record that scientific seed 2026119850 had in fact been consumed on invalid V1. The V2 smoke/freeze therefore bind the superseded correction bytes and cannot authorize science. The active helper bytes also no longer match the V2 bound helper hash. Scientific seed 2026119890 was never generated and is retired rather than rebound in place.",
+  "kind": "passage_close_pool_component_isolation_v2_binding_abort",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true,
+  "v2_freeze_sha256": "72cb9de9093898b205a8e7f2cd8bc2f3017b8b9aea3806fa2f2bff344cb98116",
+  "v2_scientific_seed": 2026119890,
+  "v2_scientific_seed_disposition": "unused_retired_do_not_reuse",
+  "v2_smoke_bound_helper_sha256": "729cfc7f6a34ae0568a83a5cfe07add085b6d8ffe416a9bb4a13bbd9a8337d31",
+  "v2_smoke_sha256": "2c2a6273a5c5b3684d05dd2403465bbeb55a5f4c5119d0927a62196916d7b581",
+  "v2_technical_seed": 2026119880,
+  "v2_technical_seed_disposition": "consumed_technical_only_do_not_reuse",
+  "v3_scientific_seed": 2026119910,
+  "v3_technical_seed": 2026119900
+}

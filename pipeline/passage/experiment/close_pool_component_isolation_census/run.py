@@ -58,21 +58,29 @@ ROUTE_MAX_REJECTION = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "anonymous-route-isolation-max-technical-rejection-20261104.json"
 )
+V1_PROVENANCE_CORRECTION = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "close-pool-component-isolation-v1-seed-provenance-correction-20261104.json"
+)
+V2_BINDING_ABORT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "close-pool-component-isolation-v2-binding-abort-20261104.json"
+)
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "close-pool-component-isolation-census-v1-freeze-20261104.json"
+    "close-pool-component-isolation-census-v3-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "close-pool-component-isolation-census-v1-smoke-20261104.json"
+    "close-pool-component-isolation-census-v3-smoke-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "close-pool-component-isolation-census-v1-20261104.json"
+    "close-pool-component-isolation-census-v3-20261104.json"
 )
 
-TECHNICAL_SEED = 2026119840
-SCIENTIFIC_SEED = 2026119850
+TECHNICAL_SEED = 2026119900
+SCIENTIFIC_SEED = 2026119910
 SOURCE_COUNTS = {
     "multi_crossing": 96,
     "local_multiplicity": 120,
@@ -796,18 +804,26 @@ def _bindings() -> dict[str, str]:
         "source_p065_sha256": sha256_file(SOURCE),
         "actor_isolation_result_sha256": sha256_file(ISOLATION_RESULT),
         "route_max_rejection_sha256": sha256_file(ROUTE_MAX_REJECTION),
+        "v1_provenance_correction_sha256": sha256_file(V1_PROVENANCE_CORRECTION),
+        "v2_binding_abort_sha256": sha256_file(V2_BINDING_ABORT),
     }
 
 
 def _antecedents() -> dict[str, Any]:
     isolation = json.loads(ISOLATION_RESULT.read_text(encoding="utf-8"))
     route_max = json.loads(ROUTE_MAX_REJECTION.read_text(encoding="utf-8"))
+    correction = json.loads(V1_PROVENANCE_CORRECTION.read_text(encoding="utf-8"))
+    v2_abort = json.loads(V2_BINDING_ABORT.read_text(encoding="utf-8"))
     if isolation.get("decision") != "inconclusive_population":
         raise RuntimeError("actor-isolation diagnosis changed")
     if int(isolation["summary"]["overall"]["inside_isolation_recovered_misses"]) != 13:
         raise RuntimeError("actor-isolation recovery evidence changed")
     if route_max.get("decision") != "reject_before_scientific_freeze":
         raise RuntimeError("anonymous route-max rejection changed")
+    if correction.get("decision") != "retire_v1_due_to_reused_technical_seed":
+        raise RuntimeError("V1 pool-component provenance correction changed")
+    if v2_abort.get("decision") != "retire_v2_after_antecedent_binding_changed":
+        raise RuntimeError("V2 pool-component binding abort changed")
     return {
         "actor_isolation_decision": isolation["decision"],
         "actor_isolation_supported_misses": int(
@@ -818,13 +834,17 @@ def _antecedents() -> dict[str, Any]:
         ),
         "route_max_decision": route_max["decision"],
         "route_max_retired_scientific_seed": int(route_max["retired_scientific_seed"]),
+        "v1_provenance_decision": correction["decision"],
+        "v1_consumed_scientific_seed": int(correction["v1_scientific_seed"]),
+        "v2_abort_decision": v2_abort["decision"],
+        "v2_retired_scientific_seed": int(v2_abort["v2_scientific_seed"]),
     }
 
 
 def _freeze_payload() -> dict[str, Any]:
     return {
         "schema_version": 1,
-        "kind": "passage_close_pool_component_isolation_census_v1_freeze",
+        "kind": "passage_close_pool_component_isolation_census_v3_freeze",
         "date": "2026-11-04",
         "status": "frozen_before_fresh_pool_component_census",
         "synthetic_only": True,
@@ -899,7 +919,7 @@ def _technical_smoke() -> dict[str, Any]:
     summary = _summary(rows)
     result = {
         "schema_version": 1,
-        "kind": "passage_close_pool_component_isolation_census_v1_smoke",
+        "kind": "passage_close_pool_component_isolation_census_v3_smoke",
         "date": "2026-11-04",
         "seed": TECHNICAL_SEED,
         "seed_disposition": "consumed_technical_only_do_not_reuse",
@@ -933,7 +953,7 @@ def _run() -> dict[str, Any]:
     if not FREEZE.is_file():
         raise FileNotFoundError(FREEZE)
     freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
-    expected = _freeze_payload()
+    expected = json.loads(json.dumps(_freeze_payload()))
     for key in ("protocol", "gate", "antecedents", "bindings", "owner_sources"):
         if freeze.get(key) != expected.get(key):
             raise RuntimeError(f"pool-component freeze mismatch: {key}")
@@ -957,7 +977,7 @@ def _run() -> dict[str, Any]:
     decision = _decision(summary)
     result = {
         "schema_version": 1,
-        "kind": "passage_close_pool_component_isolation_census_v1",
+        "kind": "passage_close_pool_component_isolation_census_v3",
         "date": "2026-11-04",
         "decision": decision["decision"],
         "population_pass": decision["population_pass"],
