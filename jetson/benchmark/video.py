@@ -13,6 +13,23 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).parent / "data" / "real-recordings-20261008.json"
 
 
+def _identity_summary(result: dict) -> dict | None:
+    outcomes = result.get("identity_outcomes")
+    if not isinstance(outcomes, dict):
+        return None
+    keys = (
+        "candidate_label_frame_counts",
+        "accepted_label_frame_counts",
+        "target_candidate_frames_by_stream",
+        "target_accepted_frames_by_stream",
+        "target_candidate_track_counts_by_stream",
+        "target_accepted_track_counts_by_stream",
+        "target_first_acceptances",
+        "timeline_count",
+    )
+    return {key: outcomes.get(key) for key in keys}
+
+
 def score_reviewed_crossings(window: dict, result: dict) -> dict | None:
     """Reuse existing review truth and scoring, limited to complete window intervals."""
     from pipeline.recording.timing import load_timing_rows
@@ -158,7 +175,7 @@ def run_video(
                 summary["windows"].append({"case": name, "pairs": result["timed_pairs"],
                                            "report": result_path.name,
                                            "candidate_capture": result.get("candidate_capture"),
-                                           "identity_outcomes": result.get("identity_outcomes"),
+                                           "identity_outcomes": _identity_summary(result),
                                            "passage": {key: result.get("passage", {}).get(key) for key in
                                                        ("enabled", "model_sha256", "sample_total", "event_history_total")},
                                            "crossing_quality": None if crossing_quality is None else {

@@ -12,7 +12,9 @@
     "remaining_blockers": [
       "A later ordinary live return of ID002 is required to establish held-out full-enrollment continuity.",
       "Substantially more independent native return evidence is required to establish the <=0.1% population wrong-person target."
-    ]
+    ],
+    "retention_capacity_verified_on_postpromotion_gallery": true,
+    "retrospective_full_video_integration_verified": true
   },
   "native_review": {
     "date": "2026-11-04",
@@ -375,5 +377,137 @@
       "service_restart_required": false
     },
     "decision": "The naming-authority blocker is closed for engineering acceptance. Source-exact publication, candidate cleanup and full-over-half supersession work on the live path. The remaining continuity acceptance item is one later ordinary live return of ID002; the population <=0.1% wrong-admission claim still requires substantially more independent native evidence."
+  },
+  "retention_capacity_bench": {
+    "purpose": "Verify that the near-cap post-promotion candidate gallery can keep collecting future evidence without erasing established anonymous/full identity state.",
+    "source": {
+      "gallery_captures": 1441,
+      "gallery_encounters": 851,
+      "gallery_sha256": "a94e1f9849c2f69ac23d6e482fe6a1a5f3f2265f370b900254ded128c362de50",
+      "registry_sha256": "a74683d70da2c34631d60cc258269216aec1c676af2616be8642183208368eec",
+      "half_profiles": 89,
+      "locked_half_profiles": 37,
+      "full_profiles_loaded": 7,
+      "production_gallery_modified": false
+    },
+    "single_crossing": {
+      "synthetic_novel_captures_queued": 80,
+      "captures_after_flush": 1350,
+      "headroom_after_flush": 150,
+      "locked_profiles_preserved": true,
+      "half_profiles_after": 89,
+      "full_profiles_loaded_after": 7,
+      "follow_on_captures_queued": 20,
+      "captures_after_follow_on": 1370,
+      "follow_on_prior_rows_preserved": true,
+      "follow_on_headroom": 130
+    },
+    "ten_cycle_soak": {
+      "cycles": 10,
+      "synthetic_novel_captures_queued": 1000,
+      "all_cycles_bounded_at_or_below_1500": true,
+      "all_37_initial_locked_profiles_preserved": true,
+      "all_89_initial_half_profiles_remaining": true,
+      "full_profile_count_stable_at_7": true,
+      "capture_count_range_after_cycles": [
+        1349,
+        1450
+      ],
+      "headroom_range_after_cycles": [
+        50,
+        151
+      ],
+      "note": "This soak used a custom lifecycle sidecar filename, so candidate_review_payload reported persisted=false even though identity derivation and protection remained stable; that was a bench-path artifact, not a production persistence result."
+    },
+    "canonical_sidecar_validation": {
+      "cycles": 3,
+      "production_filename_layout": true,
+      "capture_counts": [
+        1350,
+        1450,
+        1349
+      ],
+      "headroom": [
+        150,
+        50,
+        151
+      ],
+      "lifecycle_persisted_after_every_flush": true,
+      "all_37_locked_profiles_preserved": true,
+      "full_profile_count_stable_at_7": true
+    },
+    "interpretation": "The live 1441/1500 count is not currently an evidence-collection stall risk. Crossing the cap on a source-faithful gallery copy evicts old unprotected profiles as whole units, restores roughly 10% headroom, preserves all established locked half identities and full enrollment state, and does not immediately churn again on a small follow-on batch.",
+    "limits": "Synthetic novel embeddings/crops exercise retention mechanics only. They do not add identity-accuracy evidence and do not substitute for future native visits."
+  },
+  "retrospective_video_replay": {
+    "purpose": "Exercise detector -> tracker -> pose -> PAD -> full-enrollment matcher on real retained video known from source-bound candidate provenance to contain the half identity later promoted as ID002.",
+    "selection_manifest": "jetson/benchmark/data/half-id002-retrospective-20261104.json",
+    "selection_manifest_sha256": "c300cc6f3abe287bda8aebe7265e8b850ab63cef1ac67baf9e4c8c23795c4e7c",
+    "saved_run": "jetson/benchmark/output/id002-retrospective-20261104",
+    "pairs": 115,
+    "completed": true,
+    "services_restored": true,
+    "source_contract": "Each window contains a non-enrollment-source candidate capture from the persisted half profile later promoted as ID002; candidate-to-recorded-frame deltas are 6, 4, and 0 frames.",
+    "windows": [
+      {
+        "case": "id002-oct26-0727",
+        "recording_fps": 2.0,
+        "pairs": 11,
+        "ID002_candidate_frames": 5,
+        "ID002_accepted_frames": 1,
+        "ID002_candidate_tracks": 1,
+        "ID002_accepted_tracks": 1,
+        "first_acceptance_score": 0.7998650670051575,
+        "accepted_wrong_enrolled_label_events": 0,
+        "result": "accepted; PAD live on first accepted frame"
+      },
+      {
+        "case": "id002-oct26-1009",
+        "recording_fps": 2.0,
+        "pairs": 13,
+        "ID002_candidate_frames": 7,
+        "ID002_accepted_frames": 0,
+        "ID002_candidate_tracks": 1,
+        "ID002_accepted_tracks": 0,
+        "candidate_score_range": [
+          0.8009191155433655,
+          0.8729914426803589
+        ],
+        "accepted_wrong_enrolled_label_events": 0,
+        "pose_path_attempts": 13,
+        "pose_path_accepted": 3,
+        "face_checks": 2,
+        "result": "correct ID002 candidate remained on hold: two strong face checks were available but production acceptance requires three; one PAD check was ambiguous and the next was live. This is a 2 FPS replay-cadence limitation, not a wrong-identity decision."
+      },
+      {
+        "case": "id002-oct27-0725",
+        "recording_fps": 15.0,
+        "pairs": 91,
+        "ID002_candidate_frames": 47,
+        "ID002_accepted_frames": 43,
+        "ID002_candidate_tracks": 1,
+        "ID002_accepted_tracks": 1,
+        "first_acceptance_score": 0.7554987072944641,
+        "accepted_score_range": [
+          0.7554987072944641,
+          0.8908887952566147
+        ],
+        "accepted_wrong_enrolled_label_events": 0,
+        "result": "accepted and repeatedly reverified through the production full matcher"
+      }
+    ],
+    "totals": {
+      "ID002_candidate_frames": 59,
+      "ID002_accepted_frames": 44,
+      "windows_with_ID002_candidate": 3,
+      "windows_with_ID002_acceptance": 2,
+      "accepted_wrong_enrolled_label_events": 0
+    },
+    "limitations": [
+      "All replay pixels predate promotion, so this is integration regression evidence, not a future held-out return.",
+      "Recorded input is 960x540 at 2 or 15 FPS, not original 30 FPS camera input.",
+      "Offline replay omits live capture queues, exposure, previews, recording writes and attendance persistence."
+    ],
+    "decision": "The full video recognition path is compatible with the promoted identity. Do not weaken the three-strong-sample rule to make the low-cadence 2 FPS replay accept; the higher-cadence real window accepts ID002 strongly and no selected window accepts a wrong enrolled label."
   }
 }
