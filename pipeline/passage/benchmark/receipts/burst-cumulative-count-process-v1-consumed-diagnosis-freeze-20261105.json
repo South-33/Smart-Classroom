@@ -1,0 +1,34 @@
+{
+  "authorization": "None. Candidate/baseline metrics from this replay are diagnosis only. A favorable result can justify a separately frozen fresh qualification attempt but cannot authorize holdout, reviewed-real replay, or production.",
+  "consumed_seeds": {
+    "dev": 2026120513,
+    "model": 2026120514,
+    "technical": 2026120511,
+    "train": 2026120512
+  },
+  "date": "2026-11-05",
+  "diagnosis_only": true,
+  "expected_failed_gates": {
+    "dev_local_double_two": {
+      "observed": 6,
+      "required": 10
+    },
+    "dev_multi": {
+      "observed": 31,
+      "required": 32
+    }
+  },
+  "kind": "passage_burst_cumulative_count_process_v1_consumed_diagnosis_freeze",
+  "only_bypass": "Skip only _require_population(train_population, dev_population) after regenerating and recording the exact consumed V1 dev population. No other population, model, objective, threshold, decoder, or scoring setting changes.",
+  "production_action": "none_P065_retained",
+  "question": "Did the already-trained cumulative-count V1 objective contain useful close-event signal before its independent-dev population eligibility stop?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_consumed_seed_replay",
+  "synthetic_only": true,
+  "v1_freeze_sha256": "302afdf30798a1e220e19fc6ee21dfa3f51f66eb8ef5771fea6242a53c535414",
+  "v1_helper_sha256": "efe30236767afbabb08f74b9ba0a62bb9c1d88e09b32d1ae2cf19ae02f6b6a70",
+  "v1_result_sha256": "32d393510c7af0d9d58d2e722f14268585c7d5c1b855d8d9bf3f7bd935a11982",
+  "v1_smoke_sha256": "228c6443ce61d32c19e7de4f8b9e078166fd3cb05a728cd712271219fbed6b21",
+  "wrapper_sha256": "e55addb52d6c6b21b065cb8eb8446db6d55c0a4424fbfd1f2dd695d58c1e7640"
+}
