@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_time_set_pointer_v1_seed_collision_abort",
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "failure_stage": "technical_smoke_before_scientific_freeze",
+  "failure": "Technical seed 2026118980 had already been consumed by an earlier temporal-pointer smoke before the time-set pointer v1 smoke reused it. The v1 smoke is diagnostic only and cannot authorize scientific inference.",
+  "repair": "Keep the same time-first/person-second architecture, rerun technical validation on fresh seed 2026119040, and use a fresh scientific chain 2026119051/2026119052/2026119053.",
+  "seed_disposition": {
+    "2026118980": "consumed_technical_do_not_reuse",
+    "2026118991": "retired_unused_do_not_reuse",
+    "2026118992": "retired_unused_do_not_reuse",
+    "2026118993": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false
+}
