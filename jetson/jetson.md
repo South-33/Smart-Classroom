@@ -919,6 +919,7 @@ sweeps and rejected trials; selected production config remains authoritative.
 ```powershell
 .\dev.ps1 jetson benchmark video
 .\dev.ps1 jetson benchmark video --case crowd-occlusion
+.\dev.ps1 jetson benchmark video --manifest <selection.json> --target-label <label>
 .\dev.ps1 jetson benchmark collect <saved-run>
 .\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
 ```
@@ -952,6 +953,17 @@ retained recording manifests found zero operator identity corrections and zero
 legacy manual name labels; see the [identity-truth audit](receipts/identity-ground-truth-audit-20261009.json).
 The [replay receipt](receipts/video-passage-20261008.json) records the completed
 710-pair run and reviewed crossing results.
+
+`--target-label` forwards an already-enrolled label into the production replay
+and keeps its candidate/accepted frame and track accounting in each window
+summary. It never creates identity truth. Use it only when the selected pixels
+have an independent source-bound reason to contain that identity. The retained
+`half-id002-retrospective-20261104.json` selection is a regression case for the
+half-to-full lifecycle: every selected window contains a non-enrollment-source
+candidate capture from the persisted half profile later promoted as `ID002`.
+Because all selected pixels predate promotion, that selection can test the full
+video recognition path but cannot count as a future held-out return or population
+accuracy evidence.
 
 For more context, supply a selection with complete source-session bounds using
 the existing `--manifest` option. The [full-session check](receipts/video-full-context-20261009.json)

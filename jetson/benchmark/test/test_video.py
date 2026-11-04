@@ -113,3 +113,59 @@ def test_video_checks_completion_and_restores_services(selection, monkeypatch, c
     assert restored == [True]
     assert source.read_bytes() == b"original pixels"
     assert json.loads((output / "summary.json").read_text())["completed"] == (completed_pairs == 2)
+
+
+def test_video_target_label_is_forwarded_and_summarized(selection, monkeypatch):
+    manifest, _source = selection
+    output = manifest.parent / "target-output"
+
+    class Services:
+        state = {"restored": False}
+
+        def __init__(self, _path):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self.state["restored"] = True
+
+    def replay(command, **_kwargs):
+        assert command[command.index("--target-label") + 1] == "ID002"
+        report = command[command.index("--output") + 1]
+        from pathlib import Path
+        Path(report).write_text(json.dumps({
+            "completed_normally": True,
+            "timed_pairs": 2,
+            "identity_outcomes": {
+                "candidate_label_frame_counts": {"ID002": 4},
+                "accepted_label_frame_counts": {"ID002": 3},
+                "target_candidate_frames_by_stream": [4, 0],
+                "target_accepted_frames_by_stream": [3, 0],
+                "target_candidate_track_counts_by_stream": [1, 0],
+                "target_accepted_track_counts_by_stream": [1, 0],
+                "target_first_acceptances": [{"label": "ID002"}],
+                "timeline_count": 4,
+                "identity_timeline": [],
+            },
+        }))
+
+    monkeypatch.setattr(run, "device_lock", lambda _root: nullcontext())
+    monkeypatch.setattr(run, "PilotServices", Services)
+    monkeypatch.setattr(run, "service_settings", lambda: {"engine": {"environment": {}}})
+    monkeypatch.setattr(video.subprocess, "run", replay)
+
+    result = video.run_video(
+        manifest,
+        output,
+        manifest,
+        manifest,
+        target_label="ID002",
+    )
+
+    assert result["target_label"] == "ID002"
+    assert result["identity_accounting_enabled"] is True
+    assert result["windows"][0]["identity_outcomes"]["accepted_label_frame_counts"] == {
+        "ID002": 3,
+    }

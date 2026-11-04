@@ -1,0 +1,118 @@
+{
+  "schema": "smartcampus2-id002-retrospective-video-v1",
+  "created_date": "2026-11-04",
+  "owner": "jetson/benchmark",
+  "source_owner": "pipeline/recording/data",
+  "identity_label": "ID002",
+  "purpose": "Regression replay for full-enrollment continuity after source-exact half-profile promotion. Retrospective only; not held-out identity accuracy evidence.",
+  "selected_pair_windows": [
+    {
+      "case_id": "id002-oct26-0727",
+      "session_id": "20261026_072705_94a2bc19",
+      "source_directory": "pipeline/recording/data/20261026_072705_94a2bc19",
+      "source_file_hashes": {
+        "camera_a.mp4": {"sha256": "a7bf5e9bd47739e7a3a02259ef4ec8d883a5f3b354e5dcc646ac1af325b187e6", "bytes": 500955},
+        "camera_b.mp4": {"sha256": "3682eaf4f5785a772af3e25f316810459f3449f7e10ae725b3c51981a7a2efcc", "bytes": 987163},
+        "manifest.json": {"sha256": "3b0bd39dc465b63cfb5f8615981007522d741040cd98f404684af034341830e4", "bytes": 10989},
+        "timing.jsonl": {"sha256": "c82bccafab806325dfef85f9e9560e5a1750be30fbec74f53342ac5ff0d4873a", "bytes": 10535}
+      },
+      "window": {
+        "first_video_index": 6,
+        "last_video_index_inclusive": 16,
+        "pair_count": 11,
+        "first_pair_source_offset_ms": 2997.655,
+        "last_pair_source_offset_ms": 7968.85,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {"A": [1920, 1080], "B": [1920, 1080]},
+      "encoded_video_dimensions": [960, 540],
+      "target_recording_fps": 2.0,
+      "measured_window_pair_hz": 2.012,
+      "identity_source": {
+        "label": "ID002",
+        "encounter_id": "a8a160ca8aae5fc1",
+        "capture_id": "40ea2fd857eeb104cfbf07f0f880c2e0",
+        "capture_face_sha256": "affd160c0f06c77eedccd4a38d92e1ac8810151381e3b29c5ebfd2673b7cba4b",
+        "candidate_frame_index": 11969427,
+        "nearest_recorded_video_index": 12,
+        "nearest_recorded_frame_index": 11969433,
+        "frame_delta": 6,
+        "published_enrollment_source": false
+      },
+      "reason": "Recorded window containing a non-enrollment-source capture from the persisted half profile later promoted as ID002.",
+      "truth_status": "Source-bound retrospective identity provenance; valid for integration regression only, not future held-out or population accuracy."
+    },
+    {
+      "case_id": "id002-oct26-1009",
+      "session_id": "20261026_100914_59f0f70a",
+      "source_directory": "pipeline/recording/data/20261026_100914_59f0f70a",
+      "source_file_hashes": {
+        "camera_a.mp4": {"sha256": "6946e663c6c0d34aab3c2901b39dbb7ebf59ab9adcaf642b499475d9e8f28acc", "bytes": 488116},
+        "camera_b.mp4": {"sha256": "c3447f415b296f8b34d6d15d2ed18eb0d7f578a385b5c03e6fbd8bc10aa381e9", "bytes": 449796},
+        "manifest.json": {"sha256": "2d273c76923c24f5589973deb30b64922df3333c551488a18ca71501c092f7f8", "bytes": 10749},
+        "timing.jsonl": {"sha256": "91c4439238f699934ca0c3b14fb314b60961ad9b337bbc2a6322f202bb560db2", "bytes": 10518}
+      },
+      "window": {
+        "first_video_index": 3,
+        "last_video_index_inclusive": 15,
+        "pair_count": 13,
+        "first_pair_source_offset_ms": 1486.844,
+        "last_pair_source_offset_ms": 7460.987,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {"A": [1920, 1080], "B": [1920, 1080]},
+      "encoded_video_dimensions": [960, 540],
+      "target_recording_fps": 2.0,
+      "measured_window_pair_hz": 2.009,
+      "identity_source": {
+        "label": "ID002",
+        "encounter_id": "6773ed73573b6362",
+        "capture_id": "0d814d9ca827b09d3aeb4a592cb58e0f",
+        "capture_face_sha256": "e34d1865173b0b4c992de7893c8be36debb3851b20ade2e29377b14610162e04",
+        "candidate_frame_index": 12260701,
+        "nearest_recorded_video_index": 9,
+        "nearest_recorded_frame_index": 12260705,
+        "frame_delta": 4,
+        "published_enrollment_source": false
+      },
+      "reason": "Recorded window containing a non-enrollment-source capture from the persisted half profile later promoted as ID002.",
+      "truth_status": "Source-bound retrospective identity provenance; valid for integration regression only, not future held-out or population accuracy."
+    },
+    {
+      "case_id": "id002-oct27-0725",
+      "session_id": "20261027_072527_8fb4dc15",
+      "source_directory": "pipeline/recording/data/20261027_072527_8fb4dc15",
+      "source_file_hashes": {
+        "camera_a.mp4": {"sha256": "ef45cef548d057c1a5eb0203fedb4a70ab24e75c4c4a607ffc5ee624a60409c2", "bytes": 3039850},
+        "camera_b.mp4": {"sha256": "37c7f80dfa87efadb2cce86bfc564eb3a7b6ab17ca40d5c393c57ffb0d9dd32e", "bytes": 8097422},
+        "manifest.json": {"sha256": "0003e24451e373729a5c36498a7b48ecd77c6b30df6aeb63c637a92e193e63b5", "bytes": 11933},
+        "timing.jsonl": {"sha256": "e01d2d1a87be684aee2574ee843f8039f936af263f26b8cb76f798045bda5b59", "bytes": 165472}
+      },
+      "window": {
+        "first_video_index": 92,
+        "last_video_index_inclusive": 182,
+        "pair_count": 91,
+        "first_pair_source_offset_ms": 6115.148,
+        "last_pair_source_offset_ms": 12127.43,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {"A": [1920, 1080], "B": [1920, 1080]},
+      "encoded_video_dimensions": [960, 540],
+      "target_recording_fps": 15.0,
+      "measured_window_pair_hz": 14.969,
+      "identity_source": {
+        "label": "ID002",
+        "encounter_id": "fc891aafaa009193",
+        "capture_id": "d44b7a02312309ecc598af34e47cb725",
+        "capture_face_sha256": "6352340daee8e57b6bf5218ceed22aeae015b4f155d5ca664c5f41ebed8b0cd5",
+        "candidate_frame_index": 14554596,
+        "nearest_recorded_video_index": 137,
+        "nearest_recorded_frame_index": 14554596,
+        "frame_delta": 0,
+        "published_enrollment_source": false
+      },
+      "reason": "Recorded window containing a non-enrollment-source capture from the persisted half profile later promoted as ID002.",
+      "truth_status": "Source-bound retrospective identity provenance; valid for integration regression only, not future held-out or population accuracy."
+    }
+  ]
+}
