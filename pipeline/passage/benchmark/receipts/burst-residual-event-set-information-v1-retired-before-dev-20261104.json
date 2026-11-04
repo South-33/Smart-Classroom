@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-04",
+  "decision": "retired_before_independent_dev",
+  "kind": "passage_burst_residual_event_set_v1_retirement",
+  "production_action": "none_P065_retained",
+  "reason": "A separate design-only synthetic census on fresh seed 8581 completed while v1 train generation was running. It found no burst needing three residual exits. The residual capacity is reduced from three additions to two before model fitting or independent dev. No v1 train result, validation result, model result, or independent-dev score is used for this choice.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_chain": [
+    2026118501,
+    2026118502,
+    2026118503
+  ],
+  "seed_disposition": {
+    "2026118501": "consumed_train_generation_started_do_not_reuse",
+    "2026118502": "retired_unused_do_not_reuse",
+    "2026118503": "retired_unused_do_not_reuse"
+  },
+  "synthetic_only": true,
+  "v1_freeze": "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-freeze-20261104.json",
+  "v1_result_written": false,
+  "v1_smoke": "pipeline/passage/benchmark/receipts/burst-residual-event-set-routing-smoke-20261104.json"
+}

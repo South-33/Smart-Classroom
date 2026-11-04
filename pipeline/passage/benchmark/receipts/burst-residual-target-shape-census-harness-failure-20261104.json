@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "failure": "Residual target preparation called the canonical event matcher through a training facade that does not export that private helper. World generation completed, then preparation failed before any target population result was produced.",
+  "kind": "passage_burst_residual_target_shape_census_harness_failure",
+  "policy": "Harness failure only. Do not use seed 8580 for population, model selection, threshold selection, candidate scoring, or later evidence.",
+  "production_action": "none_P065_retained",
+  "repair": "Import the unchanged canonical matcher from pipeline.passage.training.train, its owning module. Retire seed 8580 and rerun only on a fresh technical seed.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026118580,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "stage": "target_shape_prepare_rows",
+  "synthetic_only": true
+}

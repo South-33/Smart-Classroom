@@ -1,0 +1,23 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_target_shape_seed_collision_abort",
+  "date": "2026-11-04",
+  "decision": "invalidate_v2_before_train_dev",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "collided_seed": 2026118581,
+  "reason": "Seed 8581 was already consumed by a design-only residual target-shape census, then was unintentionally reused by a second streaming probe with a different context-family count mix. The original receipt was overwritten before it was committed. Neither 8581 result is admissible as frozen design evidence.",
+  "invalid_freeze": "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-v2-freeze-20261104.json",
+  "technical_smoke": {
+    "path": "pipeline/passage/benchmark/receipts/burst-residual-event-set-routing-smoke-v2-20261104.json",
+    "seed": 2026118610,
+    "disposition": "consumed_technical_only_do_not_reuse"
+  },
+  "reserved_scientific_chain": {
+    "2026118621": "retired_unused_do_not_reuse",
+    "2026118622": "retired_unused_do_not_reuse",
+    "2026118623": "retired_unused_do_not_reuse"
+  },
+  "evidence_policy": "Do not infer residual capacity from seed 8581 and do not run the v2 scientific chain. Re-establish target shape on a separately frozen fresh technical seed, then bind a fresh helper smoke and fresh train/dev/model seeds."
+}

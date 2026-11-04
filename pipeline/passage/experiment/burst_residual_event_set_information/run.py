@@ -41,15 +41,15 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-freeze-20261104.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-routing-smoke-20261104.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-v4-freeze-20261104.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-information-v4-result-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/burst-residual-event-set-routing-smoke-v4-20261104.json"
 
-TECHNICAL_SEED = 2026118590
+TECHNICAL_SEED = 2026118660
 PROTOCOL = {
-    "train_seed": 2026118501,
-    "dev_seed": 2026118502,
-    "model_seed": 2026118503,
+    "train_seed": 2026118671,
+    "dev_seed": 2026118672,
+    "model_seed": 2026118673,
     "train_source_counts": {
         "multi_crossing": 144,
         "continuous_stream": 24,
@@ -70,7 +70,7 @@ PROTOCOL = {
     "close_gap_ms": 750.0,
     "history_ms": 1500.0,
     "wait_ms": 1500.0,
-    "max_events_per_burst": 3,
+    "max_events_per_burst": 2,
     "track_dilations": (1, 2, 4, 8),
     "burst_dilations": (1, 2, 4, 8, 16),
     "hidden_dim": 64,
@@ -92,12 +92,15 @@ POPULATION_GATE = {
     "dev_zero_bursts_min": 32,
     "train_positive_bursts_min": 16,
     "dev_positive_bursts_min": 8,
+    "train_count2_bursts_min": 2,
+    "dev_count2_bursts_min": 1,
     "train_triple_close_positive_min": 8,
     "dev_triple_close_positive_min": 4,
     "fit_zero_bursts_min": 40,
     "validation_zero_bursts_min": 8,
     "fit_positive_bursts_min": 8,
     "validation_positive_bursts_min": 2,
+    "fit_count2_bursts_min": 1,
     "fit_triple_close_positive_min": 4,
     "validation_triple_close_positive_min": 1,
     "overflow_bursts_max": 0,
@@ -720,84 +723,105 @@ def _burst_schedule(
 
 
 @torch.inference_mode()
+def _prepare_one(
+    base: live.SceneCrossingDirectionalModel,
+    routed: RoutedExample,
+    *,
+    thresholds: tuple[tuple[float, float], ...],
+    peak_prominence: float,
+    expert: live.SceneCrossingModel,
+    retain_example: bool,
+) -> tuple[BurstRow, int]:
+    example = routed.example
+    logits = training._logits_for_examples(
+        base,
+        [example],
+        device=torch.device("cpu"),
+    )[0]
+    baseline_events = training._events_for_logits(
+        example,
+        logits,
+        thresholds=thresholds,
+        peak_prominence=peak_prominence,
+    )
+    exit_truths = [
+        truth for truth in example.truth_events if truth.direction == "exit"
+    ]
+    exit_events = [
+        event for event in baseline_events if event.direction == "exit"
+    ]
+    _pairs, _matched_events, matched_truth = _match_events_to_truth(
+        exit_events,
+        exit_truths,
+        event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
+    )
+    matched_exit_keys = frozenset(
+        exit_truths[truth_index].key for truth_index in matched_truth
+    )
+    encoded = expert.person(example.people.unsqueeze(0))[0].cpu()
+    (
+        anchors,
+        starts,
+        ends,
+        readouts,
+        owner_meta,
+        counts,
+        times,
+        supervision,
+        row_overflow,
+    ) = _burst_schedule(
+        example,
+        logits,
+        thresholds=thresholds,
+        peak_prominence=peak_prominence,
+        matched_exit_keys=matched_exit_keys,
+    )
+    return (
+        BurstRow(
+            world_id=example.world_id,
+            family=example.family,
+            pattern=routed.pattern,
+            encoded=encoded,
+            mask=example.people_mask.cpu(),
+            meta=example.camera_meta.cpu(),
+            routes=routed.route_ids.cpu(),
+            anchor_indices=anchors,
+            interval_starts_ms=starts,
+            interval_ends_ms=ends,
+            readout_ms=readouts,
+            owner_meta=owner_meta,
+            count_targets=counts,
+            time_targets=times,
+            supervision=supervision,
+            example=example if retain_example else None,
+        ),
+        int(row_overflow),
+    )
+
+
+@torch.inference_mode()
 def _prepare_rows(
     base: live.SceneCrossingDirectionalModel,
     rows: Sequence[RoutedExample],
     *,
     retain_example: bool = True,
 ) -> tuple[list[BurstRow], int]:
-    examples = [row.example for row in rows]
     base = base.cpu().eval()
-    logits_rows = training._logits_for_examples(
-        base,
-        examples,
-        device=torch.device("cpu"),
-    )
     thresholds, peak_prominence = training._decoder_settings_from_checkpoint(SOURCE)
     expert = base.exit_expert.cpu().eval()
     output: list[BurstRow] = []
     overflow = 0
-    for index, (routed, logits) in enumerate(zip(rows, logits_rows, strict=True)):
-        example = routed.example
-        baseline_events = training._events_for_logits(
-            example,
-            logits.cpu(),
+    for index, routed in enumerate(rows):
+        prepared, row_overflow = _prepare_one(
+            base,
+            routed,
             thresholds=thresholds,
             peak_prominence=peak_prominence,
-        )
-        exit_truths = [
-            truth for truth in example.truth_events if truth.direction == "exit"
-        ]
-        exit_events = [
-            event for event in baseline_events if event.direction == "exit"
-        ]
-        _pairs, _matched_events, matched_truth = _match_events_to_truth(
-            exit_events,
-            exit_truths,
-            event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
-        )
-        matched_exit_keys = frozenset(
-            exit_truths[truth_index].key for truth_index in matched_truth
-        )
-        encoded = expert.person(example.people.unsqueeze(0))[0].cpu()
-        (
-            anchors,
-            starts,
-            ends,
-            readouts,
-            owner_meta,
-            counts,
-            times,
-            supervision,
-            row_overflow,
-        ) = _burst_schedule(
-            example,
-            logits,
-            thresholds=thresholds,
-            peak_prominence=peak_prominence,
-            matched_exit_keys=matched_exit_keys,
+            expert=expert,
+            retain_example=retain_example,
         )
         overflow += int(row_overflow)
-        output.append(
-            BurstRow(
-                world_id=example.world_id,
-                family=example.family,
-                pattern=routed.pattern,
-                encoded=encoded,
-                mask=example.people_mask.cpu(),
-                meta=example.camera_meta.cpu(),
-                routes=routed.route_ids.cpu(),
-                anchor_indices=anchors,
-                interval_starts_ms=starts,
-                interval_ends_ms=ends,
-                readout_ms=readouts,
-                owner_meta=owner_meta,
-                count_targets=counts,
-                time_targets=times,
-                supervision=supervision,
-                example=example if retain_example else None,
-            )
-        )
+        output.append(prepared)
         if (index + 1) % 32 == 0 or index + 1 == len(rows):
             print(
                 json.dumps(
@@ -810,6 +834,54 @@ def _prepare_rows(
                 flush=True,
             )
     return output, overflow
+
+
+@torch.inference_mode()
+def _build_prepared(
+    prefix: str,
+    base: live.SceneCrossingDirectionalModel,
+    *,
+    retain_example: bool,
+) -> tuple[list[BurstRow], int, dict[str, int]]:
+    items, pattern_population = _selected_items(
+        prefix,
+        seed=int(PROTOCOL[f"{prefix}_seed"]),
+    )
+    base = base.cpu().eval()
+    thresholds, peak_prominence = training._decoder_settings_from_checkpoint(SOURCE)
+    expert = base.exit_expert.cpu().eval()
+    output: list[BurstRow] = []
+    overflow = 0
+    started = time.perf_counter()
+    for index, item in enumerate(items, start=1):
+        routed = _routed_example_for_item(
+            item,
+            prove_feature_parity=False,
+        )
+        prepared, row_overflow = _prepare_one(
+            base,
+            routed,
+            thresholds=thresholds,
+            peak_prominence=peak_prominence,
+            expert=expert,
+            retain_example=retain_example,
+        )
+        overflow += int(row_overflow)
+        output.append(prepared)
+        del routed
+        if index % 8 == 0 or index == len(items):
+            print(
+                json.dumps(
+                    {
+                        "phase": f"burst_residual_event_set_{prefix}_stream",
+                        "completed": index,
+                        "total": len(items),
+                        "seconds": round(time.perf_counter() - started, 3),
+                    }
+                ),
+                flush=True,
+            )
+    return output, overflow, pattern_population
 
 
 def _split_fit_validation(rows: Sequence[BurstRow]):
@@ -1418,6 +1490,12 @@ def _freeze_payload() -> dict[str, Any]:
                 "ten three-exit bursts. This gate must read routed history rather than count "
                 "decoded peaks."
             ),
+            "residual_capacity": (
+                "Fresh frozen design seed 8630 found 85 zero-addition, 21 one-addition and three "
+                "two-addition supervised bursts, with zero overflow above two additions. The "
+                "triple-exit-close subset contained two zero, four one and three two. Cap the "
+                "residual head at two additions before fresh train or dev generation."
+            ),
         },
         "identity_policy": (
             "Tracker IDs are camera-local equality/routing keys only. Numeric values never "
@@ -1425,7 +1503,7 @@ def _freeze_payload() -> dict[str, Any]:
             "synthetic actor identity is a runtime/model input."
         ),
         "target": (
-            "At each frozen P065 burst readout, predict count 0/1/2/3 plus an unordered set "
+            "At each frozen P065 burst readout, predict count 0/1/2 plus an unordered set "
             "of normalized event times only for observable physical exits not already matched "
             "by the exact frozen-P065 event set inside the same conservative qualification "
             "interval. Zero means no additive event. Burst ownership, 750 ms close gap, 1.5 s "
@@ -1450,7 +1528,34 @@ def _freeze_payload() -> dict[str, Any]:
             "must already be consumed only by routing/feature-parity smoke"
         ),
         "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
-        "qualified_owner_evidence": {
+        "residual_capacity_evidence": {
+            "receipt": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-target-shape-census-v2-20261104.json"
+            ),
+            "seed": 2026118630,
+            "use": "frozen_design_only_before_v3_train_dev_freeze",
+            "max_additions": 2,
+        },
+        "invalidated_capacity_provenance": {
+            "receipt": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-target-shape-seed-collision-abort-20261104.json"
+            ),
+            "invalid_seed": 2026118581,
+            "retired_scientific_chain": [2026118621, 2026118622, 2026118623],
+        },
+        "supersedes_invalid_v2": {
+            "receipt": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-target-shape-seed-collision-abort-20261104.json"
+            ),
+            "retired_seed_chain": [2026118621, 2026118622, 2026118623],
+            "reason": (
+                "The prior capacity evidence reused seed 8581. Its scientific chain was retired "
+                "unused. Fresh frozen seed 8630 re-established capacity two before this v3 freeze."
+            ),
+        },        "qualified_owner_evidence": {
             "freeze": (
                 "pipeline/passage/benchmark/receipts/"
                 "pre-settlement-burst-stratified-census-serial-freeze-20261104.json"
@@ -1596,7 +1701,7 @@ def _technical_smoke() -> dict[str, Any]:
         target_index = int(first.supervision.nonzero(as_tuple=False)[0].item())
         max_count = int(PROTOCOL["max_events_per_burst"])
         forced_counts[target_index] = max_count
-        forced_times[target_index] = torch.tensor((0.2, 0.5, 0.8))
+        forced_times[target_index] = torch.linspace(0.25, 0.75, steps=max_count)
         forced_supervision[target_index] = True
         forced = replace(
             first,

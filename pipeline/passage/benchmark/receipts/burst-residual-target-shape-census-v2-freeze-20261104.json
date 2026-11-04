@@ -1,0 +1,44 @@
+{
+  "close_gap_ms": 750.0,
+  "current_capacity": 2,
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_fresh_technical_generation",
+  "helper_sha256": "256026fffd90d4f0511ba3e2243367741993f69b4a96abed0589edf0f4a10f32",
+  "history_ms": 1500.0,
+  "kind": "passage_burst_residual_target_shape_census_freeze",
+  "overflow_policy": "Any burst requiring more than current_capacity is counted as overflow. A zero-overflow result may justify retaining the smaller capacity; any overflow rejects that capacity before train/dev.",
+  "pattern_selection": {
+    "local_multiplicity": [
+      "local_double_exit",
+      "local_exit_single_confuser"
+    ],
+    "multi_crossing": [
+      "triple_exit_close",
+      "triple_exit_staggered"
+    ]
+  },
+  "policy": "Technical design census only. No model fitting, epoch selection, threshold selection, candidate scoring, runtime change, holdout, or reviewed-real data.",
+  "production_action": "none_P065_retained",
+  "question": "With exact frozen P065 settlement used only to define synthetic residual targets, how many unmatched observable exits can one qualified burst require before any new residual train/dev run?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026118630,
+  "seed_status": "unconsumed_at_freeze",
+  "source_counts": {
+    "continuous_stream": 24,
+    "dense_crowd": 64,
+    "handoff_robustness": 8,
+    "local_multiplicity": 72,
+    "multi_crossing": 72,
+    "tangential_edge_transfer": 16
+  },
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "supersedes_collided_seed": 2026118581,
+  "synthetic_only": true,
+  "wait_ms": 1500.0
+}
