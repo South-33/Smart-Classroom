@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "passage_pre_settlement_burst_stratified_census_harness_abort",
+  "date": "2026-11-04",
+  "decision": "technical_abort_no_scientific_result",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "attempted_seed": 2026117290,
+  "freeze": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-freeze-20261104.json",
+  "helper_sha256": "890f2f042f0db024b9fb2c67e5d61e2d9db69ad2952f930058ce3b721059a156",
+  "failure_stage": "after_heavy_job_lock_acquisition_before_result_receipt",
+  "observed_failure": "The frozen qualification process acquired the Passage heavy-job lock and began the generation path, then exited silently without a result receipt. The owner PID was no longer alive, no Passage Python process remained, and no recent Windows Python crash or resource-exhaustion event was present. The lock was no longer present when cleanup ran.",
+  "seed_disposition": {
+    "2026117290": "consumed_or_partially_consumed_do_not_reuse"
+  },
+  "evidence_policy": "Do not infer pattern population, burst coverage, latency, model quality, or owner quality from this attempt. Any retry must use a fresh seed and a separately frozen helper."
+}
