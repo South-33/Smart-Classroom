@@ -615,12 +615,24 @@ function Invoke-PassageJobStatus {
             Select-Object -First 1
     }
     elseif (Test-Path -LiteralPath $receipts -PathType Container) {
-        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "*-result-*.json" |
+        $recentReceipts = Get-ChildItem -LiteralPath $receipts -File -Filter "*.json" |
             Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
+            Select-Object -First 40
+        foreach ($candidate in $recentReceipts) {
+            try {
+                $candidateJson = Get-Content -LiteralPath $candidate.FullName -Raw | ConvertFrom-Json
+                if ($candidateJson.PSObject.Properties.Name -contains "decision") {
+                    $resultFile = $candidate
+                    break
+                }
+            }
+            catch {
+                continue
+            }
+        }
         if ($resultFile) {
             $name = $resultFile.BaseName
-            $jobAction = $name -replace '-result-\d{8}$', ''
+            $jobAction = $name -replace '(?:-result)?-\d{8}$', ''
         }
     }
 
