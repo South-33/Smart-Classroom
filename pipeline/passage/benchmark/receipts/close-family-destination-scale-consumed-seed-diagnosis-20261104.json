@@ -1,0 +1,2397 @@
+{
+  "bindings": {
+    "reviewed_outcome_diagnosis_sha256": "de7f51508f42fcbc93843dadeda83238352e725559d65a636b840c826890db3f",
+    "scene_training_source_sha256": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "source_scale_diagnosis_sha256": "4b429bc66ef68cb3d884c222ceae80f28687f1baacfb62e631e4ba916b2e04dc",
+    "training_source_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806"
+  },
+  "date": "2026-11-04",
+  "decision": "synthetic_close_destination_sequence_measured",
+  "kind": "passage_close_family_destination_scale_consumed_seed_diagnosis",
+  "matched": {
+    "clean_destination_rows_median": 18.0,
+    "destination_supported_truths": 33,
+    "first_destination_relative_ms_median": 862.3692989717829,
+    "trajectory": {
+      "-1000": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "-1500": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "-500": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "0": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "1000": {
+        "bottom_fraction_median": 0.9953703703703703,
+        "detector_confidence_median": 0.5515827238559723,
+        "height_fraction_median": 0.5662037037037037,
+        "support": 30,
+        "width_fraction_median": 0.20546875
+      },
+      "1500": {
+        "bottom_fraction_median": 0.9958333333333333,
+        "detector_confidence_median": 0.49728451669216156,
+        "height_fraction_median": 0.49537037037037035,
+        "support": 32,
+        "width_fraction_median": 0.19348958333333333
+      },
+      "500": {
+        "bottom_fraction_median": 0.9935185185185185,
+        "detector_confidence_median": 0.4742714464664459,
+        "height_fraction_median": 0.575,
+        "support": 15,
+        "width_fraction_median": 0.21927083333333333
+      }
+    },
+    "truths": 37
+  },
+  "missed": {
+    "clean_destination_rows_median": 18.5,
+    "destination_supported_truths": 16,
+    "first_destination_relative_ms_median": 844.4632854740019,
+    "trajectory": {
+      "-1000": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "-1500": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "-500": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "0": {
+        "bottom_fraction_median": null,
+        "detector_confidence_median": null,
+        "height_fraction_median": null,
+        "support": 0,
+        "width_fraction_median": null
+      },
+      "1000": {
+        "bottom_fraction_median": 0.9962962962962963,
+        "detector_confidence_median": 0.5322980284690857,
+        "height_fraction_median": 0.4893518518518518,
+        "support": 16,
+        "width_fraction_median": 0.18697916666666667
+      },
+      "1500": {
+        "bottom_fraction_median": 0.9953703703703703,
+        "detector_confidence_median": 0.5621123015880585,
+        "height_fraction_median": 0.46944444444444444,
+        "support": 16,
+        "width_fraction_median": 0.19973958333333333
+      },
+      "500": {
+        "bottom_fraction_median": 0.9884259259259259,
+        "detector_confidence_median": 0.46601955592632294,
+        "height_fraction_median": 0.4643518518518519,
+        "support": 8,
+        "width_fraction_median": 0.15651041666666665
+      }
+    },
+    "truths": 18
+  },
+  "owner_sources": {
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "fd207305e116eec1600eb17f0314649fad6b7d0496c1274c111ac6ea19d9f524",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_busy_observation.py": "0573162d14981d4d2043d012edf4a4abe90cce4f22d064c4edd6aa0d4e06f72a",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "policy": "Diagnosis-only replay of consumed synthetic seed 6490. Reviewed values are comparison context only and do not select synthetic parameters, model weights, thresholds, gates, optics or tracker settings.",
+  "population": {
+    "matched": 37,
+    "missed": 18,
+    "truths": 55,
+    "worlds": 22
+  },
+  "production_action": "none_P065_retained",
+  "records": [
+    {
+      "actor_id": "local-multiplicity-0001-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.5167217254638672,
+          "height_fraction": 0.6518518518518519,
+          "timestamp_ms": 4938.488380313422,
+          "track_id": 5,
+          "width_fraction": 0.13333333333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.4057448208332062,
+          "height_fraction": 0.6388888888888888,
+          "timestamp_ms": 5139.939277617655,
+          "track_id": 5,
+          "width_fraction": 0.16770833333333332
+        },
+        "500": null
+      },
+      "clean_destination_rows": 14,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1299.1794158387884,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1953.682309977291,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3639.3089644746333,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0001"
+    },
+    {
+      "actor_id": "local-multiplicity-0001-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.9167638421058655,
+          "height_fraction": 0.7175925925925926,
+          "timestamp_ms": 4888.681389091817,
+          "track_id": 4,
+          "width_fraction": 0.2677083333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9657407407407408,
+          "confidence": 0.9257470369338989,
+          "height_fraction": 0.6277777777777778,
+          "timestamp_ms": 5393.978301497103,
+          "track_id": 4,
+          "width_fraction": 0.19322916666666667
+        },
+        "500": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.8723756670951843,
+          "height_fraction": 0.8629629629629629,
+          "timestamp_ms": 4440.349253494876,
+          "track_id": 4,
+          "width_fraction": 0.21927083333333333
+        }
+      },
+      "clean_destination_rows": 27,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 569.801847970386,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1875.1474300881846,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3870.5474055244904,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0001"
+    },
+    {
+      "actor_id": "local-multiplicity-0007-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.8760676980018616,
+          "height_fraction": 0.6814814814814815,
+          "timestamp_ms": 3507.305869532611,
+          "track_id": 6,
+          "width_fraction": 0.0765625
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.9076294302940369,
+          "height_fraction": 0.6092592592592593,
+          "timestamp_ms": 4035.681374527623,
+          "track_id": 6,
+          "width_fraction": 0.17916666666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 33,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 954.7054270558006,
+      "fps": 30.0,
+      "last_destination_relative_ms": 2014.7248696076936,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2519.006703291742,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0007"
+    },
+    {
+      "actor_id": "local-multiplicity-0007-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.7214716076850891,
+          "height_fraction": 0.6611111111111111,
+          "timestamp_ms": 3539.2336747122927,
+          "track_id": 4,
+          "width_fraction": 0.28072916666666664
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.1396549940109253,
+          "height_fraction": 0.5916666666666667,
+          "timestamp_ms": 4035.681374527623,
+          "track_id": 4,
+          "width_fraction": 0.19270833333333334
+        },
+        "500": {
+          "bottom_fraction": 0.9842592592592593,
+          "confidence": 0.6396698951721191,
+          "height_fraction": 0.9092592592592592,
+          "timestamp_ms": 3036.894001992782,
+          "track_id": 4,
+          "width_fraction": 0.24739583333333334
+        }
+      },
+      "clean_destination_rows": 47,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 458.0153393705873,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1987.7700395120637,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2545.9615333873717,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0007"
+    },
+    {
+      "actor_id": "local-multiplicity-0013-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.4257548153400421,
+          "height_fraction": 0.45740740740740743,
+          "timestamp_ms": 3897.4634598224998,
+          "track_id": 9,
+          "width_fraction": 0.13489583333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.45061713457107544,
+          "height_fraction": 0.45,
+          "timestamp_ms": 4260.969144678765,
+          "track_id": 9,
+          "width_fraction": 0.19322916666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 27,
+      "clean_destination_track_ids": [
+        9
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1132.5722253348404,
+      "fps": 30.0,
+      "last_destination_relative_ms": 2061.589249356572,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2764.8912344876594,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0013"
+    },
+    {
+      "actor_id": "local-multiplicity-0013-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.000925925925926,
+          "confidence": 0.3016628324985504,
+          "height_fraction": 0.6685185185185185,
+          "timestamp_ms": 3797.9936375564725,
+          "track_id": 7,
+          "width_fraction": 0.15520833333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.18824425339698792,
+          "height_fraction": 0.6055555555555555,
+          "timestamp_ms": 4293.419027312908,
+          "track_id": 7,
+          "width_fraction": 0.11302083333333333
+        },
+        "500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.3016628324985504,
+          "height_fraction": 0.8055555555555556,
+          "timestamp_ms": 3396.2409386554514,
+          "track_id": 7,
+          "width_fraction": 0.26510416666666664
+        }
+      },
+      "clean_destination_rows": 36,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 600.1756685807791,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1895.1900883347134,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2796.0652700746723,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0013"
+    },
+    {
+      "actor_id": "local-multiplicity-0019-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9935185185185185,
+          "confidence": 0.5764929056167603,
+          "height_fraction": 0.4287037037037037,
+          "timestamp_ms": 3732.0641460903275,
+          "track_id": 4,
+          "width_fraction": 0.08854166666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.6376498341560364,
+          "height_fraction": 0.4083333333333333,
+          "timestamp_ms": 4270.729723762145,
+          "track_id": 4,
+          "width_fraction": 0.1796875
+        },
+        "500": null
+      },
+      "clean_destination_rows": 12,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 981.5051048775135,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1720.1337412413168,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2750.559041212814,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0019"
+    },
+    {
+      "actor_id": "local-multiplicity-0019-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0018518518518518,
+          "confidence": 0.6376498341560364,
+          "height_fraction": 0.587037037037037,
+          "timestamp_ms": 3865.67313535462,
+          "track_id": 3,
+          "width_fraction": 0.28802083333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9861111111111112,
+          "confidence": 0.1781572550535202,
+          "height_fraction": 0.5166666666666667,
+          "timestamp_ms": 4337.410903843521,
+          "track_id": 3,
+          "width_fraction": 0.21510416666666668
+        },
+        "500": {
+          "bottom_fraction": 0.9629629629629629,
+          "confidence": 0.5375702381134033,
+          "height_fraction": 0.7546296296296297,
+          "timestamp_ms": 3334.0128545491825,
+          "track_id": 3,
+          "width_fraction": 0.21145833333333333
+        }
+      },
+      "clean_destination_rows": 17,
+      "clean_destination_track_ids": [
+        3
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 468.8652044738278,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1737.6827676484068,
+      "matched": false,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2865.1476500753547,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0019"
+    },
+    {
+      "actor_id": "local-multiplicity-0025-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.4794107973575592,
+          "height_fraction": 0.6037037037037037,
+          "timestamp_ms": 4129.875982846238,
+          "track_id": 6,
+          "width_fraction": 0.24166666666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.14323969185352325,
+          "height_fraction": 0.5787037037037037,
+          "timestamp_ms": 4463.397631080798,
+          "track_id": 6,
+          "width_fraction": 0.21770833333333334
+        },
+        "500": null
+      },
+      "clean_destination_rows": 9,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1185.9308991142411,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1719.0580188701538,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2943.945083731997,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0025"
+    },
+    {
+      "actor_id": "local-multiplicity-0025-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.5493526458740234,
+          "height_fraction": 0.5796296296296296,
+          "timestamp_ms": 4196.371253429319,
+          "track_id": 5,
+          "width_fraction": 0.234375
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.5493526458740234,
+          "height_fraction": 0.5453703703703704,
+          "timestamp_ms": 4663.003102602151,
+          "track_id": 5,
+          "width_fraction": 0.17708333333333334
+        },
+        "500": {
+          "bottom_fraction": 0.9694444444444444,
+          "confidence": 0.5066233277320862,
+          "height_fraction": 0.7388888888888889,
+          "timestamp_ms": 3662.5294296951797,
+          "track_id": 5,
+          "width_fraction": 0.2557291666666667
+        }
+      },
+      "clean_destination_rows": 21,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 488.3265493703266,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1822.4736387433786,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3174.202880324853,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0025"
+    },
+    {
+      "actor_id": "local-multiplicity-0031-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": {
+          "bottom_fraction": 0.9888888888888889,
+          "confidence": 0.4849214255809784,
+          "height_fraction": 0.35185185185185186,
+          "timestamp_ms": 4220.457417354969,
+          "track_id": 5,
+          "width_fraction": 0.14739583333333334
+        },
+        "500": null
+      },
+      "clean_destination_rows": 14,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1447.6712806943297,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1880.789575050364,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2707.145989825279,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0031"
+    },
+    {
+      "actor_id": "local-multiplicity-0031-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9861111111111112,
+          "confidence": 0.5538128018379211,
+          "height_fraction": 0.4981481481481482,
+          "timestamp_ms": 3953.6144350680815,
+          "track_id": 3,
+          "width_fraction": 0.2833333333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9935185185185185,
+          "confidence": 0.5543473362922668,
+          "height_fraction": 0.46944444444444444,
+          "timestamp_ms": 4454.822329578584,
+          "track_id": 3,
+          "width_fraction": 0.19947916666666668
+        },
+        "500": {
+          "bottom_fraction": 0.962037037037037,
+          "confidence": 0.4137248396873474,
+          "height_fraction": 0.5509259259259259,
+          "timestamp_ms": 3556.0932555348954,
+          "track_id": 3,
+          "width_fraction": 0.16041666666666668
+        }
+      },
+      "clean_destination_rows": 36,
+      "clean_destination_track_ids": [
+        3
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 593.2839880294177,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1884.8573991611893,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2962.8092675054777,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0031"
+    },
+    {
+      "actor_id": "local-multiplicity-0037-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.7405183911323547,
+          "height_fraction": 0.5,
+          "timestamp_ms": 4262.061699867925,
+          "track_id": 10,
+          "width_fraction": 0.20885416666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 10,
+      "clean_destination_track_ids": [
+        10
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1627.5675877578756,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1923.900086717877,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2634.4941121100496,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0037"
+    },
+    {
+      "actor_id": "local-multiplicity-0037-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.48296505212783813,
+          "height_fraction": 0.7222222222222222,
+          "timestamp_ms": 3897.502406635893,
+          "track_id": 9,
+          "width_fraction": 0.25885416666666666
+        },
+        "1500": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.163351908326149,
+          "height_fraction": 0.65,
+          "timestamp_ms": 4458.534208472425,
+          "track_id": 9,
+          "width_fraction": 0.22083333333333333
+        },
+        "500": {
+          "bottom_fraction": 0.9925925925925926,
+          "confidence": 0.41051092743873596,
+          "height_fraction": 0.7212962962962963,
+          "timestamp_ms": 3634.168283591418,
+          "track_id": 9,
+          "width_fraction": 0.16979166666666667
+        }
+      },
+      "clean_destination_rows": 31,
+      "clean_destination_track_ids": [
+        9
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 691.2272817131766,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1980.1557615012312,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2942.9410018782414,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0037"
+    },
+    {
+      "actor_id": "local-multiplicity-0043-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.7210423946380615,
+          "height_fraction": 0.5675925925925925,
+          "timestamp_ms": 4959.32902479478,
+          "track_id": 5,
+          "width_fraction": 0.1015625
+        },
+        "1500": {
+          "bottom_fraction": 0.9861111111111112,
+          "confidence": 0.8298513889312744,
+          "height_fraction": 0.5740740740740741,
+          "timestamp_ms": 5298.7555297271065,
+          "track_id": 5,
+          "width_fraction": 0.17291666666666666
+        },
+        "500": null
+      },
+      "clean_destination_rows": 28,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1158.9298925100234,
+      "fps": 30.0,
+      "last_destination_relative_ms": 2062.6875802613654,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3800.3991322847564,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0043"
+    },
+    {
+      "actor_id": "local-multiplicity-0043-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.1264694482088089,
+          "height_fraction": 0.6222222222222222,
+          "timestamp_ms": 4860.696212524752,
+          "track_id": 4,
+          "width_fraction": 0.2755208333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9935185185185185,
+          "confidence": 0.19087405502796173,
+          "height_fraction": 0.5777777777777777,
+          "timestamp_ms": 5365.48778322681,
+          "track_id": 4,
+          "width_fraction": 0.19375
+        },
+        "500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.5851323008537292,
+          "height_fraction": 0.6851851851851852,
+          "timestamp_ms": 4527.020815051498,
+          "track_id": 4,
+          "width_fraction": 0.20260416666666667
+        }
+      },
+      "clean_destination_rows": 36,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 659.5738039387584,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1828.695956015266,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3867.44701111274,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0043"
+    },
+    {
+      "actor_id": "local-multiplicity-0049-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.4094279706478119,
+          "height_fraction": 0.39166666666666666,
+          "timestamp_ms": 5202.799717612585,
+          "track_id": 5,
+          "width_fraction": 0.1609375
+        },
+        "500": null
+      },
+      "clean_destination_rows": 18,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 1436.2773660648968,
+      "fps": 30.0,
+      "last_destination_relative_ms": 2004.3107160505592,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3701.2822861810396,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0049"
+    },
+    {
+      "actor_id": "local-multiplicity-0049-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9888888888888889,
+          "confidence": 0.35432690382003784,
+          "height_fraction": 0.33240740740740743,
+          "timestamp_ms": 4767.892116825325,
+          "track_id": 3,
+          "width_fraction": 0.2708333333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.4094279706478119,
+          "height_fraction": 0.337037037037037,
+          "timestamp_ms": 5268.607091171038,
+          "track_id": 3,
+          "width_fraction": 0.2
+        },
+        "500": {
+          "bottom_fraction": 0.9935185185185185,
+          "confidence": 0.31915146112442017,
+          "height_fraction": 0.33425925925925926,
+          "timestamp_ms": 4402.608836582636,
+          "track_id": 3,
+          "width_fraction": 0.26458333333333334
+        }
+      },
+      "clean_destination_rows": 39,
+      "clean_destination_track_ids": [
+        3
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 626.6366261299731,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1895.8404864316076,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 3775.972210452663,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0049"
+    },
+    {
+      "actor_id": "local-multiplicity-0055-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": null,
+      "fps": 30.0,
+      "last_destination_relative_ms": null,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2513.458497424312,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0055"
+    },
+    {
+      "actor_id": "local-multiplicity-0055-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.000925925925926,
+          "confidence": 0.47648224234580994,
+          "height_fraction": 0.5120370370370371,
+          "timestamp_ms": 3831.531552113539,
+          "track_id": 5,
+          "width_fraction": 0.23333333333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.47648224234580994,
+          "height_fraction": 0.4824074074074074,
+          "timestamp_ms": 4334.983817991157,
+          "track_id": 5,
+          "width_fraction": 0.178125
+        },
+        "500": {
+          "bottom_fraction": 0.9564814814814815,
+          "confidence": 0.3579932153224945,
+          "height_fraction": 0.5583333333333333,
+          "timestamp_ms": 3294.8869414358396,
+          "track_id": 4,
+          "width_fraction": 0.20416666666666666
+        }
+      },
+      "clean_destination_rows": 34,
+      "clean_destination_track_ids": [
+        4,
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 463.38619568988634,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1837.2306391537195,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2831.5007457459533,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0055"
+    },
+    {
+      "actor_id": "local-multiplicity-0061-a",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": null,
+      "fps": 15.0,
+      "last_destination_relative_ms": null,
+      "matched": false,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2374.172043259384,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0061"
+    },
+    {
+      "actor_id": "local-multiplicity-0061-b",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.5086668729782104,
+          "height_fraction": 0.700925925925926,
+          "timestamp_ms": 3530.175092254912,
+          "track_id": 5,
+          "width_fraction": 0.3234375
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.5096476078033447,
+          "height_fraction": 0.6527777777777778,
+          "timestamp_ms": 3995.521604772112,
+          "track_id": 5,
+          "width_fraction": 0.23958333333333334
+        },
+        "500": {
+          "bottom_fraction": 0.987037037037037,
+          "confidence": 0.5086668729782104,
+          "height_fraction": 0.862037037037037,
+          "timestamp_ms": 2996.8027175650705,
+          "track_id": 5,
+          "width_fraction": 0.359375
+        }
+      },
+      "clean_destination_rows": 23,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "local_multiplicity",
+      "first_destination_relative_ms": 417.9866510611296,
+      "fps": 15.0,
+      "last_destination_relative_ms": 2016.3756250538895,
+      "matched": true,
+      "pattern": "local_double_exit",
+      "timestamp_ms": 2512.7661133047473,
+      "world_id": "close-family-projectable-p065-census-local-multiplicity-0061"
+    },
+    {
+      "actor_id": "multi-0003-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.5004796385765076,
+          "height_fraction": 0.38425925925925924,
+          "timestamp_ms": 4050.281760749868,
+          "track_id": 5,
+          "width_fraction": 0.15416666666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.4518687427043915,
+          "height_fraction": 0.3925925925925926,
+          "timestamp_ms": 4550.243525573701,
+          "track_id": 5,
+          "width_fraction": 0.11197916666666667
+        },
+        "500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.42234018445014954,
+          "height_fraction": 0.36944444444444446,
+          "timestamp_ms": 3699.5689015611583,
+          "track_id": 5,
+          "width_fraction": 0.09739583333333333
+        }
+      },
+      "clean_destination_rows": 18,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 643.3765604347059,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1696.4043499986328,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3056.1923411264524,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0003"
+    },
+    {
+      "actor_id": "multi-0003-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.6512551307678223,
+          "height_fraction": 0.3814814814814815,
+          "timestamp_ms": 4550.243525573701,
+          "track_id": 6,
+          "width_fraction": 0.26666666666666666
+        },
+        "1500": {
+          "bottom_fraction": 0.9888888888888889,
+          "confidence": 0.5487235188484192,
+          "height_fraction": 0.387037037037037,
+          "timestamp_ms": 4952.401620147679,
+          "track_id": 6,
+          "width_fraction": 0.2484375
+        },
+        "500": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.49539604783058167,
+          "height_fraction": 0.3138888888888889,
+          "timestamp_ms": 4249.968170625422,
+          "track_id": 6,
+          "width_fraction": 0.184375
+        }
+      },
+      "clean_destination_rows": 16,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 715.2013135590469,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1766.940916005955,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3534.7668570663755,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0003"
+    },
+    {
+      "actor_id": "multi-0003-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9851851851851852,
+          "confidence": 0.5075832009315491,
+          "height_fraction": 0.4009259259259259,
+          "timestamp_ms": 5001.932611289957,
+          "track_id": 7,
+          "width_fraction": 0.23854166666666668
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.5364990234375,
+          "height_fraction": 0.41759259259259257,
+          "timestamp_ms": 5499.253581309997,
+          "track_id": 7,
+          "width_fraction": 0.21770833333333334
+        },
+        "500": {
+          "bottom_fraction": 0.9675925925925926,
+          "confidence": 0.42234018445014954,
+          "height_fraction": 0.3787037037037037,
+          "timestamp_ms": 4801.3909940049325,
+          "track_id": 7,
+          "width_fraction": 0.1703125
+        }
+      },
+      "clean_destination_rows": 19,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 788.049620998634,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1838.513800557369,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4013.3413730062985,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0003"
+    },
+    {
+      "actor_id": "multi-0009-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.15451829135417938,
+          "height_fraction": 0.5370370370370371,
+          "timestamp_ms": 3532.8647393422953,
+          "track_id": 4,
+          "width_fraction": 0.17395833333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.3397041857242584,
+          "height_fraction": 0.4962962962962963,
+          "timestamp_ms": 4067.081673928886,
+          "track_id": 4,
+          "width_fraction": 0.19114583333333332
+        },
+        "500": null
+      },
+      "clean_destination_rows": 15,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 909.5836172122367,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1848.008999028209,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2556.763464861728,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0009"
+    },
+    {
+      "actor_id": "multi-0009-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.35212332010269165,
+          "height_fraction": 0.3101851851851852,
+          "timestamp_ms": 4134.53749956324,
+          "track_id": 5,
+          "width_fraction": 0.171875
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.25696298480033875,
+          "height_fraction": 0.32222222222222224,
+          "timestamp_ms": 4540.452559001312,
+          "track_id": 5,
+          "width_fraction": 0.17447916666666666
+        },
+        "500": null
+      },
+      "clean_destination_rows": 6,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1036.3679626064045,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1442.2830220444762,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3098.1695369568356,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0009"
+    },
+    {
+      "actor_id": "multi-0009-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.3840523660182953,
+          "height_fraction": 0.4759259259259259,
+          "timestamp_ms": 4671.684024367079,
+          "track_id": 6,
+          "width_fraction": 0.23333333333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.3840523660182953,
+          "height_fraction": 0.4546296296296296,
+          "timestamp_ms": 5139.086682215685,
+          "track_id": 6,
+          "width_fraction": 0.19010416666666666
+        },
+        "500": null
+      },
+      "clean_destination_rows": 15,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 900.8769499493696,
+      "fps": 15.0,
+      "last_destination_relative_ms": 1835.2780016459624,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3639.575609051942,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0009"
+    },
+    {
+      "actor_id": "multi-0015-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9935185185185185,
+          "confidence": 0.4742714464664459,
+          "height_fraction": 0.45,
+          "timestamp_ms": 4645.8448121477295,
+          "track_id": 7,
+          "width_fraction": 0.23125
+        },
+        "1500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.42063918709754944,
+          "height_fraction": 0.4462962962962963,
+          "timestamp_ms": 5196.5131202960865,
+          "track_id": 7,
+          "width_fraction": 0.16510416666666666
+        },
+        "500": {
+          "bottom_fraction": 0.9888888888888889,
+          "confidence": 0.366761714220047,
+          "height_fraction": 0.45092592592592595,
+          "timestamp_ms": 4152.228867270076,
+          "track_id": 7,
+          "width_fraction": 0.2520833333333333
+        }
+      },
+      "clean_destination_rows": 26,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 513.7341623777156,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1860.807476933428,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3638.4947048923605,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0015"
+    },
+    {
+      "actor_id": "multi-0015-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.3672617971897125,
+          "height_fraction": 0.4537037037037037,
+          "timestamp_ms": 5096.723265142364,
+          "track_id": 9,
+          "width_fraction": 0.28489583333333335
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.4742714464664459,
+          "height_fraction": 0.45185185185185184,
+          "timestamp_ms": 5598.8548646946765,
+          "track_id": 9,
+          "width_fraction": 0.2203125
+        },
+        "500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.4742714464664459,
+          "height_fraction": 0.45555555555555555,
+          "timestamp_ms": 4845.979401452664,
+          "track_id": 9,
+          "width_fraction": 0.2375
+        }
+      },
+      "clean_destination_rows": 9,
+      "clean_destination_track_ids": [
+        9
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 749.1176490951866,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1501.993112337199,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4096.861752357478,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0015"
+    },
+    {
+      "actor_id": "multi-0015-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.3676120936870575,
+          "height_fraction": 0.45555555555555555,
+          "timestamp_ms": 5550.122422269699,
+          "track_id": 9,
+          "width_fraction": 0.26614583333333336
+        },
+        "1500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.16476736962795258,
+          "height_fraction": 0.45092592592592595,
+          "timestamp_ms": 6047.64221003298,
+          "track_id": 9,
+          "width_fraction": 0.20104166666666667
+        },
+        "500": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.32709527015686035,
+          "height_fraction": 0.45925925925925926,
+          "timestamp_ms": 5248.730044350455,
+          "track_id": 9,
+          "width_fraction": 0.2546875
+        }
+      },
+      "clean_destination_rows": 23,
+      "clean_destination_track_ids": [
+        9
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 693.5012445278599,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1838.2807145938968,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4555.228799822595,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0015"
+    },
+    {
+      "actor_id": "multi-0021-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.3190988600254059,
+          "height_fraction": 0.3962962962962963,
+          "timestamp_ms": 4901.709415955231,
+          "track_id": 4,
+          "width_fraction": 0.16145833333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.2109811156988144,
+          "height_fraction": 0.39166666666666666,
+          "timestamp_ms": 5050.79999737422,
+          "track_id": 4,
+          "width_fraction": 0.18697916666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 4,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1205.7341334815028,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1354.824714900492,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3695.975282473728,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0021"
+    },
+    {
+      "actor_id": "multi-0021-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.3190988600254059,
+          "height_fraction": 0.425,
+          "timestamp_ms": 5301.349886458871,
+          "track_id": 4,
+          "width_fraction": 0.2125
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.3190988600254059,
+          "height_fraction": 0.41574074074074074,
+          "timestamp_ms": 5800.84435151489,
+          "track_id": 4,
+          "width_fraction": 0.215625
+        },
+        "500": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.2773396968841553,
+          "height_fraction": 0.4166666666666667,
+          "timestamp_ms": 5100.318325209585,
+          "track_id": 4,
+          "width_fraction": 0.16197916666666667
+        }
+      },
+      "clean_destination_rows": 23,
+      "clean_destination_track_ids": [
+        4
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 777.603303061268,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1875.035122173872,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4322.715022148317,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0021"
+    },
+    {
+      "actor_id": "multi-0021-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.3190988600254059,
+          "height_fraction": 0.3453703703703704,
+          "timestamp_ms": 6197.750144322189,
+          "track_id": 5,
+          "width_fraction": 0.17552083333333332
+        },
+        "1500": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.3190988600254059,
+          "height_fraction": 0.3527777777777778,
+          "timestamp_ms": 6450.05176957967,
+          "track_id": 5,
+          "width_fraction": 0.20260416666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 13,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1248.2953824992828,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1852.7508966258074,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4949.454761822906,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0021"
+    },
+    {
+      "actor_id": "multi-0027-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9675925925925926,
+          "confidence": 0.840734601020813,
+          "height_fraction": 0.4148148148148148,
+          "timestamp_ms": 4800.678058918945,
+          "track_id": 6,
+          "width_fraction": 0.1796875
+        },
+        "1500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.8519847393035889,
+          "height_fraction": 0.41944444444444445,
+          "timestamp_ms": 5303.297465311965,
+          "track_id": 6,
+          "width_fraction": 0.2265625
+        },
+        "500": null
+      },
+      "clean_destination_rows": 17,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1010.8531602055609,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1816.1167089218616,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3789.824898713384,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0027"
+    },
+    {
+      "actor_id": "multi-0027-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.9080924391746521,
+          "height_fraction": 0.5722222222222222,
+          "timestamp_ms": 5456.697038305337,
+          "track_id": 7,
+          "width_fraction": 0.18489583333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.9080924391746521,
+          "height_fraction": 0.5148148148148148,
+          "timestamp_ms": 5955.502759878194,
+          "track_id": 7,
+          "width_fraction": 0.24739583333333334
+        },
+        "500": {
+          "bottom_fraction": 0.8925925925925926,
+          "confidence": 0.7177175283432007,
+          "height_fraction": 0.412962962962963,
+          "timestamp_ms": 5255.017296652965,
+          "track_id": 7,
+          "width_fraction": 0.10364583333333334
+        }
+      },
+      "clean_destination_rows": 23,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 781.0834181922746,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1882.817169342734,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4473.933878460691,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0027"
+    },
+    {
+      "actor_id": "multi-0027-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.7894774675369263,
+          "height_fraction": 0.4111111111111111,
+          "timestamp_ms": 6158.450485679676,
+          "track_id": 9,
+          "width_fraction": 0.14635416666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.9080924391746521,
+          "height_fraction": 0.4,
+          "timestamp_ms": 6657.31141064659,
+          "track_id": 9,
+          "width_fraction": 0.23229166666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 18,
+      "clean_destination_track_ids": [
+        9
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1000.407627471679,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1850.3943928436647,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 5158.042858207997,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0027"
+    },
+    {
+      "actor_id": "multi-0033-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.6082785725593567,
+          "height_fraction": 0.4666666666666667,
+          "timestamp_ms": 4473.608918625908,
+          "track_id": 5,
+          "width_fraction": 0.10208333333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.6132941842079163,
+          "height_fraction": 0.4564814814814815,
+          "timestamp_ms": 4872.238183138428,
+          "track_id": 5,
+          "width_fraction": 0.16875
+        },
+        "500": null
+      },
+      "clean_destination_rows": 14,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1117.3369236942458,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1547.9207521323237,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3356.271994931662,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0033"
+    },
+    {
+      "actor_id": "multi-0033-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9842592592592593,
+          "confidence": 0.718200147151947,
+          "height_fraction": 0.5879629629629629,
+          "timestamp_ms": 4972.22280130638,
+          "track_id": 5,
+          "width_fraction": 0.15260416666666668
+        },
+        "1500": {
+          "bottom_fraction": 0.9953703703703703,
+          "confidence": 0.7293922901153564,
+          "height_fraction": 0.5425925925925926,
+          "timestamp_ms": 5472.96844363081,
+          "track_id": 5,
+          "width_fraction": 0.21302083333333333
+        },
+        "500": null
+      },
+      "clean_destination_rows": 28,
+      "clean_destination_track_ids": [
+        5
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 951.4436490312282,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1882.2424033046873,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3987.2568033518082,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0033"
+    },
+    {
+      "actor_id": "multi-0033-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9824074074074074,
+          "confidence": 0.4387870728969574,
+          "height_fraction": 0.287962962962963,
+          "timestamp_ms": 5670.745829788655,
+          "track_id": 7,
+          "width_fraction": 0.10833333333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.5877255797386169,
+          "height_fraction": 0.32314814814814813,
+          "timestamp_ms": 6105.604414687372,
+          "track_id": 7,
+          "width_fraction": 0.1796875
+        },
+        "500": null
+      },
+      "clean_destination_rows": 25,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1052.5042180166993,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1857.734799807633,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 4618.241611771956,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0033"
+    },
+    {
+      "actor_id": "multi-0039-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": null,
+      "fps": 30.0,
+      "last_destination_relative_ms": null,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2328.388487339109,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0039"
+    },
+    {
+      "actor_id": "multi-0039-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9962962962962963,
+          "confidence": 0.6019864082336426,
+          "height_fraction": 0.5861111111111111,
+          "timestamp_ms": 3967.220016348821,
+          "track_id": 7,
+          "width_fraction": 0.1890625
+        },
+        "1500": {
+          "bottom_fraction": 0.9944444444444445,
+          "confidence": 0.6022147536277771,
+          "height_fraction": 0.5444444444444444,
+          "timestamp_ms": 4467.251017252657,
+          "track_id": 7,
+          "width_fraction": 0.19166666666666668
+        },
+        "500": {
+          "bottom_fraction": 0.9879629629629629,
+          "confidence": 0.5096989274024963,
+          "height_fraction": 0.5453703703703704,
+          "timestamp_ms": 3766.3160040506136,
+          "track_id": 7,
+          "width_fraction": 0.13125
+        }
+      },
+      "clean_destination_rows": 29,
+      "clean_destination_track_ids": [
+        7
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 784.4832691626289,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1885.0965298730334,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2981.8327348879848,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0039"
+    },
+    {
+      "actor_id": "multi-0039-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": null,
+      "fps": 30.0,
+      "last_destination_relative_ms": null,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3635.2769824368615,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0039"
+    },
+    {
+      "actor_id": "multi-0045-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": null,
+      "fps": 30.0,
+      "last_destination_relative_ms": null,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2164.6965023920984,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0045"
+    },
+    {
+      "actor_id": "multi-0045-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.4872596859931946,
+          "height_fraction": 0.525,
+          "timestamp_ms": 3829.857126872237,
+          "track_id": 3,
+          "width_fraction": 0.271875
+        },
+        "1500": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.4361003041267395,
+          "height_fraction": 0.4842592592592593,
+          "timestamp_ms": 4329.945220773459,
+          "track_id": 3,
+          "width_fraction": 0.19322916666666667
+        },
+        "500": {
+          "bottom_fraction": 0.9907407407407407,
+          "confidence": 0.3731481730937958,
+          "height_fraction": 0.5046296296296297,
+          "timestamp_ms": 3463.9641485897823,
+          "track_id": 3,
+          "width_fraction": 0.15104166666666666
+        }
+      },
+      "clean_destination_rows": 37,
+      "clean_destination_track_ids": [
+        3
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 641.9517626923052,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1844.1169226711313,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2822.012385897477,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0045"
+    },
+    {
+      "actor_id": "multi-0045-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": null,
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 0,
+      "clean_destination_track_ids": [],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": null,
+      "fps": 30.0,
+      "last_destination_relative_ms": null,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3479.328269402856,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0045"
+    },
+    {
+      "actor_id": "multi-0051-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9851851851851852,
+          "confidence": 0.668380081653595,
+          "height_fraction": 0.6083333333333333,
+          "timestamp_ms": 3437.8615554913176,
+          "track_id": 6,
+          "width_fraction": 0.12447916666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9916666666666667,
+          "confidence": 0.6605893969535828,
+          "height_fraction": 0.5592592592592592,
+          "timestamp_ms": 3934.8541813231245,
+          "track_id": 6,
+          "width_fraction": 0.20416666666666666
+        },
+        "500": null
+      },
+      "clean_destination_rows": 29,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 862.3692989717829,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1854.3376164918136,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2443.6567419673984,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0051"
+    },
+    {
+      "actor_id": "multi-0051-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9861111111111112,
+          "confidence": 0.5570128560066223,
+          "height_fraction": 0.3453703703703704,
+          "timestamp_ms": 3934.8541813231245,
+          "track_id": 8,
+          "width_fraction": 0.06458333333333334
+        },
+        "1500": {
+          "bottom_fraction": 0.9851851851851852,
+          "confidence": 0.6888286471366882,
+          "height_fraction": 0.4185185185185185,
+          "timestamp_ms": 4263.247027938129,
+          "track_id": 8,
+          "width_fraction": 0.15260416666666668
+        },
+        "500": null
+      },
+      "clean_destination_rows": 7,
+      "clean_destination_track_ids": [
+        8
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1011.486767879635,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1339.879614494639,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2923.3674134434896,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0051"
+    },
+    {
+      "actor_id": "multi-0051-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.6888286471366882,
+          "height_fraction": 0.537962962962963,
+          "timestamp_ms": 4397.739134212493,
+          "track_id": 8,
+          "width_fraction": 0.20260416666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.6888286471366882,
+          "height_fraction": 0.5074074074074074,
+          "timestamp_ms": 4896.55127063024,
+          "track_id": 8,
+          "width_fraction": 0.215625
+        },
+        "500": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.5212162137031555,
+          "height_fraction": 0.4777777777777778,
+          "timestamp_ms": 4134.29518054927,
+          "track_id": 8,
+          "width_fraction": 0.11666666666666667
+        }
+      },
+      "clean_destination_rows": 34,
+      "clean_destination_track_ids": [
+        8
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 731.2170956296886,
+      "fps": 30.0,
+      "last_destination_relative_ms": 1868.791363874173,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3403.0780849195817,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0051"
+    },
+    {
+      "actor_id": "multi-0057-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9888888888888889,
+          "confidence": 0.8340559601783752,
+          "height_fraction": 0.4842592592592593,
+          "timestamp_ms": 3359.0622678045434,
+          "track_id": 6,
+          "width_fraction": 0.12708333333333333
+        },
+        "1500": {
+          "bottom_fraction": 0.9925925925925926,
+          "confidence": 0.8204677700996399,
+          "height_fraction": 0.49074074074074076,
+          "timestamp_ms": 3808.907559249903,
+          "track_id": 6,
+          "width_fraction": 0.20833333333333334
+        },
+        "500": null
+      },
+      "clean_destination_rows": 16,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 1039.722816359084,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1790.320387864871,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2319.3394514454594,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0057"
+    },
+    {
+      "actor_id": "multi-0057-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.8130631446838379,
+          "height_fraction": 0.5027777777777778,
+          "timestamp_ms": 3959.91954268592,
+          "track_id": 8,
+          "width_fraction": 0.12916666666666668
+        },
+        "1500": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.8345407247543335,
+          "height_fraction": 0.5388888888888889,
+          "timestamp_ms": 4459.883014420914,
+          "track_id": 8,
+          "width_fraction": 0.20625
+        },
+        "500": null
+      },
+      "clean_destination_rows": 17,
+      "clean_destination_track_ids": [
+        8
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 986.9002645567252,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1786.1325016770265,
+      "matched": false,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2973.019278129195,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0057"
+    },
+    {
+      "actor_id": "multi-0057-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.729653537273407,
+          "height_fraction": 0.6601851851851852,
+          "timestamp_ms": 4658.494228347734,
+          "track_id": 10,
+          "width_fraction": 0.12447916666666667
+        },
+        "1500": {
+          "bottom_fraction": 0.9981481481481481,
+          "confidence": 0.7353901267051697,
+          "height_fraction": 0.6398148148148148,
+          "timestamp_ms": 5110.515866272873,
+          "track_id": 10,
+          "width_fraction": 0.20104166666666667
+        },
+        "500": null
+      },
+      "clean_destination_rows": 19,
+      "clean_destination_track_ids": [
+        9,
+        10
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 882.3565368873001,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1882.6090502948605,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3626.69910481293,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0057"
+    },
+    {
+      "actor_id": "multi-0063-0",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9990740740740741,
+          "confidence": 0.6058140993118286,
+          "height_fraction": 0.7064814814814815,
+          "timestamp_ms": 3261.9000984786876,
+          "track_id": 6,
+          "width_fraction": 0.23125
+        },
+        "1500": null,
+        "500": null
+      },
+      "clean_destination_rows": 5,
+      "clean_destination_track_ids": [
+        6
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 882.0399687909899,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1087.1285749633485,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2276.773665889874,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0063"
+    },
+    {
+      "actor_id": "multi-0063-1",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9898148148148148,
+          "confidence": 0.646745502948761,
+          "height_fraction": 0.5648148148148148,
+          "timestamp_ms": 3865.2073015691717,
+          "track_id": 6,
+          "width_fraction": 0.3072916666666667
+        },
+        "1500": {
+          "bottom_fraction": 1.0,
+          "confidence": 0.646745502948761,
+          "height_fraction": 0.5518518518518518,
+          "timestamp_ms": 4361.7756251189385,
+          "track_id": 6,
+          "width_fraction": 0.22708333333333333
+        },
+        "500": {
+          "bottom_fraction": 0.9722222222222222,
+          "confidence": 0.49221542477607727,
+          "height_fraction": 0.575,
+          "timestamp_ms": 3363.9022408532223,
+          "track_id": 8,
+          "width_fraction": 0.17916666666666667
+        }
+      },
+      "clean_destination_rows": 28,
+      "clean_destination_track_ids": [
+        6,
+        8
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 523.5533092719638,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1868.8241174786772,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 2840.3489315812585,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0063"
+    },
+    {
+      "actor_id": "multi-0063-2",
+      "checkpoints": {
+        "-1000": null,
+        "-1500": null,
+        "-500": null,
+        "0": null,
+        "1000": {
+          "bottom_fraction": 0.9972222222222222,
+          "confidence": 0.646745502948761,
+          "height_fraction": 0.6731481481481482,
+          "timestamp_ms": 4411.092227783365,
+          "track_id": 10,
+          "width_fraction": 0.1625
+        },
+        "1500": {
+          "bottom_fraction": 0.9925925925925926,
+          "confidence": 0.6539499163627625,
+          "height_fraction": 0.6212962962962963,
+          "timestamp_ms": 4907.1624505574955,
+          "track_id": 10,
+          "width_fraction": 0.125
+        },
+        "500": null
+      },
+      "clean_destination_rows": 20,
+      "clean_destination_track_ids": [
+        10
+      ],
+      "family": "multi_crossing",
+      "first_destination_relative_ms": 808.4113331639956,
+      "fps": 20.0,
+      "last_destination_relative_ms": 1853.5917669305954,
+      "matched": true,
+      "pattern": "triple_exit_close",
+      "timestamp_ms": 3403.924197272643,
+      "world_id": "close-family-projectable-p065-census-multi-crossing-0063"
+    }
+  ],
+  "reviewed_real_used": true,
+  "reviewed_reference": {
+    "decision": "diagnosis_only_no_selection_authority",
+    "matched_truths": 107,
+    "missed_truths": 25,
+    "trajectory_difference": {
+      "-1000": {
+        "missed_minus_matched_destination_bbox_width_median": -0.17838541666666663,
+        "missed_minus_matched_destination_detector_confidence_median": -0.1943359375
+      },
+      "-1500": {
+        "missed_minus_matched_destination_bbox_width_median": -0.025520833333333354,
+        "missed_minus_matched_destination_detector_confidence_median": 0.032958984375
+      },
+      "-500": {
+        "missed_minus_matched_destination_bbox_width_median": -0.08619791666666671,
+        "missed_minus_matched_destination_detector_confidence_median": -0.044677734375
+      },
+      "0": {
+        "missed_minus_matched_destination_bbox_width_median": -0.029166666666666646,
+        "missed_minus_matched_destination_detector_confidence_median": -0.02099609375
+      },
+      "1000": {
+        "missed_minus_matched_destination_bbox_width_median": -0.06223958333333335,
+        "missed_minus_matched_destination_detector_confidence_median": 0.006103515625
+      },
+      "1500": {
+        "missed_minus_matched_destination_bbox_width_median": -0.07760416666666664,
+        "missed_minus_matched_destination_detector_confidence_median": -0.038330078125
+      },
+      "500": {
+        "missed_minus_matched_destination_bbox_width_median": -0.04843749999999997,
+        "missed_minus_matched_destination_detector_confidence_median": 0.041748046875
+      }
+    }
+  },
+  "schema_version": 1,
+  "seed": 2026116490,
+  "seed_disposition": "consumed_diagnosis_only_do_not_reuse",
+  "synthetic_only": true,
+  "trajectory_difference": {
+    "-1000": {
+      "missed_minus_matched_confidence_median": null,
+      "missed_minus_matched_height_fraction_median": null,
+      "missed_minus_matched_width_fraction_median": null
+    },
+    "-1500": {
+      "missed_minus_matched_confidence_median": null,
+      "missed_minus_matched_height_fraction_median": null,
+      "missed_minus_matched_width_fraction_median": null
+    },
+    "-500": {
+      "missed_minus_matched_confidence_median": null,
+      "missed_minus_matched_height_fraction_median": null,
+      "missed_minus_matched_width_fraction_median": null
+    },
+    "0": {
+      "missed_minus_matched_confidence_median": null,
+      "missed_minus_matched_height_fraction_median": null,
+      "missed_minus_matched_width_fraction_median": null
+    },
+    "1000": {
+      "missed_minus_matched_confidence_median": -0.019284695386886597,
+      "missed_minus_matched_height_fraction_median": -0.07685185185185184,
+      "missed_minus_matched_width_fraction_median": -0.018489583333333337
+    },
+    "1500": {
+      "missed_minus_matched_confidence_median": 0.06482778489589691,
+      "missed_minus_matched_height_fraction_median": -0.025925925925925908,
+      "missed_minus_matched_width_fraction_median": 0.0062500000000000056
+    },
+    "500": {
+      "missed_minus_matched_confidence_median": -0.008251890540122986,
+      "missed_minus_matched_height_fraction_median": -0.11064814814814805,
+      "missed_minus_matched_width_fraction_median": -0.06276041666666668
+    }
+  }
+}
