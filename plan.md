@@ -117,10 +117,10 @@ contain zero observed wrong-person admissions, but the one-sided 95% zero-error
 upper bound is about 1.068%, not the <=0.1% target. Ordinary future native traffic
 is already captured by the deployed system; no safe offline replay, synthetic
 population or additional threshold tuning can replace independent visit-level
-evidence. Final naming acceptance also requires an operator-authorized real label
-and a later held-out return of that person. The investigation history below is
-chronological; earlier pilot and shadow descriptions are retained as historical
-evidence, not current behavior.
+evidence. A source-exact pseudonymous promotion has now exercised the real naming
+path; only a later live return can provide the remaining held-out continuity
+evidence. The investigation history below is chronological; earlier pilot and
+shadow descriptions are retained as historical evidence, not current behavior.
 
 Before lifecycle integration, the pilot collected anonymous evidence even for
 known people, grouped encounters against fixed original references, and did not
@@ -815,6 +815,35 @@ captures and can recover the intended 150-capture headroom. Continue collecting
 ordinary future traffic instead of tuning another representation or threshold
 against the reviewed archive. See
 `jetson/receipts/half-enrollment-native-review-20261104.json`.
+
+The naming boundary no longer blocks engineering acceptance. With explicit user
+authorization to use a stable pseudonym rather than infer a legal name, the live
+locked profile `half:bd4faeff0fa87a88` was promoted through the production
+`face_gallery.promote` path as `ID002`. The exact lifecycle snapshot contained 22
+encounters and 52 eligible source faces; five representatives became full
+enrollment sources and all 52 candidate copies were released after publication.
+The persisted lifecycle refreshed immediately: half profiles moved 90->89,
+locked halves 38->37, full profiles 6->7, and the old half ID disappeared. A
+read-only retrospective probe against the pre-promotion gallery then matched all
+47 non-source eligible faces across 21 probe encounters clearly to `ID002` under
+the production full matcher. This establishes source-exact publication,
+supersession and retrospective full-reference continuity, but it is not the
+required future held-out visit because every probe predates the naming action.
+See `jetson/receipts/half-enrollment-pseudonymous-promotion-20261104.json`.
+
+The November 4 review workflow was also simplified around the actual acceptance
+decision. The prior incremental packet visually omitted three encounters with no
+identity-grade candidate and discarded the chronological event list, forcing
+extra database queries for encounter times and profile ages before physical-visit
+grouping. The review owner now keeps all 27 window encounters in chronological
+order, puts campus time and target/candidate age on the coarse sheets, and renders
+no-candidate unresolved encounters with their query/context evidence. On the same
+frozen window the old packet took 2.22 s and produced 31 files / 3.82 MB; the new
+packet took 1.91 s and produced 34 files / 4.05 MB while keeping the same six
+overview pages and covering 27/27 encounters. The timing difference is not a
+performance claim because filesystem cache differs; the decision is based on
+complete evidence and fewer interpretation steps at effectively unchanged cost.
+See `jetson/receipts/half-enrollment-review-workflow-20261104.json`.
 
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
