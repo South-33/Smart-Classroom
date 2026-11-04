@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_count_time_pointer_v1_launch_abort",
+  "date": "2026-11-04",
+  "decision": "launch_aborted_no_scientific_result",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "production_baseline_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "v1_freeze": "pipeline/passage/benchmark/receipts/burst-residual-count-time-pointer-information-v1-freeze-20261104.json",
+  "v1_freeze_sha256": "cc64dd55fe65008bb8d780980209531c242bab2049accb4fa1cfa9d6a49b7201",
+  "v1_helper_sha256": "9f33a657338dd0aba7e913b711076c2d1dc0c02956be0fa7a90a87e86a8d6196",
+  "token_source_sha256": "73f0dc0c1bf0bdbc9eeda3153c3a5d57f052056e83be1a23a5847beaf8825ba3",
+  "observed": "The frozen v1 process acquired the Passage heavy-job lock and ran substantial CPU work, then exited without writing its required result receipt. The termination cause is not established, so no train, model, or dev outcome is inferred.",
+  "seed_disposition": {
+    "train_seed_2026119071": "consumed_or_partially_consumed_do_not_reuse",
+    "dev_seed_2026119072": "retired_with_aborted_chain_do_not_reuse",
+    "model_seed_2026119073": "retired_with_aborted_chain_do_not_reuse"
+  },
+  "retry_policy": "A retry may change only technical/train/dev/model seeds and receipt names. Keep the frozen representation, model, losses, population gates, acceptance gates, burst windows, source counts, and selection procedure unchanged."
+}

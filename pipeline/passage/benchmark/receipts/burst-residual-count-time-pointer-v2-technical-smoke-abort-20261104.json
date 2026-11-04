@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_count_time_pointer_v2_technical_smoke_abort",
+  "date": "2026-11-04",
+  "decision": "technical_seed_underpowered",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "technical_seed": 2026119080,
+  "failure": "The fixed eight-world technical smoke did not contain both a positive and a zero-residual supervised burst, so the routing/loss smoke could not run.",
+  "scientific_seeds_used": false,
+  "retry_policy": "Retry only the technical seed. Keep the model, representation, source counts, population gates, acceptance gates, and scientific train/dev/model seeds unchanged."
+}

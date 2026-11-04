@@ -61,22 +61,26 @@ STOP_DIAGNOSTIC = ROOT / (
 )
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-count-time-pointer-information-v1-freeze-20261104.json"
+    "burst-residual-count-time-pointer-information-v2-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-count-time-pointer-routing-smoke-v1-20261104.json"
+    "burst-residual-count-time-pointer-routing-smoke-v2-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-count-time-pointer-information-v1-result-20261104.json"
+    "burst-residual-count-time-pointer-information-v2-result-20261104.json"
+)
+V1_ABORT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-count-time-pointer-v1-launch-abort-20261104.json"
 )
 
-TECHNICAL_SEED = 2026119060
+TECHNICAL_SEED = 2026119081
 PROTOCOL = {
-    "train_seed": 2026119071,
-    "dev_seed": 2026119072,
-    "model_seed": 2026119073,
+    "train_seed": 2026119091,
+    "dev_seed": 2026119092,
+    "model_seed": 2026119093,
     "train_source_counts": {
         "multi_crossing": 144,
         "continuous_stream": 24,
@@ -1129,6 +1133,9 @@ def _accept(
 
 def _freeze_payload() -> dict[str, Any]:
     _assert_source_protocol()
+    abort = json.loads(V1_ABORT.read_text(encoding="utf-8"))
+    if abort.get("decision") != "launch_aborted_no_scientific_result":
+        raise RuntimeError("count-time pointer v1 abort provenance changed")
     qualification = json.loads(QUALIFICATION.read_text(encoding="utf-8"))
     if qualification.get("seed") != 2026118970:
         raise RuntimeError("anonymous-token qualification seed changed")
@@ -1165,6 +1172,12 @@ def _freeze_payload() -> dict[str, Any]:
         "acceptance": ACCEPTANCE,
         "technical_seed": TECHNICAL_SEED,
         "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
+        "v1_launch_abort": {
+            "path": str(V1_ABORT.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(V1_ABORT),
+            "seed_disposition": abort["seed_disposition"],
+            "retry_policy": abort["retry_policy"],
+        },
         "anonymous_token_evidence": {
             "path": str(QUALIFICATION.relative_to(ROOT)).replace("\\", "/"),
             "sha256": sha256_file(QUALIFICATION),
