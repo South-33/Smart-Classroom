@@ -120,6 +120,9 @@ def _timed_goal_walk_route(
     return tuple(rows)
 
 
+_TANGENTIAL_BODY_CLEARANCE_M = 0.26
+
+
 def generate_tangential_edge_transfer_worlds(
     count: int,
     *,
@@ -177,7 +180,7 @@ def generate_tangential_edge_transfer_worlds(
             + (end_bearing_deg - start_bearing_deg) * step / 5.0
             for step in range(6)
         )
-        prefix = tuple(
+        raw_prefix = tuple(
             _tangential_edge_point(
                 camera_xy=camera_xy,
                 forward_xy=forward_xy,
@@ -186,51 +189,42 @@ def generate_tangential_edge_transfer_worlds(
             )
             for bearing in bearings
         )
-        if min(y for _, y in prefix) <= 0.0:
-            raise RuntimeError("tangential source prefix crossed the partition")
+        # A center point can remain inside while a realistic pedestrian body
+        # already overlaps the partition. Keep the camera-edge prefix only
+        # while a body with the same maximum radius used by dense crowd worlds
+        # still clears the wall. The subject then moves parallel to the
+        # partition into the doorway before crossing.
+        prefix_rows = []
+        for point in raw_prefix:
+            if point[1] < _TANGENTIAL_BODY_CLEARANCE_M - 1e-9:
+                break
+            prefix_rows.append(point)
+        prefix = tuple(prefix_rows)
+        if len(prefix) < 3:
+            raise RuntimeError("tangential source prefix lost physical wall clearance")
 
         speed_m_s = rng.uniform(0.75, 1.25)
-        crossing_x = rng.uniform(1.68, 2.12)
-        if not scene.doorway_min_x <= crossing_x <= scene.doorway_max_x:
-            raise RuntimeError("tangential exit crossing escaped the doorway")
+        crossing_x = rng.uniform(
+            max(1.68, scene.doorway_min_x + _TANGENTIAL_BODY_CLEARANCE_M),
+            min(2.12, scene.doorway_max_x - _TANGENTIAL_BODY_CLEARANCE_M),
+        )
+        approach = (crossing_x, prefix[-1][1])
         outside_end = (
             rng.uniform(2.35, 2.85),
             rng.uniform(-1.60, -1.10),
         )
-        # Preserve the original control-tail distance so the matched pair's
-        # sampled timing, and therefore the positive branch, remain unchanged.
-        # Rotate that distance along the source-image edge instead of returning
-        # toward the camera centre. The old return path made natural TrackTrack
-        # fragmentation much more common on controls than exits and created an
-        # accidental no-crossing cue.
-        historical_turn = (
-            rng.uniform(1.70, 2.18),
-            rng.uniform(0.28, 0.48),
+        positive_tail_distance_m = (
+            math.dist(prefix[-1], approach)
+            + math.dist(approach, (crossing_x, 0.0))
+            + math.dist((crossing_x, 0.0), outside_end)
         )
-        historical_retreat = (
-            rng.uniform(2.35, 2.85),
-            rng.uniform(0.85, 1.35),
-        )
-        historical_tail_distance_m = (
-            math.dist(prefix[-1], historical_turn)
-            + math.dist(historical_turn, historical_retreat)
-        )
-        far_edge = _tangential_edge_point(
-            camera_xy=camera_xy,
-            forward_xy=forward_xy,
-            radius_m=6.0,
-            bearing_deg=-59.0,
-        )
-        edge_dx = far_edge[0] - prefix[-1][0]
-        edge_dy = far_edge[1] - prefix[-1][1]
-        edge_norm = math.hypot(edge_dx, edge_dy)
-        if edge_norm <= 1e-12:
-            raise RuntimeError("tangential control retreat direction is degenerate")
         retreat = (
-            prefix[-1][0] + historical_tail_distance_m * edge_dx / edge_norm,
-            prefix[-1][1] + historical_tail_distance_m * edge_dy / edge_norm,
+            prefix[-1][0] - positive_tail_distance_m,
+            prefix[-1][1],
         )
-        exit_points = (*prefix, (crossing_x, 0.0), outside_end)
+        if retreat[0] < scene.floor_min_x + _TANGENTIAL_BODY_CLEARANCE_M:
+            raise RuntimeError("tangential control retreat escaped the room floor")
+        exit_points = (*prefix, approach, (crossing_x, 0.0), outside_end)
         control_points = (*prefix, retreat)
         max_distance_m = max(
             sum(math.dist(a, b) for a, b in zip(points, points[1:]))

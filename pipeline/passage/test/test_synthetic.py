@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from pipeline.passage.training.curriculum import CurriculumCounts, build_curriculum
+from pipeline.passage.training.crowd_motion import _wall_clear
 from pipeline.passage.training.timing import apply_temporal_phase
 from pipeline.passage.training.train import samples_for_world
 from pipeline.passage.training.worlds import (
@@ -25,6 +26,7 @@ from pipeline.passage.training.worlds import (
     installed_research_cameras,
     synthetic_observation_stress,
     truth_for_crowded_world,
+    _TANGENTIAL_BODY_CLEARANCE_M,
 )
 
 
@@ -51,8 +53,21 @@ def test_tangential_edge_transfer_worlds_keep_matched_physical_prefix() -> None:
         assert exit_actor.height == control_actor.height
         assert exit_actor.start_ms == control_actor.start_ms
         assert exit_actor.end_ms == control_actor.end_ms
-        assert exit_actor.floor_trajectory[:6] == control_actor.floor_trajectory[:6]
-        assert all(row[2] > 0.0 for row in exit_actor.floor_trajectory[:6])
+        exit_points = [(row[1], row[2]) for row in exit_actor.floor_trajectory]
+        control_points = [(row[1], row[2]) for row in control_actor.floor_trajectory]
+        common_prefix = []
+        for exit_point, control_point in zip(exit_points, control_points, strict=False):
+            if exit_point != control_point:
+                break
+            common_prefix.append(exit_point)
+        assert len(common_prefix) >= 4
+        assert all(y >= _TANGENTIAL_BODY_CLEARANCE_M for _, y in common_prefix)
+        for actor in (exit_actor, control_actor):
+            points = [(row[1], row[2]) for row in actor.floor_trajectory]
+            assert all(
+                _wall_clear(before, after, _TANGENTIAL_BODY_CLEARANCE_M, positive.scene)
+                for before, after in zip(points, points[1:])
+            )
         assert [truth.direction for truth in truth_for_crowded_world(positive)] == ["exit"]
         assert truth_for_crowded_world(control) == []
         assert min(row[2] for row in control_actor.floor_trajectory) > 0.0
