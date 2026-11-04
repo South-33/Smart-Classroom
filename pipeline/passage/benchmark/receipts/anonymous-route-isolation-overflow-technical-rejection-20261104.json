@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_route_isolation_overflow_technical_rejection",
+  "date": "2026-11-04",
+  "decision": "reject_before_scientific_freeze",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "question": "Can the target-isolation signal be made safer by keeping P065 entry and exit-primary logits exact and max-merging anonymous isolated-route evidence into exit-overflow only?",
+  "construction": "For each runtime-visible camera-local inside route, all other inside person tokens are masked while outside person tokens and non-person metadata remain unchanged. Frozen P065 is rerun for each isolated route. Only the exit-overflow logit may increase by elementwise max with baseline; entry and exit-primary logits remain exact. Tracker numeric IDs are routing keys only.",
+  "pre_generation_attempt": {
+    "seed": 2026119840,
+    "disposition": "retired_without_generation_do_not_reuse",
+    "failure": "Scratch import failed before the heavy-job lock or any synthetic population generation because the retired helper was materialized at a path with too few parents for its historical ROOT calculation."
+  },
+  "technical_run": {
+    "seed": 2026119841,
+    "seed_disposition": "consumed_technical_only_do_not_reuse",
+    "worlds": 28,
+    "baseline": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 14,
+      "duplicates": 0,
+      "wrong_direction": 1,
+      "precision": 0.96875,
+      "recall": 0.6888888888888889
+    },
+    "candidate": {
+      "tp": 31,
+      "fp": 3,
+      "fn": 14,
+      "duplicates": 2,
+      "wrong_direction": 1,
+      "precision": 0.9117647058823529,
+      "recall": 0.6888888888888889
+    },
+    "family_changes": {
+      "multi_crossing": "+1 FP, no TP/FN change",
+      "continuous_stream": "+1 FP, no TP/FN change",
+      "dense_crowd": "exact confusion preservation",
+      "local_multiplicity": "exact confusion preservation",
+      "handoff_robustness": "exact confusion preservation",
+      "tangential_edge_transfer": "exact confusion preservation"
+    },
+    "changed_worlds": [
+      "burst-residual-route-owner-census-multi-crossing-0001",
+      "burst-residual-route-owner-census-continuous-stream-0002"
+    ],
+    "route_count_max": 19,
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "retired_route_owner_sha256": "f026977087fce70c69753eca3f79fb2a0898fd6818f4437377f641c4867759d7",
+    "retired_route_owner_source_commit": "dd9cab0f^"
+  },
+  "reason": "Overflow-only isolation is strictly safer than changing primary ownership, but it still creates extra settled events and duplicates while recovering no truth at all on fresh broad synthetic data. This closes anonymous frozen-P065 route isolation as a multiplicity interface before another helper, threshold, or model is justified.",
+  "do_not_continue": [
+    "Do not tune an overflow margin, route filter, route-count cap, threshold, settlement rule, or post-filter on seed 2026119841.",
+    "Do not revive the all-lane route-isolation max or scorer-selected target isolation as runtime mechanisms.",
+    "Do not use reviewed-real outcomes to select a route-isolation variant."
+  ],
+  "antecedents": [
+    "pipeline/passage/benchmark/receipts/close-actor-isolation-census-v1-20261104.json",
+    "pipeline/passage/benchmark/receipts/anonymous-route-isolation-max-technical-rejection-20261104.json"
+  ]
+}
