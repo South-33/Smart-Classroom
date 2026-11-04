@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_body_clear_route_search_phase_aligned_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_runtime_tape_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026114890,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "8d9898d2a528b0388e8836a77c888678f24ab465dcbaa3ea570cc313c54785e8",
+  "correction": {
+    "supersedes_observation_selection_from_seed": 2026114790,
+    "reason": "Seed 4790 measured phased RuntimeTape observations against unphased truth timestamps.",
+    "only_protocol_change": "Use phase-aligned training._truth_events(item) for observation-relative truth and a fresh seed."
+  },
+  "frozen_grid": {
+    "radii_m": [1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35],
+    "end_bearings_deg": [-35.0, -40.0, -45.0, -50.0],
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "speed_m_s": 1.0,
+    "height_m": 1.72,
+    "source_pre_roll_ms": 2200.0,
+    "observation_start_seconds": 1.0,
+    "minimum_eligible_candidates": 2
+  },
+  "frozen_eligibility": [
+    "single source track",
+    "at least one destination track",
+    "source width supported at -1500 ms, -500 ms, and event center",
+    "normalized source width below 1.0 by -500 ms",
+    "normalized source width narrows further from -500 ms to event center"
+  ],
+  "selection": "Among candidates passing the frozen physical and observation checks, select the minimum synthetic event-center source-width ratio, then radius and end bearing as deterministic ties. No Passage score, threshold, decoder value, or reviewed-real value may be read.",
+  "failure_policy": "If fewer than two candidates pass, reject the grid before matched-control design. Do not alter the grid, pre-roll, observation start, narrowing checks, or ranking on seed 4890."
+}
