@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "setup", "doctor", "check", "validate", "benchmark", "dashboard", "test", "verify", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "setup", "doctor", "check", "validate", "benchmark", "dashboard", "test", "verify", "web-build", "clean", "link", "passage-job", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -61,6 +61,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link ethernet       Set Ethernet to laptop 192.168.77.1/24"
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
+    Write-Host "  .\dev.ps1 passage-job [action]  Compact Passage heavy-job/result status"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
     Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes off-path on Jetson"
@@ -580,6 +581,101 @@ function Invoke-Link {
     }
 }
 
+function Invoke-PassageJobStatus {
+    if ($ActionArgs.Count -gt 1) {
+        throw "Usage: .\dev.ps1 passage-job [action]"
+    }
+
+    $lockPath = Join-Path $repoRoot ".codex\passage-heavy-job.lock"
+    $receipts = Join-Path $repoRoot "pipeline\passage\benchmark\receipts"
+    $lock = $null
+    if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+        try {
+            $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
+        }
+        catch {
+            $lock = [pscustomobject]@{ pid = $null; action = $null; malformed = $true }
+        }
+    }
+
+    $requestedAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { $null }
+    $jobAction = if ($requestedAction) { $requestedAction } elseif ($lock -and $lock.action) { [string]$lock.action } else { $null }
+
+    $process = $null
+    if ($lock -and $lock.pid) {
+        $process = Get-Process -Id ([int]$lock.pid) -ErrorAction SilentlyContinue
+    }
+
+    $resultFile = $null
+    if ($jobAction -and (Test-Path -LiteralPath $receipts -PathType Container)) {
+        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction-result-*.json" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+    }
+    elseif (Test-Path -LiteralPath $receipts -PathType Container) {
+        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "*-result-*.json" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        if ($resultFile) {
+            $name = $resultFile.BaseName
+            $jobAction = $name -replace '-result-\d{8}$', ''
+        }
+    }
+
+    $resultSummary = $null
+    if ($resultFile) {
+        try {
+            $result = Get-Content -LiteralPath $resultFile.FullName -Raw | ConvertFrom-Json
+            $validation = $result.validation
+            $dense = if ($result.by_family) { $result.by_family.dense_crowd } else { $null }
+            $acceptance = $result.acceptance
+            $population = if ($result.population) { $result.population } elseif ($result.dev_population) { $result.dev_population } elseif ($result.train_population) { $result.train_population } else { $null }
+            $resultSummary = [ordered]@{
+                path = $resultFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
+                decision = $result.decision
+                failure_stage = $result.failure_stage
+                population = if ($population) { [ordered]@{ supervised = $population.supervised; positive = $population.positive; negative = $population.negative } } else { $null }
+                validation = if ($validation) { [ordered]@{ auroc = $validation.auroc; strict_zero_fp_tp = $validation.max_zero_fp_true_positives_strict } } else { $null }
+                dense_validation_auroc = if ($dense) { $dense.auroc } else { $null }
+                acceptance_pass = if ($acceptance) { $acceptance.pass } else { $null }
+                modified = $resultFile.LastWriteTime.ToString('s')
+            }
+        }
+        catch {
+            $resultSummary = [ordered]@{
+                path = $resultFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
+                parse_error = $_.Exception.Message
+            }
+        }
+    }
+
+    $gitStatus = @(& git -C $repoRoot status --short --branch 2>$null)
+    $gitHeader = if ($gitStatus.Count) { [string]$gitStatus[0] } else { "" }
+    $dirty = if ($gitStatus.Count -gt 1) { @($gitStatus[1..($gitStatus.Count - 1)]) } else { @() }
+    $branch = if ($gitHeader -match '^## ([^.\s]+)') { $Matches[1] } else { $null }
+    $ahead = if ($gitHeader -match '\[ahead (\d+)') { [int]$Matches[1] } else { 0 }
+
+    $payload = [ordered]@{
+        branch = $branch
+        ahead_of_origin_main = $ahead
+        dirty_count = $dirty.Count
+        dirty = @($dirty | Select-Object -First 8)
+        heavy_job = if ($lock) {
+            [ordered]@{
+                action = $lock.action
+                pid = $lock.pid
+                alive = $null -ne $process
+                cpu_seconds = if ($process) { [math]::Round([double]$process.CPU, 1) } else { $null }
+                working_set_mb = if ($process) { [math]::Round([double]$process.WorkingSet64 / 1MB, 1) } else { $null }
+            }
+        } else {
+            [ordered]@{ action = $null; pid = $null; alive = $false; cpu_seconds = $null; working_set_mb = $null }
+        }
+        result = $resultSummary
+    }
+    $payload | ConvertTo-Json -Depth 6 -Compress
+}
+
 Push-Location $repoRoot
 try {
     switch ($Action) {
@@ -628,6 +724,7 @@ try {
         }
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }
+        "passage-job" { Invoke-PassageJobStatus }
         "jetson" {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
