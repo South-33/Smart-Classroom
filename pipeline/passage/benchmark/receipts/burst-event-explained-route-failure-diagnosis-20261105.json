@@ -1,0 +1,1006 @@
+{
+  "consumed_scientific_seed": 2026120321,
+  "date": "2026-11-05",
+  "diagnosis_only": true,
+  "helper_sha256": "28041fd2702abcd51047866c107a1c4c94a213101797f9167d02f8c795103b8a",
+  "kind": "passage_burst_event_explained_route_failure_diagnosis",
+  "owner_helper_sha256": "bf4315dc4f012ce8ed71f79b721a62ad82333f2963ab3994e3e34d3538fd2de3",
+  "policy": "Diagnosis-only regeneration of failed consumed-seed worlds. No gate, parameter, representation, threshold, family count, settlement rule, or model setting is selected or changed.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "local-multiplicity-0001-b",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "family": "local_multiplicity",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "local-multiplicity-0001-a",
+          "assigned_truth_ms": 2660.722026600673,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "local-multiplicity-0001-a"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "local-multiplicity-0001-a"
+        }
+      ],
+      "owner_source_routes": [
+        0
+      ],
+      "pattern": "local_double_exit",
+      "residual_actors": [
+        "local-multiplicity-0001-b"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "local-multiplicity-0001-b",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "disposition": "no_clean_source_route_in_burst",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "local-multiplicity-0001-a"
+      ],
+      "truth_actor_ids": [
+        "local-multiplicity-0001-a",
+        "local-multiplicity-0001-b"
+      ],
+      "world_id": "burst-event-explained-route-census-local-multiplicity-0001"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "local-multiplicity-0103-a",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            0
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            0
+          ]
+        }
+      ],
+      "family": "local_multiplicity",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "local-multiplicity-0103-a",
+          "assigned_truth_ms": 3326.730066885162,
+          "event_index": 0,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "local-multiplicity-0103-b"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "local-multiplicity-0103-b"
+        }
+      ],
+      "owner_source_routes": [
+        1
+      ],
+      "pattern": "local_double_exit",
+      "residual_actors": [
+        "local-multiplicity-0103-b"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "local-multiplicity-0103-b",
+          "claimed_clean_routes": [
+            1
+          ],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "local-multiplicity-0103-b"
+      ],
+      "truth_actor_ids": [
+        "local-multiplicity-0103-a",
+        "local-multiplicity-0103-b"
+      ],
+      "world_id": "burst-event-explained-route-census-local-multiplicity-0103"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0027-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            1
+          ]
+        },
+        {
+          "actor_id": "multi-0027-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            2
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            2
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0027-2",
+          "assigned_truth_ms": 3266.757775804874,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0027-0"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0027-0"
+        }
+      ],
+      "owner_source_routes": [
+        0
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0027-0",
+        "multi-0027-1"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0027-0",
+          "claimed_clean_routes": [
+            0
+          ],
+          "clean_source_routes": [
+            0
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        },
+        {
+          "actor_id": "multi-0027-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_unclaimed_route_present",
+          "unclaimed_clean_routes": [
+            1
+          ]
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0027-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0027-0",
+        "multi-0027-1",
+        "multi-0027-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0027"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0039-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        },
+        {
+          "actor_id": "multi-0039-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            3
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            3
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0039-1",
+          "assigned_truth_ms": 3734.3514709307747,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0039-0"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0039-0"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0039-2",
+          "assigned_truth_ms": 4418.691657331147,
+          "event_index": 1,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0039-1",
+            "multi-0039-2"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": null
+        }
+      ],
+      "owner_source_routes": [
+        0,
+        1
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0039-0"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0039-0",
+          "claimed_clean_routes": [
+            0
+          ],
+          "clean_source_routes": [
+            0
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0039-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0039-0",
+        "multi-0039-1",
+        "multi-0039-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0039"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0051-0",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            0
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            0
+          ]
+        },
+        {
+          "actor_id": "multi-0051-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            1
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0051-0",
+          "assigned_truth_ms": 3580.2127278783437,
+          "event_index": 0,
+          "source_route": 2,
+          "source_route_actor_ids": [
+            "multi-0051-2"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0051-2"
+        }
+      ],
+      "owner_source_routes": [
+        2
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0051-1",
+        "multi-0051-2"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0051-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_unclaimed_route_present",
+          "unclaimed_clean_routes": [
+            1
+          ]
+        },
+        {
+          "actor_id": "multi-0051-2",
+          "claimed_clean_routes": [
+            2
+          ],
+          "clean_source_routes": [
+            2
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0051-2"
+      ],
+      "truth_actor_ids": [
+        "multi-0051-0",
+        "multi-0051-1",
+        "multi-0051-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0051"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0063-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0063-0",
+          "assigned_truth_ms": 2466.3188407602483,
+          "event_index": 0,
+          "source_route": 3,
+          "source_route_actor_ids": [
+            "multi-0063-0"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "multi-0063-0"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0063-1",
+          "assigned_truth_ms": 2915.8776815247456,
+          "event_index": 1,
+          "source_route": 4,
+          "source_route_actor_ids": [
+            "multi-0063-1"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "multi-0063-1"
+        }
+      ],
+      "owner_source_routes": [
+        3,
+        4
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0063-2"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0063-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "disposition": "no_clean_source_route_in_burst",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0063-0",
+        "multi-0063-1"
+      ],
+      "truth_actor_ids": [
+        "multi-0063-0",
+        "multi-0063-1",
+        "multi-0063-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0063"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0081-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        },
+        {
+          "actor_id": "multi-0081-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            2
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            2
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0081-2",
+          "assigned_truth_ms": 4094.473136888033,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0081-0"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0081-0"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0081-1",
+          "assigned_truth_ms": 3667.550752956428,
+          "event_index": 1,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0081-1",
+            "multi-0081-2"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": null
+        }
+      ],
+      "owner_source_routes": [
+        0,
+        1
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0081-0"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0081-0",
+          "claimed_clean_routes": [
+            0
+          ],
+          "clean_source_routes": [
+            0
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0081-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0081-0",
+        "multi-0081-1",
+        "multi-0081-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0081"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0085-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            1
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0085-2",
+          "assigned_truth_ms": 5083.394961416133,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0085-1"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0085-1"
+        }
+      ],
+      "owner_source_routes": [
+        0
+      ],
+      "pattern": "triple_exit_staggered",
+      "residual_actors": [
+        "multi-0085-1"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0085-1",
+          "claimed_clean_routes": [
+            0
+          ],
+          "clean_source_routes": [
+            0
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0085-1"
+      ],
+      "truth_actor_ids": [
+        "multi-0085-1",
+        "multi-0085-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0085"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0087-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            2
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            2
+          ]
+        },
+        {
+          "actor_id": "multi-0087-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0087-1",
+          "assigned_truth_ms": 3498.816058907132,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0087-0"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0087-0"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0087-2",
+          "assigned_truth_ms": 4049.007958151411,
+          "event_index": 1,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0087-1",
+            "multi-0087-2"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": null
+        }
+      ],
+      "owner_source_routes": [
+        0,
+        1
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0087-0"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0087-0",
+          "claimed_clean_routes": [
+            0
+          ],
+          "clean_source_routes": [
+            0
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0087-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0087-0",
+        "multi-0087-1",
+        "multi-0087-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0087"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0093-0",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            0
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            0
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0093-0",
+          "assigned_truth_ms": 2546.537003485253,
+          "event_index": 0,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0093-1"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0093-1"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0093-2",
+          "assigned_truth_ms": 3823.944114815135,
+          "event_index": 1,
+          "source_route": 2,
+          "source_route_actor_ids": [
+            "multi-0093-2"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "multi-0093-2"
+        }
+      ],
+      "owner_source_routes": [
+        1,
+        2
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0093-1"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0093-1",
+          "claimed_clean_routes": [
+            1
+          ],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0093-1",
+        "multi-0093-2"
+      ],
+      "truth_actor_ids": [
+        "multi-0093-0",
+        "multi-0093-1",
+        "multi-0093-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0093"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0099-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            1
+          ]
+        },
+        {
+          "actor_id": "multi-0099-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0099-0",
+          "assigned_truth_ms": 3809.5083627845447,
+          "event_index": 0,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0099-0"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "multi-0099-0"
+        }
+      ],
+      "owner_source_routes": [
+        0
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0099-1",
+        "multi-0099-2"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0099-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_unclaimed_route_present",
+          "unclaimed_clean_routes": [
+            1
+          ]
+        },
+        {
+          "actor_id": "multi-0099-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "disposition": "no_clean_source_route_in_burst",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0099-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0099-0",
+        "multi-0099-1",
+        "multi-0099-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0099"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": true,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0105-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            2
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            2
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0105-2",
+          "assigned_truth_ms": 3945.6860995693787,
+          "event_index": 0,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0105-1"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0105-1"
+        },
+        {
+          "assigned_truth_actor_id": "multi-0105-0",
+          "assigned_truth_ms": 3006.7038021931385,
+          "event_index": 1,
+          "source_route": 0,
+          "source_route_actor_ids": [
+            "multi-0105-0"
+          ],
+          "source_route_contains_residual_actor": false,
+          "source_route_matches_assigned_truth": true,
+          "support_explained_actor_id": "multi-0105-0"
+        }
+      ],
+      "owner_source_routes": [
+        0,
+        1
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0105-1"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0105-1",
+          "claimed_clean_routes": [
+            1
+          ],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0105-0",
+        "multi-0105-1"
+      ],
+      "truth_actor_ids": [
+        "multi-0105-0",
+        "multi-0105-1",
+        "multi-0105-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0105"
+    },
+    {
+      "burst_index": 0,
+      "corrected_residual_complete_unclaimed_source": false,
+      "corrected_residual_routes": [
+        {
+          "actor_id": "multi-0117-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "covered_by_unclaimed_source_route": false,
+          "unclaimed_clean_routes": []
+        },
+        {
+          "actor_id": "multi-0117-2",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [
+            2
+          ],
+          "covered_by_unclaimed_source_route": true,
+          "unclaimed_clean_routes": [
+            2
+          ]
+        }
+      ],
+      "family": "multi_crossing",
+      "owner_events": [
+        {
+          "assigned_truth_actor_id": "multi-0117-2",
+          "assigned_truth_ms": 4296.4086403305855,
+          "event_index": 0,
+          "source_route": 1,
+          "source_route_actor_ids": [
+            "multi-0117-0"
+          ],
+          "source_route_contains_residual_actor": true,
+          "source_route_matches_assigned_truth": false,
+          "support_explained_actor_id": "multi-0117-0"
+        }
+      ],
+      "owner_source_routes": [
+        1
+      ],
+      "pattern": "triple_exit_close",
+      "residual_actors": [
+        "multi-0117-0",
+        "multi-0117-1"
+      ],
+      "residual_routes": [
+        {
+          "actor_id": "multi-0117-0",
+          "claimed_clean_routes": [
+            1
+          ],
+          "clean_source_routes": [
+            1
+          ],
+          "disposition": "clean_route_claimed_by_owner_event",
+          "unclaimed_clean_routes": []
+        },
+        {
+          "actor_id": "multi-0117-1",
+          "claimed_clean_routes": [],
+          "clean_source_routes": [],
+          "disposition": "no_clean_source_route_in_burst",
+          "unclaimed_clean_routes": []
+        }
+      ],
+      "support_explained_actor_ids": [
+        "multi-0117-0"
+      ],
+      "truth_actor_ids": [
+        "multi-0117-0",
+        "multi-0117-1",
+        "multi-0117-2"
+      ],
+      "world_id": "burst-event-explained-route-census-multi-crossing-0117"
+    }
+  ],
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "source_result_sha256": "e3f59e95d6daacf282b0efd32fa3f208dd202a87cef5033ca5410bec0dc3a307",
+  "summary": {
+    "corrected_by_family": {
+      "local_multiplicity": {
+        "corrected_complete_failed_bursts": 1,
+        "corrected_residual_truths": 2,
+        "corrected_residual_unclaimed_source_coverage": 0.5,
+        "corrected_residual_unclaimed_source_covered": 1,
+        "failed_bursts": 2
+      },
+      "multi_crossing": {
+        "corrected_complete_failed_bursts": 5,
+        "corrected_residual_truths": 18,
+        "corrected_residual_unclaimed_source_coverage": 0.6666666666666666,
+        "corrected_residual_unclaimed_source_covered": 12,
+        "failed_bursts": 11
+      }
+    },
+    "corrected_complete_failed_bursts": 6,
+    "corrected_residual_truths": 20,
+    "corrected_residual_unclaimed_source_coverage": 0.65,
+    "corrected_residual_unclaimed_source_covered": 13,
+    "failed_bursts": 13,
+    "owner_events": 19,
+    "owner_events_with_source_route": 19,
+    "owner_source_route_contains_residual_actor": 10,
+    "owner_source_route_matches_assigned_truth": 6,
+    "residual_route_disposition": {
+      "clean_route_claimed_by_owner_event": 10,
+      "clean_unclaimed_route_present": 3,
+      "no_clean_source_route_in_burst": 4
+    },
+    "residual_truths": 17,
+    "support_owner_clean_single_actor_events": 16
+  },
+  "synthetic_only": true
+}

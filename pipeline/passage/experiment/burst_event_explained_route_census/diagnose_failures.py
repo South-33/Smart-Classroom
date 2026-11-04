@@ -111,6 +111,8 @@ def _diagnose_world(
         ]
         owner_source_routes: set[int] = set()
         owner_event_rows: list[dict[str, Any]] = []
+        canonical_matched_actors: set[str] = set()
+        support_explained_actors: set[str] = set()
         for event_index in owner_event_indices:
             emission = exit_emissions[event_index]
             source_key = emission["source_key"]
@@ -123,6 +125,12 @@ def _diagnose_world(
             if source_route is not None:
                 owner_source_routes.add(int(source_route))
             assigned = event_truth.get(event_index)
+            if assigned is not None:
+                canonical_matched_actors.add(str(assigned.actor_id))
+            clean_support_actor = None
+            if len(source_actors) == 1:
+                clean_support_actor = next(iter(source_actors))
+                support_explained_actors.add(str(clean_support_actor))
             owner_event_rows.append(
                 {
                     "event_index": event_index,
@@ -133,6 +141,7 @@ def _diagnose_world(
                     "source_route_matches_assigned_truth": (
                         assigned is not None and source_actors == frozenset((str(assigned.actor_id),))
                     ),
+                    "support_explained_actor_id": clean_support_actor,
                     "source_route_contains_residual_actor": any(
                         actor in source_actors for actor in residual_actors
                     ),
@@ -170,6 +179,36 @@ def _diagnose_world(
                     "disposition": disposition,
                 }
             )
+
+        # Canonical timestamp matching can call an actor "residual" even when
+        # the actual settlement support route belongs to that actor. Reframe
+        # the same runtime evidence by letting a clean support route define the
+        # truth actor already explained by the P065 event. This is scorer-only
+        # diagnosis; actor identity never enters runtime features or decisions.
+        truth_actor_ids = sorted(set(residual_actors) | canonical_matched_actors)
+        support_explained_actors.intersection_update(truth_actor_ids)
+        corrected_residual_actors = [
+            actor for actor in truth_actor_ids if actor not in support_explained_actors
+        ]
+        corrected_rows: list[dict[str, Any]] = []
+        for actor_id in corrected_residual_actors:
+            clean_routes = [
+                int(route)
+                for route in sorted(inside_routes)
+                if world.route_actor_ids.get(("inside", int(route)), frozenset())
+                == frozenset((actor_id,))
+            ]
+            claimed_routes = [route for route in clean_routes if route in owner_source_routes]
+            unclaimed_routes = [route for route in clean_routes if route not in owner_source_routes]
+            corrected_rows.append(
+                {
+                    "actor_id": actor_id,
+                    "clean_source_routes": clean_routes,
+                    "claimed_clean_routes": claimed_routes,
+                    "unclaimed_clean_routes": unclaimed_routes,
+                    "covered_by_unclaimed_source_route": bool(unclaimed_routes),
+                }
+            )
         output.append(
             {
                 "world_id": world.world_id,
@@ -180,6 +219,11 @@ def _diagnose_world(
                 "owner_source_routes": sorted(owner_source_routes),
                 "owner_events": owner_event_rows,
                 "residual_routes": actor_rows,
+                "truth_actor_ids": truth_actor_ids,
+                "support_explained_actor_ids": sorted(support_explained_actors),
+                "corrected_residual_routes": corrected_rows,
+                "corrected_residual_complete_unclaimed_source": bool(corrected_rows)
+                and all(bool(row["covered_by_unclaimed_source_route"]) for row in corrected_rows),
             }
         )
     return output
@@ -223,6 +267,31 @@ def main() -> None:
         for route in row["residual_routes"]
     )
     owner_events = [event for row in rows for event in row["owner_events"]]
+    corrected_routes = [route for row in rows for route in row["corrected_residual_routes"]]
+    corrected_covered = sum(
+        bool(route["covered_by_unclaimed_source_route"]) for route in corrected_routes
+    )
+    corrected_by_family: dict[str, Any] = {}
+    for family in sorted({str(row["family"]) for row in rows}):
+        family_rows = [row for row in rows if str(row["family"]) == family]
+        family_routes = [
+            route for row in family_rows for route in row["corrected_residual_routes"]
+        ]
+        family_covered = sum(
+            bool(route["covered_by_unclaimed_source_route"]) for route in family_routes
+        )
+        corrected_by_family[family] = {
+            "failed_bursts": len(family_rows),
+            "corrected_residual_truths": len(family_routes),
+            "corrected_residual_unclaimed_source_covered": int(family_covered),
+            "corrected_residual_unclaimed_source_coverage": (
+                None if not family_routes else family_covered / len(family_routes)
+            ),
+            "corrected_complete_failed_bursts": sum(
+                bool(row["corrected_residual_complete_unclaimed_source"])
+                for row in family_rows
+            ),
+        }
     summary = {
         "failed_bursts": len(rows),
         "residual_truths": sum(len(row["residual_routes"]) for row in rows),
@@ -235,6 +304,18 @@ def main() -> None:
         "owner_source_route_contains_residual_actor": sum(
             bool(event["source_route_contains_residual_actor"]) for event in owner_events
         ),
+        "support_owner_clean_single_actor_events": sum(
+            event["support_explained_actor_id"] is not None for event in owner_events
+        ),
+        "corrected_residual_truths": len(corrected_routes),
+        "corrected_residual_unclaimed_source_covered": int(corrected_covered),
+        "corrected_residual_unclaimed_source_coverage": (
+            None if not corrected_routes else corrected_covered / len(corrected_routes)
+        ),
+        "corrected_complete_failed_bursts": sum(
+            bool(row["corrected_residual_complete_unclaimed_source"]) for row in rows
+        ),
+        "corrected_by_family": corrected_by_family,
     }
     result = {
         "schema_version": 1,
