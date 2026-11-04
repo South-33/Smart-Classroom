@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-04",
+  "purpose": "Redesign incremental half-lifecycle review around the decisions it must support: automatic-return purity, visit-level reuse, and whether a matcher change is justified.",
+  "representative_window": {
+    "start_local_inclusive": "2026-11-04T00:00:00+07:00",
+    "end_local_exclusive": "2026-11-05T00:00:00+07:00",
+    "gallery_sha256": "67c9f7df07a7a98a2ea444156be6f76ef7b571830fa03f4602c9471b277f1563",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "encounters": 27,
+    "automatic_half_returns": 7,
+    "unresolved": 18,
+    "creations": 2
+  },
+  "decision_requirements": [
+    "Every automatic half return must be visually checked against its routed target for wrong-person joins.",
+    "Physical-return reuse must group encounter fragmentation into visits and distinguish same-session evidence from cross-day returns.",
+    "Unresolved cases must remain visible, including encounters without an identity-grade crop or comparable half profile.",
+    "Threshold changes require source evidence near the operating boundary; unresolved evidence alone is not permission to lower a gate."
+  ],
+  "previous_workflow": {
+    "observed_generation_seconds": 2.219,
+    "files": 31,
+    "bytes": 3821004,
+    "images": 30,
+    "overview_pages": 6,
+    "rendered_unresolved_cases": 15,
+    "visually_omitted_unresolved_cases": 3,
+    "omitted_reason": "no_identity_grade_capture had no nearest half profile, so the renderer skipped those cases",
+    "chronological_event_index_in_manifest": false,
+    "interpretation_cost": "Physical-visit review required separate database queries for encounter times and target-profile first-seen times before same-session and cross-day evidence could be separated."
+  },
+  "decision_first_workflow": {
+    "observed_generation_seconds": 1.91,
+    "files": 34,
+    "bytes": 4052263,
+    "images": 33,
+    "overview_pages": 6,
+    "rendered_unresolved_cases": 18,
+    "visually_covered_window_encounters": 27,
+    "window_encounters": 27,
+    "chronological_event_index_in_manifest": true,
+    "coarse_sheet_context": [
+      "campus timestamp",
+      "routing action and reason",
+      "target or nearest-half score",
+      "target or nearest-half profile age",
+      "query face and same-exposure person context",
+      "target reference/context when one exists"
+    ],
+    "review_order": "Read bounded CLI counts, inspect the six overview pages, use review_window.events for visit grouping, and open an already-rendered detail sheet only when the coarse card is ambiguous.",
+    "no_candidate_behavior": "Unresolved encounters without a comparable half profile render query/context evidence and an explicit no-comparable-profile marker instead of disappearing."
+  },
+  "resource_decision": {
+    "keep_detail_prerender": true,
+    "reason": "The complete representative packet is about 4 MB and finishes in about two seconds. Lazy detail rendering would add a second command and more state for negligible resource savings.",
+    "timing_caution": "The old and new timings were observed on the same laptop and frozen inputs but filesystem cache differed. Treat them as the same cost class, not as a performance speedup claim."
+  },
+  "what_the_new_workflow_still_cannot_establish": [
+    "Visual cards do not create independent human identity truth.",
+    "Profile age and time proximity help group visits but never route identity or automatically assert same-person visits.",
+    "A visitor with no usable capture can still be missed unless an independent physical-visit source establishes that visit.",
+    "Retrospective review cannot replace a future held-out return or the independent sample needed for the <=0.1% population wrong-admission target."
+  ],
+  "focused_tests": "15 passed",
+  "full_recognition_suite": "344 passed",
+  "decision": "Integrate the chronological decision index and complete unresolved rendering. Do not build a second renderer or remove the exact detail sheets; coarse-first interpretation, not render time, was the actual bottleneck."
+}

@@ -1,9 +1,10 @@
 """Prepare source-bound visual review evidence for the staged half lifecycle.
 
 The packet is deliberately downstream of routing. It never writes labels and
-never feeds review decisions back into the lifecycle. Its purpose is to make
-agent/operator visual audit efficient and reproducible: one detail sheet per
-derived half profile plus a ranked list of cross-profile similarity risks.
+never feeds review decisions back into the lifecycle. Full-history review keeps
+profile and cross-profile detail. Incremental windows add a chronological
+decision index plus compact overview pages, while retaining exact case sheets
+for drill-down when the coarse view is not enough.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from pipeline.recognition.half_lifecycle import (
     row_vector,
     rules_from_candidate,
 )
+from pipeline.recording.library import SITE_TIME_ZONE
 
 
 def _sha256(path: Path) -> str:
@@ -499,7 +501,7 @@ def _pair_sheet(
 def _unresolved_sheet(
     database: sqlite3.Connection,
     risk: Mapping[str, Any],
-    candidate: Mapping[str, Any],
+    candidate: Mapping[str, Any] | None,
     output: Path,
 ) -> None:
     width, height = 150, 168
@@ -509,11 +511,26 @@ def _unresolved_sheet(
     font = ImageFont.load_default()
     score = risk.get("top_half_score")
     score_text = "-" if score is None else f"{float(score):.3f}"
+    created_at = risk.get("created_at")
+    created_text = (
+        "-"
+        if created_at is None
+        else dt.datetime.fromtimestamp(float(created_at), SITE_TIME_ZONE).strftime(
+            "%m-%d %H:%M:%S"
+        )
+    )
+    age_seconds = risk.get("top_half_age_seconds")
+    age_text = (
+        "-"
+        if age_seconds is None
+        else f"{float(age_seconds) / 3600.0:.1f}h"
+    )
     draw.text(
         (8, 8),
         (
             f"unresolved {str(risk['encounter_id'])[:8]}  "
-            f"reason={risk['reason']}  half={score_text}"
+            f"time={created_text}  reason={risk['reason']}  "
+            f"half={score_text} age={age_text}"
         ),
         fill="black",
         font=font,
@@ -531,20 +548,28 @@ def _unresolved_sheet(
         y = 52
         image.paste(face, (x, y))
         draw.text((x, y + 128), kind, fill="black", font=font)
-    draw.text(
-        (8, 30 + height),
-        f"nearest {candidate['profile_id']} {candidate['state']}",
-        fill="black",
-        font=font,
-    )
-    for column, (kind, face) in enumerate(
-        _profile_images(database, candidate, maximum=columns)
-    ):
-        face.thumbnail((124, 124))
-        x = column * width + 8
-        y = 52 + height
-        image.paste(face, (x, y))
-        draw.text((x, y + 128), kind, fill="black", font=font)
+    if candidate is None:
+        draw.text(
+            (8, 30 + height),
+            "no comparable half profile",
+            fill="black",
+            font=font,
+        )
+    else:
+        draw.text(
+            (8, 30 + height),
+            f"nearest {candidate['profile_id']} {candidate['state']}",
+            fill="black",
+            font=font,
+        )
+        for column, (kind, face) in enumerate(
+            _profile_images(database, candidate, maximum=columns)
+        ):
+            face.thumbnail((124, 124))
+            x = column * width + 8
+            y = 52 + height
+            image.paste(face, (x, y))
+            draw.text((x, y + 128), kind, fill="black", font=font)
     output.parent.mkdir(parents=True, exist_ok=True)
     image.save(output, quality=92)
 
@@ -563,11 +588,21 @@ def _return_sheet(
     font = ImageFont.load_default()
     score = event.get("target_score")
     score_text = "-" if score is None else f"{float(score):.3f}"
+    created_text = dt.datetime.fromtimestamp(
+        float(event["created_at"]), SITE_TIME_ZONE
+    ).strftime("%m-%d %H:%M:%S")
+    age_seconds = event.get("target_age_seconds")
+    age_text = (
+        "-"
+        if age_seconds is None
+        else f"{float(age_seconds) / 3600.0:.1f}h"
+    )
     draw.text(
         (8, 8),
         (
             f"return {str(event['encounter_id'])[:8]}  "
-            f"action={event['action']}  half={score_text}"
+            f"time={created_text}  action={event['action']}  "
+            f"half={score_text} age={age_text}"
         ),
         fill="black",
         font=font,
@@ -622,6 +657,18 @@ def review_window(
         encounter_id: min(float(row["created_at"]) for row in encounter_rows)
         for encounter_id, encounter_rows in by_encounter.items()
     }
+    profile_first_seen: dict[str, float] = {}
+    profile_state: dict[str, str] = {}
+    for profile in plan.get("profiles") or []:
+        profile_id = str(profile["profile_id"])
+        starts = [
+            encounter_start[str(encounter_id)]
+            for encounter_id in profile.get("encounter_ids") or []
+            if str(encounter_id) in encounter_start
+        ]
+        if starts:
+            profile_first_seen[profile_id] = min(starts)
+        profile_state[profile_id] = str(profile.get("state") or "")
     unresolved_by_encounter = {
         str(risk["encounter_id"]): risk
         for risk in plan.get("unresolved_risks") or []
@@ -667,6 +714,26 @@ def review_window(
             "representative_capture_id": str(representative["capture_id"]),
             "target_score": target_score,
         }
+        if isinstance(target, str) and target.startswith("half:"):
+            first_seen = profile_first_seen.get(target)
+            event["target_state"] = profile_state.get(target)
+            event["target_first_seen_at"] = first_seen
+            event["target_age_seconds"] = (
+                None if first_seen is None else max(0.0, created_at - first_seen)
+            )
+        elif target is None:
+            risk = unresolved_by_encounter.get(encounter_id)
+            if risk is not None:
+                event.update(risk)
+            candidate_id = event.get("top_half_profile_id")
+            if candidate_id is not None:
+                candidate_id = str(candidate_id)
+                first_seen = profile_first_seen.get(candidate_id)
+                event["top_half_state"] = profile_state.get(candidate_id)
+                event["top_half_first_seen_at"] = first_seen
+                event["top_half_age_seconds"] = (
+                    None if first_seen is None else max(0.0, created_at - first_seen)
+                )
         events.append(event)
         action_counts[event["action"]] += 1
         if isinstance(target, str) and target.startswith("half:"):
@@ -677,8 +744,7 @@ def review_window(
         elif isinstance(target, str) and target.startswith("full:"):
             full_matches.append(event)
         elif target is None:
-            risk = unresolved_by_encounter.get(encounter_id)
-            unresolved.append(dict(risk) if risk is not None else event)
+            unresolved.append(event)
 
     events.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
     half_returns.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
@@ -688,6 +754,7 @@ def review_window(
         "start": start,
         "end": end,
         "encounters": len(events),
+        "events": events,
         "action_counts": dict(sorted(action_counts.items())),
         "half_returns": half_returns,
         "half_return_count": len(half_returns),
@@ -881,13 +948,15 @@ def prepare_packet(
                 nearest_pair_sheets += 1
             for risk in plan["unresolved_risks"]:
                 profile_id = risk.get("top_half_profile_id")
-                if profile_id not in profiles_by_id:
-                    continue
                 unresolved_sheets += 1
                 _unresolved_sheet(
                     database,
                     risk,
-                    profiles_by_id[str(profile_id)],
+                    (
+                        profiles_by_id[str(profile_id)]
+                        if profile_id in profiles_by_id
+                        else None
+                    ),
                     output / "unresolved" / f"case-{unresolved_sheets:03d}.jpg",
                 )
                 if unresolved_sheets >= 50:
@@ -909,13 +978,15 @@ def prepare_packet(
                 window_return_sheets += 1
             for risk in window["unresolved"]:
                 profile_id = risk.get("top_half_profile_id")
-                if profile_id not in profiles_by_id:
-                    continue
                 path = output / "window" / "unresolved" / f"{risk['encounter_id']}.jpg"
                 _unresolved_sheet(
                     database,
                     risk,
-                    profiles_by_id[str(profile_id)],
+                    (
+                        profiles_by_id[str(profile_id)]
+                        if profile_id in profiles_by_id
+                        else None
+                    ),
                     path,
                 )
                 window_unresolved_paths.append(path)
