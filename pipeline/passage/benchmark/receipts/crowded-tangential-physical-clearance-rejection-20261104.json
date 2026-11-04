@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "kind": "passage_crowded_tangential_physical_clearance_rejection",
+  "date": "2026-11-04",
+  "decision": "reject_before_observation_fidelity",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_diagnostic_seed": 2026114290,
+  "question": "Can the existing matched tangential exit/turnback subject be simulated jointly with unrelated crowd activity before testing observation fidelity?",
+  "failure": {
+    "pair_index": 0,
+    "attempts": 8,
+    "message": "Every crowd retry stopped in physical validation with ValueError: spawn/destination body overlaps the partition or room wall.",
+    "stage": "joint_physical_simulation_before_RuntimeTape_or_model_scoring"
+  },
+  "subject_geometry": {
+    "base_subject_seed": 12217958934574477040,
+    "doorway_min_x_m": 1.63,
+    "doorway_max_x_m": 3.07,
+    "trial_body_radius_m": 0.23,
+    "crossing_center": [
+      1.8029718331576725,
+      0.0
+    ],
+    "crossing_center_jamb_clearance_m": 0.17297183315767262,
+    "last_source_prefix_point": [
+      1.4667654906145173,
+      0.10042737082503084
+    ]
+  },
+  "lesson": "The active tangential family was center-line valid but not body-clear: its subject could approach the partition outside the doorway closer than a normal pedestrian radius and cross only 0.173 m from the jamb. Fix the generic tangential geometry before retrying crowd composition. Do not shrink the body or weaken collision checks, and do not reuse seed 2026114290."
+}
