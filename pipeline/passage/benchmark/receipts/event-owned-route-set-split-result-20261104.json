@@ -1,0 +1,102 @@
+{
+  "acceptance": {
+    "close_family_dev_tp_min": 2,
+    "dense_crowd_dev_fp_max": 0,
+    "failure": "Reject before runtime splitting. Do not retune these dev seeds or the fixed 0.5 boundary.",
+    "fixed_boundary_dev_fp_max": 0,
+    "fixed_boundary_dev_tp_min": 3,
+    "overall_ap_min": 0.8,
+    "overall_auc_min": 0.95
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_runtime_split",
+  "failure": {
+    "message": "dev positive route coverage 0.778 is below frozen minimum 0.800",
+    "type": "RuntimeError"
+  },
+  "failure_stage": "frozen_dev_population_gate",
+  "helper_sha256": "043aac56b9597ae871340ad79a13b8f181d6b17b9fc89a57c1cddf4843d52c4b",
+  "kind": "passage_event_owned_route_set_split_population_rejection",
+  "population": {
+    "assigned_close_extra_truth_events": 9,
+    "candidate_set_size": {
+      "max": 16,
+      "median": 3,
+      "min": 1,
+      "p95": 9
+    },
+    "extra_truth_route_coverage": 0.7777777777777778,
+    "incomplete_split_decisions": 0,
+    "p065_exit_events": 108,
+    "p065_truth_matched_exit_events": 101,
+    "positive_route_coverage": 0.7777777777777778,
+    "positive_split_events": 9,
+    "positive_split_events_with_complete_extra_routes": 7,
+    "residual_exit_truth_events": 32
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 24,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 40,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026113402,
+    "epochs": 10,
+    "learning_rate": 0.0003,
+    "min_dev_positive_events": 6,
+    "min_positive_route_coverage": 0.8,
+    "min_train_positive_events": 12,
+    "model_seed": 2026113403,
+    "multiplicity_window_ms": 1500.0,
+    "phase_aux_weight": 0.25,
+    "route_cache_ms": 3000.0,
+    "route_hidden_dim": 64,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "split_wait_ms": 1500.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 24
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026113401,
+    "validation_modulus": 5,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "dev_seed_2026113402": "not_generated_if_train_gate_failed_otherwise_consumed_do_not_reuse",
+    "model_seed_2026113403": "consumed_if_training_started_otherwise_retired_with_failed_protocol_do_not_reuse",
+    "train_seed_2026113401": "consumed_do_not_reuse"
+  },
+  "selection_state": {
+    "classifier_training_started": true,
+    "epoch_selected": true,
+    "fixed_boundary": 0.5,
+    "independent_dev_scored": false,
+    "runtime_split_built": false
+  },
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true
+}
