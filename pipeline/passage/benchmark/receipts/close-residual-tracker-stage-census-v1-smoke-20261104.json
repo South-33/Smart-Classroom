@@ -1,0 +1,107 @@
+{
+  "checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "date": "2026-11-04",
+  "helper_binding_policy": "utf8_text_newlines_normalized_to_lf",
+  "helper_sha256": "9d2fd1c2328f7e9d6a19345502f7a237a4161cfc8e9d84ae5c64d804427f719a",
+  "kind": "passage_close_residual_tracker_stage_census_smoke",
+  "policy": "Technical-only plumbing smoke. Its rates are not scientific evidence and must not tune the frozen stage definitions, gates, or family counts.",
+  "schema_version": 1,
+  "seed": 2026119002,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "summary": {
+    "all_observable_residual_exits": {
+      "association_or_reassociation_loss": 0,
+      "confirmation_interrupted": 0,
+      "destination_tracked_1500": 0.3333333333333333,
+      "new_track_eligible_fraction_of_tracker_stage": 0.0,
+      "new_track_eligible_tracker_stage_losses": 0,
+      "raw_destination_coverage_1500": 0.8888888888888888,
+      "raw_max_confidence_1500": {
+        "median": 0.2877728044986725
+      },
+      "raw_supported_source_tracked": 8,
+      "residual_exits": 9,
+      "source_tracked": 9,
+      "tracker_addressable": 0,
+      "tracker_addressable_fraction": 0.0,
+      "tracker_stage_fraction_of_raw_supported": 0.625,
+      "tracker_stage_losses": 5
+    },
+    "close": {
+      "association_or_reassociation_loss": 0,
+      "confirmation_interrupted": 0,
+      "destination_tracked_1500": 1.0,
+      "new_track_eligible_fraction_of_tracker_stage": null,
+      "new_track_eligible_tracker_stage_losses": 0,
+      "raw_destination_coverage_1500": 1.0,
+      "raw_max_confidence_1500": {
+        "median": 0.5538495182991028
+      },
+      "raw_supported_source_tracked": 1,
+      "residual_exits": 1,
+      "source_tracked": 1,
+      "tracker_addressable": 0,
+      "tracker_addressable_fraction": 0.0,
+      "tracker_stage_fraction_of_raw_supported": 0.0,
+      "tracker_stage_losses": 0
+    },
+    "close_by_family": {
+      "local_multiplicity": {
+        "association_or_reassociation_loss": 0,
+        "confirmation_interrupted": 0,
+        "destination_tracked_1500": null,
+        "new_track_eligible_fraction_of_tracker_stage": null,
+        "new_track_eligible_tracker_stage_losses": 0,
+        "raw_destination_coverage_1500": null,
+        "raw_max_confidence_1500": {
+          "median": null
+        },
+        "raw_supported_source_tracked": 0,
+        "residual_exits": 0,
+        "source_tracked": 0,
+        "tracker_addressable": 0,
+        "tracker_addressable_fraction": null,
+        "tracker_stage_fraction_of_raw_supported": null,
+        "tracker_stage_losses": 0
+      },
+      "multi_crossing": {
+        "association_or_reassociation_loss": 0,
+        "confirmation_interrupted": 0,
+        "destination_tracked_1500": 1.0,
+        "new_track_eligible_fraction_of_tracker_stage": null,
+        "new_track_eligible_tracker_stage_losses": 0,
+        "raw_destination_coverage_1500": 1.0,
+        "raw_max_confidence_1500": {
+          "median": 0.5538495182991028
+        },
+        "raw_supported_source_tracked": 1,
+        "residual_exits": 1,
+        "source_tracked": 1,
+        "tracker_addressable": 0,
+        "tracker_addressable_fraction": 0.0,
+        "tracker_stage_fraction_of_raw_supported": 0.0,
+        "tracker_stage_losses": 0
+      }
+    },
+    "tangential": {
+      "association_or_reassociation_loss": 0,
+      "confirmation_interrupted": 0,
+      "destination_tracked_1500": 0.0,
+      "new_track_eligible_fraction_of_tracker_stage": 0.0,
+      "new_track_eligible_tracker_stage_losses": 0,
+      "raw_destination_coverage_1500": 1.0,
+      "raw_max_confidence_1500": {
+        "median": 0.2871651351451874
+      },
+      "raw_supported_source_tracked": 1,
+      "residual_exits": 1,
+      "source_tracked": 1,
+      "tracker_addressable": 0,
+      "tracker_addressable_fraction": 0.0,
+      "tracker_stage_fraction_of_raw_supported": 1.0,
+      "tracker_stage_losses": 1
+    }
+  },
+  "training_source_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+  "worlds": 43
+}
