@@ -13,6 +13,7 @@ import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
 import { ViewerGate } from "./components/ViewerGate";
 import { record, text } from "./lib/data";
+import { recordingDeepLink } from "./lib/recordingLink";
 import { startSerialPoll } from "./lib/serialPoll";
 import { AttendancePage } from "./pages/Attendance";
 import { CamerasPage } from "./pages/Cameras";
@@ -43,7 +44,8 @@ interface ConnectionForm {
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("health");
+  const initialRecordingLink = recordingDeepLink(window.location.search);
+  const [page, setPage] = useState<Page>(() => initialRecordingLink ? "recordings" : "health");
   const [bootstrap, setBootstrap] = useState<DashboardBootstrap | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => (
     window.localStorage.getItem("smartcampus.theme") === "dark" ? "dark" : "light"
@@ -73,13 +75,24 @@ export default function App() {
     labels: true,
   });
   const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0, diagnostics: 0 });
-  const recordingRequestId = useRef(0);
+  const recordingRequestId = useRef(initialRecordingLink ? 1 : 0);
   const connectionGeneration = useRef(0);
   const lcdDialog = useRef<HTMLDialogElement>(null);
   const navRoot = useRef<HTMLElement>(null);
   const mainRoot = useRef<HTMLElement>(null);
   const [navIndicator, setNavIndicator] = useState({ left: 0, width: 0 });
-  const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
+  const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(() => (
+    initialRecordingLink
+      ? {
+          id: 1,
+          exact: true,
+          autoplay: false,
+          atMs: initialRecordingLink.atMs,
+          sessionId: initialRecordingLink.sessionId,
+          atSeconds: initialRecordingLink.atSeconds,
+        }
+      : null
+  ));
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {

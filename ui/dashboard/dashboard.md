@@ -40,6 +40,16 @@ Loaded older pages keep the first-page revision for unchanged refreshes. When
 retention or another catalog change advances that revision, old page entries
 are discarded instead of presenting footage that no longer exists. A delayed
 older-page response cannot replace a newly selected day's catalog.
+
+Saved-footage review also accepts a portable exact-open URL of the form
+`/?page=recordings&session=<id>&at=<seconds>&wall=<unix-ms>`. The session and
+recording-local second select the retained frame through the existing recording
+viewer; source wall time only selects the correct campus day before that seek.
+All three coordinates must be valid or the dashboard follows its normal startup
+path. Half-lifecycle review emits this relative path from the same recording
+timing anchor used to resolve source evidence, so a reviewer can jump directly
+from a case to retained footage without another archive search. The URL carries
+navigation coordinates only; it does not supply identity or attendance truth.
 The recording calendar provides total retained day coverage; the paged catalog
 only counts sessions and passage events loaded so far. The review summary and
 play control must distinguish visible pages from whole-day totals.

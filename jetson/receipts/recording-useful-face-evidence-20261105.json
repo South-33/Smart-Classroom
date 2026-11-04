@@ -89,6 +89,8 @@
         "match_kind",
         "source_time_delta_ms",
         "frame_delta",
+        "source_wall_unix_ms",
+        "dashboard_path",
         "session_id",
         "video_file",
         "sample_index",
@@ -128,6 +130,15 @@
     "focused_tests": "19 passed",
     "coarse_sheet_video_caption": true,
     "visual_smoke_case": "Nov 4 return b2cd51d807893f2a rendered the session/camera/video-time/FPS/nearest-frame delta legibly above the query/context row.",
-    "full_recognition_suite": "348 passed"
+    "full_recognition_suite": "348 passed",
+    "dashboard_deep_link": {
+      "path_contract": "/?page=recordings&session=<id>&at=<recording-seconds>&wall=<source-wall-unix-ms>",
+      "seek_authority": "session + recording-local seconds",
+      "day_selection_authority": "source wall unix milliseconds",
+      "november_4_paths": 27,
+      "dashboard_typecheck": "passed",
+      "dashboard_tests": "124 passed",
+      "identity_or_attendance_authority": false
+    }
   }
 }
