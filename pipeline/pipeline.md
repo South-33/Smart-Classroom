@@ -719,6 +719,32 @@ the session, and stop waits for completion. See the [durability measurement](../
 
 Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
 
+Recording acquisition and disk cadence are intentionally different. While the
+recorder is healthy it already requests paired A+B source frames at up to the
+selected 15 FPS event rate and holds about three seconds in RAM. Only after that
+lookback does it decide which pairs are encoded. Ordinary background still
+writes 2 FPS; paired bottom contact retrospectively keeps the buffered lead-up
+and event/post-roll at 15 FPS. A PAD-live, capture-quality-eligible face now also
+keeps one bounded high-rate **background** window for that tracker epoch: three
+seconds before and three seconds after the first observed useful face. This is
+review evidence only. It does not create an event group, change Passage rules,
+route identity, or turn a tracker ID into permanent identity. The high-rate
+background manifest records `sampling_reasons: ["useful_face_capture"]`; if a
+real paired Passage follows, the existing pre-roll linkage can still promote
+that segment to event context. Repeated useful faces in the same tracker epoch
+do not extend the window.
+
+The trigger is deliberately narrower than one-sided bottom contact or generic
+recognition activity. In the Oct 30-Nov 4 retained archive, 819 background
+sessions already showed one-sided bottom contact, and 1,640 distinct background
+tracker epochs showed some face-recognition work. By contrast, only 88 tracker
+epochs exposed a PAD-live, capture-quality-eligible face in retained background
+metadata. Their +/-3-second windows merge to about 8.56 minutes across those
+days. The saved 2 FPS metadata can miss transient states, so this is a volume
+estimate rather than a complete acquisition count, but it shows why the useful
+face signal is the appropriate hill-climbed trigger instead of widening Passage.
+See [the recording evidence receipt](../jetson/receipts/recording-useful-face-evidence-20261105.json).
+
 Retention protects active sessions, valid review leases and source footage with saved labels, deferred cases, retractions or frozen truth. It reads the canonical saved review rather than maintaining another list. Empty review drafts do not pin footage; unreadable saved state stays protected until repaired. Retention status reports saved-review bytes/count. Never clear labels or source pixels just to make a benchmark fit.
 
 Treat recent footage as one logical DVR, not as background/event files. Routine cleanup preserves every background, context and event segment in the configured 48-hour continuous-review window and removes older unprotected evidence by semantic priority: background, context, candidate event, named-observation group, then Passage-evidence group. File rotation and adaptive 2/15 FPS capture remain storage details. If older disposable evidence cannot maintain the hard disk floor, safety wins: the oldest/least valuable recent DVR segments may then be removed, followed by young audit windows. Independent audit windows still have a seven-day target, but the disk floor takes priority. Keep the 24-GiB floor and 3-GiB working room. If protected evidence fills the device, copy it to the recording owner's laptop storage, verify every file and update all readers before releasing a device copy. Stop acquisition when room cannot be recovered safely.

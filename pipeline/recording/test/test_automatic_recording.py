@@ -22,6 +22,7 @@ from pipeline.recording.recorder import (
     RETENTION_EVENT,
     _next_periodic_deadline,
     activity_from_status,
+    useful_face_capture_epochs,
     recover_interrupted_sessions,
 )
 from pipeline.runtime.doorway import touches_bottom
@@ -234,6 +235,121 @@ def test_activity_promotes_paired_bottom_contact():
     active, reasons = activity_from_status(_status(tracks=True))
     assert active
     assert reasons == ("paired_bottom_contact",)
+
+
+def test_useful_face_capture_epochs_require_live_pad_and_eligible_quality():
+    status = _status()
+    status["streams"]["A"]["tracks"] = [
+        {
+            "track_id": 7,
+            "face_capture": {
+                "track_epoch_frame_index": 101,
+                "source_frame_index": 120,
+                "pad_status": "live",
+                "quality": {"eligible": True},
+            },
+        },
+        {
+            "track_id": 8,
+            "face_capture": {
+                "track_epoch_frame_index": 201,
+                "source_frame_index": 220,
+                "pad_status": "spoof",
+                "quality": {"eligible": True},
+            },
+        },
+        {
+            "track_id": 9,
+            "face_capture": {
+                "track_epoch_frame_index": 301,
+                "source_frame_index": 320,
+                "pad_status": "live",
+                "quality": {"eligible": False},
+            },
+        },
+    ]
+
+    assert useful_face_capture_epochs(status) == {("A", 7, 101)}
+
+
+def test_useful_face_capture_keeps_retrospective_high_rate_as_background(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    saved = []
+    sessions = []
+
+    class Writer:
+        error = None
+        dropped_pairs = 0
+        written_pairs = 0
+        active = True
+
+        def __init__(self, root, *, fps, **_kwargs):
+            self.fps = fps
+            self.session = root / str(len(sessions))
+            sessions.append(self.session)
+
+        def start(self, *, metadata, **_kwargs):
+            self.session.mkdir()
+            (self.session / "manifest.json").write_text(json.dumps({"metadata": metadata}))
+            return self.session
+
+        def submit(self, a, b, *, tracks, timeout=0.0):
+            saved.append((a.frame_index, b.frame_index, self.fps, tracks["marker"]))
+            self.written_pairs += 1
+            return True
+
+        def stop(self):
+            self.active = False
+            return self.session
+
+    monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", Writer)
+    monkeypatch.setattr(recorder, "_track_metadata", lambda status: {"marker": status["marker"]})
+    status = _status()
+    status["streams"]["A"]["tracks"] = [
+        {
+            "track_id": 7,
+            "face_capture": {
+                "track_epoch_frame_index": 101,
+                "source_frame_index": 120,
+                "pad_status": "live",
+                "quality": {"eligible": True},
+            },
+        }
+    ]
+    monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: status)
+    pixels = np.zeros((24, 32, 3), dtype=np.uint8)
+    for index in range(181):
+        now = index / 15
+        if index == 90:
+            recorder._poll_status(now)
+            assert recorder.face_evidence_started_at == pytest.approx(3.0)
+            assert recorder.face_evidence_until == pytest.approx(9.0)
+        frames = [
+            RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {})
+            for slot in ("A", "B")
+        ]
+        recorder._pending_pairs.append((now, *frames, {"marker": index}, False, 15.0))
+        recorder._flush_pending(now)
+    recorder._flush_pending(12.0, drain=True)
+
+    evidence = [row for row in saved if 3.0 <= row[0] / 15 < 9.0]
+    assert len(evidence) == 90
+    assert all(a == b == marker and fps == 15 for a, b, fps, marker in evidence)
+    assert all(row[2] == 2 for row in saved if row[0] / 15 < 3.0)
+    assert all(row[2] == 2 for row in saved if row[0] / 15 >= 9.0)
+
+    recorder._close_session()
+    manifests = [load_json(path) for path in sessions]
+    assert [row["metadata"]["retention_class"] for row in manifests] == [
+        RETENTION_BACKGROUND,
+        RETENTION_BACKGROUND,
+        RETENTION_BACKGROUND,
+    ]
+    assert "sampling_reasons" not in manifests[0]["metadata"]
+    assert manifests[1]["metadata"]["sampling_reasons"] == ["useful_face_capture"]
+    assert "sampling_reasons" not in manifests[2]["metadata"]
+    assert all(row["metadata"]["event_group_id"] is None for row in manifests)
 
 
 def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_path, monkeypatch):

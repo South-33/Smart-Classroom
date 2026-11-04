@@ -880,6 +880,20 @@ integration evidence and does not satisfy the required later held-out visit.
 See `jetson/receipts/half-enrollment-20261104.json`
 (`retrospective_video_replay`).
 
+Future review evidence is denser without changing identity or Passage routing.
+The automatic recorder already acquires paired source frames at up to 15 FPS
+into a three-second retrospective buffer even while ordinary background is
+encoded at 2 FPS. It now keeps one +/-3-second 15 FPS background window when a
+tracker epoch produces a PAD-live, capture-quality-eligible face. The segment
+remains `background` unless the existing paired-bottom Passage trigger later
+links it as context. Archive review rejected broader alternatives: recent data
+contained 819 one-side-contact background sessions and 1,640 face-work tracker
+epochs, versus only 88 useful-face epochs. The useful-face windows merge to
+about 8.56 minutes across the reviewed multi-day archive, so the selected rule
+adds targeted identity review detail without converting ordinary occupancy into
+event recording. See
+`jetson/receipts/recording-useful-face-evidence-20261105.json`.
+
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
 `data/runtime/half_lifecycle_state.json`, validates the sidecar against the exact

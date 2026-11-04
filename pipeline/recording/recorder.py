@@ -292,6 +292,43 @@ def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ..
     return (True, ("paired_bottom_contact",)) if paired else (False, ())
 
 
+def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int, int]]:
+    """Return tracker epochs that produced one PAD-live, quality-eligible face.
+
+    This is an acquisition hint only. It does not imply a known identity and it
+    never participates in recognition or Passage routing.
+    """
+
+    streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
+    result: set[tuple[str, int, int]] = set()
+    for slot, stream in streams.items():
+        if not isinstance(stream, Mapping):
+            continue
+        tracks = stream.get("tracks")
+        if not isinstance(tracks, list):
+            continue
+        for track in tracks:
+            if not isinstance(track, Mapping) or track.get("track_id") is None:
+                continue
+            capture = track.get("face_capture")
+            if not isinstance(capture, Mapping):
+                continue
+            quality = capture.get("quality")
+            quality = quality if isinstance(quality, Mapping) else {}
+            if capture.get("pad_status") != "live" or quality.get("eligible") is not True:
+                continue
+            epoch = capture.get("track_epoch_frame_index")
+            if epoch is None:
+                epoch = capture.get("source_frame_index")
+            if epoch is None:
+                continue
+            try:
+                result.add((str(slot), int(track["track_id"]), int(epoch)))
+            except (TypeError, ValueError):
+                continue
+    return result
+
+
 def _recording_metadata(manifest: Mapping[str, Any]) -> dict[str, Any]:
     metadata = manifest.get("metadata")
     return dict(metadata) if isinstance(metadata, Mapping) else {}
@@ -716,6 +753,9 @@ class AutomaticRecorder:
         self.validation_audit_until = 0.0
         self.event_until = 0.0
         self.event_started_at = 0.0
+        self.face_evidence_until = 0.0
+        self.face_evidence_started_at = 0.0
+        self._face_evidence_epochs: set[tuple[str, int, int]] = set()
         self._pending_pairs: deque[tuple[float, RecordingFrame, RecordingFrame, dict[str, Any], bool, float]] = deque()
         self._buffer_limit = math.ceil(RECORDING_LOOKBACK_SECONDS * min(30.0, self.policy.event_fps)) + 2
         self._buffer_dropped_pairs = 0
@@ -972,15 +1012,32 @@ class AutomaticRecorder:
             self._source_request_token = None
             self.event_until = 0.0
             self.event_started_at = 0.0
+            self.face_evidence_until = 0.0
+            self.face_evidence_started_at = 0.0
+            self._face_evidence_epochs.clear()
             self.event_reasons.clear()
             self._event_group_id = None
             # The independent audit clock belongs to the recorder, not an engine
             # run. Resetting it here would let an engine restart postpone the
             # samples intended to expose engine-correlated failures.
         self.engine_run_id = incoming_run_id
+        capture_epochs = useful_face_capture_epochs(status)
+        new_capture_epochs = capture_epochs - self._face_evidence_epochs
+        self._face_evidence_epochs.update(capture_epochs)
         active, reasons = activity_from_status(status)
         if not self._last_health.allowed:
             return
+        if new_capture_epochs:
+            start = now - RECORDING_LOOKBACK_SECONDS
+            self.face_evidence_started_at = (
+                start
+                if start > self.face_evidence_until
+                else min(self.face_evidence_started_at, start)
+            )
+            self.face_evidence_until = max(
+                self.face_evidence_until,
+                now + RECORDING_LOOKBACK_SECONDS,
+            )
         if active:
             start = now - RECORDING_LOOKBACK_SECONDS
             self.event_started_at = start if start > self.event_until else min(self.event_started_at, start)
@@ -1421,6 +1478,7 @@ class AutomaticRecorder:
             return
 
         event_active = self.event_started_at <= now < self.event_until
+        face_evidence_active = self.face_evidence_started_at <= now < self.face_evidence_until
         target_mode = "event" if event_active else "background"
         if validation_audit_active and self._session_validation_audit and self.mode in {"background", "event"}:
             # A validation audit is a short model-independent holdout window.
@@ -1430,7 +1488,7 @@ class AutomaticRecorder:
             target_mode = self.mode
         requested = (
             self.policy.event_fps
-            if target_mode == "event" or validation_audit_active
+            if target_mode == "event" or validation_audit_active or face_evidence_active
             else self.policy.background_fps
         )
         effective_fps = min(requested, health.max_fps)
@@ -1675,6 +1733,11 @@ class AutomaticRecorder:
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
             "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
+        if (
+            retention_class == RETENTION_BACKGROUND
+            and self.face_evidence_started_at <= now < self.face_evidence_until
+        ):
+            metadata["sampling_reasons"] = ["useful_face_capture"]
         passage_provenance = self._passage_provenance(status)
         if passage_provenance:
             metadata["passage"] = passage_provenance
