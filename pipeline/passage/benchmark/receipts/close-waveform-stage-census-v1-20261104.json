@@ -1,0 +1,2465 @@
+{
+  "bindings": {
+    "close_census_sha256": "1fa98e003ec686b6e7bfe7ad2390b504c3cea9d2479a568cb414326478c3f63b",
+    "helper_sha256": "c1beabf04e8697917f2a674c75e6a1a08c1cdc0d44938a772c98a9316b3b4438",
+    "live_source_sha256": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pool_closure_sha256": "7c38e7eddd6b14e5ffeba334f61fb434cfb3a117e7d7ee9bd3f8c967b0878c62",
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "train_source_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "training_source_sha256": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1"
+  },
+  "date": "2026-11-04",
+  "decision": "mixed_event_formation",
+  "gate": {
+    "baseline_missed_min": 12,
+    "close_truths_min": 48,
+    "downstream_settlement_fraction_min": 0.5,
+    "local_missed_min": 2,
+    "multi_missed_min": 8,
+    "raw_decoder_underproposal_fraction_min": 0.65
+  },
+  "kind": "passage_close_waveform_stage_census_v1",
+  "owner_sources": {
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "fd207305e116eec1600eb17f0314649fad6b7d0496c1274c111ac6ea19d9f524",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_busy_observation.py": "0573162d14981d4d2043d012edf4a4abe90cce4f22d064c4edd6aa0d4e06f72a",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "pattern_population": {
+    "local_multiplicity:local_double_exit": 20,
+    "multi_crossing:triple_exit_close": 16,
+    "multi_crossing:triple_exit_staggered": 16
+  },
+  "policy": "Frozen synthetic stage-localization census. Installed P065 logits, decoder, thresholds, prominence, refractory and settlement are unchanged. No parameter selection, holdout, reviewed-real selection or production change.",
+  "population_checks": {
+    "baseline_missed": true,
+    "close_truths": true,
+    "local_missed": true,
+    "multi_missed": true
+  },
+  "population_pass": true,
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "close_gap_ms": 750.0,
+    "event_association_ms": 3000.0,
+    "final_events": "installed_P065_settlement",
+    "local_max_diagnosis": "fixed_installed_thresholds_no_parameter_search",
+    "raw_peak_decoder": "installed_P065_thresholds_prominence_refractory",
+    "scientific_seed": 2026120010,
+    "source_counts": {
+      "local_multiplicity": 120,
+      "multi_crossing": 96
+    },
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "technical_seed": 2026120000
+  },
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 41.946355552761815,
+        "lane": 0,
+        "score": 0.6366636753082275,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0003",
+          "multi-0003-0",
+          "exit",
+          2742.982809
+        ],
+        "confidence": 0.6366636753082275,
+        "distance_ms": 41.946355552761815,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0003",
+        "multi-0003-0",
+        "exit",
+        2742.982809
+      ],
+      "truth_ms": 2742.9828090709234,
+      "world_id": "close-waveform-stage-census-multi-crossing-0003"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 42.47282237108993,
+        "lane": 0,
+        "score": 0.423129141330719,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0003",
+          "multi-0003-2",
+          "exit",
+          4084.069873
+        ],
+        "confidence": 0.5057188272476196,
+        "distance_ms": 393.25228535087444,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0003",
+        "multi-0003-1",
+        "exit",
+        3413.526341
+      ],
+      "truth_ms": 3413.5263412304876,
+      "world_id": "close-waveform-stage-census-multi-crossing-0003"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 28.293085568361676,
+        "lane": 0,
+        "score": 0.545423150062561,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0003",
+          "multi-0003-2",
+          "exit",
+          4084.069873
+        ],
+        "confidence": 0.5057188272476196,
+        "distance_ms": 277.2912468086897,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0003",
+        "multi-0003-2",
+        "exit",
+        4084.069873
+      ],
+      "truth_ms": 4084.0698733900517,
+      "world_id": "close-waveform-stage-census-multi-crossing-0003"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 78.58900296413321,
+        "lane": 0,
+        "score": 0.5955475568771362,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0009",
+          "multi-0009-0",
+          "exit",
+          2274.495191
+        ],
+        "confidence": 0.5955475568771362,
+        "distance_ms": 78.58900296413321,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0009",
+        "multi-0009-0",
+        "exit",
+        2274.495191
+      ],
+      "truth_ms": 2274.4951906586894,
+      "world_id": "close-waveform-stage-census-multi-crossing-0009"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 13.812863780567113,
+        "lane": 0,
+        "score": 0.35131341218948364,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0009",
+          "multi-0009-0",
+          "exit",
+          2274.495191
+        ],
+        "confidence": 0.5955475568771362,
+        "distance_ms": 414.34063292074234,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0009",
+        "multi-0009-1",
+        "exit",
+        2767.424827
+      ],
+      "truth_ms": 2767.424826543565,
+      "world_id": "close-waveform-stage-census-multi-crossing-0009"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 59.803060422058024,
+        "lane": 1,
+        "score": 0.317983478307724,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0009",
+          "multi-0009-0",
+          "exit",
+          2274.495191
+        ],
+        "confidence": 0.5955475568771362,
+        "distance_ms": 907.2702688056183,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0009",
+        "multi-0009-2",
+        "exit",
+        3260.354462
+      ],
+      "truth_ms": 3260.354462428441,
+      "world_id": "close-waveform-stage-census-multi-crossing-0009"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 21.84618766693302,
+        "lane": 0,
+        "score": 0.56781405210495,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0015",
+          "multi-0015-0",
+          "exit",
+          2280.209732
+        ],
+        "confidence": 0.56781405210495,
+        "distance_ms": 21.84618766693302,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0015",
+        "multi-0015-0",
+        "exit",
+        2280.209732
+      ],
+      "truth_ms": 2280.2097319228224,
+      "world_id": "close-waveform-stage-census-multi-crossing-0015"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 80.3098267337241,
+        "lane": 0,
+        "score": 0.38150784373283386,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0015",
+          "multi-0015-1",
+          "exit",
+          2878.17849
+        ],
+        "confidence": 0.39927512407302856,
+        "distance_ms": 170.2501131728509,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0015",
+        "multi-0015-1",
+        "exit",
+        2878.17849
+      ],
+      "truth_ms": 2878.178490173897,
+      "world_id": "close-waveform-stage-census-multi-crossing-0015"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 27.561114969950268,
+        "lane": 0,
+        "score": 0.5848464965820312,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0015",
+          "multi-0015-1",
+          "exit",
+          2878.17849
+        ],
+        "confidence": 0.39927512407302856,
+        "distance_ms": 768.2188714239251,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0015",
+        "multi-0015-2",
+        "exit",
+        3476.147248
+      ],
+      "truth_ms": 3476.147248424971,
+      "world_id": "close-waveform-stage-census-multi-crossing-0015"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 69.49101266782782,
+        "lane": 0,
+        "score": 0.6292380690574646,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0021",
+          "multi-0021-0",
+          "exit",
+          3681.012067
+        ],
+        "confidence": 0.6292380690574646,
+        "distance_ms": 69.49101266782782,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0021",
+        "multi-0021-0",
+        "exit",
+        3681.012067
+      ],
+      "truth_ms": 3681.0120674988993,
+      "world_id": "close-waveform-stage-census-multi-crossing-0021"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 243.33180912470925,
+        "lane": 1,
+        "score": 0.34757983684539795,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0021",
+          "multi-0021-0",
+          "exit",
+          3681.012067
+        ],
+        "confidence": 0.6292380690574646,
+        "distance_ms": 444.22448279051605,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0021",
+        "multi-0021-1",
+        "exit",
+        4194.727563
+      ],
+      "truth_ms": 4194.727562957243,
+      "world_id": "close-waveform-stage-census-multi-crossing-0021"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 92.59818656774314,
+        "lane": 0,
+        "score": 0.47026553750038147,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0021",
+          "multi-0021-0",
+          "exit",
+          3681.012067
+        ],
+        "confidence": 0.6292380690574646,
+        "distance_ms": 957.9399782488599,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0021",
+        "multi-0021-2",
+        "exit",
+        4708.443058
+      ],
+      "truth_ms": 4708.443058415587,
+      "world_id": "close-waveform-stage-census-multi-crossing-0021"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 42.364565903928906,
+        "lane": 0,
+        "score": 0.6112213134765625,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0027",
+          "multi-0027-0",
+          "exit",
+          3334.323148
+        ],
+        "confidence": 0.6112213134765625,
+        "distance_ms": 42.364565903928906,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0027",
+        "multi-0027-0",
+        "exit",
+        3334.323148
+      ],
+      "truth_ms": 3334.323148341929,
+      "world_id": "close-waveform-stage-census-multi-crossing-0027"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 63.0746349091537,
+        "lane": 1,
+        "score": 0.30388668179512024,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0027",
+          "multi-0027-0",
+          "exit",
+          3334.323148
+        ],
+        "confidence": 0.6112213134765625,
+        "distance_ms": 494.45059043300125,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0027",
+        "multi-0027-1",
+        "exit",
+        3871.138305
+      ],
+      "truth_ms": 3871.138304678859,
+      "world_id": "close-waveform-stage-census-multi-crossing-0027"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 100.82854421458796,
+        "lane": 1,
+        "score": 0.2871563136577606,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0027",
+          "multi-0027-0",
+          "exit",
+          3334.323148
+        ],
+        "confidence": 0.6112213134765625,
+        "distance_ms": 1031.265746769931,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0027",
+        "multi-0027-2",
+        "exit",
+        4407.953461
+      ],
+      "truth_ms": 4407.953461015789,
+      "world_id": "close-waveform-stage-census-multi-crossing-0027"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 115.63039821809434,
+        "lane": 0,
+        "score": 0.13555115461349487,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0033",
+          "multi-0033-1",
+          "exit",
+          4165.914826
+        ],
+        "confidence": 0.6079573631286621,
+        "distance_ms": 582.4779725783646,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0033",
+        "multi-0033-0",
+        "exit",
+        3552.588001
+      ],
+      "truth_ms": 3552.5880013633623,
+      "world_id": "close-waveform-stage-census-multi-crossing-0033"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 30.848851703110086,
+        "lane": 0,
+        "score": 0.6079573631286621,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0033",
+          "multi-0033-1",
+          "exit",
+          4165.914826
+        ],
+        "confidence": 0.6079573631286621,
+        "distance_ms": 30.848851703110086,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0033",
+        "multi-0033-1",
+        "exit",
+        4165.914826
+      ],
+      "truth_ms": 4165.914825644837,
+      "world_id": "close-waveform-stage-census-multi-crossing-0033"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 70.94440498839595,
+        "lane": 0,
+        "score": 0.4252151846885681,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0033",
+          "multi-0033-1",
+          "exit",
+          4165.914826
+        ],
+        "confidence": 0.6079573631286621,
+        "distance_ms": 644.1756759845848,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0033",
+        "multi-0033-2",
+        "exit",
+        4779.24165
+      ],
+      "truth_ms": 4779.241649926312,
+      "world_id": "close-waveform-stage-census-multi-crossing-0033"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 45.98117430669299,
+        "lane": 0,
+        "score": 0.6516399383544922,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0039",
+          "multi-0039-0",
+          "exit",
+          2309.403213
+        ],
+        "confidence": 0.6516399383544922,
+        "distance_ms": 45.98117430669299,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0039",
+        "multi-0039-0",
+        "exit",
+        2309.403213
+      ],
+      "truth_ms": 2309.403213215629,
+      "world_id": "close-waveform-stage-census-multi-crossing-0039"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 98.82735262321148,
+        "lane": 1,
+        "score": 0.36526235938072205,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0039",
+          "multi-0039-1",
+          "exit",
+          2751.462155
+        ],
+        "confidence": 0.3828815221786499,
+        "distance_ms": 298.5813484747787,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0039",
+        "multi-0039-1",
+        "exit",
+        2751.462155
+      ],
+      "truth_ms": 2751.4621545396185,
+      "world_id": "close-waveform-stage-census-multi-crossing-0039"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 6.859436832595293,
+        "lane": 1,
+        "score": 0.33500754833221436,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0039",
+          "multi-0039-1",
+          "exit",
+          2751.462155
+        ],
+        "confidence": 0.3828815221786499,
+        "distance_ms": 740.6402897987678,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0039",
+        "multi-0039-2",
+        "exit",
+        3193.521096
+      ],
+      "truth_ms": 3193.5210958636076,
+      "world_id": "close-waveform-stage-census-multi-crossing-0039"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 39.18024671498324,
+        "lane": 0,
+        "score": 0.6234563589096069,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0045",
+          "multi-0045-0",
+          "exit",
+          3468.120648
+        ],
+        "confidence": 0.6234563589096069,
+        "distance_ms": 39.18024671498324,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0045",
+        "multi-0045-0",
+        "exit",
+        3468.120648
+      ],
+      "truth_ms": 3468.120647740569,
+      "world_id": "close-waveform-stage-census-multi-crossing-0045"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 33.89718712998774,
+        "lane": 1,
+        "score": 0.327619343996048,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0045",
+          "multi-0045-1",
+          "exit",
+          4074.652494
+        ],
+        "confidence": 0.3931916356086731,
+        "distance_ms": 395.81702407007333,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0045",
+        "multi-0045-1",
+        "exit",
+        4074.652494
+      ],
+      "truth_ms": 4074.6524935483417,
+      "world_id": "close-waveform-stage-census-multi-crossing-0045"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 6.810925729013434,
+        "lane": 0,
+        "score": 0.4856831133365631,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0045",
+          "multi-0045-1",
+          "exit",
+          4074.652494
+        ],
+        "confidence": 0.3931916356086731,
+        "distance_ms": 1002.3488698778465,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0045",
+        "multi-0045-2",
+        "exit",
+        4681.184339
+      ],
+      "truth_ms": 4681.184339356115,
+      "world_id": "close-waveform-stage-census-multi-crossing-0045"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 15.317694139179366,
+        "lane": 0,
+        "score": 0.6479828953742981,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0057",
+          "multi-0057-0",
+          "exit",
+          2252.787906
+        ],
+        "confidence": 0.6479828953742981,
+        "distance_ms": 15.317694139179366,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0057",
+        "multi-0057-0",
+        "exit",
+        2252.787906
+      ],
+      "truth_ms": 2252.787906208413,
+      "world_id": "close-waveform-stage-census-multi-crossing-0057"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 61.65654388311168,
+        "lane": 1,
+        "score": 0.37331080436706543,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0057",
+          "multi-0057-2",
+          "exit",
+          3357.497993
+        ],
+        "confidence": 0.5362040996551514,
+        "distance_ms": 428.4321073773808,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0057",
+        "multi-0057-1",
+        "exit",
+        2805.14295
+      ],
+      "truth_ms": 2805.142949538967,
+      "world_id": "close-waveform-stage-census-multi-crossing-0057"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 23.138963767338282,
+        "lane": 0,
+        "score": 0.5438960194587708,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0057",
+          "multi-0057-2",
+          "exit",
+          3357.497993
+        ],
+        "confidence": 0.5362040996551514,
+        "distance_ms": 123.92293595317278,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0057",
+        "multi-0057-2",
+        "exit",
+        3357.497993
+      ],
+      "truth_ms": 3357.4979928695207,
+      "world_id": "close-waveform-stage-census-multi-crossing-0057"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 53.24082486947691,
+        "lane": 0,
+        "score": 0.6207902431488037,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0063",
+          "multi-0063-0",
+          "exit",
+          3262.14913
+        ],
+        "confidence": 0.6207902431488037,
+        "distance_ms": 53.24082486947691,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0063",
+        "multi-0063-0",
+        "exit",
+        3262.14913
+      ],
+      "truth_ms": 3262.149130291131,
+      "world_id": "close-waveform-stage-census-multi-crossing-0063"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 266.5869965318807,
+        "lane": 0,
+        "score": 0.5117514133453369,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0063",
+          "multi-0063-1",
+          "exit",
+          3716.078217
+        ],
+        "confidence": 0.4209798574447632,
+        "distance_ms": 332.4555508124495,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0063",
+        "multi-0063-1",
+        "exit",
+        3716.078217
+      ],
+      "truth_ms": 3716.0782166118297,
+      "world_id": "close-waveform-stage-census-multi-crossing-0063"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 146.06036442350432,
+        "lane": 0,
+        "score": 0.45253077149391174,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0063",
+          "multi-0063-1",
+          "exit",
+          3716.078217
+        ],
+        "confidence": 0.4209798574447632,
+        "distance_ms": 786.3846371331483,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0063",
+        "multi-0063-2",
+        "exit",
+        4170.007303
+      ],
+      "truth_ms": 4170.007302932529,
+      "world_id": "close-waveform-stage-census-multi-crossing-0063"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 12.78737704046398,
+        "lane": 0,
+        "score": 0.602666974067688,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0069",
+          "multi-0069-0",
+          "exit",
+          3315.833495
+        ],
+        "confidence": 0.602666974067688,
+        "distance_ms": 12.78737704046398,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0069",
+        "multi-0069-0",
+        "exit",
+        3315.833495
+      ],
+      "truth_ms": 3315.833495198436,
+      "world_id": "close-waveform-stage-census-multi-crossing-0069"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 7.301764266026112,
+        "lane": 0,
+        "score": 0.39413726329803467,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0069",
+          "multi-0069-1",
+          "exit",
+          3862.630841
+        ],
+        "confidence": 0.38555824756622314,
+        "distance_ms": 327.110102053226,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0069",
+        "multi-0069-1",
+        "exit",
+        3862.630841
+      ],
+      "truth_ms": 3862.6308411642785,
+      "world_id": "close-waveform-stage-census-multi-crossing-0069"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 41.938442823052355,
+        "lane": 0,
+        "score": 0.5783320665359497,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0069",
+          "multi-0069-1",
+          "exit",
+          3862.630841
+        ],
+        "confidence": 0.38555824756622314,
+        "distance_ms": 873.9074480190684,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0069",
+        "multi-0069-2",
+        "exit",
+        4409.428187
+      ],
+      "truth_ms": 4409.428187130121,
+      "world_id": "close-waveform-stage-census-multi-crossing-0069"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 77.67526051123559,
+        "lane": 0,
+        "score": 0.6164722442626953,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0075",
+          "multi-0075-0",
+          "exit",
+          3386.965135
+        ],
+        "confidence": 0.6164722442626953,
+        "distance_ms": 77.67526051123559,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0075",
+        "multi-0075-0",
+        "exit",
+        3386.965135
+      ],
+      "truth_ms": 3386.965135279971,
+      "world_id": "close-waveform-stage-census-multi-crossing-0075"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 6.822229046162647,
+        "lane": 0,
+        "score": 0.4125044047832489,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0075",
+          "multi-0075-2",
+          "exit",
+          4770.923475
+        ],
+        "confidence": 0.5230197906494141,
+        "distance_ms": 590.8299455875513,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0075",
+        "multi-0075-1",
+        "exit",
+        4078.944305
+      ],
+      "truth_ms": 4078.9443051814533,
+      "world_id": "close-waveform-stage-census-multi-crossing-0075"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 101.14922431393188,
+        "lane": 0,
+        "score": 0.5230197906494141,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0075",
+          "multi-0075-2",
+          "exit",
+          4770.923475
+        ],
+        "confidence": 0.5230197906494141,
+        "distance_ms": 101.14922431393188,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0075",
+        "multi-0075-2",
+        "exit",
+        4770.923475
+      ],
+      "truth_ms": 4770.923475082936,
+      "world_id": "close-waveform-stage-census-multi-crossing-0075"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 43.6089283156507,
+        "lane": 0,
+        "score": 0.6324812769889832,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0093",
+          "multi-0093-0",
+          "exit",
+          3258.251872
+        ],
+        "confidence": 0.6324812769889832,
+        "distance_ms": 43.6089283156507,
+        "lane": 0
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0093",
+        "multi-0093-0",
+        "exit",
+        3258.251872
+      ],
+      "truth_ms": 3258.251872134395,
+      "world_id": "close-waveform-stage-census-multi-crossing-0093"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "multi_crossing",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 80.73087820935325,
+        "lane": 1,
+        "score": 0.3366273045539856,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0093",
+          "multi-0093-1",
+          "exit",
+          3869.82863
+        ],
+        "confidence": 0.3939477205276489,
+        "distance_ms": 517.9558151525507,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0093",
+        "multi-0093-1",
+        "exit",
+        3869.82863
+      ],
+      "truth_ms": 3869.8286300926,
+      "world_id": "close-waveform-stage-census-multi-crossing-0093"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "multi_crossing",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 118.78648138040262,
+        "lane": 0,
+        "score": 0.5494041442871094,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0093",
+          "multi-0093-1",
+          "exit",
+          3869.82863
+        ],
+        "confidence": 0.3939477205276489,
+        "distance_ms": 1129.532573110756,
+        "lane": 1
+      },
+      "pattern": "triple_exit_close",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0093",
+        "multi-0093-2",
+        "exit",
+        4481.405388
+      ],
+      "truth_ms": 4481.405388050805,
+      "world_id": "close-waveform-stage-census-multi-crossing-0093"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 3.451115401600873,
+        "lane": 0,
+        "score": 0.6308909058570862,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0001",
+          "local-multiplicity-0001-b",
+          "exit",
+          2570.195713
+        ],
+        "confidence": 0.6308909058570862,
+        "distance_ms": 3.451115401600873,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0001",
+        "local-multiplicity-0001-b",
+        "exit",
+        2570.195713
+      ],
+      "truth_ms": 2570.195713369274,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0001"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 126.19873303700797,
+        "lane": 0,
+        "score": 0.6141546368598938,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0001",
+          "local-multiplicity-0001-a",
+          "exit",
+          2794.015366
+        ],
+        "confidence": 0.4367341697216034,
+        "distance_ms": 126.19873303700797,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0001",
+        "local-multiplicity-0001-a",
+        "exit",
+        2794.015366
+      ],
+      "truth_ms": 2794.015366122636,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0001"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 6.108934662260708,
+        "lane": 0,
+        "score": 0.6277433633804321,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0013",
+          "local-multiplicity-0013-b",
+          "exit",
+          3011.592446
+        ],
+        "confidence": 0.6277433633804321,
+        "distance_ms": 6.108934662260708,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0013",
+        "local-multiplicity-0013-b",
+        "exit",
+        3011.592446
+      ],
+      "truth_ms": 3011.5924462660523,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0013"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 75.54464346844043,
+        "lane": 1,
+        "score": 0.45503631234169006,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0013",
+          "local-multiplicity-0013-a",
+          "exit",
+          3181.149705
+        ],
+        "confidence": 0.45503631234169006,
+        "distance_ms": 75.54464346844043,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0013",
+        "local-multiplicity-0013-a",
+        "exit",
+        3181.149705
+      ],
+      "truth_ms": 3181.1497050487956,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0013"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 14.027204724207877,
+        "lane": 0,
+        "score": 0.6826308965682983,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0019",
+          "local-multiplicity-0019-a",
+          "exit",
+          2159.562743
+        ],
+        "confidence": 0.6826308965682983,
+        "distance_ms": 14.027204724207877,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0019",
+        "local-multiplicity-0019-a",
+        "exit",
+        2159.562743
+      ],
+      "truth_ms": 2159.5627427258887,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0019"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 56.63376605962003,
+        "lane": 1,
+        "score": 0.36079850792884827,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0019",
+          "local-multiplicity-0019-b",
+          "exit",
+          2328.89935
+        ],
+        "confidence": 0.36079850792884827,
+        "distance_ms": 56.63376605962003,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0019",
+        "local-multiplicity-0019-b",
+        "exit",
+        2328.89935
+      ],
+      "truth_ms": 2328.899349506151,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0019"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 156.39796870902182,
+        "lane": 0,
+        "score": 0.651115357875824,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0025",
+          "local-multiplicity-0025-a",
+          "exit",
+          2943.900155
+        ],
+        "confidence": 0.651115357875824,
+        "distance_ms": 156.39796870902182,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0025",
+        "local-multiplicity-0025-a",
+        "exit",
+        2943.900155
+      ],
+      "truth_ms": 2943.900155001852,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0025"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 0.39463235999028257,
+        "lane": 1,
+        "score": 0.371743381023407,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0025",
+          "local-multiplicity-0025-b",
+          "exit",
+          3200.225451
+        ],
+        "confidence": 0.371743381023407,
+        "distance_ms": 0.39463235999028257,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0025",
+        "local-multiplicity-0025-b",
+        "exit",
+        3200.225451
+      ],
+      "truth_ms": 3200.225450735824,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0025"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 73.43723059162039,
+        "lane": 1,
+        "score": 0.39716973900794983,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0031",
+          "local-multiplicity-0031-a",
+          "exit",
+          2527.188463
+        ],
+        "confidence": 0.39716973900794983,
+        "distance_ms": 73.43723059162039,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0031",
+        "local-multiplicity-0031-a",
+        "exit",
+        2527.188463
+      ],
+      "truth_ms": 2527.1884629486585,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0031"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 124.7772059964318,
+        "lane": 1,
+        "score": 0.39716973900794983,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0031",
+          "local-multiplicity-0031-a",
+          "exit",
+          2527.188463
+        ],
+        "confidence": 0.39716973900794983,
+        "distance_ms": 124.7772059964318,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0031",
+        "local-multiplicity-0031-b",
+        "exit",
+        2725.4029
+      ],
+      "truth_ms": 2725.4028995367107,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0031"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 52.10066371433595,
+        "lane": 1,
+        "score": 0.3613949418067932,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0037",
+          "local-multiplicity-0037-a",
+          "exit",
+          2919.404627
+        ],
+        "confidence": 0.3613949418067932,
+        "distance_ms": 52.10066371433595,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0037",
+        "local-multiplicity-0037-a",
+        "exit",
+        2919.404627
+      ],
+      "truth_ms": 2919.404626976375,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0037"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 135.30814629896759,
+        "lane": 1,
+        "score": 0.3613949418067932,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0037",
+          "local-multiplicity-0037-a",
+          "exit",
+          2919.404627
+        ],
+        "confidence": 0.3613949418067932,
+        "distance_ms": 135.30814629896759,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0037",
+        "local-multiplicity-0037-b",
+        "exit",
+        3002.61211
+      ],
+      "truth_ms": 3002.6121095610065,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0037"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 27.853113313772155,
+        "lane": 0,
+        "score": 0.6512477993965149,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0049",
+          "local-multiplicity-0049-a",
+          "exit",
+          2640.93651
+        ],
+        "confidence": 0.6512477993965149,
+        "distance_ms": 27.853113313772155,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0049",
+        "local-multiplicity-0049-a",
+        "exit",
+        2640.93651
+      ],
+      "truth_ms": 2640.9365096586894,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0049"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 117.37294482863172,
+        "lane": 1,
+        "score": 0.37643057107925415,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0049",
+          "local-multiplicity-0049-b",
+          "exit",
+          2885.484237
+        ],
+        "confidence": 0.37643057107925415,
+        "distance_ms": 117.37294482863172,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0049",
+        "local-multiplicity-0049-b",
+        "exit",
+        2885.484237
+      ],
+      "truth_ms": 2885.4842371588434,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0049"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 318.1936782198036,
+        "lane": 0,
+        "score": 0.0969369038939476,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0055",
+          "local-multiplicity-0055-b",
+          "exit",
+          2741.310854
+        ],
+        "confidence": 0.677473247051239,
+        "distance_ms": 350.8468993356969,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0055",
+        "local-multiplicity-0055-a",
+        "exit",
+        2563.513477
+      ],
+      "truth_ms": 2563.5134768114804,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0055"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 173.04952247655547,
+        "lane": 0,
+        "score": 0.677473247051239,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0055",
+          "local-multiplicity-0055-b",
+          "exit",
+          2741.310854
+        ],
+        "confidence": 0.677473247051239,
+        "distance_ms": 173.04952247655547,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0055",
+        "local-multiplicity-0055-b",
+        "exit",
+        2741.310854
+      ],
+      "truth_ms": 2741.310853670622,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0055"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 379.5814688709952,
+        "lane": 0,
+        "score": 0.6979508996009827,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0061",
+          "local-multiplicity-0061-b",
+          "exit",
+          3405.264336
+        ],
+        "confidence": 0.6979508996009827,
+        "distance_ms": 379.5814688709952,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0061",
+        "local-multiplicity-0061-a",
+        "exit",
+        3188.633266
+      ],
+      "truth_ms": 3188.633266429426,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0061"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 162.9503990970511,
+        "lane": 0,
+        "score": 0.6979508996009827,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0061",
+          "local-multiplicity-0061-b",
+          "exit",
+          3405.264336
+        ],
+        "confidence": 0.6979508996009827,
+        "distance_ms": 162.9503990970511,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0061",
+        "local-multiplicity-0061-b",
+        "exit",
+        3405.264336
+      ],
+      "truth_ms": 3405.26433620337,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0061"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 91.19503284019947,
+        "lane": 0,
+        "score": 0.611699104309082,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0079",
+          "local-multiplicity-0079-a",
+          "exit",
+          2062.188692
+        ],
+        "confidence": 0.611699104309082,
+        "distance_ms": 91.19503284019947,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0079",
+        "local-multiplicity-0079-a",
+        "exit",
+        2062.188692
+      ],
+      "truth_ms": 2062.1886924257037,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0079"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 54.25244904294914,
+        "lane": 1,
+        "score": 0.34039756655693054,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0079",
+          "local-multiplicity-0079-a",
+          "exit",
+          2062.188692
+        ],
+        "confidence": 0.611699104309082,
+        "distance_ms": 493.618099330984,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0079",
+        "local-multiplicity-0079-b",
+        "exit",
+        2647.001825
+      ],
+      "truth_ms": 2647.001824596887,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0079"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 66.60457835656007,
+        "lane": 0,
+        "score": 0.5766816735267639,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0091",
+          "local-multiplicity-0091-a",
+          "exit",
+          2788.054478
+        ],
+        "confidence": 0.5766816735267639,
+        "distance_ms": 66.60457835656007,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0091",
+        "local-multiplicity-0091-a",
+        "exit",
+        2788.054478
+      ],
+      "truth_ms": 2788.0544780800155,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0091"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": false,
+        "distance_ms": 22.630391820695877,
+        "lane": 0,
+        "score": 0.42344823479652405,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0091",
+          "local-multiplicity-0091-b",
+          "exit",
+          3378.622091
+        ],
+        "confidence": 0.35928261280059814,
+        "distance_ms": 27.64569828666663,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0091",
+        "local-multiplicity-0091-b",
+        "exit",
+        3378.622091
+      ],
+      "truth_ms": 3378.622091107427,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0091"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 101.2473222120193,
+        "lane": 0,
+        "score": 0.5629872679710388,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0097",
+          "local-multiplicity-0097-a",
+          "exit",
+          3807.625576
+        ],
+        "confidence": 0.5629872679710388,
+        "distance_ms": 101.2473222120193,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0097",
+        "local-multiplicity-0097-a",
+        "exit",
+        3807.625576
+      ],
+      "truth_ms": 3807.625576090412,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0097"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 36.83843238508916,
+        "lane": 1,
+        "score": 0.38068830966949463,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0097",
+          "local-multiplicity-0097-b",
+          "exit",
+          4095.635236
+        ],
+        "confidence": 0.38068830966949463,
+        "distance_ms": 36.83843238508916,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0097",
+        "local-multiplicity-0097-b",
+        "exit",
+        4095.635236
+      ],
+      "truth_ms": 4095.6352364343534,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0097"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 3.664082081822471,
+        "lane": 1,
+        "score": 0.3580397069454193,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0103",
+          "local-multiplicity-0103-b",
+          "exit",
+          3510.714569
+        ],
+        "confidence": 0.3580397069454193,
+        "distance_ms": 3.664082081822471,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0103",
+        "local-multiplicity-0103-b",
+        "exit",
+        3510.714569
+      ],
+      "truth_ms": 3510.714568793496,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0103"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 126.29458706410105,
+        "lane": 1,
+        "score": 0.3580397069454193,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0103",
+          "local-multiplicity-0103-b",
+          "exit",
+          3510.714569
+        ],
+        "confidence": 0.3580397069454193,
+        "distance_ms": 126.29458706410105,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0103",
+        "local-multiplicity-0103-a",
+        "exit",
+        3633.345074
+      ],
+      "truth_ms": 3633.3450737757744,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0103"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 5.43517540880066,
+        "lane": 0,
+        "score": 0.6259057521820068,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0109",
+          "local-multiplicity-0109-a",
+          "exit",
+          2350.553938
+        ],
+        "confidence": 0.6259057521820068,
+        "distance_ms": 5.43517540880066,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0109",
+        "local-multiplicity-0109-a",
+        "exit",
+        2350.553938
+      ],
+      "truth_ms": 2350.5539376686033,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "downstream_settlement_or_support",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 71.14899066458838,
+        "lane": 1,
+        "score": 0.39710769057273865,
+        "threshold": 0.35
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0109",
+          "local-multiplicity-0109-b",
+          "exit",
+          2485.152968
+        ],
+        "confidence": 0.39710769057273865,
+        "distance_ms": 71.14899066458838,
+        "lane": 1
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0109",
+        "local-multiplicity-0109-b",
+        "exit",
+        2485.152968
+      ],
+      "truth_ms": 2485.152968408832,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+    },
+    {
+      "baseline_final_matched": false,
+      "family": "local_multiplicity",
+      "miss_morphology": "accepted_peak_assigned_other_truth",
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 119.29574035117457,
+        "lane": 0,
+        "score": 0.7057555913925171,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0115",
+          "local-multiplicity-0115-a",
+          "exit",
+          2410.129786
+        ],
+        "confidence": 0.7057555913925171,
+        "distance_ms": 119.29574035117457,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": false,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0115",
+        "local-multiplicity-0115-b",
+        "exit",
+        2385.494113
+      ],
+      "truth_ms": 2385.4941133585785,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0115"
+    },
+    {
+      "baseline_final_matched": true,
+      "family": "local_multiplicity",
+      "miss_morphology": null,
+      "nearest_local_max": {
+        "above_threshold": true,
+        "distance_ms": 94.66006808272414,
+        "lane": 0,
+        "score": 0.7057555913925171,
+        "threshold": 0.45
+      },
+      "nearest_raw_peak": {
+        "assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0115",
+          "local-multiplicity-0115-a",
+          "exit",
+          2410.129786
+        ],
+        "confidence": 0.7057555913925171,
+        "distance_ms": 94.66006808272414,
+        "lane": 0
+      },
+      "pattern": "local_double_exit",
+      "raw_decoder_matched": true,
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0115",
+        "local-multiplicity-0115-a",
+        "exit",
+        2410.129786
+      ],
+      "truth_ms": 2410.129785627029,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0115"
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026120010,
+  "seed_disposition": "consumed_scientific_do_not_reuse",
+  "summary": {
+    "by_family": {
+      "local_multiplicity": {
+        "baseline_matched": 23,
+        "baseline_missed": 7,
+        "close_truths": 30,
+        "downstream_settlement_fraction": 0.5714285714285714,
+        "miss_morphology": {
+          "accepted_peak_assigned_other_truth": 3,
+          "downstream_settlement_or_support": 4
+        },
+        "missed_raw_decoder_matched": 4,
+        "missed_raw_decoder_unmatched": 3,
+        "raw_decoder_underproposal_fraction": 0.42857142857142855
+      },
+      "multi_crossing": {
+        "baseline_matched": 23,
+        "baseline_missed": 16,
+        "close_truths": 39,
+        "downstream_settlement_fraction": 0.3125,
+        "miss_morphology": {
+          "accepted_peak_assigned_other_truth": 11,
+          "downstream_settlement_or_support": 5
+        },
+        "missed_raw_decoder_matched": 5,
+        "missed_raw_decoder_unmatched": 11,
+        "raw_decoder_underproposal_fraction": 0.6875
+      }
+    },
+    "by_pattern": {
+      "local_double_exit": {
+        "baseline_matched": 23,
+        "baseline_missed": 7,
+        "close_truths": 30,
+        "downstream_settlement_fraction": 0.5714285714285714,
+        "miss_morphology": {
+          "accepted_peak_assigned_other_truth": 3,
+          "downstream_settlement_or_support": 4
+        },
+        "missed_raw_decoder_matched": 4,
+        "missed_raw_decoder_unmatched": 3,
+        "raw_decoder_underproposal_fraction": 0.42857142857142855
+      },
+      "triple_exit_close": {
+        "baseline_matched": 23,
+        "baseline_missed": 16,
+        "close_truths": 39,
+        "downstream_settlement_fraction": 0.3125,
+        "miss_morphology": {
+          "accepted_peak_assigned_other_truth": 11,
+          "downstream_settlement_or_support": 5
+        },
+        "missed_raw_decoder_matched": 5,
+        "missed_raw_decoder_unmatched": 11,
+        "raw_decoder_underproposal_fraction": 0.6875
+      }
+    },
+    "overall": {
+      "baseline_matched": 46,
+      "baseline_missed": 23,
+      "close_truths": 69,
+      "downstream_settlement_fraction": 0.391304347826087,
+      "miss_morphology": {
+        "accepted_peak_assigned_other_truth": 14,
+        "downstream_settlement_or_support": 9
+      },
+      "missed_raw_decoder_matched": 9,
+      "missed_raw_decoder_unmatched": 14,
+      "raw_decoder_underproposal_fraction": 0.6086956521739131
+    }
+  },
+  "synthetic_only": true,
+  "worlds": 52
+}
