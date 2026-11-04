@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "passage_lifecycle_burst_ownership_census_seed_collision_abort",
+  "date": "2026-11-04",
+  "decision": "technical_abort_seed_collision_no_scientific_result",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "conflicting_seed": 2026117190,
+  "authoritative_prior_consumer": {
+    "freeze": "pipeline/passage/benchmark/receipts/pre-settlement-burst-census-freeze-20261104.json",
+    "result": "pipeline/passage/benchmark/receipts/pre-settlement-burst-census-20261104.json",
+    "decision": "burst_anchor_information_reject"
+  },
+  "invalid_attempt": {
+    "freeze": "pipeline/passage/benchmark/receipts/lifecycle-burst-ownership-census-freeze-20261104.json",
+    "helper_sha256": "133e0f1197a6a889bae2de5c8736479cb447188bcec597731c0806f4b595fcba",
+    "status": "generation_started_then_stopped_after_seed_collision_was_discovered"
+  },
+  "seed_disposition": {
+    "2026117190": "already_consumed_by_pre_settlement_burst_census_do_not_reuse"
+  },
+  "policy": "The lifecycle burst run is invalid regardless of any partial work because it reused an already-consumed synthetic seed. No population, coverage, latency, model, holdout, or reviewed-real inference may be taken from it. The active helper is retired rather than rerun or retuned."
+}
