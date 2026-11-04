@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_complete_route_owner_census_v2_training_binding_abort",
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "failure_stage": "provenance_review_before_scientific_generation",
+  "failure": "The v2 helper and technical smoke used the final opt-in scorer-label retention API in pipeline/passage/training/train.py, but the v2 freeze did not bind that dependency hash. No v2 scientific result was generated.",
+  "seed_disposition": {
+    "2026118880": "consumed_technical_only_do_not_reuse",
+    "2026118890": "retired_unused_do_not_reuse"
+  },
+  "scientific_world_generation_started": false,
+  "repair": "V3 binds both the census helper and pipeline/passage/training/train.py and uses fresh technical/scientific seeds."
+}

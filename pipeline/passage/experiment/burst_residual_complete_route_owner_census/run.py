@@ -41,21 +41,22 @@ from pipeline.passage.training.train import (
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
+TRAINING_SOURCE = ROOT / "pipeline/passage/training/train.py"
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v2-freeze-20261104.json"
+    "burst-residual-complete-route-owner-census-v3-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v2-smoke-20261104.json"
+    "burst-residual-complete-route-owner-census-v3-smoke-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v2-20261104.json"
+    "burst-residual-complete-route-owner-census-v3-20261104.json"
 )
 
-TECHNICAL_SEED = 2026118880
-SCIENTIFIC_SEED = 2026118890
+TECHNICAL_SEED = 2026118900
+SCIENTIFIC_SEED = 2026118910
 PROTOCOL = {
     "seed": SCIENTIFIC_SEED,
     "source_counts": {
@@ -982,6 +983,10 @@ def _freeze_payload() -> dict[str, Any]:
         "gate": GATE,
         "technical_seed": TECHNICAL_SEED,
         "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
+        "training_source": {
+            "path": str(TRAINING_SOURCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(TRAINING_SOURCE),
+        },
         "qualified_burst_owner": {
             "result": (
                 "pipeline/passage/benchmark/receipts/"
@@ -1033,6 +1038,20 @@ def _freeze_payload() -> dict[str, Any]:
                 "was made opt-in. The final API keeps default training builds "
                 "identity-free and retains scorer labels only for this diagnostic, "
                 "so the earlier smoke cannot bind the final helper bytes."
+            ),
+        },
+        "supersedes_unbound_training_dependency": {
+            "receipt": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-complete-route-owner-census-v2-training-"
+                "binding-abort-20261104.json"
+            ),
+            "technical_seed": 2026118880,
+            "retired_unused_scientific_seed": 2026118890,
+            "reason": (
+                "The v2 helper and technical smoke used the final opt-in scorer-"
+                "label API, but the freeze did not bind pipeline/passage/training/"
+                "train.py. V3 binds that dependency explicitly and uses fresh seeds."
             ),
         },
         "prior_census_caveat": {
@@ -1178,6 +1197,7 @@ def _technical_smoke() -> dict[str, Any]:
         "route_renumber_invariant": True,
         "source_p065_sha256": source_sha,
         "helper_sha256": sha256_file(Path(__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
         "summary": left,
         "policy": (
             "Technical-only smoke. No scientific population inference, model "
@@ -1200,13 +1220,21 @@ def _run() -> dict[str, Any]:
         raise FileNotFoundError(f"missing freeze: {FREEZE}")
     freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
     expected = _freeze_payload()
-    for key in ("protocol", "gate", "helper_sha256", "owner_sources"):
+    for key in (
+        "protocol",
+        "gate",
+        "helper_sha256",
+        "owner_sources",
+        "training_source",
+    ):
         if freeze.get(key) != expected.get(key):
             raise RuntimeError(f"route-owner census freeze mismatch: {key}")
     smoke = json.loads(SMOKE.read_text(encoding="utf-8"))
     if (
         smoke.get("seed") != TECHNICAL_SEED
         or smoke.get("helper_sha256") != expected["helper_sha256"]
+        or smoke.get("training_source_sha256")
+        != expected["training_source"]["sha256"]
     ):
         raise RuntimeError("route-owner technical smoke does not match helper")
     base, metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
@@ -1282,6 +1310,7 @@ def _run() -> dict[str, Any]:
         "production_action": "none_P065_retained",
         "source_p065_sha256": source_sha,
         "helper_sha256": sha256_file(Path(__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
         "protocol": PROTOCOL,
         "gate": gate,
         "pattern_population": pattern_population,
