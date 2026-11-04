@@ -10,12 +10,14 @@ for drill-down when the coarse view is not enough.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 from collections import Counter, defaultdict
 import datetime as dt
 import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import sqlite3
 from typing import Any, Mapping
@@ -34,6 +36,11 @@ from pipeline.recognition.half_lifecycle import (
     rules_from_candidate,
 )
 from pipeline.recording.library import SITE_TIME_ZONE
+from pipeline.recording.policy import default_automatic_recordings_dir
+from pipeline.recording.timing import load_timing_rows
+
+
+RECORDING_CONTEXT_MAX_FRAME_DELTA = 90
 
 
 def _sha256(path: Path) -> str:
@@ -49,6 +56,181 @@ def _rows(path: Path) -> list[sqlite3.Row]:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
         return list(_capture_rows(database))
+
+
+def _recording_context_by_capture(
+    rows: list[Mapping[str, Any]],
+    events: list[Mapping[str, Any]],
+    recordings_root: Path,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """Find exact saved recording samples for representative review captures."""
+
+    root = recordings_root.expanduser().resolve()
+    if not root.is_dir() or not events:
+        return {}, {
+            "available": root.is_dir(),
+            "requested": len(events),
+            "found": 0,
+            "exact": 0,
+            "nearest": 0,
+            "missing": len(events),
+        }
+
+    by_capture = {str(row["capture_id"]): row for row in rows}
+    wanted: dict[str, tuple[str, float, str, str, int]] = {}
+    run_ids: set[str] = set()
+    for event in events:
+        capture_id = str(event["representative_capture_id"])
+        row = by_capture.get(capture_id)
+        if row is None:
+            continue
+        run_id = str(row["run_id"])
+        slot = str(row["slot_id"]).upper()
+        frame_index = int(row["frame_index"])
+        frame_key = f"{run_id}:{slot}:{frame_index}"
+        wanted[frame_key] = (
+            capture_id,
+            float(row["created_at"]),
+            run_id,
+            slot,
+            frame_index,
+        )
+        run_ids.add(run_id)
+    if not wanted:
+        return {}, {
+            "available": True,
+            "requested": len(events),
+            "found": 0,
+            "exact": 0,
+            "nearest": 0,
+            "missing": len(events),
+        }
+
+    request_times = sorted(created_at for _, created_at, *_ in wanted.values())
+    candidates: list[Path] = []
+    try:
+        with os.scandir(root) as sessions:
+            for session in sessions:
+                if not session.is_dir():
+                    continue
+                name = session.name
+                if len(name) < 15:
+                    continue
+                try:
+                    started = dt.datetime.strptime(name[:15], "%Y%m%d_%H%M%S").replace(
+                        tzinfo=SITE_TIME_ZONE
+                    ).timestamp()
+                except ValueError:
+                    continue
+                position = bisect_left(request_times, started - 10.0)
+                if (
+                    position < len(request_times)
+                    and request_times[position] <= started + 120.0
+                ):
+                    candidates.append(Path(session.path))
+    except OSError:
+        candidates = []
+
+    found: dict[str, dict[str, Any]] = {}
+    nearest: dict[str, dict[str, Any]] = {}
+    requested_by_source: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
+    for capture_id, _created_at, run_id, slot, frame_index in wanted.values():
+        requested_by_source[(run_id, slot)].append((capture_id, frame_index))
+    for session_dir in sorted(candidates):
+        manifest_path = session_dir / "manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(manifest, Mapping):
+            continue
+        metadata = manifest.get("metadata")
+        metadata = metadata if isinstance(metadata, Mapping) else {}
+        session_run = str(metadata.get("engine_run_id") or "")
+        if session_run and session_run not in run_ids:
+            continue
+        videos = manifest.get("videos")
+        videos = videos if isinstance(videos, Mapping) else {}
+        raw_sampling_reasons = metadata.get("sampling_reasons")
+        sampling_reasons = (
+            [str(reason) for reason in raw_sampling_reasons]
+            if isinstance(raw_sampling_reasons, list)
+            else []
+        )
+        for timing in load_timing_rows(session_dir, manifest):
+            cameras = timing.get("cameras")
+            cameras = cameras if isinstance(cameras, Mapping) else {}
+            for slot, camera in cameras.items():
+                camera = camera if isinstance(camera, Mapping) else {}
+                frame_key = str(camera.get("frame_key") or "")
+                if not frame_key:
+                    continue
+                try:
+                    frame_run, frame_slot, raw_frame_index = frame_key.rsplit(":", 2)
+                    frame_index = int(raw_frame_index)
+                except (ValueError, TypeError):
+                    continue
+                exact_request = wanted.get(frame_key)
+                source_requests = requested_by_source.get((frame_run, frame_slot), [])
+                if exact_request is None and not source_requests:
+                    continue
+                base_location = {
+                    "session_id": session_dir.name,
+                    "slot_id": str(slot),
+                    "frame_key": frame_key,
+                    "sample_index": int(timing.get("sample_index") or 0),
+                    "video_index": int(timing.get("video_index") or 0),
+                    "encoded_at_seconds": float(timing.get("encoded_at_seconds") or 0.0),
+                    "video_file": str(videos.get(str(slot)) or ""),
+                    "target_fps": float(manifest.get("target_fps") or 0.0),
+                    "retention_class": str(metadata.get("retention_class") or ""),
+                    "sampling_reasons": sampling_reasons,
+                    "pairing_quality": timing.get("pairing_quality"),
+                }
+                if exact_request is not None:
+                    capture_id = exact_request[0]
+                    location = {
+                        **base_location,
+                        "match_kind": "exact",
+                        "frame_delta": 0,
+                    }
+                    current = found.get(capture_id)
+                    if current is None or location["target_fps"] > current["target_fps"]:
+                        found[capture_id] = location
+                    nearest.pop(capture_id, None)
+                for capture_id, requested_frame in source_requests:
+                    if capture_id in found:
+                        continue
+                    frame_delta = abs(frame_index - requested_frame)
+                    if frame_delta > RECORDING_CONTEXT_MAX_FRAME_DELTA:
+                        continue
+                    location = {
+                        **base_location,
+                        "match_kind": "nearest",
+                        "frame_delta": frame_delta,
+                    }
+                    current = nearest.get(capture_id)
+                    if (
+                        current is None
+                        or frame_delta < int(current["frame_delta"])
+                        or (
+                            frame_delta == int(current["frame_delta"])
+                            and location["target_fps"] > current["target_fps"]
+                        )
+                    ):
+                        nearest[capture_id] = location
+
+    contexts = {**nearest, **found}
+
+    return contexts, {
+        "available": True,
+        "requested": len(wanted),
+        "found": len(contexts),
+        "exact": len(found),
+        "nearest": len(nearest),
+        "missing": len(wanted) - len(contexts),
+        "candidate_sessions_scanned": len(candidates),
+    }
 
 
 def _quality_score(row: Mapping[str, Any]) -> float:
@@ -866,6 +1048,7 @@ def prepare_packet(
     candidate: Path = DEFAULT_CANDIDATE_PATH,
     review_start: float | None = None,
     review_end: float | None = None,
+    recordings_root: Path | None = None,
 ) -> dict[str, Any]:
     gallery = gallery.resolve()
     registry = registry.resolve()
@@ -888,6 +1071,14 @@ def prepare_packet(
     )
     plan = review_plan(rows, lifecycle)
     window = None
+    recording_context_summary = {
+        "available": False,
+        "requested": 0,
+        "found": 0,
+        "exact": 0,
+        "nearest": 0,
+        "missing": 0,
+    }
     if review_start is not None or review_end is not None:
         window = review_window(
             rows,
@@ -896,6 +1087,20 @@ def prepare_packet(
             start=review_start,
             end=review_end,
         )
+        resolved_recordings = (
+            default_automatic_recordings_dir()
+            if recordings_root is None
+            else recordings_root
+        )
+        locations, recording_context_summary = _recording_context_by_capture(
+            rows,
+            window["events"],
+            resolved_recordings,
+        )
+        for event in window["events"]:
+            context = locations.get(str(event["representative_capture_id"]))
+            if context is not None:
+                event["recording_context"] = context
 
     output.mkdir(parents=True, exist_ok=True)
     overview_sheets = 0
@@ -1042,6 +1247,7 @@ def prepare_packet(
         "window_return_sheets": window_return_sheets,
         "window_creation_sheets": window_creation_sheets,
         "window_overview_sheets": window_overview_sheets,
+        "recording_context_summary": recording_context_summary,
         "review_window": window,
         "source": {
             "gallery": str(gallery),
@@ -1050,6 +1256,13 @@ def prepare_packet(
             "registry_sha256": _sha256(registry),
             "candidate": str(candidate),
             "candidate_sha256": _sha256(candidate),
+            "recordings_root": str(
+                (
+                    default_automatic_recordings_dir()
+                    if recordings_root is None
+                    else recordings_root
+                ).expanduser().resolve()
+            ),
         },
         "scope": (
             "Post-routing visual-review packet. Profile sheets contain exact frozen "
@@ -1058,7 +1271,8 @@ def prepare_packet(
             "Unresolved encounters are ranked against their nearest half profile. "
             "When a review window is supplied, routing still uses full history but "
             "only window-specific half returns, unresolved cases and creations are "
-            "rendered. Review never routes identity decisions."
+            "rendered. Exact retained recording context is attached by source frame "
+            "key when available. Review never routes identity decisions."
         ),
     }
     (output / "manifest.json").write_text(
@@ -1502,6 +1716,14 @@ def main() -> None:
     parser.add_argument("--candidate", type=Path, default=DEFAULT_CANDIDATE_PATH)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
+        "--recordings-root",
+        type=Path,
+        help=(
+            "Optional automatic-recording archive root for exact source-frame "
+            "context. Defaults to the configured repository recording archive."
+        ),
+    )
+    parser.add_argument(
         "--review-start",
         help="Optional inclusive ISO-8601 review-window start with UTC offset.",
     )
@@ -1534,6 +1756,7 @@ def main() -> None:
         candidate=args.candidate,
         review_start=parse_review_time(args.review_start),
         review_end=parse_review_time(args.review_end),
+        recordings_root=args.recordings_root,
     )
     acceptance = None
     if args.review_partition is not None:
@@ -1612,6 +1835,7 @@ def main() -> None:
         "window_return_sheets": result["window_return_sheets"],
         "window_creation_sheets": result["window_creation_sheets"],
         "window_overview_sheets": result["window_overview_sheets"],
+        "recording_context_summary": result["recording_context_summary"],
         "review_window": _review_window_summary(result["review_window"]),
         "third_visit_convergence": acceptance,
     }, sort_keys=True))
