@@ -55,11 +55,39 @@
     "failed_reuse_visits": 1,
     "window_reuse_rate": 0.8,
     "wrong_automatic_targets": 0,
-    "successful_targets": [
-      "half:0075",
-      "half:0042",
-      "half:0065",
-      "half:0023"
+    "physical_return_visits": [
+      {
+        "visit_id": "half0075-nov4",
+        "encounter_ids": [
+          "a132315c60a44927",
+          "b2cd51d807893f2a",
+          "4d9754502537ceb6"
+        ],
+        "accepted_targets": ["half:0075"]
+      },
+      {
+        "visit_id": "half0042-nov4",
+        "encounter_ids": ["bbe989bbfbc8dfd9"],
+        "accepted_targets": ["half:0042"]
+      },
+      {
+        "visit_id": "half0065-nov4",
+        "encounter_ids": ["61ac9d7cfe95cb5d"],
+        "accepted_targets": ["half:0065"]
+      },
+      {
+        "visit_id": "half0023-nov4",
+        "encounter_ids": [
+          "81eb8d084dd94dd2",
+          "a1de4648cd5538bb"
+        ],
+        "accepted_targets": ["half:0023"]
+      },
+      {
+        "visit_id": "half0009-nov4",
+        "encounter_ids": ["6466410761edcfa6"],
+        "accepted_targets": ["half:0009"]
+      }
     ],
     "failure": {
       "profile_id": "half:0009",
@@ -73,14 +101,45 @@
       "retained_crop_defects": [],
       "review": "clear same-person return remained unresolved; no wrong identity was assigned"
     },
-    "uncertain_visits_excluded": 5,
-    "uncertain_groups": [
-      ["a303812a0521fed3"],
-      ["433f3a1aeb088223"],
-      ["f3a620670dd27b05", "5dd64722a59df3d4", "83b61040a4a7809e"],
-      ["d1fb4fbc381e2984", "9eb769fb2da5e9fd"],
-      ["4d2f5eccd1d1ed2b"]
+    "unresolved_physical_visits": [
+      {
+        "visit_id": "possible-half0023-morning",
+        "encounter_ids": ["a303812a0521fed3"]
+      },
+      {
+        "visit_id": "possible-half0041",
+        "encounter_ids": ["433f3a1aeb088223"]
+      },
+      {
+        "visit_id": "possible-half0055-evening",
+        "encounter_ids": [
+          "f3a620670dd27b05",
+          "5dd64722a59df3d4",
+          "83b61040a4a7809e"
+        ]
+      },
+      {
+        "visit_id": "possible-half0068",
+        "encounter_ids": [
+          "d1fb4fbc381e2984",
+          "9eb769fb2da5e9fd"
+        ]
+      },
+      {
+        "visit_id": "possible-half0049",
+        "encounter_ids": ["4d2f5eccd1d1ed2b"]
+      }
     ],
+    "unresolved_visits_excluded": 5,
+    "executable_scorer": {
+      "owner": "pipeline.recognition.half_lifecycle_review.score_physical_return_visits",
+      "scored_visits": 5,
+      "successful_visits": 4,
+      "failed_visits": 1,
+      "reuse_rate": 0.8,
+      "wrong_automatic_targets": 0,
+      "unresolved_visits_excluded": 5
+    },
     "cumulative_previous_visits": 8,
     "cumulative_previous_successes": 8,
     "cumulative_clear_visits": 13,
