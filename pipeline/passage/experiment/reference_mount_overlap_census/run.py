@@ -40,6 +40,7 @@ from pipeline.passage.training.timing import (
     apply_temporal_phase,
     camera_pair_source_skew_ms,
 )
+from pipeline.passage.training.worlds import truth_for_crowded_world
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -368,7 +369,10 @@ def _run() -> dict[str, Any]:
             )
             actors = {str(actor.actor_id): actor for actor in world.actors}
 
-            for truth in train_owner._truth_events(item):
+            # Use truth from the same temporally phased physical world that is
+            # projected below.  The pre-phase curriculum item's timestamps do
+            # not share this clock.
+            for truth in truth_for_crowded_world(world):
                 if str(truth.direction) != "exit":
                     continue
                 exit_truths += 1
