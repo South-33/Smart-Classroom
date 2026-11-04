@@ -1,0 +1,3814 @@
+{
+  "bindings": {
+    "classroom_scene_sha256": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "crowded_worlds_sha256": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "geometry_sha256": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "helper_sha256": "ea55b3479e5cbf1d45a774cd55bc222e9d365554e54779f039b7d91bc356ffe1",
+    "motion_sha256": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "production_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "scene_json_sha256": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "train_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806"
+  },
+  "date": "2026-11-04",
+  "decision": "no_material_camera_geometry_effect",
+  "dense_worlds": 96,
+  "effects_vs_current": {
+    "recovered_origins_implicit_scene": {
+      "destination_support_fraction_delta": 0.034482758620689724,
+      "dual_view_overlap_fraction_delta": 0.011494252873563218,
+      "dual_view_overlap_ge_500ms_fraction_delta": 0.011494252873563218,
+      "material_effect": false
+    },
+    "recovered_owner": {
+      "destination_support_fraction_delta": 0.034482758620689724,
+      "dual_view_overlap_fraction_delta": 0.011494252873563218,
+      "dual_view_overlap_ge_500ms_fraction_delta": 0.011494252873563218,
+      "material_effect": false
+    }
+  },
+  "exit_truths": 87,
+  "kind": "passage_reference_mount_overlap_census",
+  "paired_current_source_supported_summaries": {
+    "current_owner": {
+      "cohort": "current_owner_source_pretruth_supported",
+      "destination_posttruth_support_fraction_given_source": 0.5747126436781609,
+      "destination_posttruth_support_fraction_on_cohort": 0.5747126436781609,
+      "destination_posttruth_supported": 50,
+      "destination_posttruth_supported_given_source": 50,
+      "dual_view_overlap": 8,
+      "dual_view_overlap_fraction_given_source": 0.09195402298850575,
+      "dual_view_overlap_fraction_on_cohort": 0.09195402298850575,
+      "dual_view_overlap_ge_500ms": 8,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.09195402298850575,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.09195402298850575,
+      "handoff_gap_ms_median": 415.2657192600409,
+      "handoff_gap_supported": 50,
+      "records": 87,
+      "source_pretruth_support_fraction": 1.0,
+      "source_pretruth_supported": 87
+    },
+    "recovered_origins_implicit_scene": {
+      "cohort": "current_owner_source_pretruth_supported",
+      "destination_posttruth_support_fraction_given_source": 0.6046511627906976,
+      "destination_posttruth_support_fraction_on_cohort": 0.6091954022988506,
+      "destination_posttruth_supported": 53,
+      "destination_posttruth_supported_given_source": 52,
+      "dual_view_overlap": 9,
+      "dual_view_overlap_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_fraction_on_cohort": 0.10344827586206896,
+      "dual_view_overlap_ge_500ms": 9,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.10344827586206896,
+      "handoff_gap_ms_median": 476.1487572928145,
+      "handoff_gap_supported": 52,
+      "records": 87,
+      "source_pretruth_support_fraction": 0.9885057471264368,
+      "source_pretruth_supported": 86
+    },
+    "recovered_owner": {
+      "cohort": "current_owner_source_pretruth_supported",
+      "destination_posttruth_support_fraction_given_source": 0.6046511627906976,
+      "destination_posttruth_support_fraction_on_cohort": 0.6091954022988506,
+      "destination_posttruth_supported": 53,
+      "destination_posttruth_supported_given_source": 52,
+      "dual_view_overlap": 9,
+      "dual_view_overlap_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_fraction_on_cohort": 0.10344827586206896,
+      "dual_view_overlap_ge_500ms": 9,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.10344827586206896,
+      "handoff_gap_ms_median": 476.1487572928145,
+      "handoff_gap_supported": 52,
+      "records": 87,
+      "source_pretruth_support_fraction": 0.9885057471264368,
+      "source_pretruth_supported": 86
+    }
+  },
+  "policy": "Synthetic geometry-only diagnosis. Physical trajectories, truth, FOVs, reported yaw, and cadence are shared across variants; camera-domain randomization is disabled. Recovered-scene variants are sight-only counterfactuals, not physically resimulated worlds. No detector, tracker, Passage score, reviewed-real value, threshold, decoder or learned feature is read.",
+  "population_checks": {
+    "current_source_supported": true,
+    "exit_truths": true
+  },
+  "population_gate": {
+    "current_source_supported_min": 30,
+    "exit_truths_min": 36
+  },
+  "production_action": "none_P065_retained",
+  "records": [
+    {
+      "actor_id": "dense-0001-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 6732.8392838469745,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 262.1421810440652,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 323.8410219772304,
+          "inside_projection_count": 22,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -61.69884093316523,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 128.66955038241304,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 325.0918015755342,
+          "inside_projection_count": 20,
+          "outside_projection_count": 3,
+          "source_last_relative_ms": -196.42225119312116,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 128.66955038241304,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 325.0918015755342,
+          "inside_projection_count": 20,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -196.42225119312116,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0001"
+    },
+    {
+      "actor_id": "dense-0003-0",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 5298.320299747282,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 496.7741068728337,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 242.3486529601123,
+          "inside_projection_count": 36,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": 254.42545391272142,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 395.5355886114239,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 440.6202051174241,
+          "inside_projection_count": 30,
+          "outside_projection_count": 7,
+          "source_last_relative_ms": -45.0846165060002,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 395.5355886114239,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 440.6202051174241,
+          "inside_projection_count": 30,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": -45.0846165060002,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0003"
+    },
+    {
+      "actor_id": "dense-0003-1",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 7326.865127988275,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 31,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 23.466377295153507,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -77.18059780559543,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -77.18059780559543,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0003"
+    },
+    {
+      "actor_id": "dense-0004-1",
+      "fps": 30.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 5627.384652161995,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 240.64244901735947,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 299.8839199406839,
+          "inside_projection_count": 44,
+          "outside_projection_count": 38,
+          "source_last_relative_ms": -59.241470923324414,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 140.04364738401637,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 298.2851249925134,
+          "inside_projection_count": 41,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -158.241477608497,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 140.04364738401637,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 298.2851249925134,
+          "inside_projection_count": 41,
+          "outside_projection_count": 30,
+          "source_last_relative_ms": -158.241477608497,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0004"
+    },
+    {
+      "actor_id": "dense-0006-0",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6076.390261879393,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 47,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 58.047511768102595,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 43,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -73.94946847257506,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 43,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -73.94946847257506,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0006"
+    },
+    {
+      "actor_id": "dense-0006-1",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5710.656180725948,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 219.19033354847306,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 58.572556755626465,
+          "inside_projection_count": 50,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": 160.6177767928466,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 52.1020034887506,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 91.79149807720569,
+          "inside_projection_count": 44,
+          "outside_projection_count": 44,
+          "source_last_relative_ms": -39.68949458845509,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 52.1020034887506,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 91.79149807720569,
+          "inside_projection_count": 44,
+          "outside_projection_count": 44,
+          "source_last_relative_ms": -39.68949458845509,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0006"
+    },
+    {
+      "actor_id": "dense-0009-0",
+      "fps": 30.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 7331.3326471768205,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 1499.8208770147203,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1493.0797050180781,
+          "inside_projection_count": 46,
+          "outside_projection_count": 1,
+          "source_last_relative_ms": 6.7411719966421515,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 1401.2552397116806,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1461.2824685664445,
+          "inside_projection_count": 43,
+          "outside_projection_count": 4,
+          "source_last_relative_ms": -60.02722885476396,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 1401.2552397116806,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1461.2824685664445,
+          "inside_projection_count": 43,
+          "outside_projection_count": 4,
+          "source_last_relative_ms": -60.02722885476396,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0009"
+    },
+    {
+      "actor_id": "dense-0011-1",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 3474.008198877458,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 327.52174626476744,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 264.4093596199459,
+          "inside_projection_count": 47,
+          "outside_projection_count": 36,
+          "source_last_relative_ms": 63.11238664482153,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 188.46331567666357,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 323.9056465745757,
+          "inside_projection_count": 41,
+          "outside_projection_count": 39,
+          "source_last_relative_ms": -135.44233089791214,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 188.46331567666357,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 323.9056465745757,
+          "inside_projection_count": 41,
+          "outside_projection_count": 40,
+          "source_last_relative_ms": -135.44233089791214,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0011"
+    },
+    {
+      "actor_id": "dense-0012-1",
+      "fps": 20.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 2951.4705038039037,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 34,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 150.2682865030074,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -196.2522309490946,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -196.2522309490946,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0012"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5012.741324839996,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 33,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 1489.2528426460349,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 484.680825531309,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 646.9623843613081,
+          "inside_projection_count": 24,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -162.28155882999908,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 484.680825531309,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 646.9623843613081,
+          "inside_projection_count": 24,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -162.28155882999908,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 8258.144472288253,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 195.79794130451955,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 208.75500679074867,
+          "inside_projection_count": 30,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -12.957065486229112,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 45.3552070488804,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 208.21161027708513,
+          "inside_projection_count": 27,
+          "outside_projection_count": 30,
+          "source_last_relative_ms": -162.85640322820473,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 45.3552070488804,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 208.21161027708513,
+          "inside_projection_count": 27,
+          "outside_projection_count": 30,
+          "source_last_relative_ms": -162.85640322820473,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 11527.29492901848,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 175.40332647163632,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 205.4441721742951,
+          "inside_projection_count": 30,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -30.04084570265877,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 72.70420718271271,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 253.5353439432365,
+          "inside_projection_count": 24,
+          "outside_projection_count": 29,
+          "source_last_relative_ms": -180.8311367605238,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 72.70420718271271,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 253.5353439432365,
+          "inside_projection_count": 24,
+          "outside_projection_count": 29,
+          "source_last_relative_ms": -180.8311367605238,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6901.191594837163,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 205.8064322042046,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 114.1958919205199,
+          "inside_projection_count": 33,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": 91.61054028368471,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 205.8064322042046,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 307.69593959574013,
+          "inside_projection_count": 29,
+          "outside_projection_count": 26,
+          "source_last_relative_ms": -101.88950739153552,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 155.57643473281496,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 257.4659421243505,
+          "inside_projection_count": 29,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -101.88950739153552,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 10233.759794802216,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 821.1862576159056,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 762.2863785039935,
+          "inside_projection_count": 26,
+          "outside_projection_count": 1,
+          "source_last_relative_ms": 58.899879111912014,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 620.8934881182249,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 763.2263843894289,
+          "inside_projection_count": 19,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": -142.33289627120394,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 620.8934881182249,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 763.2263843894289,
+          "inside_projection_count": 19,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": -142.33289627120394,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0014-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 13225.781747846382,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 282.31306599404707,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 266.1091807412704,
+          "inside_projection_count": 30,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": 16.203885252776672,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 182.21879229902515,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 364.9502724252907,
+          "inside_projection_count": 23,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -182.73148012626552,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 182.21879229902515,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 364.9502724252907,
+          "inside_projection_count": 23,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -182.73148012626552,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0014"
+    },
+    {
+      "actor_id": "dense-0017-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 9261.781748586733,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 2.5624461979950865,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 19,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -265.8074588611271,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 19,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -265.8074588611271,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0017"
+    },
+    {
+      "actor_id": "dense-0019-0",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6052.8213187926885,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 46,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 9.117443245276263,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 41,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -155.84423004824475,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 41,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -155.84423004824475,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0019"
+    },
+    {
+      "actor_id": "dense-0020-1",
+      "fps": 15.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 7430.945453702226,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 24,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 99.52655012761988,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 22,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -33.70626668585555,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 22,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -33.70626668585555,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0020"
+    },
+    {
+      "actor_id": "dense-0022-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5485.325443717955,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 1060.3295659900004,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1041.3523052451992,
+          "inside_projection_count": 31,
+          "outside_projection_count": 9,
+          "source_last_relative_ms": 18.977260744801242,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 910.8023810048144,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1144.3170733938487,
+          "inside_projection_count": 26,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -233.51469238903428,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 910.8023810048144,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1144.3170733938487,
+          "inside_projection_count": 26,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -233.51469238903428,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0022"
+    },
+    {
+      "actor_id": "dense-0025-0",
+      "fps": 30.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 5757.35800963371,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 702.5586975107726,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 522.6146656285155,
+          "inside_projection_count": 51,
+          "outside_projection_count": 24,
+          "source_last_relative_ms": 179.94403188225715,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 537.0754988310528,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 591.9947230916741,
+          "inside_projection_count": 44,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": -54.91922426062138,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 537.0754988310528,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 591.9947230916741,
+          "inside_projection_count": 44,
+          "outside_projection_count": 29,
+          "source_last_relative_ms": -54.91922426062138,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0025"
+    },
+    {
+      "actor_id": "dense-0027-0",
+      "fps": 15.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 4888.87394128423,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 374.20849345875286,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 460.1348069361493,
+          "inside_projection_count": 22,
+          "outside_projection_count": 17,
+          "source_last_relative_ms": -85.92631347739643,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 307.43849914787734,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 659.9271127931106,
+          "inside_projection_count": 18,
+          "outside_projection_count": 3,
+          "source_last_relative_ms": -352.4886136452333,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 307.43849914787734,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 659.9271127931106,
+          "inside_projection_count": 18,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": -352.4886136452333,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0027"
+    },
+    {
+      "actor_id": "dense-0027-1",
+      "fps": 15.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6746.388039712578,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 24,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 119.86576080378381,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -147.55123530063338,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -147.55123530063338,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0027"
+    },
+    {
+      "actor_id": "dense-0028-1",
+      "fps": 15.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 4804.489289718307,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -6.383860592125529,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 22,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -74.62463727130944,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 22,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -74.62463727130944,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0028"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5647.678336297407,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 254.00173872572213,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 302.6726221411627,
+          "inside_projection_count": 44,
+          "outside_projection_count": 37,
+          "source_last_relative_ms": -48.670883415440585,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 220.5868627686059,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 439.21676856878275,
+          "inside_projection_count": 39,
+          "outside_projection_count": 37,
+          "source_last_relative_ms": -218.62990580017686,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 220.5868627686059,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 439.21676856878275,
+          "inside_projection_count": 39,
+          "outside_projection_count": 39,
+          "source_last_relative_ms": -218.62990580017686,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 8989.228317204774,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 303.27036687438886,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 350.1998747483103,
+          "inside_projection_count": 44,
+          "outside_projection_count": 35,
+          "source_last_relative_ms": -46.929507873921466,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 234.51446064231277,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 448.14033100145934,
+          "inside_projection_count": 35,
+          "outside_projection_count": 38,
+          "source_last_relative_ms": -213.62587035914657,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 234.51446064231277,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 448.14033100145934,
+          "inside_projection_count": 35,
+          "outside_projection_count": 38,
+          "source_last_relative_ms": -213.62587035914657,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-0",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 12927.839673028007,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 44,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -57.97270251976806,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 40,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -191.5022627165563,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 40,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -191.5022627165563,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 4727.254662352133,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 51,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 1470.1232182817348,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 42,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -99.95493939442804,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 42,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -99.95493939442804,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7631.538551975767,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 759.4200007503459,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 758.1821673230697,
+          "inside_projection_count": 45,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": 1.2378334272762004,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 625.5765098252996,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 757.940408608647,
+          "inside_projection_count": 36,
+          "outside_projection_count": 24,
+          "source_last_relative_ms": -132.3638987833474,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 625.5765098252996,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 757.940408608647,
+          "inside_projection_count": 36,
+          "outside_projection_count": 24,
+          "source_last_relative_ms": -132.3638987833474,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0030-1",
+      "fps": 30.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 11382.821002934961,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 45,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -9.524840045691235,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 41,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -145.09591665303924,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 41,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -145.09591665303924,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0030"
+    },
+    {
+      "actor_id": "dense-0033-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 5745.389323330056,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 25,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 125.04456714671505,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -73.11354262215627,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -73.11354262215627,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0033"
+    },
+    {
+      "actor_id": "dense-0035-0",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 5996.577131628306,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 1010.7804586404309,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 920.1746614222193,
+          "inside_projection_count": 32,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": 90.60579721821159,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 960.810236697278,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1219.4219793328157,
+          "inside_projection_count": 25,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": -258.61174263553767,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 960.810236697278,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1219.4219793328157,
+          "inside_projection_count": 25,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": -258.61174263553767,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0035"
+    },
+    {
+      "actor_id": "dense-0035-1",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 3899.091931623787,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 513.4699193190136,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 380.88252601600925,
+          "inside_projection_count": 27,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": 132.58739330300432,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 69.90806837621312,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 137.75697516536138,
+          "inside_projection_count": 15,
+          "outside_projection_count": 29,
+          "source_last_relative_ms": -67.84890678914826,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 69.90806837621312,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 137.75697516536138,
+          "inside_projection_count": 15,
+          "outside_projection_count": 29,
+          "source_last_relative_ms": -67.84890678914826,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0035"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5348.2114073485345,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 456.44875341796615,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -986.1774719726818,
+          "inside_projection_count": 21,
+          "outside_projection_count": 7,
+          "source_last_relative_ms": 1442.626225390648,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 323.1708032308461,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1119.4554221598019,
+          "inside_projection_count": 14,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": 1442.626225390648,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 323.1708032308461,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1119.4554221598019,
+          "inside_projection_count": 14,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": 1442.626225390648,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 10436.194911996285,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 966.948604891084,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1006.3835746733075,
+          "inside_projection_count": 22,
+          "outside_projection_count": 9,
+          "source_last_relative_ms": -39.43496978222356,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 832.7981262673529,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 0,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": null,
+          "source_pretruth_supported": false
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 832.7981262673529,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 0,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": null,
+          "source_pretruth_supported": false
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 13765.212290736124,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 709.367100837846,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 745.8314319998153,
+          "inside_projection_count": 19,
+          "outside_projection_count": 6,
+          "source_last_relative_ms": -36.46433116196931,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 575.8003987257016,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 745.2188491229026,
+          "inside_projection_count": 15,
+          "outside_projection_count": 9,
+          "source_last_relative_ms": -169.418450397201,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 575.8003987257016,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 745.2188491229026,
+          "inside_projection_count": 15,
+          "outside_projection_count": 9,
+          "source_last_relative_ms": -169.418450397201,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6214.284495926213,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 794.4569533760714,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 746.8876286434097,
+          "inside_projection_count": 24,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": 47.5693247326617,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 727.8074953218038,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 877.5168698588323,
+          "inside_projection_count": 21,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -149.70937453702845,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 727.8074953218038,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 877.5168698588323,
+          "inside_projection_count": 21,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -149.70937453702845,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 13130.252539746294,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 275.1986074713186,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1185.649144628096,
+          "inside_projection_count": 28,
+          "outside_projection_count": 9,
+          "source_last_relative_ms": 1460.8477520994147,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 76.64599934344915,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1384.2017527559656,
+          "inside_projection_count": 24,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 1460.8477520994147,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 76.64599934344915,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1384.2017527559656,
+          "inside_projection_count": 24,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 1460.8477520994147,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0038-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 16071.898968934962,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 207.4862846683318,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1237.2208834915364,
+          "inside_projection_count": 26,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 1444.7071681598682,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 6.4048122777858225,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1438.3023558820823,
+          "inside_projection_count": 21,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": 1444.7071681598682,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 6.4048122777858225,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1438.3023558820823,
+          "inside_projection_count": 21,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": 1444.7071681598682,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0038"
+    },
+    {
+      "actor_id": "dense-0041-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 6314.3249945282,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 25,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 145.31257325823935,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -120.91119933711616,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -120.91119933711616,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0041"
+    },
+    {
+      "actor_id": "dense-0043-0",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6879.441159475399,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 47,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 53.34714980584522,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 43,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -78.56642916943474,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 43,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -78.56642916943474,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0043"
+    },
+    {
+      "actor_id": "dense-0043-1",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 5733.448235581203,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 47,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 131.42680659595135,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 39,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -136.90225785925577,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 39,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -136.90225785925577,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0043"
+    },
+    {
+      "actor_id": "dense-0044-1",
+      "fps": 20.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 5277.159900112003,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 31,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 17.992995633125247,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 1029.708598001287,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1112.5400322096384,
+          "inside_projection_count": 28,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -82.83143420835131,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 1029.708598001287,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1112.5400322096384,
+          "inside_projection_count": 28,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -82.83143420835131,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0044"
+    },
+    {
+      "actor_id": "dense-0046-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6965.555361222123,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 132.16188922502624,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1352.1112428338602,
+          "inside_projection_count": 34,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": 1484.2731320588864,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 132.16188922502624,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1352.1112428338602,
+          "inside_projection_count": 26,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": 1484.2731320588864,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 132.16188922502624,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1352.1112428338602,
+          "inside_projection_count": 26,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": 1484.2731320588864,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0046"
+    },
+    {
+      "actor_id": "dense-0046-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7258.530847588341,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 28,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -106.25615713905972,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 24,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -306.5312828925071,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 24,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -306.5312828925071,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0046"
+    },
+    {
+      "actor_id": "dense-0049-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 4111.543974331125,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 25,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 158.0109722970301,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -108.84362019347373,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -108.84362019347373,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0049"
+    },
+    {
+      "actor_id": "dense-0051-0",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 5010.989874742997,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 32,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 87.65436604586921,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 29,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -64.84984486838312,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 29,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -64.84984486838312,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0051"
+    },
+    {
+      "actor_id": "dense-0054-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6676.403020065919,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 857.4680673862049,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 865.9999877153577,
+          "inside_projection_count": 23,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -8.531920329152854,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 657.3827559949514,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 865.5999950304922,
+          "inside_projection_count": 20,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": -208.21723903554084,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 657.3827559949514,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 865.5999950304922,
+          "inside_projection_count": 20,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": -208.21723903554084,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 12431.694962075928,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 22,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -41.74891326770921,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -173.6908784811094,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -173.6908784811094,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 4534.514709892008,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 528.1062090519254,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 527.4400730243769,
+          "inside_projection_count": 23,
+          "outside_projection_count": 15,
+          "source_last_relative_ms": 0.6661360275484185,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 462.4040206352556,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 528.8915275403633,
+          "inside_projection_count": 22,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": -66.4875069051077,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 462.4040206352556,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 528.8915275403633,
+          "inside_projection_count": 22,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": -66.4875069051077,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0054-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 8875.288650306436,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 37,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 926.7412774306631,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -206.91149276224132,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -206.91149276224132,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0054"
+    },
+    {
+      "actor_id": "dense-0057-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 8992.15052773143,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 816.7079330643228,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 619.4715865531616,
+          "inside_projection_count": 26,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": 197.23634651116117,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 616.8145584736176,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 752.8491283876883,
+          "inside_projection_count": 21,
+          "outside_projection_count": 7,
+          "source_last_relative_ms": -136.03456991407074,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 616.8145584736176,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 752.8491283876883,
+          "inside_projection_count": 21,
+          "outside_projection_count": 14,
+          "source_last_relative_ms": -136.03456991407074,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0057"
+    },
+    {
+      "actor_id": "dense-0059-0",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 5783.586434994209,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 368.7069577475586,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 308.2617174146935,
+          "inside_projection_count": 32,
+          "outside_projection_count": 23,
+          "source_last_relative_ms": 60.44524033286507,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 269.00338069185364,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 409.22927193825126,
+          "inside_projection_count": 28,
+          "outside_projection_count": 6,
+          "source_last_relative_ms": -140.22589124639762,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 269.00338069185364,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 409.22927193825126,
+          "inside_projection_count": 28,
+          "outside_projection_count": 17,
+          "source_last_relative_ms": -140.22589124639762,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0059"
+    },
+    {
+      "actor_id": "dense-0059-1",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6832.510695500897,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 30,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -34.15544198714906,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 25,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -282.0768926065157,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 25,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -282.0768926065157,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0059"
+    },
+    {
+      "actor_id": "dense-0060-1",
+      "fps": 20.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 7900.255125686825,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 493.7902151442486,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 391.3476511731733,
+          "inside_projection_count": 33,
+          "outside_projection_count": 21,
+          "source_last_relative_ms": 102.44256397107529,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 343.32126539815727,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 490.38516950610756,
+          "inside_projection_count": 28,
+          "outside_projection_count": 24,
+          "source_last_relative_ms": -147.0639041079503,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 343.32126539815727,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 490.38516950610756,
+          "inside_projection_count": 28,
+          "outside_projection_count": 24,
+          "source_last_relative_ms": -147.0639041079503,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0060"
+    },
+    {
+      "actor_id": "dense-0062-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 8958.527644075166,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 399.8410807394357,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 414.13526985483077,
+          "inside_projection_count": 30,
+          "outside_projection_count": 23,
+          "source_last_relative_ms": -14.294189115395056,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 297.1568384307702,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 461.9123450795214,
+          "inside_projection_count": 24,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": -164.75550664875118,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 297.1568384307702,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 461.9123450795214,
+          "inside_projection_count": 24,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": -164.75550664875118,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0062"
+    },
+    {
+      "actor_id": "dense-0062-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 8955.162493561618,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 31,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 39.65503846124193,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -161.39035613520355,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -161.39035613520355,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0062"
+    },
+    {
+      "actor_id": "dense-0065-0",
+      "fps": 30.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 6517.165245113699,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 46,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 15.402559031082092,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 42,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -117.4660438345336,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 42,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -117.4660438345336,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0065"
+    },
+    {
+      "actor_id": "dense-0067-0",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6686.286065588933,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 983.5638504381504,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 946.4110455708933,
+          "inside_projection_count": 47,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": 37.152804867257146,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 788.2920705012993,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 984.38521964748,
+          "inside_projection_count": 40,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": -196.09314914618062,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 788.2920705012993,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 984.38521964748,
+          "inside_projection_count": 40,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": -196.09314914618062,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0067"
+    },
+    {
+      "actor_id": "dense-0067-1",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 4823.6762287367,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 776.1933424579111,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 770.0085093064354,
+          "inside_projection_count": 46,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": 6.1848331514756865,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 609.9390907829147,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 672.1911431851295,
+          "inside_projection_count": 43,
+          "outside_projection_count": 27,
+          "source_last_relative_ms": -62.25205240221476,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 609.9390907829147,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 672.1911431851295,
+          "inside_projection_count": 43,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": -62.25205240221476,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0067"
+    },
+    {
+      "actor_id": "dense-0070-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7762.803000452324,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 940.5693448257862,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1105.9508528975712,
+          "inside_projection_count": 27,
+          "outside_projection_count": 12,
+          "source_last_relative_ms": -165.381508071785,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 589.3403776215964,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1004.1638240503744,
+          "inside_projection_count": 22,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -414.82344642877797,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 589.3403776215964,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1004.1638240503744,
+          "inside_projection_count": 22,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -414.82344642877797,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 12582.292371383786,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 1022.8242986111436,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1111.9118720451734,
+          "inside_projection_count": 29,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -89.08757343402976,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 822.5975531240838,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1159.93222980875,
+          "inside_projection_count": 24,
+          "outside_projection_count": 14,
+          "source_last_relative_ms": -337.3346766846662,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 822.5975531240838,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 1159.93222980875,
+          "inside_projection_count": 24,
+          "outside_projection_count": 14,
+          "source_last_relative_ms": -337.3346766846662,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6446.365811184752,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 706.5931344896107,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 705.7488181868812,
+          "inside_projection_count": 31,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": 0.8443163027295668,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 557.6405269427314,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 757.5603021809648,
+          "inside_projection_count": 27,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": -199.91977523823334,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 557.6405269427314,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 757.5603021809648,
+          "inside_projection_count": 27,
+          "outside_projection_count": 16,
+          "source_last_relative_ms": -199.91977523823334,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 9853.285873304118,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 352.21896747745814,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1137.7976126493431,
+          "inside_projection_count": 36,
+          "outside_projection_count": 6,
+          "source_last_relative_ms": 1490.0165801268013,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 203.4216172184224,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1286.5949629083789,
+          "inside_projection_count": 27,
+          "outside_projection_count": 15,
+          "source_last_relative_ms": 1490.0165801268013,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 203.4216172184224,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1286.5949629083789,
+          "inside_projection_count": 27,
+          "outside_projection_count": 15,
+          "source_last_relative_ms": 1490.0165801268013,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0070-1",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 13669.027081627672,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 833.3550967914853,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 806.4153612550926,
+          "inside_projection_count": 31,
+          "outside_projection_count": 5,
+          "source_last_relative_ms": 26.939735536392618,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 783.3534810586116,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 957.1486251398219,
+          "inside_projection_count": 27,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -173.7951440812103,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 783.3534810586116,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 957.1486251398219,
+          "inside_projection_count": 27,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -173.7951440812103,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0070"
+    },
+    {
+      "actor_id": "dense-0073-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 5532.614402887331,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 405.0283091090423,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 275.3653997371639,
+          "inside_projection_count": 25,
+          "outside_projection_count": 17,
+          "source_last_relative_ms": 129.6629093718784,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 205.16518751972126,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 342.20749070183865,
+          "inside_projection_count": 21,
+          "outside_projection_count": 8,
+          "source_last_relative_ms": -137.0423031821174,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 205.16518751972126,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 342.20749070183865,
+          "inside_projection_count": 21,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": -137.0423031821174,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0073"
+    },
+    {
+      "actor_id": "dense-0075-0",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6401.044682696523,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 46,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 35.81241487316038,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 40,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -165.9481713164223,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 40,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -165.9481713164223,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0075"
+    },
+    {
+      "actor_id": "dense-0075-1",
+      "fps": 30.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 7243.701613041155,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 48,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 89.5647774467725,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 38,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -241.01221485911174,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 38,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -241.01221485911174,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0075"
+    },
+    {
+      "actor_id": "dense-0076-1",
+      "fps": 30.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 4740.577263286074,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 46,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 28.048942113572593,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 39,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -103.2505426332018,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 39,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -103.2505426332018,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0076"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7586.681241694824,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 871.3723646669941,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 814.8564490086565,
+          "inside_projection_count": 32,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 56.51591565833769,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 620.7119447681989,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 763.8812934288881,
+          "inside_projection_count": 28,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": -143.16934866068914,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 620.7119447681989,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 763.8812934288881,
+          "inside_projection_count": 28,
+          "outside_projection_count": 18,
+          "source_last_relative_ms": -143.16934866068914,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 12139.332446014003,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 764.3253238511425,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 654.3429181283191,
+          "inside_projection_count": 33,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": 109.98240572282339,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 511.5126985842453,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 652.0511795908078,
+          "inside_projection_count": 28,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": -140.5384810065625,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 511.5126985842453,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 652.0511795908078,
+          "inside_projection_count": 28,
+          "outside_projection_count": 20,
+          "source_last_relative_ms": -140.5384810065625,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0078-0",
+      "fps": 20.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 16440.293982815794,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 412.16487311767924,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 353.63934377533224,
+          "inside_projection_count": 32,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": 58.525529342347,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 262.2385651436889,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 453.3410984643033,
+          "inside_projection_count": 27,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": -191.10253332061438,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 262.2385651436889,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 453.3410984643033,
+          "inside_projection_count": 27,
+          "outside_projection_count": 25,
+          "source_last_relative_ms": -191.10253332061438,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0078"
+    },
+    {
+      "actor_id": "dense-0081-0",
+      "fps": 20.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 5189.833096143328,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 419.2991464881952,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 468.00422046482254,
+          "inside_projection_count": 30,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": -48.70507397662732,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 419.2991464881952,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 618.2131839027898,
+          "inside_projection_count": 27,
+          "outside_projection_count": 2,
+          "source_last_relative_ms": -198.91403741459453,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 419.2991464881952,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 618.2131839027898,
+          "inside_projection_count": 27,
+          "outside_projection_count": 22,
+          "source_last_relative_ms": -198.91403741459453,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0081"
+    },
+    {
+      "actor_id": "dense-0083-0",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 6438.377753129325,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 30,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -31.17880678281381,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -180.13334539546486,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 27,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -180.13334539546486,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0083"
+    },
+    {
+      "actor_id": "dense-0083-1",
+      "fps": 20.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 7867.575912865858,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 30,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -16.4490380556972,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 26,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -217.08788297168758,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 26,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -217.08788297168758,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0083"
+    },
+    {
+      "actor_id": "dense-0084-1",
+      "fps": 30.0,
+      "pattern": "dense_counterflow",
+      "truth_timestamp_ms": 5827.336031590523,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 51,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 170.4966193229602,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 38,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -197.59468293631016,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 38,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -197.59468293631016,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0084"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 5270.077335983024,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 28,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 1467.9883532581325,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 257.88914687617853,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1210.099206381954,
+          "inside_projection_count": 22,
+          "outside_projection_count": 6,
+          "source_last_relative_ms": 1467.9883532581325,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 257.88914687617853,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1210.099206381954,
+          "inside_projection_count": 22,
+          "outside_projection_count": 6,
+          "source_last_relative_ms": 1467.9883532581325,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7312.866601285505,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 347.8418786886368,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1149.5568197777966,
+          "inside_projection_count": 27,
+          "outside_projection_count": 7,
+          "source_last_relative_ms": 1497.3986984664334,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": -1451.9923496856081,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -2949.3910481520415,
+          "inside_projection_count": 21,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": 1497.3986984664334,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": -1451.9923496856081,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -2949.3910481520415,
+          "inside_projection_count": 21,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": 1497.3986984664334,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 9648.412732690429,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 407.45066872053394,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1084.7043414106065,
+          "inside_projection_count": 25,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": 1492.1550101311404,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 340.69242588977613,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1151.4625842413643,
+          "inside_projection_count": 19,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 1492.1550101311404,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 340.69242588977613,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1151.4625842413643,
+          "inside_projection_count": 19,
+          "outside_projection_count": 13,
+          "source_last_relative_ms": 1492.1550101311404,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0086-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 11850.442433343573,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": -1459.6547920332869,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1483.6760299804937,
+          "inside_projection_count": 15,
+          "outside_projection_count": 23,
+          "source_last_relative_ms": 24.021237947206828,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": -1459.6547920332869,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1349.8276113524298,
+          "inside_projection_count": 11,
+          "outside_projection_count": 28,
+          "source_last_relative_ms": -109.82718068085705,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": -1459.6547920332869,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": true,
+          "dual_view_overlap_ge_500ms": true,
+          "handoff_gap_ms": -1349.8276113524298,
+          "inside_projection_count": 11,
+          "outside_projection_count": 28,
+          "source_last_relative_ms": -109.82718068085705,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0086"
+    },
+    {
+      "actor_id": "dense-0089-0",
+      "fps": 15.0,
+      "pattern": "dense_exit",
+      "truth_timestamp_ms": 5901.627547259803,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 38.57033143301214,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -160.746959449717,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -160.746959449717,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0089"
+    },
+    {
+      "actor_id": "dense-0091-0",
+      "fps": 15.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 10542.712381076579,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -25.0378535009022,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -224.07416459400702,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 20,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -224.07416459400702,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0091"
+    },
+    {
+      "actor_id": "dense-0091-1",
+      "fps": 15.0,
+      "pattern": "dense_double_exit",
+      "truth_timestamp_ms": 7062.9823810772505,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 24,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 57.24321110215442,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -141.72619302641488,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -141.72619302641488,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0091"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 6516.4179371360615,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 358.3912390193818,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 416.396168665251,
+          "inside_projection_count": 22,
+          "outside_projection_count": 15,
+          "source_last_relative_ms": -58.0049296458692,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 224.44722366543556,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 413.6786039108056,
+          "inside_projection_count": 18,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -189.23138024537002,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 224.44722366543556,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 413.6786039108056,
+          "inside_projection_count": 18,
+          "outside_projection_count": 19,
+          "source_last_relative_ms": -189.23138024537002,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 9851.78296990418,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 553.3018116880321,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 548.4739543531032,
+          "inside_projection_count": 23,
+          "outside_projection_count": 8,
+          "source_last_relative_ms": 4.827857334928922,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 486.86917665257715,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 614.6353644586925,
+          "inside_projection_count": 21,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -127.76618780611534,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 486.86917665257715,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 614.6353644586925,
+          "inside_projection_count": 21,
+          "outside_projection_count": 10,
+          "source_last_relative_ms": -127.76618780611534,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-0",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 13118.318248368822,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": 9.442023441286437,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -56.69211152330172,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 21,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -56.69211152330172,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 7223.95871789799,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 23,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -31.288835332108647,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 18,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -365.4345607200994,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": null,
+          "destination_posttruth_supported": false,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": null,
+          "inside_projection_count": 18,
+          "outside_projection_count": 0,
+          "source_last_relative_ms": -365.4345607200994,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    },
+    {
+      "actor_id": "dense-0094-1",
+      "fps": 15.0,
+      "pattern": "dense_shuttle",
+      "truth_timestamp_ms": 10785.425945637297,
+      "variants": {
+        "current_owner": {
+          "destination_first_relative_ms": 417.94960271778837,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 540.0828844663502,
+          "inside_projection_count": 21,
+          "outside_projection_count": 11,
+          "source_last_relative_ms": -122.13328174856179,
+          "source_pretruth_supported": true
+        },
+        "recovered_origins_implicit_scene": {
+          "destination_first_relative_ms": 284.4898159107979,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 607.2931310093009,
+          "inside_projection_count": 14,
+          "outside_projection_count": 14,
+          "source_last_relative_ms": -322.80331509850294,
+          "source_pretruth_supported": true
+        },
+        "recovered_owner": {
+          "destination_first_relative_ms": 284.4898159107979,
+          "destination_posttruth_supported": true,
+          "dual_view_overlap": false,
+          "dual_view_overlap_ge_500ms": false,
+          "handoff_gap_ms": 607.2931310093009,
+          "inside_projection_count": 14,
+          "outside_projection_count": 14,
+          "source_last_relative_ms": -322.80331509850294,
+          "source_pretruth_supported": true
+        }
+      },
+      "world_id": "reference-mount-overlap-census-dense-crowd-0094"
+    }
+  ],
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026119490,
+  "seed_disposition": "consumed_diagnosis_do_not_reuse",
+  "summaries": {
+    "current_owner": {
+      "cohort": "all_exit_truths",
+      "destination_posttruth_support_fraction_given_source": 0.5747126436781609,
+      "destination_posttruth_support_fraction_on_cohort": 0.5747126436781609,
+      "destination_posttruth_supported": 50,
+      "destination_posttruth_supported_given_source": 50,
+      "dual_view_overlap": 8,
+      "dual_view_overlap_fraction_given_source": 0.09195402298850575,
+      "dual_view_overlap_fraction_on_cohort": 0.09195402298850575,
+      "dual_view_overlap_ge_500ms": 8,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.09195402298850575,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.09195402298850575,
+      "handoff_gap_ms_median": 415.2657192600409,
+      "handoff_gap_supported": 50,
+      "records": 87,
+      "source_pretruth_support_fraction": 1.0,
+      "source_pretruth_supported": 87
+    },
+    "recovered_origins_implicit_scene": {
+      "cohort": "all_exit_truths",
+      "destination_posttruth_support_fraction_given_source": 0.6046511627906976,
+      "destination_posttruth_support_fraction_on_cohort": 0.6091954022988506,
+      "destination_posttruth_supported": 53,
+      "destination_posttruth_supported_given_source": 52,
+      "dual_view_overlap": 9,
+      "dual_view_overlap_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_fraction_on_cohort": 0.10344827586206896,
+      "dual_view_overlap_ge_500ms": 9,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.10344827586206896,
+      "handoff_gap_ms_median": 476.1487572928145,
+      "handoff_gap_supported": 52,
+      "records": 87,
+      "source_pretruth_support_fraction": 0.9885057471264368,
+      "source_pretruth_supported": 86
+    },
+    "recovered_owner": {
+      "cohort": "all_exit_truths",
+      "destination_posttruth_support_fraction_given_source": 0.6046511627906976,
+      "destination_posttruth_support_fraction_on_cohort": 0.6091954022988506,
+      "destination_posttruth_supported": 53,
+      "destination_posttruth_supported_given_source": 52,
+      "dual_view_overlap": 9,
+      "dual_view_overlap_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_fraction_on_cohort": 0.10344827586206896,
+      "dual_view_overlap_ge_500ms": 9,
+      "dual_view_overlap_ge_500ms_fraction_given_source": 0.10465116279069768,
+      "dual_view_overlap_ge_500ms_fraction_on_cohort": 0.10344827586206896,
+      "handoff_gap_ms_median": 476.1487572928145,
+      "handoff_gap_supported": 52,
+      "records": 87,
+      "source_pretruth_support_fraction": 0.9885057471264368,
+      "source_pretruth_supported": 86
+    }
+  },
+  "synthetic_only": true
+}
