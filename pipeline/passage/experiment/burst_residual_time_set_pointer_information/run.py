@@ -1,0 +1,1662 @@
+"""Fresh synthetic gate for compressed time-first additive Passage exits.
+
+Every frozen P065 event remains exact. Inside each qualified burst, the learned
+branch first sees one anonymous scene vector per feature tick and selects a tick
+or STOP. Only after a tick is selected does a shared head choose one active
+inside person slot at that tick. Tracker identity is not a model input.
+
+Synthetic actor identity is attached only after the runtime-visible feature
+stream exists and is used only to build offline train/dev targets.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+from copy import deepcopy
+from dataclasses import dataclass, replace
+import hashlib
+import json
+import math
+from pathlib import Path
+import random
+import time
+from typing import Any, Mapping, Sequence
+
+from pipeline.passage.training.resource_policy import configure_development_environment
+
+configure_development_environment()
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from pipeline.passage import scene_crossing as live
+from pipeline.passage.experiment.burst_residual_time_set_pointer_information import token_source as source
+from pipeline.passage.training import scene_crossing as training
+from pipeline.passage.training.resource_policy import (
+    exclusive_heavy_job,
+    lower_current_process_priority,
+)
+from pipeline.passage.training.source_binding import sha256_file, source_bindings
+from pipeline.passage.training.train import (
+    DEFAULT_EVENT_ASSOCIATION_MS,
+    _match_events_to_truth,
+)
+
+ROOT = Path(__file__).resolve().parents[4]
+SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
+TRAINING_SOURCE = ROOT / "pipeline/passage/training/train.py"
+QUALIFICATION = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-anonymous-token-census-v1-20261104.json"
+)
+FREEZE = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-time-set-pointer-information-v2-freeze-20261104.json"
+)
+SMOKE = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-time-set-pointer-routing-smoke-v2-20261104.json"
+)
+RESULT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-time-set-pointer-information-v2-result-20261104.json"
+)
+
+TECHNICAL_SEED = 2026119040
+PROTOCOL = {
+    "train_seed": 2026119051,
+    "dev_seed": 2026119052,
+    "model_seed": 2026119053,
+    "train_source_counts": {
+        "multi_crossing": 144,
+        "continuous_stream": 24,
+        "local_multiplicity": 144,
+        "handoff_robustness": 8,
+        "dense_crowd": 96,
+        "tangential_edge_transfer": 16,
+    },
+    "dev_source_counts": {
+        "multi_crossing": 72,
+        "continuous_stream": 24,
+        "local_multiplicity": 72,
+        "handoff_robustness": 8,
+        "dense_crowd": 64,
+        "tangential_edge_transfer": 16,
+    },
+    "source_fps": [15.0, 20.0, 30.0],
+    "history_ms": 1500.0,
+    "wait_ms": 1500.0,
+    "max_residual_events_per_burst": 2,
+    "time_dilations": [1, 2, 4, 8],
+    "hidden_dim": 64,
+    "slot_dim": 16,
+    "max_time_steps_per_burst": 96,
+    "epochs": 10,
+    "batch_worlds": 4,
+    "learning_rate": 3e-4,
+    "weight_decay": 1e-4,
+    "fit_fraction": 0.8,
+}
+
+
+def _assert_source_protocol() -> None:
+    if list(source.SOURCE_FPS) != list(PROTOCOL["source_fps"]):
+        raise RuntimeError("token-source FPS diverged from frozen protocol")
+    if float(source.HISTORY_MS) != float(PROTOCOL["history_ms"]):
+        raise RuntimeError("token-source history window diverged from frozen protocol")
+    if float(source.WAIT_MS) != float(PROTOCOL["wait_ms"]):
+        raise RuntimeError("token-source wait window diverged from frozen protocol")
+POPULATION_GATE = {
+    "train_zero_bursts_min": 60,
+    "dev_zero_bursts_min": 40,
+    "train_positive_bursts_min": 16,
+    "dev_positive_bursts_min": 16,
+    "train_count2_bursts_min": 2,
+    "dev_count2_bursts_min": 2,
+    "train_triple_close_positive_min": 8,
+    "dev_triple_close_positive_min": 6,
+    "train_handoff_zero_min": 4,
+    "dev_handoff_zero_min": 4,
+    "fit_zero_bursts_min": 35,
+    "validation_zero_bursts_min": 8,
+    "fit_positive_bursts_min": 10,
+    "validation_positive_bursts_min": 2,
+    "fit_count2_bursts_min": 1,
+    "validation_count2_bursts_min": 1,
+    "fit_triple_close_positive_min": 4,
+    "validation_triple_close_positive_min": 1,
+    "train_positive_coverage_min": 0.90,
+    "dev_positive_coverage_min": 0.90,
+    "max_time_steps_per_burst": 96,
+    "overflow_bursts_max": 0,
+}
+ACCEPTANCE = {
+    "triple_exit_close_tp_gain_min": 3,
+    "triple_exit_close_fp_nonincrease": True,
+    "triple_exit_close_duplicates_nonincrease": True,
+    "triple_exit_close_wrong_direction_nonincrease": True,
+    "multi_crossing_tp_gain_min": 3,
+    "multi_crossing_fp_nonincrease": True,
+    "multi_crossing_duplicates_nonincrease": True,
+    "multi_crossing_wrong_direction_nonincrease": True,
+    "local_multiplicity_fp_nonincrease": True,
+    "local_multiplicity_fn_nonincrease": True,
+    "local_multiplicity_duplicates_nonincrease": True,
+    "local_multiplicity_wrong_direction_nonincrease": True,
+    "local_double_exit_fp_nonincrease": True,
+    "local_double_exit_fn_nonincrease": True,
+    "local_double_exit_duplicates_nonincrease": True,
+    "local_double_exit_wrong_direction_nonincrease": True,
+    "overall_tp_gain_min": 3,
+    "overall_fp_nonincrease": True,
+    "overall_duplicates_nonincrease": True,
+    "overall_wrong_direction_nonincrease": True,
+    "dense_fp_nonincrease": True,
+    "dense_fn_nonincrease": True,
+    "dense_duplicates_nonincrease": True,
+    "dense_wrong_direction_nonincrease": True,
+    "continuous_fp_fn_nonincrease": True,
+    "continuous_duplicates_nonincrease": True,
+    "continuous_wrong_direction_nonincrease": True,
+    "handoff_fp_fn_nonincrease": True,
+    "handoff_duplicates_nonincrease": True,
+    "handoff_wrong_direction_nonincrease": True,
+    "tangential_fp_fn_nonincrease": True,
+    "tangential_duplicates_nonincrease": True,
+    "tangential_wrong_direction_nonincrease": True,
+    "failure": (
+        "Reject before runtime integration or holdout. Do not tune time/STOP "
+        "boundaries, losses, slot count, burst windows, family weights, person "
+        "selection, post-filters, or consumed seeds on independent dev."
+    ),
+}
+
+TIME_INPUT_DIM = live.JOINT_DIM + len(live.EVENT_LANES) + 2
+
+
+@dataclass(slots=True)
+class BurstSample:
+    time_features: torch.Tensor  # [S,TIME_INPUT_DIM]
+    person_features: torch.Tensor  # [S,P,PERSON_EMBED_DIM]
+    person_mask: torch.Tensor  # [S,P]
+    timestamps_ms: torch.Tensor  # [S]
+    time_targets: torch.Tensor  # [K], S means STOP
+    person_targets: torch.Tensor  # [K], -1 for STOP
+    supervised: bool
+    residual_count: int
+    readout_ms: float
+
+
+@dataclass(slots=True)
+class WorldRow:
+    world_id: str
+    family: str
+    pattern: str
+    bursts: tuple[BurstSample, ...]
+    overflow_bursts: int
+    incomplete_positive_bursts: int
+    example: training.SceneCrossingExample | None
+    baseline_events: tuple[Any, ...] | None
+
+
+class TimeSetPointerModel(nn.Module):
+    """Choose a compressed time tick first, then one anonymous person slot."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        hidden_dim = int(PROTOCOL["hidden_dim"])
+        slot_dim = int(PROTOCOL["slot_dim"])
+        self.input_project = nn.Sequential(
+            nn.Linear(TIME_INPUT_DIM, hidden_dim),
+            nn.ReLU(),
+        )
+        self.temporal = nn.ModuleList(
+            live.CausalConvBlock(hidden_dim, int(dilation))
+            for dilation in PROTOCOL["time_dilations"]
+        )
+        self.person_project = nn.Sequential(
+            nn.Linear(live.PERSON_EMBED_DIM, hidden_dim),
+            nn.ReLU(),
+        )
+        self.slot = nn.Embedding(
+            int(PROTOCOL["max_residual_events_per_burst"]),
+            slot_dim,
+        )
+        self.time_head = nn.Sequential(
+            nn.Linear(hidden_dim * 4 + slot_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, 1),
+        )
+        self.stop_head = nn.Sequential(
+            nn.Linear(hidden_dim * 3 + slot_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, 1),
+        )
+        self.person_head = nn.Sequential(
+            nn.Linear(hidden_dim * 5 + slot_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, 1),
+        )
+
+    def encode(
+        self,
+        burst: BurstSample,
+        device: torch.device,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        values = self.input_project(burst.time_features.to(device))
+        sequence = values.transpose(0, 1).unsqueeze(0)
+        for block in self.temporal:
+            sequence = block(sequence)
+        states = sequence[0].transpose(0, 1)
+        return states, states.mean(dim=0), states.max(dim=0).values
+
+    def _previous_state(
+        self,
+        states: torch.Tensor,
+        selected_pairs: Sequence[tuple[int, int]],
+    ) -> torch.Tensor:
+        if not selected_pairs:
+            return torch.zeros_like(states[0])
+        indices = sorted({int(time_index) for time_index, _person in selected_pairs})
+        return states[indices].mean(dim=0)
+
+    def time_logits(
+        self,
+        burst: BurstSample,
+        encoded: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+        slot_index: int,
+        *,
+        selected_pairs: Sequence[tuple[int, int]] = (),
+    ) -> torch.Tensor:
+        states, mean, maximum = encoded
+        slot = self.slot(torch.tensor(slot_index, dtype=torch.long, device=states.device))
+        previous = self._previous_state(states, selected_pairs)
+        values = torch.stack([
+            self.time_head(torch.cat((state, mean, maximum, previous, slot))).squeeze(-1)
+            for state in states
+        ])
+        available = burst.person_mask.to(states.device).clone()
+        for time_index, person_index in selected_pairs:
+            if 0 <= int(time_index) < len(available) and 0 <= int(person_index) < available.shape[1]:
+                available[int(time_index), int(person_index)] = False
+        values = values.masked_fill(~available.any(dim=1), -1e9)
+        stop = self.stop_head(torch.cat((mean, maximum, previous, slot))).squeeze(-1)
+        return torch.cat((values, stop.reshape(1)))
+
+    def person_logits(
+        self,
+        burst: BurstSample,
+        encoded: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+        time_index: int,
+        slot_index: int,
+        *,
+        selected_pairs: Sequence[tuple[int, int]] = (),
+    ) -> torch.Tensor:
+        states, mean, maximum = encoded
+        time_index = int(time_index)
+        time_state = states[time_index]
+        previous = self._previous_state(states, selected_pairs)
+        slot = self.slot(torch.tensor(slot_index, dtype=torch.long, device=states.device))
+        people = self.person_project(burst.person_features[time_index].to(states.device))
+        logits = torch.stack([
+            self.person_head(torch.cat((person, time_state, mean, maximum, previous, slot))).squeeze(-1)
+            for person in people
+        ])
+        available = burst.person_mask[time_index].to(states.device).clone()
+        for selected_time, selected_person in selected_pairs:
+            if int(selected_time) == time_index and 0 <= int(selected_person) < len(available):
+                available[int(selected_person)] = False
+        return logits.masked_fill(~available, -1e9)
+
+
+@torch.no_grad()
+def _prepare_world(
+    base: live.SceneCrossingDirectionalModel,
+    world: source.TokenWorld,
+    *,
+    retain_example: bool,
+) -> WorldRow:
+    example = source._example(world)
+    base = base.cpu().eval()
+    logits = training._logits_for_examples(base, [example], device=torch.device("cpu"))[0].cpu()
+    thresholds, prominence = training._decoder_settings_from_checkpoint(SOURCE)
+    baseline_events = tuple(training._events_for_logits(
+        example, logits, thresholds=thresholds, peak_prominence=prominence,
+    ))
+    exit_truths = [truth for truth in example.truth_events if truth.direction == "exit"]
+    observable_exit_truths = [
+        truth for truth in exit_truths if truth.key in example.observable_event_keys
+    ]
+    exit_events = [event for event in baseline_events if event.direction == "exit"]
+    _pairs, _matched_events, matched_truth = _match_events_to_truth(
+        exit_events,
+        observable_exit_truths,
+        event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
+    )
+    matched_keys = frozenset(observable_exit_truths[index].key for index in matched_truth)
+    encoded_people = base.exit_expert.person(example.people.unsqueeze(0))[0].cpu()
+    hidden = base.exit_expert._forward_hidden(
+        example.people.unsqueeze(0),
+        example.people_mask.unsqueeze(0),
+        example.camera_meta.unsqueeze(0),
+    )[0].cpu()
+    exit_logits = logits[:, live.DIRECTIONS.index("exit"), :]
+    peaks = source._decoded_exit_peaks(
+        example, logits, thresholds=thresholds, peak_prominence=prominence,
+    )
+    inside_index = live.CAMERA_ROLES.index("inside")
+    bursts: list[BurstSample] = []
+    overflow = 0
+    incomplete = 0
+    normalizer = float(PROTOCOL["history_ms"]) + float(PROTOCOL["wait_ms"])
+    for burst in source._bursts(peaks):
+        start_ms = float(burst["left_ms"])
+        end_ms = float(burst["right_ms"])
+        readout_ms = float(burst["readout_ms"])
+        physical = [
+            truth for truth in exit_truths
+            if start_ms < float(truth.timestamp_ms) <= end_ms + 1e-9
+        ]
+        observable = all(truth.key in example.observable_event_keys for truth in physical)
+        residual = sorted(
+            (
+                truth for truth in physical
+                if truth.key in example.observable_event_keys and truth.key not in matched_keys
+            ),
+            key=lambda truth: float(truth.timestamp_ms),
+        )
+        overflow += int(
+            observable and len(residual) > int(PROTOCOL["max_residual_events_per_burst"])
+        )
+        time_indices = (((world.timestamps_ms >= start_ms - 1e-9) &
+                         (world.timestamps_ms <= readout_ms + 1e-9))
+                        .nonzero(as_tuple=False).flatten().tolist())
+        if not time_indices:
+            continue
+        timestamps = world.timestamps_ms[time_indices].cpu()
+        relative = torch.tensor([
+            (
+                (float(world.timestamps_ms[index]) - start_ms) / normalizer,
+                (readout_ms - float(world.timestamps_ms[index])) / normalizer,
+            )
+            for index in time_indices
+        ], dtype=torch.float32)
+        time_features = torch.cat((hidden[time_indices], exit_logits[time_indices], relative), dim=-1).cpu()
+        person_features = encoded_people[time_indices, inside_index].cpu()
+        person_mask = example.people_mask[time_indices, inside_index].cpu()
+        target_pairs: list[tuple[int, int]] = []
+        complete = True
+        for truth in residual:
+            actor = str(truth.actor_id)
+            candidates: list[tuple[float, int, int]] = []
+            for local_time, world_time in enumerate(time_indices):
+                for person_index in range(live.MAX_PEOPLE):
+                    label_index = int(world.token_label_indices[int(world_time), inside_index, person_index].item())
+                    if label_index < 0:
+                        continue
+                    if source._sources(world.scorer_labels[label_index]) != (actor,):
+                        continue
+                    error = abs(float(world.timestamps_ms[int(world_time)]) - float(truth.timestamp_ms))
+                    candidates.append((error, local_time, person_index))
+            if not candidates:
+                complete = False
+                break
+            error, local_time, person_index = min(candidates)
+            if error > DEFAULT_EVENT_ASSOCIATION_MS + 1e-9:
+                complete = False
+                break
+            target_pairs.append((int(local_time), int(person_index)))
+        if len(set(target_pairs)) != len(target_pairs):
+            complete = False
+        supervised = bool(
+            observable
+            and len(residual) <= int(PROTOCOL["max_residual_events_per_burst"])
+            and (not residual or complete)
+        )
+        incomplete += int(observable and bool(residual) and not supervised)
+        max_slots = int(PROTOCOL["max_residual_events_per_burst"])
+        stop_index = len(time_indices)
+        time_targets = [pair[0] for pair in target_pairs[:max_slots]]
+        person_targets = [pair[1] for pair in target_pairs[:max_slots]]
+        time_targets += [stop_index] * (max_slots - len(time_targets))
+        person_targets += [-1] * (max_slots - len(person_targets))
+        bursts.append(BurstSample(
+            time_features=time_features,
+            person_features=person_features,
+            person_mask=person_mask,
+            timestamps_ms=timestamps,
+            time_targets=torch.tensor(time_targets, dtype=torch.long),
+            person_targets=torch.tensor(person_targets, dtype=torch.long),
+            supervised=supervised,
+            residual_count=len(residual),
+            readout_ms=readout_ms,
+        ))
+    return WorldRow(
+        world_id=world.world_id,
+        family=world.family,
+        pattern=world.pattern,
+        bursts=tuple(bursts),
+        overflow_bursts=int(overflow),
+        incomplete_positive_bursts=int(incomplete),
+        example=example if retain_example else None,
+        baseline_events=baseline_events if retain_example else None,
+    )
+
+
+def _build(
+    prefix: str,
+    *,
+    base: live.SceneCrossingDirectionalModel,
+    retain_example: bool,
+    prove_feature_parity: bool = False,
+) -> tuple[list[WorldRow], dict[str, int]]:
+    counts = PROTOCOL[f"{prefix}_source_counts"]
+    items, pattern_population = source._selected_items(
+        seed=int(PROTOCOL[f"{prefix}_seed"]), counts=counts,
+    )
+    rows = []
+    started = time.perf_counter()
+    for index, item in enumerate(items, start=1):
+        world = source._token_world_for_item(
+            item, prove_feature_parity=(prove_feature_parity and index == 1),
+        )
+        rows.append(_prepare_world(base, world, retain_example=retain_example))
+        if index % 8 == 0 or index == len(items):
+            print(json.dumps({
+                "phase": f"time_set_pointer_{prefix}_build",
+                "completed": index,
+                "total": len(items),
+                "seconds": round(time.perf_counter() - started, 3),
+            }), flush=True)
+    return rows, pattern_population
+
+def _population(rows: Sequence[WorldRow]) -> dict[str, Any]:
+    counts = {
+        "supervised": 0,
+        "zero": 0,
+        "positive": 0,
+        "count2": 0,
+        "overflow": sum(row.overflow_bursts for row in rows),
+        "incomplete_positive": sum(
+            row.incomplete_positive_bursts for row in rows
+        ),
+    }
+    by_family: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"supervised": 0, "zero": 0, "positive": 0, "count2": 0}
+    )
+    by_pattern: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"supervised": 0, "zero": 0, "positive": 0, "count2": 0}
+    )
+    for row in rows:
+        for burst in row.bursts:
+            if not burst.supervised:
+                continue
+            residual = int(burst.residual_count)
+            counts["supervised"] += 1
+            counts["zero"] += int(residual == 0)
+            counts["positive"] += int(residual > 0)
+            counts["count2"] += int(residual == 2)
+            for group in (
+                by_family[row.family],
+                by_pattern[row.pattern],
+            ):
+                group["supervised"] += 1
+                group["zero"] += int(residual == 0)
+                group["positive"] += int(residual > 0)
+                group["count2"] += int(residual == 2)
+    positive_total = int(counts["positive"]) + int(counts["incomplete_positive"])
+    max_time_steps = max(
+        (len(burst.timestamps_ms) for row in rows for burst in row.bursts),
+        default=0,
+    )
+    return {
+        **{key: int(value) for key, value in counts.items()},
+        "max_time_steps": int(max_time_steps),
+        "positive_coverage": (
+            float(counts["positive"]) / float(positive_total)
+            if positive_total
+            else None
+        ),
+        "worlds": len(rows),
+        "by_family": {
+            key: dict(value)
+            for key, value in sorted(by_family.items())
+        },
+        "by_pattern": {
+            key: dict(value)
+            for key, value in sorted(by_pattern.items())
+        },
+    }
+
+
+def _require_population(
+    train: Mapping[str, Any],
+    dev: Mapping[str, Any],
+) -> None:
+    checks = {
+        "train_zero": int(train["zero"])
+        >= int(POPULATION_GATE["train_zero_bursts_min"]),
+        "dev_zero": int(dev["zero"])
+        >= int(POPULATION_GATE["dev_zero_bursts_min"]),
+        "train_positive": int(train["positive"])
+        >= int(POPULATION_GATE["train_positive_bursts_min"]),
+        "dev_positive": int(dev["positive"])
+        >= int(POPULATION_GATE["dev_positive_bursts_min"]),
+        "train_positive_coverage": float(train.get("positive_coverage") or 0.0)
+        >= float(POPULATION_GATE["train_positive_coverage_min"]),
+        "dev_positive_coverage": float(dev.get("positive_coverage") or 0.0)
+        >= float(POPULATION_GATE["dev_positive_coverage_min"]),
+        "train_count2": int(train["count2"])
+        >= int(POPULATION_GATE["train_count2_bursts_min"]),
+        "dev_count2": int(dev["count2"])
+        >= int(POPULATION_GATE["dev_count2_bursts_min"]),
+        "train_triple": int(
+            train["by_pattern"].get("triple_exit_close", {}).get(
+                "positive",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["train_triple_close_positive_min"]),
+        "dev_triple": int(
+            dev["by_pattern"].get("triple_exit_close", {}).get(
+                "positive",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["dev_triple_close_positive_min"]),
+        "train_handoff_zero": int(
+            train["by_family"].get("handoff_robustness", {}).get(
+                "zero",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["train_handoff_zero_min"]),
+        "dev_handoff_zero": int(
+            dev["by_family"].get("handoff_robustness", {}).get(
+                "zero",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["dev_handoff_zero_min"]),
+        "overflow": int(train["overflow"]) + int(dev["overflow"])
+        <= int(POPULATION_GATE["overflow_bursts_max"]),
+        "train_time_steps": int(train["max_time_steps"])
+        <= int(POPULATION_GATE["max_time_steps_per_burst"]),
+        "dev_time_steps": int(dev["max_time_steps"])
+        <= int(POPULATION_GATE["max_time_steps_per_burst"]),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise RuntimeError(
+            f"time-set pointer population gate failed: {failed}; "
+            f"train={dict(train)} dev={dict(dev)}"
+        )
+
+
+def _require_train_population(train: Mapping[str, Any]) -> None:
+    checks = {
+        "train_zero": int(train["zero"])
+        >= int(POPULATION_GATE["train_zero_bursts_min"]),
+        "train_positive": int(train["positive"])
+        >= int(POPULATION_GATE["train_positive_bursts_min"]),
+        "train_positive_coverage": float(train.get("positive_coverage") or 0.0)
+        >= float(POPULATION_GATE["train_positive_coverage_min"]),
+        "train_count2": int(train["count2"])
+        >= int(POPULATION_GATE["train_count2_bursts_min"]),
+        "train_triple": int(
+            train["by_pattern"].get("triple_exit_close", {}).get(
+                "positive",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["train_triple_close_positive_min"]),
+        "train_handoff_zero": int(
+            train["by_family"].get("handoff_robustness", {}).get(
+                "zero",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["train_handoff_zero_min"]),
+        "overflow": int(train["overflow"])
+        <= int(POPULATION_GATE["overflow_bursts_max"]),
+        "train_time_steps": int(train["max_time_steps"])
+        <= int(POPULATION_GATE["max_time_steps_per_burst"]),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise RuntimeError(
+            f"time-set pointer train population gate failed: {failed}; "
+            f"train={dict(train)}"
+        )
+
+
+def _world_stats(row: WorldRow) -> dict[str, int]:
+    supervised = [burst for burst in row.bursts if burst.supervised]
+    return {
+        "zero": sum(int(burst.residual_count == 0) for burst in supervised),
+        "positive": sum(
+            int(burst.residual_count > 0) for burst in supervised
+        ),
+        "count2": sum(
+            int(burst.residual_count == 2) for burst in supervised
+        ),
+        "triple": sum(
+            int(
+                row.pattern == "triple_exit_close"
+                and burst.residual_count > 0
+            )
+            for burst in supervised
+        ),
+    }
+
+
+def _partition_stat(rows: Sequence[WorldRow], key: str) -> int:
+    return sum(_world_stats(row)[key] for row in rows)
+
+
+def _split_fit_validation(
+    rows: Sequence[WorldRow],
+) -> tuple[list[WorldRow], list[WorldRow]]:
+    eligible = [
+        row
+        for row in rows
+        if any(burst.supervised for burst in row.bursts)
+    ]
+    groups: dict[tuple[str, str], list[WorldRow]] = defaultdict(list)
+    for row in eligible:
+        groups[(row.family, row.pattern)].append(row)
+    fit: list[WorldRow] = []
+    validation: list[WorldRow] = []
+    validation_fraction = 1.0 - float(PROTOCOL["fit_fraction"])
+    for key in sorted(groups):
+        ordered = sorted(
+            groups[key],
+            key=lambda row: hashlib.sha256(
+                row.world_id.encode()
+            ).hexdigest(),
+        )
+        if len(ordered) == 1:
+            fit.extend(ordered)
+            continue
+        count = max(
+            1,
+            min(
+                len(ordered) - 1,
+                int(round(len(ordered) * validation_fraction)),
+            ),
+        )
+        validation.extend(ordered[:count])
+        fit.extend(ordered[count:])
+
+    requirements = (
+        (
+            "zero",
+            int(POPULATION_GATE["validation_zero_bursts_min"]),
+            int(POPULATION_GATE["fit_zero_bursts_min"]),
+        ),
+        (
+            "positive",
+            int(POPULATION_GATE["validation_positive_bursts_min"]),
+            int(POPULATION_GATE["fit_positive_bursts_min"]),
+        ),
+        (
+            "count2",
+            int(POPULATION_GATE["validation_count2_bursts_min"]),
+            int(POPULATION_GATE["fit_count2_bursts_min"]),
+        ),
+        (
+            "triple",
+            int(
+                POPULATION_GATE[
+                    "validation_triple_close_positive_min"
+                ]
+            ),
+            int(POPULATION_GATE["fit_triple_close_positive_min"]),
+        ),
+    )
+    for metric, validation_min, fit_min in requirements:
+        while _partition_stat(validation, metric) < validation_min:
+            fit_total = _partition_stat(fit, metric)
+            candidates = []
+            for index, row in enumerate(fit):
+                value = _world_stats(row)[metric]
+                if value <= 0 or fit_total - value < fit_min:
+                    continue
+                candidates.append(
+                    (
+                        hashlib.sha256(
+                            row.world_id.encode()
+                        ).hexdigest(),
+                        index,
+                    )
+                )
+            if not candidates:
+                break
+            move_index = min(candidates)[1]
+            validation.append(fit.pop(move_index))
+    if not fit or not validation:
+        raise RuntimeError("time-set pointer split produced empty partition")
+    return fit, validation
+
+
+def _require_fit_validation(
+    fit: Mapping[str, Any],
+    validation: Mapping[str, Any],
+) -> None:
+    checks = {
+        "fit_zero": int(fit["zero"])
+        >= int(POPULATION_GATE["fit_zero_bursts_min"]),
+        "validation_zero": int(validation["zero"])
+        >= int(POPULATION_GATE["validation_zero_bursts_min"]),
+        "fit_positive": int(fit["positive"])
+        >= int(POPULATION_GATE["fit_positive_bursts_min"]),
+        "validation_positive": int(validation["positive"])
+        >= int(POPULATION_GATE["validation_positive_bursts_min"]),
+        "fit_count2": int(fit["count2"])
+        >= int(POPULATION_GATE["fit_count2_bursts_min"]),
+        "validation_count2": int(validation["count2"])
+        >= int(POPULATION_GATE["validation_count2_bursts_min"]),
+        "fit_triple": int(
+            fit["by_pattern"].get("triple_exit_close", {}).get(
+                "positive",
+                0,
+            )
+        )
+        >= int(POPULATION_GATE["fit_triple_close_positive_min"]),
+        "validation_triple": int(
+            validation["by_pattern"].get(
+                "triple_exit_close",
+                {},
+            ).get("positive", 0)
+        )
+        >= int(
+            POPULATION_GATE[
+                "validation_triple_close_positive_min"
+            ]
+        ),
+        "fit_time_steps": int(fit["max_time_steps"])
+        <= int(POPULATION_GATE["max_time_steps_per_burst"]),
+        "validation_time_steps": int(validation["max_time_steps"])
+        <= int(POPULATION_GATE["max_time_steps_per_burst"]),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise RuntimeError(
+            f"time-set pointer fit/validation gate failed: {failed}; "
+            f"fit={dict(fit)} validation={dict(validation)}"
+        )
+
+
+
+def _loss(
+    model: TimeSetPointerModel,
+    rows: Sequence[WorldRow],
+    *,
+    device: torch.device,
+) -> tuple[torch.Tensor, float, float, int]:
+    time_sum: torch.Tensor | None = None
+    time_terms = 0
+    person_losses: list[torch.Tensor] = []
+    supervised_bursts = 0
+    for row in rows:
+        for burst in row.bursts:
+            if not burst.supervised:
+                continue
+            supervised_bursts += 1
+            encoded = model.encode(burst, device)
+            selected_pairs: list[tuple[int, int]] = []
+            stop_index = len(burst.timestamps_ms)
+            for slot_index in range(int(PROTOCOL["max_residual_events_per_burst"])):
+                logits = model.time_logits(
+                    burst,
+                    encoded,
+                    slot_index,
+                    selected_pairs=selected_pairs,
+                )
+                time_target = int(burst.time_targets[slot_index])
+                ce = F.cross_entropy(
+                    logits.reshape(1, -1),
+                    torch.tensor([time_target], dtype=torch.long, device=device),
+                )
+                time_sum = ce if time_sum is None else time_sum + ce
+                time_terms += 1
+                if time_target == stop_index:
+                    continue
+                person_logits = model.person_logits(
+                    burst,
+                    encoded,
+                    time_target,
+                    slot_index,
+                    selected_pairs=selected_pairs,
+                )
+                person_target = int(burst.person_targets[slot_index])
+                person_losses.append(
+                    F.cross_entropy(
+                        person_logits.reshape(1, -1),
+                        torch.tensor([person_target], dtype=torch.long, device=device),
+                    )
+                )
+                selected_pairs.append((time_target, person_target))
+    if time_sum is None or time_terms <= 0:
+        raise RuntimeError("time-set pointer loss has no supervised slots")
+    time_loss = time_sum / float(time_terms)
+    person_loss = (
+        torch.stack(person_losses).mean()
+        if person_losses
+        else time_loss.new_zeros(())
+    )
+    total = time_loss + person_loss
+    return (
+        total,
+        float(time_loss.detach().cpu()),
+        float(person_loss.detach().cpu()),
+        supervised_bursts,
+    )
+
+
+@torch.inference_mode()
+def _predict_exits(
+    model: TimeSetPointerModel,
+    rows: Sequence[WorldRow],
+    *,
+    device: torch.device,
+) -> dict[str, list[Any]]:
+    from pipeline.passage.settlement import SettledEvent
+
+    model.eval()
+    output: dict[str, list[Any]] = {}
+    for row in rows:
+        events = []
+        for burst_index, burst in enumerate(row.bursts):
+            encoded = model.encode(burst, device)
+            selected_pairs: list[tuple[int, int]] = []
+            for slot_index in range(int(PROTOCOL["max_residual_events_per_burst"])):
+                time_logits = model.time_logits(
+                    burst,
+                    encoded,
+                    slot_index,
+                    selected_pairs=selected_pairs,
+                )
+                time_choice = int(time_logits.argmax().item())
+                stop_index = len(burst.timestamps_ms)
+                if time_choice == stop_index:
+                    break
+                person_logits = model.person_logits(
+                    burst,
+                    encoded,
+                    time_choice,
+                    slot_index,
+                    selected_pairs=selected_pairs,
+                )
+                person_choice = int(person_logits.argmax().item())
+                if float(person_logits[person_choice]) <= -1e8:
+                    break
+                evidence_ms = float(burst.timestamps_ms[time_choice])
+                events.append(
+                    SettledEvent(
+                        stream_id=row.world_id,
+                        direction="exit",
+                        emitted_at_ms=float(burst.readout_ms),
+                        evidence_ids=(
+                            f"time-set-pointer:{burst_index}:slot:{slot_index}:person:{person_choice}",
+                        ),
+                        evidence_timestamps_ms=(evidence_ms,),
+                        settlement="single",
+                    )
+                )
+                selected_pairs.append((time_choice, person_choice))
+        output[row.world_id] = events
+    return output
+
+def _baseline_events(
+    rows: Sequence[WorldRow],
+) -> dict[str, list[Any]]:
+    output = {}
+    for row in rows:
+        if row.baseline_events is None:
+            raise RuntimeError("baseline scoring requires retained events")
+        output[row.world_id] = list(row.baseline_events)
+    return output
+
+
+def _candidate_events(
+    predicted: Mapping[str, Sequence[Any]],
+    baseline: Mapping[str, Sequence[Any]],
+) -> dict[str, list[Any]]:
+    output = {}
+    for world_id, baseline_events in baseline.items():
+        output[world_id] = sorted(
+            list(baseline_events) + list(predicted.get(world_id, ())),
+            key=lambda event: (
+                float(event.emitted_at_ms),
+                str(event.direction),
+                tuple(event.evidence_ids),
+            ),
+        )
+    return output
+
+
+def _score(
+    rows: Sequence[WorldRow],
+    events_by_world: Mapping[str, Sequence[Any]],
+) -> dict[str, Any]:
+    events = []
+    truth = []
+    observable = set()
+    family_by_stream = {}
+    for row in rows:
+        if row.example is None:
+            raise RuntimeError("scoring requires retained examples")
+        events.extend(events_by_world.get(row.world_id, ()))
+        truth.extend(row.example.truth_events)
+        observable.update(row.example.observable_event_keys)
+        family_by_stream[row.world_id] = row.family
+    return training._score_settled_events(
+        events,
+        truth_events=truth,
+        observable_event_keys=observable,
+        family_by_stream=family_by_stream,
+        event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
+    )
+
+
+def _score_groups(
+    rows: Sequence[WorldRow],
+    events_by_world: Mapping[str, Sequence[Any]],
+) -> dict[str, Any]:
+    result = {
+        "overall": _score(rows, events_by_world),
+        "by_family": {},
+        "by_pattern": {},
+    }
+    for family in sorted({row.family for row in rows}):
+        selected = [row for row in rows if row.family == family]
+        result["by_family"][family] = _score(
+            selected,
+            events_by_world,
+        )
+    for pattern in sorted({row.pattern for row in rows}):
+        selected = [row for row in rows if row.pattern == pattern]
+        result["by_pattern"][pattern] = _score(
+            selected,
+            events_by_world,
+        )
+    return result
+
+
+def _fp_fn(metric: Mapping[str, Any]) -> int:
+    confusion = metric["confusion"]
+    return int(confusion["fp"]) + int(confusion["fn"])
+
+
+def _accept(
+    candidate: Mapping[str, Any],
+    baseline: Mapping[str, Any],
+) -> dict[str, Any]:
+    c_overall = candidate["overall"]
+    b_overall = baseline["overall"]
+    c_local = candidate["by_family"]["local_multiplicity"]
+    b_local = baseline["by_family"]["local_multiplicity"]
+    c_multi = candidate["by_family"]["multi_crossing"]
+    b_multi = baseline["by_family"]["multi_crossing"]
+    c_triple = candidate["by_pattern"]["triple_exit_close"]
+    b_triple = baseline["by_pattern"]["triple_exit_close"]
+    c_local_double = candidate["by_pattern"]["local_double_exit"]
+    b_local_double = baseline["by_pattern"]["local_double_exit"]
+    triple_gain = int(c_triple["confusion"]["tp"]) - int(
+        b_triple["confusion"]["tp"]
+    )
+    multi_gain = int(c_multi["confusion"]["tp"]) - int(
+        b_multi["confusion"]["tp"]
+    )
+    overall_gain = int(c_overall["confusion"]["tp"]) - int(
+        b_overall["confusion"]["tp"]
+    )
+    checks = {
+        "triple_exit_close_tp_gain": triple_gain
+        >= int(ACCEPTANCE["triple_exit_close_tp_gain_min"]),
+        "triple_exit_close_fp": int(c_triple["confusion"]["fp"])
+        <= int(b_triple["confusion"]["fp"]),
+        "triple_exit_close_duplicates": int(c_triple["duplicates"])
+        <= int(b_triple["duplicates"]),
+        "triple_exit_close_wrong_direction": int(
+            c_triple["wrong_direction"]
+        )
+        <= int(b_triple["wrong_direction"]),
+        "multi_crossing_tp_gain": multi_gain
+        >= int(ACCEPTANCE["multi_crossing_tp_gain_min"]),
+        "multi_crossing_fp": int(c_multi["confusion"]["fp"])
+        <= int(b_multi["confusion"]["fp"]),
+        "multi_crossing_duplicates": int(c_multi["duplicates"])
+        <= int(b_multi["duplicates"]),
+        "multi_crossing_wrong_direction": int(
+            c_multi["wrong_direction"]
+        )
+        <= int(b_multi["wrong_direction"]),
+        "local_multiplicity_fp": int(c_local["confusion"]["fp"])
+        <= int(b_local["confusion"]["fp"]),
+        "local_multiplicity_fn": int(c_local["confusion"]["fn"])
+        <= int(b_local["confusion"]["fn"]),
+        "local_multiplicity_duplicates": int(c_local["duplicates"])
+        <= int(b_local["duplicates"]),
+        "local_multiplicity_wrong_direction": int(
+            c_local["wrong_direction"]
+        )
+        <= int(b_local["wrong_direction"]),
+        "local_double_exit_fp": int(c_local_double["confusion"]["fp"])
+        <= int(b_local_double["confusion"]["fp"]),
+        "local_double_exit_fn": int(c_local_double["confusion"]["fn"])
+        <= int(b_local_double["confusion"]["fn"]),
+        "local_double_exit_duplicates": int(
+            c_local_double["duplicates"]
+        )
+        <= int(b_local_double["duplicates"]),
+        "local_double_exit_wrong_direction": int(
+            c_local_double["wrong_direction"]
+        )
+        <= int(b_local_double["wrong_direction"]),
+        "overall_fp": int(c_overall["confusion"]["fp"])
+        <= int(b_overall["confusion"]["fp"]),
+        "overall_duplicates": int(c_overall["duplicates"])
+        <= int(b_overall["duplicates"]),
+        "overall_wrong_direction": int(c_overall["wrong_direction"])
+        <= int(b_overall["wrong_direction"]),
+        "overall_tp_gain": overall_gain
+        >= int(ACCEPTANCE["overall_tp_gain_min"]),
+    }
+    for family, key in (
+        ("continuous_stream", "continuous"),
+        ("handoff_robustness", "handoff"),
+        ("tangential_edge_transfer", "tangential"),
+    ):
+        c_metric = candidate["by_family"][family]
+        b_metric = baseline["by_family"][family]
+        checks[f"{key}_fp_fn"] = _fp_fn(c_metric) <= _fp_fn(b_metric)
+        checks[f"{key}_duplicates"] = int(c_metric["duplicates"]) <= int(
+            b_metric["duplicates"]
+        )
+        checks[f"{key}_wrong_direction"] = int(
+            c_metric["wrong_direction"]
+        ) <= int(b_metric["wrong_direction"])
+    c_dense = candidate["by_family"]["dense_crowd"]
+    b_dense = baseline["by_family"]["dense_crowd"]
+    checks["dense_fp"] = int(c_dense["confusion"]["fp"]) <= int(
+        b_dense["confusion"]["fp"]
+    )
+    checks["dense_fn"] = int(c_dense["confusion"]["fn"]) <= int(
+        b_dense["confusion"]["fn"]
+    )
+    checks["dense_duplicates"] = int(c_dense["duplicates"]) <= int(
+        b_dense["duplicates"]
+    )
+    checks["dense_wrong_direction"] = int(
+        c_dense["wrong_direction"]
+    ) <= int(b_dense["wrong_direction"])
+    return {
+        "pass": all(checks.values()),
+        "checks": checks,
+        "triple_exit_close_tp_gain": triple_gain,
+        "multi_crossing_tp_gain": multi_gain,
+        "overall_tp_gain": overall_gain,
+    }
+
+
+def _freeze_payload() -> dict[str, Any]:
+    _assert_source_protocol()
+    qualification = json.loads(QUALIFICATION.read_text(encoding="utf-8"))
+    if qualification.get("seed") != 2026118970:
+        raise RuntimeError("anonymous-token qualification seed changed")
+    return {
+        "schema_version": 1,
+        "kind": "passage_burst_residual_time_set_pointer_information_freeze",
+        "date": "2026-11-04",
+        "status": "frozen_before_fresh_train_or_dev_generation",
+        "question": (
+            "Can a hierarchical residual branch recover P065-missed exits by "
+            "compressing each burst to one anonymous scene state per tick, "
+            "selecting a tick or STOP, then selecting one active inside person "
+            "slot only within the chosen tick?"
+        ),
+        "synthetic_only": True,
+        "reviewed_real_used": False,
+        "production_action": "none_P065_retained",
+        "production_baseline": {
+            "path": str(SOURCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(SOURCE),
+        },
+        "training_source": {
+            "path": str(TRAINING_SOURCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(TRAINING_SOURCE),
+        },
+        "protocol": PROTOCOL,
+        "population_gate": POPULATION_GATE,
+        "acceptance": ACCEPTANCE,
+        "technical_seed": TECHNICAL_SEED,
+        "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
+        "anonymous_token_evidence": {
+            "path": str(QUALIFICATION.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(QUALIFICATION),
+            "seed": 2026118970,
+            "decision": qualification.get("decision"),
+            "residual_token_coverage": qualification["summary"]["overall"]["residual_token_coverage"],
+            "canonical_timing_coverage": qualification["summary"]["overall"]["canonical_timing_coverage"],
+            "candidate_token_p95": qualification["summary"]["overall"]["candidate_token_count"]["p95"],
+            "reason_for_new_factorization": (
+                "Raw person-time support was strong but a flat token candidate set "
+                "failed its frozen boundedness gate. This branch does not prefilter "
+                "raw tokens. It compresses the full scene before event assignment."
+            ),
+        },
+        "route_family_closed": {
+            "route_pointer_result": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-complete-route-pointer-information-v1-result-20261104.json"
+            ),
+            "route_set_diagnostic": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-complete-route-pointer-train-route-set-diagnostic-20261104.json"
+            ),
+            "reason": (
+                "Persistent route coverage was not stable in multi-crossing, even "
+                "with complete scorer labels or set-valued fragmented owners."
+            ),
+        },
+        "target": (
+            "For each observable P065 residual exit, choose the nearest clean "
+            "runtime-visible inside person token within canonical association. "
+            "Its feature tick is the time target and its anonymous person slot is "
+            "the within-tick target. Two residuals must use distinct person-time "
+            "pairs. Zero-residual bursts supervise both ordered slots as STOP. "
+            "Positive bursts without complete clean token support are excluded, "
+            "not converted to negatives."
+        ),
+        "selection": (
+            "Ten fixed epochs. Select minimum validation loss on the deterministic "
+            "pattern-stratified 80/20 train-world split. Time-or-STOP CE and "
+            "within-tick person CE both have fixed weight 1. No probability "
+            "threshold, token prefilter, family weight, or post-filter is selected."
+        ),
+        "runtime_output": (
+            "Each ordered slot uses argmax over bounded compressed feature ticks plus "
+            "STOP. A selected tick then uses one shared argmax head over active inside "
+            "person slots at that tick. The exact selected feature timestamp becomes "
+            "event evidence time. Every original P065 event is retained exactly."
+        ),
+        "identity_policy": (
+            "No tracker ID, route ID, actor identity, recognition identity, or "
+            "cross-camera identity enters learned tensors. Synthetic actor identity "
+            "labels only the chosen person-time target after runtime features exist."
+        ),
+        "if_passes": (
+            "Authorizes a separately frozen fresh synthetic holdout for the time-set "
+            "pointer candidate, then the reviewed-real veto only if holdout passes."
+        ),
+        "if_fails": ACCEPTANCE["failure"],
+        "helper_sha256": sha256_file(Path(__file__)),
+        "token_source_sha256": sha256_file(Path(source.__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
+        "owner_sources": source_bindings(scored_runtime_only=True),
+    }
+
+
+def _technical_items() -> tuple[Any, ...]:
+    counts = {
+        "multi_crossing": 12,
+        "continuous_stream": 4,
+        "local_multiplicity": 12,
+        "handoff_robustness": 8,
+        "dense_crowd": 8,
+        "tangential_edge_transfer": 4,
+    }
+    items, _ = source._selected_items(seed=TECHNICAL_SEED, counts=counts)
+    wanted_patterns = {
+        ("multi_crossing", "triple_exit_close"),
+        ("multi_crossing", "triple_exit_staggered"),
+        ("local_multiplicity", "local_double_exit"),
+        ("local_multiplicity", "local_exit_single_confuser"),
+    }
+    wanted_context = {
+        "continuous_stream",
+        "dense_crowd",
+        "handoff_robustness",
+        "tangential_edge_transfer",
+    }
+    selected = []
+    seen_patterns = set()
+    seen_context = set()
+    for item in items:
+        family = str(item.family)
+        pattern = str(getattr(item.world, "pattern", "unknown"))
+        key = (family, pattern)
+        if key in wanted_patterns and key not in seen_patterns:
+            selected.append(item)
+            seen_patterns.add(key)
+        elif family in wanted_context and family not in seen_context:
+            selected.append(item)
+            seen_context.add(family)
+    if seen_patterns != wanted_patterns or seen_context != wanted_context:
+        raise RuntimeError("technical smoke did not cover retained contexts")
+    return tuple(selected)
+
+
+def _technical_smoke() -> dict[str, Any]:
+    _assert_source_protocol()
+    if SMOKE.exists():
+        raise FileExistsError(SMOKE)
+    base, _metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
+    rows = []
+    for index, item in enumerate(_technical_items()):
+        world = source._token_world_for_item(
+            item,
+            prove_feature_parity=(index == 0),
+        )
+        rows.append(_prepare_world(base, world, retain_example=False))
+    positive = next(
+        (
+            burst
+            for row in rows
+            for burst in row.bursts
+            if burst.supervised and burst.residual_count > 0
+        ),
+        None,
+    )
+    zero = next(
+        (
+            burst
+            for row in rows
+            for burst in row.bursts
+            if burst.supervised and burst.residual_count == 0
+        ),
+        None,
+    )
+    if positive is None or zero is None:
+        raise RuntimeError("technical smoke lacks positive or STOP burst")
+    max_time_steps = max(len(burst.timestamps_ms) for row in rows for burst in row.bursts)
+    if max_time_steps > int(PROTOCOL["max_time_steps_per_burst"]):
+        raise RuntimeError("technical burst exceeds frozen time-step bound")
+
+    torch.manual_seed(TECHNICAL_SEED)
+    model = TimeSetPointerModel()
+    loss, time_loss, person_loss, supervised = _loss(
+        model,
+        rows,
+        device=torch.device("cpu"),
+    )
+    if not bool(torch.isfinite(loss)):
+        raise RuntimeError("time-set pointer technical loss is not finite")
+    loss.backward()
+    finite_gradient = all(
+        parameter.grad is None or bool(torch.isfinite(parameter.grad).all())
+        for parameter in model.parameters()
+    )
+    if not finite_gradient:
+        raise RuntimeError("time-set pointer technical gradient is not finite")
+
+    multi = next(
+        burst
+        for row in rows
+        for burst in row.bursts
+        if bool((burst.person_mask.sum(dim=1) >= 2).any())
+    )
+    tick = int((multi.person_mask.sum(dim=1) >= 2).nonzero(as_tuple=False)[0].item())
+    permutation = torch.arange(live.MAX_PEOPLE - 1, -1, -1, dtype=torch.long)
+    permuted = replace(
+        multi,
+        person_features=multi.person_features[:, permutation],
+        person_mask=multi.person_mask[:, permutation],
+    )
+    model.eval()
+    with torch.inference_mode():
+        left_encoded = model.encode(multi, torch.device("cpu"))
+        right_encoded = model.encode(permuted, torch.device("cpu"))
+        left_time = model.time_logits(multi, left_encoded, 0)
+        right_time = model.time_logits(permuted, right_encoded, 0)
+        left_people = model.person_logits(multi, left_encoded, tick, 0)
+        right_people = model.person_logits(permuted, right_encoded, tick, 0)
+    time_permutation_error = float((left_time - right_time).abs().max())
+    person_permutation_error = float(
+        (left_people[permutation] - right_people).abs().max()
+    )
+    if max(time_permutation_error, person_permutation_error) > 1e-6:
+        raise AssertionError("anonymous person-slot permutation changed pointer scores")
+
+    result = {
+        "schema_version": 1,
+        "kind": "passage_burst_residual_time_set_pointer_routing_smoke",
+        "date": "2026-11-04",
+        "seed": TECHNICAL_SEED,
+        "seed_disposition": "consumed_technical_only_do_not_reuse",
+        "worlds": len(rows),
+        "feature_parity": True,
+        "finite_loss": True,
+        "finite_gradient": True,
+        "time_loss": time_loss,
+        "person_loss": person_loss,
+        "supervised_bursts": supervised,
+        "max_time_steps": max_time_steps,
+        "time_slot_permutation_max_error": time_permutation_error,
+        "person_slot_permutation_max_error": person_permutation_error,
+        "source_p065_sha256": source_sha,
+        "helper_sha256": sha256_file(Path(__file__)),
+        "token_source_sha256": sha256_file(Path(source.__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
+        "policy": (
+            "Technical-only smoke. No train/dev population, epoch selection, "
+            "candidate scoring, holdout, runtime change, or reviewed-real evidence."
+        ),
+    }
+    SMOKE.parent.mkdir(parents=True, exist_ok=True)
+    SMOKE.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return result
+
+def _write_failure(
+    *,
+    stage: str,
+    error: Exception,
+    train_population: Mapping[str, Any] | None = None,
+    fit_population: Mapping[str, Any] | None = None,
+    validation_population: Mapping[str, Any] | None = None,
+    dev_population: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    result = {
+        "schema_version": 1,
+        "kind": "passage_burst_residual_time_set_pointer_information_result",
+        "date": "2026-11-04",
+        "decision": "reject_before_runtime_integration",
+        "failure_stage": stage,
+        "failure": {
+            "type": type(error).__name__,
+            "message": str(error),
+        },
+        "synthetic_only": True,
+        "reviewed_real_used": False,
+        "holdout_used": False,
+        "production_action": "none_P065_retained",
+        "protocol": PROTOCOL,
+        "population_gate": POPULATION_GATE,
+        "acceptance": ACCEPTANCE,
+        "helper_sha256": sha256_file(Path(__file__)),
+        "token_source_sha256": sha256_file(Path(source.__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
+        "seed_disposition": {
+            f"train_seed_{PROTOCOL['train_seed']}": (
+                "consumed_if_generation_started_do_not_reuse"
+            ),
+            f"dev_seed_{PROTOCOL['dev_seed']}": (
+                "consumed_if_generation_started_otherwise_retired_do_not_reuse"
+            ),
+            f"model_seed_{PROTOCOL['model_seed']}": (
+                "consumed_if_training_started_otherwise_retired_do_not_reuse"
+            ),
+        },
+    }
+    for key, value in (
+        ("train_population", train_population),
+        ("fit_population", fit_population),
+        ("validation_population", validation_population),
+        ("dev_population", dev_population),
+    ):
+        if value is not None:
+            result[key] = value
+    RESULT.parent.mkdir(parents=True, exist_ok=True)
+    RESULT.write_text(
+        json.dumps(result, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return result
+
+
+def _run() -> dict[str, Any]:
+    _assert_source_protocol()
+    if RESULT.exists():
+        raise FileExistsError(RESULT)
+    if not FREEZE.is_file():
+        raise FileNotFoundError(f"missing freeze: {FREEZE}")
+    freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
+    expected = _freeze_payload()
+    for key in (
+        "protocol",
+        "population_gate",
+        "acceptance",
+        "helper_sha256",
+        "token_source_sha256",
+        "training_source_sha256",
+        "anonymous_token_evidence",
+        "owner_sources",
+    ):
+        if freeze.get(key) != expected.get(key):
+            raise RuntimeError(f"time-set pointer freeze mismatch: {key}")
+    smoke = json.loads(SMOKE.read_text(encoding="utf-8"))
+    if (
+        smoke.get("seed") != TECHNICAL_SEED
+        or smoke.get("helper_sha256") != expected["helper_sha256"]
+        or smoke.get("token_source_sha256") != expected["token_source_sha256"]
+        or smoke.get("training_source_sha256")
+        != expected["training_source_sha256"]
+    ):
+        raise RuntimeError("time-set pointer smoke does not match helper")
+    base, _metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
+    if source_sha != freeze["production_baseline"]["sha256"]:
+        raise RuntimeError("P065 changed after time-set pointer freeze")
+
+    train_population = None
+    fit_population = None
+    validation_population = None
+    dev_population = None
+    stage = "train_generation"
+    with exclusive_heavy_job(ROOT, action="burst-residual-time-set-pointer"):
+        try:
+            train_rows, train_patterns = _build(
+                "train",
+                base=base,
+                retain_example=False,
+            )
+            train_population = _population(train_rows)
+            train_population["pattern_population"] = train_patterns
+            stage = "frozen_train_population_gate"
+            _require_train_population(train_population)
+            fit_rows, validation_rows = _split_fit_validation(train_rows)
+            fit_population = _population(fit_rows)
+            validation_population = _population(validation_rows)
+            stage = "fit_validation_population_gate"
+            _require_fit_validation(
+                fit_population,
+                validation_population,
+            )
+
+            stage = "model_training"
+            torch.manual_seed(int(PROTOCOL["model_seed"]))
+            random.seed(int(PROTOCOL["model_seed"]))
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(int(PROTOCOL["model_seed"]))
+            torch.use_deterministic_algorithms(True)
+            torch.set_num_threads(1)
+            device = torch.device(
+                "cuda" if torch.cuda.is_available() else "cpu"
+            )
+            model = TimeSetPointerModel().to(device)
+            optimizer = torch.optim.AdamW(
+                model.parameters(),
+                lr=float(PROTOCOL["learning_rate"]),
+                weight_decay=float(PROTOCOL["weight_decay"]),
+            )
+            rng = random.Random(int(PROTOCOL["model_seed"]))
+            history = []
+            best_loss = float("inf")
+            best_epoch = None
+            best_state = None
+            for epoch in range(1, int(PROTOCOL["epochs"]) + 1):
+                model.train()
+                ordered = list(fit_rows)
+                rng.shuffle(ordered)
+                train_total = 0.0
+                train_batches = 0
+                batch_size = int(PROTOCOL["batch_worlds"])
+                for start in range(0, len(ordered), batch_size):
+                    batch = ordered[start : start + batch_size]
+                    optimizer.zero_grad(set_to_none=True)
+                    loss, _time, _person, _count = _loss(
+                        model,
+                        batch,
+                        device=device,
+                    )
+                    loss.backward()
+                    optimizer.step()
+                    train_total += float(loss.detach().cpu())
+                    train_batches += 1
+                model.eval()
+                with torch.inference_mode():
+                    val_loss, val_time, val_person, val_bursts = _loss(
+                        model,
+                        validation_rows,
+                        device=device,
+                    )
+                row = {
+                    "epoch": epoch,
+                    "train_loss": train_total / max(1, train_batches),
+                    "validation_loss": float(val_loss.cpu()),
+                    "validation_time_loss": val_time,
+                    "validation_person_loss": val_person,
+                    "validation_supervised_bursts": val_bursts,
+                }
+                history.append(row)
+                print(
+                    json.dumps(
+                        {"phase": "time_set_pointer_train", **row}
+                    ),
+                    flush=True,
+                )
+                if float(val_loss) < best_loss:
+                    best_loss = float(val_loss)
+                    best_epoch = epoch
+                    best_state = deepcopy(model.state_dict())
+            if best_state is None or best_epoch is None:
+                raise RuntimeError("time-set pointer epoch selection failed")
+            model.load_state_dict(best_state)
+
+            stage = "independent_dev_generation"
+            dev_rows, dev_patterns = _build(
+                "dev",
+                base=base,
+                retain_example=True,
+            )
+            dev_population = _population(dev_rows)
+            dev_population["pattern_population"] = dev_patterns
+            stage = "frozen_train_dev_population_gate"
+            _require_population(train_population, dev_population)
+            if source_bindings(scored_runtime_only=True) != freeze[
+                "owner_sources"
+            ]:
+                raise RuntimeError(
+                    "Passage scored sources changed during time-set pointer run"
+                )
+            stage = "independent_dev_scoring"
+            predicted = _predict_exits(
+                model,
+                dev_rows,
+                device=device,
+            )
+            baseline_events = _baseline_events(dev_rows)
+            candidate_events = _candidate_events(
+                predicted,
+                baseline_events,
+            )
+            candidate = _score_groups(dev_rows, candidate_events)
+            baseline = _score_groups(dev_rows, baseline_events)
+            acceptance = _accept(candidate, baseline)
+        except Exception as error:
+            return _write_failure(
+                stage=stage,
+                error=error,
+                train_population=train_population,
+                fit_population=fit_population,
+                validation_population=validation_population,
+                dev_population=dev_population,
+            )
+
+    result = {
+        "schema_version": 1,
+        "kind": "passage_burst_residual_time_set_pointer_information_result",
+        "date": "2026-11-04",
+        "decision": (
+            "eligible_for_fresh_time_set_pointer_holdout"
+            if acceptance["pass"]
+            else "reject_before_runtime_integration"
+        ),
+        "synthetic_only": True,
+        "reviewed_real_used": False,
+        "holdout_used": False,
+        "production_action": "none_P065_retained",
+        "source_p065_sha256": source_sha,
+        "protocol": PROTOCOL,
+        "population_gate": POPULATION_GATE,
+        "acceptance": acceptance,
+        "selected_epoch": best_epoch,
+        "selected_validation_loss": best_loss,
+        "train_history": history,
+        "train_population": train_population,
+        "fit_population": fit_population,
+        "validation_population": validation_population,
+        "dev_population": dev_population,
+        "baseline_dev": baseline,
+        "candidate_dev": candidate,
+        "helper_sha256": sha256_file(Path(__file__)),
+        "token_source_sha256": sha256_file(Path(source.__file__)),
+        "training_source_sha256": sha256_file(TRAINING_SOURCE),
+        "seed_disposition": {
+            f"train_seed_{PROTOCOL['train_seed']}": "consumed_do_not_reuse",
+            f"dev_seed_{PROTOCOL['dev_seed']}": "consumed_do_not_reuse",
+            f"model_seed_{PROTOCOL['model_seed']}": "consumed_do_not_reuse",
+        },
+        "policy": (
+            "Every P065 event remains exact. Learned additions choose a bounded "
+            "compressed feature tick or STOP, then one active anonymous inside "
+            "person slot at that tick. No threshold search, holdout, runtime "
+            "change, tracker identity feature, or reviewed-real tuning is used."
+        ),
+    }
+    RESULT.write_text(
+        json.dumps(result, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return result
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--technical-smoke", action="store_true")
+    parser.add_argument("--freeze-payload", action="store_true")
+    args = parser.parse_args(argv)
+    lower_current_process_priority()
+    if args.technical_smoke:
+        print(json.dumps(_technical_smoke(), indent=2, sort_keys=True))
+        return
+    if args.freeze_payload:
+        print(json.dumps(_freeze_payload(), indent=2, sort_keys=True))
+        return
+    result = _run()
+    print(
+        json.dumps(
+            {
+                "decision": result.get("decision"),
+                "selected_epoch": result.get("selected_epoch"),
+                "acceptance": result.get("acceptance"),
+                "failure_stage": result.get("failure_stage"),
+                "failure": result.get("failure"),
+                "result": str(RESULT),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
+
+
+
+
+
+

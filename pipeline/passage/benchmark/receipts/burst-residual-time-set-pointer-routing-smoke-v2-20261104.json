@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-04",
+  "feature_parity": true,
+  "finite_gradient": true,
+  "finite_loss": true,
+  "helper_sha256": "4553aa4d34e6beee6bd5403c6826e0f3daaee450a4258ae858757a7674ce0b3b",
+  "kind": "passage_burst_residual_time_set_pointer_routing_smoke",
+  "max_time_steps": 75,
+  "person_loss": 1.0952200889587402,
+  "person_slot_permutation_max_error": 0.0,
+  "policy": "Technical-only smoke. No train/dev population, epoch selection, candidate scoring, holdout, runtime change, or reviewed-real evidence.",
+  "schema_version": 1,
+  "seed": 2026119040,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "supervised_bursts": 6,
+  "time_loss": 2.834127426147461,
+  "time_slot_permutation_max_error": 0.0,
+  "token_source_sha256": "1d2afa1637a2c71f81fcba8cf2bcb4078667a6dcd756467302e964ed118053ca",
+  "training_source_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+  "worlds": 8
+}
