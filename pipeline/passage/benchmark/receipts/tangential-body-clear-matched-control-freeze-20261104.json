@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_body_clear_matched_control_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_runtime_tape_generation",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "fresh_seed": 2026114990,
+  "fresh_seed_status": "unconsumed_at_freeze",
+  "helper_sha256": "a12278c8cf6ec513d9ba51b8ac50abecb320110a7504dc986f9de5b033c291bf",
+  "selected_geometry": {
+    "radius_m": 1.30,
+    "end_bearing_deg": -45.0,
+    "source": "phase-aligned seed 4890 fixed-grid selection"
+  },
+  "protocol": {
+    "pair_count": 6,
+    "source_fps": [15.0, 20.0, 30.0],
+    "speed_m_s": 1.0,
+    "height_m": 1.72,
+    "source_pre_roll_ms": 2200.0,
+    "same_pair_seed_for_exit_and_control": true,
+    "same_actor_id_for_exit_and_control": true,
+    "same_temporal_phase_and_observation_stochasticity_before_divergence": true,
+    "control_tail": "After the shared source arc, remain inside and spend exactly the positive post-prefix path length moving laterally at constant y."
+  },
+  "acceptance": {
+    "minimum_positive_observation_passes": 5,
+    "positive_observation_checks": [
+      "single source track",
+      "at least one destination track",
+      "source-width support at -1500 ms, -500 ms, and event center",
+      "normalized source width below 1.0 by -500 ms",
+      "normalized source width narrows further from -500 ms to event center"
+    ],
+    "all_six_prefixes_observation_matched": true,
+    "prefix_offsets_ms": [-1500.0, -1000.0, -500.0],
+    "prefix_bbox_width_absolute_tolerance": 1e-9,
+    "all_controls_have_no_crossing_truth": true,
+    "physical_source_prefix_exact": true,
+    "equal_post_prefix_path_length": true
+  },
+  "failure_policy": "Reject before crowd composition. Do not tune the selected geometry, source FPS, parity tolerance, observation checks, pair count, or seed 4990 after seeing the result."
+}
