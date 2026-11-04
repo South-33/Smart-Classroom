@@ -1,0 +1,1019 @@
+{
+  "bindings": {
+    "helper_sha256": "9ff41e475353ab58631030354b50db05f981ffa99a5482c5373a766f9bd4ef34",
+    "owner_sources": {
+      "pipeline/passage/experiment/observation_sequence_fidelity/run.py": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+      "pipeline/passage/training/train.py": "85b96dfbe8898e85661a502baf9a3c8a4f046d1c5ad4711a723980784fad3fd6",
+      "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "eligible_for_fresh_matched_control_design",
+  "grid": {
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "candidates": 28,
+    "eligible_candidates": 4,
+    "end_bearings_deg": [
+      -35.0,
+      -40.0,
+      -45.0,
+      -50.0
+    ],
+    "minimum_eligible_candidates": 2,
+    "physical_candidates": 19,
+    "radii_m": [
+      1.05,
+      1.1,
+      1.15,
+      1.2,
+      1.25,
+      1.3,
+      1.35
+    ]
+  },
+  "kind": "passage_tangential_body_clear_route_search",
+  "policy": "Development-only synthetic geometry/observation search. Fixed grid and eligibility checks are frozen before RuntimeTape generation. No Passage logits, thresholds, decoder values, or reviewed-real values are read.",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": false,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.2020768236115176,
+          0.48529917482773444
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1282.0714356950784,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.0074074074074073,
+          "-1500": 1.0,
+          "-500": 0.8111111111111111,
+          "0": 1.6444444444444446,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": 80.14867681978785,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3351.743890203995
+      },
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": false,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1670227481747966,
+          0.40067115049195223
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.931726907630522,
+          "-1500": 1.0,
+          "-500": 0.7831325301204819,
+          "0": 0.7028112449799195,
+          "1000": 2.048192771084337,
+          "1500": 0.9839357429718874,
+          "500": 0.8032128514056225
+        },
+        "source_last_relative_ms": 1303.8714670162153,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3267.1158658682125
+      },
+      "radius_m": 1.05
+    },
+    {
+      "eligible": true,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1394778823964784,
+          0.3133099973576468
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1824.5428796278688,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.939622641509434,
+          "-1500": 1.0,
+          "-500": 0.7698113207547169,
+          "0": 0.7283018867924528,
+          "1000": 1.2754716981132075,
+          "1500": null,
+          "500": 0.8566037735849056
+        },
+        "source_last_relative_ms": 1083.6830531573846,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3179.754712733907
+      },
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.1196518593371816,
+          0.22388058655027698
+        ],
+        "pass": false
+      },
+      "radius_m": 1.05
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.1567614342596855,
+          0.5064300879147694
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1440.7287701460805,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.010948905109489,
+          "-1500": 1.0,
+          "-500": 1.0072992700729926,
+          "0": 0.7189781021897811,
+          "1000": 0.6605839416058394,
+          "1500": null,
+          "500": 1.5364963503649636
+        },
+        "source_last_relative_ms": 715.8154810472802,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3390.3245516422808
+      },
+      "radius_m": 1.1
+    },
+    {
+      "eligible": true,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.120038117135501,
+          0.4177721576582356
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1964.671745895182,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9915254237288136,
+          "-1500": 1.0,
+          "-500": 0.9957627118644068,
+          "0": 0.9915254237288136,
+          "1000": 1.5805084745762712,
+          "1500": 1.0635593220338984,
+          "500": 0.7161016949152543
+        },
+        "source_last_relative_ms": 1260.914055783635,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3301.6666213857466
+      },
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": false,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": false,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.091181591082025,
+          0.32625094961277296
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9961685823754789,
+          "-1500": 1.0,
+          "-500": 0.9961685823754789,
+          "0": 1.0,
+          "1000": 1.5977011494252875,
+          "1500": 0.8122605363984675,
+          "500": 1.0
+        },
+        "source_last_relative_ms": 1259.6591640149736,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3210.145413340284
+      },
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.0704114716865716,
+          0.23256299543362352
+        ],
+        "pass": false
+      },
+      "radius_m": 1.1
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": false,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": false,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.111446044907853,
+          0.5275610010018044
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.1304347826086956,
+          "-1500": 1.0,
+          "-500": 1.2705314009661837,
+          "0": 1.5217391304347825,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": 142.77888655983907,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3428.9052130805653
+      },
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0730534860962058,
+          0.43487316482451904
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1662.8307812337962,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.0101010101010102,
+          "-1500": 1.0,
+          "-500": 1.0050505050505052,
+          "0": 0.7222222222222222,
+          "1000": 1.2272727272727273,
+          "1500": null,
+          "500": 1.9242424242424243
+        },
+        "source_last_relative_ms": 795.4228420335612,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3336.2173769032797
+      },
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": false,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": false,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.042885299767572,
+          0.33919190186789894
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.0154639175257731,
+          "-1500": 1.0,
+          "-500": 1.0257731958762888,
+          "0": 1.3917525773195876,
+          "1000": null,
+          "1500": null,
+          "500": 1.0670103092783505
+        },
+        "source_last_relative_ms": 394.99120446114466,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3240.536113946661
+      },
+      "radius_m": 1.15
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          2.021171084035961,
+          0.24124540431697
+        ],
+        "pass": false
+      },
+      "radius_m": 1.15
+    },
+    {
+      "eligible": true,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0661306555560204,
+          0.5486919140888393
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1834.57216742948,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9756097560975611,
+          "-1500": 1.0,
+          "-500": 0.9878048780487805,
+          "0": 0.7276422764227644,
+          "1000": null,
+          "1500": null,
+          "500": 1.4634146341463417
+        },
+        "source_last_relative_ms": 637.6976017027855,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3467.4858745188512
+      },
+      "radius_m": 1.2
+    },
+    {
+      "eligible": true,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.0260688550569106,
+          0.4519741719908025
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1401.7646089927216,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9956331877729256,
+          "-1500": 1.0,
+          "-500": 0.9956331877729256,
+          "0": 0.8296943231441047,
+          "1000": null,
+          "1500": null,
+          "500": 1.4628820960698687
+        },
+        "source_last_relative_ms": 619.5343410699566,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3370.768132420814
+      },
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": false,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": false,
+        "single_source_track": false
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9945890084531182,
+          0.3521328541230249
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": null,
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.003968253968254,
+          "-1500": 1.0,
+          "-500": 1.0,
+          "0": 1.0,
+          "1000": 0.865079365079365,
+          "1500": null,
+          "500": 0.8134920634920634
+        },
+        "source_last_relative_ms": 1171.6019626888447,
+        "source_track_count": 2,
+        "truth_timestamp_ms": 3270.926814553037
+      },
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          1.9719306963853507,
+          0.24992781320031654
+        ],
+        "pass": false
+      },
+      "radius_m": 1.2
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          2.020815266204188,
+          0.5698228271758743
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1694.6174260420312,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.003968253968254,
+          "-1500": 1.0,
+          "-500": 1.0,
+          "0": 0.9047619047619047,
+          "1000": null,
+          "1500": null,
+          "500": 0.6865079365079365
+        },
+        "source_last_relative_ms": 417.6690187767981,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3506.0665359571367
+      },
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9790842240176147,
+          0.4690751791570859
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 886.3838666272004,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.1435406698564594,
+          "-1500": 1.0,
+          "-500": 1.1866028708133973,
+          "0": 0.8947368421052632,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": -60.4203014592199,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3405.3188879383497
+      },
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9462927171386648,
+          0.365073806378151
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1796.4735729928693,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.0039525691699605,
+          "-1500": 1.0,
+          "-500": 1.0039525691699605,
+          "0": 1.0,
+          "1000": 0.34782608695652173,
+          "1500": null,
+          "500": 0.9920948616600791
+        },
+        "source_last_relative_ms": 930.6895335713803,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3301.317515159413
+      },
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": false
+        },
+        "final_source_point": [
+          1.9226903087347404,
+          0.2586102220836631
+        ],
+        "pass": false
+      },
+      "radius_m": 1.25
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": false,
+        "center_supported": false,
+        "destination_supported": true,
+        "minus500_supported": false,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": false,
+        "single_source_track": false
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9754998768523553,
+          0.5909537402629094
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1455.1498650944282,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": null,
+          "-1500": null,
+          "-500": null,
+          "0": null,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": null,
+        "source_track_count": 0,
+        "truth_timestamp_ms": 3544.6471973954226
+      },
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9320995929783196,
+          0.48617618632336945
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 894.5746966521065,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.00390625,
+          "-1500": 1.0,
+          "-500": 1.375,
+          "0": 0.828125,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": -238.1405468898265,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3439.8696434558824
+      },
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": true,
+        "narrows_further_by_center": false,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8979964258242115,
+          0.3780147586332771
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 1568.1208364528075,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.8262910798122065,
+          "-1500": 1.0,
+          "-500": 0.8497652582159625,
+          "0": 1.0892018779342723,
+          "1000": null,
+          "1500": null,
+          "500": 1.1408450704225352
+        },
+        "source_last_relative_ms": 563.0063589827255,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3331.7082157657896
+      },
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8734499210841298,
+          0.2672926309670096
+        ],
+        "pass": false
+      },
+      "radius_m": 1.3
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -35.0,
+      "observation_checks": {
+        "baseline_supported": true,
+        "center_supported": true,
+        "destination_supported": true,
+        "minus500_supported": true,
+        "narrow_by_minus500": false,
+        "narrows_further_by_center": true,
+        "single_source_track": true
+      },
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": true,
+          "final_source_inside_body_clear_doorway": true,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.9301844875005227,
+          0.6120846533499443
+        ],
+        "pass": true
+      },
+      "profile": {
+        "destination_first_relative_ms": 672.9717970859647,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.7695852534562212,
+          "-1500": 1.0,
+          "-500": 1.7188940092165899,
+          "0": 0.7050691244239631,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "source_last_relative_ms": -211.6389149975421,
+        "source_track_count": 1,
+        "truth_timestamp_ms": 3583.2278588337076
+      },
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -40.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8851149619390242,
+          0.5032771934896529
+        ],
+        "pass": false
+      },
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -45.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.849700134509758,
+          0.3909557108884031
+        ],
+        "pass": false
+      },
+      "radius_m": 1.35
+    },
+    {
+      "eligible": false,
+      "end_bearing_deg": -50.0,
+      "physical": {
+        "checks": {
+          "all_segments_body_clear": false,
+          "final_source_inside_body_clear_doorway": false,
+          "source_stays_inside": true
+        },
+        "final_source_point": [
+          1.8242095334335193,
+          0.2759750398503561
+        ],
+        "pass": false
+      },
+      "radius_m": 1.35
+    }
+  ],
+  "schema_version": 1,
+  "search_seed": 2026114790,
+  "selected": {
+    "end_bearing_deg": -35.0,
+    "profile": {
+      "destination_first_relative_ms": 1834.57216742948,
+      "destination_track_count": 1,
+      "normalized_source_width": {
+        "-1000": 0.9756097560975611,
+        "-1500": 1.0,
+        "-500": 0.9878048780487805,
+        "0": 0.7276422764227644,
+        "1000": null,
+        "1500": null,
+        "500": 1.4634146341463417
+      },
+      "source_last_relative_ms": 637.6976017027855,
+      "source_track_count": 1,
+      "truth_timestamp_ms": 3467.4858745188512
+    },
+    "radius_m": 1.2
+  },
+  "selection": "Among candidates passing fixed physical and observation checks, select minimum synthetic center width ratio; no Passage score or reviewed-real value.",
+  "synthetic_only": true
+}
