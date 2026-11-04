@@ -3,8 +3,8 @@
 The packet is deliberately downstream of routing. It never writes labels and
 never feeds review decisions back into the lifecycle. Full-history review keeps
 profile and cross-profile detail. Incremental windows add a chronological
-decision index plus compact overview pages, while retaining exact case sheets
-for drill-down when the coarse view is not enough.
+decision index, advisory visit nominations and compact overview pages, while
+retaining exact case sheets for drill-down when the coarse view is not enough.
 """
 
 from __future__ import annotations
@@ -42,6 +42,92 @@ from pipeline.recording.timing import load_timing_rows
 
 
 RECORDING_CONTEXT_MAX_TIME_DELTA_MS = 3_000.0
+VISIT_NOMINATION_GAP_SECONDS = 30.0 * 60.0
+
+
+def _half_candidate_profile(event: Mapping[str, Any]) -> str | None:
+    target = event.get("target")
+    if isinstance(target, str) and target.startswith("half:"):
+        return target
+    nearest = event.get("top_half_profile_id")
+    if isinstance(nearest, str) and nearest.startswith("half:"):
+        return nearest
+    return None
+
+
+def _visit_nominations(
+    window: Mapping[str, Any],
+    *,
+    gap_seconds: float = VISIT_NOMINATION_GAP_SECONDS,
+) -> tuple[list[dict[str, Any]], list[str], dict[str, str]]:
+    """Nominate nearby half-related encounters for visual visit review only.
+
+    The grouping key is the already-visible automatic target or nearest half
+    profile. Time only splits that inspection key after a long gap. Neither the
+    profile key nor the nomination is evaluation truth; explicit reviewed visit
+    labels remain required by ``score_physical_return_visits``.
+    """
+
+    if gap_seconds <= 0:
+        raise ValueError("visit nomination gap must be positive")
+    reviewable = [
+        event
+        for event in window.get("events") or []
+        if event.get("action") != "match_full"
+    ]
+    reviewable.sort(
+        key=lambda row: (float(row["created_at"]), str(row["encounter_id"]))
+    )
+    active_by_profile: dict[str, dict[str, Any]] = {}
+    groups: list[dict[str, Any]] = []
+    unassigned: list[str] = []
+
+    for event in reviewable:
+        profile_id = _half_candidate_profile(event)
+        encounter_id = str(event["encounter_id"])
+        if profile_id is None:
+            unassigned.append(encounter_id)
+            continue
+        created_at = float(event["created_at"])
+        group = active_by_profile.get(profile_id)
+        if (
+            group is None
+            or created_at - float(group["last_created_at"]) > gap_seconds
+        ):
+            group = {
+                "candidate_profile_id": profile_id,
+                "encounter_ids": [],
+                "actions": [],
+                "first_created_at": created_at,
+                "last_created_at": created_at,
+                "span_seconds": 0.0,
+                "review_only": True,
+                "asserts_same_person": False,
+            }
+            groups.append(group)
+            active_by_profile[profile_id] = group
+        group["encounter_ids"].append(encounter_id)
+        group["actions"].append(str(event.get("action") or ""))
+        group["last_created_at"] = created_at
+        group["span_seconds"] = max(
+            0.0,
+            created_at - float(group["first_created_at"]),
+        )
+
+    groups.sort(
+        key=lambda row: (
+            float(row["first_created_at"]),
+            str(row["candidate_profile_id"]),
+        )
+    )
+    encounter_to_nomination: dict[str, str] = {}
+    for index, group in enumerate(groups, 1):
+        nomination_id = f"V{index:02d}"
+        group["nomination_id"] = nomination_id
+        for encounter_id in group["encounter_ids"]:
+            encounter_to_nomination[str(encounter_id)] = nomination_id
+
+    return groups, unassigned, encounter_to_nomination
 
 
 def _sha256(path: Path) -> str:
@@ -767,6 +853,17 @@ def _recording_context_caption(row: Mapping[str, Any]) -> str | None:
     return f"video={session_id} {slot} @{at_seconds:.1f}s {fps:g}fps {match_text}"
 
 
+def _case_context_caption(row: Mapping[str, Any]) -> str | None:
+    parts: list[str] = []
+    nomination_id = str(row.get("visit_nomination_id") or "").strip()
+    if nomination_id:
+        parts.append(f"visit={nomination_id}")
+    recording = _recording_context_caption(row)
+    if recording:
+        parts.append(recording)
+    return "  ".join(parts) if parts else None
+
+
 def _unresolved_sheet(
     database: sqlite3.Connection,
     risk: Mapping[str, Any],
@@ -804,9 +901,9 @@ def _unresolved_sheet(
         fill="black",
         font=font,
     )
-    recording_caption = _recording_context_caption(risk)
-    if recording_caption is not None:
-        draw.text((8, 24), recording_caption, fill="black", font=font)
+    context_caption = _case_context_caption(risk)
+    if context_caption is not None:
+        draw.text((8, 24), context_caption, fill="black", font=font)
     capture_id = str(risk["representative_capture_id"])
     query_items: list[tuple[str, Image.Image]] = [
         ("QUERY", _load_face(database, capture_id))
@@ -879,9 +976,9 @@ def _return_sheet(
         fill="black",
         font=font,
     )
-    recording_caption = _recording_context_caption(event)
-    if recording_caption is not None:
-        draw.text((8, 24), recording_caption, fill="black", font=font)
+    context_caption = _case_context_caption(event)
+    if context_caption is not None:
+        draw.text((8, 24), context_caption, fill="black", font=font)
     capture_id = str(event["representative_capture_id"])
     query_items: list[tuple[str, Image.Image]] = [
         ("QUERY", _load_face(database, capture_id))
@@ -1092,11 +1189,57 @@ def _contact_sheets(
     """Combine existing case sheets into compact review pages."""
     if not sources:
         return 0
+    batches = [
+        sources[offset : offset + per_sheet]
+        for offset in range(0, len(sources), per_sheet)
+    ]
+    return _write_contact_sheet_batches(batches, output, stem=stem)
+
+
+def _grouped_contact_sheets(
+    source_groups: list[list[Path]],
+    output: Path,
+    *,
+    stem: str,
+    per_sheet: int = 10,
+) -> int:
+    """Render compact pages without splitting a review nomination when possible."""
+
+    batches: list[list[Path]] = []
+    current: list[Path] = []
+    for group in source_groups:
+        if not group:
+            continue
+        if current and len(current) + len(group) > per_sheet:
+            batches.append(current)
+            current = []
+        if len(group) > per_sheet:
+            if current:
+                batches.append(current)
+                current = []
+            batches.extend(
+                group[offset : offset + per_sheet]
+                for offset in range(0, len(group), per_sheet)
+            )
+            continue
+        current.extend(group)
+    if current:
+        batches.append(current)
+    return _write_contact_sheet_batches(batches, output, stem=stem)
+
+
+def _write_contact_sheet_batches(
+    batches: list[list[Path]],
+    output: Path,
+    *,
+    stem: str,
+) -> int:
+    if not batches:
+        return 0
     columns = 2
     cell_width, cell_height = 920, 470
     count = 0
-    for offset in range(0, len(sources), per_sheet):
-        batch = sources[offset : offset + per_sheet]
+    for batch in batches:
         rows = max(1, (len(batch) + columns - 1) // columns)
         sheet = Image.new(
             "RGB",
@@ -1130,6 +1273,14 @@ def _review_window_summary(window: Mapping[str, Any] | None) -> dict[str, Any] |
         "creation_count": window["creation_count"],
         "full_match_count": window["full_match_count"],
         "unresolved_count": window["unresolved_count"],
+        "visit_nomination_count": int(window.get("visit_nomination_count") or 0),
+        "nominated_encounter_count": sum(
+            len(row.get("encounter_ids") or [])
+            for row in window.get("visit_nominations") or []
+        ),
+        "unassigned_visit_encounter_count": len(
+            window.get("unassigned_visit_encounter_ids") or []
+        ),
     }
 
 
@@ -1194,6 +1345,23 @@ def prepare_packet(
             context = locations.get(str(event["representative_capture_id"]))
             if context is not None:
                 event["recording_context"] = context
+        nominations, unassigned_encounters, encounter_to_nomination = (
+            _visit_nominations(window)
+        )
+        window["visit_nominations"] = nominations
+        window["visit_nomination_count"] = len(nominations)
+        window["visit_nomination_gap_seconds"] = VISIT_NOMINATION_GAP_SECONDS
+        window["unassigned_visit_encounter_ids"] = unassigned_encounters
+        for collection in (
+            window["events"],
+            window["half_returns"],
+            window["creations"],
+            window["unresolved"],
+        ):
+            for event in collection:
+                nomination_id = encounter_to_nomination.get(str(event["encounter_id"]))
+                if nomination_id is not None:
+                    event["visit_nomination_id"] = nomination_id
 
     output.mkdir(parents=True, exist_ok=True)
     overview_sheets = 0
@@ -1205,12 +1373,12 @@ def prepare_packet(
     window_creation_sheets = 0
     window_overview_sheets = {
         "returns": 0,
+        "visits": 0,
         "unresolved": 0,
         "created": 0,
     }
     window_return_paths: list[Path] = []
-    window_unresolved_paths: list[Path] = []
-    window_creation_paths: list[Path] = []
+    window_event_paths: dict[str, Path] = {}
     profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
     with sqlite3.connect(gallery) as database:
         if window is None:
@@ -1273,6 +1441,7 @@ def prepare_packet(
                     path,
                 )
                 window_return_paths.append(path)
+                window_event_paths[str(event["encounter_id"])] = path
                 window_return_sheets += 1
             for risk in window["unresolved"]:
                 profile_id = risk.get("top_half_profile_id")
@@ -1287,7 +1456,7 @@ def prepare_packet(
                     ),
                     path,
                 )
-                window_unresolved_paths.append(path)
+                window_event_paths[str(risk["encounter_id"])] = path
                 unresolved_sheets += 1
             for event in window["creations"]:
                 profile_id = str(event["target"])
@@ -1298,35 +1467,58 @@ def prepare_packet(
                 created_text = dt.datetime.fromtimestamp(
                     float(event["created_at"]), SITE_TIME_ZONE
                 ).strftime("%m-%d %H:%M:%S")
-                recording_caption = _recording_context_caption(event)
+                case_caption = _case_context_caption(event)
                 subtitle = f"created {created_text}"
-                if recording_caption is not None:
-                    subtitle = f"{subtitle}  {recording_caption}"
+                if case_caption is not None:
+                    subtitle = f"{subtitle}  {case_caption}"
                 _sheet(
                     database,
                     profile,
                     path,
                     subtitle=subtitle,
                 )
-                window_creation_paths.append(path)
+                window_event_paths[str(event["encounter_id"])] = path
                 window_creation_sheets += 1
             overview = output / "window" / "overview"
+            event_by_id = {
+                str(event["encounter_id"]): event
+                for event in window.get("events") or []
+            }
+            visit_path_groups: list[tuple[float, list[Path]]] = []
+            for nomination in window.get("visit_nominations") or []:
+                group_paths: list[Path] = []
+                for encounter_id in nomination.get("encounter_ids") or []:
+                    path = window_event_paths.get(str(encounter_id))
+                    if path is not None:
+                        group_paths.append(path)
+                if group_paths:
+                    visit_path_groups.append(
+                        (float(nomination["first_created_at"]), group_paths)
+                    )
+            for encounter_id in window.get("unassigned_visit_encounter_ids") or []:
+                path = window_event_paths.get(str(encounter_id))
+                event = event_by_id.get(str(encounter_id))
+                if path is not None and event is not None:
+                    visit_path_groups.append((float(event["created_at"]), [path]))
+            visit_path_groups.sort(key=lambda item: item[0])
             window_overview_sheets = {
                 "returns": _contact_sheets(
                     window_return_paths,
                     overview,
                     stem="returns",
+                    per_sheet=8,
                 ),
-                "unresolved": _contact_sheets(
-                    window_unresolved_paths,
+                "visits": _grouped_contact_sheets(
+                    [paths for _created_at, paths in visit_path_groups],
                     overview,
-                    stem="unresolved",
+                    stem="visits",
+                    per_sheet=10,
                 ),
-                "created": _contact_sheets(
-                    window_creation_paths,
-                    overview,
-                    stem="created",
-                ),
+                # Kept as explicit zero-valued compatibility keys. The visit
+                # overview supersedes these category-only coarse pages; exact
+                # unresolved/creation detail sheets remain available.
+                "unresolved": 0,
+                "created": 0,
             }
 
     manifest = {

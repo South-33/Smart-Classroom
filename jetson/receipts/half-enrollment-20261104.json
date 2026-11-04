@@ -300,6 +300,47 @@
       "reason": "The complete representative packet is about 4 MB and finishes in about two seconds. Lazy detail rendering would add a second command and more state for negligible resource savings.",
       "timing_caution": "The old and new timings were observed on the same laptop and frozen inputs but filesystem cache differed. Treat them as the same cost class, not as a performance speedup claim."
     },
+    "visit_nomination_followup_20261105": {
+      "purpose": "Remove the remaining manual cross-category visit reconstruction without turning model similarity or time proximity into evaluation truth.",
+      "nomination_rule": "Use the already-visible automatic half target or nearest-half profile only as a review key; keep that key together until a gap exceeds 1800 seconds. Full matches are outside this half-return view. A nomination is advisory and explicitly asserts_same_person=false.",
+      "representative_result": {
+        "window": "2026-11-04",
+        "visit_nominations": 16,
+        "nominated_encounters": 24,
+        "unassigned_no_profile_encounters": 3,
+        "frozen_clear_return_groups_contained": "5/5",
+        "frozen_unresolved_return_groups_contained": "5/5",
+        "previous_category_overview_pages": 6,
+        "new_return_purity_pages": 1,
+        "new_cross_category_visit_pages": 3,
+        "new_total_coarse_pages": 4,
+        "new_packet_files": 32,
+        "new_packet_images": 31,
+        "new_packet_bytes": 4630464,
+        "new_packet_generation_seconds_jetson": 4.624
+      },
+      "second_window_validation": {
+        "window": "2026-11-03T12:16:00+07:00/2026-11-03T16:06:00+07:00",
+        "visit_nominations": 8,
+        "frozen_clear_return_groups_contained": "5/5",
+        "frozen_unresolved_return_groups_contained": "1/1",
+        "known_over_group": "The true half:0009 return encounter 52b272aa809087ce is nominated beside 02efea8f435024fa, which prior visual review marked different from half:0009. This is intentional evidence that nominations are inspection aids, not visit labels.",
+        "interpretation": "The rule generalized to a second reviewed window without hiding any known return group, while exposing a real hard-negative over-group that the reviewer must reject or split."
+      },
+      "pagination": "Visit pages keep each nomination intact when it fits on one page. The three-event V06 Nov 4 group was visually checked together on one page across unresolved/return/unresolved categories.",
+      "limits": [
+        "The 30-minute gap is an inspection convenience, not a physical-visit definition.",
+        "A nomination can merge different people that share a nearest profile and can split one person when the model key changes or the gap is longer.",
+        "No-profile encounters remain outside nominations and must still be inspected for missed return relations.",
+        "Explicit physical_return_visits and unresolved_physical_visits remain the only scorer inputs."
+      ],
+      "verification": {
+        "focused_review_tests": "22 passed",
+        "full_recognition_suite": "351 passed",
+        "visual_smoke": "The three-event V06 unresolved/return/unresolved nomination rendered together on one visit page."
+      },
+      "interpretation": "The new default reduces the coarse first pass from six category pages to four decision pages and preserves all ten already-reviewed Nov 4 visit groups as visible nominations, while retaining every exact detail sheet for ambiguity."
+    },
     "what_the_new_workflow_still_cannot_establish": [
       "Visual cards do not create independent human identity truth.",
       "Profile age and time proximity help group visits but never route identity or automatically assert same-person visits.",

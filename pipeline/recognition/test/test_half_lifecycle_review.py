@@ -13,11 +13,13 @@ from PIL import Image
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     _contact_sheets,
+    _grouped_contact_sheets,
     _recording_context_caption,
     _recording_context_by_capture,
     _review_window_summary,
     _sheet,
     _unresolved_sheet,
+    _visit_nominations,
     review_plan,
     review_window,
     score_physical_return_visits,
@@ -363,6 +365,91 @@ def test_contact_sheets_group_case_images_without_rewriting_sources(tmp_path) ->
     assert all(path.is_file() for path in sources)
 
 
+def test_grouped_contact_sheets_keep_review_groups_intact(tmp_path) -> None:
+    groups = []
+    index = 0
+    for size in (4, 4, 3):
+        group = []
+        for _ in range(size):
+            path = tmp_path / f"case-{index}.jpg"
+            Image.new("RGB", (900, 390), "white").save(path)
+            group.append(path)
+            index += 1
+        groups.append(group)
+
+    count = _grouped_contact_sheets(
+        groups,
+        tmp_path / "overview",
+        stem="visits",
+        per_sheet=6,
+    )
+
+    # A flat 6-per-page renderer would make two pages and split the second
+    # nomination. Group-aware pagination keeps all three nominations intact.
+    assert count == 3
+    assert (tmp_path / "overview" / "visits-03.jpg").is_file()
+
+
+def test_visit_nominations_group_by_half_key_but_do_not_assert_identity() -> None:
+    window = {
+        "events": [
+            {
+                "encounter_id": "a",
+                "created_at": 0.0,
+                "action": "unresolved",
+                "target": None,
+                "top_half_profile_id": "half:0001",
+            },
+            {
+                "encounter_id": "b",
+                "created_at": 19 * 60.0,
+                "action": "match_locked",
+                "target": "half:0001",
+            },
+            {
+                "encounter_id": "c",
+                "created_at": 20 * 60.0,
+                "action": "match_locked",
+                "target": "half:0002",
+            },
+            {
+                "encounter_id": "d",
+                "created_at": 5 * 3600.0,
+                "action": "match_locked",
+                "target": "half:0001",
+            },
+            {
+                "encounter_id": "e",
+                "created_at": 5 * 3600.0 + 1,
+                "action": "unresolved",
+                "target": None,
+                "top_half_profile_id": None,
+            },
+            {
+                "encounter_id": "full",
+                "created_at": 5 * 3600.0 + 2,
+                "action": "match_full",
+                "target": "full:student",
+            },
+        ]
+    }
+
+    groups, unassigned, mapping = _visit_nominations(window)
+
+    assert [group["encounter_ids"] for group in groups] == [
+        ["a", "b"],
+        ["c"],
+        ["d"],
+    ]
+    assert [group["nomination_id"] for group in groups] == ["V01", "V02", "V03"]
+    assert groups[0]["candidate_profile_id"] == "half:0001"
+    assert groups[0]["span_seconds"] == 19 * 60.0
+    assert groups[0]["review_only"] is True
+    assert groups[0]["asserts_same_person"] is False
+    assert unassigned == ["e"]
+    assert mapping == {"a": "V01", "b": "V01", "c": "V02", "d": "V03"}
+
+
 def test_review_window_summary_keeps_counts_not_case_lists() -> None:
     window = {
         "start": 1.0,
@@ -388,6 +475,9 @@ def test_review_window_summary_keeps_counts_not_case_lists() -> None:
         "creation_count": 0,
         "full_match_count": 0,
         "unresolved_count": 3,
+        "visit_nomination_count": 0,
+        "nominated_encounter_count": 0,
+        "unassigned_visit_encounter_count": 0,
     }
 
 
