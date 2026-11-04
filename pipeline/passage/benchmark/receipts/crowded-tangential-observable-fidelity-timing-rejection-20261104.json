@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "passage_crowded_tangential_observable_fidelity_timing_rejection",
+  "date": "2026-11-04",
+  "source_receipt": "pipeline/passage/benchmark/receipts/crowded-tangential-observable-fidelity-census-20261104.json",
+  "source_receipt_sha256": "7e0db39b914cbaab19bdb62b08372a93356868181b96b774ed791138228660ab",
+  "decision": "supersede_observation_metrics_only",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_seed": 2026114690,
+  "issue": "The helper computed the observation profile center from truth_for_crowded_world() on the unphased world, then called samples_for_world(), which applies random_preroll_v1. RuntimeTape observations were therefore measured around an unphased event timestamp.",
+  "still_valid": [
+    "the body-clear tangential subject and deterministic camera-visible background construction",
+    "joint physical simulation and realized positive/control crossing truth",
+    "exact realized shared-prefix parity",
+    "seed 2026114690 remains consumed"
+  ],
+  "invalid": [
+    "scene peak people measured around the subject event",
+    "source and destination track counts measured around the subject event",
+    "normalized source-width support and ratios",
+    "the claim that the body-clear route broadened to 1.60x at event center",
+    "the observation-level capacity and pre-roll acceptance checks"
+  ],
+  "unaffected_evidence": "The diagnosis-only observation-sequence-fidelity census uses training._truth_events(item), which applies the same temporal phase as samples_for_world and is not affected by this issue.",
+  "next_protocol": "Use phase-aligned training._truth_events(item) for every observation-relative synthetic diagnostic. Do not repair or rerun seed 4690; use fresh frozen seeds.",
+  "policy": "This correction changes provenance and interpretation only. It does not tune synthetic geometry, Passage weights, thresholds, decoder settings, or reviewed-real evaluation."
+}

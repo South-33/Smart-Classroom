@@ -1,0 +1,32 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_crowded_tangential_fidelity_timing_correction",
+    "date":  "2026-11-04",
+    "source_receipt":  "pipeline/passage/benchmark/receipts/crowded-tangential-fidelity-census-20261104.json",
+    "source_receipt_sha256":  "b5f77a03e1827dc2b150745b5329ba5438d5ec4a75b59e41d94c9e22d2ebef0a",
+    "decision":  "supersede_observation_metrics_only",
+    "synthetic_only":  true,
+    "reviewed_real_used":  false,
+    "production_action":  "none_P065_retained",
+    "issue":  "The rejected helper computed the profile center with truth_for_crowded_world on the unphased world, then called samples_for_world, which applies random_preroll_v1. RuntimeTape observations were therefore measured around an unphased event timestamp.",
+    "valid_from_source_receipt":  [
+                                      "joint physical simulation completed",
+                                      "positive/control realized crossing truth",
+                                      "background/control crossing truth",
+                                      "exact realized shared-prefix parity",
+                                      "seed 2026114590 remains consumed"
+                                  ],
+    "invalid_from_source_receipt":  [
+                                        "scene_peak_people around the subject event",
+                                        "source/destination track counts around the subject event",
+                                        "normalized source-width support and ratios",
+                                        "the claim that missing -1500 ms support was established by that receipt"
+                                    ],
+    "shared_census_status":  "observation-sequence-fidelity-census-20261104.json is not affected: it obtains synthetic event timestamps through train._truth_events(item), which applies the same temporal phase as samples_for_world.",
+    "followup_diagnostic":  {
+                                "status":  "consumed_do_not_reuse",
+                                "seed":  2026114692,
+                                "finding":  "With phase-aligned truth, the corrected tangential subject still produced inside detector observations for about 0.97 s before truth plus an outside track; geometry remained source-visible. The remaining generator question is source-sequence shape/duration, not complete source invisibility."
+                            },
+    "policy":  "Do not repair or overwrite the historical 4590 receipt. Use fresh seeds and phase-aligned truth for any new observation gate."
+}
