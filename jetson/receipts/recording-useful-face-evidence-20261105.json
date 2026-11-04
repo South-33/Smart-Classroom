@@ -78,5 +78,49 @@
     "live_idle_recorder_mode": "background",
     "live_idle_recorder_fps": 2.0,
     "live_health": "PASS"
+  },
+  "review_harness_linkage": {
+    "purpose": "Remove manual recording-archive search from incremental half-lifecycle review without decoding video or changing routing.",
+    "lookup_contract": {
+      "preferred": "exact timing.jsonl camera frame_key = engine_run_id:slot_id:source_frame_index",
+      "fallback": "nearest saved frame from the same engine run and camera only",
+      "maximum_fallback_source_frame_delta": 90,
+      "match_metadata": [
+        "match_kind",
+        "frame_delta",
+        "session_id",
+        "video_file",
+        "sample_index",
+        "video_index",
+        "encoded_at_seconds",
+        "target_fps",
+        "retention_class",
+        "sampling_reasons"
+      ],
+      "timestamp_only_identity_inference": false
+    },
+    "november_4_replay": {
+      "review_events": 27,
+      "exact_links": 0,
+      "nearest_links": 27,
+      "missing_links": 0,
+      "linked_returns": 7,
+      "linked_unresolved": 18,
+      "linked_creations": 2,
+      "candidate_sessions_before_time_window_optimization": 715,
+      "candidate_sessions_after_time_window_optimization": 56,
+      "context_target_fps": {
+        "2.0": 26,
+        "15.0": 1
+      },
+      "mean_source_frame_delta": 42.11,
+      "maximum_source_frame_delta": 63,
+      "packet_seconds_without_recording_context": 3.993,
+      "packet_seconds_with_recording_context": 4.181,
+      "incremental_lookup_seconds_observed": 0.188,
+      "interpretation": "The historical November 4 recordings predate useful-face dense retention, so no representative candidate frame was retained exactly. Same-run/same-camera fallback still gives every reviewed encounter a nearby video position. Future useful-face windows should increase exact-link coverage."
+    },
+    "focused_tests": "18 passed",
+    "full_recognition_suite": "347 passed"
   }
 }

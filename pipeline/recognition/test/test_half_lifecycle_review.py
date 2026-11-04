@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from io import BytesIO
 import json
 import math
@@ -12,6 +13,7 @@ from PIL import Image
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     _contact_sheets,
+    _recording_context_by_capture,
     _review_window_summary,
     _unresolved_sheet,
     review_plan,
@@ -20,6 +22,183 @@ from pipeline.recognition.half_lifecycle_review import (
     score_reviewed_return_purity,
     score_third_visit_convergence,
 )
+from pipeline.recording.library import SITE_TIME_ZONE
+
+
+def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
+    recordings = tmp_path / "recordings"
+    session = recordings / "20261104_141500_deadbeef"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(
+        json.dumps(
+            {
+                "target_fps": 15.0,
+                "metadata": {
+                    "engine_run_id": "run-a",
+                    "retention_class": "background",
+                    "sampling_reasons": ["useful_face_capture"],
+                },
+                "videos": {"A": "camera-a.mp4", "B": "camera-b.mp4"},
+                "timing": {"index_file": "timing.jsonl"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (session / "timing.jsonl").write_text(
+        json.dumps(
+            {
+                "sample_index": 4,
+                "video_index": 4,
+                "encoded_at_seconds": 0.267,
+                "pairing_quality": "engine_dispatch",
+                "cameras": {
+                    "A": {"frame_key": "run-a:A:123"},
+                    "B": {"frame_key": "run-a:B:456"},
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    created_at = datetime(2026, 11, 4, 14, 15, 20, tzinfo=SITE_TIME_ZONE).timestamp()
+    rows = [
+        {
+            "capture_id": "capture-a",
+            "run_id": "run-a",
+            "slot_id": "A",
+            "frame_index": 123,
+            "created_at": created_at,
+        }
+    ]
+    events = [{"representative_capture_id": "capture-a"}]
+
+    contexts, summary = _recording_context_by_capture(rows, events, recordings)
+
+    assert summary == {
+        "available": True,
+        "requested": 1,
+        "found": 1,
+        "exact": 1,
+        "nearest": 0,
+        "missing": 0,
+        "candidate_sessions_scanned": 1,
+    }
+    assert contexts["capture-a"] == {
+        "session_id": session.name,
+        "slot_id": "A",
+        "frame_key": "run-a:A:123",
+        "match_kind": "exact",
+        "frame_delta": 0,
+        "sample_index": 4,
+        "video_index": 4,
+        "encoded_at_seconds": 0.267,
+        "video_file": "camera-a.mp4",
+        "target_fps": 15.0,
+        "retention_class": "background",
+        "sampling_reasons": ["useful_face_capture"],
+        "pairing_quality": "engine_dispatch",
+    }
+
+
+def test_recording_context_does_not_guess_when_exact_frame_is_missing(tmp_path) -> None:
+    recordings = tmp_path / "recordings"
+    session = recordings / "20261104_141500_deadbeef"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(
+        json.dumps(
+            {
+                "target_fps": 2.0,
+                "metadata": {"engine_run_id": "run-a", "retention_class": "background"},
+                "timing": {"index_file": "timing.jsonl"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (session / "timing.jsonl").write_text(
+        json.dumps(
+            {
+                "sample_index": 1,
+                "video_index": 1,
+                "encoded_at_seconds": 0.5,
+                "cameras": {"A": {"frame_key": "run-a:A:999"}},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    created_at = datetime(2026, 11, 4, 14, 15, 20, tzinfo=SITE_TIME_ZONE).timestamp()
+
+    contexts, summary = _recording_context_by_capture(
+        [
+            {
+                "capture_id": "capture-a",
+                "run_id": "run-a",
+                "slot_id": "A",
+                "frame_index": 123,
+                "created_at": created_at,
+            }
+        ],
+        [{"representative_capture_id": "capture-a"}],
+        recordings,
+    )
+
+    assert contexts == {}
+    assert summary["found"] == 0
+    assert summary["exact"] == 0
+    assert summary["nearest"] == 0
+    assert summary["missing"] == 1
+
+
+def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
+    recordings = tmp_path / "recordings"
+    session = recordings / "20261104_141500_deadbeef"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(
+        json.dumps(
+            {
+                "target_fps": 2.0,
+                "metadata": {"engine_run_id": "run-a", "retention_class": "background"},
+                "videos": {"A": "camera-a.mp4"},
+                "timing": {"index_file": "timing.jsonl"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (session / "timing.jsonl").write_text(
+        json.dumps(
+            {
+                "sample_index": 3,
+                "video_index": 3,
+                "encoded_at_seconds": 1.5,
+                "pairing_quality": "engine_dispatch",
+                "cameras": {"A": {"frame_key": "run-a:A:130"}},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    created_at = datetime(2026, 11, 4, 14, 15, 20, tzinfo=SITE_TIME_ZONE).timestamp()
+
+    contexts, summary = _recording_context_by_capture(
+        [
+            {
+                "capture_id": "capture-a",
+                "run_id": "run-a",
+                "slot_id": "A",
+                "frame_index": 123,
+                "created_at": created_at,
+            }
+        ],
+        [{"representative_capture_id": "capture-a"}],
+        recordings,
+    )
+
+    assert summary["exact"] == 0
+    assert summary["nearest"] == 1
+    assert summary["missing"] == 0
+    assert contexts["capture-a"]["match_kind"] == "nearest"
+    assert contexts["capture-a"]["frame_delta"] == 7
+    assert contexts["capture-a"]["encoded_at_seconds"] == 1.5
 
 
 def test_unresolved_sheet_keeps_no_candidate_capture_visible(tmp_path) -> None:

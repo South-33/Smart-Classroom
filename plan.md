@@ -894,6 +894,16 @@ adds targeted identity review detail without converting ordinary occupancy into
 event recording. See
 `jetson/receipts/recording-useful-face-evidence-20261105.json`.
 
+Incremental half-lifecycle review now consumes that recording metadata directly.
+For each window event it records the exact retained source-frame location when
+available, otherwise at most a same-run/same-camera frame within 90 source frames
+with an explicit delta. The Nov 4 historical packet had no exact representative
+frames because those sessions predate the useful-face dense-retention rule, but
+all 27 review events now resolve to nearby saved video context. The optimized
+lookup scans 56 candidate sessions instead of 715 and adds about 0.19 seconds to
+the packet build. This removes another manual archive-search step while keeping
+review context downstream of routing.
+
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
 `data/runtime/half_lifecycle_state.json`, validates the sidecar against the exact

@@ -469,9 +469,16 @@ view is insufficient. The manifest keeps every window encounter in chronological
 `review_window.events` order with its routing action, score, campus timestamp and
 half-profile age. Unresolved encounters without a comparable half profile are
 still rendered with query/context evidence instead of disappearing from visual
-review. This is the normal way to accumulate new purity and physical-return
-evidence without separate timestamp/root-age queries or a regenerated full
-profile/pair atlas.
+review. When the automatic recording archive is available, each window event
+also gets a source-bound `recording_context` when possible. The reviewer first
+uses the exact saved `engine_run_id:slot:source_frame_index`; older 2 FPS footage
+that thinned away that exact frame may fall back only to the nearest saved frame
+from the same engine run and camera within 90 source frames. The manifest marks
+that distinction as `match_kind=exact|nearest` and records `frame_delta`, video
+file, sample/video index and encoded time. No timestamp-only identity inference
+is used. This is the normal way to accumulate new purity and physical-return
+evidence without separate timestamp/root-age/video-location queries or a
+regenerated full profile/pair atlas.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
@@ -520,6 +527,17 @@ Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/c
 The same read-only audit reports `source_coverage`: latest retained gallery save, saves by campus date, saved scene-backed faces, distinct scene frames and orphan scene frames. These are retained-row and source-key counts, not all attempted captures or image-integrity checks. Use them after an occupied period to distinguish new, reviewable same-exposure context from older crops whose native scene was never stored. An empty day does not prove nobody visited; cross-check runtime capture rejections and camera availability.
 
 For incremental lifecycle review, `half_lifecycle_review --review-start ... --review-end ...` keeps full-history routing but renders only the selected window. It writes individual return, unresolved and creation sheets plus compact two-column pages under `window/overview/`. Standard output reports bounded counts only; `manifest.json` keeps the complete chronological event index and source-bound evidence. Review the overview pages first and use the already-rendered case sheets only for ambiguous cases. Pre-rendering detail remains intentional: the November 4 representative window completes in about two seconds and roughly 4 MB, so a second lazy-render command would add workflow complexity without useful resource savings.
+
+The same packet now resolves representative capture frames back into retained
+recordings without decoding video. It scans only recording sessions near the
+reviewed encounter times, then matches the exact frame keys already stored in
+`timing.jsonl`; if an old low-rate recording omitted the exact source frame, a
+same-run/same-camera fallback is capped at 90 source frames and remains visibly
+approximate. On the November 4 frozen window this reduced candidate-session
+inspection from 715 to 56, attached video context to 27/27 events (0 exact, 27
+nearest in the historical 2 FPS footage), and added about 0.19 seconds to a
+roughly four-second Jetson packet build. Future useful-face 15 FPS background
+windows are expected to convert more of those links from nearest to exact.
 
 When independently reviewed visit labels already exist, `candidates --labels`
 can read private JSONL bound to exact `source_face_sha256` values. Changed sources
