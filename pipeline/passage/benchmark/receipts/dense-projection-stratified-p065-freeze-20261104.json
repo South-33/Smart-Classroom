@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "kind": "passage_dense_projection_stratified_p065_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_fresh_synthetic_world_generation",
+  "question": "On fresh dense-crowd worlds, how much frozen-P065 exit miss rate remains when destination projection support exists, and how does that differ for close same-direction exits?",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "dceb91fc966e3cd1b3cccb930c530be175561ce8da0e9d92424ebed4fdbc9ae1",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "seed": 2026116290,
+  "seed_status": "unconsumed_at_freeze",
+  "dense_worlds": 128,
+  "source_fps": [15.0, 20.0, 30.0],
+  "source_window_ms": 1500.0,
+  "destination_horizons_ms": [1500.0, 3000.0],
+  "close_same_direction_ms": 1500.0,
+  "population_gate": {
+    "source_projectable_exit_truths_min": 60,
+    "destination_projectable_1500_min": 20,
+    "destination_unprojectable_3000_min": 12,
+    "close_exit_truths_min": 20
+  },
+  "strata": [
+    "destination_projectable_1500",
+    "late_destination_projection_1500_to_3000",
+    "no_destination_projection_3000"
+  ],
+  "truth_policy": "All physical dense-crowd truth remains in canonical P065 scoring. Projection support is an offline diagnostic label only and cannot suppress truth, events, false positives, duplicates, or wrong direction.",
+  "failure_policy": "If the frozen population gate fails, consume seed 6290 and stop. Do not change family count, support horizons, close window, camera ranges, or seed to rescue the census.",
+  "interpretation": "Diagnosis only. A large recall gap between projectable and non-projectable exits would show that the current dense aggregate mixes two different support regimes. Poor close-exit recall inside the destination-projectable stratum would preserve the close-multiplicity problem as a model/event-formation target. Neither outcome authorizes changing truth or production behavior."
+}
