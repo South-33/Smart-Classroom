@@ -1,0 +1,50 @@
+{
+  "bindings": {
+    "classroom_reference_sha256": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "classroom_scene_sha256": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "geometry_sha256": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "helper_sha256": "cfdc70cae8efba4c602e2958bd7b30aeff14fb2101b3016a57240d179ffa51ee",
+    "physical_worlds_sha256": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "worlds_sha256": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4"
+  },
+  "date": "2026-11-04",
+  "gate": {
+    "all_authored_baseline_controls_exact_required": true,
+    "all_authored_physical_required": true,
+    "authored_gain_over_legacy_min": 3,
+    "authored_mechanism_pairs_min": 8,
+    "pair_count": 12
+  },
+  "if_fails": "Close camera-origin/explicit-solid alignment as the missing narrowing mechanism. Do not tune route seeds, camera values or projection thresholds on the consumed census.",
+  "if_passes": "Authorize one separately frozen full-resolution RGB matched-pair census using authored-scene-generated routes. Do not change Passage, detector or TrackTrack yet.",
+  "kind": "passage_authored_scene_tangential_projection_census_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "authored_inside_origin": [
+      3.1537,
+      0.2211,
+      1.616
+    ],
+    "authored_obstacle_count": 10,
+    "baseline_before_ms": 1500.0,
+    "fps": 15.0,
+    "gait_phase": 0.0,
+    "legacy_inside_origin": [
+      3.1537,
+      0.041550000000000004,
+      1.6
+    ],
+    "mid_before_ms": 500.0,
+    "pair_count": 12,
+    "profile_tolerance_ms": 150.0,
+    "route_owner": "generate_tangential_edge_transfer_worlds with identical seed/split and scene-specific camera frame",
+    "scientific_seed": 2026119401,
+    "split": "authored-scene-tangential-projection-v1",
+    "target_crossing_ms": 3000.0
+  },
+  "question": "Does constructing and projecting fresh tangential pairs in the authored classroom lens/solid frame restore robust early source narrowing that the legacy centered-partition frame lacks?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_projection_census",
+  "synthetic_only": true
+}
