@@ -1,0 +1,167 @@
+{
+  "census": {
+    "by_family": {
+      "archive_failure": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "negative_pairs": 62,
+        "observable_exit_truth": 1,
+        "positive_pairs": 78,
+        "positive_segments": 2
+      },
+      "continuous_stream": {
+        "coverage": 0.6,
+        "covered_exit_truth": 3,
+        "negative_pairs": 1515,
+        "observable_exit_truth": 5,
+        "positive_pairs": 229,
+        "positive_segments": 12
+      },
+      "crowded": {
+        "coverage": 0.0,
+        "covered_exit_truth": 0,
+        "negative_pairs": 0,
+        "observable_exit_truth": 1,
+        "positive_pairs": 0,
+        "positive_segments": 0
+      },
+      "dense_crowd": {
+        "coverage": 0.41025641025641024,
+        "covered_exit_truth": 16,
+        "negative_pairs": 169631,
+        "observable_exit_truth": 39,
+        "positive_pairs": 809,
+        "positive_segments": 36
+      },
+      "handoff_robustness": {
+        "coverage": 0.75,
+        "covered_exit_truth": 3,
+        "negative_pairs": 228,
+        "observable_exit_truth": 4,
+        "positive_pairs": 193,
+        "positive_segments": 5
+      },
+      "local_multiplicity": {
+        "coverage": 0.8648648648648649,
+        "covered_exit_truth": 32,
+        "negative_pairs": 2759,
+        "observable_exit_truth": 37,
+        "positive_pairs": 1590,
+        "positive_segments": 61
+      },
+      "mirrored_crowded": {
+        "coverage": 0.0,
+        "covered_exit_truth": 0,
+        "negative_pairs": 59,
+        "observable_exit_truth": 1,
+        "positive_pairs": 14,
+        "positive_segments": 1
+      },
+      "multi_crossing": {
+        "coverage": 0.8372093023255814,
+        "covered_exit_truth": 36,
+        "negative_pairs": 3456,
+        "observable_exit_truth": 43,
+        "positive_pairs": 1820,
+        "positive_segments": 68
+      },
+      "ordinary": {
+        "coverage": null,
+        "covered_exit_truth": 0,
+        "negative_pairs": 0,
+        "observable_exit_truth": 0,
+        "positive_pairs": 12,
+        "positive_segments": 1
+      },
+      "reverse_edge_negative": {
+        "coverage": null,
+        "covered_exit_truth": 0,
+        "negative_pairs": 39,
+        "observable_exit_truth": 0,
+        "positive_pairs": 0,
+        "positive_segments": 0
+      },
+      "slow_out_and_back": {
+        "coverage": 1.0,
+        "covered_exit_truth": 1,
+        "negative_pairs": 0,
+        "observable_exit_truth": 1,
+        "positive_pairs": 39,
+        "positive_segments": 2
+      },
+      "tangential_edge_transfer": {
+        "coverage": 0.9090909090909091,
+        "covered_exit_truth": 10,
+        "negative_pairs": 0,
+        "observable_exit_truth": 11,
+        "positive_pairs": 426,
+        "positive_segments": 11
+      }
+    },
+    "census_seed": 2026113794,
+    "counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "coverage_window_ms": 1500.0,
+    "covered_exit_truth": 102,
+    "observable_exit_truth": 143,
+    "overall_transfer_pair_coverage": 0.7132867132867133,
+    "policy": "Structural synthetic-only census. Synthetic actor identity labels anonymous route pairs only after runtime-visible tensors and routing exist. No model, threshold, epoch, auxiliary weight, decoder setting or acceptance rule is selected from this census.",
+    "population": {
+      "negative_pairs": 177749,
+      "negative_segments": 1670,
+      "positive_pairs": 5210,
+      "positive_segments": 199,
+      "positive_worlds": 115
+    },
+    "source_memory_ticks": 30,
+    "worlds": 195
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_model_selection",
+  "gate": {
+    "checks": {
+      "dense_crowd_transfer_pair_coverage": false,
+      "local_multiplicity_transfer_pair_coverage": true,
+      "multi_crossing_transfer_pair_coverage": true,
+      "overall_transfer_pair_coverage": true,
+      "positive_segments": true,
+      "tangential_edge_transfer_transfer_pair_coverage": true
+    },
+    "pass": false
+  },
+  "helper_sha256": "96be6e80ac6efbdcaf7afc9d6ddd7353b10f7a8fe5fa2dde3aeb526b2e424275",
+  "kind": "passage_track_routed_transfer_relation_census_rejection",
+  "lesson": "Causal same-actor pair support is strong for local multiplicity, multi-crossing, and tangential exits, but dense-crowd positive coverage is only 41.0% while the dense pair population contains 169631 negatives versus 809 positives. Do not train the current mean+max all-pairs relation residual or weaken the gate. A materially different revisit must first show that anonymous pair confidence can reject dense confusers and preserve exact P065 behavior when relation ownership is uncertain.",
+  "predeclared_structural_gate": {
+    "family_transfer_pair_coverage_min": {
+      "dense_crowd": 0.5,
+      "local_multiplicity": 0.5,
+      "multi_crossing": 0.5,
+      "tangential_edge_transfer": 0.5
+    },
+    "overall_transfer_pair_coverage_min": 0.65,
+    "positive_segments_min": 24
+  },
+  "production_action": "none_P065_retained",
+  "production_baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "question": "Can synthetic same-actor transfer supervision justify an ungated causal anonymous all-pairs relation residual inside the frozen P065 exit path?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "2026113711": "train not generated; retired with failed structural protocol",
+    "2026113712": "dev not generated; retired with failed structural protocol",
+    "2026113713": "model seed not used; retired with failed structural protocol",
+    "2026113794": "consumed structural relation census; do not reuse",
+    "2026113795": "not generated; retired with failed structural protocol"
+  },
+  "synthetic_only": true
+}
