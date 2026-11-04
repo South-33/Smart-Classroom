@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_body_clear_route_search_timing_rejection",
+  "date": "2026-11-04",
+  "source_receipt": "pipeline/passage/benchmark/receipts/tangential-body-clear-route-search-20261104.json",
+  "decision": "reject_observation_selection_repeat_fixed_grid_on_fresh_seed",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_seed": 2026114790,
+  "issue": "The route-search helper measured RuntimeTape observations produced by samples_for_world(), which applies random_preroll_v1, around truth timestamps obtained directly from truth_for_crowded_world() on the unphased world.",
+  "still_valid": [
+    "the fixed 28-route camera-relative grid definition",
+    "the physical body-clearance checks for each route",
+    "the count of physically valid direct-doorway arcs before observation scoring"
+  ],
+  "invalid": [
+    "source-width values relative to event truth",
+    "source/destination observation timing relative to truth",
+    "the four-candidate observation eligibility count",
+    "selection of radius 1.20 m / end bearing -35 degrees"
+  ],
+  "next_protocol": "Repeat the identical frozen grid and eligibility rule on a fresh synthetic seed, using phase-aligned truth from training._truth_events(item). Do not change radii, bearings, narrowing checks, pre-roll, observation start, or selection ranking based on seed 4790."
+}
