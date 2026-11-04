@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "passage_pre_settlement_burst_stratified_census_seed_collision_abort",
+  "date": "2026-11-04",
+  "invalidated_freeze": "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-freeze-20261104.json",
+  "seed": 2026117290,
+  "seed_disposition": "consumed_do_not_reuse",
+  "prior_consumption": {
+    "kind": "passage_cluster_owned_event_set_routing_smoke",
+    "written_local_time": "2026-11-04T12:54:10+07:00",
+    "helper_sha256": "7d63289bd71f5dfc58bb0d766f659770ec123469551e4ab4245b0631e7109d93",
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "worlds": 16,
+    "scope": "technical-only routing/feature-parity smoke; no model selection or runtime result"
+  },
+  "stratified_run_started_local_time": "2026-11-04T13:00:50+07:00",
+  "result_receipt_created": false,
+  "run_terminated_after_collision_discovery": true,
+  "decision": "abort_invalid_seed_before_result",
+  "interpretation": "The stratified census started after seed 7290 had already been consumed by a technical smoke. The process was terminated and no census result is valid. Keep the original freeze only as provenance; repeat the unchanged stratified question with a fresh seed and a new freeze.",
+  "production_action": "none_P065_retained"
+}
