@@ -740,6 +740,57 @@ def _overview_sheets(
     return count
 
 
+def _contact_sheets(
+    sources: list[Path],
+    output: Path,
+    *,
+    stem: str,
+    per_sheet: int = 6,
+) -> int:
+    """Combine existing case sheets into compact review pages."""
+    if not sources:
+        return 0
+    columns = 2
+    cell_width, cell_height = 920, 470
+    count = 0
+    for offset in range(0, len(sources), per_sheet):
+        batch = sources[offset : offset + per_sheet]
+        rows = max(1, (len(batch) + columns - 1) // columns)
+        sheet = Image.new(
+            "RGB",
+            (columns * cell_width, rows * cell_height),
+            "white",
+        )
+        for index, source in enumerate(batch):
+            with Image.open(source) as opened:
+                image = opened.convert("RGB")
+            image.thumbnail((cell_width - 20, cell_height - 20))
+            x = (index % columns) * cell_width + 10
+            y = (index // columns) * cell_height + 10
+            sheet.paste(image, (x, y))
+        count += 1
+        path = output / f"{stem}-{count:02d}.jpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(path, quality=92)
+    return count
+
+
+def _review_window_summary(window: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Return bounded CLI metadata while manifest.json keeps full evidence."""
+    if window is None:
+        return None
+    return {
+        "start": window["start"],
+        "end": window["end"],
+        "encounters": window["encounters"],
+        "action_counts": window["action_counts"],
+        "half_return_count": window["half_return_count"],
+        "creation_count": window["creation_count"],
+        "full_match_count": window["full_match_count"],
+        "unresolved_count": window["unresolved_count"],
+    }
+
+
 def prepare_packet(
     gallery: Path,
     registry: Path,
@@ -787,6 +838,14 @@ def prepare_packet(
     profile_sheets = 0
     window_return_sheets = 0
     window_creation_sheets = 0
+    window_overview_sheets = {
+        "returns": 0,
+        "unresolved": 0,
+        "created": 0,
+    }
+    window_return_paths: list[Path] = []
+    window_unresolved_paths: list[Path] = []
+    window_creation_paths: list[Path] = []
     profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
     with sqlite3.connect(gallery) as database:
         if window is None:
@@ -839,35 +898,59 @@ def prepare_packet(
                 profile = profiles_by_id.get(profile_id)
                 if profile is None:
                     continue
+                path = output / "window" / "returns" / f"{event['encounter_id']}.jpg"
                 _return_sheet(
                     database,
                     event,
                     profile,
-                    output / "window" / "returns" / f"{event['encounter_id']}.jpg",
+                    path,
                 )
+                window_return_paths.append(path)
                 window_return_sheets += 1
             for risk in window["unresolved"]:
                 profile_id = risk.get("top_half_profile_id")
                 if profile_id not in profiles_by_id:
                     continue
+                path = output / "window" / "unresolved" / f"{risk['encounter_id']}.jpg"
                 _unresolved_sheet(
                     database,
                     risk,
                     profiles_by_id[str(profile_id)],
-                    output / "window" / "unresolved" / f"{risk['encounter_id']}.jpg",
+                    path,
                 )
+                window_unresolved_paths.append(path)
                 unresolved_sheets += 1
             for event in window["creations"]:
                 profile_id = str(event["target"])
                 profile = profiles_by_id.get(profile_id)
                 if profile is None:
                     continue
+                path = output / "window" / "created" / f"{profile_id.replace(':', '_')}.jpg"
                 _sheet(
                     database,
                     profile,
-                    output / "window" / "created" / f"{profile_id.replace(':', '_')}.jpg",
+                    path,
                 )
+                window_creation_paths.append(path)
                 window_creation_sheets += 1
+            overview = output / "window" / "overview"
+            window_overview_sheets = {
+                "returns": _contact_sheets(
+                    window_return_paths,
+                    overview,
+                    stem="returns",
+                ),
+                "unresolved": _contact_sheets(
+                    window_unresolved_paths,
+                    overview,
+                    stem="unresolved",
+                ),
+                "created": _contact_sheets(
+                    window_creation_paths,
+                    overview,
+                    stem="created",
+                ),
+            }
 
     manifest = {
         "candidate_id": candidate_id,
@@ -887,6 +970,7 @@ def prepare_packet(
         "profile_sheets": profile_sheets,
         "window_return_sheets": window_return_sheets,
         "window_creation_sheets": window_creation_sheets,
+        "window_overview_sheets": window_overview_sheets,
         "review_window": window,
         "source": {
             "gallery": str(gallery),
@@ -1456,7 +1540,8 @@ def main() -> None:
         "unresolved_sheets": result["unresolved_sheets"],
         "window_return_sheets": result["window_return_sheets"],
         "window_creation_sheets": result["window_creation_sheets"],
-        "review_window": result["review_window"],
+        "window_overview_sheets": result["window_overview_sheets"],
+        "review_window": _review_window_summary(result["review_window"]),
         "third_visit_convergence": acceptance,
     }, sort_keys=True))
 

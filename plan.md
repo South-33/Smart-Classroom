@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Not enrolled | No accepted person profile exists yet. | Capture useful evidence. Create at most one provisional half-enrolled profile when one tracker epoch supplies enough internally consistent identity evidence. |
 | Half enrolled | An anonymous provisional profile exists, but it has not yet earned independent return evidence. | Reuse it only on a clear match, improve useful views conservatively, and keep ambiguous returns unresolved instead of creating a nearby duplicate. |
-| Half enrolled locked | The anonymous identity has been confirmed by independent evidence, normally a later encounter, with clear separation from competing profiles. | Treat the identity as stable for automatic reuse. Continue replacing only genuinely better reference views; image quality alone cannot create or lock identity certainty. |
+| Half enrolled locked | The anonymous identity has been confirmed by separate encounter evidence with clear separation from competing profiles. This state is not itself proof of a distinct physical return visit. | Treat the identity as stable for automatic reuse. Continue replacing only genuinely better reference views; image quality alone cannot create or lock identity certainty. |
 | Fully enrolled | Web enrollment or an admin naming a half-enrolled identity has established a human-facing identity binding. | Preserve the same automatic identity continuity and reference-quality rules. Naming is metadata/authority, not evidence that two faces are the same person. |
 
 The web enrollment flow is outside this work. Its existing face references are
@@ -112,9 +112,9 @@ attendance or projected onto live tracks as a second recognition result; tracker
 continuity remains tracker-local while v4 identity remains encounter-evidence
 derived. Engineering acceptance is complete for persistence, source-exact naming,
 supersession, recovery boundaries and loaded-system integration. The remaining
-product-acceptance blocker is evidence: 272 reviewed automatic return admissions
+product-acceptance blocker is evidence: 279 reviewed automatic return admissions
 contain zero observed wrong-person admissions, but the one-sided 95% zero-error
-upper bound is about 1.095%, not the <=0.1% target. Ordinary future native traffic
+upper bound is about 1.068%, not the <=0.1% target. Ordinary future native traffic
 is already captured by the deployed system; no safe offline replay, synthetic
 population or additional threshold tuning can replace independent visit-level
 evidence. Final naming acceptance also requires an operator-authorized real label
@@ -796,13 +796,25 @@ visual review remains evaluation truth with explicit provenance; it is not
 independent human attestation and never feeds runtime routing. Person-level
 third-clear-visit convergence is 38/41 (92.7%) on the adjudicated cohort, clearing
 the >=90% target there; six additional identity groups remain unresolved/excluded
-rather than forced. Reviewed physical half-return visits are 8/8 under frozen v4,
-but the cumulative reviewed automatic half-return sample is only 272 admissions
-with zero observed wrong-person admissions. The simple one-sided 95% zero-error
-upper bound is therefore about 1.095%, so the <=0.1% population target is not
-statistically established. The local frozen archive is exhausted for useful
-additional current-contract return evidence; collect ordinary future traffic
-instead of tuning another representation or threshold against the archive.
+rather than forced. The November 4 ordinary window added 40 captures across 27
+encounters. Seven automatic half-return admissions are source-bound visually
+consistent with their targets and add no observed wrong-person admission. At the
+physical-visit level, five clear cross-day returns score 4/5: four reuse the
+correct profile and one clear `half:0009` visitor remains unresolved. Combined
+with the prior 8/8 physical-return review, the adjudicated cohort is now 12/13
+(92.3%), still above the >=90% reuse target. Five other possible-return relations
+remain uncertain and excluded rather than forced. The cumulative reviewed
+automatic half-return sample is now 279 admissions with zero observed wrong-person
+admissions; its simple one-sided 95% zero-error upper bound is about 1.068%, so
+the <=0.1% population target is still not statistically established. The new
+`half:0009` miss has one good retained crop at similarity 0.634; reviewed
+different-person pairs already reach about 0.633, so lowering the broad admission
+threshold would erase the demonstrated safety margin. The live gallery is near
+its 1,500-capture cap, but a read-only retention dry run finds 441 reclaimable
+captures and can recover the intended 150-capture headroom. Continue collecting
+ordinary future traffic instead of tuning another representation or threshold
+against the reviewed archive. See
+`jetson/receipts/half-enrollment-native-review-20261104.json`.
 
 Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
 persists stable `half:<root-encounter-id>` profiles to
