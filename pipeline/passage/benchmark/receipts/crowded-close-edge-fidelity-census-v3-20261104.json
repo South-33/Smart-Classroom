@@ -1,0 +1,1105 @@
+{
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/tangential-body-clear-route-search-phase-aligned-20261104.json": "c4ee07bbe5be8822bce0a87772e5b971ebf4940c19fc124ed492a8ebeb25a91d",
+    "pipeline/passage/experiment/observation_sequence_fidelity/run.py": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+  },
+  "date": "2026-11-04",
+  "decision": "crowded_close_edge_mechanism_fail",
+  "gate": {
+    "checks": {
+      "close_gap": true,
+      "control_one_exit": true,
+      "control_parity": true,
+      "crowd_peak": true,
+      "destination_track": true,
+      "fps": true,
+      "monotone_narrowing": false,
+      "no_unintended_crossings": true,
+      "pairs": true,
+      "positive_two_exits": true,
+      "primary_track": true,
+      "routes": true,
+      "shared_prefix": true,
+      "width_baseline": true
+    },
+    "pass": false
+  },
+  "helper_sha256": "2dbe95a8756b78aa2f6770656555b990eaca77f6b4cf980f5af5888640a26073",
+  "kind": "passage_crowded_close_edge_fidelity_census",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 549.9999999999995,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9968152866242038,
+          "-1500": 1.0,
+          "-500": 0.8630573248407644,
+          "0": 1.3535031847133758,
+          "1000": 0.6496815286624203,
+          "1500": 0.5254777070063694,
+          "500": 0.964968152866242
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4144.784931510184
+        }
+      ],
+      "fps": 15.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 0,
+      "positive_profile": {
+        "destination_first_relative_ms": 1070.095026647658,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9968152866242038,
+          "-1500": 1.0,
+          "-500": 0.8630573248407644,
+          "0": 0.8726114649681528,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 1
+        },
+        "source_last_relative_ms": -197.83405163980933,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3594.7849315101844
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4144.784931510184
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -35.0,
+        "radius_m": 1.1
+      },
+      "seed": 13183404826642433126,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 0.9191176470588236,
+          "0": 1.75,
+          "1000": 1.0808823529411766,
+          "1500": 0.9411764705882353,
+          "500": 1.3125
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 3975.952908889567
+        }
+      ],
+      "fps": 20.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 1,
+      "positive_profile": {
+        "destination_first_relative_ms": 821.9433862066417,
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 0.9191176470588236,
+          "0": 1.0772058823529413,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 8,
+          "inside": 8,
+          "outside": 2
+        },
+        "source_last_relative_ms": -124.0044959898596,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3425.952908889567
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 3975.952908889567
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.1
+      },
+      "seed": 7105997659019056743,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9886792452830188,
+          "-1500": 1.0,
+          "-500": 1.0339622641509432,
+          "0": 1.6867924528301885,
+          "1000": 1.0339622641509432,
+          "1500": 0.9471698113207547,
+          "500": 1.2981132075471697
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 3920.7916288181405
+        }
+      ],
+      "fps": 30.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 2,
+      "positive_profile": {
+        "destination_first_relative_ms": 928.931317477749,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9886792452830188,
+          "-1500": 1.0,
+          "-500": 1.0339622641509432,
+          "0": 0.6566037735849056,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 1
+        },
+        "source_last_relative_ms": -77.32668592953496,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3370.7916288181405
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 3920.7916288181405
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.15
+      },
+      "seed": 12038376971383574482,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 0.9417040358744394,
+          "0": 1.506726457399103,
+          "1000": 1.10762331838565,
+          "1500": 1.0044843049327354,
+          "500": 1.2197309417040358
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4618.200012101821
+        }
+      ],
+      "fps": 15.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 3,
+      "positive_profile": {
+        "destination_first_relative_ms": 1866.5778502826442,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 0.9417040358744394,
+          "0": 1.147982062780269,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": 54.53601369849275,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4068.200012101821
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4618.200012101821
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -40.0,
+        "radius_m": 1.2
+      },
+      "seed": 7410521861118660138,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9930555555555556,
+          "-1500": 1.0,
+          "-500": 1.2083333333333333,
+          "0": 2.013888888888889,
+          "1000": 1.5,
+          "1500": 0.9513888888888888,
+          "500": 1.6458333333333335
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4461.141541042191
+        }
+      ],
+      "fps": 20.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 4,
+      "positive_profile": {
+        "destination_first_relative_ms": 1788.004751528595,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9930555555555556,
+          "-1500": 1.0,
+          "-500": 1.2083333333333333,
+          "0": 2.9652777777777777,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_last_relative_ms": 36.869163823034796,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3911.1415410421914
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4461.141541042191
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.2
+      },
+      "seed": 11452511684024362900,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0120481927710843,
+          "0": 1.791164658634538,
+          "1000": 1.1526104417670682,
+          "1500": 1.0803212851405621,
+          "500": 1.3654618473895581
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5290.278226767789
+        }
+      ],
+      "fps": 30.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 5,
+      "positive_profile": {
+        "destination_first_relative_ms": 1360.9397308947164,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0120481927710843,
+          "0": 0.6345381526104417,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": -72.77347736473257,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4740.278226767789
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5290.278226767789
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.3
+      },
+      "seed": 4512663519276357800,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0000000000009,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.003968253968254,
+          "-1500": 1.0,
+          "-500": 1.4126984126984128,
+          "0": 1.6507936507936507,
+          "1000": 1.2261904761904763,
+          "1500": 1.1666666666666667,
+          "500": 1.4047619047619049
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5138.698188445988
+        }
+      ],
+      "fps": 20.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 6,
+      "positive_profile": {
+        "destination_first_relative_ms": 696.7104931452541,
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1000": 1.003968253968254,
+          "-1500": 1.0,
+          "-500": 1.2341269841269842,
+          "0": 1.1071428571428572,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_last_relative_ms": -84.9239543752683,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4588.698188445987
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5138.698188445988
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -35.0,
+        "radius_m": 1.1
+      },
+      "seed": 13391335221725980518,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": true,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 549.9999999999995,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9971098265895953,
+          "-1500": 1.0,
+          "-500": 0.7861271676300577,
+          "0": 1.0173410404624277,
+          "1000": 0.4277456647398844,
+          "1500": 0.3265895953757225,
+          "500": 0.6705202312138728
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4431.407068946621
+        }
+      ],
+      "fps": 30.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 7,
+      "positive_profile": {
+        "destination_first_relative_ms": 883.9809448896235,
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1000": 0.9971098265895953,
+          "-1500": 1.0,
+          "-500": 0.7861271676300577,
+          "0": 0.5520231213872832,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_last_relative_ms": -147.63985336357973,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3881.407068946621
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4431.407068946621
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.1
+      },
+      "seed": 3973897833473560524,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": false,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0000000000018,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9274809160305344,
+          "-1500": 1.0,
+          "-500": 0.8931297709923665,
+          "0": 1.3206106870229009,
+          "1000": 0.5419847328244275,
+          "1500": 0.39694656488549623,
+          "500": 0.935114503816794
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 2
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4842.536394794551
+        }
+      ],
+      "fps": 15.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 8,
+      "positive_profile": {
+        "destination_first_relative_ms": 1786.8913994454315,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9274809160305344,
+          "-1500": 1.0,
+          "-500": 0.8931297709923665,
+          "0": null,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_last_relative_ms": -641.0989168107089,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4292.536394794549
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4842.536394794551
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.15
+      },
+      "seed": 2837016149586089226,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.004854368932039,
+          "-1500": 1.0,
+          "-500": 1.0436893203883497,
+          "0": 1.5631067961165048,
+          "1000": 1.0970873786407767,
+          "1500": 1.0485436893203883,
+          "500": 1.2330097087378642
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5344.4724555671055
+        }
+      ],
+      "fps": 20.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 9,
+      "positive_profile": {
+        "destination_first_relative_ms": 949.9531012505931,
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1000": 1.004854368932039,
+          "-1500": 1.0,
+          "-500": 1.0436893203883497,
+          "0": 1.1407766990291262,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": 8.240894492348161,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4794.4724555671055
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5344.4724555671055
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -40.0,
+        "radius_m": 1.2
+      },
+      "seed": 5348738384675652751,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": false,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 1.0379746835443036,
+          "-1500": 1.0,
+          "-500": 1.2236286919831223,
+          "0": 1.2573839662447257,
+          "1000": 0.24050632911392403,
+          "1500": null,
+          "500": 0.6666666666666666
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5429.366048885989
+        }
+      ],
+      "fps": 30.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 10,
+      "positive_profile": {
+        "destination_first_relative_ms": 925.46211420696,
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1000": 1.0379746835443036,
+          "-1500": 1.0,
+          "-500": 1.2236286919831223,
+          "0": 0.7890295358649789,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": -179.48957180096204,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 4879.366048885989
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 5429.366048885989
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.2
+      },
+      "seed": 4965728578059808423,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    },
+    {
+      "checks": {
+        "close_gap": true,
+        "control_one_exit": true,
+        "control_predivergence_parity": true,
+        "no_unintended_crossings": true,
+        "positive_destination_track": true,
+        "positive_monotone_narrowing": true,
+        "positive_source_track": true,
+        "positive_two_exits": true,
+        "positive_width_baseline": true,
+        "shared_prefix_exact": true
+      },
+      "close_gap_ms": 550.0,
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1000": 0.9883268482490273,
+          "-1500": 1.0,
+          "-500": 0.9494163424124513,
+          "0": 1.5252918287937742,
+          "1000": 0.8754863813229572,
+          "1500": 0.7587548638132295,
+          "500": 1.0817120622568095
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 1
+        },
+        "source_track_count": 1
+      },
+      "control_truth": [
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4398.721947471231
+        }
+      ],
+      "fps": 15.0,
+      "observable_event_counts": {
+        "control": 1,
+        "positive": 2
+      },
+      "pair_index": 11,
+      "positive_profile": {
+        "destination_first_relative_ms": 1614.9528176326694,
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1000": 0.9883268482490273,
+          "-1500": 1.0,
+          "-500": 0.9494163424124513,
+          "0": 0.7392996108949417,
+          "1000": null,
+          "1500": null,
+          "500": null
+        },
+        "scene_peak_people": {
+          "either": 10,
+          "inside": 10,
+          "outside": 2
+        },
+        "source_last_relative_ms": -117.13019833412045,
+        "source_track_count": 1
+      },
+      "positive_truth": [
+        {
+          "actor_id": "primary-edge",
+          "direction": "exit",
+          "timestamp_ms": 3848.721947471231
+        },
+        {
+          "actor_id": "companion",
+          "direction": "exit",
+          "timestamp_ms": 4398.721947471231
+        }
+      ],
+      "route": {
+        "end_bearing_deg": -45.0,
+        "radius_m": 1.3
+      },
+      "seed": 1829390843687372354,
+      "unintended_control_exits": [],
+      "unintended_positive_exits": []
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026119110,
+  "seed_disposition": "consumed_scientific_do_not_reuse",
+  "summary": {
+    "close_gap_fraction": 1.0,
+    "control_one_exit_fraction": 1.0,
+    "control_predivergence_parity_fraction": 1.0,
+    "fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "no_unintended_crossing_fraction": 1.0,
+    "pairs": 12,
+    "positive_destination_track_coverage": 1.0,
+    "positive_monotone_narrowing_fraction": 0.16666666666666666,
+    "positive_primary_track_coverage": 1.0,
+    "positive_two_exit_fraction": 1.0,
+    "positive_width_baseline_coverage": 0.9166666666666666,
+    "routes": [
+      [
+        1.1,
+        -45.0
+      ],
+      [
+        1.1,
+        -35.0
+      ],
+      [
+        1.15,
+        -45.0
+      ],
+      [
+        1.2,
+        -45.0
+      ],
+      [
+        1.2,
+        -40.0
+      ],
+      [
+        1.3,
+        -45.0
+      ]
+    ],
+    "scene_peak_people_median": 9.0,
+    "shared_prefix_fraction": 1.0
+  },
+  "synthetic_only": true
+}
