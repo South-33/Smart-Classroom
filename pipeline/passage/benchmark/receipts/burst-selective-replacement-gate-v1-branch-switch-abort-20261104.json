@@ -1,0 +1,19 @@
+{
+  "consumed_or_untrusted_seeds": {
+    "dev": 2026119362,
+    "model": 2026119363,
+    "technical": 2026119365,
+    "train": 2026119361
+  },
+  "date": "2026-11-04",
+  "decision": "invalid_long_run_stopped_after_source_branch_changed",
+  "historical_branch": "temp/selective-burst-gate",
+  "historical_freeze_commit": "1f09ebd8",
+  "kind": "passage_burst_selective_replacement_gate_branch_switch_abort",
+  "policy": "Do not reuse these seeds or infer model quality from the aborted run. Any selective-replacement revisit must be freshly frozen on the active branch with the heavy-job lock held for the full run.",
+  "production_action": "none_P065_retained",
+  "reason": "The process remained active after the shared workspace switched away from the temporary branch that owned its helper. The loaded source and current filesystem/source bindings were therefore not stable for qualification. The process was stopped and no result is accepted.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true
+}
