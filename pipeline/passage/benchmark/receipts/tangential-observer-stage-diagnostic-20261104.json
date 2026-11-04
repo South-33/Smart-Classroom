@@ -1,0 +1,622 @@
+{
+  "bindings": {
+    "helper_sha256": "50ef0906a4fa56649424eda5673028991fe2e5cc4adcc404321aea81f051d61e"
+  },
+  "date": "2026-11-04",
+  "decision": "diagnosis_only_no_model_selection",
+  "geometry": {
+    "end_bearing_deg": -45.0,
+    "radius_m": 1.3
+  },
+  "kind": "passage_tangential_observer_stage_diagnostic",
+  "policy": "Stage-local synthetic diagnosis only. Same phased world and fixed camera feed ideal/stressed detector streams and production tracking. Passage and reviewed-real data are not read.",
+  "production_action": "none_P065_retained",
+  "replicates": 2,
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "fps": 15.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.012852656007896,
+          "0": 0.4743913313955579
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12908795674641926,
+          "-1500": 0.12908795674641926,
+          "-500": 0.13074707984924316,
+          "0": 0.06123820766806602
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0080645161290323,
+          "0": 0.5241935483870966
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12916666666666668,
+          "-1500": 0.12916666666666668,
+          "-500": 0.13020833333333334,
+          "0": 0.06770833333333333
+        }
+      },
+      "replicate": 0,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": true,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 0.9808666153986384,
+          "-1500": 1.0,
+          "-500": 0.9888220791702497,
+          "0": 0.46415955614484466
+        },
+        "pass": true,
+        "widths": {
+          "-1000": 0.12759911219278972,
+          "-1500": 0.13008813858032225,
+          "-500": 0.12863402366638182,
+          "0": 0.060381652663151424
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": true,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 0.9839357429718874,
+          "-1500": 1.0,
+          "-500": 0.9718875502008031,
+          "0": 0.5542168674698794
+        },
+        "pass": true,
+        "widths": {
+          "-1000": 0.12760416666666666,
+          "-1500": 0.1296875,
+          "-500": 0.12604166666666666,
+          "0": 0.071875
+        }
+      },
+      "truth_timestamp_ms": 4016.503756984938
+    },
+    {
+      "fps": 20.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.091945949550167,
+          "-1500": 1.0,
+          "-500": 1.388163905227737,
+          "0": 1.108797343873985
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.09943291346232096,
+          "-1500": 0.09106028874715169,
+          "-500": 0.12640660603841145,
+          "0": 0.10096740629523993
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0857142857142856,
+          "-1500": 1.0,
+          "-500": 1.3828571428571428,
+          "0": 1.1485714285714286
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.09895833333333333,
+          "-1500": 0.09114583333333333,
+          "-500": 0.12604166666666666,
+          "0": 0.1046875
+        }
+      },
+      "replicate": 0,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.0903282852877099,
+          "-1500": 1.0,
+          "-500": 1.3930919864152034,
+          "0": 1.739701256914838
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.09929129282633463,
+          "-1500": 0.09106550216674805,
+          "-500": 0.12686262130737305,
+          "0": 0.1584267685810725
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.0625,
+          "-1500": 1.0,
+          "-500": 1.3522727272727275,
+          "0": 1.778409090909091
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.09739583333333333,
+          "-1500": 0.09166666666666666,
+          "-500": 0.12395833333333334,
+          "0": 0.16302083333333334
+        }
+      },
+      "truth_timestamp_ms": 4713.49449650325
+    },
+    {
+      "fps": 30.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0482306153992806,
+          "0": 0.27639114670126286
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12739124298095703,
+          "-1500": 0.12739124298095703,
+          "-500": 0.13353540102640787,
+          "0": 0.035209811727205914
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0448979591836736,
+          "0": 0.5877551020408164
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12760416666666666,
+          "-1500": 0.12760416666666666,
+          "-500": 0.13333333333333333,
+          "0": 0.075
+        }
+      },
+      "replicate": 0,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.004394273890664,
+          "-1500": 1.0,
+          "-500": 1.0430900118365294,
+          "0": 0.27894191912156685
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12721328735351561,
+          "-1500": 0.12665672302246095,
+          "-500": 0.13211436271667482,
+          "0": 0.035329869389533995
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0041152263374487,
+          "-1500": 1.0,
+          "-500": 1.0329218106995885,
+          "0": 0.6213991769547326
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12708333333333333,
+          "-1500": 0.1265625,
+          "-500": 0.13072916666666667,
+          "0": 0.07864583333333333
+        }
+      },
+      "truth_timestamp_ms": 3519.80843415926
+    },
+    {
+      "fps": 15.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0566097633960674,
+          "0": 0.436104935203644
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.1238681157430013,
+          "-1500": 0.1238681157430013,
+          "-500": 0.1308802604675293,
+          "0": 0.05401949658989906
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.050420168067227,
+          "0": 0.8907563025210083
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12395833333333334,
+          "-1500": 0.12395833333333334,
+          "-500": 0.13020833333333334,
+          "0": 0.11041666666666666
+        }
+      },
+      "replicate": 1,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0051981550500242,
+          "-1500": 1.0,
+          "-500": 1.0639697103296764,
+          "0": 0.4373909825830793
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12415612538655599,
+          "-1500": 0.12351408004760742,
+          "-500": 0.13141523996988932,
+          "0": 0.054023944834868116
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0210084033613445,
+          "0": 1.3445378151260503
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12395833333333334,
+          "-1500": 0.12395833333333334,
+          "-500": 0.1265625,
+          "0": 0.16666666666666666
+        }
+      },
+      "truth_timestamp_ms": 4819.690654540903
+    },
+    {
+      "fps": 20.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.141810232516741,
+          "-1500": 1.0,
+          "-500": 1.5022312792548094,
+          "0": 1.0080555311553627
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.10113458633422852,
+          "-1500": 0.08857390085856119,
+          "-500": 0.13305848439534504,
+          "0": 0.08928741067647934
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.1411764705882352,
+          "-1500": 1.0,
+          "-500": 1.5,
+          "0": 1.0176470588235293
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.10104166666666667,
+          "-1500": 0.08854166666666667,
+          "-500": 0.1328125,
+          "0": 0.09010416666666667
+        }
+      },
+      "replicate": 1,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.1384291020858528,
+          "-1500": 1.0,
+          "-500": 1.495445238535791,
+          "0": 1.8949597254214134
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.10111792882283528,
+          "-1500": 0.08882233301798502,
+          "-500": 0.13282893498738607,
+          "0": 0.16831474378705025
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.122093023255814,
+          "-1500": 1.0,
+          "-500": 1.4651162790697674,
+          "0": 1.9825581395348837
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.10052083333333334,
+          "-1500": 0.08958333333333333,
+          "-500": 0.13125,
+          "0": 0.17760416666666667
+        }
+      },
+      "truth_timestamp_ms": 3631.7217119381944
+    },
+    {
+      "fps": 30.0,
+      "ideal_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0484585994235636,
+          "0": 0.27638603598230804
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.12193155288696289,
+          "-1500": 0.12193155288696289,
+          "-500": 0.12784018516540527,
+          "0": 0.03370017856359482
+        }
+      },
+      "ideal_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.047008547008547,
+          "0": 0.5128205128205129
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.121875,
+          "-1500": 0.121875,
+          "-500": 0.12760416666666666,
+          "0": 0.0625
+        }
+      },
+      "replicate": 1,
+      "stressed_raw": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": true
+        },
+        "normalized": {
+          "-1000": 0.996683360514208,
+          "-1500": 1.0,
+          "-500": 1.0590607341543834,
+          "0": 0.27628222489257825
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.1216951052347819,
+          "-1500": 0.12210006713867187,
+          "-500": 0.12931138674418133,
+          "0": 0.033734078208605446
+        }
+      },
+      "stressed_tracked": {
+        "checks": {
+          "baseline_supported": true,
+          "center_supported": true,
+          "minus500_supported": true,
+          "narrow_by_minus500": false,
+          "narrows_further_by_center": false
+        },
+        "normalized": {
+          "-1000": 1.0,
+          "-1500": 1.0,
+          "-500": 1.0555555555555556,
+          "0": 1.0555555555555556
+        },
+        "pass": false,
+        "widths": {
+          "-1000": 0.121875,
+          "-1500": 0.121875,
+          "-500": 0.12864583333333332,
+          "0": 0.12864583333333332
+        }
+      },
+      "truth_timestamp_ms": 4470.972997591842
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026115290,
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "summary": {
+    "ideal_raw": {
+      "by_fps": {
+        "15": 0,
+        "20": 0,
+        "30": 0
+      },
+      "passes": 0,
+      "profiles": 6
+    },
+    "ideal_tracked": {
+      "by_fps": {
+        "15": 0,
+        "20": 0,
+        "30": 0
+      },
+      "passes": 0,
+      "profiles": 6
+    },
+    "stressed_raw": {
+      "by_fps": {
+        "15": 1,
+        "20": 0,
+        "30": 0
+      },
+      "passes": 1,
+      "profiles": 6
+    },
+    "stressed_tracked": {
+      "by_fps": {
+        "15": 1,
+        "20": 0,
+        "30": 0
+      },
+      "passes": 1,
+      "profiles": 6
+    }
+  },
+  "synthetic_only": true
+}
