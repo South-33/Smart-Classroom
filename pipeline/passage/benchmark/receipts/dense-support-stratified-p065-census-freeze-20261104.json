@@ -1,0 +1,39 @@
+{
+  "close_same_direction_ms": 750.0,
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_fresh_dense_runtime_generation",
+  "dense_worlds": 128,
+  "destination_window_ms": 1500.0,
+  "helper_sha256": "c19db373a7fd7441c841f576b7f6990ebfa2de12a5d75e073bebcec11f498736",
+  "interpretation": "Diagnosis only. Population failure consumes seed 6290 and stops without changing world count, support windows, close boundary, or P065 decoder. Completed metrics choose the next synthetic representation target but cannot authorize training, runtime changes, holdout, or reviewed-real replay by themselves.",
+  "kind": "passage_dense_support_stratified_p065_census_freeze",
+  "population_gate": {
+    "close_source_destination_projectable_exits_min": 8,
+    "exit_truths_min": 100,
+    "source_destination_projectable_exits_min": 40,
+    "source_only_exits_min": 20
+  },
+  "production_action": "none_P065_retained",
+  "question": "On fresh dense synthetic worlds, how does frozen P065 behavior differ between source-only/frustum exits and source+destination-projectable exits, especially same-direction exits separated by at most 750 ms?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scoring": "Frozen P065 weights, installed checkpoint thresholds/prominence, production settlement, canonical anonymous event/truth matcher. Geometry support is scorer-only and never enters P065.",
+  "seed": 2026116290,
+  "seed_status": "unconsumed_at_freeze",
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "source_window_ms": 1500.0,
+  "strata": [
+    "source_destination_projectable__close",
+    "source_destination_projectable__not_close",
+    "source_only__close",
+    "source_only__not_close",
+    "no_source_projection__close",
+    "no_source_projection__not_close"
+  ],
+  "synthetic_only": true
+}
