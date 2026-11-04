@@ -1,0 +1,16 @@
+{
+  "action": "Stopped PID 25780 and discarded the run. No partial metric is qualification evidence.",
+  "consumed_scientific_seed": 2026119610,
+  "corrected_helper_sha256": "8d713df9c1f74662123d7f3f063e72b2dd82926c80b0aa907bbd339a63999dd0",
+  "corrected_scientific_seed": 2026119620,
+  "date": "2026-11-04",
+  "decision": "abort_inflight_science_after_truth_locality_source_change",
+  "kind": "passage_burst_joint_transport_census_scientific_source_race_abort",
+  "production_action": "none_P065_retained",
+  "reason": "A scientific run from the earlier actor-anywhere structural helper was active when the helper was corrected to require truth-local source/destination route support. The in-memory code and on-disk source therefore diverged before result write.",
+  "result_written": false,
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "consumed_untrusted_do_not_reuse",
+  "synthetic_only": true
+}

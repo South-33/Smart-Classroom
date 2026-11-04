@@ -1,0 +1,16 @@
+{
+  "consumed_technical_seed": 2026119600,
+  "corrected_helper_sha256": "24bf7b3e6559f692da4ba378b2f7a0691ff2c204367bcf711b2398eef9a0e725",
+  "correction": "Require each owned source and destination route to contain at least one runtime-visible observation within the frozen 1500 ms history/wait horizon of the specific residual truth before it counts as paired support.",
+  "date": "2026-11-04",
+  "decision": "retire_pre_truth_locality_technical_smoke",
+  "kind": "passage_burst_joint_transport_census_truth_locality_correction",
+  "prior_smoke_sha256": "cbdc42e96f303dae6f34dbdb76e5b5f196bf6657dff8c041ef0231dc4c2daad3",
+  "production_action": "none_P065_retained",
+  "reason": "The first structural smoke counted clean source/destination routes owned by a residual actor anywhere in the burst. For repeated or nearby episodes, actor ownership alone can overstate representability of a specific residual truth.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seed_status": "2026119610_unconsumed",
+  "seed_disposition": "consumed_pre_truth_locality_smoke_do_not_reuse",
+  "synthetic_only": true
+}

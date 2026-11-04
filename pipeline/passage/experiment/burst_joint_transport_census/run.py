@@ -69,8 +69,8 @@ RESULT = ROOT / (
     "burst-joint-transport-census-v1-20261104.json"
 )
 
-TECHNICAL_SEED = 2026119600
-SCIENTIFIC_SEED = 2026119610
+TECHNICAL_SEED = 2026119601
+SCIENTIFIC_SEED = 2026119620
 SOURCE_COUNTS = {
     "multi_crossing": 72,
     "continuous_stream": 24,
@@ -94,6 +94,7 @@ PROTOCOL = {
     "source_fps": [15.0, 20.0, 30.0],
     "history_ms": 1500.0,
     "wait_ms": 1500.0,
+    "route_truth_support_ms": 1500.0,
     "close_gap_ms": 750.0,
     "max_residual_events_per_burst": 2,
     "candidate_role_p95_max": 12,
@@ -290,6 +291,34 @@ def _clean_actor_routes(
     return output
 
 
+def _truth_local_routes(
+    world: JointWorld,
+    *,
+    role: str,
+    routes: Sequence[int],
+    truth_ms: float,
+    start_ms: float,
+    readout_ms: float,
+) -> list[int]:
+    """Keep only routes observed near this specific truth event."""
+    support_ms = float(PROTOCOL["route_truth_support_ms"])
+    output: list[int] = []
+    for route in routes:
+        times = _route_times(
+            world,
+            role=role,
+            route=int(route),
+            start_ms=start_ms,
+            readout_ms=readout_ms,
+        )
+        if any(
+            abs(float(timestamp) - float(truth_ms)) <= support_ms + 1e-9
+            for timestamp in times
+        ):
+            output.append(int(route))
+    return output
+
+
 def _pair_labels(
     world: JointWorld,
     source_routes: Sequence[int],
@@ -412,8 +441,23 @@ def _world_bursts(
         paired_handoff_gaps_ms: list[float] = []
         for truth in residual:
             actor = str(truth.actor_id)
-            sources = source_by_actor.get(actor, [])
-            destinations = destination_by_actor.get(actor, [])
+            truth_ms = float(truth.timestamp_ms)
+            sources = _truth_local_routes(
+                world,
+                role="inside",
+                routes=source_by_actor.get(actor, []),
+                truth_ms=truth_ms,
+                start_ms=interval_start,
+                readout_ms=readout,
+            )
+            destinations = _truth_local_routes(
+                world,
+                role="outside",
+                routes=destination_by_actor.get(actor, []),
+                truth_ms=truth_ms,
+                start_ms=interval_start,
+                readout_ms=readout,
+            )
             source_represented += int(bool(sources))
             destination_represented += int(bool(destinations))
             if not sources or not destinations:
