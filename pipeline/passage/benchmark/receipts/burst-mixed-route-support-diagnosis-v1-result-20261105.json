@@ -1,0 +1,166 @@
+{
+  "attribution_sha256": "de25079fc276b2c207e411e1a5c306f6828ab10c1594312667f0fb298f8e6be4",
+  "consumed_scientific_seed": 2026120321,
+  "date": "2026-11-05",
+  "decision": "authorize_fresh_route_segmentation_census",
+  "diagnosis_only": true,
+  "gate": {
+    "mixed_route_support_min": 5,
+    "multi_mixed_route_support_min": 4,
+    "multi_uncovered_truths_expected": 6,
+    "uncovered_truths_expected": 7
+  },
+  "helper_sha256": "1841c70b0e53ed7cff00645f9396eb474e613711b1e8e4e1255cdb36c64ddd04",
+  "kind": "passage_burst_mixed_route_support_diagnosis_v1_result",
+  "owner_helper_sha256": "bf4315dc4f012ce8ed71f79b721a62ad82333f2963ab3994e3e34d3538fd2de3",
+  "policy": "Consumed-seed structural diagnosis only. No route segmentation rule, threshold, model, event emission, holdout, or reviewed-real setting is selected.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "actor_id": "local-multiplicity-0001-b",
+      "burst_index": 0,
+      "containing_routes": [],
+      "family": "local_multiplicity",
+      "has_any_route_support": false,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": false,
+      "pattern": "local_double_exit",
+      "world_id": "burst-event-explained-route-census-local-multiplicity-0001"
+    },
+    {
+      "actor_id": "multi-0039-1",
+      "burst_index": 0,
+      "containing_routes": [
+        {
+          "actor_ids": [
+            "multi-0039-1",
+            "multi-0039-2"
+          ],
+          "mixed": true,
+          "route": 1
+        }
+      ],
+      "family": "multi_crossing",
+      "has_any_route_support": true,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": true,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0039"
+    },
+    {
+      "actor_id": "multi-0063-2",
+      "burst_index": 0,
+      "containing_routes": [
+        {
+          "actor_ids": [
+            "multi-0063-0",
+            "multi-0063-2"
+          ],
+          "mixed": true,
+          "route": 0
+        },
+        {
+          "actor_ids": [
+            "multi-0063-1",
+            "multi-0063-2"
+          ],
+          "mixed": true,
+          "route": 2
+        }
+      ],
+      "family": "multi_crossing",
+      "has_any_route_support": true,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": true,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0063"
+    },
+    {
+      "actor_id": "multi-0081-1",
+      "burst_index": 0,
+      "containing_routes": [
+        {
+          "actor_ids": [
+            "multi-0081-1",
+            "multi-0081-2"
+          ],
+          "mixed": true,
+          "route": 1
+        }
+      ],
+      "family": "multi_crossing",
+      "has_any_route_support": true,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": true,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0081"
+    },
+    {
+      "actor_id": "multi-0087-2",
+      "burst_index": 0,
+      "containing_routes": [
+        {
+          "actor_ids": [
+            "multi-0087-1",
+            "multi-0087-2"
+          ],
+          "mixed": true,
+          "route": 1
+        }
+      ],
+      "family": "multi_crossing",
+      "has_any_route_support": true,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": true,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0087"
+    },
+    {
+      "actor_id": "multi-0099-2",
+      "burst_index": 0,
+      "containing_routes": [],
+      "family": "multi_crossing",
+      "has_any_route_support": false,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": false,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0099"
+    },
+    {
+      "actor_id": "multi-0117-1",
+      "burst_index": 0,
+      "containing_routes": [
+        {
+          "actor_ids": [
+            "multi-0117-0",
+            "multi-0117-1"
+          ],
+          "mixed": true,
+          "route": 0
+        }
+      ],
+      "family": "multi_crossing",
+      "has_any_route_support": true,
+      "has_clean_route_support": false,
+      "has_mixed_route_support": true,
+      "pattern": "triple_exit_close",
+      "world_id": "burst-event-explained-route-census-multi-crossing-0117"
+    }
+  ],
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "any_route_support": 5,
+    "by_family": {
+      "local_multiplicity": 1,
+      "multi_crossing": 6
+    },
+    "clean_route_support": 0,
+    "mixed_route_support": 5,
+    "multi_mixed_route_support": 5,
+    "multi_uncovered_truths": 6,
+    "uncovered_truths": 7
+  },
+  "synthetic_only": true
+}
