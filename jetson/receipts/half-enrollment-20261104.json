@@ -1,0 +1,379 @@
+{
+  "date": "2026-11-04",
+  "purpose": "Single source receipt for November 4 automatic half-identity review, decision-first review workflow validation, and the user-authorized pseudonymous full-enrollment promotion.",
+  "current_acceptance": {
+    "physical_return_reuse": "12/13 (92.3%) clear reviewed physical returns reused the correct half identity",
+    "reviewed_automatic_half_returns": 279,
+    "observed_wrong_person_admissions": 0,
+    "one_sided_95_zero_error_upper_bound_percent": 1.068,
+    "population_target_percent": 0.1,
+    "pseudonymous_full_enrollment": "ID002",
+    "held_out_postpromotion_return_observed": false,
+    "remaining_blockers": [
+      "A later ordinary live return of ID002 is required to establish held-out full-enrollment continuity.",
+      "Substantially more independent native return evidence is required to establish the <=0.1% population wrong-person target."
+    ]
+  },
+  "native_review": {
+    "date": "2026-11-04",
+    "purpose": "Review the next ordinary native half-enrollment window under frozen v4, score physical-return reuse without counting tracker fragmentation as separate visits, and verify that continued evidence collection remains operational near the retention cap.",
+    "candidate_id": "adaface-staged-provisional-v4",
+    "runtime_deployment_commit": "07c7aff274384704258b464f28bee02a2e9cf96a",
+    "review_authority": {
+      "kind": "user_authorized_assistant_visual_review",
+      "human_attestation": false,
+      "truth_used_for_routing": false,
+      "policy": "Source-bound visual judgments are downstream evaluation truth only. Uncertain identity relations remain unresolved and never alter automatic lifecycle routing."
+    },
+    "source": {
+      "packet_path": "pipeline/recognition/output/half-lifecycle-20261104",
+      "manifest_sha256": "bdd478e7633f42d0a80b7e2d87050a15db2ebebf297c3d98c21d6daf2852198f",
+      "gallery_sha256": "67c9f7df07a7a98a2ea444156be6f76ef7b571830fa03f4602c9471b277f1563",
+      "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+      "candidate_sha256": "f0136de6d237b225c07dc65f736ed1eccb0ed959a986e8fb49f8b6d565990ba4"
+    },
+    "window": {
+      "start_local_inclusive": "2026-11-04T00:00:00+07:00",
+      "end_local_exclusive": "2026-11-05T00:00:00+07:00",
+      "first_capture_local": "2026-11-04T09:08:04.888449+07:00",
+      "last_capture_local": "2026-11-04T20:42:15.510049+07:00",
+      "captures": 40,
+      "encounters": 27,
+      "slots": {
+        "A": 4,
+        "B": 36
+      },
+      "actions": {
+        "create_provisional": 2,
+        "lock_half": 1,
+        "match_locked": 3,
+        "match_provisional": 3,
+        "unresolved": 18
+      }
+    },
+    "full_history_routing": {
+      "routing_input_captures": 1493,
+      "full_profiles_loaded": 6,
+      "half_profiles": 90,
+      "locked_half_profiles": 38,
+      "all_half_return_admissions": 296
+    },
+    "automatic_return_review": {
+      "reviewed_return_admissions": 7,
+      "reviewed_correct_return_admissions": 7,
+      "reviewed_wrong_person_admissions": 0,
+      "audited_profiles": 6,
+      "note": "Two admissions are same-visit re-encounters immediately after new profile creation and are not counted as independent physical returns. Two half:0023 admissions are one physical visit."
+    },
+    "physical_return_review": {
+      "clear_cross_day_visits": 5,
+      "successful_reuse_visits": 4,
+      "failed_reuse_visits": 1,
+      "window_reuse_rate": 0.8,
+      "wrong_automatic_targets": 0,
+      "physical_return_visits": [
+        {
+          "visit_id": "half0075-nov4",
+          "encounter_ids": [
+            "a132315c60a44927",
+            "b2cd51d807893f2a",
+            "4d9754502537ceb6"
+          ],
+          "accepted_targets": [
+            "half:0075"
+          ]
+        },
+        {
+          "visit_id": "half0042-nov4",
+          "encounter_ids": [
+            "bbe989bbfbc8dfd9"
+          ],
+          "accepted_targets": [
+            "half:0042"
+          ]
+        },
+        {
+          "visit_id": "half0065-nov4",
+          "encounter_ids": [
+            "61ac9d7cfe95cb5d"
+          ],
+          "accepted_targets": [
+            "half:0065"
+          ]
+        },
+        {
+          "visit_id": "half0023-nov4",
+          "encounter_ids": [
+            "81eb8d084dd94dd2",
+            "a1de4648cd5538bb"
+          ],
+          "accepted_targets": [
+            "half:0023"
+          ]
+        },
+        {
+          "visit_id": "half0009-nov4",
+          "encounter_ids": [
+            "6466410761edcfa6"
+          ],
+          "accepted_targets": [
+            "half:0009"
+          ]
+        }
+      ],
+      "failure": {
+        "profile_id": "half:0009",
+        "encounter_id": "6466410761edcfa6",
+        "routing_reason": "half_identity_gray_zone",
+        "top_similarity": 0.6337437629699707,
+        "strong_crops": 1,
+        "retained_crops": 1,
+        "retained_crop_selection_score": 0.772,
+        "retained_crop_native_face_side_px": 90,
+        "retained_crop_defects": [],
+        "review": "clear same-person return remained unresolved; no wrong identity was assigned"
+      },
+      "unresolved_physical_visits": [
+        {
+          "visit_id": "possible-half0023-morning",
+          "encounter_ids": [
+            "a303812a0521fed3"
+          ]
+        },
+        {
+          "visit_id": "possible-half0041",
+          "encounter_ids": [
+            "433f3a1aeb088223"
+          ]
+        },
+        {
+          "visit_id": "possible-half0055-evening",
+          "encounter_ids": [
+            "f3a620670dd27b05",
+            "5dd64722a59df3d4",
+            "83b61040a4a7809e"
+          ]
+        },
+        {
+          "visit_id": "possible-half0068",
+          "encounter_ids": [
+            "d1fb4fbc381e2984",
+            "9eb769fb2da5e9fd"
+          ]
+        },
+        {
+          "visit_id": "possible-half0049",
+          "encounter_ids": [
+            "4d2f5eccd1d1ed2b"
+          ]
+        }
+      ],
+      "unresolved_visits_excluded": 5,
+      "executable_scorer": {
+        "owner": "pipeline.recognition.half_lifecycle_review.score_physical_return_visits",
+        "scored_visits": 5,
+        "successful_visits": 4,
+        "failed_visits": 1,
+        "reuse_rate": 0.8,
+        "wrong_automatic_targets": 0,
+        "unresolved_visits_excluded": 5
+      },
+      "cumulative_previous_visits": 8,
+      "cumulative_previous_successes": 8,
+      "cumulative_clear_visits": 13,
+      "cumulative_successes": 12,
+      "cumulative_reuse_rate": 0.9230769230769231
+    },
+    "cumulative_return_purity": {
+      "previous_reviewed_return_admissions": 272,
+      "new_reviewed_return_admissions": 7,
+      "reviewed_return_admissions": 279,
+      "all_full_history_half_return_admissions": 296,
+      "reviewed_share": 0.9425675675675675,
+      "observed_wrong_person_admissions": 0,
+      "observed_wrong_rate": 0.0,
+      "one_sided_95_percent_zero_error_upper_bound": 0.010679951640793273,
+      "target_wrong_rate": 0.001,
+      "target_statistically_established": false,
+      "independent_zero_error_admissions_needed": 2995,
+      "independence_caution": "Repeated admissions from the same people are correlated; the binomial bound is optimistic unless independence is justified."
+    },
+    "lock_semantics_review": {
+      "locked_profiles": 38,
+      "locks_within_30_seconds_of_creation": 6,
+      "locks_within_5_minutes_of_creation": 12,
+      "november_4_same_visit_lock": {
+        "profile_id": "half:0089",
+        "seconds_after_creation": 25.930326223373413
+      },
+      "interpretation": "Locked is a repeated-encounter evidence state, not proof of a distinct physical visit. Physical-return acceptance therefore uses downstream visit grouping. An arbitrary time-delay gate was not added because it would extend the mature profile's lower 0.40 match threshold and could weaken purity without independent evidence for a safe delay."
+    },
+    "retention_dry_run": {
+      "max_captures": 1500,
+      "current_captures": 1493,
+      "current_encounters": 873,
+      "lifecycle_protected_encounters": 128,
+      "retention_evidence_encounters": 420,
+      "protected_union_encounters": 463,
+      "reclaimable_profiles": 372,
+      "reclaimable_captures": 441,
+      "target_headroom_captures": 150,
+      "profiles_removed_to_reach_target_in_dry_run": 133,
+      "captures_reclaimed_at_target": 150,
+      "result": "Future ordinary capture is not blocked at the current cap; the existing cleanup policy has enough unprotected evidence to recover its intended headroom."
+    },
+    "threshold_decision": {
+      "decision": "keep_v4_unchanged",
+      "reason": "The one clear Nov 4 reuse miss scored 0.634 with one strong high-quality crop. Prior source-bound review already contains clearly different people at about 0.633 similarity. Lowering the broad threshold would erase the demonstrated safety margin, while the locked multi-crop rescue correctly requires at least two strong crops."
+    },
+    "review_harness": {
+      "owner": "pipeline.recognition.half_lifecycle_review",
+      "improvement": "Incremental windows now generate compact two-column overview pages for return, unresolved and creation case sheets, and CLI output keeps only bounded counts while manifest.json retains full case evidence.",
+      "focused_tests": "14 passed",
+      "real_case_overview_smoke": {
+        "return_case_sheets": 7,
+        "return_overview_pages": 2,
+        "unresolved_case_sheets": 15,
+        "unresolved_overview_pages": 3,
+        "creation_case_sheets": 2,
+        "creation_overview_pages": 1
+      }
+    },
+    "decision": "Keep frozen v4 routing and thresholds unchanged. Today adds useful real evidence, preserves zero observed wrong-person admissions, and keeps cumulative reviewed physical-return reuse above 90%, but the <=0.1% population error target remains statistically unestablished. Continue ordinary native collection and use visit-level review; do not count same-visit tracker fragmentation as independent return evidence."
+  },
+  "review_workflow": {
+    "date": "2026-11-04",
+    "purpose": "Redesign incremental half-lifecycle review around the decisions it must support: automatic-return purity, visit-level reuse, and whether a matcher change is justified.",
+    "representative_window": {
+      "start_local_inclusive": "2026-11-04T00:00:00+07:00",
+      "end_local_exclusive": "2026-11-05T00:00:00+07:00",
+      "gallery_sha256": "67c9f7df07a7a98a2ea444156be6f76ef7b571830fa03f4602c9471b277f1563",
+      "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+      "encounters": 27,
+      "automatic_half_returns": 7,
+      "unresolved": 18,
+      "creations": 2
+    },
+    "decision_requirements": [
+      "Every automatic half return must be visually checked against its routed target for wrong-person joins.",
+      "Physical-return reuse must group encounter fragmentation into visits and distinguish same-session evidence from cross-day returns.",
+      "Unresolved cases must remain visible, including encounters without an identity-grade crop or comparable half profile.",
+      "Threshold changes require source evidence near the operating boundary; unresolved evidence alone is not permission to lower a gate."
+    ],
+    "previous_workflow": {
+      "observed_generation_seconds": 2.219,
+      "files": 31,
+      "bytes": 3821004,
+      "images": 30,
+      "overview_pages": 6,
+      "rendered_unresolved_cases": 15,
+      "visually_omitted_unresolved_cases": 3,
+      "omitted_reason": "no_identity_grade_capture had no nearest half profile, so the renderer skipped those cases",
+      "chronological_event_index_in_manifest": false,
+      "interpretation_cost": "Physical-visit review required separate database queries for encounter times and target-profile first-seen times before same-session and cross-day evidence could be separated."
+    },
+    "decision_first_workflow": {
+      "observed_generation_seconds": 1.91,
+      "files": 34,
+      "bytes": 4052263,
+      "images": 33,
+      "overview_pages": 6,
+      "rendered_unresolved_cases": 18,
+      "visually_covered_window_encounters": 27,
+      "window_encounters": 27,
+      "chronological_event_index_in_manifest": true,
+      "coarse_sheet_context": [
+        "campus timestamp",
+        "routing action and reason",
+        "target or nearest-half score",
+        "target or nearest-half profile age",
+        "query face and same-exposure person context",
+        "target reference/context when one exists"
+      ],
+      "review_order": "Read bounded CLI counts, inspect the six overview pages, use review_window.events for visit grouping, and open an already-rendered detail sheet only when the coarse card is ambiguous.",
+      "no_candidate_behavior": "Unresolved encounters without a comparable half profile render query/context evidence and an explicit no-comparable-profile marker instead of disappearing."
+    },
+    "resource_decision": {
+      "keep_detail_prerender": true,
+      "reason": "The complete representative packet is about 4 MB and finishes in about two seconds. Lazy detail rendering would add a second command and more state for negligible resource savings.",
+      "timing_caution": "The old and new timings were observed on the same laptop and frozen inputs but filesystem cache differed. Treat them as the same cost class, not as a performance speedup claim."
+    },
+    "what_the_new_workflow_still_cannot_establish": [
+      "Visual cards do not create independent human identity truth.",
+      "Profile age and time proximity help group visits but never route identity or automatically assert same-person visits.",
+      "A visitor with no usable capture can still be missed unless an independent physical-visit source establishes that visit.",
+      "Retrospective review cannot replace a future held-out return or the independent sample needed for the <=0.1% population wrong-admission target."
+    ],
+    "focused_tests": "15 passed",
+    "full_recognition_suite": "344 passed",
+    "decision": "Integrate the chronological decision index and complete unresolved rendering. Do not build a second renderer or remove the exact detail sheets; coarse-first interpretation, not render time, was the actual bottleneck."
+  },
+  "pseudonymous_promotion": {
+    "date": "2026-11-04",
+    "purpose": "Exercise the real persisted-half to full-enrollment transition with a user-authorized stable pseudonym, verify immediate lifecycle supersession, and measure retrospective full-reference continuity without treating old sources as a future holdout.",
+    "label_authority": {
+      "label": "ID002",
+      "kind": "user_authorized_pseudonym",
+      "legal_identity_claim": false,
+      "biometric_claim": "The label binds the already-reviewed persisted half identity; the string itself is metadata, not biometric evidence."
+    },
+    "source": {
+      "runtime_deployment_commit": "07c7aff274384704258b464f28bee02a2e9cf96a",
+      "profile_id": "half:bd4faeff0fa87a88",
+      "lifecycle_state": "locked",
+      "encounters": 22,
+      "eligible_source_faces": 52,
+      "prepromotion_gallery_sha256": "67c9f7df07a7a98a2ea444156be6f76ef7b571830fa03f4602c9471b277f1563",
+      "registry_sha256_before": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+      "registry_sha256_after": "a74683d70da2c34631d60cc258269216aec1c676af2616be8642183208368eec"
+    },
+    "promotion": {
+      "control_action": "face_gallery.promote",
+      "production_engine_path": true,
+      "promoted": true,
+      "published_reference_faces": 5,
+      "candidate_captures_removed": 52,
+      "direct_registry_edit": false
+    },
+    "immediate_supersession": {
+      "gallery_captures_before": 1493,
+      "gallery_captures_after": 1441,
+      "gallery_encounters_before": 873,
+      "gallery_encounters_after": 851,
+      "half_profiles_before": 90,
+      "half_profiles_after": 89,
+      "locked_half_profiles_before": 38,
+      "locked_half_profiles_after": 37,
+      "full_profiles_loaded_before": 6,
+      "full_profiles_loaded_after": 7,
+      "old_half_profile_present_after": false,
+      "pseudonym_present_in_registry_after": true,
+      "persisted_lifecycle_after": true
+    },
+    "retrospective_full_match_probe": {
+      "evidence_kind": "prepromotion_sources_against_postpromotion_full_registry",
+      "member_encounters": 22,
+      "eligible_source_faces": 52,
+      "published_source_faces_excluded": 5,
+      "non_source_probes": 47,
+      "probe_encounters": 21,
+      "clear_ID002_probes": 47,
+      "other_probe_outcomes": 0,
+      "encounters_with_at_least_one_clear_ID002_probe": 21,
+      "encounters_with_all_probes_clear_ID002": 21,
+      "production_match_threshold": 0.5,
+      "production_match_margin": 0.06,
+      "minimum_similarity": 0.607930064201355,
+      "median_similarity": 0.8011859059333801,
+      "minimum_rival_margin": 0.4100969135761261,
+      "limitation": "These faces all existed before promotion and were part of the exact naming source snapshot. This is a technical continuity check, not an independent or future held-out return."
+    },
+    "runtime_after": {
+      "health": "PASS",
+      "camera_A_fps": 30.5,
+      "camera_B_fps": 30.5,
+      "service_restart_required": false
+    },
+    "decision": "The naming-authority blocker is closed for engineering acceptance. Source-exact publication, candidate cleanup and full-over-half supersession work on the live path. The remaining continuity acceptance item is one later ordinary live return of ID002; the population <=0.1% wrong-admission claim still requires substantially more independent native evidence."
+  }
+}
