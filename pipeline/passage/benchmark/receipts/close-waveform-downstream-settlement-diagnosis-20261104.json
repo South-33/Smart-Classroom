@@ -1,0 +1,717 @@
+{
+  "bindings": {
+    "live_source_sha256": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "train_source_sha256": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "training_source_sha256": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "waveform_result_sha256": "fb99383a3293d685344b60b1a2e5745c6fd150d9349e9bf85760953108f23a0a"
+  },
+  "by_family": {
+    "local_multiplicity": {
+      "terminal_status": {
+        "confirmed_after_defer": 1,
+        "expired": 3
+      },
+      "truths": 4
+    },
+    "multi_crossing": {
+      "terminal_status": {
+        "confirmed": 3,
+        "confirmed_after_defer": 2
+      },
+      "truths": 5
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "downstream_raw_peak_settlement_mechanisms_measured",
+  "final_assignment_replay": {
+    "interpretation": "Every support-confirmed raw peak still produced final event evidence, but canonical final assignment spent it on a neighboring close truth. Multi-crossing downstream misses are therefore support-ownership/association competition, while local multiplicity also contains true support expiry. This does not authorize support reuse, delay, midpoint, or scorer tuning.",
+    "policy": "Diagnosis-only replay of the same consumed seed. Final events are canonically assigned against all observable exits with the installed association rule. No scorer threshold, support rule, model, or runtime output changes.",
+    "rows": [
+      {
+        "expected_final_evidence_ms": 2707.928377001046,
+        "family": "multi_crossing",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0015",
+          "multi-0015-2",
+          "exit",
+          3476.147248
+        ],
+        "nearest_final_assigned_truth_ms": 3476.147248424971,
+        "nearest_final_distance_ms": 0.5433770010458829,
+        "nearest_final_emitted_at_ms": 3460.14,
+        "nearest_final_evidence_ms": [
+          2707.385,
+          3407.928
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 68.21924842497128,
+        "raw_evidence_ms": 2707.928377001046,
+        "status": "confirmed",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-multi-crossing-0015",
+          "multi-0015-1",
+          "exit",
+          2878.17849
+        ],
+        "truth_ms": 2878.17849,
+        "world_id": "close-waveform-stage-census-multi-crossing-0015"
+      },
+      {
+        "expected_final_evidence_ms": 3942.0924999999997,
+        "family": "multi_crossing",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0027",
+          "multi-0027-2",
+          "exit",
+          4407.953461
+        ],
+        "nearest_final_assigned_truth_ms": 4407.953461015789,
+        "nearest_final_distance_ms": 333.20149999999967,
+        "nearest_final_emitted_at_ms": 4275.294,
+        "nearest_final_evidence_ms": [
+          3608.891,
+          4275.294
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 132.65946101578902,
+        "raw_evidence_ms": 3376.687714245858,
+        "status": "confirmed_after_defer",
+        "timestamp_shift_ms": 565.4047857541418,
+        "truth_key": [
+          "close-waveform-stage-census-multi-crossing-0027",
+          "multi-0027-0",
+          "exit",
+          3334.323148
+        ],
+        "truth_ms": 3334.323148,
+        "world_id": "close-waveform-stage-census-multi-crossing-0027"
+      },
+      {
+        "expected_final_evidence_ms": 3315.3899551606078,
+        "family": "multi_crossing",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0063",
+          "multi-0063-1",
+          "exit",
+          3716.078217
+        ],
+        "nearest_final_assigned_truth_ms": 3716.0782166118297,
+        "nearest_final_distance_ms": 30.207044839392438,
+        "nearest_final_emitted_at_ms": 4083.623,
+        "nearest_final_evidence_ms": [
+          3345.597,
+          3678.888
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 37.19021661182978,
+        "raw_evidence_ms": 3315.3899551606078,
+        "status": "confirmed",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-multi-crossing-0063",
+          "multi-0063-0",
+          "exit",
+          3262.14913
+        ],
+        "truth_ms": 3262.14913,
+        "world_id": "close-waveform-stage-census-multi-crossing-0063"
+      },
+      {
+        "expected_final_evidence_ms": 4669.7742507690045,
+        "family": "multi_crossing",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0075",
+          "multi-0075-1",
+          "exit",
+          4078.944305
+        ],
+        "nearest_final_assigned_truth_ms": 4078.9443051814533,
+        "nearest_final_distance_ms": 197.45825076900474,
+        "nearest_final_emitted_at_ms": 5434.756,
+        "nearest_final_evidence_ms": [
+          4177.021,
+          4472.316
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 98.07669481854646,
+        "raw_evidence_ms": 4669.7742507690045,
+        "status": "confirmed",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-multi-crossing-0075",
+          "multi-0075-2",
+          "exit",
+          4770.923475
+        ],
+        "truth_ms": 4770.923475,
+        "world_id": "close-waveform-stage-census-multi-crossing-0075"
+      },
+      {
+        "expected_final_evidence_ms": 3351.8728149400495,
+        "family": "multi_crossing",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-multi-crossing-0093",
+          "multi-0093-2",
+          "exit",
+          4481.405388
+        ],
+        "nearest_final_assigned_truth_ms": 4481.405388050805,
+        "nearest_final_distance_ms": 50.75181494004937,
+        "nearest_final_emitted_at_ms": 4500.293,
+        "nearest_final_evidence_ms": [
+          3301.121,
+          4500.293
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 18.887611949194252,
+        "raw_evidence_ms": 3351.8728149400495,
+        "status": "confirmed_after_defer",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-multi-crossing-0093",
+          "multi-0093-1",
+          "exit",
+          3869.82863
+        ],
+        "truth_ms": 3869.82863,
+        "world_id": "close-waveform-stage-census-multi-crossing-0093"
+      },
+      {
+        "expected_final_evidence_ms": 3803.87,
+        "family": "local_multiplicity",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0025",
+          "local-multiplicity-0025-b",
+          "exit",
+          3200.225451
+        ],
+        "nearest_final_assigned_truth_ms": 3200.225450735824,
+        "nearest_final_distance_ms": 548.5889999999999,
+        "nearest_final_emitted_at_ms": 4352.459,
+        "nearest_final_evidence_ms": [
+          3255.281,
+          4352.459
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 55.05554926417608,
+        "raw_evidence_ms": 3100.298123710874,
+        "status": "confirmed_after_defer",
+        "timestamp_shift_ms": 703.5718762891261,
+        "truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0025",
+          "local-multiplicity-0025-a",
+          "exit",
+          2943.900155
+        ],
+        "truth_ms": 2943.900155,
+        "world_id": "close-waveform-stage-census-local-multiplicity-0025"
+      },
+      {
+        "expected_final_evidence_ms": 3350.9763928207603,
+        "family": "local_multiplicity",
+        "nearest_final_assigned_truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0091",
+          "local-multiplicity-0091-a",
+          "exit",
+          2788.054478
+        ],
+        "nearest_final_assigned_truth_ms": 2788.0544780800155,
+        "nearest_final_distance_ms": 451.71160717923976,
+        "nearest_final_emitted_at_ms": 3802.688,
+        "nearest_final_evidence_ms": [
+          2807.428,
+          3802.688
+        ],
+        "nearest_final_is_target": false,
+        "nearest_final_truth_distance_ms": 19.37352191998434,
+        "raw_evidence_ms": 3350.9763928207603,
+        "status": "expired",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0091",
+          "local-multiplicity-0091-b",
+          "exit",
+          3378.622091
+        ],
+        "truth_ms": 3378.622091,
+        "world_id": "close-waveform-stage-census-local-multiplicity-0091"
+      },
+      {
+        "expected_final_evidence_ms": 2355.989113077404,
+        "family": "local_multiplicity",
+        "raw_evidence_ms": 2355.989113077404,
+        "status": "expired",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0109",
+          "local-multiplicity-0109-a",
+          "exit",
+          2350.553938
+        ],
+        "truth_ms": 2350.553938,
+        "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+      },
+      {
+        "expected_final_evidence_ms": 2556.30195907342,
+        "family": "local_multiplicity",
+        "raw_evidence_ms": 2556.30195907342,
+        "status": "expired",
+        "timestamp_shift_ms": 0.0,
+        "truth_key": [
+          "close-waveform-stage-census-local-multiplicity-0109",
+          "local-multiplicity-0109-b",
+          "exit",
+          2485.152968
+        ],
+        "truth_ms": 2485.152968,
+        "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+      }
+    ],
+    "summary": {
+      "expired_raw_peaks": 3,
+      "local_expired": 3,
+      "local_supported_reassigned": 1,
+      "multi_supported_reassigned": 5,
+      "supported_final_events_assigned_other_truth": 6,
+      "supported_final_events_assigned_target": 0,
+      "supported_raw_peaks": 6
+    }
+  },
+  "kind": "passage_close_waveform_downstream_settlement_diagnosis",
+  "owner_sources": {
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "fd207305e116eec1600eb17f0314649fad6b7d0496c1274c111ac6ea19d9f524",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_busy_observation.py": "0573162d14981d4d2043d012edf4a4abe90cce4f22d064c4edd6aa0d4e06f72a",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "policy": "Diagnosis-only replay of the exact consumed waveform scientific population. It reads installed settlement decision history for raw decoder peaks already canonically assigned to final-missed truths. No threshold, support horizon, model, seed, family count, or acceptance gate is selected.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "family": "multi_crossing",
+      "final_target_matched": false,
+      "pattern": "triple_exit_close",
+      "raw_confidence": 0.39927512407302856,
+      "raw_evidence_ms": 2707.928377001046,
+      "raw_lane": "overflow",
+      "support_rows": [
+        {
+          "confidence": 0.399275,
+          "decision_timestamp_ms": 3460.14,
+          "destination_arrival_ms": 3407.928,
+          "direction": "exit",
+          "evidence_timestamp_ms": 2707.928,
+          "extended_source_history": false,
+          "lane": "overflow",
+          "observed_at_ms": 3460.14,
+          "source_departure_ms": 2707.385,
+          "source_to_evidence_gap_ms": 0.543,
+          "status": "confirmed"
+        }
+      ],
+      "support_statuses": [
+        "confirmed"
+      ],
+      "terminal_support_status": "confirmed",
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0015",
+        "multi-0015-1",
+        "exit",
+        2878.17849
+      ],
+      "truth_ms": 2878.17849,
+      "world_id": "close-waveform-stage-census-multi-crossing-0015"
+    },
+    {
+      "family": "multi_crossing",
+      "final_target_matched": false,
+      "pattern": "triple_exit_close",
+      "raw_confidence": 0.6112213134765625,
+      "raw_evidence_ms": 3376.687714245858,
+      "raw_lane": "primary",
+      "support_rows": [
+        {
+          "confidence": 0.611221,
+          "decision_timestamp_ms": 4110.767,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3376.688,
+          "lane": "primary",
+          "observed_at_ms": 4110.767,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.611221,
+          "decision_timestamp_ms": 4110.767,
+          "destination_arrival_ms": 4275.294,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3376.688,
+          "extended_source_history": false,
+          "lane": "primary",
+          "observed_at_ms": 4275.294,
+          "source_departure_ms": 3608.891,
+          "source_to_evidence_gap_ms": 0.0,
+          "status": "confirmed_after_defer"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "confirmed_after_defer"
+      ],
+      "terminal_support_status": "confirmed_after_defer",
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0027",
+        "multi-0027-0",
+        "exit",
+        3334.323148
+      ],
+      "truth_ms": 3334.323148,
+      "world_id": "close-waveform-stage-census-multi-crossing-0027"
+    },
+    {
+      "family": "multi_crossing",
+      "final_target_matched": false,
+      "pattern": "triple_exit_close",
+      "raw_confidence": 0.6207902431488037,
+      "raw_evidence_ms": 3315.3899551606078,
+      "raw_lane": "primary",
+      "support_rows": [
+        {
+          "confidence": 0.62079,
+          "decision_timestamp_ms": 4083.623,
+          "destination_arrival_ms": 3678.888,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3315.39,
+          "extended_source_history": false,
+          "lane": "primary",
+          "observed_at_ms": 4083.623,
+          "source_departure_ms": 3345.597,
+          "source_to_evidence_gap_ms": 0.0,
+          "status": "confirmed"
+        }
+      ],
+      "support_statuses": [
+        "confirmed"
+      ],
+      "terminal_support_status": "confirmed",
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0063",
+        "multi-0063-0",
+        "exit",
+        3262.14913
+      ],
+      "truth_ms": 3262.14913,
+      "world_id": "close-waveform-stage-census-multi-crossing-0063"
+    },
+    {
+      "family": "multi_crossing",
+      "final_target_matched": false,
+      "pattern": "triple_exit_close",
+      "raw_confidence": 0.5230197906494141,
+      "raw_evidence_ms": 4669.7742507690045,
+      "raw_lane": "primary",
+      "support_rows": [
+        {
+          "confidence": 0.52302,
+          "decision_timestamp_ms": 5434.756,
+          "destination_arrival_ms": 4472.316,
+          "direction": "exit",
+          "evidence_timestamp_ms": 4669.774,
+          "extended_source_history": false,
+          "lane": "primary",
+          "observed_at_ms": 5434.756,
+          "source_departure_ms": 4177.021,
+          "source_to_evidence_gap_ms": 492.753,
+          "status": "confirmed"
+        }
+      ],
+      "support_statuses": [
+        "confirmed"
+      ],
+      "terminal_support_status": "confirmed",
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0075",
+        "multi-0075-2",
+        "exit",
+        4770.923475
+      ],
+      "truth_ms": 4770.923475,
+      "world_id": "close-waveform-stage-census-multi-crossing-0075"
+    },
+    {
+      "family": "multi_crossing",
+      "final_target_matched": false,
+      "pattern": "triple_exit_close",
+      "raw_confidence": 0.3939477205276489,
+      "raw_evidence_ms": 3351.8728149400495,
+      "raw_lane": "overflow",
+      "support_rows": [
+        {
+          "confidence": 0.393948,
+          "decision_timestamp_ms": 4102.179,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3351.873,
+          "lane": "overflow",
+          "observed_at_ms": 4102.179,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.393948,
+          "decision_timestamp_ms": 4102.179,
+          "destination_arrival_ms": 5101.607,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3351.873,
+          "extended_source_history": false,
+          "lane": "overflow",
+          "observed_at_ms": 5101.607,
+          "source_departure_ms": 3251.558,
+          "source_to_evidence_gap_ms": 100.315,
+          "status": "confirmed_after_defer"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "confirmed_after_defer"
+      ],
+      "terminal_support_status": "confirmed_after_defer",
+      "truth_key": [
+        "close-waveform-stage-census-multi-crossing-0093",
+        "multi-0093-1",
+        "exit",
+        3869.82863
+      ],
+      "truth_ms": 3869.82863,
+      "world_id": "close-waveform-stage-census-multi-crossing-0093"
+    },
+    {
+      "family": "local_multiplicity",
+      "final_target_matched": false,
+      "pattern": "local_double_exit",
+      "raw_confidence": 0.651115357875824,
+      "raw_evidence_ms": 3100.298123710874,
+      "raw_lane": "primary",
+      "support_rows": [
+        {
+          "confidence": 0.651115,
+          "decision_timestamp_ms": 3850.128,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3100.298,
+          "lane": "primary",
+          "observed_at_ms": 3850.128,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.651115,
+          "decision_timestamp_ms": 3850.128,
+          "destination_arrival_ms": 4352.459,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3100.298,
+          "extended_source_history": false,
+          "lane": "primary",
+          "observed_at_ms": 4352.459,
+          "source_departure_ms": 3255.281,
+          "source_to_evidence_gap_ms": 0.0,
+          "status": "confirmed_after_defer"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "confirmed_after_defer"
+      ],
+      "terminal_support_status": "confirmed_after_defer",
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0025",
+        "local-multiplicity-0025-a",
+        "exit",
+        2943.900155
+      ],
+      "truth_ms": 2943.900155,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0025"
+    },
+    {
+      "family": "local_multiplicity",
+      "final_target_matched": false,
+      "pattern": "local_double_exit",
+      "raw_confidence": 0.35928261280059814,
+      "raw_evidence_ms": 3350.9763928207603,
+      "raw_lane": "overflow",
+      "support_rows": [
+        {
+          "confidence": 0.359283,
+          "decision_timestamp_ms": 4101.252,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3350.976,
+          "lane": "overflow",
+          "observed_at_ms": 4101.252,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.359283,
+          "decision_timestamp_ms": 4101.252,
+          "direction": "exit",
+          "evidence_timestamp_ms": 3350.976,
+          "lane": "overflow",
+          "observed_at_ms": 6400.0,
+          "status": "expired"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "expired"
+      ],
+      "terminal_support_status": "expired",
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0091",
+        "local-multiplicity-0091-b",
+        "exit",
+        3378.622091
+      ],
+      "truth_ms": 3378.622091,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0091"
+    },
+    {
+      "family": "local_multiplicity",
+      "final_target_matched": false,
+      "pattern": "local_double_exit",
+      "raw_confidence": 0.6259057521820068,
+      "raw_evidence_ms": 2355.989113077404,
+      "raw_lane": "primary",
+      "support_rows": [
+        {
+          "confidence": 0.625906,
+          "decision_timestamp_ms": 3105.046,
+          "direction": "exit",
+          "evidence_timestamp_ms": 2355.989,
+          "lane": "primary",
+          "observed_at_ms": 3105.046,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.625906,
+          "decision_timestamp_ms": 3105.046,
+          "direction": "exit",
+          "evidence_timestamp_ms": 2355.989,
+          "lane": "primary",
+          "observed_at_ms": 7800.0,
+          "status": "expired"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "expired"
+      ],
+      "terminal_support_status": "expired",
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0109",
+        "local-multiplicity-0109-a",
+        "exit",
+        2350.553938
+      ],
+      "truth_ms": 2350.553938,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+    },
+    {
+      "family": "local_multiplicity",
+      "final_target_matched": false,
+      "pattern": "local_double_exit",
+      "raw_confidence": 0.39710769057273865,
+      "raw_evidence_ms": 2556.30195907342,
+      "raw_lane": "overflow",
+      "support_rows": [
+        {
+          "confidence": 0.397108,
+          "decision_timestamp_ms": 3306.738,
+          "direction": "exit",
+          "evidence_timestamp_ms": 2556.302,
+          "lane": "overflow",
+          "observed_at_ms": 3306.738,
+          "status": "deferred"
+        },
+        {
+          "confidence": 0.397108,
+          "decision_timestamp_ms": 3306.738,
+          "direction": "exit",
+          "evidence_timestamp_ms": 2556.302,
+          "lane": "overflow",
+          "observed_at_ms": 7800.0,
+          "status": "expired"
+        }
+      ],
+      "support_statuses": [
+        "deferred",
+        "expired"
+      ],
+      "terminal_support_status": "expired",
+      "truth_key": [
+        "close-waveform-stage-census-local-multiplicity-0109",
+        "local-multiplicity-0109-b",
+        "exit",
+        2485.152968
+      ],
+      "truth_ms": 2485.152968,
+      "world_id": "close-waveform-stage-census-local-multiplicity-0109"
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026120010,
+  "seed_disposition": "consumed_scientific_replay_only_do_not_reuse",
+  "synthetic_only": true,
+  "targets": 9,
+  "terminal_status": {
+    "confirmed": 3,
+    "confirmed_after_defer": 3,
+    "expired": 3
+  },
+  "worlds": 8
+}
