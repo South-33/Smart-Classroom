@@ -41,7 +41,7 @@ SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-refreeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/pre-settlement-burst-stratified-census-20261104.json"
 
-SEED = 2026117490
+SEED = 2026117590
 SOURCE_COUNTS = {
     "multi_crossing": 72,
     "continuous_stream": 24,
