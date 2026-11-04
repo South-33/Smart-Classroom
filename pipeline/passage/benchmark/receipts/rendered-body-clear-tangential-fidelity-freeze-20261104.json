@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_body_clear_tangential_fidelity_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_full_resolution_rgb_render",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "passage_scored": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "7c985464ef4a3e2f829baebe4967aa235c18c51056927e698a8d65a766e1e860",
+  "owner_bindings": {
+    "rendered_observation_sha256": "0e827edbce2e0fbf6cc17f98b40927b5834f08b94398757e125ee042f71aeb4c",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "locomotion_glb_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "p065_sha256_for_no_change_verification": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "route": {
+    "source": "simplest zero-added-yaw clipped-monotone candidate from the frozen clipping-independent synthetic diagnostic",
+    "doorway_anchor_fraction": 0.20,
+    "start_to_end_camera_range_ratio": 0.60,
+    "added_yaw_deg": 0.0,
+    "arc_span_deg": 20.0,
+    "arc_steps": 6,
+    "actor_height_m": 1.72,
+    "speed_m_s": 1.0,
+    "source_pre_roll_ms": 2200.0,
+    "tail_wait_ms": 700.0,
+    "body_clearance_m": 0.26,
+    "outside_x_offset_m": 0.35,
+    "outside_depth_m": -1.20
+  },
+  "render": {
+    "fps": 15.0,
+    "resolution_px": [1920, 1080],
+    "clip": "Walk_Loop",
+    "post_actor_tail_ms": 0.0,
+    "expected_duration_seconds": 5.0,
+    "production_perception": ["detector", "TrackTrack", "top-down pose"],
+    "passage_inference": false
+  },
+  "mechanism_checks": {
+    "physical_route_valid": true,
+    "single_source_track": true,
+    "destination_supported": true,
+    "baseline_source_width_supported": "nearest tracked inside observation to truth-1500 ms within 150 ms",
+    "minus500_source_width_supported": "nearest tracked inside observation to truth-500 ms within 150 ms",
+    "source_narrows_by_minus500": "tracked width at truth-500 ms is below width at truth-1500 ms",
+    "source_narrows_further_by_final_observation": "final tracked inside width is below the truth-500 ms width"
+  },
+  "interpretation": {
+    "all_checks_pass": "Body-clear full-resolution RGB plus production perception can express the tangential edge-narrowing handoff. This justifies a separately frozen matched rendered control / independent rendered variation before any generator or model selection work.",
+    "any_check_fails": "The body-clear RGB mechanism is not established by this route. Do not tune the route, render settings, width offsets, tolerance, tracker, or detector on this render. Preserve the result and reassess the rendered observation owner."
+  },
+  "policy": "Observation-fidelity diagnostic only. The route was selected from synthetic projection evidence, not reviewed-real values. Production perception runs on rendered pixels, but Passage is never instantiated or scored. A pass does not authorize training, calibration, threshold changes, or production integration."
+}
