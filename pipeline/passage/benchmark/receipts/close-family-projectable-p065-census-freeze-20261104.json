@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "kind": "passage_close_family_projectable_p065_census_freeze",
+  "date": "2026-11-04",
+  "decision_stage": "freeze_before_fresh_synthetic_generation",
+  "question": "Do the existing local_multiplicity and multi_crossing families naturally provide enough source+destination-projectable same-direction exits within 750 ms, and if so does frozen P065 still miss enough of them to reproduce the close-event target without dense-frustum confounding?",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "06f31375f342f2425636c6cffcfb4f50d237bca69a2e573795a7723dca27db5b",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "seed": 2026116490,
+  "seed_status": "unconsumed_at_freeze",
+  "local_multiplicity_worlds": 64,
+  "multi_crossing_worlds": 64,
+  "source_fps": [15.0, 20.0, 30.0],
+  "source_window_ms": 1500.0,
+  "destination_window_ms": 1500.0,
+  "close_same_direction_ms": 750.0,
+  "population_gate": {
+    "source_destination_projectable_exits_min": 60,
+    "close_source_destination_projectable_exits_min": 24,
+    "local_close_source_destination_projectable_exits_min": 8,
+    "multi_close_source_destination_projectable_exits_min": 8
+  },
+  "reproduction_gate": {
+    "close_source_destination_projectable_misses_min": 4
+  },
+  "generator_policy": "Use the existing local_multiplicity and multi_crossing owners unchanged. Do not steer actors toward Camera B, edit truth, change crossing spacing, or add a new close family for this census.",
+  "scoring": "Frozen P065 weights, installed checkpoint thresholds and prominence, production settlement, and the canonical anonymous event/truth matcher. Projection support and 750 ms spacing are scorer-only labels and never enter P065.",
+  "failure_policy": "Seed 6490 is consumed regardless of outcome. If any population check fails, stop without changing family counts, support windows, close boundary, camera ranges, or seed. If population passes but fewer than four qualified close projectable exits are missed, treat the current families as not reproducing the target strongly enough for model work.",
+  "interpretation": "A population pass plus at least four frozen-P065 misses authorizes only a separate, freshly frozen representation experiment using the existing close families, with dense crowd retained as the no-regression veto. It does not authorize threshold tuning, production changes, holdout, or reviewed-real scoring."
+}
