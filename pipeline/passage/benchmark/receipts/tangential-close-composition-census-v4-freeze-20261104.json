@@ -1,0 +1,137 @@
+{
+  "date": "2026-11-04",
+  "gate": {
+    "clean_controls_min": 48,
+    "clean_useful_pairs_min": 12,
+    "control_fully_observable_min": 48,
+    "control_truth_count": 2,
+    "pairs_min": 64,
+    "physical_clearance_min_m": 0.2,
+    "positive_fully_observable_min": 48,
+    "positive_truth_count": 3,
+    "source_fps_each_min": 16,
+    "target_miss_rate_min": 0.2,
+    "target_observable_min": 48
+  },
+  "geometry": {
+    "first_to_tangential_ms": [
+      1250.0,
+      1350.0
+    ],
+    "first_x_m": [
+      2.68,
+      2.82
+    ],
+    "height_m": [
+      1.55,
+      1.94
+    ],
+    "ordinary_duration_ms": 3900.0,
+    "physical_clearance_m": 0.2,
+    "second_to_tangential_ms": [
+      600.0,
+      700.0
+    ],
+    "second_x_m": [
+      2.98,
+      3.05
+    ],
+    "tangential_delay_ms": [
+      3000.0,
+      3600.0
+    ]
+  },
+  "helper_sha256": "92d2ca82268c804628f74133105f5d974f8d756cf0912cc822da1d858987f6c1",
+  "if_fails": "Do not train this composition. Do not tune geometry, family gate, P065 thresholds, or pair selection on the consumed scientific seed.",
+  "if_passes": "Authorize one fresh synthetic training experiment that adds this matched positive/control family to the optimizer and dev population. It does not authorize runtime integration or holdout.",
+  "independence": "Ranges are composed only from the existing synthetic tangential and close-crossing physical contracts. Reviewed sequence evidence only motivates testing the combination and does not select parameters.",
+  "kind": "passage_tangential_close_composition_census_freeze",
+  "owner_sources": {
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "70151704eebacb4c77cd625b27556e923650158023fb013409f24366012dab4f",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_busy_observation.py": "b727c47739eef1f03f32456cbd63dbd588c3b2f5cae38854937b363b1028abe7",
+    "pipeline/passage/training/rendered_observation.py": "fccca0bc45563a13863431bed2759b439c8a29c8bed3eb67a2a4e49d674b39a9",
+    "pipeline/passage/training/rendered_observation_blender.py": "337cc2311964335ab498ff0dd8caccfeb5269bc3ed99090b5a2b8454d628402a",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "c0042a470366b8de39775092fc0d5fa7ef10256c071f7c60773e3ac95cd02b35",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "pair_count": 64,
+  "production_action": "none_P065_retained",
+  "question": "Does combining the existing matched tangential source-edge geometry with two physically valid close ordinary exits expose a clean P065 third-exit miss while the matched turnback control remains correct?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seed": 2026119120,
+  "source_fps": [
+    15.0,
+    20.0,
+    30.0
+  ],
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "status": "frozen_before_fresh_scientific_generation",
+  "supersedes_v1_duration_contract": {
+    "abort": "pipeline/passage/benchmark/receipts/tangential-close-composition-v1-duration-contract-abort-20261104.json",
+    "freeze": "pipeline/passage/benchmark/receipts/tangential-close-composition-census-freeze-20261104.json",
+    "reason": "V1 shortened ordinary exits to 1600 ms even though the retained close-family physical contract uses about 3600-4300 ms and the triple-close generator uses 3900 ms. V2 restores 3900 ms and moves the matched tangential pair later without using v1 P065 scores to choose geometry.",
+    "result": "pipeline/passage/benchmark/receipts/tangential-close-composition-census-20261104.json",
+    "retired_seed_chain": [
+      2026119020,
+      2026119030
+    ]
+  },
+  "supersedes_v2_clearance_smoke": {
+    "abort": "pipeline/passage/benchmark/receipts/tangential-close-composition-v2-clearance-contract-abort-20261104.json",
+    "reason": "V2 restored the retained 3900 ms ordinary-exit duration but applied a 0.52 m all-time center-distance rule that the retained triple_exit_close family does not use. A geometry-only reference check found retained triple-close worlds near 0.11-0.26 m while the corrected composition stayed at or above 0.253 m across 512 technical branches. V3 freezes a conservative 0.20 m floor and uses fresh seeds. No v2 P065 score was generated.",
+    "retired_unused_scientific_seed": 2026119060,
+    "technical_seed": 2026119050
+  },
+  "synthetic_only": true,
+  "technical_seed": 2026119110,
+  "training_crowded_worlds_sha256": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+  "training_scene_crossing_sha256": "c0042a470366b8de39775092fc0d5fa7ef10256c071f7c60773e3ac95cd02b35",
+  "training_worlds_sha256": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_close_composition_v3_scientific_seed_collision_abort",
+  "date": "2026-11-04",
+  "decision": "no_scientific_inference",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "failure_stage": "provenance_review_before_scientific_generation",
+  "failure": "The v3 scientific seed 2026119080 was later consumed by the count-first residual pointer technical-smoke attempt before the tangential-close v3 scientific census ran. The v3 composition freeze therefore cannot authorize use of that seed.",
+  "seed_disposition": {
+    "2026119070": "consumed_technical_only_do_not_reuse",
+    "2026119080": "consumed_elsewhere_do_not_reuse"
+  },
+  "scientific_world_generation_started": false,
+  "repair": "Keep the composition construction and gates unchanged, rerun technical validation on fresh seed 2026119110, and use fresh scientific seed 2026119120."
+}
