@@ -84,9 +84,10 @@
     "lookup_contract": {
       "preferred": "exact timing.jsonl camera frame_key = engine_run_id:slot_id:source_frame_index",
       "fallback": "nearest saved frame from the same engine run and camera only",
-      "maximum_fallback_source_frame_delta": 90,
+      "maximum_fallback_source_time_delta_ms": 3000.0,
       "match_metadata": [
         "match_kind",
+        "source_time_delta_ms",
         "frame_delta",
         "session_id",
         "video_file",
@@ -115,9 +116,13 @@
       },
       "mean_source_frame_delta": 42.11,
       "maximum_source_frame_delta": 63,
+      "mean_source_time_delta_ms": 1457.9,
+      "median_source_time_delta_ms": 1466.4,
+      "maximum_source_time_delta_ms": 2099.566,
+      "links_over_3000_source_ms": 0,
       "packet_seconds_without_recording_context": 3.993,
-      "packet_seconds_with_recording_context": 4.181,
-      "incremental_lookup_seconds_observed": 0.188,
+      "packet_seconds_with_recording_context": 4.309,
+      "incremental_lookup_seconds_observed": 0.316,
       "interpretation": "The historical November 4 recordings predate useful-face dense retention, so no representative candidate frame was retained exactly. Same-run/same-camera fallback still gives every reviewed encounter a nearby video position. Future useful-face windows should increase exact-link coverage."
     },
     "focused_tests": "19 passed",

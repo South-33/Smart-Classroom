@@ -40,7 +40,10 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
                     "sampling_reasons": ["useful_face_capture"],
                 },
                 "videos": {"A": "camera-a.mp4", "B": "camera-b.mp4"},
-                "timing": {"index_file": "timing.jsonl"},
+                "timing": {
+                    "index_file": "timing.jsonl",
+                    "anchor": {"monotonic_ns": "1000000000"},
+                },
             }
         ),
         encoding="utf-8",
@@ -53,7 +56,10 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
                 "encoded_at_seconds": 0.267,
                 "pairing_quality": "engine_dispatch",
                 "cameras": {
-                    "A": {"frame_key": "run-a:A:123"},
+                    "A": {
+                        "frame_key": "run-a:A:123",
+                        "source_offset_ms": 500.0,
+                    },
                     "B": {"frame_key": "run-a:B:456"},
                 },
             }
@@ -69,6 +75,7 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
             "slot_id": "A",
             "frame_index": 123,
             "created_at": created_at,
+            "timestamp_ms": 1500.0,
         }
     ]
     events = [{"representative_capture_id": "capture-a"}]
@@ -90,6 +97,7 @@ def test_recording_context_uses_exact_saved_frame_key(tmp_path) -> None:
         "frame_key": "run-a:A:123",
         "match_kind": "exact",
         "frame_delta": 0,
+        "source_time_delta_ms": 0.0,
         "sample_index": 4,
         "video_index": 4,
         "encoded_at_seconds": 0.267,
@@ -110,7 +118,10 @@ def test_recording_context_does_not_guess_when_exact_frame_is_missing(tmp_path) 
             {
                 "target_fps": 2.0,
                 "metadata": {"engine_run_id": "run-a", "retention_class": "background"},
-                "timing": {"index_file": "timing.jsonl"},
+                "timing": {
+                    "index_file": "timing.jsonl",
+                    "anchor": {"monotonic_ns": "1000000000"},
+                },
             }
         ),
         encoding="utf-8",
@@ -121,7 +132,12 @@ def test_recording_context_does_not_guess_when_exact_frame_is_missing(tmp_path) 
                 "sample_index": 1,
                 "video_index": 1,
                 "encoded_at_seconds": 0.5,
-                "cameras": {"A": {"frame_key": "run-a:A:999"}},
+                "cameras": {
+                    "A": {
+                        "frame_key": "run-a:A:999",
+                        "source_offset_ms": 10_000.0,
+                    }
+                },
             }
         )
         + "\n",
@@ -137,6 +153,7 @@ def test_recording_context_does_not_guess_when_exact_frame_is_missing(tmp_path) 
                 "slot_id": "A",
                 "frame_index": 123,
                 "created_at": created_at,
+                "timestamp_ms": 1500.0,
             }
         ],
         [{"representative_capture_id": "capture-a"}],
@@ -160,7 +177,10 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
                 "target_fps": 2.0,
                 "metadata": {"engine_run_id": "run-a", "retention_class": "background"},
                 "videos": {"A": "camera-a.mp4"},
-                "timing": {"index_file": "timing.jsonl"},
+                "timing": {
+                    "index_file": "timing.jsonl",
+                    "anchor": {"monotonic_ns": "1000000000"},
+                },
             }
         ),
         encoding="utf-8",
@@ -172,7 +192,12 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
                 "video_index": 3,
                 "encoded_at_seconds": 1.5,
                 "pairing_quality": "engine_dispatch",
-                "cameras": {"A": {"frame_key": "run-a:A:130"}},
+                "cameras": {
+                    "A": {
+                        "frame_key": "run-a:A:500",
+                        "source_offset_ms": 500.0,
+                    }
+                },
             }
         )
         + "\n",
@@ -188,6 +213,7 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
                 "slot_id": "A",
                 "frame_index": 123,
                 "created_at": created_at,
+                "timestamp_ms": 1600.0,
             }
         ],
         [{"representative_capture_id": "capture-a"}],
@@ -198,7 +224,8 @@ def test_recording_context_uses_nearest_same_run_camera_frame(tmp_path) -> None:
     assert summary["nearest"] == 1
     assert summary["missing"] == 0
     assert contexts["capture-a"]["match_kind"] == "nearest"
-    assert contexts["capture-a"]["frame_delta"] == 7
+    assert contexts["capture-a"]["frame_delta"] == 377
+    assert contexts["capture-a"]["source_time_delta_ms"] == 100.0
     assert contexts["capture-a"]["encoded_at_seconds"] == 1.5
 
 
@@ -212,6 +239,7 @@ def test_recording_context_caption_keeps_match_kind_visible() -> None:
                 "target_fps": 15.0,
                 "match_kind": "exact",
                 "frame_delta": 0,
+                "source_time_delta_ms": 0.0,
             }
         }
     ) == "video=20261104_141500_deadbeef A @12.3s 15fps exact"
@@ -224,9 +252,10 @@ def test_recording_context_caption_keeps_match_kind_visible() -> None:
                 "target_fps": 2.0,
                 "match_kind": "nearest",
                 "frame_delta": 42,
+                "source_time_delta_ms": 1400.0,
             }
         }
-    ) == "video=20261104_141500_deadbeef B @5.0s 2fps nearest +42f"
+    ) == "video=20261104_141500_deadbeef B @5.0s 2fps nearest 1.4s/42f"
 
 
 def test_unresolved_sheet_keeps_no_candidate_capture_visible(tmp_path) -> None:
