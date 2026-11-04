@@ -185,9 +185,37 @@ def sampled_actor_trajectory_on_clock(
     final_state = actor_state(actor, float(actor.end_ms))
     if final_state is None:
         raise ValueError("actor_state must exist at actor.end_ms")
+
+    start_state = actor_state(actor, float(actor.start_ms))
+    if start_state is None:
+        raise ValueError("actor_state must exist at actor.start_ms")
+
+    initial_heading = tuple(float(value) for value in start_state[1])
+    if math.hypot(*initial_heading) <= 1e-9 and str(actor.scenario) == "goal_walk":
+        # A goal-walk can begin with a stationary hold.  Seeding that zero
+        # heading from the final state leaks branch-specific tail direction
+        # into frames that precede the branch.  Use the first real owned
+        # movement instead so matched prefixes remain visually matched.
+        if actor.floor_headings:
+            for heading in actor.floor_headings:
+                candidate = (float(heading[0]), float(heading[1]))
+                if math.hypot(*candidate) > 1e-9:
+                    initial_heading = candidate
+                    break
+        if math.hypot(*initial_heading) <= 1e-9:
+            for before, after in zip(actor.floor_trajectory, actor.floor_trajectory[1:]):
+                candidate = (
+                    float(after[1]) - float(before[1]),
+                    float(after[2]) - float(before[2]),
+                )
+                if math.hypot(*candidate) > 1e-9:
+                    initial_heading = candidate
+                    break
+    if math.hypot(*initial_heading) <= 1e-9:
+        initial_heading = tuple(float(value) for value in final_state[1])
     intervals = int(round(float(duration_seconds) * float(fps)))
     samples: list[dict[str, Any]] = []
-    previous_heading = tuple(float(value) for value in final_state[1])
+    previous_heading = initial_heading
     previous_position: tuple[float, float, float] | None = None
     path_distance_m = 0.0
     for source_frame in range(intervals + 1):

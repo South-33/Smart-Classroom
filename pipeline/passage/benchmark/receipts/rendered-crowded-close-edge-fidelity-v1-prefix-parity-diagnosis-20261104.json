@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_crowded_close_edge_fidelity_prefix_parity_diagnosis",
+  "date": "2026-11-04",
+  "decision": "repair_matched_heading_contract_before_science",
+  "source_smoke": "pipeline/passage/benchmark/receipts/rendered-crowded-close-edge-fidelity-v1-smoke-20261104.json",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_phase_seed": 2026119162,
+  "scientific_phase_seed_2026119260_used": false,
+  "failure": "The low-resolution positive/control render had different decoded pixels before the physical branch even though positions and path distances were shared.",
+  "cause": "The goal-walk target had no explicit floor_headings. During the held source start, sampled_actor_trajectory_on_clock used each branch's final heading as its zero-motion fallback, so future positive/control tail direction leaked into the initial rendered pose.",
+  "repair": "Bind each target route interval to the first or most-recent real movement direction. Positive and control headings are then exact through the shared prefix. Rerun only the technical smoke with fresh phase seed 2026119163 and a disjoint technical background range starting at 2026119270.",
+  "unchanged": [
+    "target positions, speed, lifetime and branch timestamp",
+    "body-clear close companion and 550 ms event gap",
+    "moving-crowd physical selection rule",
+    "post-perception scorer attribution thresholds",
+    "full-resolution scientific phase seed 2026119260",
+    "fresh scientific background range starting at 2026119250",
+    "scientific acceptance gates"
+  ]
+}

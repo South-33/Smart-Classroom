@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_tangential_close_fidelity_retirement",
+  "date": "2026-11-04",
+  "decision": "retire_before_scientific_render",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_seeds": [2026119130, 2026119131, 2026119147],
+  "scientific_seed_2026119140": "launch_consumed_invalid_no_result",
+  "reason": "The no-crowd three-actor trial did not answer the remaining crowded observation-fidelity question and froze a 0.20 m center-distance floor. Its final technical smoke reached only 0.241 m minimum center separation, which permits severe body overlap for ordinary pedestrian radii. A scientific 9140 process was launched from that protocol but exited without a result receipt after the helper was superseded. Do not promote, interpret, or rerun that chain.",
+  "replacement": "pipeline/passage/experiment/rendered_crowded_close_edge_fidelity/run.py",
+  "replacement_contract": "One body-clear close exit plus independently simulated moving non-crossing crowd context, scorer-only post-perception target attribution, exact positive/control source-prefix pixels, and no Passage scoring before a full-resolution mechanism gate."
+}

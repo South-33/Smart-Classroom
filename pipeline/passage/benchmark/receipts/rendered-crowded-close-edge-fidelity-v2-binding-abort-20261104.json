@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_crowded_close_edge_fidelity_v2_binding_abort",
+  "date": "2026-11-04",
+  "decision": "technical_run_invalid_after_source_change",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_phase_seed": 2026119163,
+  "consumed_technical_background_start": 2026119270,
+  "scientific_phase_seed_2026119260_used": false,
+  "scientific_background_start_2026119250_used": false,
+  "observed": "Both low-resolution positive and control artifacts completed and their 84 pre-branch decoded images matched exactly. The shared rendered-observation owner changed before a bound smoke receipt was written, so the technical run cannot authorize a freeze regardless of its otherwise useful parity evidence.",
+  "diagnostic_only": {
+    "prebranch_images_per_pair": 84,
+    "prebranch_pixel_sha256": "ec8dbd0bb42a21cbabd8c1a349727040e772351c7f7bb2d1cb1f0a83b31208b9",
+    "initial_heading_positive": [-0.10088657, 0.00043042],
+    "initial_heading_control": [-0.10088657, 0.00043042]
+  },
+  "retry_policy": "Rerun only the low-resolution technical smoke with fresh phase seed 2026119164 and a disjoint technical background range starting at 2026119280. Keep the full-resolution scientific phase seed, scientific background range, physical construction, scorer thresholds and gates unchanged."
+}

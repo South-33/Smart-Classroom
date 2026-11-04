@@ -1,0 +1,263 @@
+{
+  "background": {
+    "closest_m": 1.3762191078023922,
+    "moving_population": 5,
+    "near_count": 1,
+    "population": 11,
+    "seed": 2026119240,
+    "selected_actor_ids": [
+      "dense-0000-1",
+      "dense-0000-8",
+      "dense-0000-4",
+      "dense-0000-2"
+    ],
+    "selected_min_distances_m": [
+      1.3762191078023922,
+      1.539057014811009,
+      2.401152675480427,
+      2.832053932546595
+    ]
+  },
+  "bindings": {
+    "asset_sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+    "blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "crowd_motion_sha256": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "crowded_worlds_sha256": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "helper_sha256": "f7d273618ca72be5c00eeb66023b00062f100454a1ed765973f0284016fec3dd",
+    "prior_close_control_sha256": "2696ada2ea6910be4a9b89bf6624f5b5577107e4f4251aa5668c03d953ed9234",
+    "prior_rgb_sha256": "5e42446369c32c172ae53d110f1ce9cfe2ff4d15ae6b50d88700ee9c6b3cf9bc",
+    "prior_tracker_diagnosis_sha256": "8ea2c60263f5e157168d19176b1ede348728232b5f4bd3635e1e98b3105697c4",
+    "render_owner_sha256": "0e827edbce2e0fbf6cc17f98b40927b5834f08b94398757e125ee042f71aeb4c",
+    "worlds_sha256": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+  },
+  "control": {
+    "branch": "control",
+    "crowd_track_peak": 4,
+    "frame_set_sha256": "998b2618c0cb7e9998a18d190413e6a55202eefa5d982ffc00c66b09424c861b",
+    "manifest_sha256": "1ce5ee46724188b6f8c1cc90f50a745a4e1675117c2ec2f64b33057ef4a953ba",
+    "observations": 229,
+    "perception_detail_sha256": "095da015142602b3b002a4f6cebcc0556b08da3db39a364bfc255c5f04bee15b",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "a421bb5e215d6e29d03620d08172ff3594d52bcc18730a0942e90152dbc3e580",
+    "profile": {
+      "baseline": {
+        "bbox": [
+          1.0,
+          169.0,
+          246.0,
+          357.0
+        ],
+        "frame_index": 22,
+        "height_fraction": 0.5222222222222223,
+        "left_clipped": true,
+        "runner_iou": 0.0,
+        "target_iou": 0.9219137453765184,
+        "timestamp_ms": 1466.6666666666665,
+        "track_id": 13,
+        "width_fraction": 0.3828125
+      },
+      "clean_rows": 53,
+      "final": {
+        "bbox": [
+          0.0,
+          181.0,
+          146.0,
+          357.0
+        ],
+        "frame_index": 42,
+        "height_fraction": 0.4888888888888889,
+        "left_clipped": true,
+        "runner_iou": 0.11909184207099065,
+        "target_iou": 0.8330067297596853,
+        "timestamp_ms": 2800.0,
+        "track_id": 13,
+        "width_fraction": 0.228125
+      },
+      "minus500": {
+        "bbox": [
+          0.0,
+          179.0,
+          238.0,
+          357.0
+        ],
+        "frame_index": 37,
+        "height_fraction": 0.49444444444444446,
+        "left_clipped": true,
+        "runner_iou": 0.15264133707948627,
+        "target_iou": 0.7310737868500922,
+        "timestamp_ms": 2466.666666666667,
+        "track_id": 13,
+        "width_fraction": 0.371875
+      },
+      "track_ids": [
+        13
+      ]
+    },
+    "raw_destination": {
+      "count": 0,
+      "first": null,
+      "max_target_iou": null,
+      "supported": false
+    },
+    "render_wall_seconds": 49.81072459999996,
+    "resolution": [
+      640,
+      360
+    ],
+    "runtime_tape_sha256": "c901f5ba247aae1582f1d352c7a05973f37825bd455256bc5beab1b749fe6a1c",
+    "source_frames": 88,
+    "spec_sha256": "c10af1c2a0e6f41c5523e3c420534d9d6b48985778164927a37ac6b2bae60c12"
+  },
+  "date": "2026-11-04",
+  "kind": "passage_rendered_crowded_close_edge_fidelity_smoke",
+  "pass": false,
+  "physical": {
+    "background": {
+      "closest_m": 1.3762191078023922,
+      "moving_population": 5,
+      "near_count": 1,
+      "population": 11,
+      "seed": 2026119240,
+      "selected_actor_ids": [
+        "dense-0000-1",
+        "dense-0000-8",
+        "dense-0000-4",
+        "dense-0000-2"
+      ],
+      "selected_min_distances_m": [
+        1.3762191078023922,
+        1.539057014811009,
+        2.401152675480427,
+        2.832053932546595
+      ]
+    },
+    "branch_ms": 2738.316806738817,
+    "checks": {
+      "background_clearance": true,
+      "background_count": true,
+      "companion_gap": true,
+      "companion_path_clear": true,
+      "control_target_path_clear": true,
+      "control_truth_count": true,
+      "near_background": true,
+      "positive_target_path_clear": true,
+      "positive_truth_count": true,
+      "target_companion_clearance": true
+    },
+    "companion_gap_ms": 550.0,
+    "control_truth": [
+      {
+        "actor_id": "companion",
+        "direction": "exit",
+        "timestamp_ms": 3548.3168067388165
+      }
+    ],
+    "pass": true,
+    "positive_truth": [
+      {
+        "actor_id": "primary-edge",
+        "direction": "exit",
+        "timestamp_ms": 2998.3168067388165
+      },
+      {
+        "actor_id": "companion",
+        "direction": "exit",
+        "timestamp_ms": 3548.3168067388165
+      }
+    ],
+    "target_companion_min_distance_m": 0.509594132576221,
+    "target_crossing_ms": 2998.3168067388165
+  },
+  "policy": "Low-resolution technical render validates only matched multi-actor plumbing, scorer projection and pixel-prefix parity. It does not test the edge mechanism or select any scientific setting.",
+  "positive": {
+    "branch": "positive",
+    "crowd_track_peak": 4,
+    "frame_set_sha256": "4ec08fdd9b2af0da1e177ea04a75dcbc32aace4ed616cf06e7053225977f1bc8",
+    "manifest_sha256": "d428dbd65a80e8cf0e52168322add3e74661c71e543921d7fb0a71b182b219b9",
+    "observations": 210,
+    "perception_detail_sha256": "54939de93290f38b0ccd3b2eaeb171e3b24f5bb41f4981f7fb1bf0f9facd7080",
+    "prefix_images": 84,
+    "prefix_pixel_sha256": "2b52e65d58357cf2a535ab572214cf184bb7707dffe031568c9538e70be20bb8",
+    "profile": {
+      "baseline": {
+        "bbox": [
+          0.0,
+          153.0,
+          256.0,
+          358.0
+        ],
+        "frame_index": 22,
+        "height_fraction": 0.5694444444444444,
+        "left_clipped": true,
+        "runner_iou": 0.0,
+        "target_iou": 0.8583446563077978,
+        "timestamp_ms": 1466.6666666666665,
+        "track_id": 1,
+        "width_fraction": 0.4
+      },
+      "clean_rows": 42,
+      "final": {
+        "bbox": [
+          0.0,
+          183.0,
+          108.0,
+          357.0
+        ],
+        "frame_index": 41,
+        "height_fraction": 0.48333333333333334,
+        "left_clipped": true,
+        "runner_iou": 0.0,
+        "target_iou": 0.9210672147234631,
+        "timestamp_ms": 2733.3333333333335,
+        "track_id": 1,
+        "width_fraction": 0.16875
+      },
+      "minus500": {
+        "bbox": [
+          0.0,
+          179.0,
+          238.0,
+          357.0
+        ],
+        "frame_index": 37,
+        "height_fraction": 0.49444444444444446,
+        "left_clipped": true,
+        "runner_iou": 0.15264133707948627,
+        "target_iou": 0.7310737868500922,
+        "timestamp_ms": 2466.666666666667,
+        "track_id": 1,
+        "width_fraction": 0.371875
+      },
+      "track_ids": [
+        1
+      ]
+    },
+    "raw_destination": {
+      "count": 8,
+      "first": {
+        "confidence": 0.065819,
+        "frame_index": 54,
+        "runner_iou": 0.0,
+        "target_iou": 0.709720517580727,
+        "timestamp_ms": 3600.0
+      },
+      "max_target_iou": 0.9204813240478267,
+      "supported": true
+    },
+    "render_wall_seconds": 59.17714310000156,
+    "resolution": [
+      640,
+      360
+    ],
+    "runtime_tape_sha256": "35728ae357ee1e1584fb0566e22d42e3fcfaa7bf4d727340d77069bc70b9788c",
+    "source_frames": 88,
+    "spec_sha256": "e8c2a09cb6c1531c93d07ef827d698ee2d03379160911941a99c533feec2b4e1"
+  },
+  "prefix_pixels_exact": false,
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "synthetic_only": true,
+  "technical_phase_seed": 2026119162
+}

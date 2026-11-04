@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_crowded_close_edge_fidelity_technical_construction_correction",
+  "date": "2026-11-04",
+  "decision": "retry_technical_smoke_only",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_technical_phase_seed": 2026119160,
+  "scientific_phase_seed_2026119260_used": false,
+  "failure": "Blender stopped before rendering any frame because the MPFB asset did not contain the frozen Walk_Loop clip.",
+  "repair": "Use the exact locomotion.glb asset from the previously successful full-resolution body-clear RGB render and rerun only the low-resolution matched plumbing smoke with fresh technical phase seed 2026119162.",
+  "unchanged": [
+    "target route and timing",
+    "body-clear close companion",
+    "moving background selection rule",
+    "positive/control matched prefix",
+    "scorer attribution thresholds",
+    "full-resolution scientific phase seed and background range",
+    "scientific acceptance gates"
+  ]
+}

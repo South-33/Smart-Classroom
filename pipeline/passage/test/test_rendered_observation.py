@@ -118,6 +118,49 @@ def test_sampled_actor_trajectory_on_shared_clock_hides_outside_lifetime() -> No
     assert distances[-1] == distances[20]
 
 
+def test_sampled_goal_walk_hold_heading_does_not_leak_tail_direction() -> None:
+    shared_prefix = (
+        (0.0, 0.0, 1.0),
+        (0.4, 0.0, 1.0),
+        (0.7, 1.0, 1.0),
+    )
+    positive = Actor(
+        actor_id="positive",
+        scenario="goal_walk",
+        x=0.0,
+        height=1.72,
+        start_ms=0.0,
+        end_ms=1_000.0,
+        floor_trajectory=(*shared_prefix, (1.0, 1.0, 0.0)),
+    )
+    control = Actor(
+        actor_id="control",
+        scenario="goal_walk",
+        x=0.0,
+        height=1.72,
+        start_ms=0.0,
+        end_ms=1_000.0,
+        floor_trajectory=(*shared_prefix, (1.0, 2.0, 1.0)),
+    )
+
+    positive_rows = rendered.sampled_actor_trajectory_on_clock(
+        positive,
+        fps=10.0,
+        duration_seconds=1.0,
+    )["samples"]
+    control_rows = rendered.sampled_actor_trajectory_on_clock(
+        control,
+        fps=10.0,
+        duration_seconds=1.0,
+    )["samples"]
+
+    assert positive_rows[0]["heading_xy"] == [1.0, 0.0]
+    assert control_rows[0]["heading_xy"] == [1.0, 0.0]
+    assert [row["heading_xy"] for row in positive_rows[:7]] == [
+        row["heading_xy"] for row in control_rows[:7]
+    ]
+
+
 def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Path) -> None:
     actor = Actor(
         actor_id="render-trajectory",
