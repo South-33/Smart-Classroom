@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-04",
+  "purpose": "Exercise the real persisted-half to full-enrollment transition with a user-authorized stable pseudonym, verify immediate lifecycle supersession, and measure retrospective full-reference continuity without treating old sources as a future holdout.",
+  "label_authority": {
+    "label": "ID002",
+    "kind": "user_authorized_pseudonym",
+    "legal_identity_claim": false,
+    "biometric_claim": "The label binds the already-reviewed persisted half identity; the string itself is metadata, not biometric evidence."
+  },
+  "source": {
+    "runtime_deployment_commit": "07c7aff274384704258b464f28bee02a2e9cf96a",
+    "profile_id": "half:bd4faeff0fa87a88",
+    "lifecycle_state": "locked",
+    "encounters": 22,
+    "eligible_source_faces": 52,
+    "prepromotion_gallery_sha256": "67c9f7df07a7a98a2ea444156be6f76ef7b571830fa03f4602c9471b277f1563",
+    "registry_sha256_before": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "registry_sha256_after": "a74683d70da2c34631d60cc258269216aec1c676af2616be8642183208368eec"
+  },
+  "promotion": {
+    "control_action": "face_gallery.promote",
+    "production_engine_path": true,
+    "promoted": true,
+    "published_reference_faces": 5,
+    "candidate_captures_removed": 52,
+    "direct_registry_edit": false
+  },
+  "immediate_supersession": {
+    "gallery_captures_before": 1493,
+    "gallery_captures_after": 1441,
+    "gallery_encounters_before": 873,
+    "gallery_encounters_after": 851,
+    "half_profiles_before": 90,
+    "half_profiles_after": 89,
+    "locked_half_profiles_before": 38,
+    "locked_half_profiles_after": 37,
+    "full_profiles_loaded_before": 6,
+    "full_profiles_loaded_after": 7,
+    "old_half_profile_present_after": false,
+    "pseudonym_present_in_registry_after": true,
+    "persisted_lifecycle_after": true
+  },
+  "retrospective_full_match_probe": {
+    "evidence_kind": "prepromotion_sources_against_postpromotion_full_registry",
+    "member_encounters": 22,
+    "eligible_source_faces": 52,
+    "published_source_faces_excluded": 5,
+    "non_source_probes": 47,
+    "probe_encounters": 21,
+    "clear_ID002_probes": 47,
+    "other_probe_outcomes": 0,
+    "encounters_with_at_least_one_clear_ID002_probe": 21,
+    "encounters_with_all_probes_clear_ID002": 21,
+    "production_match_threshold": 0.5,
+    "production_match_margin": 0.06,
+    "minimum_similarity": 0.607930064201355,
+    "median_similarity": 0.8011859059333801,
+    "minimum_rival_margin": 0.4100969135761261,
+    "limitation": "These faces all existed before promotion and were part of the exact naming source snapshot. This is a technical continuity check, not an independent or future held-out return."
+  },
+  "runtime_after": {
+    "health": "PASS",
+    "camera_A_fps": 30.5,
+    "camera_B_fps": 30.5,
+    "service_restart_required": false
+  },
+  "decision": "The naming-authority blocker is closed for engineering acceptance. Source-exact publication, candidate cleanup and full-over-half supersession work on the live path. The remaining continuity acceptance item is one later ordinary live return of ID002; the population <=0.1% wrong-admission claim still requires substantially more independent native evidence."
+}

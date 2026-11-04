@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from io import BytesIO
 import json
 import math
+import sqlite3
 
 import numpy as np
 import pytest
@@ -11,12 +13,46 @@ from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     _contact_sheets,
     _review_window_summary,
+    _unresolved_sheet,
     review_plan,
     review_window,
     score_physical_return_visits,
     score_reviewed_return_purity,
     score_third_visit_convergence,
 )
+
+
+def test_unresolved_sheet_keeps_no_candidate_capture_visible(tmp_path) -> None:
+    face = BytesIO()
+    Image.new("RGB", (112, 112), "white").save(face, format="PNG")
+    with sqlite3.connect(tmp_path / "gallery.sqlite3") as database:
+        database.execute(
+            "CREATE TABLE captures (capture_id TEXT PRIMARY KEY, face_png BLOB, "
+            "run_id TEXT, slot_id TEXT, frame_index INTEGER, track_bbox_json TEXT)"
+        )
+        database.execute(
+            "CREATE TABLE capture_scenes (run_id TEXT, slot_id TEXT, frame_index INTEGER, "
+            "source_width INTEGER, source_height INTEGER, jpeg BLOB, sha256 TEXT)"
+        )
+        database.execute(
+            "INSERT INTO captures VALUES (?,?,?,?,?,?)",
+            ("capture-a", face.getvalue(), "run-a", "A", 1, "null"),
+        )
+        output = tmp_path / "unresolved.jpg"
+        _unresolved_sheet(
+            database,
+            {
+                "encounter_id": "encounter-a",
+                "reason": "no_identity_grade_capture",
+                "representative_capture_id": "capture-a",
+                "created_at": 1.0,
+                "top_half_score": None,
+            },
+            None,
+            output,
+        )
+
+    assert output.is_file()
 
 
 def test_contact_sheets_group_case_images_without_rewriting_sources(tmp_path) -> None:
@@ -605,13 +641,27 @@ def test_review_window_filters_full_history_without_changing_routing() -> None:
         "match_locked": 1,
         "unresolved": 1,
     }
+    assert [event["encounter_id"] for event in window["events"]] == [
+        "return",
+        "unresolved",
+        "new-root",
+    ]
     assert window["half_return_count"] == 1
     assert window["half_returns"][0]["target"] == "half:0001"
     assert window["half_returns"][0]["target_score"] == 0.8
+    assert window["half_returns"][0]["target_state"] == "locked"
+    assert window["half_returns"][0]["target_first_seen_at"] == 1.0
+    assert window["half_returns"][0]["target_age_seconds"] == 1.0
     assert window["creation_count"] == 1
     assert window["creations"][0]["target"] == "half:0002"
+    assert window["creations"][0]["target_age_seconds"] == 0.0
     assert window["unresolved_count"] == 1
     assert window["unresolved"][0]["encounter_id"] == "unresolved"
+    assert window["unresolved"][0]["created_at"] == 3.0
+    assert window["unresolved"][0]["top_half_profile_id"] == "half:0001"
+    assert window["unresolved"][0]["top_half_state"] == "locked"
+    assert window["unresolved"][0]["top_half_first_seen_at"] == 1.0
+    assert window["unresolved"][0]["top_half_age_seconds"] == 2.0
     assert window["full_match_count"] == 0
 
 

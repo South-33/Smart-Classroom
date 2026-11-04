@@ -462,10 +462,16 @@ review window so labels cannot silently reach outside the reviewed source span.
 For later native windows, add `--review-start` and `--review-end` with
 offset-aware ISO-8601 timestamps. Routing still consumes the complete frozen
 gallery and registry, but the tool renders only automatic half returns,
-unresolved cases with a nearest half profile, and newly created half profiles
-whose encounter starts inside the half-open review window. This is the normal
-way to accumulate new purity evidence without regenerating the full profile and
-pair atlas on every freeze.
+unresolved cases and newly created half profiles whose encounter starts inside
+the half-open review window. Start with the bounded CLI counts and compact
+`window/overview/` pages; open an individual case sheet only when that coarse
+view is insufficient. The manifest keeps every window encounter in chronological
+`review_window.events` order with its routing action, score, campus timestamp and
+half-profile age. Unresolved encounters without a comparable half profile are
+still rendered with query/context evidence instead of disappearing from visual
+review. This is the normal way to accumulate new purity and physical-return
+evidence without separate timestamp/root-age queries or a regenerated full
+profile/pair atlas.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
@@ -513,7 +519,7 @@ Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/c
 
 The same read-only audit reports `source_coverage`: latest retained gallery save, saves by campus date, saved scene-backed faces, distinct scene frames and orphan scene frames. These are retained-row and source-key counts, not all attempted captures or image-integrity checks. Use them after an occupied period to distinguish new, reviewable same-exposure context from older crops whose native scene was never stored. An empty day does not prove nobody visited; cross-check runtime capture rejections and camera availability.
 
-For incremental lifecycle review, `half_lifecycle_review --review-start ... --review-end ...` keeps full-history routing but renders only the selected window. It writes individual return, unresolved and creation sheets plus compact two-column pages under `window/overview/`. Standard output reports bounded counts only; `manifest.json` keeps the complete case lists and source-bound evidence. This makes routine daily review faster without hiding cases or duplicating routing logic.
+For incremental lifecycle review, `half_lifecycle_review --review-start ... --review-end ...` keeps full-history routing but renders only the selected window. It writes individual return, unresolved and creation sheets plus compact two-column pages under `window/overview/`. Standard output reports bounded counts only; `manifest.json` keeps the complete chronological event index and source-bound evidence. Review the overview pages first and use the already-rendered case sheets only for ambiguous cases. Pre-rendering detail remains intentional: the November 4 representative window completes in about two seconds and roughly 4 MB, so a second lazy-render command would add workflow complexity without useful resource savings.
 
 When independently reviewed visit labels already exist, `candidates --labels`
 can read private JSONL bound to exact `source_face_sha256` values. Changed sources
