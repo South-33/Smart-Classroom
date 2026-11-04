@@ -24,7 +24,15 @@
     "transcript_20261006": "Old transcript used blank/entry/exit token decoding. This gate is exit-only, set-valued, and has no blank/repeat token or CTC prefix decoder.",
     "window_count_20261104": "Old count probe classified a sliding 1.5 s trailing count at every tick from frozen global P065 hidden state. This gate uses routed camera-local continuity, non-overlapping ownership, and relative event times."
   },
-  "helper_sha256": "5228bb58292b60c3b8fb220f9055032324d4624ce5a3ee9de367b944865bf596",
+  "failed_harness_attempts": [
+    {
+      "helper_sha256": "5228bb58292b60c3b8fb220f9055032324d4624ce5a3ee9de367b944865bf596",
+      "reason": "Freeze JSON stored tuple-valued protocol fields as lists while the runtime compared them directly to Python tuples. The run stopped before train/dev world generation, training, or scoring. Seeds 2026116501/6502/6503 remained unconsumed.",
+      "scientific_evidence": "none",
+      "stage": "pre_generation_freeze_binding"
+    }
+  ],
+  "helper_sha256": "3c5640b36a2ca564c847c022109768c06ec41c1bd72c00b77152e3ba5ed5f1f0",
   "identity_policy": "Tracker IDs are camera-local equality/routing keys only. Numeric values never enter learned tensors; no route is linked across cameras and no Recognition or synthetic actor identity is a runtime/model input.",
   "if_passes": "Only authorizes a separately frozen fresh synthetic runtime replacement experiment for the exit decoder. P065 entry remains exact; no reviewed-real replay yet.",
   "kind": "passage_tiled_event_set_information_freeze",
@@ -90,9 +98,9 @@
     "train_zero_event_tiles_min": 80
   },
   "prior_technical_smoke": {
-    "disposition": "consumed technical-only by the pre-freeze helper; retained as provenance and not reused after helper correctness fixes",
-    "path": "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-20261104.json",
-    "seed": 2026116590
+    "disposition": "consumed technical-only by the previous frozen helper; retained as provenance and not reused after the pre-generation protocol-serialization binding bug was found",
+    "path": "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json",
+    "seed": 2026116690
   },
   "production_action": "none_P065_retained",
   "production_baseline": {
@@ -157,6 +165,6 @@
   "status": "frozen_before_fresh_train_or_dev_generation",
   "synthetic_only": true,
   "target": "At each deterministic causal tile boundary, predict count 0/1/2 plus an unordered set of normalized event times for observable physical exits since the previous boundary. Adjacent tiles never own the same truth. Argmax count has no tuned probability threshold.",
-  "technical_seed": 2026116690,
+  "technical_seed": 2026116790,
   "technical_seed_status": "must already be consumed only by routing/feature-parity smoke"
 }

@@ -40,10 +40,10 @@ ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-freeze-20261104.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-information-result-20261104.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json"
-PRIOR_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-20261104.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v3-20261104.json"
+PRIOR_SMOKE = ROOT / "pipeline/passage/benchmark/receipts/tiled-event-set-routing-smoke-v2-20261104.json"
 
-TECHNICAL_SEED = 2026116690
+TECHNICAL_SEED = 2026116790
 PROTOCOL = {
     "train_seed": 2026116501,
     "dev_seed": 2026116502,
@@ -954,10 +954,11 @@ def _freeze_payload() -> dict[str, Any]:
         ),
         "prior_technical_smoke": {
             "path": str(PRIOR_SMOKE.relative_to(ROOT)).replace("\\", "/"),
-            "seed": 2026116590,
+            "seed": 2026116690,
             "disposition": (
-                "consumed technical-only by the pre-freeze helper; retained as "
-                "provenance and not reused after helper correctness fixes"
+                "consumed technical-only by the previous frozen helper; retained as "
+                "provenance and not reused after the pre-generation protocol-serialization "
+                "binding bug was found"
             ),
         },
         "helper_sha256": sha256_file(Path(__file__)),
@@ -1113,7 +1114,10 @@ def _run() -> dict[str, Any]:
     if not FREEZE.is_file():
         raise FileNotFoundError(f"missing freeze: {FREEZE}")
     freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
-    expected = _freeze_payload()
+    # The freeze is JSON, so tuple-valued protocol fields are stored as lists.
+    # Normalize the in-memory payload through the same JSON representation
+    # before comparing bindings. This changes no experiment setting.
+    expected = json.loads(json.dumps(_freeze_payload()))
     for key in (
         "protocol",
         "population_gate",
