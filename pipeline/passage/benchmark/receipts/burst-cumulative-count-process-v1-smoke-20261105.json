@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-05",
+  "feature_parity": true,
+  "finite_loss": true,
+  "forced_count3_finite_loss": true,
+  "forced_count3_state_loss": 0.6641877889633179,
+  "helper_sha256": "efe30236767afbabb08f74b9ba0a62bb9c1d88e09b32d1ae2cf19ae02f6b6a70",
+  "kind": "passage_burst_cumulative_count_process_v1_smoke",
+  "policy": "Technical-only smoke. No population result, epoch selection, independent-dev scoring, threshold selection, runtime candidate, or reviewed-real data.",
+  "projected_ordinal_monotone": true,
+  "projected_temporal_monotone": true,
+  "raw_monotonic_violation": 0.0032045795815065503,
+  "route_numeric_renumber_state_max_error": 0.0,
+  "schema_version": 1,
+  "seed": 2026120511,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "state_loss": 0.6404184699058533,
+  "target_positive_values": 61,
+  "worlds": 8
+}
