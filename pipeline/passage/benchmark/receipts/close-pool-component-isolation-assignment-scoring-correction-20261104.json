@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "passage_close_pool_component_isolation_assignment_scoring_correction",
+  "date": "2026-11-04",
+  "decision": "invalidate_single_truth_isolation_recovery_and_refreeze_canonical_scoring",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "failure": "The actor-isolation and pool-component helpers classified baseline misses with the canonical one-to-one matcher over all observable exits, but classified each counterfactual recovery by matching candidate events against that target truth alone. In a close pair, one existing event can therefore be assigned to one truth in the baseline and then be counted again as a hit for the other truth when that second truth is scored alone. The reported recovery and matched-retention fractions do not prove that isolation added a new canonically assigned exit or preserved the original assignment.",
+  "invalidated_evidence": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/close-actor-isolation-census-v1-20261104.json",
+      "sha256": "41b976b7daa3917f9adad399db4d181c77c543af63db05f34666b024c592fc4d",
+      "seed": 2026119750,
+      "seed_disposition": "consumed_scientific_do_not_reuse",
+      "invalidated_fields": "inside/outside/both isolation recovered-miss and matched-retention metrics",
+      "still_usable": "population counts and target-support counts remain descriptive synthetic diagnosis"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v1-20261104.json",
+      "sha256": "3726c0f22e0971639516c18fb397281017be04c56ed3a54d3252cac7b49d848f",
+      "seed": 2026119850,
+      "seed_disposition": "consumed_scientific_on_invalid_v1_freeze_and_assignment_scoring_do_not_reuse",
+      "invalidated_fields": "decision plus full/set-slot/summary recovery and matched-retention metrics"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v2-smoke-20261104.json",
+      "sha256": "2c2a6273a5c5b3684d05dd2403465bbeb55a5f4c5119d0927a62196916d7b581",
+      "seed": 2026119880,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "invalidated_fields": "recovery and retention interpretation; mechanics/parity only"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v3-smoke-20261104.json",
+      "sha256": "ac00e0a638428f67221c88e408a8a1f9599cff21693ea2704ed774712f293302",
+      "seed": 2026119900,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "invalidated_fields": "recovery and retention interpretation; mechanics/parity only"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/close-pool-component-isolation-census-v3-20261104.json",
+      "sha256": "1d4642553410505516d5099e50ff990983e3308f30e41230aaec75256e204551",
+      "seed": 2026119910,
+      "seed_disposition": "consumed_scientific_on_assignment_invalid_v3_do_not_reuse",
+      "invalidated_fields": "decision plus all full/set-slot/summary recovery and matched-retention metrics"
+    }
+  ],
+  "other_seed_dispositions": {
+    "2026119860": "consumed technical-only by removed duplicate pooling-stage helper; do not reuse",
+    "2026119870": "unused retired duplicate-helper scientific seed; do not reuse",
+    "2026119890": "unused retired V2 scientific seed; do not reuse"
+  },
+  "corrected_scoring": {
+    "baseline": "Canonically one-to-one match all baseline exit events against all observable exit truths in the world.",
+    "candidate": "For each target-specific counterfactual, canonically one-to-one match all candidate exit events against the same complete observable-exit truth set.",
+    "clean_missed_recovery": "The baseline-missed target becomes canonically matched, every baseline-matched truth remains matched, the candidate has at least one additional matched truth, and candidate unmatched exit events do not exceed baseline unmatched exit events.",
+    "clean_matched_retention": "The baseline-matched target and every other baseline-matched truth remain canonically matched, and candidate unmatched exit events do not exceed baseline unmatched exit events."
+  },
+  "v4": {
+    "technical_seed": 2026119920,
+    "scientific_seed": 2026119930,
+    "policy": "Use the same synthetic families, source counts, pooling interventions, decoder and frozen gates. Change only assignment scoring and provenance binding."
+  },
+  "do_not_continue": [
+    "Do not use the old 13/14 actor-isolation recovery claim as causal evidence.",
+    "Do not use V1/V2/V3 pool-component recovery fractions or decisions for architecture selection.",
+    "Do not run a learned pooling model until the corrected canonical V4 census passes its predeclared population and recovery gates."
+  ]
+}
