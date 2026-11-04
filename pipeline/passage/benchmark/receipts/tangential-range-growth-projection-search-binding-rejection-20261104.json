@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_range_growth_projection_search_binding_rejection",
+  "date": "2026-11-04",
+  "decision": "invalidate_selection_due_to_freeze_binding_mismatch",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "consumed_seed": 2026115390,
+  "freeze_helper_sha256": "cd949fd49f5601d6f00907b89764926a7d47f0b13520fca9dd5032ed7cafe35a",
+  "executed_helper_sha256": "5943b142b28879a9fd38a0fbc447af6319a0aac0b27e1a5ee5b5f3b34773a4ed",
+  "result_receipt": "pipeline/passage/benchmark/receipts/tangential-range-growth-projection-search-20261104.json",
+  "raw_diagnostic": {
+    "physical_candidates": 2,
+    "eligible_candidates": 0,
+    "note": "The raw result is diagnostic only and cannot qualify or formally reject the route family because the executed helper was not the helper bound by the freeze receipt."
+  },
+  "next_protocol": "Do not reuse seed 5390 or rerun this start-radius-plus-growth grid. The next distinct geometry test should bound the final camera radius inside the known body-clear doorway range, then grow outward toward that endpoint and gate deterministic ideal projection before RuntimeTape work."
+}
