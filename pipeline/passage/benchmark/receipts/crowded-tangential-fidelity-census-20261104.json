@@ -1,0 +1,246 @@
+{
+  "bindings": {
+    "helper_sha256": "aa2437c6a349afd0e34dd47bb68fed29cafeb7fc613a746248665b2bfe97d9e7",
+    "owner_sources": {
+      "pipeline/passage/experiment/observation_sequence_fidelity/run.py": "2bf49ab971a61c4e0b482182a2dc06db2337177ae6c086631ded3decee7687f1",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+      "pipeline/passage/training/train.py": "85b96dfbe8898e85661a502baf9a3c8a4f046d1c5ad4711a723980784fad3fd6",
+      "pipeline/passage/training/worlds.py": "5cfb444d7be38c4a3895699373c5bfdb0d6fa9804715f9427f73aea7feb97be5"
+    }
+  },
+  "checks": {
+    "all_controls_exceed_passage_capacity": false,
+    "all_controls_have_no_crossing": true,
+    "all_positive_worlds_exceed_passage_capacity": false,
+    "all_positive_worlds_have_one_exit": true,
+    "all_realized_shared_prefixes_exact": true,
+    "center_width_support_at_least_2": false,
+    "source_narrows_by_center": false
+  },
+  "control_summary": {
+    "normalized_source_width_median": {
+      "-1000": null,
+      "-1500": null,
+      "-500": null,
+      "0": null
+    },
+    "normalized_source_width_support": {
+      "-1000": 0,
+      "-1500": 0,
+      "-500": 0,
+      "0": 0
+    },
+    "scene_peak_people_median": 9.0,
+    "worlds": 3
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_generator_integration",
+  "kind": "passage_crowded_tangential_fidelity_census",
+  "pair_count": 3,
+  "pairs": [
+    {
+      "build": {
+        "attempt": 0,
+        "background_count": 12,
+        "base_shared_prefix_points": 4,
+        "rejected_attempts": [],
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 6608095020144864484
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 5,
+          "inside": 5,
+          "outside": 2
+        },
+        "source_track_count": 1,
+        "world_id": "crowded-tangential-00-turnback"
+      },
+      "control_truth": [],
+      "control_world_id": "crowded-tangential-00-turnback",
+      "pair_index": 0,
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 1548.6874416754629
+        }
+      ],
+      "positive_world_id": "crowded-tangential-00-exit",
+      "profile": {
+        "destination_track_count": 2,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 6,
+          "inside": 6,
+          "outside": 3
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 1548.6874416754629,
+        "world_id": "crowded-tangential-00-exit"
+      }
+    },
+    {
+      "build": {
+        "attempt": 0,
+        "background_count": 13,
+        "base_shared_prefix_points": 4,
+        "rejected_attempts": [],
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 7803691709102509227
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 4
+        },
+        "source_track_count": 1,
+        "world_id": "crowded-tangential-01-turnback"
+      },
+      "control_truth": [],
+      "control_world_id": "crowded-tangential-01-turnback",
+      "pair_index": 1,
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 2028.2400881338654
+        }
+      ],
+      "positive_world_id": "crowded-tangential-01-exit",
+      "profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 4
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 2028.2400881338654,
+        "world_id": "crowded-tangential-01-exit"
+      }
+    },
+    {
+      "build": {
+        "attempt": 0,
+        "background_count": 14,
+        "base_shared_prefix_points": 5,
+        "rejected_attempts": [],
+        "shared_prefix_max_error_m": 0.0,
+        "simulation_seed": 16933260500089186596
+      },
+      "control_profile": {
+        "destination_track_count": 0,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_track_count": 1,
+        "world_id": "crowded-tangential-02-turnback"
+      },
+      "control_truth": [],
+      "control_world_id": "crowded-tangential-02-turnback",
+      "pair_index": 2,
+      "positive_truth": [
+        {
+          "actor_id": "tangential-edge-0000-exit",
+          "direction": "exit",
+          "timestamp_ms": 1733.5295709511952
+        }
+      ],
+      "positive_world_id": "crowded-tangential-02-exit",
+      "profile": {
+        "destination_track_count": 1,
+        "normalized_source_width": {
+          "-1500.0": null,
+          "-1000.0": null,
+          "-500.0": null,
+          "0.0": null,
+          "500.0": null,
+          "1000.0": null,
+          "1500.0": null
+        },
+        "scene_peak_people": {
+          "either": 9,
+          "inside": 9,
+          "outside": 2
+        },
+        "source_track_count": 1,
+        "truth_timestamp_ms": 1733.5295709511952,
+        "world_id": "crowded-tangential-02-exit"
+      }
+    }
+  ],
+  "passage_max_people": 8,
+  "policy": "Structural synthetic-only gate. Tangential subjects and unrelated same-side crowd walkers are jointly simulated with JuPedSim. Truth comes only from realized physical crossings. No Passage model, threshold, decoder, or reviewed-real value is selected.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026114590,
+  "summary": {
+    "normalized_source_width_median": {
+      "-1000": null,
+      "-1500": null,
+      "-500": null,
+      "0": null
+    },
+    "normalized_source_width_support": {
+      "-1000": 0,
+      "-1500": 0,
+      "-500": 0,
+      "0": 0
+    },
+    "scene_peak_people_median": 9.0,
+    "worlds": 3
+  },
+  "synthetic_only": true
+}
