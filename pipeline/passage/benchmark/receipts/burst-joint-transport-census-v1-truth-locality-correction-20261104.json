@@ -10,7 +10,8 @@
   "reason": "The first structural smoke counted clean source/destination routes owned by a residual actor anywhere in the burst. For repeated or nearby episodes, actor ownership alone can overstate representability of a specific residual truth.",
   "reviewed_real_used": false,
   "schema_version": 1,
-  "scientific_seed_status": "2026119610_unconsumed",
+  "scientific_seed_status": "2026119610_consumed_untrusted_after_inflight_source_change",
+  "scientific_status_superseded_by": "burst-joint-transport-census-v1-scientific-source-race-abort-20261104.json",
   "seed_disposition": "consumed_pre_truth_locality_smoke_do_not_reuse",
   "synthetic_only": true
 }

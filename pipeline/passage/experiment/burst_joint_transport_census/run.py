@@ -58,18 +58,30 @@ QUALIFIED_ROUTE_OWNER = ROOT / (
 )
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-joint-transport-census-v1-freeze-20261104.json"
+    "burst-joint-transport-census-v2-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-joint-transport-census-v1-smoke-20261104.json"
+    "burst-joint-transport-census-v2-smoke-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-joint-transport-census-v1-20261104.json"
+    "burst-joint-transport-census-v2-20261104.json"
+)
+V1_TRUTH_LOCALITY_CORRECTION = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-joint-transport-census-v1-truth-locality-correction-20261104.json"
+)
+V1_SCIENTIFIC_ABORT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-joint-transport-census-v1-scientific-source-race-abort-20261104.json"
+)
+V2_PREFREEZE_TECHNICAL_ABORT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-joint-transport-census-v2-technical-source-race-abort-20261104.json"
 )
 
-TECHNICAL_SEED = 2026119601
+TECHNICAL_SEED = 2026119630
 SCIENTIFIC_SEED = 2026119620
 SOURCE_COUNTS = {
     "multi_crossing": 72,
@@ -704,16 +716,36 @@ def _bindings() -> dict[str, str]:
             ROOT / "pipeline/passage/training/train.py"
         ),
         "source_p065_sha256": sha256_file(SOURCE),
+        "v1_truth_locality_correction_sha256": sha256_file(
+            V1_TRUTH_LOCALITY_CORRECTION
+        ),
+        "v1_scientific_abort_sha256": sha256_file(V1_SCIENTIFIC_ABORT),
+        "v2_prefreeze_technical_abort_sha256": sha256_file(
+            V2_PREFREEZE_TECHNICAL_ABORT
+        ),
     }
 
 
 def _antecedents() -> dict[str, Any]:
     burst = json.loads(QUALIFIED_BURST.read_text(encoding="utf-8"))
     route = json.loads(QUALIFIED_ROUTE_OWNER.read_text(encoding="utf-8"))
+    correction = json.loads(
+        V1_TRUTH_LOCALITY_CORRECTION.read_text(encoding="utf-8")
+    )
+    abort = json.loads(V1_SCIENTIFIC_ABORT.read_text(encoding="utf-8"))
+    technical_abort = json.loads(
+        V2_PREFREEZE_TECHNICAL_ABORT.read_text(encoding="utf-8")
+    )
     if burst.get("decision") != "burst_anchor_information_pass":
         raise RuntimeError("qualified burst owner changed")
     if route.get("decision") != "unique_route_ownership_pass":
         raise RuntimeError("qualified route-owner census changed")
+    if correction.get("decision") != "retire_pre_truth_locality_technical_smoke":
+        raise RuntimeError("V1 truth-locality correction changed")
+    if abort.get("decision") != "abort_inflight_science_after_truth_locality_source_change":
+        raise RuntimeError("V1 scientific abort changed")
+    if technical_abort.get("decision") != "discard_technical_smoke_after_helper_version_race":
+        raise RuntimeError("V2 pre-freeze technical abort changed")
     if float(route_owner.PROTOCOL["history_ms"]) != float(PROTOCOL["history_ms"]):
         raise RuntimeError("qualified burst history changed")
     if float(route_owner.PROTOCOL["wait_ms"]) != float(PROTOCOL["wait_ms"]):
@@ -726,6 +758,14 @@ def _antecedents() -> dict[str, Any]:
         "qualified_burst_decision": burst["decision"],
         "qualified_route_owner_decision": route["decision"],
         "qualified_route_owner_overall": route["summary"]["overall"],
+        "v1_truth_locality_correction": correction["decision"],
+        "v1_consumed_technical_seed": int(correction["consumed_technical_seed"]),
+        "v1_scientific_abort": abort["decision"],
+        "v1_consumed_scientific_seed": int(abort["consumed_scientific_seed"]),
+        "v2_prefreeze_technical_abort": technical_abort["decision"],
+        "v2_consumed_prefreeze_technical_seed": int(
+            technical_abort["consumed_technical_seed"]
+        ),
     }
 
 
@@ -733,9 +773,9 @@ def _freeze_payload() -> dict[str, Any]:
     owners = source_bindings(scored_runtime_only=True)
     return {
         "schema_version": 1,
-        "kind": "passage_burst_joint_transport_census_freeze",
+        "kind": "passage_burst_joint_transport_census_v2_freeze",
         "date": "2026-11-04",
-        "status": "frozen_before_joint_transport_structural_census",
+        "status": "frozen_before_truth_local_joint_transport_structural_census",
         "synthetic_only": True,
         "reviewed_real_used": False,
         "production_action": "none_P065_retained",
@@ -810,7 +850,7 @@ def _technical_smoke() -> dict[str, Any]:
     _with_overflow(summary, rows)
     result = {
         "schema_version": 1,
-        "kind": "passage_burst_joint_transport_census_smoke",
+        "kind": "passage_burst_joint_transport_census_v2_smoke",
         "date": "2026-11-04",
         "seed": TECHNICAL_SEED,
         "seed_disposition": "consumed_technical_only_do_not_reuse",
@@ -863,7 +903,7 @@ def _run() -> dict[str, Any]:
     gate = _gate(summary)
     result = {
         "schema_version": 1,
-        "kind": "passage_burst_joint_transport_census",
+        "kind": "passage_burst_joint_transport_census_v2",
         "date": "2026-11-04",
         "decision": (
             "joint_transport_representation_pass"

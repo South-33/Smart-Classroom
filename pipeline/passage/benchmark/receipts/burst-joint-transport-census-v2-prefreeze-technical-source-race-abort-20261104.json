@@ -1,0 +1,16 @@
+{
+  "consumed_technical_seed": 2026119601,
+  "date": "2026-11-04",
+  "decision": "abort_prefreeze_smoke_after_source_race",
+  "kind": "passage_burst_joint_transport_census_v2_prefreeze_technical_source_race_abort",
+  "next_technical_seed": 2026119602,
+  "production_action": "none_P065_retained",
+  "reason": "The process loaded truth-local V1 output-path constants, then the helper was versioned to V2 before result write. Its end-of-run helper hash therefore described different on-disk bytes than its in-memory control flow. The smoke is source-raced and cannot bind V2.",
+  "result_accepted": false,
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_seed_status": "2026119620_unconsumed",
+  "seed_disposition": "consumed_untrusted_do_not_reuse",
+  "stale_output_path": "pipeline/passage/benchmark/receipts/burst-joint-transport-census-v1-smoke-20261104.json",
+  "synthetic_only": true
+}
