@@ -1,0 +1,202 @@
+{
+  "acceptance": {
+    "checks": {
+      "correct_links": true,
+      "coverage": true,
+      "precision": false,
+      "wrong_links": false
+    },
+    "pass": false
+  },
+  "calibration": {
+    "births": 337,
+    "by_pattern": {
+      "dense_counterflow": {
+        "births": 6,
+        "correct": 0,
+        "eligible": 0,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_double_entry": {
+        "births": 17,
+        "correct": 1,
+        "eligible": 1,
+        "proposals": 2,
+        "wrong": 1
+      },
+      "dense_double_exit": {
+        "births": 13,
+        "correct": 2,
+        "eligible": 3,
+        "proposals": 3,
+        "wrong": 1
+      },
+      "dense_entry": {
+        "births": 13,
+        "correct": 1,
+        "eligible": 3,
+        "proposals": 1,
+        "wrong": 0
+      },
+      "dense_exit": {
+        "births": 14,
+        "correct": 0,
+        "eligible": 0,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_no_crossing": {
+        "births": 61,
+        "correct": 4,
+        "eligible": 12,
+        "proposals": 6,
+        "wrong": 2
+      },
+      "dense_sequential_exit": {
+        "births": 70,
+        "correct": 5,
+        "eligible": 11,
+        "proposals": 7,
+        "wrong": 2
+      },
+      "dense_sequential_no_crossing": {
+        "births": 22,
+        "correct": 0,
+        "eligible": 0,
+        "proposals": 4,
+        "wrong": 4
+      },
+      "dense_sequential_turnback": {
+        "births": 33,
+        "correct": 1,
+        "eligible": 2,
+        "proposals": 6,
+        "wrong": 5
+      },
+      "dense_shuttle": {
+        "births": 14,
+        "correct": 1,
+        "eligible": 2,
+        "proposals": 1,
+        "wrong": 0
+      },
+      "dense_turnback": {
+        "births": 74,
+        "correct": 6,
+        "eligible": 10,
+        "proposals": 7,
+        "wrong": 1
+      }
+    },
+    "correct": 21,
+    "coverage": 0.4772727272727273,
+    "eligible": 44,
+    "precision": 0.5675675675675675,
+    "proposals": 37,
+    "wrong": 16
+  },
+  "date": "2026-11-05",
+  "decision": "reject_geometry_continuity_before_model_change",
+  "helper_sha256": "c468f1c1844c021c00e79ae315fcb8f67959bdd7d0c3461853dff09b25d0940f",
+  "independent_dev": {
+    "births": 873,
+    "by_pattern": {
+      "dense_counterflow": {
+        "births": 27,
+        "correct": 0,
+        "eligible": 5,
+        "proposals": 1,
+        "wrong": 1
+      },
+      "dense_double_entry": {
+        "births": 35,
+        "correct": 3,
+        "eligible": 4,
+        "proposals": 6,
+        "wrong": 3
+      },
+      "dense_double_exit": {
+        "births": 42,
+        "correct": 2,
+        "eligible": 4,
+        "proposals": 4,
+        "wrong": 2
+      },
+      "dense_entry": {
+        "births": 48,
+        "correct": 6,
+        "eligible": 11,
+        "proposals": 7,
+        "wrong": 1
+      },
+      "dense_exit": {
+        "births": 114,
+        "correct": 16,
+        "eligible": 32,
+        "proposals": 27,
+        "wrong": 11
+      },
+      "dense_no_crossing": {
+        "births": 147,
+        "correct": 20,
+        "eligible": 34,
+        "proposals": 25,
+        "wrong": 5
+      },
+      "dense_sequential_exit": {
+        "births": 151,
+        "correct": 5,
+        "eligible": 17,
+        "proposals": 9,
+        "wrong": 4
+      },
+      "dense_sequential_no_crossing": {
+        "births": 62,
+        "correct": 7,
+        "eligible": 12,
+        "proposals": 8,
+        "wrong": 1
+      },
+      "dense_sequential_turnback": {
+        "births": 65,
+        "correct": 3,
+        "eligible": 5,
+        "proposals": 14,
+        "wrong": 11
+      },
+      "dense_shuttle": {
+        "births": 26,
+        "correct": 0,
+        "eligible": 0,
+        "proposals": 4,
+        "wrong": 4
+      },
+      "dense_turnback": {
+        "births": 156,
+        "correct": 21,
+        "eligible": 41,
+        "proposals": 27,
+        "wrong": 6
+      }
+    },
+    "correct": 83,
+    "coverage": 0.503030303030303,
+    "eligible": 165,
+    "precision": 0.6287878787878788,
+    "proposals": 132,
+    "wrong": 49
+  },
+  "kind": "passage_camera_local_continuity_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seconds": 317.3699314000114,
+  "seed_disposition": "calibration and independent-dev seeds consumed; do not reuse",
+  "selected_parameters": {
+    "max_abs_log_height": 0.18,
+    "max_age_ms": 1600.0,
+    "max_center_height": 0.35,
+    "min_margin": 0.25
+  }
+}
