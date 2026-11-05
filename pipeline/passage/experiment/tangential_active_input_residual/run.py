@@ -35,17 +35,17 @@ from pipeline.passage.training.train import _match_events_to_truth
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-freeze-20261106.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-result-20261106.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-run-state-20261106.json"
-SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/tangential-active-input-residual-v1-selected-20261106.pt"
-BRANCH = ROOT / "pipeline/passage/output/tmp/tangential-active-input-residual-v1-20261106.pt"
-DEBUG_SEED = 2026124300
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v2-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v2-result-20261106.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v2-run-state-20261106.json"
+SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/tangential-active-input-residual-v2-selected-20261106.pt"
+BRANCH = ROOT / "pipeline/passage/output/tmp/tangential-active-input-residual-v2-20261106.pt"
+DEBUG_SEED = 2026124490
 PROTOCOL = {
-    "train_seed": 2026124301,
-    "validation_seed": 2026124302,
-    "independent_dev_seed": 2026124303,
-    "model_seed": 2026124304,
+    "train_seed": 2026124401,
+    "validation_seed": 2026124402,
+    "independent_dev_seed": 2026124403,
+    "model_seed": 2026124404,
     "epochs": 10,
     "batch_size": 4,
     "learning_rate": 2e-4,
@@ -98,7 +98,7 @@ def _source_hashes() -> dict[str, str]:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_tangential_active_input_residual_v1_run_state",
+        "kind": "passage_tangential_active_input_residual_v2_run_state",
         "date": "2026-11-06",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -322,7 +322,7 @@ def freeze() -> dict[str, Any]:
     if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
         raise RuntimeError("active-input residual artifacts already exist")
     source, metadata, digest = _source_model(); active_indexes=_active_input_indexes(source)
-    payload={"schema_version":1,"kind":"passage_tangential_active_input_residual_v1_freeze","date":"2026-11-06","status":"frozen_before_fresh_synthetic_generation","question":"Can a tiny residual on only P065-active geometry/motion inputs recover low-score tangential exits without broad precision regression?","protocol":PROTOCOL,"population_gate":POPULATION_GATE,"synthetic_acceptance":ACCEPTANCE,"source_p065":{"path":str(SOURCE.relative_to(ROOT)),"sha256":digest},"architecture":"All P065 weights frozen. Add one zero-initialized 64x31 residual into the exit expert first person layer using only columns already nonzero in frozen P065.","zeroed_input_contract":{"preserved":True,"active_indexes":list(active_indexes),"forbidden_zeroed_indexes":[index for index in range(live.PERSON_DIM) if index not in active_indexes]},"selective_preservation":"Only observable P065-missed tangential exit heatmap windows are free. Tangential turnbacks may suppress but not increase P065 evidence. Broad families are preservation-only.","selection_contract":"Epoch zero eligible. Prioritize turnback FP, target duplicates/FN/FP, then overall FP/FN, wrong-direction, duplicates and F1.","decoder_contract":"Exact P065 thresholds and prominence; no calibration.","technical_smoke":_technical_smoke(),"owner_sources":_source_hashes(),"reviewed_real_used":False,"production_action":"none_P065_retained","helper_sha256":sha256_file(Path(__file__)),"source_thresholds":metadata["thresholds"],"source_peak_prominence":float(metadata["architecture"]["peak_prominence"])}
+    payload={"schema_version":1,"kind":"passage_tangential_active_input_residual_v2_freeze","date":"2026-11-06","status":"frozen_before_fresh_synthetic_generation","question":"Can a tiny residual on only P065-active geometry/motion inputs recover low-score tangential exits without broad precision regression?","protocol":PROTOCOL,"population_gate":POPULATION_GATE,"synthetic_acceptance":ACCEPTANCE,"source_p065":{"path":str(SOURCE.relative_to(ROOT)),"sha256":digest},"architecture":"All P065 weights frozen. Add one zero-initialized 64x31 residual into the exit expert first person layer using only columns already nonzero in frozen P065.","zeroed_input_contract":{"preserved":True,"active_indexes":list(active_indexes),"forbidden_zeroed_indexes":[index for index in range(live.PERSON_DIM) if index not in active_indexes]},"selective_preservation":"Only observable P065-missed tangential exit heatmap windows are free. Tangential turnbacks may suppress but not increase P065 evidence. Broad families are preservation-only.","selection_contract":"Epoch zero eligible. Prioritize turnback FP, target duplicates/FN/FP, then overall FP/FN, wrong-direction, duplicates and F1.","decoder_contract":"Exact P065 thresholds and prominence; no calibration.","technical_smoke":_technical_smoke(),"owner_sources":_source_hashes(),"reviewed_real_used":False,"production_action":"none_P065_retained","helper_sha256":sha256_file(Path(__file__)),"source_thresholds":metadata["thresholds"],"source_peak_prominence":float(metadata["architecture"]["peak_prominence"])}
     _write_json(FREEZE,payload); return payload
 
 
@@ -339,23 +339,23 @@ def run():
         raise RuntimeError("active-input residual fresh artifacts already exist")
     if not torch.cuda.is_available(): raise RuntimeError("active-input residual requires CUDA")
     device=torch.device("cuda")
-    with exclusive_heavy_job(ROOT,action="tangential-active-input-residual-v1"):
-        _write_state("building_train"); train=_build_examples("tangential-active-input-residual-v1-train",PROTOCOL["train_seed"],PROTOCOL["train"])
-        _write_state("building_validation",train_worlds=len(train)); validation=_build_examples("tangential-active-input-residual-v1-validation",PROTOCOL["validation_seed"],PROTOCOL["validation"])
+    with exclusive_heavy_job(ROOT,action="tangential-active-input-residual-v2"):
+        _write_state("building_train"); train=_build_examples("tangential-active-input-residual-v2-train",PROTOCOL["train_seed"],PROTOCOL["train"])
+        _write_state("building_validation",train_worlds=len(train)); validation=_build_examples("tangential-active-input-residual-v2-validation",PROTOCOL["validation_seed"],PROTOCOL["validation"])
         source,metadata,digest=_source_model(); thresholds=tuple(tuple(float(v) for v in row) for row in metadata["thresholds"]); prominence=float(metadata["architecture"]["peak_prominence"])
-        train_patterns=_pattern_map("tangential-active-input-residual-v1-train",PROTOCOL["train_seed"],PROTOCOL["train"]); val_patterns=_pattern_map("tangential-active-input-residual-v1-validation",PROTOCOL["validation_seed"],PROTOCOL["validation"])
+        train_patterns=_pattern_map("tangential-active-input-residual-v2-train",PROTOCOL["train_seed"],PROTOCOL["train"]); val_patterns=_pattern_map("tangential-active-input-residual-v2-validation",PROTOCOL["validation_seed"],PROTOCOL["validation"])
         train_fit,stats=_selective_training_examples(source,train,train_patterns,thresholds=thresholds,prominence=prominence,device=device)
         if int(stats["free_observable_exit_misses"])<int(POPULATION_GATE["train_free_observable_exit_misses_min"]): raise RuntimeError(f"active-input population gate failed: {stats}")
         model=_candidate_model(_source_model()[0],PROTOCOL["model_seed"]); trainable=[name for name,p in model.named_parameters() if p.requires_grad]
         _write_state("training",train_worlds=len(train),validation_worlds=len(validation),adaptation_stats=stats,trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad))
         model,selected_epoch,selected_loss,history=training.train_model(train_fit,validation,model_seed=PROTOCOL["model_seed"],epochs=PROTOCOL["epochs"],batch_size=PROTOCOL["batch_size"],learning_rate=PROTOCOL["learning_rate"],device=device,initial_model=model,source_preservation_weight=PROTOCOL["source_preservation_weight"],selection_key_fn=lambda candidate:_selection_key(candidate,validation,val_patterns,thresholds=thresholds,prominence=prominence,device=device))
         selected_key=list(_selection_key(model,validation,val_patterns,thresholds=thresholds,prominence=prominence,device=device)); state={"residual.weight":model.exit_expert.person[0].residual.weight.detach().cpu().clone()}
-        SELECTED_STATE.parent.mkdir(parents=True,exist_ok=True); torch.save({"kind":"tangential_active_input_residual_v1_selected_state","source_p065_sha256":digest,"protocol":PROTOCOL,"selected_epoch":int(selected_epoch),"selected_validation_loss":float(selected_loss),"selected_validation_runtime_key":selected_key,"state_dict":state,"helper_sha256":sha256_file(Path(__file__))},SELECTED_STATE); selected_sha=sha256_file(SELECTED_STATE)
+        SELECTED_STATE.parent.mkdir(parents=True,exist_ok=True); torch.save({"kind":"tangential_active_input_residual_v2_selected_state","source_p065_sha256":digest,"protocol":PROTOCOL,"selected_epoch":int(selected_epoch),"selected_validation_loss":float(selected_loss),"selected_validation_runtime_key":selected_key,"state_dict":state,"helper_sha256":sha256_file(Path(__file__))},SELECTED_STATE); selected_sha=sha256_file(SELECTED_STATE)
         _write_state("building_independent_dev",selected_epoch=int(selected_epoch),selected_state_sha256=selected_sha,selected_validation_runtime_key=selected_key)
-        independent=_build_examples("tangential-active-input-residual-v1-independent-dev",PROTOCOL["independent_dev_seed"],PROTOCOL["independent_dev"]); dev_patterns=_pattern_map("tangential-active-input-residual-v1-independent-dev",PROTOCOL["independent_dev_seed"],PROTOCOL["independent_dev"])
+        independent=_build_examples("tangential-active-input-residual-v2-independent-dev",PROTOCOL["independent_dev_seed"],PROTOCOL["independent_dev"]); dev_patterns=_pattern_map("tangential-active-input-residual-v2-independent-dev",PROTOCOL["independent_dev_seed"],PROTOCOL["independent_dev"])
         baseline=_eval_bundle(_source_model()[0].to(device),independent,dev_patterns,thresholds=thresholds,prominence=prominence,device=device); candidate=_eval_bundle(model,independent,dev_patterns,thresholds=thresholds,prominence=prominence,device=device); acceptance=_accept(baseline,candidate)
-        if acceptance["pass"]: torch.save({"kind":"tangential_active_input_residual_v1_branch","source_p065_sha256":digest,"protocol":PROTOCOL,"selected_epoch":int(selected_epoch),"selected_state_sha256":selected_sha,"state_dict":state},BRANCH)
-        result={"schema_version":1,"kind":"passage_tangential_active_input_residual_v1_result","date":"2026-11-06","decision":"integrate_runtime_and_freeze_before_reviewed_real" if acceptance["pass"] else "reject_before_reviewed_real","selected_epoch":int(selected_epoch),"selected_validation_loss":float(selected_loss),"selected_validation_runtime_key":selected_key,"history":history,"adaptation_stats":stats,"independent_dev_baseline":baseline,"independent_dev_candidate":candidate,"synthetic_acceptance":acceptance,"technical_smoke":frozen["technical_smoke"],"trainable_parameter_names":trainable,"trainable_parameters":sum(p.numel() for p in model.parameters() if p.requires_grad),"selected_state":{"path":str(SELECTED_STATE.relative_to(ROOT)),"sha256":selected_sha},"branch":None if not acceptance["pass"] else {"path":str(BRANCH.relative_to(ROOT)),"sha256":sha256_file(BRANCH)},"reviewed_real_used":False,"production_action":"none_P065_retained","seed_disposition":"train/validation/independent-dev/model seeds consumed; do not reuse","helper_sha256":sha256_file(Path(__file__))}
+        if acceptance["pass"]: torch.save({"kind":"tangential_active_input_residual_v2_branch","source_p065_sha256":digest,"protocol":PROTOCOL,"selected_epoch":int(selected_epoch),"selected_state_sha256":selected_sha,"state_dict":state},BRANCH)
+        result={"schema_version":1,"kind":"passage_tangential_active_input_residual_v2_result","date":"2026-11-06","decision":"integrate_runtime_and_freeze_before_reviewed_real" if acceptance["pass"] else "reject_before_reviewed_real","selected_epoch":int(selected_epoch),"selected_validation_loss":float(selected_loss),"selected_validation_runtime_key":selected_key,"history":history,"adaptation_stats":stats,"independent_dev_baseline":baseline,"independent_dev_candidate":candidate,"synthetic_acceptance":acceptance,"technical_smoke":frozen["technical_smoke"],"trainable_parameter_names":trainable,"trainable_parameters":sum(p.numel() for p in model.parameters() if p.requires_grad),"selected_state":{"path":str(SELECTED_STATE.relative_to(ROOT)),"sha256":selected_sha},"branch":None if not acceptance["pass"] else {"path":str(BRANCH.relative_to(ROOT)),"sha256":sha256_file(BRANCH)},"reviewed_real_used":False,"production_action":"none_P065_retained","seed_disposition":"train/validation/independent-dev/model seeds consumed; do not reuse","helper_sha256":sha256_file(Path(__file__))}
         _write_json(RESULT,result); _write_state("completed",decision=result["decision"],selected_epoch=int(selected_epoch)); return result
 
 
