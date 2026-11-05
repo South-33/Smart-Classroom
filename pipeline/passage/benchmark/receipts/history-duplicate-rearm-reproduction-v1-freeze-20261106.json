@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-06",
+  "diagnostic_contract": {
+    "actor_identity": "offline pattern/truth diagnosis only; never a model input",
+    "model_selection": "none",
+    "reviewed_real_scoring": "none",
+    "settlement": "production synthetic evaluation",
+    "threshold_selection": "none_exact_P065_decoder",
+    "training": "none"
+  },
+  "helper_sha256": "7ac8aff90c4b80e4523581e0cce537233a349b2bd1be7a8873ffd1f721d8bde8",
+  "interpretation_rule": "A useful reproduction shows a larger V57 duplicate burden than P065 on positive single/sequential crossing patterns, with matched no-crossing/turnback controls reported separately. No numerical cutoff authorizes a model change.",
+  "kind": "passage_history_duplicate_rearm_reproduction_v1_freeze",
+  "models": {
+    "p065": {
+      "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "v57_rejected_probe_only": {
+      "path": "pipeline\\passage\\output\\tmp\\scene-crossing-history-set-v57-20261106.pt",
+      "sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967"
+    }
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "continuous_stream": 24,
+    "dense_crowd": 96,
+    "device": "cuda",
+    "local_multiplicity": 48,
+    "scale": 0.001,
+    "seed": 2026123001,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "split": "history-duplicate-rearm-v1"
+  },
+  "question": "Does the corrected synthetic dense/sequential curriculum reproduce V57's reviewed-real duplicate-echo failure while preserving a distinction between one crossing plus a confuser and genuinely distinct sequential crossings?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_fresh_synthetic_generation",
+  "target_patterns": [
+    "dense_sequential_exit",
+    "dense_sequential_turnback",
+    "dense_sequential_no_crossing",
+    "local_double_exit",
+    "local_exit_single_confuser",
+    "local_dual_passby"
+  ]
+}
