@@ -151,7 +151,7 @@
     "path": "pipeline/passage/benchmark/receipts/burst-full-replacement-utility-selector-v1-technical-abort-2322-20261105.json",
     "reason": "A technically healthy smoke was retired before freeze because the numeric seed had already been consumed by an abandoned scratch selector. No scientific seed started.",
     "seed": 2026122322,
-    "sha256": "86d3f8cd04a2b4e99daf0f8ae7693720d3e43ee83a5bdecfc2e10fea2fbc28c2"
+    "sha256": "cabc26b9511224895fb75403ff56e78f3c2359def802c5522c83f4e84a8c81f7"
   },
   "production_action": "none_P065_retained",
   "production_baseline": {
