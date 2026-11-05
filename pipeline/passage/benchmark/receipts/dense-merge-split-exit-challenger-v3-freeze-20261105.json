@@ -1,0 +1,113 @@
+{
+  "date": "2026-11-05",
+  "entry_contract": "P065 entry weights, entry thresholds and peak prominence remain exact",
+  "exit_input_contract": "Every exact-zero raw person-input column in the P065 exit expert remains zero during optimization",
+  "failure_mechanism_source": "reviewed dense/close failures; labels choose mechanism only",
+  "helper_sha256": "c335fb4499cbe1f57f860034db316c36b94681b43812eda853fbb7200fbf9f82",
+  "if_real_fails": "Reject this frozen candidate; reviewed-real result is final for this candidate and cannot be used to retune it.",
+  "if_synthetic_fails": "Reject before reviewed-real replay; do not tune this candidate on independent dev.",
+  "kind": "passage_dense_merge_split_exit_challenger_v3_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "62b0fbe46ae6be26ae65cb3c4ff0286f0899a81b4ed0ad9d97b80f0a371a73e7",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "efbc423852b3fa09e35112c464ebe45b027826f85215f343b6ebbbecccc26a10",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 16,
+    "dense_control_policy": "balanced_1_to_1_crossing_vs_no_crossing_turnback_v1",
+    "epochs": 8,
+    "exit_overflow_thresholds": [
+      0.25,
+      0.35,
+      0.45,
+      0.55
+    ],
+    "exit_primary_thresholds": [
+      0.35,
+      0.45,
+      0.55,
+      0.65
+    ],
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_seed": 2026122833,
+    "learning_rate": 0.0002,
+    "model_seed": 2026122834,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.01,
+      "tangential_edge_transfer": 16
+    },
+    "train_seed": 2026122831,
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026122832
+  },
+  "question": "Can an exit-only P065 adaptation trained on a 1:1 balanced dense synthetic crossing/control population with merge/split tracker churn recover crowded/close exits without teaching churn-as-crossing or regressing broad precision?",
+  "real_acceptance": {
+    "duplicate_increase_max": 0,
+    "fn_reduction_min": 2,
+    "fp_increase_max": 0,
+    "precision_regression_max": 0.0,
+    "recall_gain_min": 1e-09,
+    "tp_gain_min": 2,
+    "wrong_direction_increase_max": 0
+  },
+  "real_manifest_reserved_for_one_shot_comparison": {
+    "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_fresh_train_validation_or_dev_generation",
+  "synthetic_acceptance": {
+    "dense_error_reduction_min": 2,
+    "dense_fp_increase_max": 1,
+    "duplicate_increase_max": 1,
+    "local_error_increase_max": 1,
+    "multi_error_increase_max": 1,
+    "overall_error_reduction_min": 2,
+    "overall_precision_regression_max": 0.01,
+    "overall_recall_regression_max": 0.0,
+    "wrong_direction_increase_max": 1
+  },
+  "synthetic_observation_receipt": "pipeline/passage/benchmark/receipts/dense-merge-split-observation-reproduction-v1-20261105.json",
+  "threshold_contract": "Only exit primary/overflow thresholds are selected, on synthetic validation only; independent dev is untouched until selection is complete"
+}
