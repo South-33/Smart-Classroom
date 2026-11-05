@@ -294,9 +294,7 @@ def generate_dense_crowd_worlds(
         # Preserve the historical first-eight coverage contract.
         "dense_entry", "dense_exit", "dense_double_entry", "dense_double_exit",
         "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback",
-        # The second half supplies the matched negative mass.  Counts used by
-        # the active challenger (48/96) are divisible by 16, so each split is
-        # exactly balanced without changing the physical pattern definitions.
+        # The next eight rows supply the historical matched negative mass.
         "dense_entry", "dense_exit",
         "dense_no_crossing", "dense_turnback",
         "dense_no_crossing", "dense_turnback",
@@ -304,8 +302,8 @@ def generate_dense_crowd_worlds(
         # Reproduce the reviewed crowded-exit mechanism: a longer sequence of
         # source-side replacements while unrelated near-door bodies persist.
         # Four positive slots are matched by two turnback and two no-crossing
-        # controls. 48/96-world challenger splits are divisible by this 24-row
-        # cycle and therefore remain exactly 1:1 positive/control.
+        # controls. 48/96-world challenger splits are divisible by the full
+        # 24-row cycle and therefore remain exactly 1:1 positive/control.
         "dense_sequential_exit", "dense_sequential_exit",
         "dense_sequential_turnback", "dense_sequential_no_crossing",
         "dense_sequential_exit", "dense_sequential_exit",

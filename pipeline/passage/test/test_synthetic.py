@@ -178,7 +178,7 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
     ]
     assert len(sequential_exit_times) == 4
     assert all(len(times) >= 3 for times in sequential_exit_times)
-    assert all(times[-1] - times[0] >= 2_000.0 for times in sequential_exit_times)
+    assert all(times[-1] - times[0] >= 2_500.0 for times in sequential_exit_times)
     assert all(
         not truth_for_crowded_world(world)
         for world in worlds
