@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 import random
 import time
+import traceback
 from typing import Any, Mapping, Sequence
 
 from pipeline.passage.training.resource_policy import configure_development_environment
@@ -39,22 +40,22 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-freeze-20261105.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-smoke-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-result-20261105.json"
-CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-targeted-overflow-v1-20261105.pt"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-run-state-20261105.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-freeze-20261105.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-smoke-20261105.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-result-20261105.json"
+CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-targeted-overflow-v2-20261105.pt"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-run-state-20261105.json"
 
 PRODUCTION_CAPACITY = 8
 CANDIDATE_CAPACITY = 16
-TECHNICAL_SEED = 2026121723
+TECHNICAL_SEED = 2026121822
 PERMUTATION_ATOL = 2e-6
 PROTOCOL = {
     "technical_seed": TECHNICAL_SEED,
-    "train_seed": 2026121712,
-    "dev_seed": 2026121713,
-    "model_seed": 2026121714,
-    "reserved_holdout_seed": 2026121715,
+    "train_seed": 2026121812,
+    "dev_seed": 2026121813,
+    "model_seed": 2026121814,
+    "reserved_holdout_seed": 2026121815,
     "train_source_counts": {
         "multi_crossing":144,"continuous_stream":24,"local_multiplicity":144,
         "handoff_robustness":8,"dense_crowd":96,"tangential_edge_transfer":16,
@@ -115,7 +116,7 @@ def _write_run_state(stage: str, **extra: Any) -> None:
 
     payload = {
         "schema_version": 1,
-        "kind": "passage_scene_cap16_extra_targeted_overflow_v1_run_state",
+        "kind": "passage_scene_cap16_extra_targeted_overflow_v2_run_state",
         "date": "2026-11-05",
         "stage": str(stage),
         "helper_sha256": sha256_file(Path(__file__)),
@@ -646,7 +647,7 @@ def _state_sha(model: torch.nn.Module) -> str:
 
 def _technical_smoke() -> dict[str,Any]:
     if SMOKE.exists(): raise FileExistsError(SMOKE)
-    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v1-smoke"):
+    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v2-smoke"):
         return _technical_smoke_locked()
 
 
@@ -712,7 +713,7 @@ def _technical_smoke_locked() -> dict[str,Any]:
     baseline_events,candidate_events=_events_with_branch(base,ExtraTokenTargetedOverflowBranch(),rows[:1],device=torch.device("cpu"),thresholds=thresholds,prominence=prominence)
     wid=rows[0].baseline.world_id
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v1_smoke","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_smoke","date":"2026-11-05",
         "seed":TECHNICAL_SEED,"seed_disposition":"consumed_technical_only_do_not_reuse",
         "source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"worlds":len(rows),
         "feature_parity":True,"top8_camera_lifecycle_parity":True,
@@ -745,7 +746,7 @@ def _technical_smoke_locked() -> dict[str,Any]:
 
 def _freeze_payload() -> dict[str,Any]:
     return {
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v1_freeze","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_freeze","date":"2026-11-05",
         "status":"frozen_before_fresh_train_or_dev_generation","synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "question":"Can anonymous slots 9-16 learn primary-exit timing but recover missed dense events only through the frozen overflow lane, while P065 entry and primary remain exact?",
         "production_baseline":{"path":str(SOURCE.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(SOURCE)},
@@ -756,29 +757,57 @@ def _freeze_payload() -> dict[str,Any]:
         "merge":"Only exit-overflow logits may increase: bounded probability OR with frozen P065 overflow. Final entry events and exit-primary logits stay exact; joint exit settlement remains installed and may expose duplicates/competition, which the strict dev veto must catch. No base probability can decrease, and sequences with no extra-token history are bit-exact P065.",
         "loss":"Use the installed exit-primary heatmap as the only timing target. During fitting, add the nonnegative branch probability to the frozen P065 primary logit so already-strong primary evidence naturally needs less supplement; at runtime the same learned branch probability is routed only into overflow and primary remains exact. Supervision is masked to ticks whose exact 127-tick causal branch history contains extra-token activity. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels, P065-event matching, family filter or base-threshold gate defines the target.",
         "selection":"Generate and preflight fresh train and independent dev before optimization. Deterministically split eligible train by family/pattern/exit-count. Select epoch only by internal validation primary-targeted overflow focal loss with epoch 0 eligible. Score independent dev once after selection; no threshold, merge, branch-size or history search.",
-        "execution_provenance":"After the heavy-job lock is acquired, atomically write a run-state receipt before each fresh generation/training/scoring stage. A pre-existing run-state blocks rerun so a killed process cannot silently reuse an indeterminate seed. Lock-acquisition conflicts do not write scientific result receipts.",
-        "prior_evidence":"The direct overflow-target branch stopped before training because dense extra-token history had no usable overflow targets. A consumed-train structural census found 62 dense primary centers versus one overflow center, with primary timing overlapping extra-token history. A separate primary-output trial was retired before science because it violated the governing ownership contract. This gate keeps P065 primary exact and changes only the learning target used by the overflow supplement.",
-        "retired_technical_attempts":[{"seed":2026121722,"receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-technical-abort-1722-20261105.json","reason":"technical smoke completed against an earlier helper hash; the helper then changed before freeze to use frozen P065 primary as the fitting reference, so that smoke cannot bind the scientific contract"}],
-        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121715. Reviewed real/runtime remain later vetoes.",
+        "execution_provenance":"After the heavy-job lock is acquired, atomically write a run-state receipt before each fresh generation/training/scoring stage. A pre-existing run-state blocks rerun so a killed process cannot silently reuse an indeterminate seed. Frozen population-floor failures are scientific reject_before_holdout results; unexpected runtime/infrastructure faults are execution_aborted results with traceback. Lock-acquisition conflicts do not write scientific result receipts.",
+        "prior_evidence":"The direct overflow-target branch stopped before training because dense extra-token history had no usable overflow targets. A consumed-train structural census found 62 dense primary centers versus one overflow center, with primary timing overlapping extra-token history. A separate primary-output trial was retired before science because it violated the governing ownership contract. Targeted-overflow V1 passed technical smoke but execution aborted at train-generation start while DevSpace was broken; it produced no train population or model evidence. V2 repeats the same scientific hypothesis under fresh seeds.",
+        "prior_execution_abort":{"protocol":"scene-cap16-extra-targeted-overflow-v1","train_seed":2026121712,"result":"pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-result-20261105.json","reason":"DevSpace execution failed with Windows OSError 22 immediately after train_generation_started; no scientific population result was produced"},
+        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121815. Reviewed real/runtime remain later vetoes.",
         "if_fails":"Close primary-targeted extra-token overflow supplementation. Do not tune the OR merge, overflow threshold, branch size, history, family weights or consumed dev.",
     }
 
 
-def _write_rejection(stage: str,error: Exception,**extra) -> dict[str,Any]:
+def _scientific_rejection(error: Exception) -> bool:
+    return isinstance(error, RuntimeError) and "population failed frozen minimums" in str(error)
+
+
+def _seed_disposition(stage: str) -> dict[str,str]:
+    dev_started = stage != "train_population"
+    model_started = stage in {"training", "independent_dev"}
+    return {
+        f"train_seed_{PROTOCOL['train_seed']}": "consumed_do_not_reuse",
+        f"dev_seed_{PROTOCOL['dev_seed']}": "consumed_do_not_reuse" if dev_started else "retired_unused_do_not_reuse",
+        f"model_seed_{PROTOCOL['model_seed']}": "consumed_do_not_reuse" if model_started else "retired_unused_do_not_reuse",
+        f"reserved_holdout_seed_{PROTOCOL['reserved_holdout_seed']}": "retired_unused_do_not_reuse",
+    }
+
+
+def _write_failure(stage: str,error: Exception,traceback_text: str,**extra) -> dict[str,Any]:
+    decision = "reject_before_holdout" if _scientific_rejection(error) else "execution_aborted"
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v1_result","date":"2026-11-05",
-        "decision":"reject_before_holdout","failure_stage":stage,"error":f"{type(error).__name__}: {error}",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_result","date":"2026-11-05",
+        "decision":decision,"failure_stage":stage,"error":f"{type(error).__name__}: {error}",
+        "traceback":traceback_text,
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "protocol":PROTOCOL,"population_gate":POPULATION_GATE,"acceptance_contract":ACCEPTANCE,
-        "helper_sha256":sha256_file(Path(__file__)),"checkpoint":None,"seed_disposition":{
-            f"train_seed_{PROTOCOL['train_seed']}":"consumed_if_generation_started_do_not_reuse",
-            f"dev_seed_{PROTOCOL['dev_seed']}":"consumed_if_generation_started_do_not_reuse",
-            f"model_seed_{PROTOCOL['model_seed']}":"consumed_if_training_started_otherwise_retired_do_not_reuse",
-            f"reserved_holdout_seed_{PROTOCOL['reserved_holdout_seed']}":"retired_unused_do_not_reuse",
-        },**extra,
+        "helper_sha256":sha256_file(Path(__file__)),"checkpoint":None,"seed_disposition":_seed_disposition(stage),**extra,
     }
     RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
     return result
+
+
+def _write_freeze() -> dict[str,Any]:
+    if FREEZE.exists(): raise FileExistsError(FREEZE)
+    if not SMOKE.is_file(): raise FileNotFoundError(SMOKE)
+    payload=_freeze_payload()
+    smoke=json.loads(SMOKE.read_text(encoding="utf-8"))
+    if smoke.get("helper_sha256")!=payload["helper_sha256"] or smoke.get("seed")!=TECHNICAL_SEED:
+        raise RuntimeError("technical smoke does not bind the current helper")
+    temporary=FREEZE.with_suffix(FREEZE.suffix+".tmp")
+    FREEZE.parent.mkdir(parents=True,exist_ok=True)
+    temporary.write_text(json.dumps(payload,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
+    parsed=json.loads(temporary.read_text(encoding="utf-8"))
+    if parsed!=payload: raise RuntimeError("freeze round-trip validation failed")
+    temporary.replace(FREEZE)
+    return payload
 
 
 def _run() -> dict[str,Any]:
@@ -798,7 +827,7 @@ def _run() -> dict[str,Any]:
     science_started=False
     try:
         owners=source_bindings(scored_runtime_only=True)
-        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v1"):
+        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v2"):
             _write_run_state("train_generation_started",source_p065_sha256=source_sha)
             science_started=True
             train_rows,train_patterns=_build("train",prove_baseline_parity=True)
@@ -830,15 +859,17 @@ def _run() -> dict[str,Any]:
     except Exception as error:
         if not science_started:
             raise
-        _write_run_state("rejected",failure_stage=stage,error=f"{type(error).__name__}: {error}")
-        return _write_rejection(stage,error,train_population=train_pop,dev_population=dev_pop,fit_population=fit_pop,validation_population=validation_pop)
+        trace=traceback.format_exc()
+        decision="reject_before_holdout" if _scientific_rejection(error) else "execution_aborted"
+        _write_run_state(decision,failure_stage=stage,error=f"{type(error).__name__}: {error}",traceback=trace)
+        return _write_failure(stage,error,trace,train_population=train_pop,dev_population=dev_pop,fit_population=fit_pop,validation_population=validation_pop)
     checkpoint=None
     if acceptance["pass"]:
         CHECKPOINT.parent.mkdir(parents=True,exist_ok=True)
-        torch.save({"kind":"passage_scene_cap16_extra_targeted_overflow_v1_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
+        torch.save({"kind":"passage_scene_cap16_extra_targeted_overflow_v2_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
         checkpoint={"path":str(CHECKPOINT.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(CHECKPOINT),"branch_state_sha256":_branch_state_sha(branch)}
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v1_result","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_result","date":"2026-11-05",
         "decision":"eligible_for_fresh_synthetic_holdout" if acceptance["pass"] else "reject_before_holdout",
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "source_p065_sha256":source_sha,"source_state_sha256":initial_state,"production_thresholds_unchanged":metadata["thresholds"],
@@ -856,10 +887,14 @@ def _run() -> dict[str,Any]:
 
 
 def main(argv: Sequence[str]|None=None) -> None:
-    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument("--technical-smoke",action="store_true"); parser.add_argument("--freeze-payload",action="store_true")
+    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument("--technical-smoke",action="store_true"); parser.add_argument("--freeze-payload",action="store_true"); parser.add_argument("--write-freeze",action="store_true")
     args=parser.parse_args(argv); lower_current_process_priority()
     if args.technical_smoke: print(json.dumps(_technical_smoke(),indent=2,sort_keys=True)); return
     if args.freeze_payload: print(json.dumps(_freeze_payload(),indent=2,sort_keys=True)); return
+    if args.write_freeze:
+        payload=_write_freeze()
+        print(json.dumps({"freeze":str(FREEZE),"helper_sha256":payload["helper_sha256"],"technical_smoke_sha256":payload["technical_smoke_sha256"]},indent=2,sort_keys=True))
+        return
     result=_run(); print(json.dumps({"decision":result["decision"],"selected_epoch":result.get("selected_epoch"),"acceptance":result.get("acceptance"),"result":str(RESULT)},indent=2,sort_keys=True))
 
 
