@@ -1,0 +1,58 @@
+{
+  "comparison_contract": "Same fresh physical subject-fragment worlds in every observer arm. Positive and negative use the same retirement mechanism; only crossing versus retreat differs. Custom arms change only the time between source respawn and the handoff anchor.",
+  "date": "2026-11-06",
+  "helper_sha256": "c8a380a0f7e65ac16c8c017def1d065b5fa6dd15f071daa85055da922adf84f1",
+  "interpretation_rule": "A useful reconstruction arm must create at least four observable positive settled misses with all exit lanes below loaded thresholds, while producing at most one settled exit across matched negatives. Arms diagnose a synthetic information boundary only; they do not select model thresholds or reviewed-real parameters.",
+  "kind": "passage_subject_fragment_horizon_reproduction_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "arms": {
+      "current": null,
+      "fragment_1300ms": 1300.0,
+      "fragment_600ms": 600.0,
+      "fragment_900ms": 900.0
+    },
+    "device": "cuda",
+    "handoff_worlds": 128,
+    "seed": 2026123801,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "split": "subject-fragment-horizon-reproduction-v1"
+  },
+  "question": "Does shortening only the respawned source fragment across P065's existing 1250/750 ms motion horizons create low-score fragmented exits while the matched fragmented-retreat negative stays safe?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation"
+}
