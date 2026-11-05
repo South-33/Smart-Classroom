@@ -20,5 +20,11 @@
   "reviewed_real_used": false,
   "run_state": "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-run-state-20261106.json",
   "schema_version": 1,
-  "seed_disposition": "2026124301/4302/4303/4304 retired for this branch; do not reuse. 4301 was already consumed by the crop census and the v1 generator start."
+  "seed_disposition": "2026124301/4302/4303/4304 retired for this branch; do not reuse. 4301 was already consumed by the crop census and the v1 generator start.",
+  "stale_run_state": {
+    "disposition": "recorded then removed; no completed dataset cache, selection, independent dev, result, branch, or reviewed-real use",
+    "path": "pipeline\\passage\\benchmark\\receipts\\tangential-active-input-residual-v1-run-state-20261106.json",
+    "sha256": "d2ce1283c6beaac4bb0dd3ba129e140c93fcc44f8b522f82d4d740220d46b997",
+    "stage": "building_train"
+  }
 }
