@@ -1,0 +1,108 @@
+{
+  "baseline": {
+    "duplicates": 12,
+    "fn": 37,
+    "fp": 39,
+    "precision": 0.8289473684210527,
+    "recall": 0.8362831858407079,
+    "tangential_exit": {
+      "duplicates": 0,
+      "fn": 8,
+      "fp": 0,
+      "tp": 40
+    },
+    "tp": 189,
+    "wrong_direction": 8
+  },
+  "date": "2026-11-06",
+  "decision": "geometry_is_useful_motion_drives_broad_recall_regression_diagnosis_only",
+  "full_residual": {
+    "duplicates": 12,
+    "fn": 39,
+    "fp": 37,
+    "precision": 0.8348214285714286,
+    "recall": 0.827433628318584,
+    "tangential_exit": {
+      "duplicates": 0,
+      "fn": 7,
+      "fp": 0,
+      "tp": 41
+    },
+    "tp": 187,
+    "wrong_direction": 8
+  },
+  "geometry_only_counterfactual": {
+    "definition": "Retain selected residual columns corresponding to P065 active geometry inputs 0..5; zero selected residual columns corresponding to motion/presence inputs 68..92. No retraining.",
+    "duplicates": 13,
+    "family_deltas_vs_p065": {
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "fn": 1,
+        "fp": -1,
+        "tp": -1
+      },
+      "local_multiplicity": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "multi_crossing": {
+        "fn": -1,
+        "fp": 0,
+        "tp": 1
+      }
+    },
+    "fn": 36,
+    "fp": 39,
+    "precision": 0.8296943231441049,
+    "recall": 0.8407079646017699,
+    "tangential_exit": {
+      "duplicates": 0,
+      "fn": 7,
+      "fp": 0,
+      "tp": 41
+    },
+    "tp": 190,
+    "wrong_direction": 8
+  },
+  "kind": "passage_active_input_residual_group_ablation",
+  "lesson": "The target tangential gain survives both groups, but the motion/presence portion reproduces the broad recall loss. Geometry-only removes the broad recall regression and improves overall TP/FN, but adds one duplicate. If the already-frozen nonlinear bottleneck fails, the cleanest fresh follow-up is a constrained geometry rescale along P065 existing first-layer weight directions, not another free hidden projection.",
+  "motion_only_counterfactual": {
+    "definition": "Retain selected residual columns corresponding to P065 active motion/presence inputs 68..92; zero geometry residual columns. No retraining.",
+    "duplicates": 12,
+    "fn": 40,
+    "fp": 37,
+    "precision": 0.8340807174887892,
+    "recall": 0.8230088495575221,
+    "tangential_exit": {
+      "duplicates": 0,
+      "fn": 7,
+      "fp": 0,
+      "tp": 41
+    },
+    "tp": 186,
+    "wrong_direction": 8
+  },
+  "policy": "Post-rejection diagnosis on already-consumed tangential-active-input-residual-v2 independent dev. This ablation cannot qualify a candidate or select an operating point. Any follow-up architecture must use fresh seeds and independent dev.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selected_state": {
+    "path": "pipeline/passage/output/tmp/tangential-active-input-residual-v2-selected-20261106.pt",
+    "sha256": "5d8086037ebf5480e97b9b386f791238cbbc91f87131209dc22f0b339317ba13"
+  },
+  "selected_weight_norms": {
+    "geometry_abs_mean": 0.005751405376940966,
+    "geometry_l2": 0.14294545352458954,
+    "motion_abs_mean": 0.010472345165908337,
+    "motion_l2": 0.6025118827819824
+  },
+  "source_result": {
+    "path": "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v2-result-20261106.json",
+    "sha256": "58446ce5aab227f4b097e411854a36bda1a57e1150e5f8950cb2185bf4083b0d"
+  }
+}
