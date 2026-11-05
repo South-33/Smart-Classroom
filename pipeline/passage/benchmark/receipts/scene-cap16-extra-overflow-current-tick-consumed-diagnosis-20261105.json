@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-05",
+  "interpretation": "Current-frame >8 gating is structurally misaligned with delayed event centers. The follow-up gate therefore uses the branch architectural receptive field itself (31 causal model ticks, about 1.5 s) rather than tuning a history window from consumed dev.",
+  "kind": "passage_scene_cap16_extra_overflow_current_tick_consumed_diagnosis",
+  "overflow": {
+    "dense_double_exit_centers": 2,
+    "dense_shuttle_centers": 4,
+    "event_centers": 6,
+    "event_centers_with_gt8_active_same_tick": 0,
+    "supervised_gt8_frames": 1952
+  },
+  "policy": "Consumed-seed structural diagnosis only. It cannot qualify a candidate, set an operating threshold, alter family weights, or authorize holdout/reviewed-real use.",
+  "primary": {
+    "dense_counterflow_centers": 5,
+    "dense_double_exit_centers": 14,
+    "dense_exit_centers": 7,
+    "dense_shuttle_centers": 23,
+    "dense_shuttle_centers_with_gt8_same_tick": 1,
+    "event_centers": 49,
+    "event_centers_with_gt8_active_same_tick": 1,
+    "supervised_gt8_frames": 1952
+  },
+  "schema_version": 1,
+  "scope": "dense_crowd only on already-consumed pure-capacity dev",
+  "seed": 2026121312,
+  "seed_disposition": "already_consumed_dev_diagnosis_only_do_not_reuse",
+  "source_helper_commit": "2576a104",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
