@@ -1,0 +1,1306 @@
+{
+  "date": "2026-11-05",
+  "decision": "route_local_support_reject",
+  "failure_preview": [
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "multi_crossing",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "triple_exit_close",
+      "route_count": 3,
+      "target_delay_error_ms": 12.355246778603032,
+      "target_timestamp_ms": 4066.8567884517047,
+      "truth_timestamp_ms": 3354.5015416731017,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-multi-crossing-0003"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "multi_crossing",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "triple_exit_close",
+      "route_count": 2,
+      "target_delay_error_ms": 0.06710149471746263,
+      "target_timestamp_ms": 5202.993888895096,
+      "truth_timestamp_ms": 4502.926787400378,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-multi-crossing-0015"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "multi_crossing",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "triple_exit_close",
+      "route_count": 3,
+      "target_delay_error_ms": 3.6977429582775585,
+      "target_timestamp_ms": 4810.547456016525,
+      "truth_timestamp_ms": 4106.849713058247,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-multi-crossing-0027"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "multi_crossing",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "triple_exit_close",
+      "route_count": 3,
+      "target_delay_error_ms": 66.26835825628086,
+      "target_timestamp_ms": 3237.782236723027,
+      "truth_timestamp_ms": 2471.513878466746,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-multi-crossing-0057"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "multi_crossing",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "triple_exit_close",
+      "route_count": 2,
+      "target_delay_error_ms": 35.95216651173723,
+      "target_timestamp_ms": 4544.519229583464,
+      "truth_timestamp_ms": 3808.567063071727,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-multi-crossing-0057"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "continuous_stream",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "continuous_out_and_back",
+      "route_count": 0,
+      "target_delay_error_ms": 16.330689383332356,
+      "target_timestamp_ms": 5971.060766798448,
+      "truth_timestamp_ms": 5254.730077415115,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-continuous-stream-0010"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 9.275187810707394,
+      "target_timestamp_ms": 5535.303485005622,
+      "truth_timestamp_ms": 4826.028297194915,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0003"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 44.61116653348654,
+      "target_timestamp_ms": 7235.142210758668,
+      "truth_timestamp_ms": 6490.531044225181,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0006"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 25.21245927443306,
+      "target_timestamp_ms": 10371.13693433309,
+      "truth_timestamp_ms": 9645.924475058657,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0006"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 42.14288195470181,
+      "target_timestamp_ms": 13033.796580519984,
+      "truth_timestamp_ms": 12291.653698565282,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0006"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 38.967424937102805,
+      "target_timestamp_ms": 5154.572781429838,
+      "truth_timestamp_ms": 4415.605356492735,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0011"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 11.818420735964537,
+      "target_timestamp_ms": 6150.213234416726,
+      "truth_timestamp_ms": 5438.394813680761,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0011"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 14.88102009148588,
+      "target_timestamp_ms": 7873.244823853998,
+      "truth_timestamp_ms": 7158.363803762512,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0014"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 13.172493399550149,
+      "target_timestamp_ms": 9268.340249607882,
+      "truth_timestamp_ms": 8555.167756208331,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0027"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 3.224454589315428,
+      "target_timestamp_ms": 11345.343527423749,
+      "truth_timestamp_ms": 10642.119072834434,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0027"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_counterflow",
+      "route_count": 8,
+      "target_delay_error_ms": 26.448643518853714,
+      "target_timestamp_ms": 9142.235920566884,
+      "truth_timestamp_ms": 8415.78727704803,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0028"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 40.19677390095512,
+      "target_timestamp_ms": 5511.708052119628,
+      "truth_timestamp_ms": 4771.5112782186725,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0030"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 35.6029820168751,
+      "target_timestamp_ms": 6715.484588000671,
+      "truth_timestamp_ms": 5979.881605983795,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0030"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 27.797243014569176,
+      "target_timestamp_ms": 8412.196985187315,
+      "truth_timestamp_ms": 7684.399742172745,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0030"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_shuttle",
+      "route_count": 8,
+      "target_delay_error_ms": 21.034020995173705,
+      "target_timestamp_ms": 12804.362661143265,
+      "truth_timestamp_ms": 12083.328640148091,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0030"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 3.6024887581997973,
+      "target_timestamp_ms": 4409.310345877112,
+      "truth_timestamp_ms": 3705.707857118912,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0035"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 60.10109403239403,
+      "target_timestamp_ms": 5572.976153165312,
+      "truth_timestamp_ms": 4812.875059132918,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0035"
+    },
+    {
+      "actor_route_count": 1,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 30.343149818232632,
+      "target_timestamp_ms": 6852.840198018127,
+      "truth_timestamp_ms": 6122.497048199894,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0041"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 4.354357806802,
+      "target_timestamp_ms": 4861.060196111218,
+      "truth_timestamp_ms": 4156.705838304416,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0049"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 12.643719227517067,
+      "target_timestamp_ms": 8201.800740776225,
+      "truth_timestamp_ms": 7489.157021548708,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0051"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_double_exit",
+      "route_count": 8,
+      "target_delay_error_ms": 1.8279296789205546,
+      "target_timestamp_ms": 9106.657255175298,
+      "truth_timestamp_ms": 8404.829325496377,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0051"
+    },
+    {
+      "actor_route_count": 0,
+      "clean_route_count": 0,
+      "clean_support": false,
+      "family": "dense_crowd",
+      "max_clean_contiguous_history_ms": null,
+      "pattern": "dense_counterflow",
+      "route_count": 8,
+      "target_delay_error_ms": 38.700047322048704,
+      "target_timestamp_ms": 5468.258813637145,
+      "truth_timestamp_ms": 4729.558766315096,
+      "unique_clean_support": false,
+      "world_id": "route-local-exit-support-census-dense-crowd-0052"
+    }
+  ],
+  "gate": {
+    "checks": {
+      "continuous_stream_clean_support": true,
+      "dense_crowd_clean_support": false,
+      "eligible_worlds": true,
+      "exit_events": true,
+      "handoff_robustness_clean_support": true,
+      "local_double_exit_clean_support": true,
+      "local_double_exit_exit_events": true,
+      "local_multiplicity_clean_support": true,
+      "multi_crossing_clean_support": false,
+      "multi_exit_worlds": true,
+      "no_exit_worlds": true,
+      "overall_clean_support": false,
+      "source_worlds": true,
+      "tangential_edge_transfer_clean_support": true,
+      "triple_exit_close_clean_support": false,
+      "triple_exit_close_exit_events": true
+    },
+    "pass": false
+  },
+  "helper_sha256": "2fb9a40c4653cabc9cb6d8df67a4c6a6783870b3918c4703fc374459860fac2a",
+  "kind": "passage_route_local_exit_support_census_v1_result",
+  "pattern_population": {
+    "continuous_stream:continuous_counterflow": 6,
+    "continuous_stream:continuous_no_crossing": 6,
+    "continuous_stream:continuous_out_and_back": 6,
+    "continuous_stream:continuous_repeated_entry": 6,
+    "dense_crowd:dense_counterflow": 8,
+    "dense_crowd:dense_double_entry": 8,
+    "dense_crowd:dense_double_exit": 8,
+    "dense_crowd:dense_entry": 8,
+    "dense_crowd:dense_exit": 8,
+    "dense_crowd:dense_no_crossing": 8,
+    "dense_crowd:dense_shuttle": 8,
+    "dense_crowd:dense_turnback": 8,
+    "handoff_robustness:fragmented_exit_handoff": 1,
+    "handoff_robustness:inside_extreme_edge_churn_negative": 1,
+    "handoff_robustness:inside_fragmentation_negative": 1,
+    "handoff_robustness:inside_fragmented_retreat_negative": 1,
+    "handoff_robustness:inside_reacquisition_negative": 1,
+    "handoff_robustness:sparse_exit_extreme_edge_churn": 1,
+    "handoff_robustness:sparse_exit_handoff": 1,
+    "handoff_robustness:sparse_exit_reacquisition": 1,
+    "local_multiplicity:local_double_exit": 12,
+    "local_multiplicity:local_exit_single_confuser": 12,
+    "multi_crossing:triple_exit_close": 12,
+    "multi_crossing:triple_exit_staggered": 12,
+    "tangential_edge_transfer:tangential_edge_exit": 8,
+    "tangential_edge_transfer:tangential_edge_turnback": 8
+  },
+  "policy": "Structural census only. No learned model, threshold, event emission, runtime candidate, holdout, reviewed-real evidence, or production change. Synthetic actor identity is scorer-only after runtime-visible route construction.",
+  "population_gate": {
+    "eligible_worlds_min": 115,
+    "exit_events_min": 80,
+    "local_double_exit_exit_events_min": 18,
+    "multi_exit_worlds_min": 15,
+    "no_exit_worlds_min": 4,
+    "source_worlds": 160,
+    "triple_exit_close_exit_events_min": 27
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "camera_role": "inside",
+    "event_clock_delay_ms": 700.0,
+    "seed": 2026121012,
+    "source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 8,
+      "local_multiplicity": 72,
+      "multi_crossing": 72,
+      "tangential_edge_transfer": 16
+    },
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "support_tick": "first production feature tick at or after physical exit + DECISION_DELAY_MS"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026121012,
+  "seed_disposition": "consumed_scientific_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "by_family": {
+      "continuous_stream": {
+        "clean_contiguous_history_ms": {
+          "min": 2332.8887024545757,
+          "p50": 2667.6671814807687,
+          "p95": 4450.2328233281705
+        },
+        "clean_target_support_events": 10,
+        "clean_target_support_fraction": 0.9090909090909091,
+        "exit_events": 11,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 12,
+        "target_delay_error_ms": {
+          "max": 49.51390413230092,
+          "p50": 16.330689383332356,
+          "p95": 49.51390413230092
+        },
+        "target_route_count": {
+          "max": 2.0,
+          "p50": 2.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 9,
+        "unique_clean_target_support_fraction": 0.8181818181818182,
+        "worlds": 23
+      },
+      "dense_crowd": {
+        "clean_contiguous_history_ms": {
+          "min": 847.8127254416913,
+          "p50": 4493.35562049554,
+          "p95": 7332.4732628820475
+        },
+        "clean_target_support_events": 27,
+        "clean_target_support_fraction": 0.5625,
+        "exit_events": 48,
+        "multi_exit_worlds": 12,
+        "no_exit_worlds": 36,
+        "target_delay_error_ms": {
+          "max": 64.72980857418042,
+          "p50": 25.21245927443306,
+          "p95": 60.10109403239403
+        },
+        "target_route_count": {
+          "max": 8.0,
+          "p50": 8.0,
+          "p95": 8.0
+        },
+        "unique_clean_target_support_events": 26,
+        "unique_clean_target_support_fraction": 0.5416666666666666,
+        "worlds": 63
+      },
+      "handoff_robustness": {
+        "clean_contiguous_history_ms": {
+          "min": 1028.4715971305923,
+          "p50": 2567.0092273368027,
+          "p95": 4136.509893603563
+        },
+        "clean_target_support_events": 4,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 4,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 4,
+        "target_delay_error_ms": {
+          "max": 52.84064495688381,
+          "p50": 35.72458772094615,
+          "p95": 52.84064495688381
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 3.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 3,
+        "unique_clean_target_support_fraction": 0.75,
+        "worlds": 8
+      },
+      "local_multiplicity": {
+        "clean_contiguous_history_ms": {
+          "min": 795.2540119283199,
+          "p50": 2600.917033518714,
+          "p95": 2796.7535876920747
+        },
+        "clean_target_support_events": 32,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 32,
+        "multi_exit_worlds": 10,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 64.80409223150309,
+          "p50": 39.632981690193446,
+          "p95": 61.57528546105732
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 2.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 31,
+        "unique_clean_target_support_fraction": 0.96875,
+        "worlds": 22
+      },
+      "multi_crossing": {
+        "clean_contiguous_history_ms": {
+          "min": 1002.1783674902554,
+          "p50": 2591.4238508863687,
+          "p95": 2654.173984788316
+        },
+        "clean_target_support_events": 61,
+        "clean_target_support_fraction": 0.9242424242424242,
+        "exit_events": 66,
+        "multi_exit_worlds": 22,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 89.58897675350727,
+          "p50": 24.978416284690866,
+          "p95": 64.02648720708066
+        },
+        "target_route_count": {
+          "max": 4.0,
+          "p50": 2.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 60,
+        "unique_clean_target_support_fraction": 0.9090909090909091,
+        "worlds": 22
+      },
+      "tangential_edge_transfer": {
+        "clean_contiguous_history_ms": {
+          "min": 1334.9223761363396,
+          "p50": 1464.4370224708696,
+          "p95": 2251.7751863632125
+        },
+        "clean_target_support_events": 7,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 7,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": 51.55744133791268,
+          "p50": 35.67210064702567,
+          "p95": 51.55744133791268
+        },
+        "target_route_count": {
+          "max": 1.0,
+          "p50": 1.0,
+          "p95": 1.0
+        },
+        "unique_clean_target_support_events": 7,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 15
+      }
+    },
+    "by_pattern": {
+      "continuous_counterflow": {
+        "clean_contiguous_history_ms": {
+          "min": 2332.8887024545757,
+          "p50": 2603.114154299795,
+          "p95": 2667.6671814807687
+        },
+        "clean_target_support_events": 5,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 5,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 22.36498114254755,
+          "p50": 5.245707636093357,
+          "p95": 22.36498114254755
+        },
+        "target_route_count": {
+          "max": 2.0,
+          "p50": 1.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 4,
+        "unique_clean_target_support_fraction": 0.8,
+        "worlds": 5
+      },
+      "continuous_no_crossing": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 6,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 6
+      },
+      "continuous_out_and_back": {
+        "clean_contiguous_history_ms": {
+          "min": 3607.4407329064443,
+          "p50": 4064.359636791369,
+          "p95": 4450.2328233281705
+        },
+        "clean_target_support_events": 5,
+        "clean_target_support_fraction": 0.8333333333333334,
+        "exit_events": 6,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 49.51390413230092,
+          "p50": 16.330689383332356,
+          "p95": 49.51390413230092
+        },
+        "target_route_count": {
+          "max": 2.0,
+          "p50": 2.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 5,
+        "unique_clean_target_support_fraction": 0.8333333333333334,
+        "worlds": 6
+      },
+      "continuous_repeated_entry": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 6,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 6
+      },
+      "dense_counterflow": {
+        "clean_contiguous_history_ms": {
+          "min": 847.8127254416913,
+          "p50": 5665.920466138831,
+          "p95": 7200.954004092122
+        },
+        "clean_target_support_events": 5,
+        "clean_target_support_fraction": 0.7142857142857143,
+        "exit_events": 7,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": 48.93228392875517,
+          "p50": 26.448643518853714,
+          "p95": 48.93228392875517
+        },
+        "target_route_count": {
+          "max": 8.0,
+          "p50": 8.0,
+          "p95": 8.0
+        },
+        "unique_clean_target_support_events": 5,
+        "unique_clean_target_support_fraction": 0.7142857142857143,
+        "worlds": 8
+      },
+      "dense_double_entry": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 8
+      },
+      "dense_double_exit": {
+        "clean_contiguous_history_ms": {
+          "min": 1296.8412073818827,
+          "p50": 5296.88734494553,
+          "p95": 8867.465011898337
+        },
+        "clean_target_support_events": 7,
+        "clean_target_support_fraction": 0.4375,
+        "exit_events": 16,
+        "multi_exit_worlds": 8,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 61.36960890987302,
+          "p50": 13.220548087695533,
+          "p95": 60.10109403239403
+        },
+        "target_route_count": {
+          "max": 8.0,
+          "p50": 8.0,
+          "p95": 8.0
+        },
+        "unique_clean_target_support_events": 7,
+        "unique_clean_target_support_fraction": 0.4375,
+        "worlds": 8
+      },
+      "dense_entry": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 8
+      },
+      "dense_exit": {
+        "clean_contiguous_history_ms": {
+          "min": 3868.710376582758,
+          "p50": 4729.557803840894,
+          "p95": 4941.151858510015
+        },
+        "clean_target_support_events": 4,
+        "clean_target_support_fraction": 0.6666666666666666,
+        "exit_events": 6,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 2,
+        "target_delay_error_ms": {
+          "max": 30.343149818232632,
+          "p50": 7.2325318194962165,
+          "p95": 30.343149818232632
+        },
+        "target_route_count": {
+          "max": 8.0,
+          "p50": 6.0,
+          "p95": 8.0
+        },
+        "unique_clean_target_support_events": 4,
+        "unique_clean_target_support_fraction": 0.6666666666666666,
+        "worlds": 8
+      },
+      "dense_no_crossing": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 8
+      },
+      "dense_shuttle": {
+        "clean_contiguous_history_ms": {
+          "min": 1270.1818645373078,
+          "p50": 2803.5638322441046,
+          "p95": 7332.4732628820475
+        },
+        "clean_target_support_events": 11,
+        "clean_target_support_fraction": 0.5789473684210527,
+        "exit_events": 19,
+        "multi_exit_worlds": 4,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": 64.72980857418042,
+          "p50": 33.54798437374757,
+          "p95": 58.37048563465214
+        },
+        "target_route_count": {
+          "max": 8.0,
+          "p50": 6.0,
+          "p95": 8.0
+        },
+        "unique_clean_target_support_events": 10,
+        "unique_clean_target_support_fraction": 0.5263157894736842,
+        "worlds": 7
+      },
+      "dense_turnback": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 8
+      },
+      "fragmented_exit_handoff": {
+        "clean_contiguous_history_ms": {
+          "min": 2098.178668955283,
+          "p50": 2098.178668955283,
+          "p95": 2098.178668955283
+        },
+        "clean_target_support_events": 1,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 1,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 52.84064495688381,
+          "p50": 52.84064495688381,
+          "p95": 52.84064495688381
+        },
+        "target_route_count": {
+          "max": 1.0,
+          "p50": 1.0,
+          "p95": 1.0
+        },
+        "unique_clean_target_support_events": 1,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 1
+      },
+      "inside_extreme_edge_churn_negative": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 1
+      },
+      "inside_fragmentation_negative": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 1
+      },
+      "inside_fragmented_retreat_negative": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 1
+      },
+      "inside_reacquisition_negative": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 1,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 1
+      },
+      "local_double_exit": {
+        "clean_contiguous_history_ms": {
+          "min": 2256.403201973787,
+          "p50": 2635.2168633479705,
+          "p95": 2797.8547689047946
+        },
+        "clean_target_support_events": 20,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 20,
+        "multi_exit_worlds": 10,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 64.80409223150309,
+          "p50": 42.11137751222441,
+          "p95": 64.60943526449682
+        },
+        "target_route_count": {
+          "max": 2.0,
+          "p50": 2.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 20,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 10
+      },
+      "local_exit_single_confuser": {
+        "clean_contiguous_history_ms": {
+          "min": 795.2540119283199,
+          "p50": 2545.9758807167527,
+          "p95": 2729.579008832964
+        },
+        "clean_target_support_events": 12,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 12,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 59.28599293793104,
+          "p50": 38.96244090867958,
+          "p95": 56.114423776176864
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 2.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 11,
+        "unique_clean_target_support_fraction": 0.9166666666666666,
+        "worlds": 12
+      },
+      "sparse_exit_extreme_edge_churn": {
+        "clean_contiguous_history_ms": {
+          "min": 1028.4715971305923,
+          "p50": 1028.4715971305923,
+          "p95": 1028.4715971305923
+        },
+        "clean_target_support_events": 1,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 1,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 35.72458772094615,
+          "p50": 35.72458772094615,
+          "p95": 35.72458772094615
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 3.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 1,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 1
+      },
+      "sparse_exit_handoff": {
+        "clean_contiguous_history_ms": {
+          "min": 2567.0092273368027,
+          "p50": 2567.0092273368027,
+          "p95": 2567.0092273368027
+        },
+        "clean_target_support_events": 1,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 1,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 24.881301724130026,
+          "p50": 24.881301724130026,
+          "p95": 24.881301724130026
+        },
+        "target_route_count": {
+          "max": 2.0,
+          "p50": 2.0,
+          "p95": 2.0
+        },
+        "unique_clean_target_support_events": 1,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 1
+      },
+      "sparse_exit_reacquisition": {
+        "clean_contiguous_history_ms": {
+          "min": 4136.509893603563,
+          "p50": 4136.509893603563,
+          "p95": 4136.509893603563
+        },
+        "clean_target_support_events": 1,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 1,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 29.72178212660583,
+          "p50": 29.72178212660583,
+          "p95": 29.72178212660583
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 3.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": 0.0,
+        "worlds": 1
+      },
+      "tangential_edge_exit": {
+        "clean_contiguous_history_ms": {
+          "min": 1334.9223761363396,
+          "p50": 1464.4370224708696,
+          "p95": 2251.7751863632125
+        },
+        "clean_target_support_events": 7,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 7,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 51.55744133791268,
+          "p50": 35.67210064702567,
+          "p95": 51.55744133791268
+        },
+        "target_route_count": {
+          "max": 1.0,
+          "p50": 1.0,
+          "p95": 1.0
+        },
+        "unique_clean_target_support_events": 7,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 7
+      },
+      "tangential_edge_turnback": {
+        "clean_contiguous_history_ms": {
+          "min": null,
+          "p50": null,
+          "p95": null
+        },
+        "clean_target_support_events": 0,
+        "clean_target_support_fraction": null,
+        "exit_events": 0,
+        "multi_exit_worlds": 0,
+        "no_exit_worlds": 8,
+        "target_delay_error_ms": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "target_route_count": {
+          "max": null,
+          "p50": null,
+          "p95": null
+        },
+        "unique_clean_target_support_events": 0,
+        "unique_clean_target_support_fraction": null,
+        "worlds": 8
+      },
+      "triple_exit_close": {
+        "clean_contiguous_history_ms": {
+          "min": 1002.1783674902554,
+          "p50": 2552.685846342388,
+          "p95": 2605.506784925203
+        },
+        "clean_target_support_events": 31,
+        "clean_target_support_fraction": 0.8611111111111112,
+        "exit_events": 36,
+        "multi_exit_worlds": 12,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 89.58897675350727,
+          "p50": 28.32582998109592,
+          "p95": 65.39047291945008
+        },
+        "target_route_count": {
+          "max": 4.0,
+          "p50": 3.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 30,
+        "unique_clean_target_support_fraction": 0.8333333333333334,
+        "worlds": 12
+      },
+      "triple_exit_staggered": {
+        "clean_contiguous_history_ms": {
+          "min": 2203.414147524237,
+          "p50": 2592.5725800214905,
+          "p95": 2655.844580278602
+        },
+        "clean_target_support_events": 30,
+        "clean_target_support_fraction": 1.0,
+        "exit_events": 30,
+        "multi_exit_worlds": 10,
+        "no_exit_worlds": 0,
+        "target_delay_error_ms": {
+          "max": 59.53367840966621,
+          "p50": 21.338411369415553,
+          "p95": 48.535915288529395
+        },
+        "target_route_count": {
+          "max": 3.0,
+          "p50": 2.0,
+          "p95": 3.0
+        },
+        "unique_clean_target_support_events": 30,
+        "unique_clean_target_support_fraction": 1.0,
+        "worlds": 10
+      }
+    },
+    "clean_contiguous_history_ms": {
+      "min": 795.2540119283199,
+      "p50": 2596.310109330174,
+      "p95": 5665.920466138831
+    },
+    "clean_target_support_events": 141,
+    "clean_target_support_fraction": 0.8392857142857143,
+    "eligible_worlds": 153,
+    "exit_events": 168,
+    "ineligible_reasons": {
+      "unobservable_exit": 7
+    },
+    "ineligible_worlds": 7,
+    "multi_exit_worlds": 44,
+    "no_exit_worlds": 60,
+    "source_worlds": 160,
+    "target_delay_error_ms": {
+      "max": 89.58897675350727,
+      "p50": 26.84417789188501,
+      "p95": 61.36960890987302
+    },
+    "target_route_count": {
+      "max": 8.0,
+      "p50": 2.0,
+      "p95": 8.0
+    },
+    "unique_clean_target_support_events": 136,
+    "unique_clean_target_support_fraction": 0.8095238095238095,
+    "worlds": 153
+  },
+  "synthetic_only": true
+}
