@@ -1,0 +1,585 @@
+{
+  "adaptation_stats": {
+    "broad_preservation_only_worlds": 242,
+    "free_observable_exit_misses": 14,
+    "free_timesteps": 113,
+    "target_negative_worlds": 96,
+    "target_positive_worlds": 96
+  },
+  "branch": null,
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "cbf02e48cce32336ed703103c2d1ee44c83b0f9b7a03440642506c18a67a207b",
+  "history": [
+    {
+      "dev_focal_loss": 0.008932514859631147,
+      "dev_loss": 0.008933613932392849,
+      "dev_source_preservation_kl": 4.396291046809532e-06,
+      "epoch": 1,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        31.0,
+        45.0,
+        6.0,
+        6.0,
+        -0.8295964125560539
+      ],
+      "train_loss": 0.006736732716273629
+    },
+    {
+      "dev_focal_loss": 0.008914813797000463,
+      "dev_loss": 0.008915692684358758,
+      "dev_source_preservation_kl": 3.5155494331805473e-06,
+      "epoch": 2,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        31.0,
+        44.0,
+        6.0,
+        6.0,
+        -0.8322147651006712
+      ],
+      "train_loss": 0.006681227921994465
+    },
+    {
+      "dev_focal_loss": 0.00891981194739639,
+      "dev_loss": 0.0089229957205177,
+      "dev_source_preservation_kl": 1.2735092485240363e-05,
+      "epoch": 3,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        31.0,
+        44.0,
+        6.0,
+        6.0,
+        -0.8322147651006712
+      ],
+      "train_loss": 0.006569404051635631
+    },
+    {
+      "dev_focal_loss": 0.008927694091550226,
+      "dev_loss": 0.008933712489620318,
+      "dev_source_preservation_kl": 2.407359228037038e-05,
+      "epoch": 4,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        32.0,
+        43.0,
+        6.0,
+        6.0,
+        -0.8329621380846325
+      ],
+      "train_loss": 0.006478572117746933
+    },
+    {
+      "dev_focal_loss": 0.008897009786122907,
+      "dev_loss": 0.008910555015869126,
+      "dev_source_preservation_kl": 5.418091898487511e-05,
+      "epoch": 5,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        33.0,
+        44.0,
+        6.0,
+        6.0,
+        -0.8285077951002227
+      ],
+      "train_loss": 0.006444314187846223
+    },
+    {
+      "dev_focal_loss": 0.008887791724849159,
+      "dev_loss": 0.008922060947942243,
+      "dev_source_preservation_kl": 0.00013707689237233225,
+      "epoch": 6,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        35.0,
+        43.0,
+        6.0,
+        6.0,
+        -0.8274336283185839
+      ],
+      "train_loss": 0.006296368678990376
+    },
+    {
+      "dev_focal_loss": 0.008896020135559443,
+      "dev_loss": 0.008918954562024049,
+      "dev_source_preservation_kl": 9.173770585842236e-05,
+      "epoch": 7,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        32.0,
+        43.0,
+        6.0,
+        6.0,
+        -0.8329621380846325
+      ],
+      "train_loss": 0.006162097304208561
+    },
+    {
+      "dev_focal_loss": 0.008951270343014423,
+      "dev_loss": 0.008974929166195628,
+      "dev_source_preservation_kl": 9.463529272481656e-05,
+      "epoch": 8,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        29.0,
+        43.0,
+        5.0,
+        6.0,
+        -0.8385650224215245
+      ],
+      "train_loss": 0.0060958928483188955
+    },
+    {
+      "dev_focal_loss": 0.009036884456157046,
+      "dev_loss": 0.009066892506368374,
+      "dev_source_preservation_kl": 0.00012003220084530867,
+      "epoch": 9,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        29.0,
+        45.0,
+        5.0,
+        6.0,
+        -0.8333333333333334
+      ],
+      "train_loss": 0.006010801470993875
+    },
+    {
+      "dev_focal_loss": 0.009029384137220767,
+      "dev_loss": 0.009061403187691509,
+      "dev_source_preservation_kl": 0.00012807620188296878,
+      "epoch": 10,
+      "selection_key": [
+        0.0,
+        0.0,
+        8.0,
+        0.0,
+        29.0,
+        44.0,
+        5.0,
+        6.0,
+        -0.8359550561797752
+      ],
+      "train_loss": 0.005973351471917052
+    }
+  ],
+  "independent_dev_baseline": {
+    "overall": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 11
+        },
+        "crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 5
+        },
+        "dense_crowd": {
+          "fn": 29,
+          "fp": 23,
+          "tp": 65
+        },
+        "local_multiplicity": {
+          "fn": 4,
+          "fp": 2,
+          "tp": 28
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 5
+        },
+        "multi_crossing": {
+          "fn": 12,
+          "fp": 1,
+          "tp": 36
+        },
+        "ordinary": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 1
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 38
+        }
+      },
+      "confusion": {
+        "fn": 59,
+        "fp": 27,
+        "tp": 193
+      },
+      "duplicates": 11,
+      "f1": 0.8177966101694916,
+      "precision": 0.8772727272727273,
+      "recall": 0.7658730158730159,
+      "wrong_direction": 6
+    },
+    "tangential_exit": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 38
+        }
+      },
+      "confusion": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 38
+      },
+      "duplicates": 0,
+      "f1": 0.8837209302325582,
+      "precision": 1.0,
+      "recall": 0.7916666666666666,
+      "wrong_direction": 0
+    },
+    "tangential_exit_worlds": 48,
+    "tangential_turnback": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "tangential_turnback_worlds": 48
+  },
+  "independent_dev_candidate": {
+    "overall": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 11
+        },
+        "crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 5
+        },
+        "dense_crowd": {
+          "fn": 30,
+          "fp": 26,
+          "tp": 64
+        },
+        "local_multiplicity": {
+          "fn": 4,
+          "fp": 2,
+          "tp": 28
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 5
+        },
+        "multi_crossing": {
+          "fn": 12,
+          "fp": 1,
+          "tp": 36
+        },
+        "ordinary": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 1
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 9,
+          "fp": 0,
+          "tp": 39
+        }
+      },
+      "confusion": {
+        "fn": 59,
+        "fp": 30,
+        "tp": 193
+      },
+      "duplicates": 11,
+      "f1": 0.8126315789473684,
+      "precision": 0.8654708520179372,
+      "recall": 0.7658730158730159,
+      "wrong_direction": 6
+    },
+    "tangential_exit": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 9,
+          "fp": 0,
+          "tp": 39
+        }
+      },
+      "confusion": {
+        "fn": 9,
+        "fp": 0,
+        "tp": 39
+      },
+      "duplicates": 0,
+      "f1": 0.896551724137931,
+      "precision": 1.0,
+      "recall": 0.8125,
+      "wrong_direction": 0
+    },
+    "tangential_exit_worlds": 48,
+    "tangential_turnback": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "tangential_turnback_worlds": 48
+  },
+  "kind": "passage_tangential_active_input_bottleneck_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/independent-dev/model seeds consumed; do not reuse",
+  "selected_epoch": 8,
+  "selected_state": {
+    "path": "pipeline\\passage\\output\\tmp\\tangential-active-input-bottleneck-v1-selected-20261106.pt",
+    "sha256": "3145c039fac9d184d96f6cb77b4de284d7b22e9330e8e57448e972c0a1310e8e"
+  },
+  "selected_validation_loss": 0.008974929166195628,
+  "selected_validation_runtime_key": [
+    0.0,
+    0.0,
+    8.0,
+    0.0,
+    29.0,
+    43.0,
+    5.0,
+    6.0,
+    -0.8385650224215245
+  ],
+  "synthetic_acceptance": {
+    "checks": {
+      "continuous_stream_error": true,
+      "dense_crowd_error": false,
+      "duplicates": true,
+      "local_multiplicity_error": true,
+      "multi_crossing_error": true,
+      "overall_error_reduction": false,
+      "overall_fp": false,
+      "overall_precision": false,
+      "overall_recall": true,
+      "tangential_exit_fp": true,
+      "tangential_exit_tp_gain": false,
+      "turnback_fp": true,
+      "wrong_direction": true
+    },
+    "pass": false
+  },
+  "technical_smoke": {
+    "active_exit_max_abs_delta": 0.032243967056274414,
+    "active_input_indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+    ],
+    "entry_max_abs_error_vs_P065": 0.0,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "future_causality_max_abs_error": 0.0,
+    "person_permutation_max_abs_error": 1.1920928955078125e-06,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "trainable_parameter_names": [
+      "exit_expert.person.0.adapter.0.weight",
+      "exit_expert.person.0.adapter.0.bias",
+      "exit_expert.person.0.adapter.2.weight"
+    ],
+    "trainable_parameters": 768,
+    "zeroed_input_indexes": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+    ],
+    "zeroed_input_perturbation_max_abs_error": 0.0
+  },
+  "trainable_parameter_names": [
+    "exit_expert.person.0.adapter.0.weight",
+    "exit_expert.person.0.adapter.0.bias",
+    "exit_expert.person.0.adapter.2.weight"
+  ],
+  "trainable_parameters": 768
+}
