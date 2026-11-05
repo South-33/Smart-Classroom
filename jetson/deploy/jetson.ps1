@@ -36,7 +36,18 @@ $passageReviewOutputRelative = "pipeline/passage/review/output"
 $passageVideoReviewsRelative = "$passageReviewOutputRelative/video_reviews"
 $passageReviewTransfersRelative = "$passageReviewOutputRelative/transfers"
 $passageVideoTransportsRelative = "$passageReviewOutputRelative/video_transports"
-$deployResultPath = Join-Path $repoRoot "jetson\deploy\output\latest-deploy-result.json"
+$gitCommonDirectory = ((& git -C $repoRoot rev-parse --git-common-dir) | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $gitCommonDirectory) {
+    throw "Could not resolve the shared Git directory for deploy state."
+}
+$gitCommonDirectory = if ([IO.Path]::IsPathRooted($gitCommonDirectory)) {
+    [IO.Path]::GetFullPath($gitCommonDirectory)
+}
+else {
+    [IO.Path]::GetFullPath((Join-Path $repoRoot $gitCommonDirectory))
+}
+$sharedRepoRoot = Split-Path -Parent $gitCommonDirectory
+$deployResultPath = Join-Path $sharedRepoRoot ".codex\jetson-deploy-result.json"
 
 $exclusiveJetsonActions = @(
     "deploy",
