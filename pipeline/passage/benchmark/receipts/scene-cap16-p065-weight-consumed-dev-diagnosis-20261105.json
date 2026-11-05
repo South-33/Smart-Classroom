@@ -1,0 +1,220 @@
+{
+  "baseline_overall": {
+    "duplicates": 8,
+    "fn": 53,
+    "fp": 19,
+    "tp": 206,
+    "wrong_direction": 4
+  },
+  "by_family": {
+    "continuous_stream": {
+      "baseline": {
+        "duplicates": 3,
+        "fn": 1,
+        "fp": 3,
+        "tp": 47,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 3,
+        "fn": 1,
+        "fp": 3,
+        "tp": 47,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    },
+    "dense_crowd": {
+      "baseline": {
+        "duplicates": 5,
+        "fn": 30,
+        "fp": 16,
+        "tp": 71,
+        "wrong_direction": 4
+      },
+      "cap16": {
+        "duplicates": 5,
+        "fn": 28,
+        "fp": 16,
+        "tp": 73,
+        "wrong_direction": 4
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": -2,
+        "fp": 0,
+        "tp": 2,
+        "wrong_direction": 0
+      }
+    },
+    "handoff_robustness": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 4,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 4,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    },
+    "local_multiplicity": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 3,
+        "fp": 0,
+        "tp": 29,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 3,
+        "fp": 0,
+        "tp": 29,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    },
+    "multi_crossing": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 18,
+        "fp": 0,
+        "tp": 48,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 18,
+        "fp": 0,
+        "tp": 48,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    },
+    "tangential_edge_transfer": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 1,
+        "fp": 0,
+        "tp": 7,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 1,
+        "fp": 0,
+        "tp": 7,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "by_pattern": {
+    "local_double_exit": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 2,
+        "fp": 0,
+        "tp": 18,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 2,
+        "fp": 0,
+        "tp": 18,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    },
+    "triple_exit_close": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 11,
+        "fp": 0,
+        "tp": 19,
+        "wrong_direction": 0
+      },
+      "cap16": {
+        "duplicates": 0,
+        "fn": 11,
+        "fp": 0,
+        "tp": 19,
+        "wrong_direction": 0
+      },
+      "delta": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "cap16_p065_weight_overall": {
+    "duplicates": 8,
+    "fn": 51,
+    "fp": 19,
+    "tp": 208,
+    "wrong_direction": 4
+  },
+  "consumed_dev_seed": 2026121213,
+  "date": "2026-11-05",
+  "diagnosis_only": true,
+  "helper_sha256": "158f6eb0cb379131937050e9f74830684e9b096950a92dbf7294bfea849ab16b",
+  "kind": "passage_scene_cap16_p065_weight_consumed_dev_diagnosis",
+  "overall_delta": {
+    "duplicates": 0,
+    "fn": -2,
+    "fp": 0,
+    "tp": 2,
+    "wrong_direction": 0
+  },
+  "policy": "Consumed-dev diagnosis only. Replays the exact frozen dev population with unchanged frozen P065 exit weights on cap-16 observations. No training, threshold selection, holdout, reviewed-real use, or candidate qualification.",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "training_result_sha256": "2750e57fd1f6c0386fd177e2c125af10e44197708e42f60163c091a8c6da59ab"
+}
