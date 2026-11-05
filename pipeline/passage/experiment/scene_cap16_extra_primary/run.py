@@ -1,11 +1,11 @@
-"""Fresh synthetic gate for a base-frozen extra-token overflow branch.
+"""Fresh synthetic gate for a base-frozen extra-token primary supplement.
 
-P065 stays authoritative. Every P065 parameter, entry logit, exit-primary logit,
+P065 stays authoritative. Every P065 parameter, entry logit, exit-overflow logit,
 camera/lifecycle feature, top-8 person token, decoder threshold and settlement
 frame stays exact. A small anonymous causal branch reads only ranked person slots
-9-16. It is identically zero for sequences with no extra-token activity and can
-retain only the branch's own 31-tick causal history after an extra token disappears.
-It can only add bounded probability mass to exit overflow through a probability-OR merge.
+9-16 and uses the installed P065 127-tick temporal horizon. It is identically zero
+for sequences with no extra-token history and can only add bounded probability
+mass to exit primary through a probability-OR merge. It cannot suppress P065.
 """
 from __future__ import annotations
 
@@ -38,21 +38,21 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-freeze-20261105.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-smoke-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-result-20261105.json"
-CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-overflow-v1-20261105.pt"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-primary-v1-freeze-20261105.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-primary-v1-smoke-20261105.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-primary-v1-result-20261105.json"
+CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-primary-v1-20261105.pt"
 
 PRODUCTION_CAPACITY = 8
 CANDIDATE_CAPACITY = 16
-TECHNICAL_SEED = 2026121422
+TECHNICAL_SEED = 2026121622
 PERMUTATION_ATOL = 2e-6
 PROTOCOL = {
     "technical_seed": TECHNICAL_SEED,
-    "train_seed": 2026121412,
-    "dev_seed": 2026121413,
-    "model_seed": 2026121414,
-    "reserved_holdout_seed": 2026121415,
+    "train_seed": 2026121612,
+    "dev_seed": 2026121613,
+    "model_seed": 2026121614,
+    "reserved_holdout_seed": 2026121615,
     "train_source_counts": {
         "multi_crossing":144,"continuous_stream":24,"local_multiplicity":144,
         "handoff_robustness":8,"dense_crowd":96,"tangential_edge_transfer":16,
@@ -71,13 +71,13 @@ PROTOCOL = {
     "weight_decay":1e-4,
     "grad_clip_norm":2.0,
     "branch_hidden":64,
-    "branch_dilations":[1,2,4,8],
-    "tail_history_steps":31,
-    "tail_history_ms":1500.0,
-    "merge":"bounded probability-OR into exit overflow only",
+    "branch_dilations":[1,2,4,8,16,32],
+    "tail_history_steps":127,
+    "tail_history_ms":6300.0,
+    "merge":"bounded probability-OR into exit primary only",
     "camera_lifecycle":"exact frozen P065 cap-8 metadata/lifecycle for both arms",
     "decoder":"exact frozen P065 thresholds/prominence and cap-8 settlement frames",
-    "entry_primary":"exact frozen P065 entry and exit-primary logits/events",
+    "entry_overflow":"exact frozen P065 entry events and exit-overflow logits; installed joint exit settlement remains unchanged",
 }
 PATTERN_SELECTION = {
     "multi_crossing": ("triple_exit_close","triple_exit_staggered"),
@@ -92,9 +92,9 @@ POPULATION_GATE = {
     "train_triple_close_exit_events_min":36,"dev_triple_close_exit_events_min":18,
     "train_local_double_exit_events_min":24,"dev_local_double_exit_events_min":8,
     "train_dense_worlds_with_gt8_active_min":20,"dev_dense_worlds_with_gt8_active_min":12,
-    "train_tail_history_overflow_positive_centers_min":8,"dev_tail_history_overflow_positive_centers_min":3,
+    "train_tail_history_primary_positive_centers_min":8,"dev_tail_history_primary_positive_centers_min":3,
     "fit_eligible_worlds_min":135,"validation_eligible_worlds_min":30,
-    "fit_tail_history_overflow_positive_centers_min":6,"validation_tail_history_overflow_positive_centers_min":1,
+    "fit_tail_history_primary_positive_centers_min":6,"validation_tail_history_primary_positive_centers_min":1,
 }
 ACCEPTANCE = {
     "overall_tp_gain_min":5,
@@ -124,7 +124,7 @@ def _counts(values: Mapping[str,int]) -> CurriculumCounts:
 
 
 def _selected_items(prefix: str, *, seed: int, counts: Mapping[str,int]) -> tuple[tuple[Any,...],dict[str,int]]:
-    items=build_curriculum(split=f"scene-cap16-extra-overflow-{prefix}",counts=_counts(counts),base_seed=int(seed))
+    items=build_curriculum(split=f"scene-cap16-extra-primary-{prefix}",counts=_counts(counts),base_seed=int(seed))
     selected=[]; pattern_counts=Counter()
     for item in items:
         family=str(item.family); pattern=str(getattr(item.world,"pattern","unknown"))
@@ -215,7 +215,7 @@ def _build(prefix: str, *, prove_baseline_parity: bool=False) -> tuple[list[Pair
     for index,item in enumerate(items,start=1):
         rows.append(_pair_for_item(item,prove_baseline_parity=prove_baseline_parity and index==1))
         if index%8==0 or index==len(items):
-            print(json.dumps({"phase":f"scene_cap16_extra_overflow_{prefix}_build","completed":index,"total":len(items),"seconds":round(time.perf_counter()-started,3)}),flush=True)
+            print(json.dumps({"phase":f"scene_cap16_extra_primary_{prefix}_build","completed":index,"total":len(items),"seconds":round(time.perf_counter()-started,3)}),flush=True)
     return rows,patterns
 
 
@@ -271,16 +271,16 @@ def _population(rows: Sequence[PairRow]) -> dict[str,Any]:
         else: reasons[str(reason)]+=1
     def summary(selected: Sequence[PairRow]) -> dict[str,int]:
         counts=[len(_exit_truths(r)) for r in selected]
-        gt8=0; tail_ticks=0; history_ticks=0; overflow_centers=0
+        gt8=0; tail_ticks=0; history_ticks=0; primary_centers=0
         for row in selected:
             current_active=_tail_active(row)
             history_active=_tail_history_active(current_active)
             gt8+=int(bool(current_active.any().item()))
             tail_ticks+=int(current_active.sum().item())
             history_ticks+=int(history_active.sum().item())
-            target=row.baseline.event_labels[:,1,1]>=1.0-1e-6
-            supervised=row.baseline.event_supervision_mask[:,1,1]>0.0
-            overflow_centers+=int((target & supervised & history_active).sum().item())
+            target=row.baseline.event_labels[:,1,0]>=1.0-1e-6
+            supervised=row.baseline.event_supervision_mask[:,1,0]>0.0
+            primary_centers+=int((target & supervised & history_active).sum().item())
         return {
             "worlds":len(selected),"exit_events":int(sum(counts)),
             "no_exit_worlds":int(sum(c==0 for c in counts)),
@@ -288,7 +288,7 @@ def _population(rows: Sequence[PairRow]) -> dict[str,Any]:
             "count3_worlds":int(sum(c>=3 for c in counts)),
             "worlds_with_gt8_active":gt8,"tail_active_ticks":tail_ticks,
             "tail_history_active_ticks":history_ticks,
-            "tail_history_overflow_positive_centers":overflow_centers,
+            "tail_history_primary_positive_centers":primary_centers,
         }
     by_family={f:summary([r for r in eligible if r.baseline.family==f]) for f in sorted({r.baseline.family for r in rows})}
     by_pattern={p:summary([r for r in eligible if r.pattern==p]) for p in sorted({r.pattern for r in rows})}
@@ -316,7 +316,7 @@ def _split_fit_validation(rows: Sequence[PairRow]) -> tuple[list[PairRow],list[P
 def _gate_value(pop: Mapping[str,Any], name: str) -> int:
     if name=="source_worlds": return int(pop["source_worlds"])
     if name=="eligible_worlds": return int(pop["eligible_worlds"])
-    if name in {"exit_events","multi_exit_worlds","no_exit_worlds","tail_history_overflow_positive_centers"}: return int(pop[name])
+    if name in {"exit_events","multi_exit_worlds","no_exit_worlds","tail_history_primary_positive_centers"}: return int(pop[name])
     if name=="triple_close_exit_events": return int(pop["by_pattern"].get("triple_exit_close",{}).get("exit_events",0))
     if name=="local_double_exit_events": return int(pop["by_pattern"].get("local_double_exit",{}).get("exit_events",0))
     if name=="dense_worlds_with_gt8_active": return int(pop["by_family"].get("dense_crowd",{}).get("worlds_with_gt8_active",0))
@@ -325,7 +325,7 @@ def _gate_value(pop: Mapping[str,Any], name: str) -> int:
 
 def _require_population(prefix: str, pop: Mapping[str,Any]) -> dict[str,bool]:
     checks={}
-    for suffix in ("source_worlds","eligible_worlds","exit_events","multi_exit_worlds","no_exit_worlds","triple_close_exit_events","local_double_exit_events","dense_worlds_with_gt8_active","tail_history_overflow_positive_centers"):
+    for suffix in ("source_worlds","eligible_worlds","exit_events","multi_exit_worlds","no_exit_worlds","triple_close_exit_events","local_double_exit_events","dense_worlds_with_gt8_active","tail_history_primary_positive_centers"):
         exact=f"{prefix}_{suffix}"
         minimum=f"{exact}_min"
         if exact in POPULATION_GATE:
@@ -343,7 +343,7 @@ class EncodedRow:
     row: PairRow
     summary: torch.Tensor
     active: torch.Tensor
-    base_overflow: torch.Tensor
+    base_primary: torch.Tensor
     target: torch.Tensor
     supervision: torch.Tensor
 
@@ -368,16 +368,16 @@ def _encode_rows(base: live.SceneCrossingDirectionalModel, rows: Sequence[PairRo
         b_logits=base(
             row.baseline.people.unsqueeze(0).to(device),row.baseline.people_mask.unsqueeze(0).to(device),
             row.baseline.camera_meta.unsqueeze(0).to(device),row.baseline.lifecycle_events.unsqueeze(0).to(device),
-        )[0,:,1,1].cpu()
+        )[0,:,1,0].cpu()
         tail_people=row.candidate.people[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY,:].to(device)
         tail_mask=row.candidate.people_mask[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY].to(device)
         summary=_tail_summary(base.exit_expert.person,tail_people,tail_mask).cpu()
         current_active=tail_mask.any(dim=(-1,-2)).cpu()
         active=_tail_history_active(current_active)
         output.append(EncodedRow(
-            row=row,summary=summary,active=active,base_overflow=b_logits,
-            target=row.baseline.event_labels[:,1,1].clone(),
-            supervision=row.baseline.event_supervision_mask[:,1,1].clone()*active.to(torch.float32),
+            row=row,summary=summary,active=active,base_primary=b_logits,
+            target=row.baseline.event_labels[:,1,0].clone(),
+            supervision=row.baseline.event_supervision_mask[:,1,0].clone()*active.to(torch.float32),
         ))
         if index%16==0 or index==len(rows):
             print(json.dumps({"phase":f"extra_token_encode_{phase}","completed":index,"total":len(rows),"seconds":round(time.perf_counter()-started,3)}),flush=True)
@@ -400,12 +400,12 @@ def _collate_encoded(rows: Sequence[EncodedRow]):
     for i,row in enumerate(rows):
         length=int(row.summary.shape[0])
         summary[i,:length]=row.summary; active[i,:length]=row.active
-        base[i,:length]=row.base_overflow; target[i,:length]=row.target
+        base[i,:length]=row.base_primary; target[i,:length]=row.target
         supervision[i,:length]=row.supervision
     return summary,active,base,target,supervision
 
 
-class ExtraTokenOverflowBranch(nn.Module):
+class ExtraTokenPrimaryBranch(nn.Module):
     def __init__(self) -> None:
         super().__init__(); hidden=int(PROTOCOL["branch_hidden"])
         self.frame=nn.Sequential(nn.Linear(SUMMARY_DIM,hidden),nn.ReLU())
@@ -422,7 +422,7 @@ class ExtraTokenOverflowBranch(nn.Module):
         return extra*active.to(extra.dtype)
 
 
-def _combine_overflow(base_logit: torch.Tensor, extra_probability: torch.Tensor) -> torch.Tensor:
+def _combine_primary(base_logit: torch.Tensor, extra_probability: torch.Tensor) -> torch.Tensor:
     # Probability-OR in logit space:
     #   logit(1 - (1-sigmoid(z)) * (1-q))
     # = z + log1p(q * exp(-z)) - log1p(-q)
@@ -443,26 +443,26 @@ def _positive_weight(rows: Sequence[EncodedRow]) -> torch.Tensor:
 
 
 @torch.inference_mode()
-def _encoded_loss(branch: ExtraTokenOverflowBranch, rows: Sequence[EncodedRow], *, positive_weight: torch.Tensor, device: torch.device) -> float:
+def _encoded_loss(branch: ExtraTokenPrimaryBranch, rows: Sequence[EncodedRow], *, positive_weight: torch.Tensor, device: torch.device) -> float:
     branch.eval()
     loader=DataLoader(_EncodedDataset(rows),batch_size=int(PROTOCOL["batch_size"]),shuffle=False,collate_fn=_collate_encoded)
     total=0.0; count=0
     for summary,active,base,target,supervision in loader:
         summary=summary.to(device); active=active.to(device); base=base.to(device)
         target=target.to(device); supervision=supervision.to(device)
-        extra=branch(summary,active); combined=_combine_overflow(base,extra)
+        extra=branch(summary,active); combined=_combine_primary(base,extra)
         loss=training._event_focal_loss(combined,target,positive_weights=positive_weight.to(device),supervision_mask=supervision)
         n=int(supervision.sum().item()); total+=float(loss.item())*n; count+=n
     return total/max(1,count)
 
 
-def _train_branch(fit: Sequence[EncodedRow], validation: Sequence[EncodedRow], *, device: torch.device) -> tuple[ExtraTokenOverflowBranch,int,float,list[dict[str,Any]]]:
+def _train_branch(fit: Sequence[EncodedRow], validation: Sequence[EncodedRow], *, device: torch.device) -> tuple[ExtraTokenPrimaryBranch,int,float,list[dict[str,Any]]]:
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG",":4096:8")
     seed=int(PROTOCOL["model_seed"]); torch.manual_seed(seed); random.seed(seed)
     if device.type=="cuda":
         torch.cuda.manual_seed_all(seed); torch.backends.cudnn.benchmark=False; torch.backends.cudnn.deterministic=True
     torch.use_deterministic_algorithms(True)
-    branch=ExtraTokenOverflowBranch().to(device); weight=_positive_weight(fit).to(device)
+    branch=ExtraTokenPrimaryBranch().to(device); weight=_positive_weight(fit).to(device)
     optimizer=torch.optim.AdamW(branch.parameters(),lr=float(PROTOCOL["learning_rate"]),weight_decay=float(PROTOCOL["weight_decay"]))
     loader=DataLoader(_EncodedDataset(fit),batch_size=int(PROTOCOL["batch_size"]),shuffle=True,collate_fn=_collate_encoded,generator=torch.Generator().manual_seed(seed),pin_memory=device.type=="cuda")
     best_epoch=0; best_loss=_encoded_loss(branch,validation,positive_weight=weight,device=device)
@@ -474,7 +474,7 @@ def _train_branch(fit: Sequence[EncodedRow], validation: Sequence[EncodedRow], *
         for summary,active,base,target,supervision in loader:
             summary=summary.to(device); active=active.to(device); base=base.to(device)
             target=target.to(device); supervision=supervision.to(device)
-            extra=branch(summary,active); combined=_combine_overflow(base,extra)
+            extra=branch(summary,active); combined=_combine_primary(base,extra)
             loss=training._event_focal_loss(combined,target,positive_weights=weight,supervision_mask=supervision)
             optimizer.zero_grad(set_to_none=True); loss.backward()
             torch.nn.utils.clip_grad_norm_(branch.parameters(),float(PROTOCOL["grad_clip_norm"])); optimizer.step()
@@ -534,7 +534,7 @@ def _score_groups(rows: Sequence[PairRow], events_by_world: Mapping[str,Sequence
 @torch.inference_mode()
 def _events_with_branch(
     base: live.SceneCrossingDirectionalModel,
-    branch: ExtraTokenOverflowBranch,
+    branch: ExtraTokenPrimaryBranch,
     rows: Sequence[PairRow],
     *,
     device: torch.device,
@@ -555,7 +555,7 @@ def _events_with_branch(
         active=_tail_history_active(current_active)
         extra=branch(summary,active)[0]
         combined=b_logits.clone()
-        combined[:,1,1]=_combine_overflow(b_logits[:,1,1],extra)
+        combined[:,1,0]=_combine_primary(b_logits[:,1,0],extra)
         with _capacity(PRODUCTION_CAPACITY):
             base_events=list(training._events_for_logits(
                 row.baseline,b_logits.cpu(),thresholds=thresholds,peak_prominence=prominence,
@@ -620,7 +620,7 @@ def _state_sha(model: torch.nn.Module) -> str:
 
 def _technical_smoke() -> dict[str,Any]:
     if SMOKE.exists(): raise FileExistsError(SMOKE)
-    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-overflow-v1-smoke"):
+    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-primary-v1-smoke"):
         return _technical_smoke_locked()
 
 
@@ -639,13 +639,14 @@ def _technical_smoke_locked() -> dict[str,Any]:
         perm=torch.arange(CANDIDATE_CAPACITY-PRODUCTION_CAPACITY-1,-1,-1)
         permuted=_tail_summary(base.exit_expert.person,tail_people[...,perm,:],tail_mask[...,perm])
     permutation_error=float((summary-permuted).abs().max())
-    branch=ExtraTokenOverflowBranch()
+    branch=ExtraTokenPrimaryBranch()
     current_active=tail_mask.any(dim=(-1,-2)).unsqueeze(0)
     history_active=_tail_history_active(current_active)
     zero_extra=branch(summary.unsqueeze(0),history_active)
     zero_max=float(zero_extra.abs().max())
-    history_probe=_tail_history_active(torch.tensor([[True]+[False]*31],dtype=torch.bool))
-    history_persistence_ok=bool(history_probe[0,:31].all().item() and not bool(history_probe[0,31].item()))
+    history_steps=int(PROTOCOL["tail_history_steps"])
+    history_probe=_tail_history_active(torch.tensor([[True]+[False]*history_steps],dtype=torch.bool))
+    history_persistence_ok=bool(history_probe[0,:history_steps].all().item() and not bool(history_probe[0,history_steps].item()))
     empty_history_ok=not bool(_tail_history_active(torch.zeros((1,40),dtype=torch.bool)).any().item())
     forced_summary=torch.ones((1,1,SUMMARY_DIM))
     forced_active=torch.ones((1,1),dtype=torch.bool)
@@ -653,7 +654,7 @@ def _technical_smoke_locked() -> dict[str,Any]:
     forced_target=torch.ones((1,1))
     forced_mask=torch.ones((1,1))
     forced_extra=branch(forced_summary,forced_active)
-    forced_combined=_combine_overflow(forced_base,forced_extra)
+    forced_combined=_combine_primary(forced_base,forced_extra)
     forced_loss=training._event_focal_loss(forced_combined,forced_target,positive_weights=torch.tensor(1.0),supervision_mask=forced_mask)
     branch.zero_grad(set_to_none=True); forced_loss.backward()
     gradient=sum(float(parameter.grad.abs().sum()) for parameter in branch.parameters() if parameter.grad is not None)
@@ -661,12 +662,21 @@ def _technical_smoke_locked() -> dict[str,Any]:
     empty_summary=torch.randn((1,3,SUMMARY_DIM))
     empty_extra=branch(empty_summary,empty_active)
     base_logits=torch.tensor([[0.2,-0.4,1.0]])
-    identity_error=float((_combine_overflow(base_logits,empty_extra)-base_logits).abs().max())
+    identity_error=float((_combine_primary(base_logits,empty_extra)-base_logits).abs().max())
+    lane_probe=torch.tensor([
+        [[-0.2,0.3],[0.1,-0.4]],
+        [[0.5,-0.6],[-0.7,0.8]],
+    ],dtype=torch.float32)
+    lane_changed=lane_probe.clone()
+    lane_changed[:,1,0]=_combine_primary(lane_probe[:,1,0],torch.full((2,),0.25))
+    entry_lane_exact=bool(torch.equal(lane_changed[:,0,:],lane_probe[:,0,:]))
+    overflow_logit_exact=bool(torch.equal(lane_changed[:,1,1],lane_probe[:,1,1]))
+    primary_increased=bool((lane_changed[:,1,0]>lane_probe[:,1,0]).all().item())
     thresholds,prominence=training._decoder_settings_from_checkpoint(SOURCE)
-    baseline_events,candidate_events=_events_with_branch(base,ExtraTokenOverflowBranch(),rows[:1],device=torch.device("cpu"),thresholds=thresholds,prominence=prominence)
+    baseline_events,candidate_events=_events_with_branch(base,ExtraTokenPrimaryBranch(),rows[:1],device=torch.device("cpu"),thresholds=thresholds,prominence=prominence)
     wid=rows[0].baseline.world_id
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_overflow_v1_smoke","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_primary_v1_smoke","date":"2026-11-05",
         "seed":TECHNICAL_SEED,"seed_disposition":"consumed_technical_only_do_not_reuse",
         "source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"worlds":len(rows),
         "feature_parity":True,"top8_camera_lifecycle_parity":True,
@@ -675,13 +685,17 @@ def _technical_smoke_locked() -> dict[str,Any]:
         "tail_history_steps":int(PROTOCOL["tail_history_steps"]),
         "tail_history_persistence_ok":history_persistence_ok,
         "tail_history_empty_ok":empty_history_ok,
+        "entry_lane_exact_under_forced_primary_supplement":entry_lane_exact,
+        "exit_overflow_logit_exact_under_forced_primary_supplement":overflow_logit_exact,
+        "exit_primary_strictly_increases_under_forced_supplement":primary_increased,
         "forced_positive_gradient_l1":gradient,"initial_events_exact":baseline_events[wid]==candidate_events[wid],
         "source_state_sha256":source_state,
-        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact 31-tick causal tail-history gating, exact-zero initialization, trainable bounded probability-OR merge, exact never-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
+        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact 127-tick causal history matching P065, exact-zero initialization, trainable bounded probability-OR into exit primary, exact never-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
     }
     if permutation_error>PERMUTATION_ATOL: raise RuntimeError(f"tail summary permutation drift {permutation_error} exceeds {PERMUTATION_ATOL}")
     if zero_max!=0.0 or identity_error!=0.0: raise RuntimeError("extra-token branch is not exact-zero/identity at initialization")
     if not history_persistence_ok or not empty_history_ok: raise RuntimeError("extra-token causal history gate is incorrect")
+    if not entry_lane_exact or not overflow_logit_exact or not primary_increased: raise RuntimeError("primary supplement changed a frozen lane or failed to increase primary")
     if gradient<=0.0: raise RuntimeError("extra-token zero initialization has no useful gradient")
     if not result["initial_events_exact"]: raise RuntimeError("zero-initialized branch changed P065 events")
     if _state_sha(base)!=source_state: raise RuntimeError("technical smoke changed P065 state")
@@ -691,43 +705,26 @@ def _technical_smoke_locked() -> dict[str,Any]:
 
 def _freeze_payload() -> dict[str,Any]:
     return {
-        "schema_version":1,"kind":"passage_scene_cap16_extra_overflow_v1_freeze","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_primary_v1_freeze","date":"2026-11-05",
         "status":"frozen_before_fresh_train_or_dev_generation","synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
-        "question":"Can learnable evidence from anonymous slots 9-16 improve dense/multiplicity recall when P065 is frozen and the branch can only supplement exit overflow during its exact 31-tick causal tail-history window?",
+        "question":"Can anonymous slots 9-16 recover missed dense exits when P065 is frozen and a positive-only branch may supplement exit primary only during the installed P065 127-tick causal horizon?",
         "production_baseline":{"path":str(SOURCE.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(SOURCE)},
         "protocol":PROTOCOL,"population_gate":POPULATION_GATE,"acceptance":ACCEPTANCE,
         "technical_smoke":str(SMOKE.relative_to(ROOT)).replace("\\","/"),"technical_smoke_sha256":sha256_file(SMOKE) if SMOKE.is_file() else None,
         "technical_permutation_atol":PERMUTATION_ATOL,"helper_sha256":sha256_file(Path(__file__)),"owner_sources":source_bindings(scored_runtime_only=True),
-        "architecture":"Freeze P065. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, causal dilations 1/2/4/8, and one scalar head. The branch receptive field is exactly 31 model ticks (about 1.5 s at the fixed 20 Hz model clock). Its output is gated by whether any extra token occurred inside that same causal history. The head initializes exactly zero and maps raw score to bounded additive probability max(2*sigmoid(raw)-1, 0), whose zero-boundary tie gradient remains trainable.",
-        "merge":"Only exit-overflow changes: bounded probability OR with frozen P065 overflow. Entry and exit-primary remain exact; no suppression is possible and sequences with no extra-token activity are bit-exact P065.",
-        "loss":"Use the standard P065 CenterNet-style focal loss on the existing exit-overflow heatmap target, masked to supervised ticks whose exact 31-tick causal branch history contains extra-token activity. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels or P065-event matching define the target.",
-        "selection":"Generate and preflight fresh train and independent dev before optimization. Deterministically split eligible train by family/pattern/exit-count. Select epoch only by internal validation overflow focal loss with epoch 0 eligible. Score independent dev once after selection.",
-        "prior_evidence":"Raw frozen-P065 cap16 on fresh 2026121312 produced no TP gain and +1 dense FP/duplicate, while full cap16 retraining improved recall but overfired globally. This branch isolates learnable extra-token evidence while making all <=8-token scenes exact by construction.",
-        "retired_technical_attempts":[
-            {
-                "seed":2026121411,
-                "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-technical-abort-1411-20261105.json",
-                "reason":"technical smoke reached fresh technical world generation, then aborted because cached tail summaries were inference tensors and could not enter autograd; no science started",
-            },
-            {
-                "seed":2026121416,
-                "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-draft-smoke-1416-20261105.json",
-                "reason":"tail-active-only technical smoke passed, but the design was superseded before science because its gate could close before the branch's causal evidence reached the delayed event decision",
-            },
-            {
-                "seed":2026121421,
-                "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-technical-abort-1421-20261105.json",
-                "reason":"technical smoke metrics were produced by already-loaded code while the helper changed on disk before receipt emission, so source binding was invalid; no science started",
-            }
-        ],
-        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121415. Reviewed real/runtime remain later vetoes.",
-        "if_fails":"Close extra-token overflow supplementation. Do not tune the OR merge, overflow threshold, branch size, tail gate, family weights or consumed dev.",
+        "architecture":"Freeze every P065 parameter. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, the installed P065 causal dilations 1/2/4/8/16/32, and one scalar head. The branch receptive field and activity gate are exactly 127 model ticks (about 6.3 s at the fixed 20 Hz clock). The head initializes exactly zero and maps raw score to bounded additive probability max(2*sigmoid(raw)-1, 0), whose zero-boundary tie gradient remains trainable.",
+        "merge":"Only exit-primary logits may increase: bounded probability OR with frozen P065 primary. Final entry events and exit-overflow logits stay exact; joint exit settlement remains installed and may expose downstream competition, which the strict dev veto must catch. No base probability can decrease, and sequences with no extra-token history are bit-exact P065.",
+        "loss":"Use the standard P065 CenterNet-style focal loss on the installed exit-primary heatmap target, masked to supervised ticks whose exact 127-tick causal branch history contains extra-token activity. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels, P065-event matching, family filter or base-threshold gate defines the target.",
+        "selection":"Generate and preflight fresh train and independent dev before optimization. Deterministically split eligible train by family/pattern/exit-count. Select epoch only by internal validation primary focal loss with epoch 0 eligible. Score independent dev once after selection; no threshold, merge, branch-size or history search.",
+        "prior_evidence":"The frozen overflow branch stopped before training because its fresh train population had zero history-qualified overflow centers. A consumed-train structural census then found only one dense overflow center total versus 62 primary centers, with 22 primary centers already overlapping the shorter 31-tick tail history. This V1 deliberately changes target ownership to positive-only primary supplementation while retaining frozen P065 weights and exact entry/overflow behavior.",
+        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121615. Reviewed real/runtime remain later vetoes.",
+        "if_fails":"Close extra-token primary supplementation. Do not tune the OR merge, primary threshold, branch size, history, family weights or consumed dev.",
     }
 
 
 def _write_rejection(stage: str,error: Exception,**extra) -> dict[str,Any]:
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_overflow_v1_result","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_primary_v1_result","date":"2026-11-05",
         "decision":"reject_before_holdout","failure_stage":stage,"error":f"{type(error).__name__}: {error}",
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "protocol":PROTOCOL,"population_gate":POPULATION_GATE,"acceptance_contract":ACCEPTANCE,
@@ -757,7 +754,7 @@ def _run() -> dict[str,Any]:
     stage="train_population"; train_pop=dev_pop=fit_pop=validation_pop=None
     try:
         owners=source_bindings(scored_runtime_only=True)
-        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-overflow-v1"):
+        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-primary-v1"):
             train_rows,train_patterns=_build("train",prove_baseline_parity=True)
             train_pop=_population(train_rows); train_checks=_require_population("train",train_pop)
             stage="dev_population"
@@ -783,10 +780,10 @@ def _run() -> dict[str,Any]:
     checkpoint=None
     if acceptance["pass"]:
         CHECKPOINT.parent.mkdir(parents=True,exist_ok=True)
-        torch.save({"kind":"passage_scene_cap16_extra_overflow_v1_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
+        torch.save({"kind":"passage_scene_cap16_extra_primary_v1_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
         checkpoint={"path":str(CHECKPOINT.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(CHECKPOINT),"branch_state_sha256":_branch_state_sha(branch)}
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_overflow_v1_result","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_primary_v1_result","date":"2026-11-05",
         "decision":"eligible_for_fresh_synthetic_holdout" if acceptance["pass"] else "reject_before_holdout",
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "source_p065_sha256":source_sha,"source_state_sha256":initial_state,"production_thresholds_unchanged":metadata["thresholds"],
@@ -796,7 +793,7 @@ def _run() -> dict[str,Any]:
         "selected_epoch":best_epoch,"selected_validation_loss":best_loss,"training_history":history,"branch_state_sha256":_branch_state_sha(branch),
         "acceptance":acceptance,"baseline_dev":baseline,"candidate_dev":candidate,"helper_sha256":sha256_file(Path(__file__)),"checkpoint":checkpoint,
         "seed_disposition":{f"train_seed_{PROTOCOL['train_seed']}":"consumed_do_not_reuse",f"dev_seed_{PROTOCOL['dev_seed']}":"consumed_do_not_reuse",f"model_seed_{PROTOCOL['model_seed']}":"consumed_do_not_reuse",f"reserved_holdout_seed_{PROTOCOL['reserved_holdout_seed']}":"reserved_only_if_dev_passes_otherwise_retired_do_not_reuse"},
-        "policy":"Fresh synthetic branch gate. P065 stays frozen; only a tail-token exit-overflow supplement is learned. No threshold calibration, holdout, reviewed-real replay, runtime change or production change occurred.",
+        "policy":"Fresh synthetic branch gate. P065 weights, final entry events and exit-overflow logits stay frozen; only a positive tail-token exit-primary supplement is learned under the installed joint settlement. No threshold calibration, holdout, reviewed-real replay, runtime change or production change occurred.",
     }
     RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
     return result
