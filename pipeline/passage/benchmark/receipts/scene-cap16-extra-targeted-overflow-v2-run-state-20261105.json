@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-05",
+  "decision": "reject_before_holdout",
+  "dev_seed": 2026121813,
+  "helper_sha256": "daff300982b6a6a6c8bf0e58d547eaceb785c68ffe7cf30cff95b4fb3fff32d1",
+  "kind": "passage_scene_cap16_extra_targeted_overflow_v2_run_state",
+  "model_seed": 2026121814,
+  "reserved_holdout_seed": 2026121815,
+  "schema_version": 1,
+  "selected_epoch": 0,
+  "selected_validation_loss": 0.033666022193317595,
+  "stage": "completed",
+  "train_seed": 2026121812
+}
