@@ -1,0 +1,143 @@
+{
+  "architecture": "P065 current-frame entry/exit frozen; only history_set.queries and history_camera.weight trainable; history input is current anonymous set minus each ready lagged set, with unready lags zeroed.",
+  "date": "2026-11-06",
+  "decoder_contract": "Exact P065 thresholds and prominence; no calibration.",
+  "helper_sha256": "b3da0ad5f9764b29b5c091a388b99f7a5ddbeb842a616a7350719ce09170f5c2",
+  "kind": "passage_history_delta_selective_preservation_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "train_dense_free_observable_exit_misses_min": 12,
+    "train_free_observable_exit_misses_min": 20,
+    "train_sequential_exit_free_observable_exit_misses_min": 4
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "history_lags_steps": [
+      1,
+      4,
+      8,
+      16,
+      32
+    ],
+    "history_slots_per_lag": 2,
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_seed": 2026123403,
+    "learning_rate": 0.0002,
+    "model_seed": 2026123404,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 192,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.01,
+      "tangential_edge_transfer": 16
+    },
+    "train_seed": 2026123401,
+    "training_device": "cuda",
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026123402
+  },
+  "question": "Can ready-lag anonymous set differences recover synthetic P065-missed exits without the duplicate/precision regression of absolute history?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selection_contract": "Epoch zero eligible. Same strict V58 key: sequential duplicates first, then sequential TP, dense FN/error, overall error/FP, direction/duplicates and F1.",
+  "selective_preservation": "Only observable synthetic P065-missed exit heatmap windows are free; other target timesteps cannot increase P065 evidence; broad source families are fully preserved.",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "structural_invariants": {
+    "identical_repeated_crowd_after_lag_is_zero": true,
+    "identity": "anonymous camera-local set pooling only",
+    "unready_lag_is_zero": true
+  },
+  "synthetic_acceptance": {
+    "dense_error_reduction_min": 2,
+    "dense_fp_increase_max": 1,
+    "dense_tp_gain_min": 1,
+    "duplicate_increase_max": 0,
+    "local_error_increase_max": 1,
+    "multi_error_increase_max": 1,
+    "overall_error_reduction_min": 2,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "sequential_exit_duplicate_increase_max": 0,
+    "sequential_exit_fp_increase_max": 0,
+    "sequential_exit_tp_gain_min": 1,
+    "wrong_direction_increase_max": 0
+  },
+  "technical_smoke": {
+    "active_entry_max_abs_error_vs_P065": 0.0,
+    "active_history_path_max_abs_delta": 0.04227900505065918,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "stable_repeated_crowd_ready_history_max_abs": 0.0,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "trainable_parameter_names": [
+      "history_set.queries",
+      "history_camera.weight"
+    ],
+    "trainable_parameters": 20544,
+    "unready_history_max_abs": 0.0
+  }
+}
