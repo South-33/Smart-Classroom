@@ -50,6 +50,7 @@ from pipeline.passage.scene_crossing import (
     SceneCrossingHistorySetDirectionalModel,
     SceneCrossingModel,
     SceneCrossingRuntime,
+    SceneCrossingSettlement,
     _EndpointLifecycleEdge,
     _EndpointTrackSnapshot,
     load_scene_crossing_checkpoint,
@@ -528,6 +529,20 @@ def test_scene_crossing_decoder_supports_direction_specific_thresholds() -> None
         )
 
     assert [event.direction for event in emitted] == ["exit"]
+
+
+def test_scene_crossing_settlement_threshold_matrix_is_lane_by_direction() -> None:
+    thresholds = ((0.45, 0.45), (0.55, 0.35))
+    settlement = SceneCrossingSettlement(
+        run_id="threshold-orientation",
+        thresholds=thresholds,
+        peak_prominence=0.25,
+    )
+    exit_index = DIRECTIONS.index("exit")
+
+    assert EVENT_LANES == ("primary", "overflow")
+    assert settlement.decoders[0].threshold[exit_index] == pytest.approx(0.45)
+    assert settlement.decoders[1].threshold[exit_index] == pytest.approx(0.35)
 
 
 def test_scene_crossing_decoder_uses_threshold_override_from_peak_timestep() -> None:
