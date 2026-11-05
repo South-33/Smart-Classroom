@@ -142,7 +142,9 @@ Recent synthetic results narrow the next step:
 
 - The P065-preserving history-set decoder is the first clean challenger to pass the frozen target gate. On untouched independent dev it improved overall from 148 TP / 30 FP / 35 FN to 151 TP / 28 FP / 32 FN, while dense crowd improved from 46 TP / 22 FP / 16 FN to 47 TP / 20 FP / 15 FN. Local multiplicity and multi-crossing each gained one TP without extra FP; duplicates rose only from 11 to the allowed 12 and wrong-direction stayed 5. The candidate is authorized for runtime integration, not reviewed-real replay yet. [Temporal-set V2 result](benchmark/receipts/temporal-set-exit-decoder-v2-result-20261106.json).
 
-**Active iteration:** integrate the exact selected temporal-set V2 into the bounded streaming runtime without changing its learned function. Preserve P065 entry, exact decoder thresholds/prominence, settlement, cap-8 admission and zero raw-input columns. Prove batch/step parity including the 32-step anonymous history ring, bind the exact selected-state hash into a production-compatible checkpoint, and freeze that checkpoint before any reviewed-real replay. If runtime integration changes outputs beyond numerical tolerance, reject the integration rather than retraining on these consumed seeds.
+- Runtime integration preserved the selected V2 function exactly. The V57 checkpoint loads through the production runtime, matches the frozen synthetic branch at 0.0 max batch-logit error, and matches 144-step incremental inference within 1.20e-6 while keeping a bounded 32-step anonymous history. All 77 scene-crossing unit tests pass. The exact candidate, owner sources, selected-state hash and reviewed-real manifest are frozen before real scoring. [Runtime freeze](benchmark/receipts/temporal-set-exit-decoder-v2-runtime-freeze-20261106.json).
+
+**Active iteration:** perform the single reviewed-real P065-vs-V57 comparison on the exact frozen manifest and checkpoint. Do not tune thresholds, history lags, epoch, preservation weight, decoder or settlement from that result. If the reviewed-real gain is important enough for promotion, require fresh candidate-blind review before changing production; otherwise reject V57 and retain P065.
 
 The recently rejected full-replacement world selector is closed: its synthetic replacement expert contained useful worlds, but the frozen zero-FP selector recovered only 1 of 9 helpful validation worlds and stopped before independent dev. Do not tune that consumed split or build another selector over the same pooled evidence. [Selector result](benchmark/receipts/burst-full-replacement-utility-selector-v1-result-20261105.json).
 
@@ -294,4 +296,5 @@ windows, 710 pairs and about 56 seconds of 960x540 video recorded at 2 or 15 FPS
 It is not original 30 FPS evidence. Crossing truth covers three source sessions;
 other windows and named identities remain unscored. Expand defensible truth and
 field coverage when evaluating those cases; real footage remains evaluation-only.
+
 
