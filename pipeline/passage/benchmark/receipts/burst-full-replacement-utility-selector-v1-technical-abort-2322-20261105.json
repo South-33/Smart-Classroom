@@ -5,14 +5,16 @@
     "seed":  2026122322,
     "seed_disposition":  "consumed_technical_only_do_not_reuse",
     "decision":  "technical_smoke_retired_before_freeze",
-    "reason":  "The technical smoke passed, but numeric seed 2026122322 had already been consumed by an abandoned scratch selector experiment in this session. Retire this smoke for provenance and repeat the unchanged helper mechanics with a fresh technical-only seed before freeze. No scientific expert-train, selector-train, dev, model, runtime, holdout, or reviewed-real seed was used.",
-    "smoke_sha256":  "ab8b2e8e52a36c0fe1e6e121f0c5375c257a985c14d1e3be575c55f598591123",
-    "smoked_helper_sha256":  "349ba5d1a2969cbe224e205230431446367094a55f4cb234998a8c0066a069d3",
-    "worlds":  8,
-    "route_count_max_error":  0,
-    "route_time_max_error":  0,
-    "selector_gradient_l1":  103.48707954585552,
-    "selector_feature_dim":  319,
+    "reason":  "A technically healthy smoke used numeric seed 2026122322 while the helper was still being reconciled. That numeric seed had already been consumed by an abandoned scratch selector, so this smoke cannot bind the final freeze. No scientific expert-train, selector-train, dev, model, runtime, holdout, or reviewed-real seed was used.",
+    "retired_smokes":  [
+                           {
+                               "smoke_sha256":  "ab8b2e8e52a36c0fe1e6e121f0c5375c257a985c14d1e3be575c55f598591123",
+                               "helper_sha256":  "349ba5d1a2969cbe224e205230431446367094a55f4cb234998a8c0066a069d3",
+                               "worlds":  8,
+                               "selector_gradient_l1":  103.48707954585552,
+                               "selector_feature_dim":  319
+                           }
+                       ],
     "production_action":  "none_P065_retained",
     "reviewed_real_used":  false
 }
