@@ -1,0 +1,18 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_temporal_set_exit_decoder_v1_promotion_veto",
+    "date":  "2026-11-06",
+    "frozen_while_run_stage":  "building_train",
+    "original_freeze_sha256":  "3e34574b54f69069fa994814eba178ea47c371a2a4e0b8b85ede2f16640fc4a3",
+    "helper_sha256":  "eb4424ffc70dd24b2ca8e1263e13b8e7d14bbd3f46d38bb9ba62493e65b05027",
+    "additional_promotion_veto":  {
+                                      "dense_tp_gain_min":  1,
+                                      "rule":  "Independent-dev dense_crowd TP must exceed P065 baseline by at least one. This is stricter than the original non-regression check and can only reject an otherwise passing candidate."
+                                  },
+    "reason":  "The stated experiment question is recovery of missing dense sequential exits. Equal dense TP with fewer false positives does not answer that question. This veto was fixed before validation, model selection, independent-dev generation, or independent-dev scoring.",
+    "training_selection_changes":  "none",
+    "decoder_changes":  "none",
+    "seed_changes":  "none",
+    "reviewed_real_used":  false,
+    "production_action":  "none_P065_retained"
+}
