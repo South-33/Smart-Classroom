@@ -39,6 +39,16 @@
     "session_count": 267,
     "sha256": "c26ffb88d29ae279b3271520e569854c8ed77b6ee0237fc1804fc91af15e671f"
   },
+  "chronology_correction": {
+    "direct_candidate_benchmark_start_local": "2026-11-06T01:27:46+07:00",
+    "direct_benchmark_start_source": "prior-agent handoff; start time not independently embedded in the benchmark JSON",
+    "first_reviewed_real_gate_commit": "5f51cc00",
+    "first_reviewed_real_gate_commit_local": "2026-11-06T01:29:00+07:00",
+    "direct_candidate_report_written_local": "2026-11-06T01:43:31+07:00",
+    "evaluation_integrity": "The direct candidate run began before the reviewed-real gate was durably committed. Treat its single completed score as consumed and safety-rejecting, not as a protocol-clean promotion test.",
+    "recovery_freeze_contradiction": "The recovery freeze claims reviewed_real_candidate_used_before_freeze=false and candidate scoring never started. That applies only to the aborted orchestrated run, not the earlier direct candidate benchmark. Its global no-exposure claim is false.",
+    "additional_candidate_scoring_allowed": false
+  },
   "date": "2026-11-06",
   "decision": "reject_after_one_shot_reviewed_real_precision_regression",
   "delta_candidate_minus_baseline": {
@@ -59,7 +69,7 @@
     "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
   },
   "production_action": "none_P065_retained",
-  "reviewed_real_policy": "This was the first and only reviewed-real scoring pass for the frozen V57 candidate. The candidate is now closed; real failures may be used only to identify a mechanism to reproduce synthetically for a fresh challenger.",
+  "reviewed_real_policy": "The direct V57 run started before the reviewed-real gate was committed, so it is contaminated as promotion evidence. Its completed result is sufficient to reject V57 on precision and duplicate safety. Do not run V57 on real labels again; real failures may only identify mechanisms to reproduce synthetically for a new challenger.",
   "runtime_freeze": {
     "path": "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v2-runtime-freeze-20261106.json",
     "sha256": "647cb93cd07c4712bddbf35dbd5644d95887d77a2a2d4cf3498531f818abbf1b"
