@@ -168,5 +168,5 @@
   "synthetic_only": true,
   "technical_permutation_atol": 2e-06,
   "technical_smoke": "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-smoke-20261105.json",
-  "technical_smoke_sha256": "f18f0804fc101ac51dc948522f59f80fcc8569a7b139c7499fca562b13057c00"
+  "technical_smoke_sha256": "9fce8629e4f2ad3e73888361924a45129ecd875b0871bd7affd4a41d792eecb0"
 }
