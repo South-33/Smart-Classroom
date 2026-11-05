@@ -443,9 +443,9 @@ Keep the eventual generator interface to one seeded specification through the ex
 ### Current next actions
 
 1. **Keep the routed-count bridge closed:** it contains strong local/multi multiplicity information but failed the frozen dense precision gate, so do not tune or convert it into a runtime event readout.
-2. **Test the already-frozen upstream anonymous multi-trace representation:** preserve several camera-local P065 anonymous set traces through time before global pooling, keep P065 entry exact, and let only a bounded signed hidden residual feed the frozen P065 exit head.
-3. **Run fresh train/dev once under that frozen contract:** require the predeclared overall/dense TP gains with zero overall/family/`triple_exit_close`/`local_double_exit` FP/FN, duplicate or wrong-direction regression. No residual-bound, gate, trace-count, horizon, family-weight, decoder or threshold tuning after dev.
-4. **Keep later gates separate:** only a clean fresh-dev improvement may authorize a separately frozen synthetic holdout, then reviewed-real and Jetson/runtime vetoes. Production remains P065 meanwhile.
+2. **Do not run the staged anonymous set-trace adapter:** it repeats the rejected `multiplicity-trace-preservation` mechanism (the same 2 cameras x 4 frozen P065 set slots, shared causal slot traces and residual into the frozen exit path) with a longer horizon/later injection point. The retained Nov 4 decision requires real camera-local track continuity or a different event objective, not another set-slot residual.
+3. **Use the full-replacement headroom as the next distinct question:** the retained event-set expert gains 27 TP but also 15 FP when used everywhere, while a diagnosis-only world oracle can keep P065 on harmful worlds and recover all 27 TP with no FP increase. Freeze one fresh relative-utility selector that predicts P065-vs-full-replacement preference from runtime-visible burst/world evidence only; do not reuse the old undercount target or a dev-selected threshold.
+4. **Keep later gates separate:** only a clean fresh selector/dev result may authorize a separately frozen runtime replacement test, then synthetic holdout, reviewed-real and Jetson/runtime vetoes. Production remains P065 meanwhile.
 
 ### Experiment memory
 
