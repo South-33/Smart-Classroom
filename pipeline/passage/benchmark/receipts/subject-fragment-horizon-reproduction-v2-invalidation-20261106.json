@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-06",
+  "decision": "invalid_before_synthetic_generation",
+  "kind": "passage_subject_fragment_horizon_reproduction_v2_invalidation",
+  "next": "Freeze v3 with fresh seed after committing the physical-anchor helper; run once.",
+  "original_freeze": {
+    "commit": "952bb09f",
+    "path": "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v2-freeze-20261106.json",
+    "sha256": "5c64ed264f80c2ef95e5ef0f823d88ef1137427c6d85ddaa5b862f77084e1474"
+  },
+  "production_action": "none_P065_retained",
+  "reason": "After the v2 freeze and before any run, the observer helper was corrected so both positive and negative corruption timing is anchored to the same physical 50% handoff/pseudo-handoff point. Truth interpolation is evaluation-only and no longer participates in observer construction. The frozen v2 helper therefore no longer describes the intended label-independent paired experiment.",
+  "reviewed_real_used": false,
+  "run_artifacts_observed": {
+    "result_exists": false
+  },
+  "schema_version": 1
+}
