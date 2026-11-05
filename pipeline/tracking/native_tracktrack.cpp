@@ -523,26 +523,23 @@ public:
                 main_cost.at(row, col) = std::clamp(main_cost.at(row, col) + config_.penalty_low, 0.0F, 1.0F);
             }
         }
-        // Preserve one diagnostic view of rejected lost-track continuity. This
-        // is deliberately detached from matching: it can be scored by Passage
-        // experiments without weakening TrackTrack's identity-safety threshold.
-        // Candidate selection happens only after the frozen assignment so a
-        // lost track that was actually refound by another detection cannot be
-        // offered to a new local track as a predecessor. Evidence values still
-        // come from the original matrix, before iterative assignment removes
-        // rivals.
+        // Preserve one diagnostic view of rejected lost-track continuity from
+        // the untouched matrix. This is deliberately detached from matching:
+        // it can be scored by Passage experiments without weakening
+        // TrackTrack's identity-safety threshold. A lost track may ultimately
+        // match another detection; in that case reciprocal/margin evidence
+        // records the competition instead of hiding it from the diagnostic.
         struct LostPredecessorCandidate {
             std::int64_t track_id = 0;
             AssociationEvidence evidence{};
         };
         std::vector<LostPredecessorCandidate> lost_predecessors(main_cost.cols);
-        auto main_matches = iterative_associate(main_cost, config_.match_thresh, config_.reduce_step);
-        for (int col : main_matches.unmatched_dets) {
+        for (int col = 0; col < main_cost.cols; ++col) {
             if (col >= high_count) continue;
             int best_row = -1;
             float best_cost = std::numeric_limits<float>::infinity();
             int best_count = 0;
-            for (int row : main_matches.unmatched_tracks) {
+            for (int row = 0; row < main_cost.rows; ++row) {
                 if (pool[row]->state != kLost) continue;
                 const float candidate_cost = main_cost.at(row, col);
                 if (candidate_cost + 1.0e-7F < best_cost) {
@@ -560,6 +557,7 @@ public:
                 lost_predecessors[col].evidence = association_evidence(main_cost, best_row, col);
             }
         }
+        auto main_matches = iterative_associate(main_cost, config_.match_thresh, config_.reduce_step);
 
         std::vector<Track*> activated;
         std::vector<Track*> refind;

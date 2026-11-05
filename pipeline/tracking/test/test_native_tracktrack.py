@@ -213,7 +213,7 @@ def test_native_reports_rejected_lost_predecessor_without_changing_assignment() 
         native.close()
 
 
-def test_native_does_not_offer_predecessor_that_was_refound_elsewhere() -> None:
+def test_native_marks_refound_predecessor_as_nonreciprocal_diagnostic() -> None:
     config = _config()
     baseline = TRACKTRACK(args=config)
     native = NativeTrackTrack(config)
@@ -227,9 +227,11 @@ def test_native_does_not_offer_predecessor_that_was_refound_elsewhere() -> None:
             [[100, 100, 200, 350, .90, 0]],
             [],
             # Track 1 is refound by the first detection. The second detection
-            # becomes a new local track, but the already-consumed lost route
-            # must not be exposed as its Passage predecessor candidate.
-            [[104, 100, 204, 350, .90, 0], [184, 100, 284, 350, .90, 0]],
+            # also overlaps its original lost prediction and becomes a new
+            # local track. Preserve that rejected candidate as diagnostics, but
+            # its original-matrix reciprocity must show that the route was
+            # actually preferred/consumed elsewhere.
+            [[104, 100, 204, 350, .90, 0], [130, 100, 230, 350, .90, 0]],
         ):
             boxes = _boxes(rows)
             expected = np.asarray(baseline.update(boxes, img=None), dtype=np.float32)
@@ -245,10 +247,11 @@ def test_native_does_not_offer_predecessor_that_was_refound_elsewhere() -> None:
         assert states[1].association_stage == "main"
         new_state = next(state for state in states.values() if state.track_id != 1)
         assert new_state.association_stage == "new"
-        assert new_state.birth_predecessor_track_id is None
-        assert new_state.birth_predecessor_cost is None
-        assert new_state.birth_predecessor_margin is None
-        assert new_state.birth_predecessor_reciprocal is None
+        assert new_state.birth_predecessor_track_id == 1
+        assert new_state.birth_predecessor_cost is not None
+        assert new_state.birth_predecessor_cost < config.match_thresh
+        assert new_state.birth_predecessor_margin is not None
+        assert new_state.birth_predecessor_reciprocal is False
     finally:
         baseline.reset()
         native.close()

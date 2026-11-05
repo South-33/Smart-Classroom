@@ -110,11 +110,13 @@ continuity; assignments and tracked/lost ordering are unchanged. The October 21
 Jetson replay of 1,798 recorded frames kept those outputs exact and added about
 0.01 ms median per update. Its receipt is in `tracking/output`; recorded cadence
 does not reproduce every live association or establish physical identity accuracy.
-For Passage research, a newly created local track also retains the best still-
-unmatched lost-track candidate from that same original motion cost matrix as a
-diagnostic sidecar. It never changes TrackTrack assignment, IDs or lifecycle and
-is not a relaxed rebind; synthetic scoring must prove it safe before Passage can
-use the candidate ID as a camera-local routing key.
+For Passage research, a newly created local track also retains the best lost-
+track candidate from that same original motion cost matrix as a diagnostic
+sidecar. The candidate can have been refound by another detection; in that case
+the original reciprocal/margin fields expose the competition instead of hiding
+it. It never changes TrackTrack assignment, IDs or lifecycle and is not a relaxed
+rebind. Passage must reject non-reciprocal hints, and synthetic scoring must prove
+the remaining gate safe before the candidate ID can become a camera-local route.
 
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
