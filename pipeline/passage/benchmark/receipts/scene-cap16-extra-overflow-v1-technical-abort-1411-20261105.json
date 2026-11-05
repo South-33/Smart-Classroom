@@ -1,0 +1,12 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_scene_cap16_extra_overflow_v1_technical_abort",
+    "date":  "2026-11-05",
+    "seed":  2026121411,
+    "seed_disposition":  "consumed_technical_only_do_not_reuse",
+    "helper_sha256":  "13e59bc090d8a19f2f03e7320754e4a7c3178a346c8787f387781b7c91a4101c",
+    "failure_stage":  "technical_smoke_after_world_generation",
+    "error":  "RuntimeError: Inference tensors cannot be saved for backward",
+    "diagnosis":  "Tail summaries were produced under torch.inference_mode(), so the trainable branch could not save them for backward. No train/dev population, optimizer step, holdout, reviewed-real replay, runtime change, or production change occurred.",
+    "production_action":  "none_P065_retained"
+}
