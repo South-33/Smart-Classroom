@@ -1,0 +1,62 @@
+{
+  "cache_manifest": {
+    "consumed_independent_dev": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\3e6c16cf3ce811a09f1e15424bdfa766877f091ee7515b4d703e4c52cf4b71b8.pt",
+      "seed": 2026122933,
+      "sha256": "fa0f32c32f9da56c59c269540554e3b7443734c549fb960ae603fdda28752378",
+      "split": "anonymous-attention-independent-dev-v1",
+      "worlds": 124
+    },
+    "train": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\c6824d2ef773887eff0af5bcfc696c8f30a65b9e38008d15f8350dd636f97b24.pt",
+      "seed": 2026122931,
+      "sha256": "655e4acb27789dd5f3341474cb18c24bf773096ed714b2dd89ead80ea0a5fb45",
+      "split": "anonymous-attention-train-v1",
+      "worlds": 246
+    },
+    "validation": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\071ddeb052644abd2e222416f3278ccf0863a3f7a6219e9bd34fc95592e44e51.pt",
+      "seed": 2026122932,
+      "sha256": "2e510adc85881ab4b8d4171befc20de9a23a65c5da3e444459200a5bc7a6abce",
+      "split": "anonymous-attention-validation-v1",
+      "worlds": 124
+    }
+  },
+  "date": "2026-11-06",
+  "execution_abort_sha256": "e376d82f8cf56bdfe7004469207d7f03e7813144078e76f8aa9e1f8ca23e6524",
+  "execution_device_contract": "CUDA is required to reproduce the original selected epoch-7 candidate.",
+  "expected_selection": {
+    "dev_loss": 0.007640805329424354,
+    "epoch": 7,
+    "runtime_key": [
+      35.0,
+      77.0,
+      28.0,
+      5.0,
+      17.0,
+      -0.7867036011080333
+    ]
+  },
+  "fresh_independent_dev": {
+    "configuration": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "seed": 2026122941,
+    "split": "anonymous-attention-independent-dev-recovery-v1"
+  },
+  "kind": "passage_anonymous_temporal_attention_v1_recovery_freeze",
+  "original_freeze_sha256": "19fed6d5ded5510dd5a94f6d414d429b7368c1b7c07580ae34b259dcf186020c",
+  "original_helper_sha256": "d32ae66b9dacf5560364705cf6c7e1b0b28deefcfc36f61381b9e9dce5181bd9",
+  "production_action": "none_P065_retained",
+  "recovery_contract": "No train/validation regeneration, no scientific setting change, no threshold search and no new selection. Reconstruct the deterministic CUDA-selected model from the exact frozen train/validation caches and original model seed, require epoch/loss/runtime-key parity, then generate one fresh independent-dev population from the predeclared seed and score it once. The consumed 2933 dev result is not used for selection or scoring.",
+  "recovery_helper_sha256": "be73f31a30d0fcf9c84d03e5b9d6661c2815f61d79c270c30cfc4ca252ac9275",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_deterministic_reconstruction_and_first_dev_score"
+}

@@ -1,0 +1,85 @@
+{
+  "cache_manifest": {
+    "consumed_independent_dev": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\3e6c16cf3ce811a09f1e15424bdfa766877f091ee7515b4d703e4c52cf4b71b8.pt",
+      "seed": 2026122933,
+      "sha256": "fa0f32c32f9da56c59c269540554e3b7443734c549fb960ae603fdda28752378",
+      "split": "anonymous-attention-independent-dev-v1",
+      "worlds": 124
+    },
+    "train": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\c6824d2ef773887eff0af5bcfc696c8f30a65b9e38008d15f8350dd636f97b24.pt",
+      "seed": 2026122931,
+      "sha256": "655e4acb27789dd5f3341474cb18c24bf773096ed714b2dd89ead80ea0a5fb45",
+      "split": "anonymous-attention-train-v1",
+      "worlds": 246
+    },
+    "validation": {
+      "path": "pipeline\\passage\\training\\output\\scene-crossing-datasets\\071ddeb052644abd2e222416f3278ccf0863a3f7a6219e9bd34fc95592e44e51.pt",
+      "seed": 2026122932,
+      "sha256": "2e510adc85881ab4b8d4171befc20de9a23a65c5da3e444459200a5bc7a6abce",
+      "split": "anonymous-attention-validation-v1",
+      "worlds": 124
+    }
+  },
+  "date": "2026-11-06",
+  "decision": "execution_aborted_before_first_independent_dev_score",
+  "error": "RuntimeError: evaluation tensors were on cuda:0 while the newly reloaded P065 baseline remained on CPU",
+  "failure_stage": "independent_dev_baseline_scoring",
+  "invalid_cpu_retry": {
+    "branch_sha256": "0894e924e58fec00e01de4acb7e85269e99814dc67214542e835c5920dfa4a44",
+    "detailed_metrics_used_for_recovery_selection": false,
+    "reason_invalid": "The retry ran under the system Python where torch.cuda.is_available() was false. Changing the execution device changed the frozen validation selection from CUDA epoch 7 to CPU epoch 6. Its independent-dev score therefore cannot qualify the original frozen candidate and dev seed 2026122933 is retired.",
+    "result_path": "pipeline\\passage\\benchmark\\receipts\\anonymous-temporal-attention-v1-invalid-cpu-retry-result-20261106.json",
+    "result_sha256": "6df5e8be6fc5da495bd4c61f1984eaa2360b8ed25276ec3d62513c34ac611f4b",
+    "run_state_path": "pipeline\\passage\\benchmark\\receipts\\anonymous-temporal-attention-v1-invalid-cpu-retry-run-state-20261106.json",
+    "run_state_sha256": "8202ccc4cd6c6d22c2bf871cfc368f5050a498880112f10992712a2346746d27",
+    "selected_epoch": 6
+  },
+  "kind": "passage_anonymous_temporal_attention_v1_execution_abort",
+  "original_cuda_selection_observed_before_abort": {
+    "note": "The first run selected this state on CUDA and then failed at baseline scoring. Its transient run-state was later overwritten by the invalid CPU retry; these values are the captured pre-abort console/run-state values and must be reproduced exactly before any fresh independent-dev score.",
+    "selected_epoch": 7,
+    "selected_validation_loss": 0.007640805329424354,
+    "selected_validation_runtime_key": [
+      35.0,
+      77.0,
+      28.0,
+      5.0,
+      17.0,
+      -0.7867036011080333
+    ]
+  },
+  "original_freeze": {
+    "helper_sha256": "d32ae66b9dacf5560364705cf6c7e1b0b28deefcfc36f61381b9e9dce5181bd9",
+    "path": "pipeline\\passage\\benchmark\\receipts\\anonymous-temporal-attention-v1-freeze-20261105.json",
+    "sha256": "19fed6d5ded5510dd5a94f6d414d429b7368c1b7c07580ae34b259dcf186020c"
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scientific_state_before_abort": {
+    "branch_written": false,
+    "independent_dev_generated": true,
+    "independent_dev_scored": false,
+    "result_written": false,
+    "reviewed_real_used": false,
+    "selected_epoch": 7,
+    "selected_validation_loss": 0.007640805329424354,
+    "selected_validation_runtime_key": [
+      35.0,
+      77.0,
+      28.0,
+      5.0,
+      17.0,
+      -0.7867036011080333
+    ],
+    "train_generated": true,
+    "training_completed": true,
+    "validation_generated": true
+  },
+  "seed_disposition": "Original train/validation/model seeds are consumed and may only reconstruct the already-selected CUDA candidate from exact cached train/validation bytes. Original independent-dev seed 2026122933 is consumed by the invalid CPU retry and may not be scored again. Recovery must use the separately frozen fresh dev seed.",
+  "technical_crash_receipt": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\anonymous-temporal-attention-v1-technical-crash-20261106.json",
+    "sha256": "d0b13c2206955a05b2910427e6d2976cf9d87406b8dc04987d879f1e645fd913"
+  }
+}

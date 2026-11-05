@@ -1,0 +1,24 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_anonymous_temporal_attention_v1_technical_crash",
+    "date":  "2026-11-06",
+    "scientific_decision":  "none_technical_failure_before_result",
+    "last_run_state":  {
+                           "date":  "2026-11-05",
+                           "helper_sha256":  "d32ae66b9dacf5560364705cf6c7e1b0b28deefcfc36f61381b9e9dce5181bd9",
+                           "independent_dev_seed":  2026122933,
+                           "kind":  "passage_anonymous_temporal_attention_v1_run_state",
+                           "model_seed":  2026122934,
+                           "schema_version":  1,
+                           "stage":  "training",
+                           "train_seed":  2026122931,
+                           "train_worlds":  246,
+                           "trainable_parameters":  8320,
+                           "validation_seed":  2026122932,
+                           "validation_worlds":  124
+                       },
+    "result_exists":  false,
+    "branch_exists":  false,
+    "reviewed_real_used":  false,
+    "retry_policy":  "Exact frozen helper/seeds/model/decoder; only dataset generation concurrency changes from host recommendation 2 to 1. Resource scheduling is semantics-preserving per resource_policy.py."
+}
