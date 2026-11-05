@@ -670,7 +670,12 @@ switch ($Action) {
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithModels explicitly when a new
         # Jetson needs the large checkpoint payload.
-        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" (@("-RecordDeploymentManifest") + $ForwardArgs) }
+        Invoke-TimedStep "Source sync" {
+            & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "jetson_sync.ps1") -RecordDeploymentManifest @ForwardArgs
+            if ($LASTEXITCODE -ne 0) {
+                throw "Source sync failed with exit code $LASTEXITCODE."
+            }
+        }
         $remoteDeploy = @"
 service=smartcampus-engine.service
 echo 'Holding the GPU-heavy engine stopped while preparing runtime artifacts'
@@ -725,8 +730,9 @@ python jetson/deploy/check_deployment_alignment.py --summary
         $deployResult.stage = $deployStage
         Write-DeployResult $deployResult
         Invoke-TimedStep "Remote deployment" {
-            Invoke-HelperDirect "jetson_exec.ps1" @{
-                Command = $remoteDeploy
+            & (Join-Path $PSScriptRoot "jetson_exec.ps1") -Command $remoteDeploy
+            if ($LASTEXITCODE -ne 0) {
+                throw "Remote deployment failed with exit code $LASTEXITCODE."
             }
         }
         $deployTimer.Stop()
