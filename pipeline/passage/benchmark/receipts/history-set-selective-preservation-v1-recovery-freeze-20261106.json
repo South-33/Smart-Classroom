@@ -1,0 +1,100 @@
+{
+  "allowed_change": "Map each frozen gate key train_<stat>_min to the existing adaptation stat <stat>. No scientific parameter or generated population changes.",
+  "cache_policy": "The already-generated deterministic train and validation synthetic populations may be reused because no model training, selection, independent-dev generation, or result observation occurred before the abort.",
+  "date": "2026-11-06",
+  "execution_abort_sha256": "5d1cc8904d5a010917ddb250c1e58f7751dbf0663d3fccc73400be87ee21ef26",
+  "helper_sha256": "a123e390036a6d3c54c0f59a11217c805d38164ef91e8acaae166a978ff83e2c",
+  "kind": "passage_history_set_selective_preservation_v1_recovery_freeze",
+  "original_freeze_sha256": "c5da8abcbd612441f2e7bf5b49b0df58568c718c7ad3f75f7822216d4b0eb504",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "train_dense_free_observable_exit_misses_min": 12,
+    "train_free_observable_exit_misses_min": 20,
+    "train_sequential_exit_free_observable_exit_misses_min": 4
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "history_lags_steps": [
+      1,
+      4,
+      8,
+      16,
+      32
+    ],
+    "history_slots_per_lag": 2,
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_seed": 2026123023,
+    "learning_rate": 0.0002,
+    "model_seed": 2026123024,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 192,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.01,
+      "tangential_edge_transfer": 16
+    },
+    "train_seed": 2026123021,
+    "training_device": "cuda",
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026123022,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_after_execution_only_abort_before_any_model_training_or_selection",
+  "synthetic_acceptance": {
+    "dense_error_reduction_min": 2,
+    "dense_fp_increase_max": 1,
+    "dense_tp_gain_min": 1,
+    "duplicate_increase_max": 0,
+    "local_error_increase_max": 1,
+    "multi_error_increase_max": 1,
+    "overall_error_reduction_min": 2,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "sequential_exit_duplicate_increase_max": 0,
+    "sequential_exit_fp_increase_max": 0,
+    "sequential_exit_tp_gain_min": 1,
+    "wrong_direction_increase_max": 0
+  }
+}

@@ -32,6 +32,7 @@ from pipeline.passage.training.train import _match_events_to_truth
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / 'pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt'
 FREEZE = ROOT / 'pipeline/passage/benchmark/receipts/history-set-selective-preservation-v1-freeze-20261106.json'
+RECOVERY_FREEZE = ROOT / 'pipeline/passage/benchmark/receipts/history-set-selective-preservation-v1-recovery-freeze-20261106.json'
 RESULT = ROOT / 'pipeline/passage/benchmark/receipts/history-set-selective-preservation-v1-result-20261106.json'
 RUN_STATE = ROOT / 'pipeline/passage/benchmark/receipts/history-set-selective-preservation-v1-run-state-20261106.json'
 SELECTED_STATE = ROOT / 'pipeline/passage/output/tmp/history-set-selective-preservation-v1-selected-20261106.pt'
@@ -279,7 +280,18 @@ def freeze():
 
 def _require_freeze():
     f=json.loads(FREEZE.read_text(encoding='utf-8'))
-    if f.get('helper_sha256')!=sha256_file(Path(__file__)) or f.get('owner_sources')!=_source_hashes() or f.get('source_p065',{}).get('sha256')!=sha256_file(SOURCE): raise RuntimeError('V58 freeze binding changed')
+    current_helper = sha256_file(Path(__file__))
+    if f.get('helper_sha256') != current_helper:
+        if not RECOVERY_FREEZE.is_file():
+            raise RuntimeError('V58 helper changed after freeze without a frozen execution recovery')
+        recovery = json.loads(RECOVERY_FREEZE.read_text(encoding='utf-8'))
+        if (
+            recovery.get('helper_sha256') != current_helper
+            or recovery.get('original_freeze_sha256') != sha256_file(FREEZE)
+            or recovery.get('owner_sources') != _source_hashes()
+        ):
+            raise RuntimeError('V58 recovery freeze binding changed')
+    if f.get('owner_sources')!=_source_hashes() or f.get('source_p065',{}).get('sha256')!=sha256_file(SOURCE): raise RuntimeError('V58 freeze binding changed')
     return f
 
 
@@ -294,7 +306,11 @@ def run():
         source,meta,digest=_source_model(); thresholds=tuple(tuple(float(v) for v in row) for row in meta['thresholds']); prominence=float(meta['architecture']['peak_prominence'])
         train_patterns=_pattern_map('history-set-selective-preservation-v1-train',PROTOCOL['train_seed'],PROTOCOL['train']); val_patterns=_pattern_map('history-set-selective-preservation-v1-validation',PROTOCOL['validation_seed'],PROTOCOL['validation'])
         train_fit,stats=_selective_training_examples(source,train,train_patterns,thresholds=thresholds,prominence=prominence,device=device)
-        failed=[k for k,v in POPULATION_GATE.items() if int(stats[k.replace('train_','')])<int(v)]
+        failed=[]
+        for gate_key, minimum in POPULATION_GATE.items():
+            stat_key = gate_key.removeprefix('train_').removesuffix('_min')
+            if int(stats[stat_key]) < int(minimum):
+                failed.append(gate_key)
         if failed: raise RuntimeError(f'V58 frozen adaptation population gate failed {failed}: {stats}')
         source2,_,_= _source_model(); model=_candidate_model(source2,PROTOCOL['model_seed']); trainable=[n for n,p in model.named_parameters() if p.requires_grad]
         _write_state('training',train_worlds=len(train),validation_worlds=len(validation),adaptation_stats=stats,trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad))

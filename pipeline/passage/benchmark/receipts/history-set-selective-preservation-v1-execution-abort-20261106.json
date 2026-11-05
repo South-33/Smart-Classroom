@@ -1,0 +1,18 @@
+{
+  "candidate_result_observed": false,
+  "cause": "The frozen population-gate keys include train_ and _min while the adaptation-stat keys include neither affix. The gate lookup failed before any comparison could be evaluated.",
+  "date": "2026-11-06",
+  "epoch_selected": false,
+  "error": "KeyError: free_observable_exit_misses_min",
+  "independent_dev_generated": false,
+  "kind": "passage_history_set_selective_preservation_v1_execution_abort",
+  "original_freeze_sha256": "c5da8abcbd612441f2e7bf5b49b0df58568c718c7ad3f75f7822216d4b0eb504",
+  "original_helper_sha256": "dea90a995b830384dff6f0c65ea03a300b87aa606724c4a27ff960acfce1da58",
+  "production_action": "none_P065_retained",
+  "recovery_scope": "Fix only the gate-key to stat-key name mapping. Reuse the deterministic frozen train/validation synthetic populations; do not change data, model, gate thresholds, optimizer, selection key or decoder.",
+  "reviewed_real_used": false,
+  "run_state_sha256": "677edb9f24c6303ef11c5c12b7df85a635013e5cf2c4c6d37e9a590c572999df",
+  "schema_version": 1,
+  "stage": "population_gate_after_train_and_validation_generation_before_training",
+  "training_started": false
+}
