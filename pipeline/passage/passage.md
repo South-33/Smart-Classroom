@@ -1,4 +1,4 @@
-# Passage
+﻿# Passage
 
 Passage detects anonymous entry/exit events from the existing two-camera perception stream. It is enabled in production; named attendance and live room presence have independent owners. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
 
@@ -140,7 +140,9 @@ Recent synthetic results narrow the next step:
 
 - Replacing the whole exit decoder with an authoritative identity-free temporal-set model did not transfer. V1 selected epoch 9 after validation dense error improved, but untouched independent dev fell from 148 TP / 22 FP / 29 FN to 120 TP / 23 FP / 57 FN; dense crowd fell from 40 TP / 15 FP / 16 FN to 22 TP / 14 FP / 34 FN. The from-scratch temporal-set decoder is closed before reviewed-real replay. [Temporal-set result](benchmark/receipts/temporal-set-exit-decoder-v1-result-20261106.json).
 
-**Active iteration:** preserve P065's learned current-frame exit function and add separate anonymous causal history-set inputs before camera pooling. Initialize the expanded decoder exactly at P065 by copying its current-frame weights and zeroing only the new history columns, then allow that P065-initialized decoder to adapt under source-function preservation. Historical people remain independent anonymous evidence after they disappear from the current frame; no numeric tracker ID, hard correspondence, ReID, stale emitted person token or cross-camera identity is introduced. Keep P065 entry, cap-8 admission, intended raw-input exclusions, decoder thresholds/prominence and settlement exact. Require dense TP nonregression plus dense/overall error improvement on fresh untouched synthetic dev before any reviewed-real replay.
+- The P065-preserving history-set decoder is the first clean challenger to pass the frozen target gate. On untouched independent dev it improved overall from 148 TP / 30 FP / 35 FN to 151 TP / 28 FP / 32 FN, while dense crowd improved from 46 TP / 22 FP / 16 FN to 47 TP / 20 FP / 15 FN. Local multiplicity and multi-crossing each gained one TP without extra FP; duplicates rose only from 11 to the allowed 12 and wrong-direction stayed 5. The candidate is authorized for runtime integration, not reviewed-real replay yet. [Temporal-set V2 result](benchmark/receipts/temporal-set-exit-decoder-v2-result-20261106.json).
+
+**Active iteration:** integrate the exact selected temporal-set V2 into the bounded streaming runtime without changing its learned function. Preserve P065 entry, exact decoder thresholds/prominence, settlement, cap-8 admission and zero raw-input columns. Prove batch/step parity including the 32-step anonymous history ring, bind the exact selected-state hash into a production-compatible checkpoint, and freeze that checkpoint before any reviewed-real replay. If runtime integration changes outputs beyond numerical tolerance, reject the integration rather than retraining on these consumed seeds.
 
 The recently rejected full-replacement world selector is closed: its synthetic replacement expert contained useful worlds, but the frozen zero-FP selector recovered only 1 of 9 helpful validation worlds and stopped before independent dev. Do not tune that consumed split or build another selector over the same pooled evidence. [Selector result](benchmark/receipts/burst-full-replacement-utility-selector-v1-result-20261105.json).
 
@@ -178,7 +180,7 @@ Keep these constraints because rediscovering them is expensive:
 
 ### Camera geometry and selection
 
-Both cameras are mounted at head height beside the doorway. Review navigation selects recorded boxes with `bbox.y2 >= 0.95 × source_frame_height`, paired within two source seconds. This is a candidate filter, not a physical rule: the doorway can permit genuine crossings outside one view, and detector failures can also prevent contact. The selected suite therefore conditions coverage on paired contact; expand candidate-blind footage outside the filter to assess those misses. An outside passby plus seated people inside does not qualify if the inside boxes never reach the bottom.
+Both cameras are mounted at head height beside the doorway. Review navigation selects recorded boxes with `bbox.y2 >= 0.95 Ã— source_frame_height`, paired within two source seconds. This is a candidate filter, not a physical rule: the doorway can permit genuine crossings outside one view, and detector failures can also prevent contact. The selected suite therefore conditions coverage on paired contact; expand candidate-blind footage outside the filter to assess those misses. An outside passby plus seated people inside does not qualify if the inside boxes never reach the bottom.
 
 Paired contact is necessary for this selection rule, not sufficient evidence of crossing. A nearby seated person's box can also reach the bottom while an unrelated person passes outside; keep that as a useful negative control.
 
@@ -292,3 +294,4 @@ windows, 710 pairs and about 56 seconds of 960x540 video recorded at 2 or 15 FPS
 It is not original 30 FPS evidence. Crossing truth covers three source sessions;
 other windows and named identities remain unscored. Expand defensible truth and
 field coverage when evaluating those cases; real footage remains evaluation-only.
+
