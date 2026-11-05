@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-05",
+  "dev_seed": 2026122313,
+  "error": "RuntimeError: selector validation threshold failed frozen true-positive minimum: 1 < 3",
+  "failure_stage": "selector_training",
+  "helper_sha256": "86605136c9a07c9f477df3846e81af354ce348671f51253f31744c00967918f3",
+  "kind": "passage_burst_full_replacement_utility_selector_v1_run_state",
+  "model_seed": 2026122314,
+  "reserved_runtime_seed": 2026122316,
+  "schema_version": 1,
+  "selector_model_seed": 2026122315,
+  "selector_train_seed": 2026122312,
+  "stage": "reject_before_runtime",
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\burst_full_replacement_utility_selector\\run.py\", line 2570, in _run\n    selector_threshold, selector_validation_threshold = _select_threshold(\n                                                        ^^^^^^^^^^^^^^^^^^\n  File \"D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\burst_full_replacement_utility_selector\\run.py\", line 1561, in _select_threshold\n    raise RuntimeError(\nRuntimeError: selector validation threshold failed frozen true-positive minimum: 1 < 3\n",
+  "train_seed": 2026122311
+}
