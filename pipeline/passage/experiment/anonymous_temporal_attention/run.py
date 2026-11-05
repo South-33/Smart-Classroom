@@ -33,16 +33,16 @@ from pipeline.passage.training.source_binding import sha256_file
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v1-freeze-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v1-result-20261105.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v1-run-state-20261105.json"
-BRANCH = ROOT / "pipeline/passage/output/tmp/anonymous-temporal-attention-v1-20261105.pt"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v2-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v2-result-20261106.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v2-run-state-20261106.json"
+BRANCH = ROOT / "pipeline/passage/output/tmp/anonymous-temporal-attention-v2-20261106.pt"
 
 PROTOCOL = {
-    "train_seed": 2026122931,
-    "validation_seed": 2026122932,
-    "independent_dev_seed": 2026122933,
-    "model_seed": 2026122934,
+    "train_seed": 2026122951,
+    "validation_seed": 2026122952,
+    "independent_dev_seed": 2026122953,
+    "model_seed": 2026122954,
     "epochs": 8,
     "batch_size": 4,
     "learning_rate": 3e-4,
@@ -120,8 +120,8 @@ def _write_run_state(stage: str, **extra: Any) -> None:
         RUN_STATE,
         {
             "schema_version": 1,
-            "kind": "passage_anonymous_temporal_attention_v1_run_state",
-            "date": "2026-11-05",
+            "kind": "passage_anonymous_temporal_attention_v2_run_state",
+            "date": "2026-11-06",
             "stage": stage,
             "helper_sha256": sha256_file(Path(__file__)),
             **{key: int(value) for key, value in PROTOCOL.items() if key.endswith("seed")},
@@ -295,8 +295,8 @@ def _acceptance(base: Mapping[str, Any], candidate: Mapping[str, Any]) -> dict[s
 
 def _technical_smoke() -> dict[str, Any]:
     source, metadata, _digest = _source_model()
+    torch.manual_seed(2026122950)
     model = AnonymousTemporalAttentionModel(source).eval()
-    torch.manual_seed(2026122930)
     batch, steps = 2, 40
     people = torch.randn(batch, steps, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_DIM)
     mask = torch.rand(batch, steps, len(live.CAMERA_ROLES), live.MAX_PEOPLE) > 0.35
@@ -307,6 +307,7 @@ def _technical_smoke() -> dict[str, Any]:
         epoch0 = float((candidate - base).abs().max().item())
 
         active_source, _active_meta, _active_digest = _source_model()
+        torch.manual_seed(2026122955)
         active = AnonymousTemporalAttentionModel(active_source).eval()
         active.project.weight.normal_(mean=0.0, std=0.025)
         active.project.bias.normal_(mean=0.0, std=0.01)
@@ -316,7 +317,7 @@ def _technical_smoke() -> dict[str, Any]:
         permutation = torch.empty_like(mask, dtype=torch.long)
         permuted_people = people.clone()
         permuted_mask = mask.clone()
-        generator = torch.Generator().manual_seed(2026122935)
+        generator = torch.Generator().manual_seed(2026122956)
         for b in range(batch):
             for t in range(steps):
                 for c in range(len(live.CAMERA_ROLES)):
@@ -368,8 +369,8 @@ def freeze() -> dict[str, Any]:
     source, metadata, digest = _source_model()
     payload = {
         "schema_version": 1,
-        "kind": "passage_anonymous_temporal_attention_v1_freeze",
-        "date": "2026-11-05",
+        "kind": "passage_anonymous_temporal_attention_v2_freeze",
+        "date": "2026-11-06",
         "status": "frozen_before_fresh_train_validation_or_independent_dev_generation",
         "question": "Can identity-free same-camera temporal attention before person pooling recover dense sequential exits without precision regression?",
         "protocol": PROTOCOL,
@@ -378,6 +379,7 @@ def freeze() -> dict[str, Any]:
         "decoder_contract": "P065 thresholds and peak prominence remain exact; no candidate calibration",
         "entry_contract": "P065 entry function remains exact and frozen",
         "input_contract": "attention sees only frozen P065 exit person embeddings; exact-zero exit raw input columns therefore remain excluded",
+        "model_initialization_contract": "torch model_seed is applied before constructing query/key/value/project parameters and is reset by the shared trainer before optimization",
         "identity_policy": "same-camera anonymous person sets at fixed causal lags; no numeric track ID, appearance/ReID, names or cross-camera identity",
         "technical_smoke": _technical_smoke(),
         "owner_sources": {path: sha256_file(ROOT / path) for path in SOURCE_PATHS},
@@ -408,17 +410,18 @@ def run() -> dict[str, Any]:
     frozen = _require_freeze()
     if any(path.exists() for path in (RESULT, RUN_STATE, BRANCH)):
         raise RuntimeError("fresh anonymous attention artifacts already exist; do not reuse seeds")
-    with exclusive_heavy_job(ROOT, action="anonymous-temporal-attention-v1"):
+    with exclusive_heavy_job(ROOT, action="anonymous-temporal-attention-v2"):
         _write_run_state("building_train")
-        train = _build_examples("anonymous-attention-train-v1", PROTOCOL["train_seed"], PROTOCOL["train"])
+        train = _build_examples("anonymous-attention-train-v2", PROTOCOL["train_seed"], PROTOCOL["train"])
         _write_run_state("building_validation", train_worlds=len(train))
-        validation = _build_examples("anonymous-attention-validation-v1", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        validation = _build_examples("anonymous-attention-validation-v2", PROTOCOL["validation_seed"], PROTOCOL["validation"])
 
         source, metadata, digest = _source_model()
         if digest != frozen["source_p065"]["sha256"]:
             raise RuntimeError("P065 changed during anonymous attention run")
         thresholds = tuple(tuple(float(value) for value in row) for row in metadata["thresholds"])
         prominence = float(metadata["architecture"]["peak_prominence"])
+        torch.manual_seed(int(PROTOCOL["model_seed"]))
         model = AnonymousTemporalAttentionModel(source)
         trainable = [name for name, parameter in model.named_parameters() if parameter.requires_grad]
         if any(name.startswith("source.") for name in trainable):
@@ -451,11 +454,12 @@ def run() -> dict[str, Any]:
 
         _write_run_state("building_independent_dev", selected_epoch=int(selected_epoch))
         independent = _build_examples(
-            "anonymous-attention-independent-dev-v1",
+            "anonymous-attention-independent-dev-v2",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
         )
         baseline_source, _meta, _sha = _source_model()
+        baseline_source = baseline_source.to(device)
         baseline = _compact(training.evaluate(
             baseline_source, independent, thresholds=thresholds,
             peak_prominence=prominence, device=device,
@@ -475,7 +479,7 @@ def run() -> dict[str, Any]:
             BRANCH.parent.mkdir(parents=True, exist_ok=True)
             torch.save(
                 {
-                    "kind": "anonymous_temporal_attention_v1_branch",
+                    "kind": "anonymous_temporal_attention_v2_branch",
                     "source_p065_sha256": digest,
                     "protocol": PROTOCOL,
                     "selected_epoch": int(selected_epoch),
@@ -486,8 +490,8 @@ def run() -> dict[str, Any]:
 
         result = {
             "schema_version": 1,
-            "kind": "passage_anonymous_temporal_attention_v1_result",
-            "date": "2026-11-05",
+            "kind": "passage_anonymous_temporal_attention_v2_result",
+            "date": "2026-11-06",
             "decision": (
                 "integrate_runtime_and_freeze_before_reviewed_real"
                 if acceptance["pass"]
