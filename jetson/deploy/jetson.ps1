@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "check", "doctor", "health", "diagnose", "soak", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "deploy-status", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "check", "doctor", "health", "diagnose", "soak", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -36,6 +36,7 @@ $passageReviewOutputRelative = "pipeline/passage/review/output"
 $passageVideoReviewsRelative = "$passageReviewOutputRelative/video_reviews"
 $passageReviewTransfersRelative = "$passageReviewOutputRelative/transfers"
 $passageVideoTransportsRelative = "$passageReviewOutputRelative/video_transports"
+$deployResultPath = Join-Path $repoRoot "jetson\deploy\output\latest-deploy-result.json"
 
 $exclusiveJetsonActions = @(
     "deploy",
@@ -465,6 +466,52 @@ function Get-LocalCommit {
     return $value.ToLowerInvariant()
 }
 
+function Write-DeployResult {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.IDictionary]$Result
+    )
+    $directory = Split-Path -Parent $deployResultPath
+    New-Item -ItemType Directory -Force -Path $directory | Out-Null
+    $temporary = "$deployResultPath.tmp-$PID"
+    $json = $Result | ConvertTo-Json -Depth 6
+    [IO.File]::WriteAllText(
+        $temporary,
+        $json + [Environment]::NewLine,
+        [Text.UTF8Encoding]::new($false)
+    )
+    Move-Item -LiteralPath $temporary -Destination $deployResultPath -Force
+}
+
+function Show-DeployStatus {
+    if (-not (Test-Path -LiteralPath $deployResultPath -PathType Leaf)) {
+        Write-Host "No deploy result has been recorded yet."
+        Write-Host "receipt=$deployResultPath"
+        return
+    }
+    $row = Get-Content -LiteralPath $deployResultPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $processAlive = $false
+    if ([string]$row.status -eq "running" -and $null -ne $row.pid) {
+        $processAlive = $null -ne (
+            Get-Process -Id ([int]$row.pid) -ErrorAction SilentlyContinue
+        )
+    }
+    [ordered]@{
+        status = [string]$row.status
+        stage = [string]$row.stage
+        source_commit = [string]$row.source_commit
+        pid = $row.pid
+        process_alive = $processAlive
+        started_at_utc = $row.started_at_utc
+        finished_at_utc = $row.finished_at_utc
+        elapsed_seconds = $row.elapsed_seconds
+        runtime_verified = [bool]$row.runtime_verified
+        alignment_verified = [bool]$row.alignment_verified
+        error = $row.error
+        receipt = $deployResultPath
+    } | ConvertTo-Json -Depth 4
+}
+
 function Invoke-DeploymentAlignment {
     Invoke-CurrentRemotePython "jetson/deploy/check_deployment_alignment.py" @("--summary")
 }
@@ -474,6 +521,7 @@ function Show-Help {
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
+    Write-Host "  .\dev.ps1 jetson deploy-status  Read the last durable deploy result without touching the Jetson"
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
     Write-Host "  .\dev.ps1 jetson passage-review status|pull|save ...  Check coverage, pull review batches, and save labels"
@@ -583,8 +631,34 @@ try {
 switch ($Action) {
     "deploy" {
         $phaseCount = 7
+        $deployStarted = [DateTimeOffset]::UtcNow
+        $deployTimer = [Diagnostics.Stopwatch]::StartNew()
+        $deployStage = "starting"
+        $deployCommit = Get-LocalCommit
+        $deployResult = [ordered]@{
+            schema_version = 1
+            action = "deploy"
+            status = "running"
+            stage = $deployStage
+            source_commit = $deployCommit
+            pid = $PID
+            started_at_utc = $deployStarted.ToString("o")
+            finished_at_utc = $null
+            elapsed_seconds = $null
+            runtime_verified = $false
+            alignment_verified = $false
+            error = $null
+        }
+        Write-DeployResult $deployResult
+        try {
+        $deployStage = "connection"
+        $deployResult.stage = $deployStage
+        Write-DeployResult $deployResult
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
+        $deployStage = "source_sync"
+        $deployResult.stage = $deployStage
+        Write-DeployResult $deployResult
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
             throw "pnpm is required to build the dashboard before deployment."
@@ -645,14 +719,45 @@ if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( r
 fi
 echo '[7/$phaseCount] Verifying the deployed source payload'
 python jetson/deploy/check_deployment_alignment.py --summary
-trap - EXIT
+        trap - EXIT
 "@
+        $deployStage = "remote_deployment"
+        $deployResult.stage = $deployStage
+        Write-DeployResult $deployResult
         Invoke-TimedStep "Remote deployment" {
             Invoke-HelperDirect "jetson_exec.ps1" @{
                 Command = $remoteDeploy
             }
         }
+        $deployTimer.Stop()
+        $deployResult.status = "passed"
+        $deployResult.stage = "complete"
+        $deployResult.finished_at_utc = [DateTimeOffset]::UtcNow.ToString("o")
+        $deployResult.elapsed_seconds = [Math]::Round($deployTimer.Elapsed.TotalSeconds, 3)
+        $deployResult.runtime_verified = $true
+        $deployResult.alignment_verified = $true
+        Write-DeployResult $deployResult
         Write-Host "Jetson deploy passed."
+        Write-Host "Deploy result: $deployResultPath"
+        }
+        catch {
+            if ($deployTimer.IsRunning) {
+                $deployTimer.Stop()
+            }
+            $deployResult.status = "failed"
+            $deployResult.stage = $deployStage
+            $deployResult.finished_at_utc = [DateTimeOffset]::UtcNow.ToString("o")
+            $deployResult.elapsed_seconds = [Math]::Round($deployTimer.Elapsed.TotalSeconds, 3)
+            $deployResult.error = $_.Exception.Message
+            Write-DeployResult $deployResult
+            throw
+        }
+    }
+    "deploy-status" {
+        if ($ForwardArgs.Count -gt 0) {
+            throw "Usage: .\dev.ps1 jetson deploy-status"
+        }
+        Show-DeployStatus
     }
     "alignment" {
         if ($ForwardArgs.Count -gt 0) {
