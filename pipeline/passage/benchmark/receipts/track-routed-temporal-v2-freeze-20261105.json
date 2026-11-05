@@ -1,0 +1,123 @@
+{
+  "capacity_contract": "Production cap-8 person admission is unchanged; cap-16 remains closed.",
+  "date": "2026-11-05",
+  "decoder_contract": "P065 thresholds and peak prominence remain exact; no V7 threshold calibration.",
+  "entry_contract": "P065 entry weights, inputs, decoder and behavior remain exact.",
+  "helper_sha256": "508b8b7bf1019e4876f1d3057901fbedd29737bd485592954f4f834c5794ffda",
+  "identity_policy": "Camera-local TrackTrack IDs are equality/routing keys only. Numeric values never enter learned tensors, routes never cross cameras, and any missing-token gap resets route state.",
+  "if_real_fails": "Reject the frozen candidate; do not retune from reviewed-real results.",
+  "if_synthetic_fails": "Reject before reviewed-real replay; do not tune consumed V7 seeds.",
+  "kind": "passage_track_routed_temporal_v2_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "d404bc9a0f876cf8cde6f5b235c1e73b4b5b092173c235bd96b469f9c3dc6db3",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "efbc423852b3fa09e35112c464ebe45b027826f85215f343b6ebbbecccc26a10",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "071174bd857fb2699e5a097a869fa6b9fcc681d323f08dbd8e7e76dbd5a9a37b",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "pre_freeze_routing_smoke": {
+    "active_person_permutation_max_abs_error": 9.5367431640625e-07,
+    "active_route_renumber_max_abs_error": 0.0,
+    "epoch0_max_abs_error_vs_p065_exit": 0.0,
+    "feature_tensor_parity": true,
+    "identity_policy": "camera-local numeric track IDs are routing keys only; values never enter learned tensors and are never linked across cameras",
+    "person_permutation_max_abs_error": 9.5367431640625e-07,
+    "route_renumber_max_abs_error": 0.0,
+    "runtime_branch_max_abs_error": 0.0,
+    "track_birth_shift_max_abs_error": 0.0,
+    "worlds": 15
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "adaptation_scope": "dense_focal_non_dense_full_preservation_v1",
+    "batch_size": 4,
+    "dataset_workers": 2,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 8,
+    "independent_dev_counts": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_scale": 0.005,
+    "independent_dev_seed": 2026122873,
+    "learning_rate": 0.0003,
+    "model_seed": 2026122874,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 1.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "train_scale": 0.01,
+    "train_seed": 2026122871,
+    "validation_counts": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 8
+    },
+    "validation_scale": 0.005,
+    "validation_seed": 2026122872,
+    "weight_decay": 0.0001
+  },
+  "question": "Can cap-8 camera-local temporal routing before anonymous exit pooling recover crowded/close exits on the corrected balanced merge/split simulator without the false-event, duplicate, or wrong-direction regressions of the prior routed residual?",
+  "real_acceptance": {
+    "duplicate_increase_max": 0,
+    "fn_reduction_min": 2,
+    "fp_increase_max": 0,
+    "precision_regression_max": 0.0,
+    "recall_gain_min": 1e-09,
+    "tp_gain_min": 2,
+    "wrong_direction_increase_max": 0
+  },
+  "real_manifest_reserved_for_one_shot_comparison": {
+    "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_fresh_train_validation_or_dev_generation",
+  "synthetic_acceptance": {
+    "dense_error_reduction_min": 2,
+    "dense_fp_increase_max": 1,
+    "duplicate_increase_max": 1,
+    "local_error_increase_max": 1,
+    "multi_error_increase_max": 1,
+    "overall_error_reduction_min": 2,
+    "overall_precision_regression_max": 0.01,
+    "overall_recall_regression_max": 0.0,
+    "wrong_direction_increase_max": 1
+  },
+  "training_contract": "Dense worlds provide exit focal supervision. Dense non-positive ticks use one-sided no-increase preservation; non-dense families have focal supervision masked and full P065 source preservation. Only route temporal/project parameters are trainable."
+}
