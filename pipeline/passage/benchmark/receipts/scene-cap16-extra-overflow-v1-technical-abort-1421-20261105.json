@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-05",
+  "diagnosis": "Technical-only source-binding abort. The smoke itself reported nonzero branch gradient and passed its runtime checks, but it cannot bind a freeze because the helper changed before receipt emission. No train/dev population, scientific optimizer step, holdout, reviewed-real replay, runtime change, or production change occurred.",
+  "error": "helper changed on disk during technical smoke; the reported metrics came from the already-loaded 1421 code while helper_sha256 was read from a newer file",
+  "failure_stage": "technical_smoke_after_world_generation",
+  "kind": "passage_scene_cap16_extra_overflow_v1_technical_abort",
+  "production_action": "none_P065_retained",
+  "provenance_note": "A concurrent in-memory process later wrote a smoke with seed 2026121421 but the newer helper file hash after the helper changed. That mixed-provenance smoke was deleted and is not evidence.",
+  "schema_version": 1,
+  "seed": 2026121421,
+  "seed_disposition": "consumed_technical_only_do_not_reuse"
+}

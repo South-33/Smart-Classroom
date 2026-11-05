@@ -45,7 +45,7 @@ CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-overflow-v1-2
 
 PRODUCTION_CAPACITY = 8
 CANDIDATE_CAPACITY = 16
-TECHNICAL_SEED = 2026121416
+TECHNICAL_SEED = 2026121422
 PERMUTATION_ATOL = 2e-6
 PROTOCOL = {
     "technical_seed": TECHNICAL_SEED,
@@ -372,7 +372,8 @@ def _encode_rows(base: live.SceneCrossingDirectionalModel, rows: Sequence[PairRo
         tail_people=row.candidate.people[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY,:].to(device)
         tail_mask=row.candidate.people_mask[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY].to(device)
         summary=_tail_summary(base.exit_expert.person,tail_people,tail_mask).cpu()
-        active=tail_mask.any(dim=(-1,-2)).cpu()
+        current_active=tail_mask.any(dim=(-1,-2)).cpu()
+        active=_tail_history_active(current_active)
         output.append(EncodedRow(
             row=row,summary=summary,active=active,base_overflow=b_logits,
             target=row.baseline.event_labels[:,1,1].clone(),
@@ -416,7 +417,8 @@ class ExtraTokenOverflowBranch(nn.Module):
         value=self.frame(summary).transpose(1,2)
         for block in self.temporal: value=block(value)
         raw=self.head(value.transpose(1,2)).squeeze(-1)
-        extra=torch.clamp(2.0*torch.sigmoid(raw)-1.0,min=0.0,max=1.0)
+        centered=2.0*torch.sigmoid(raw)-1.0
+        extra=torch.maximum(centered,torch.zeros_like(centered))
         return extra*active.to(extra.dtype)
 
 
@@ -549,7 +551,8 @@ def _events_with_branch(
         tail_people=row.candidate.people[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY,:].to(device)
         tail_mask=row.candidate.people_mask[...,PRODUCTION_CAPACITY:CANDIDATE_CAPACITY].to(device)
         summary=_tail_summary(base.exit_expert.person,tail_people,tail_mask).unsqueeze(0)
-        active=tail_mask.any(dim=(-1,-2)).unsqueeze(0)
+        current_active=tail_mask.any(dim=(-1,-2)).unsqueeze(0)
+        active=_tail_history_active(current_active)
         extra=branch(summary,active)[0]
         combined=b_logits.clone()
         combined[:,1,1]=_combine_overflow(b_logits[:,1,1],extra)
@@ -617,11 +620,15 @@ def _state_sha(model: torch.nn.Module) -> str:
 
 def _technical_smoke() -> dict[str,Any]:
     if SMOKE.exists(): raise FileExistsError(SMOKE)
+    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-overflow-v1-smoke"):
+        return _technical_smoke_locked()
+
+
+def _technical_smoke_locked() -> dict[str,Any]:
     base,_metadata,source_sha=live.load_scene_crossing_checkpoint(SOURCE)
     base.requires_grad_(False)
     source_state=_state_sha(base)
-    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-overflow-v1-smoke"):
-        rows=[_pair_for_item(item,prove_baseline_parity=(i==0)) for i,item in enumerate(_technical_items())]
+    rows=[_pair_for_item(item,prove_baseline_parity=(i==0)) for i,item in enumerate(_technical_items())]
     exercised=[row for row in rows if bool(_tail_active(row).any().item())]
     if not exercised: raise RuntimeError("extra-token smoke did not exercise tail tokens")
     row=exercised[0]
@@ -633,8 +640,13 @@ def _technical_smoke() -> dict[str,Any]:
         permuted=_tail_summary(base.exit_expert.person,tail_people[...,perm,:],tail_mask[...,perm])
     permutation_error=float((summary-permuted).abs().max())
     branch=ExtraTokenOverflowBranch()
-    zero_extra=branch(summary.unsqueeze(0),tail_mask.any(dim=(-1,-2)).unsqueeze(0))
+    current_active=tail_mask.any(dim=(-1,-2)).unsqueeze(0)
+    history_active=_tail_history_active(current_active)
+    zero_extra=branch(summary.unsqueeze(0),history_active)
     zero_max=float(zero_extra.abs().max())
+    history_probe=_tail_history_active(torch.tensor([[True]+[False]*31],dtype=torch.bool))
+    history_persistence_ok=bool(history_probe[0,:31].all().item() and not bool(history_probe[0,31].item()))
+    empty_history_ok=not bool(_tail_history_active(torch.zeros((1,40),dtype=torch.bool)).any().item())
     forced_summary=torch.ones((1,1,SUMMARY_DIM))
     forced_active=torch.ones((1,1),dtype=torch.bool)
     forced_base=torch.tensor([[-1.0]])
@@ -660,16 +672,20 @@ def _technical_smoke() -> dict[str,Any]:
         "feature_parity":True,"top8_camera_lifecycle_parity":True,
         "tail_summary_permutation_max_error":permutation_error,"permutation_atol":PERMUTATION_ATOL,
         "zero_initialized_extra_max":zero_max,"tail_empty_identity_logit_max_error":identity_error,
+        "tail_history_steps":int(PROTOCOL["tail_history_steps"]),
+        "tail_history_persistence_ok":history_persistence_ok,
+        "tail_history_empty_ok":empty_history_ok,
         "forced_positive_gradient_l1":gradient,"initial_events_exact":baseline_events[wid]==candidate_events[wid],
         "source_state_sha256":source_state,
-        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact-zero initialization, trainable bounded probability-OR merge, exact no-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
+        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact 31-tick causal tail-history gating, exact-zero initialization, trainable bounded probability-OR merge, exact never-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
     }
     if permutation_error>PERMUTATION_ATOL: raise RuntimeError(f"tail summary permutation drift {permutation_error} exceeds {PERMUTATION_ATOL}")
     if zero_max!=0.0 or identity_error!=0.0: raise RuntimeError("extra-token branch is not exact-zero/identity at initialization")
+    if not history_persistence_ok or not empty_history_ok: raise RuntimeError("extra-token causal history gate is incorrect")
     if gradient<=0.0: raise RuntimeError("extra-token zero initialization has no useful gradient")
     if not result["initial_events_exact"]: raise RuntimeError("zero-initialized branch changed P065 events")
     if _state_sha(base)!=source_state: raise RuntimeError("technical smoke changed P065 state")
-    SMOKE.parent.mkdir(parents=True,exist_ok=True); SMOKE.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    SMOKE.parent.mkdir(parents=True,exist_ok=True); SMOKE.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
     return result
 
 
@@ -677,14 +693,14 @@ def _freeze_payload() -> dict[str,Any]:
     return {
         "schema_version":1,"kind":"passage_scene_cap16_extra_overflow_v1_freeze","date":"2026-11-05",
         "status":"frozen_before_fresh_train_or_dev_generation","synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
-        "question":"Can learnable evidence from anonymous slots 9-16 improve dense/multiplicity recall when P065 is frozen and the branch can only supplement exit overflow on tail-active ticks?",
+        "question":"Can learnable evidence from anonymous slots 9-16 improve dense/multiplicity recall when P065 is frozen and the branch can only supplement exit overflow during its exact 31-tick causal tail-history window?",
         "production_baseline":{"path":str(SOURCE.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(SOURCE)},
         "protocol":PROTOCOL,"population_gate":POPULATION_GATE,"acceptance":ACCEPTANCE,
         "technical_smoke":str(SMOKE.relative_to(ROOT)).replace("\\","/"),"technical_smoke_sha256":sha256_file(SMOKE) if SMOKE.is_file() else None,
         "technical_permutation_atol":PERMUTATION_ATOL,"helper_sha256":sha256_file(Path(__file__)),"owner_sources":source_bindings(scored_runtime_only=True),
-        "architecture":"Freeze P065. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, causal dilations 1/2/4/8, and one scalar head. The head initializes exactly zero. p_extra=clamp(2*sigmoid(raw)-1,0,1)*tail_active.",
-        "merge":"Only exit-overflow changes: bounded probability OR with frozen P065 overflow. Entry and exit-primary remain exact; no suppression is possible and no-tail ticks are bit-exact P065.",
-        "loss":"Use the standard P065 CenterNet-style focal loss on the existing exit-overflow heatmap target, masked to supervised tail-active ticks only. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels or P065-event matching define the target.",
+        "architecture":"Freeze P065. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, causal dilations 1/2/4/8, and one scalar head. The branch receptive field is exactly 31 model ticks (about 1.5 s at the fixed 20 Hz model clock). Its output is gated by whether any extra token occurred inside that same causal history. The head initializes exactly zero and maps raw score to bounded additive probability max(2*sigmoid(raw)-1, 0), whose zero-boundary tie gradient remains trainable.",
+        "merge":"Only exit-overflow changes: bounded probability OR with frozen P065 overflow. Entry and exit-primary remain exact; no suppression is possible and sequences with no extra-token activity are bit-exact P065.",
+        "loss":"Use the standard P065 CenterNet-style focal loss on the existing exit-overflow heatmap target, masked to supervised ticks whose exact 31-tick causal branch history contains extra-token activity. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels or P065-event matching define the target.",
         "selection":"Generate and preflight fresh train and independent dev before optimization. Deterministically split eligible train by family/pattern/exit-count. Select epoch only by internal validation overflow focal loss with epoch 0 eligible. Score independent dev once after selection.",
         "prior_evidence":"Raw frozen-P065 cap16 on fresh 2026121312 produced no TP gain and +1 dense FP/duplicate, while full cap16 retraining improved recall but overfired globally. This branch isolates learnable extra-token evidence while making all <=8-token scenes exact by construction.",
         "retired_technical_attempts":[
@@ -692,6 +708,16 @@ def _freeze_payload() -> dict[str,Any]:
                 "seed":2026121411,
                 "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-technical-abort-1411-20261105.json",
                 "reason":"technical smoke reached fresh technical world generation, then aborted because cached tail summaries were inference tensors and could not enter autograd; no science started",
+            },
+            {
+                "seed":2026121416,
+                "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-draft-smoke-1416-20261105.json",
+                "reason":"tail-active-only technical smoke passed, but the design was superseded before science because its gate could close before the branch's causal evidence reached the delayed event decision",
+            },
+            {
+                "seed":2026121421,
+                "receipt":"pipeline/passage/benchmark/receipts/scene-cap16-extra-overflow-v1-technical-abort-1421-20261105.json",
+                "reason":"technical smoke metrics were produced by already-loaded code while the helper changed on disk before receipt emission, so source binding was invalid; no science started",
             }
         ],
         "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121415. Reviewed real/runtime remain later vetoes.",
@@ -712,7 +738,7 @@ def _write_rejection(stage: str,error: Exception,**extra) -> dict[str,Any]:
             f"reserved_holdout_seed_{PROTOCOL['reserved_holdout_seed']}":"retired_unused_do_not_reuse",
         },**extra,
     }
-    RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
     return result
 
 
@@ -772,7 +798,7 @@ def _run() -> dict[str,Any]:
         "seed_disposition":{f"train_seed_{PROTOCOL['train_seed']}":"consumed_do_not_reuse",f"dev_seed_{PROTOCOL['dev_seed']}":"consumed_do_not_reuse",f"model_seed_{PROTOCOL['model_seed']}":"consumed_do_not_reuse",f"reserved_holdout_seed_{PROTOCOL['reserved_holdout_seed']}":"reserved_only_if_dev_passes_otherwise_retired_do_not_reuse"},
         "policy":"Fresh synthetic branch gate. P065 stays frozen; only a tail-token exit-overflow supplement is learned. No threshold calibration, holdout, reviewed-real replay, runtime change or production change occurred.",
     }
-    RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    RESULT.parent.mkdir(parents=True,exist_ok=True); RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
     return result
 
 
