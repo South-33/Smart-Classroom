@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "error": "NameError: replace is not defined",
+  "helper_sha256": "e06e770210447e71469c94072618dbf96d876ded9efe235cb9f3749563940036",
+  "kind": "passage_scene_cap16_exit_expert_v1_technical_abort",
+  "policy": "Execution/provenance abort only. No model-quality inference; no train/dev/holdout/reviewed-real use.",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scientific_generation_started": false,
+  "seed": 2026121216,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "stage": "technical_smoke"
+}

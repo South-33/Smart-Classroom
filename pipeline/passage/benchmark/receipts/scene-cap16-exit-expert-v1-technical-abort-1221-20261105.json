@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "error": "permutation_logit_max_error 1.1920928955078125e-06 exceeded technical 1e-6 tolerance",
+  "helper_sha256": "ca5a17401fc00cb56dc71cc30d08692d1f40f0c0771cb7304c4a35f96cd1826e",
+  "kind": "passage_scene_cap16_exit_expert_v1_technical_abort",
+  "policy": "Execution/provenance abort only. FP32 reduction-order difference; no model-quality inference and no train/dev/holdout/reviewed-real use.",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scientific_generation_started": false,
+  "seed": 2026121221,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "stage": "technical_smoke"
+}

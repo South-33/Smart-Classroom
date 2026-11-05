@@ -1,0 +1,56 @@
+{
+  "baseline_feature_parity": true,
+  "cap16_shapes": [
+    [
+      199,
+      2,
+      16,
+      93
+    ],
+    [
+      420,
+      2,
+      16,
+      93
+    ],
+    [
+      146,
+      2,
+      16,
+      93
+    ],
+    [
+      391,
+      2,
+      16,
+      93
+    ],
+    [
+      526,
+      2,
+      16,
+      93
+    ],
+    [
+      116,
+      2,
+      16,
+      93
+    ]
+  ],
+  "date": "2026-11-05",
+  "entry_events_exact": true,
+  "finite_exit_only_loss": true,
+  "gradient_l1": 10.33162681137037,
+  "helper_sha256": "e8e5165f235ab617f81d94db9463e7aa7ef11723b5e6968b20732ff202422f64",
+  "initial_exit_state_sha256": "b499cb792da90ba7c97ce504c598315a953115e159f201b5bf6c5092b775b002",
+  "kind": "passage_scene_cap16_exit_expert_v1_smoke",
+  "permutation_logit_max_error": 9.5367431640625e-07,
+  "policy": "Technical-only smoke. No train/dev population, threshold selection, holdout, reviewed-real replay, runtime change, or production change.",
+  "schema_version": 1,
+  "seed": 2026121211,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "top8_prefix_parity": true,
+  "worlds": 6
+}
