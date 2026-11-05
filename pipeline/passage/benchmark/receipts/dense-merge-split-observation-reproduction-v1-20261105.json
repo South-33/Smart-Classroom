@@ -1,0 +1,71 @@
+{
+  "antecedent_capacity_gate": {
+    "cap16_dense_two_plus_ap": 0.07484567906766953,
+    "cap8_dense_two_plus_ap": 0.18424952852029752,
+    "decision": "reject_before_runtime",
+    "delta": -0.10940384945262799,
+    "lesson": "Expanded routed capacity is not the dense precision fix; move upstream to observation fidelity.",
+    "result": "pipeline/passage/benchmark/receipts/track-routed-window-count-cap16-v1-result-20261105.json"
+  },
+  "date": "2026-11-05",
+  "decision": "use_dense_merge_split_observation_process_for_next_exit_challenger",
+  "kind": "passage_dense_merge_split_observation_reproduction_v1",
+  "next_step": "Train one frozen exit-only challenger from P065 on fresh synthetic data with P065 entry exact; select/calibrate on synthetic only, then use independent synthetic dev before any reviewed-real replay.",
+  "owner_sources": {
+    "pipeline/passage/test/test_synthetic.py": "d0c3134d425a6b5a4d31ec65d7290a75c9c89bc72c10ec9454f690019958a490",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1"
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_role": {
+    "mechanism": "Dense/close reviewed exits retain crossing observations but show heavy inside-camera short-lived local-track turnover and replacement around the event.",
+    "numeric_parameter_fitting": false,
+    "reference": "pipeline/passage/benchmark/receipts/reviewed-miss-mechanism-triage-20261103.json",
+    "training_or_calibration": false,
+    "use": "failure-mechanism selection only"
+  },
+  "schema_version": 1,
+  "synthetic_reproduction": {
+    "after": {
+      "dense_no_crossing": {
+        "actor_camera_pairs": 9,
+        "extra_local_track_ids": 2,
+        "fragmented_pairs": 2,
+        "max_ids_per_pair": 2,
+        "merge_start_probability": 0.061
+      },
+      "dense_turnback": {
+        "actor_camera_pairs": 13,
+        "extra_local_track_ids": 13,
+        "fragmented_pairs": 8,
+        "max_ids_per_pair": 4,
+        "merge_start_probability": 0.103
+      }
+    },
+    "artifact_policy": "Seed-varied, temporally coherent overlapping-box merge/split bursts are applied to every dense pattern, including no-crossing and turnback controls; 20% of dense worlds remain artifact-free. Values are a broad synthetic robustness envelope and were not fitted to real labels or candidate predictions.",
+    "base_seed": 2026122801,
+    "before": {
+      "dense_no_crossing": {
+        "actor_camera_pairs": 9,
+        "extra_local_track_ids": 0,
+        "fragmented_pairs": 0,
+        "max_ids_per_pair": 1
+      },
+      "dense_turnback": {
+        "actor_camera_pairs": 13,
+        "extra_local_track_ids": 8,
+        "fragmented_pairs": 5,
+        "max_ids_per_pair": 4
+      },
+      "source_git_head": "10dd169e"
+    },
+    "physical_worlds_unchanged": true,
+    "runtime_path": "Detector artifacts feed production TrackTrack before Passage features; synthetic actor IDs remain scorer-only.",
+    "split": "dense-churn-baseline",
+    "worlds": 8
+  },
+  "validation": {
+    "command": ".\\dev.ps1 test pipeline/passage/test/test_synthetic.py -q -k \"detector_artifact or dense_crowd_curriculum\"",
+    "focused_tests": "2 passed, 45 deselected"
+  }
+}

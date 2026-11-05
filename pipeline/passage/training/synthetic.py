@@ -254,6 +254,8 @@ class SyntheticDetectorArtifactProfile:
     merge_probability: float = 0.0
     duplicate_jitter_fraction: float = 0.012
     merge_min_iou: float = 0.08
+    merge_burst_min_frames: int = 1
+    merge_burst_max_frames: int = 1
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.duplicate_probability <= 1.0:
@@ -264,6 +266,17 @@ class SyntheticDetectorArtifactProfile:
             raise ValueError("duplicate jitter must be non-negative")
         if not 0.0 <= self.merge_min_iou <= 1.0:
             raise ValueError("merge minimum IoU must be within [0, 1]")
+        if self.merge_burst_min_frames < 1:
+            raise ValueError("merge burst minimum must be positive")
+        if self.merge_burst_max_frames < self.merge_burst_min_frames:
+            raise ValueError("merge burst maximum must be >= minimum")
+
+
+@dataclass(slots=True)
+class _DetectorArtifactState:
+    rng: random.Random
+    merge_remaining: int = 0
+    merge_sources: tuple[str, str] | None = None
 
 
 @dataclass(slots=True)
@@ -308,12 +321,17 @@ def _detector_artifacts(
     frame_index: int,
     camera: Camera,
     profile: SyntheticDetectorArtifactProfile,
+    state: _DetectorArtifactState | None = None,
 ) -> tuple[np.ndarray, list[str], list[dict[str, Any]], list[tuple[str, ...]]]:
     rows = [np.asarray(row, dtype=np.float32).copy() for row in detections]
     actors = [str(value) for value in actor_ids]
     overlap_rows = [dict(value) for value in overlaps]
     sources: list[tuple[str, ...]] = [(actor_id,) for actor_id in actors]
-    rng = random.Random(_derived_seed(world_seed, f"detector-artifacts:{role}:{frame_index}"))
+    rng = (
+        state.rng
+        if state is not None
+        else random.Random(_derived_seed(world_seed, f"detector-artifacts:{role}:{frame_index}"))
+    )
 
     if len(rows) >= 2 and profile.merge_probability > 0.0:
         candidate_pairs = [
@@ -322,8 +340,38 @@ def _detector_artifacts(
             for j in range(i + 1, len(rows))
             if _box_iou(rows[i][:4], rows[j][:4]) >= profile.merge_min_iou
         ]
-        if candidate_pairs and rng.random() < profile.merge_probability:
-            left, right = rng.choice(candidate_pairs)
+        selected_pair: tuple[int, int] | None = None
+        if state is not None and state.merge_remaining > 0 and state.merge_sources is not None:
+            expected = frozenset(state.merge_sources)
+            selected_pair = next(
+                (
+                    pair
+                    for pair in candidate_pairs
+                    if frozenset((actors[pair[0]], actors[pair[1]])) == expected
+                ),
+                None,
+            )
+            if selected_pair is None:
+                state.merge_remaining = 0
+                state.merge_sources = None
+            else:
+                state.merge_remaining -= 1
+                if state.merge_remaining == 0:
+                    state.merge_sources = None
+        if selected_pair is None and candidate_pairs and rng.random() < profile.merge_probability:
+            selected_pair = rng.choice(candidate_pairs)
+            if state is not None and profile.merge_burst_max_frames > 1:
+                burst_frames = rng.randint(
+                    profile.merge_burst_min_frames,
+                    profile.merge_burst_max_frames,
+                )
+                state.merge_remaining = burst_frames - 1
+                state.merge_sources = (
+                    actors[selected_pair[0]],
+                    actors[selected_pair[1]],
+                )
+        if selected_pair is not None:
+            left, right = selected_pair
             first, second = rows[left], rows[right]
             left_actor = actors[left]
             right_actor = actors[right]
@@ -1099,6 +1147,12 @@ def runtime_track_replay(
         role: random.Random(_derived_seed(world.seed, f"inference-cadence:{role}"))
         for role in cameras
     }
+    detector_artifact_states = {
+        str(role): _DetectorArtifactState(
+            random.Random(_derived_seed(world.seed, f"detector-artifact-state:{role}"))
+        )
+        for role in cameras
+    }
     gap_until_ms = {role: float("-inf") for role in cameras}
     seen_roles: set[str] = set()
     last_timestamp_ms = {str(role): 0.0 for role in cameras}
@@ -1161,6 +1215,7 @@ def runtime_track_replay(
                 frame_index=frame_index,
                 camera=camera,
                 profile=detector_artifact_profile,
+                state=detector_artifact_states[str(role)],
             )
 
         before = known_track_ids(role)

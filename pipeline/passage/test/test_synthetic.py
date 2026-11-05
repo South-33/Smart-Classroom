@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import random
 from collections import Counter
 from pathlib import Path
 
@@ -190,6 +191,43 @@ def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
 
     assert max(peak_tracks(item, "inside") for item in items) > 8
     assert max(peak_tracks(item, "outside") for item in items) >= 3
+
+
+def test_dense_crowd_curriculum_applies_merge_split_stress_to_controls_too() -> None:
+    counts = CurriculumCounts(
+        ordinary=0,
+        crowded=0,
+        mirrored_crowded=0,
+        slow_out_and_back=0,
+        archive_failure_per_pattern=0,
+        reverse_edge_negative=0,
+        multi_crossing=0,
+        continuous_stream=0,
+        local_multiplicity=0,
+        handoff_robustness=0,
+        dense_crowd=8,
+    )
+    items = build_curriculum(
+        split="unit-dense-merge-split",
+        counts=counts,
+        base_seed=3581,
+    )
+
+    assert {item.world.pattern for item in items} == {
+        "dense_entry",
+        "dense_exit",
+        "dense_double_entry",
+        "dense_double_exit",
+        "dense_counterflow",
+        "dense_no_crossing",
+        "dense_shuttle",
+        "dense_turnback",
+    }
+    for item in items:
+        assert item.observation_options is not None
+        artifacts = item.observation_options["detector_artifacts"]
+        assert artifacts["name"] == "synthetic_dense_merge_split_v1"
+        assert artifacts["merge_burst_max_frames"] >= artifacts["merge_burst_min_frames"] >= 6
 
 
 def test_synthetic_scorer_labels_are_opt_in_and_runtime_aligned() -> None:
@@ -840,6 +878,7 @@ from pipeline.passage.training.synthetic import (
     SyntheticPoseProfile,
     SyntheticPoseObserver,
     SyntheticVisibilityProfile,
+    _DetectorArtifactState,
     _detector_artifacts,
     assert_runtime_boundary,
     generate_passage_detection_stream,
@@ -1579,6 +1618,45 @@ def test_detector_artifact_stage_can_force_duplicate_and_merged_rows_before_trac
     )
     assert len(duplicated) == 2
     assert sources == [("actor-a",), ("actor-a",)]
+
+
+def test_detector_merge_burst_persists_for_the_same_overlapping_pair() -> None:
+    camera = installed_research_cameras()["inside"]
+    rows = np.asarray(
+        [
+            [400, 200, 700, 900, 0.90, 0.0],
+            [450, 220, 750, 920, 0.88, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    profile = SyntheticDetectorArtifactProfile(
+        merge_probability=0.01,
+        merge_min_iou=0.01,
+        merge_burst_min_frames=3,
+        merge_burst_max_frames=3,
+    )
+    state = _DetectorArtifactState(
+        random.Random(7),
+        merge_remaining=2,
+        merge_sources=("actor-a", "actor-b"),
+    )
+
+    merged, _actors, _overlaps, sources = _detector_artifacts(
+        rows,
+        ["actor-a", "actor-b"],
+        [{"fraction": 0.0}, {"fraction": 0.0}],
+        world_seed=1,
+        role="inside",
+        frame_index=2,
+        camera=camera,
+        profile=profile,
+        state=state,
+    )
+
+    assert len(merged) == 1
+    assert set(sources[0]) == {"actor-a", "actor-b"}
+    assert state.merge_remaining == 1
+    assert state.merge_sources == ("actor-a", "actor-b")
 
 
 def test_wrong_person_pose_payload_still_goes_through_production_pose_matcher() -> None:

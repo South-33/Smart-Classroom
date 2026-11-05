@@ -1,0 +1,14 @@
+{
+  "cap16_epoch": 8,
+  "cap8_epoch": 8,
+  "date": "2026-11-05",
+  "decision": "reject_before_runtime",
+  "dev_seed": 2026122713,
+  "helper_sha256": "f5a49187823e5a50d0b33387274258a0011470f8a0736c1c0ef388b180ac86ce",
+  "kind": "passage_track_routed_window_count_cap16_v1_run_state",
+  "model_seed": 2026122714,
+  "reserved_runtime_seed": 2026122715,
+  "schema_version": 1,
+  "stage": "completed",
+  "train_seed": 2026122712
+}

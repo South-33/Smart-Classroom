@@ -442,14 +442,38 @@ def build_curriculum(
                 )
             )
     if counts.dense_crowd:
-        add(
-            "dense_crowd",
-            generate_dense_crowd_worlds(
-                counts.dense_crowd,
-                split=_family_split(split, "dense-crowd"),
-                base_seed=base_seed + 89,
-            ),
+        dense_worlds = generate_dense_crowd_worlds(
+            counts.dense_crowd,
+            split=_family_split(split, "dense-crowd"),
+            base_seed=base_seed + 89,
         )
+        for world in dense_worlds:
+            # Dense controls previously stayed much cleaner than dense
+            # crossings at the tracker boundary. That let a model treat local
+            # ID fragmentation as crossing evidence. Exercise the production
+            # tracker with deterministic merge/split bursts on both positive
+            # and no-crossing worlds. Keep some worlds artifact-free so the
+            # family does not teach the opposite shortcut either.
+            rng = random.Random(int(world.seed) ^ 0xD35E5A17)
+            clean_control = rng.random() < 0.20
+            artifact_options = {
+                "name": "synthetic_dense_merge_split_v1",
+                "duplicate_probability": 0.0,
+                "merge_probability": (
+                    0.0 if clean_control else rng.uniform(0.05, 0.14)
+                ),
+                "duplicate_jitter_fraction": 0.0,
+                "merge_min_iou": rng.uniform(0.035, 0.10),
+                "merge_burst_min_frames": rng.randint(6, 12),
+                "merge_burst_max_frames": rng.randint(30, 54),
+            }
+            items.append(
+                CurriculumWorld(
+                    family="dense_crowd",
+                    world=world,
+                    observation_options={"detector_artifacts": artifact_options},
+                )
+            )
     if counts.tangential_edge_transfer:
         add(
             "tangential_edge_transfer",
