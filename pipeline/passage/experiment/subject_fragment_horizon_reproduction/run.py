@@ -25,11 +25,11 @@ from pipeline.passage.training.worlds import truth_for_crowded_world
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v1-freeze-20261106.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v1-result-20261106.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v2-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v2-result-20261106.json"
 PROTOCOL = {
-    "seed": 2026123801,
-    "split": "subject-fragment-horizon-reproduction-v1",
+    "seed": 2026123901,
+    "split": "subject-fragment-horizon-reproduction-v2",
     "handoff_worlds": 128,
     "arms": {"fragment_1500ms": 1500.0, "fragment_1300ms": 1300.0, "fragment_900ms": 900.0, "fragment_600ms": 600.0},
     "source_fps": [15.0, 20.0, 30.0],
@@ -139,7 +139,7 @@ def freeze():
     if FREEZE.exists() or RESULT.exists(): raise RuntimeError("fragment-horizon artifacts already exist")
     _m,meta,digest=_source_model()
     payload={
-        "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v1_freeze","date":"2026-11-06",
+        "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v2_freeze","date":"2026-11-06",
         "status":"frozen_before_fresh_synthetic_generation","protocol":PROTOCOL,
         "question":"Does shortening only the respawned source fragment across P065's existing 1250/750 ms motion horizons create low-score fragmented exits while the matched fragmented-retreat negative stays safe?",
         "comparison_contract":"Same fresh physical subject-fragment worlds in every observer arm. For a given world, every arm uses the same deterministic retirement blackout and source FPS; only the time between source respawn and the handoff/pseudo-handoff anchor changes. Positive and negative differ only by crossing versus matched retreat physics.",
@@ -163,7 +163,7 @@ def run():
     if RESULT.exists(): raise RuntimeError("fragment-horizon seed already consumed")
     if not torch.cuda.is_available(): raise RuntimeError("CUDA required")
     device=torch.device("cuda")
-    with exclusive_heavy_job(ROOT,action="subject-fragment-horizon-reproduction-v1"):
+    with exclusive_heavy_job(ROOT,action="subject-fragment-horizon-reproduction-v2"):
         rows=_build()
         model,meta,digest=_source_model(); model=model.to(device).eval()
         thresholds=tuple(tuple(float(v) for v in row) for row in meta["thresholds"]); prominence=float(meta["architecture"]["peak_prominence"])
@@ -201,7 +201,7 @@ def run():
             }
         clean=[arm for arm,row in summaries.items() if row["clean_reproduction"]]
         result={
-            "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v1_result","date":"2026-11-06",
+            "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v2_result","date":"2026-11-06",
             "decision":"mechanism_reproduced_with_subject_fragment_horizon" if clean else "mechanism_not_reproduced_fix_observer_or_input_hypothesis",
             "arm_summary":summaries,"clean_reproduction_arms":clean,"detail":detail,
             "freeze":{"path":str(FREEZE.relative_to(ROOT)),"sha256":sha256_file(FREEZE)},"helper_sha256":sha256_file(Path(__file__)),

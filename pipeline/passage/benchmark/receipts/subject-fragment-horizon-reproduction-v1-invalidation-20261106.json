@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-06",
+  "decision": "invalid_before_synthetic_generation",
+  "kind": "passage_subject_fragment_horizon_reproduction_v1_invalidation",
+  "next": "Freeze identical v2 design with fresh seed after committing helper bytes; then run once.",
+  "original_freeze": {
+    "helper_sha256": "c8a380a0f7e65ac16c8c017def1d065b5fa6dd15f071daa85055da922adf84f1",
+    "path": "pipeline\\passage\\benchmark\\receipts\\subject-fragment-horizon-reproduction-v1-freeze-20261106.json",
+    "sha256": "b61c14d66a06b5c05ed1cffd7094f6824e5a76574d6d66420adba379647d4be9"
+  },
+  "production_action": "none_P065_retained",
+  "reason": "The committed helper bytes changed only because Git normalized line endings after the v1 freeze hash was written. The first run failed its helper binding before _build() and before any fresh physical world or observation generation.",
+  "reviewed_real_used": false,
+  "run_artifacts_observed": {
+    "result_exists": false
+  },
+  "schema_version": 1
+}
