@@ -1,0 +1,63 @@
+{
+  "correct_runtime_exit_lane_thresholds": [
+    0.45,
+    0.35
+  ],
+  "corrected_missed_truth_rows": [
+    {
+      "corrected_below_all_exit_lane_thresholds": true,
+      "corrected_max_threshold_margin": -0.020548534393310558,
+      "overflow_max_probability": 0.13658437132835388,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.42945146560668945,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0043"
+    },
+    {
+      "corrected_below_all_exit_lane_thresholds": true,
+      "corrected_max_threshold_margin": -0.04299978613853456,
+      "overflow_max_probability": 0.1075475662946701,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.40700021386146545,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0083"
+    }
+  ],
+  "corrected_negative_summary": {
+    "max_threshold_margin": {
+      "max": 0.24416522979736327,
+      "min": -0.28162369728088377,
+      "p50": -0.1978027567267418,
+      "p95": 0.11311905980110168
+    },
+    "settled_exit_events": 2,
+    "worlds": 48
+  },
+  "corrected_positive_summary": {
+    "below_all_lane_threshold_misses": 2,
+    "miss_max_threshold_margin": {
+      "max": -0.020548534393310558,
+      "min": -0.04299978613853456,
+      "p50": -0.03177416026592256,
+      "p95": -0.021671096980571757
+    },
+    "observable_exit_truths": 48,
+    "settled_matches": 46,
+    "settled_misses": 2
+  },
+  "date": "2026-11-06",
+  "decision": "mechanism_not_cleanly_reproduced_fix_synthetic_observation_before_model",
+  "decision_changed": false,
+  "interpretation": "Both settled positive misses remain below the real exit thresholds, but there are only two such misses and matched reacquisition negatives still emit two false exits. The family therefore remains an insufficiently clean reproduction and does not authorize model, threshold, prominence, settlement, or reviewed-real tuning.",
+  "issue": "The diagnostic compared time x lane exit probabilities with thresholds[exit_direction_index]. Checkpoint thresholds are lane x direction, so the primary exit threshold was read as 0.55 instead of 0.45. Runtime decoding was never affected.",
+  "kind": "passage_sparse_handoff_score_reproduction_v1_threshold_axis_correction",
+  "original_probe_exit_lane_thresholds": [
+    0.55,
+    0.35
+  ],
+  "original_result": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\sparse-handoff-score-reproduction-v1-result-20261106.json",
+    "sha256": "ab98f1a6e8beff1389c42d4c3a6fabfb909353028ea6f3b875418672464b2315"
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1
+}

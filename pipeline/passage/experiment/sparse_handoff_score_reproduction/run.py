@@ -1,4 +1,4 @@
-﻿"""Fresh synthetic reproduction of P065 sparse-handoff low-score exit misses.
+"""Fresh synthetic reproduction of P065 sparse-handoff low-score exit misses.
 
 This is diagnosis only. It evaluates frozen P065 on matched handoff positives and
 inside-churn negatives, using the production decoder/settlement. Reviewed-real
@@ -205,7 +205,13 @@ def run() -> dict[str, Any]:
         prominence = float(metadata["architecture"]["peak_prominence"])
         logits_rows = training._logits_for_examples(model, examples, device=device)
         exit_index = live.DIRECTIONS.index("exit")
-        exit_thresholds = torch.tensor(thresholds[exit_index], dtype=torch.float32)
+        # Checkpoint thresholds are stored lane x direction, while logits here
+        # are sliced to time x lane for one direction.  Select the exit value
+        # from every lane instead of treating the exit direction index as a
+        # threshold-row index.
+        exit_thresholds = torch.tensor(
+            [row[exit_index] for row in thresholds], dtype=torch.float32
+        )
 
         pattern_rows: dict[str, list[training.SceneCrossingExample]] = defaultdict(list)
         for example in examples:
