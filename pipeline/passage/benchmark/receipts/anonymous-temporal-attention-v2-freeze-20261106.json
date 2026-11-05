@@ -2,7 +2,8 @@
   "date": "2026-11-06",
   "decoder_contract": "P065 thresholds and peak prominence remain exact; no candidate calibration",
   "entry_contract": "P065 entry function remains exact and frozen",
-  "helper_sha256": "0f66a31c78c3b5d333acb8166ce29ebfd49907d095696e383407465fcfdf945d",
+  "execution_device_contract": "Training and model selection require CUDA; CPU fallback is forbidden because device drift can change the selected candidate.",
+  "helper_sha256": "bef8734b2ef1d5eb5ec205c1426f23af9d3c51f7e78ccc1bacbcd7deffc5dce4",
   "identity_policy": "same-camera anonymous person sets at fixed causal lags; no numeric track ID, appearance/ReID, names or cross-camera identity",
   "input_contract": "attention sees only frozen P065 exit person embeddings; exact-zero exit raw input columns therefore remain excluded",
   "kind": "passage_anonymous_temporal_attention_v2_freeze",
@@ -60,6 +61,7 @@
       "tangential_edge_transfer": 16
     },
     "train_seed": 2026122951,
+    "training_device": "cuda",
     "validation": {
       "continuous_stream": 6,
       "dense_crowd": 48,
@@ -75,6 +77,7 @@
   "question": "Can identity-free same-camera temporal attention before person pooling recover dense sequential exits without precision regression?",
   "reviewed_real_used": false,
   "schema_version": 1,
+  "selected_state_contract": "The selected adapter state is serialized and hashed before independent-dev generation so a later execution failure cannot change the candidate.",
   "source_p065": {
     "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
     "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
