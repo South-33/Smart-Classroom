@@ -1326,8 +1326,15 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
     experts = architecture.get("direction_experts")
     if experts is None:
         return SceneCrossingModel()
-    if type(experts) is not int or experts != 2 or checkpoint_version != V46_CHECKPOINT_VERSION:
-        raise ValueError("directional scene checkpoint requires two V46 experts")
+    if (
+        type(experts) is not int
+        or experts != 2
+        or checkpoint_version not in {
+            V46_CHECKPOINT_VERSION,
+            RETIRED_MEMORY_CHECKPOINT_VERSION,
+        }
+    ):
+        raise ValueError("directional scene checkpoint requires two V46/V56 experts")
     return SceneCrossingDirectionalModel()
 
 

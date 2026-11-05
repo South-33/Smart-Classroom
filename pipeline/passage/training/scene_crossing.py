@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 import random
 import time
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -158,6 +158,7 @@ def _example_cache_binding(
     split: str,
     counts: CurriculumCounts,
     seed: int,
+    retain_retired_tracklets: bool = False,
     source_fps_values: Sequence[float] = (),
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
@@ -179,6 +180,8 @@ def _example_cache_binding(
             for relative in _EXAMPLE_CACHE_SOURCE_PATHS
         },
     }
+    if retain_retired_tracklets:
+        binding["feature_stream"] = {"retain_retired_tracklets": True}
     if source_fps_values:
         binding["source_fps_domain_randomization"] = [
             float(value) for value in source_fps_values
@@ -296,8 +299,11 @@ class _FeatureCollector:
 
     settle_ms = 0.0
 
-    def __init__(self) -> None:
-        self.features = SceneCrossingFeatureStream(capture_endpoint_lifecycle=True)
+    def __init__(self, *, retain_retired_tracklets: bool = False) -> None:
+        self.features = SceneCrossingFeatureStream(
+            retain_retired_tracklets=retain_retired_tracklets,
+            capture_endpoint_lifecycle=True,
+        )
         self.frames = []
         self.endpoint_edges = []
         self._pending_edges = []
@@ -507,6 +513,7 @@ def _example_for_item(
     item,
     *,
     supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
+    retain_retired_tracklets: bool = False,
 ) -> SceneCrossingExample:
     build = samples_for_world(item, start_observe_seconds=1.0)
     if build.tape is None:
@@ -548,7 +555,9 @@ def _example_for_item(
                 "multiple production TrackTrack inside-camera IDs: "
                 f"world={item.world.world_id} seed={item.world.seed} actor={actor_id}"
             )
-    collector = _FeatureCollector()
+    collector = _FeatureCollector(
+        retain_retired_tracklets=retain_retired_tracklets,
+    )
     replay_runtime_tape(collector, build.tape, flush_ms=0.0)
     if not collector.frames:
         raise RuntimeError("scene crossing feature clock emitted no frames")
@@ -600,6 +609,7 @@ def build_examples(
     local_multiplicity: int,
     handoff_robustness: int,
     dataset_workers: int,
+    retain_retired_tracklets: bool = False,
     dense_crowd: int = 0,
     tangential_edge_transfer: int = 0,
     source_fps_values: Sequence[float] = (),
@@ -642,6 +652,7 @@ def build_examples(
         split=split,
         counts=counts,
         seed=seed,
+        retain_retired_tracklets=retain_retired_tracklets,
         source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
@@ -672,6 +683,7 @@ def build_examples(
     build_example = partial(
         _example_for_item,
         supervision_policy=supervision_policy,
+        retain_retired_tracklets=retain_retired_tracklets,
     )
 
     def build_items(items: Sequence[Any]) -> list[SceneCrossingExample]:
@@ -713,6 +725,7 @@ def build_examples(
             local_multiplicity=local_multiplicity,
             handoff_robustness=handoff_robustness,
             dataset_workers=dataset_workers,
+            retain_retired_tracklets=retain_retired_tracklets,
             dense_crowd=dense_crowd,
             tangential_edge_transfer=tangential_edge_transfer,
             source_fps_values=resolved_source_fps_values,
@@ -734,6 +747,7 @@ def build_examples(
         split=split,
         counts=counts,
         seed=seed,
+        retain_retired_tracklets=retain_retired_tracklets,
         source_fps_values=resolved_source_fps_values,
         family_specs=family_specs,
         family_count=family_count,
@@ -1058,7 +1072,8 @@ def train_model(
     device: torch.device,
     initial_model: SceneCrossingModel | None = None,
     source_preservation_weight: float = 0.0,
-) -> tuple[SceneCrossingModel, int, float, list[dict[str, float | int]]]:
+    selection_key_fn: Callable[[SceneCrossingModel], Sequence[float | int]] | None = None,
+) -> tuple[SceneCrossingModel, int, float, list[dict[str, Any]]]:
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.manual_seed(model_seed)
     random.seed(model_seed)
@@ -1107,8 +1122,18 @@ def train_model(
     )
     best_epoch = 0
     best_dev_loss = float("inf")
+    best_selection_key: tuple[float, ...] | None = None
     best_state: dict[str, torch.Tensor] | None = None
-    epoch_metrics: list[dict[str, float | int]] = []
+    epoch_metrics: list[dict[str, Any]] = []
+
+    def selection_key(dev_loss: float) -> tuple[float, ...]:
+        if selection_key_fn is None:
+            return (float(dev_loss),)
+        values = tuple(float(value) for value in selection_key_fn(model))
+        if not values or any(not math.isfinite(value) for value in values):
+            raise ValueError("scene crossing selection key must be finite and non-empty")
+        return values
+
     if initial_model is not None:
         initial_dev_focal_loss = _dataset_focal_loss(
             model,
@@ -1132,7 +1157,9 @@ def train_model(
             initial_dev_focal_loss
             + source_preservation_weight * initial_dev_preservation_kl
         )
+        initial_selection_key = selection_key(initial_dev_loss)
         best_dev_loss = initial_dev_loss
+        best_selection_key = initial_selection_key
         best_state = {
             name: value.detach().cpu().clone()
             for name, value in model.state_dict().items()
@@ -1145,8 +1172,10 @@ def train_model(
                     "dev_loss": initial_dev_loss,
                     "dev_focal_loss": initial_dev_focal_loss,
                     "dev_source_preservation_kl": initial_dev_preservation_kl,
+                    "selection_key": list(initial_selection_key),
                     "best_epoch": 0,
                     "best_dev_loss": initial_dev_loss,
+                    "best_selection_key": list(initial_selection_key),
                 }
             ),
             flush=True,
@@ -1226,17 +1255,24 @@ def train_model(
             )
         )
         dev_loss = dev_focal_loss + source_preservation_weight * dev_preservation_kl
-        epoch_row: dict[str, float | int] = {
+        current_selection_key = selection_key(dev_loss)
+        epoch_row: dict[str, Any] = {
             "epoch": epoch,
             "train_loss": train_loss,
             "dev_loss": dev_loss,
             "dev_focal_loss": dev_focal_loss,
             "dev_source_preservation_kl": dev_preservation_kl,
+            "selection_key": list(current_selection_key),
         }
         epoch_metrics.append(epoch_row)
-        if dev_loss < best_dev_loss - 1e-12:
+        if selection_key_fn is None:
+            improved = best_state is None or dev_loss < best_dev_loss - 1e-12
+        else:
+            improved = best_selection_key is None or current_selection_key < best_selection_key
+        if improved:
             best_epoch = epoch
             best_dev_loss = dev_loss
+            best_selection_key = current_selection_key
             best_state = {
                 name: value.detach().cpu().clone()
                 for name, value in model.state_dict().items()
@@ -1250,8 +1286,10 @@ def train_model(
                     "dev_loss": dev_loss,
                     "dev_focal_loss": dev_focal_loss,
                     "dev_source_preservation_kl": dev_preservation_kl,
+                    "selection_key": list(current_selection_key),
                     "best_epoch": best_epoch,
                     "best_dev_loss": best_dev_loss,
+                    "best_selection_key": list(best_selection_key),
                 }
             ),
             flush=True,

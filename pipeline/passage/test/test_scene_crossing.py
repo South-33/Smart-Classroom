@@ -66,6 +66,7 @@ from pipeline.passage.training.scene_crossing import (
     _event_targets_for,
     _source_preservation_kl,
     _supervision_for,
+    train_model,
 )
 from pipeline.passage.training.curriculum import DEFAULT_COUNTS
 from pipeline.passage.training.train import TruthEvent
@@ -101,6 +102,24 @@ def test_scene_crossing_reconstruction_specs_are_cache_bound_without_changing_ba
     assert reconstructed["reconstruction"]["family_count"] == 12
     assert reconstructed["reconstruction"]["case_ids"] == ["replacement"]
     assert reconstructed != changed
+
+
+def test_scene_crossing_retired_memory_is_cache_bound_without_changing_v46_cache() -> None:
+    base = _example_cache_binding(
+        split="cache-test",
+        counts=DEFAULT_COUNTS,
+        seed=17,
+    )
+    retired = _example_cache_binding(
+        split="cache-test",
+        counts=DEFAULT_COUNTS,
+        seed=17,
+        retain_retired_tracklets=True,
+    )
+
+    assert "feature_stream" not in base
+    assert retired["feature_stream"] == {"retain_retired_tracklets": True}
+    assert retired != base
 
 
 def _checkpoint(path: Path, *, threshold: float = 0.8) -> Path:
@@ -191,8 +210,28 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
     for count in (1, 2.0, 3, True):
         payload["architecture"]["direction_experts"] = count
         torch.save(payload, path)
-        with pytest.raises(ValueError, match="two V46 experts"):
+        with pytest.raises(ValueError, match="two V46/V56 experts"):
             load_scene_crossing_checkpoint(path)
+
+
+def test_directional_retired_memory_checkpoint_loads_v56_runtime(tmp_path: Path) -> None:
+    path = _checkpoint(tmp_path / "directional-v56.pt")
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    model = SceneCrossingDirectionalModel().eval()
+    payload["state_dict"] = model.state_dict()
+    payload["architecture"]["direction_experts"] = 2
+    payload["checkpoint_version"] = RETIRED_MEMORY_CHECKPOINT_VERSION
+    payload["architecture"]["lost_tracklet_policy"] = RETIRED_MEMORY_TRACKLET_POLICY
+    payload["architecture"]["retired_tracklet_max_age_ms"] = RETIRED_TRACKLET_MAX_AGE_MS
+    torch.save(payload, path)
+
+    loaded, metadata, _sha256 = load_scene_crossing_checkpoint(path)
+    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="directional-v56")
+
+    assert isinstance(loaded, SceneCrossingDirectionalModel)
+    assert metadata["checkpoint_version"] == RETIRED_MEMORY_CHECKPOINT_VERSION
+    assert runtime.features.retain_lost_tracklets is True
+    assert runtime.features.retain_retired_tracklets is True
 
 
 def test_directional_empty_step_preserves_full_kernel_state() -> None:
@@ -2261,6 +2300,41 @@ def test_scene_crossing_noincrease_preservation_allows_lower_logits_only() -> No
 
     assert lower.item() == pytest.approx(0.0, abs=1e-6)
     assert higher.item() > 0.0
+
+
+def test_scene_crossing_train_model_can_select_epoch_by_external_validation_key() -> None:
+    steps = 2
+    labels = torch.zeros((steps, len(DIRECTIONS), len(EVENT_LANES)))
+    example = SceneCrossingExample(
+        world_id="selection-callback",
+        family="ordinary",
+        timestamps_ms=torch.arange(steps, dtype=torch.float64) * 50.0,
+        people=torch.zeros(steps, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM),
+        people_mask=torch.zeros(
+            steps, len(CAMERA_ROLES), MAX_PEOPLE, dtype=torch.bool
+        ),
+        camera_meta=torch.zeros(steps, len(CAMERA_ROLES), CAMERA_META_DIM),
+        event_labels=labels,
+        event_supervision_mask=torch.ones_like(labels),
+        truth_events=(),
+        observable_event_keys=frozenset(),
+    )
+    keys = iter(((2.0,), (0.0,), (1.0,)))
+
+    _model, selected_epoch, _selected_loss, rows = train_model(
+        (example,),
+        (example,),
+        model_seed=731,
+        epochs=2,
+        batch_size=1,
+        learning_rate=1e-4,
+        device=torch.device("cpu"),
+        initial_model=SceneCrossingModel(),
+        selection_key_fn=lambda _model: next(keys),
+    )
+
+    assert selected_epoch == 1
+    assert [row["selection_key"] for row in rows] == [[0.0], [1.0]]
 
 
 def test_calibration_replays_live_settlement_and_cache_preserves_endpoints(tmp_path: Path) -> None:
