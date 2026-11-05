@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-05",
+  "decision": "reject_before_holdout",
+  "dev_seed": 2026122013,
+  "helper_sha256": "accf253fc7a308b38150ab0ac5a3dc3500df2afb88141a32a2d79c97262b5e91",
+  "kind": "passage_scene_cap16_pooled_context_delta_v1_run_state",
+  "model_seed": 2026122014,
+  "reserved_holdout_seed": 2026122015,
+  "schema_version": 1,
+  "selected_epoch": 4,
+  "selected_validation_loss": 0.009650852361922877,
+  "stage": "completed",
+  "train_seed": 2026122012
+}
