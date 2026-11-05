@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "69a5b00a3dfe74e7299abd21e072f3d56ca0996f385cb43e744239e609455e62",
+  "independent_dev_seed": 2026123503,
+  "kind": "passage_history_delta_selective_preservation_v2_run_state",
+  "model_seed": 2026123504,
+  "schema_version": 1,
+  "selected_epoch": 1,
+  "stage": "completed",
+  "train_seed": 2026123501,
+  "validation_seed": 2026123502
+}
