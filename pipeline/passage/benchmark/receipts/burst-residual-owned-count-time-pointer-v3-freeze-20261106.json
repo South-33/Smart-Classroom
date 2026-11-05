@@ -46,7 +46,7 @@
     "sha256": "8b742633ce578c6c2fb2602b00f80711c03e2118e6959d51a1cc084d4ccd587a"
   },
   "date": "2026-11-06",
-  "helper_sha256": "e2d78ad69afff1aff9c7c92d52dcad4a4ccc28d8974595a6fe6fe25f356955be",
+  "helper_sha256": "5a6233bc92e83bc5128aa3d737f045da40f43462079f17cad7cabc13bb384dac",
   "identity_policy": "No tracker ID, route ID, actor identity, recognition identity, or cross-camera identity enters learned tensors. Synthetic actor identity labels only the chosen person-time target after runtime features exist.",
   "if_fails": "Reject before runtime integration or holdout. Do not tune count, time or person losses, slot count, burst windows, family weights, person selection, post-filters, or consumed seeds on independent dev.",
   "if_passes": "Authorizes a separately frozen fresh synthetic holdout for the ownership-conditioned count-time pointer candidate, then the reviewed-real veto only if holdout passes.",
@@ -226,7 +226,7 @@
   },
   "runtime_output": "Residual count is argmax over 0/1/2. For that many ordered slots, argmax chooses only bounded real feature ticks, then one shared argmax head chooses an active inside person slot. Each tick state is conditioned on causal decoded-P065 proposal ownership. The exact selected feature timestamp becomes residual event evidence time; every original P065 event is retained exactly.",
   "schema_version": 1,
-  "selection": "Epoch zero is an exact-P065 residual fallback because the count head is initialized to count=0. Over ten fixed epochs on the deterministic pattern-stratified 80/20 train split, select lexicographically by settled validation safety first: overall duplicate increase, overall FP increase, wrong-direction increase, triple/multi duplicate increase, dense/local FP increase; then maximize triple-close, multi-crossing and overall TP gains; validation CE is the final tie-breaker. Count, time and person CE retain fixed weight 1. No probability threshold, family weight or post-filter is selected.",
+  "selection": "Epoch zero is an exact-P065 residual fallback because the count head is initialized to count=0. Over ten fixed epochs on the deterministic pattern-hash 80/20 split followed by frozen bidirectional population-gate-preserving rebalancing, select lexicographically by settled validation safety first: overall duplicate increase, overall FP increase, wrong-direction increase, triple/multi duplicate increase, dense/local FP increase; then maximize triple-close, multi-crossing and overall TP gains; validation CE is the final tie-breaker. Count, time and person CE retain fixed weight 1. No probability threshold, family weight or post-filter is selected.",
   "status": "frozen_before_fresh_train_or_dev_generation",
   "synthetic_only": true,
   "target": "For each observable P065 residual exit, choose the nearest clean runtime-visible inside person token within canonical association. Its feature tick is the time target and its anonymous person slot is the within-tick target. Two residuals must use distinct person-time pairs. Every supervised burst has one count target 0/1/2. Zero-residual bursts have no time or person target. Positive bursts without complete clean token support are excluded, not converted to negatives.",
@@ -235,7 +235,7 @@
     "path": "pipeline/passage/benchmark/receipts/burst-residual-owned-count-time-pointer-v3-routing-smoke-20261106.json",
     "proposal_bursts": 7,
     "safe_epoch_zero_residual_events": 0,
-    "sha256": "f8532f55446c36651f7c00b2e0797d108d5b6a1b1506df5ed2ccf41211e8ba01"
+    "sha256": "6d2f80c1a0e1b3356309e4d25b1b16ab598d77c3da7d8514ad03c30153ea041f"
   },
   "token_source_sha256": "626be3db5945da081d4fc151e241513b999a8ac03e2c01839156479f2f3b938a",
   "training_source": {

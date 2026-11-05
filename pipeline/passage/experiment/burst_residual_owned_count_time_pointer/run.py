@@ -1519,7 +1519,12 @@ def _freeze_payload() -> dict[str, Any]:
         "selection": (
             "Epoch zero is an exact-P065 residual fallback because the count head is "
             "initialized to count=0. Over ten fixed epochs on the deterministic "
-            "pattern-stratified 80/20 train split, select lexicographically by settled "
+            + (
+                "pattern-hash 80/20 split followed by frozen bidirectional population-gate-preserving rebalancing, "
+                if VARIANT == "v3"
+                else "pattern-stratified 80/20 train split, "
+            )
+            + "select lexicographically by settled "
             "validation safety first: overall duplicate increase, overall FP increase, "
             "wrong-direction increase, triple/multi duplicate increase, dense/local FP "
             "increase; then maximize triple-close, multi-crossing and overall TP gains; "

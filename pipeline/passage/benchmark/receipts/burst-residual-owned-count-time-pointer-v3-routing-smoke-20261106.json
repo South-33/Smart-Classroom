@@ -5,7 +5,7 @@
   "feature_parity": true,
   "finite_gradient": true,
   "finite_loss": true,
-  "helper_sha256": "e2d78ad69afff1aff9c7c92d52dcad4a4ccc28d8974595a6fe6fe25f356955be",
+  "helper_sha256": "5a6233bc92e83bc5128aa3d737f045da40f43462079f17cad7cabc13bb384dac",
   "kind": "passage_burst_residual_owned_count_time_pointer_routing_smoke",
   "max_p065_proposals_per_burst": 3,
   "max_time_steps": 76,
