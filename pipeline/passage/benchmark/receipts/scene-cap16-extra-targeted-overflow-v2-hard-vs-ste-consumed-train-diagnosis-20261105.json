@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-05",
+  "hard": [
+    {
+      "epoch": 0,
+      "extra_max": 0.0,
+      "extra_positive": 0,
+      "head_bias": 0.0,
+      "kind": "hard",
+      "validation_loss": 0.03366602338350619
+    },
+    {
+      "epoch": 1,
+      "extra_max": 0.040955185890197754,
+      "extra_positive": 10836,
+      "head_bias": 0.0012264670804142952,
+      "kind": "hard",
+      "validation_loss": 0.029880389160574814
+    },
+    {
+      "epoch": 2,
+      "extra_max": 0.13889586925506592,
+      "extra_positive": 12023,
+      "head_bias": 0.0019074996234849095,
+      "kind": "hard",
+      "validation_loss": 0.023713342196787127
+    },
+    {
+      "epoch": 3,
+      "extra_max": 0.21584701538085938,
+      "extra_positive": 942,
+      "head_bias": 0.0017133023357018828,
+      "kind": "hard",
+      "validation_loss": 0.019283393826395177
+    },
+    {
+      "epoch": 4,
+      "extra_max": 0.29121482372283936,
+      "extra_positive": 1406,
+      "head_bias": 0.001980930333957076,
+      "kind": "hard",
+      "validation_loss": 0.017420959179869855
+    }
+  ],
+  "interpretation": "On the reconstructed consumed V2 dense-only split, both the original hard nonnegative gate and the V3 straight-through gate learned strongly from identical initialization. At epoch 4 validation loss fell from 0.0336660 to 0.0174210 for hard and 0.0169505 for straight-through. Therefore V2 full-fit epoch-0 selection cannot be attributed solely to an intrinsically dead hard boundary. Straight-through is a modest optimizer-robustness improvement here, not proof of the V2 root cause; V3 still requires fresh independent-dev qualification.",
+  "kind": "passage_scene_cap16_extra_targeted_overflow_v2_hard_vs_ste_consumed_train_diagnosis",
+  "model_seed": 2026121814,
+  "policy": "Consumed V2 train-only diagnosis. No fresh train/dev/model/holdout seed, reviewed-real evidence, threshold, family mix, loss weight, horizon or decoder setting was used or changed.",
+  "population": {
+    "fit": 72,
+    "fit_positive_centers": 57,
+    "positive_weight": 13.396366119384766,
+    "rows": 96,
+    "validation": 19,
+    "validation_positive_centers": 45
+  },
+  "schema_version": 1,
+  "scope": "consumed V2 train seed dense-crowd subset only",
+  "seed": 2026121812,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "straight_through": [
+    {
+      "epoch": 0,
+      "extra_max": 0.0,
+      "extra_positive": 0,
+      "head_bias": 0.0,
+      "kind": "straight_through",
+      "validation_loss": 0.03366602338350619
+    },
+    {
+      "epoch": 1,
+      "extra_max": 0.048320889472961426,
+      "extra_positive": 12023,
+      "head_bias": 0.0016711383359506726,
+      "kind": "straight_through",
+      "validation_loss": 0.029220315886619753
+    },
+    {
+      "epoch": 2,
+      "extra_max": 0.1468520164489746,
+      "extra_positive": 12023,
+      "head_bias": 0.0022872211411595345,
+      "kind": "straight_through",
+      "validation_loss": 0.023120101922141097
+    },
+    {
+      "epoch": 3,
+      "extra_max": 0.21905243396759033,
+      "extra_positive": 521,
+      "head_bias": 0.0021040106657892466,
+      "kind": "straight_through",
+      "validation_loss": 0.019294603355823996
+    },
+    {
+      "epoch": 4,
+      "extra_max": 0.3084840774536133,
+      "extra_positive": 833,
+      "head_bias": 0.0022287173196673393,
+      "kind": "straight_through",
+      "validation_loss": 0.016950478467840355
+    }
+  ],
+  "v3_helper_sha256": "167886ce2ed8af57763239effd6fb3520c6f4301ce3ffa84c35deba4fdd61b16"
+}
