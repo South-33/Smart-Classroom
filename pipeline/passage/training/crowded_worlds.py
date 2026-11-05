@@ -281,9 +281,23 @@ def generate_dense_crowd_worlds(
 
     if count <= 0:
         raise ValueError("count must be positive")
+    # Dense activity is deliberately balanced between crossing and matched
+    # no-crossing/turnback worlds.  The older 6:2 positive-heavy cycle made
+    # tracker churn itself predictive of an event once dense detector
+    # merge/split stress was introduced.  Repeating the two broad negative
+    # mechanisms keeps the physical generators unchanged while removing that
+    # label-prior shortcut.
     patterns: tuple[CrowdPattern, ...] = (
+        # Preserve the historical first-eight coverage contract.
         "dense_entry", "dense_exit", "dense_double_entry", "dense_double_exit",
         "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback",
+        # The second half supplies the matched negative mass.  Counts used by
+        # the active challenger (48/96) are divisible by 16, so each split is
+        # exactly balanced without changing the physical pattern definitions.
+        "dense_entry", "dense_exit",
+        "dense_no_crossing", "dense_turnback",
+        "dense_no_crossing", "dense_turnback",
+        "dense_no_crossing", "dense_turnback",
     )
     worlds = []
     for index in range(count):

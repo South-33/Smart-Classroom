@@ -133,13 +133,15 @@ def test_tangential_edge_transfer_is_optional_curriculum_family() -> None:
 
 
 def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
-    worlds = generate_dense_crowd_worlds(12, split="unit-dense", base_seed=2468)
+    worlds = generate_dense_crowd_worlds(16, split="unit-dense", base_seed=2468)
 
     assert all(6 <= len(world.actors) <= 16 for world in worlds)
     assert any(len(world.actors) > 8 for world in worlds)
     assert all(actor.scenario == "goal_walk" for world in worlds for actor in world.actors)
     assert {world.pattern for world in worlds} >= {"dense_entry", "dense_exit", "dense_double_entry",
         "dense_double_exit", "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback"}
+    pattern_counts = Counter(world.pattern for world in worlds)
+    assert pattern_counts["dense_no_crossing"] + pattern_counts["dense_turnback"] == 8
     truth_by_pattern = {
         pattern: [
             [truth.direction for truth in truth_for_crowded_world(world)]
