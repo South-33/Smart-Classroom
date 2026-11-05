@@ -1,0 +1,14 @@
+{
+  "current_helper_sha256": "45647826d33fbbc9f557d6d66ff21566924090e90996fbc65bc8d9b68cc8e8d8",
+  "date": "2026-11-05",
+  "decision": "technical_binding_abort_no_science",
+  "kind": "passage_scene_cap16_extra_targeted_overflow_v1_technical_abort",
+  "production_action": "none_P065_retained",
+  "reason": "The technical smoke completed against an earlier helper. Before any freeze or scientific generation, the fitting reference was corrected from frozen P065 overflow to frozen P065 primary so the learned score is target-aligned without changing runtime primary ownership. The old smoke cannot bind the corrected helper.",
+  "schema_version": 1,
+  "scientific_generation_started": false,
+  "seed": 2026121722,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "smoke_helper_sha256": "fd4b5a20de528ddd61ad3896c836a1b845ad5f059a6bca75d61d2ccec542b265",
+  "smoke_receipt": "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-draft-smoke-1722-20261105.json"
+}
