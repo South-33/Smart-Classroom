@@ -1038,6 +1038,11 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     state = pipeline.states[7]
     state.locked_label = "Known"
     state.locked_score = 0.9
+    state.face_capture = {
+        "last_queued_source_frame_index": 1,
+        "last_queued_source_timestamp_ms": 33.0,
+        "last_queued_track_epoch_frame_index": 1,
+    }
     assert state.gallery_epoch_frame_index == 1
     pipeline.prepare(
         frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,),
@@ -1055,6 +1060,9 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     assert retired["track_id"] == 7
     assert retired["confirmed"] is True
     assert retired["first_seen_frame_index"] == 1
+    assert retired["last_queued_source_frame_index"] == 1
+    assert retired["last_queued_source_timestamp_ms"] == 33.0
+    assert retired["last_queued_track_epoch_frame_index"] == 1
     reused = pipeline.prepare(
         frame, [_track()], frame_index=5, timestamp_ms=165.0,
     )

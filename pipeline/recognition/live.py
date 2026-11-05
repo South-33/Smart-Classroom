@@ -462,6 +462,11 @@ class RecognitionPipeline:
             if track_id in lost_track_ids:
                 continue
             state = self.states.pop(track_id)
+            face_capture = (
+                state.face_capture
+                if isinstance(state.face_capture, dict)
+                else {}
+            )
             pending_pad = track_id in self._pending_faces
             pending_id = track_id in self._approved_faces
             self._recent_retirements.append(
@@ -478,6 +483,15 @@ class RecognitionPipeline:
                     "pending_id": pending_id,
                     "admission_rejections": state.admission_rejections,
                     "queue_evictions": state.queue_evictions,
+                    "last_queued_source_frame_index": face_capture.get(
+                        "last_queued_source_frame_index"
+                    ),
+                    "last_queued_source_timestamp_ms": face_capture.get(
+                        "last_queued_source_timestamp_ms"
+                    ),
+                    "last_queued_track_epoch_frame_index": face_capture.get(
+                        "last_queued_track_epoch_frame_index"
+                    ),
                 }
             )
             if state.locked_label is not None:

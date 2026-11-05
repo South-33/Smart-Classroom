@@ -39,7 +39,7 @@
     "limits": "The archive exposes only frames that were actually retained. A 2 FPS background sample can miss a transient live status, so the useful-face counts are an evidence-volume estimate, not a complete runtime opportunity count."
   },
   "selected_behavior": {
-    "trigger": "first observed PAD-live, capture-quality-eligible face per camera/tracker epoch",
+    "trigger": "first queued native candidate capture per camera/tracker epoch",
     "pre_seconds": 3.0,
     "post_seconds": 3.0,
     "write_fps": 15.0,
@@ -49,12 +49,13 @@
     "changes_passage_routing": false,
     "changes_identity_routing": false,
     "adds_camera_or_model_inference": false,
-    "same_epoch_retrigger": false
+    "same_epoch_retrigger": false,
+    "trigger_contract": "Queue admission already requires PAD live, capture-quality eligibility and unambiguous track association. Recognition latches the last queued source frame/epoch across later rejected crops and into its bounded recent-retirement record; the recorder consumes that durable epoch once."
   },
   "rejected_alternatives": {
     "one_side_bottom_contact": "Too broad: 819 recent background sessions already contain one-sided bottom contact.",
     "any_recognition_work": "Too broad: 1640 recent background tracker epochs showed some face-recognition work.",
-    "queued_only_face_capture": "Narrower but more transient in the 250 ms status-poll path. Quality-eligible plus PAD-live is still sparse and is a more stable useful-evidence signal."
+    "transient_latest_face_capture": "Rejected after Nov 5 live review: a queued useful capture can be overwritten by a later quality/PAD decision or disappear when the tracker retires before the recorder polls. The selected durable queued-source marker keeps the same narrow semantics without a new event queue."
   },
   "cost_checks": {
     "status_poll_interval_seconds": 0.25,
@@ -67,7 +68,7 @@
   },
   "verification": {
     "focused_retrospective_tests": "3 passed",
-    "recording_suite": "199 passed",
+    "recording_suite": "201 passed",
     "pyflakes": "passed",
     "diff_check": "passed",
     "recorder_only_deploy": "passed",
@@ -77,7 +78,9 @@
     "live_camera_B_fps": 30.0,
     "live_idle_recorder_mode": "background",
     "live_idle_recorder_fps": 2.0,
-    "live_health": "PASS"
+    "live_health": "PASS",
+    "focused_latch_tests": "191 passed",
+    "recognition_suite": "351 passed"
   },
   "review_harness_linkage": {
     "purpose": "Remove manual recording-archive search from incremental half-lifecycle review without decoding video or changing routing.",
@@ -146,5 +149,22 @@
       "dashboard_tests": "124 passed",
       "identity_or_attendance_authority": false
     }
+  },
+  "november_5_live_review": {
+    "review_window": "2026-11-05T00:00:00+07:00 to 2026-11-05T18:30:00+07:00",
+    "review_encounters": 64,
+    "recording_context_found": 62,
+    "recording_context_missing": 2,
+    "exact_contexts": 2,
+    "nearest_contexts": 60,
+    "target_fps_counts": {
+      "2": 56,
+      "15": 6,
+      "missing": 2
+    },
+    "useful_face_capture_reason_count": 5,
+    "finding": "The initial useful-face trigger was semantically narrow but not durably observable. face_capture exposed only the latest gallery decision, while recorder status polls are every 250 ms. A queued candidate could therefore be replaced by a later rejection before the poll, causing the intended dense window to stay at 2 FPS.",
+    "selected_fix": "Latch the last queued source frame/timestamp/epoch in recognition state and copy it into the existing bounded recent-retirement record. Recorder detection uses that marker once per epoch, with backward compatibility for older live+eligible status.",
+    "identity_behavior_changed": false
   }
 }

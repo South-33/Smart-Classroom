@@ -517,15 +517,23 @@ def test_rejected_pad_candidate_reports_seed_similarity_without_retention(tmp_pa
 
     assert record(1, 1000, [1, 0], "live")
     assert state.face_capture["seed_reference_count"] == 0
+    assert state.face_capture["last_queued_source_frame_index"] == 1
+    assert state.face_capture["last_queued_source_timestamp_ms"] == 1000
+    assert state.face_capture["last_queued_track_epoch_frame_index"] == 107
     assert record(2, 2000, [1, 0], "live")
     assert state.face_capture["seed_reference_count"] == 1
     assert state.face_capture["seed_similarity_min"] == pytest.approx(1.0)
+    assert state.face_capture["last_queued_source_frame_index"] == 2
+    assert state.face_capture["last_queued_source_timestamp_ms"] == 2000
 
     rejected = record(3, 3000, [.8, .6], "ambiguous")
     assert rejected.status == "pad"
     assert state.face_capture["status"] == "pad"
     assert state.face_capture["seed_reference_count"] == 2
     assert state.face_capture["seed_similarity_min"] == pytest.approx(.8)
+    assert state.face_capture["last_queued_source_frame_index"] == 2
+    assert state.face_capture["last_queued_source_timestamp_ms"] == 2000
+    assert state.face_capture["last_queued_track_epoch_frame_index"] == 107
     assert store.status()["persisted"] == 0
     assert store.status()["pending"] == 2
     store.flush()

@@ -763,15 +763,20 @@ recorder is healthy it already requests paired A+B source frames at up to the
 selected 15 FPS event rate and holds about three seconds in RAM. Only after that
 lookback does it decide which pairs are encoded. Ordinary background still
 writes 2 FPS; paired bottom contact retrospectively keeps the buffered lead-up
-and event/post-roll at 15 FPS. A PAD-live, capture-quality-eligible face now also
-keeps one bounded high-rate **background** window for that tracker epoch: three
-seconds before and three seconds after the first observed useful face. This is
-review evidence only. It does not create an event group, change Passage rules,
-route identity, or turn a tracker ID into permanent identity. The high-rate
-background manifest records `sampling_reasons: ["useful_face_capture"]`; if a
-real paired Passage follows, the existing pre-roll linkage can still promote
-that segment to event context. Repeated useful faces in the same tracker epoch
-do not extend the window.
+and event/post-roll at 15 FPS. A candidate face that actually queues into the
+native gallery now also keeps one bounded high-rate **background** window for
+that tracker epoch: three seconds before and three seconds after the queued
+source. Queue admission already requires live PAD, capture-quality eligibility
+and unambiguous track association. Recognition latches that queued source
+frame/epoch across later rejected crops and copies it into the existing bounded
+recent-retirement record, so the recorder's 250 ms status poll cannot miss the
+trigger merely because a later quality/PAD decision overwrote `face_capture` or
+the tracker retired. This is review evidence only. It does not create an event
+group, change Passage rules, route identity, or turn a tracker ID into permanent
+identity. The high-rate background manifest records
+`sampling_reasons: ["useful_face_capture"]`; if a real paired Passage follows,
+the existing pre-roll linkage can still promote that segment to event context.
+Repeated queued faces in the same tracker epoch do not extend the window.
 
 The trigger is deliberately narrower than one-sided bottom contact or generic
 recognition activity. In the Oct 30-Nov 4 retained archive, 819 background
@@ -779,9 +784,13 @@ sessions already showed one-sided bottom contact, and 1,640 distinct background
 tracker epochs showed some face-recognition work. By contrast, only 88 tracker
 epochs exposed a PAD-live, capture-quality-eligible face in retained background
 metadata. Their +/-3-second windows merge to about 8.56 minutes across those
-days. The saved 2 FPS metadata can miss transient states, so this is a volume
-estimate rather than a complete acquisition count, but it shows why the useful
-face signal is the appropriate hill-climbed trigger instead of widening Passage.
+days. The November 5 incremental review exposed the limitation of reading only
+the latest transient decision: 64 review encounters produced only six 15 FPS
+recording contexts, with five carrying the useful-face reason, because a queued
+capture could disappear from status before the next poll. The durable
+queued-source latch fixes that observation race without broadening the trigger.
+Historical 2 FPS metadata remains an incomplete opportunity count, so the
+earlier volume estimate is not a runtime-recall measurement.
 See [the recording evidence receipt](../jetson/receipts/recording-useful-face-evidence-20261105.json).
 
 Retention protects active sessions, valid review leases and source footage with saved labels, deferred cases, retractions or frozen truth. It reads the canonical saved review rather than maintaining another list. Empty review drafts do not pin footage; unreadable saved state stays protected until repaired. Retention status reports saved-review bytes/count. Never clear labels or source pixels just to make a benchmark fit.
