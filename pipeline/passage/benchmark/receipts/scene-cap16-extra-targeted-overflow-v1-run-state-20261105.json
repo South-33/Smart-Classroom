@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "dev_seed": 2026121713,
+  "error": "OSError: [Errno 22] Invalid argument",
+  "failure_stage": "train_population",
+  "helper_sha256": "8381bef6ac55ce1f65ccda3b601a59960e6609fdbc00ab26dc5d94ef216b4381",
+  "kind": "passage_scene_cap16_extra_targeted_overflow_v1_run_state",
+  "model_seed": 2026121714,
+  "reserved_holdout_seed": 2026121715,
+  "schema_version": 1,
+  "stage": "rejected",
+  "train_seed": 2026121712
+}
