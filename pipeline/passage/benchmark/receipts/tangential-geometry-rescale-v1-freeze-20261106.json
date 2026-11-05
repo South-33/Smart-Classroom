@@ -1,0 +1,167 @@
+{
+  "architecture": "All P065 weights frozen. Learn six log-scales on exit-person geometry inputs 0..5; scales act only through P065 frozen first-layer weight columns, introducing no new hidden direction. Motion/presence 68..92 and zeroed 6..67 inputs are unchanged.",
+  "base_helper": {
+    "path": "pipeline\\passage\\experiment\\tangential_active_input_residual\\run.py",
+    "sha256": "6db367a1e206daaf5ad680a0ed9481f1eed56dbc8e939fa2c88d49bf87859b4f"
+  },
+  "date": "2026-11-06",
+  "decoder_contract": "Exact P065 thresholds and prominence; no calibration.",
+  "diagnostic_provenance": "Architecture chosen from post-rejection group ablation receipt active-input-residual-group-ablation-20261106.json. No consumed dev metric is reused for selection or acceptance.",
+  "helper_sha256": "add99b87c962ebcdbce31594ab78b15b397eba76703deea205504674ee344c66",
+  "kind": "passage_tangential_geometry_rescale_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "train_free_observable_exit_misses_min": 8
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 64,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.003,
+      "tangential_edge_transfer": 96
+    },
+    "independent_dev_seed": 2026124703,
+    "learning_rate": 0.0002,
+    "model_seed": 2026124704,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 128,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.005,
+      "tangential_edge_transfer": 192
+    },
+    "train_seed": 2026124701,
+    "training_device": "cuda",
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 64,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.003,
+      "tangential_edge_transfer": 96
+    },
+    "validation_seed": 2026124702
+  },
+  "question": "Can six positive geometry-channel rescalings recover low-score tangential exits without the broad recall/duplicate drift of freer active-input residuals?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selection_contract": "Epoch zero eligible. Same strict settled-runtime selection key as the rejected active-input residual: turnback FP, target duplicates/FN/FP, then overall FP/FN, wrong-direction, duplicates and F1.",
+  "selective_preservation": "Only observable P065-missed tangential exit heatmap windows are free. Tangential turnbacks may suppress but not increase P065 evidence. Broad families are preservation-only.",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "synthetic_acceptance": {
+    "broad_family_error_increase_max": 1,
+    "duplicate_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "tangential_exit_fp_increase_max": 0,
+    "tangential_exit_tp_gain_min": 2,
+    "turnback_fp_increase_max": 0,
+    "wrong_direction_increase_max": 0
+  },
+  "technical_smoke": {
+    "active_exit_max_abs_delta": 0.1046898365020752,
+    "entry_max_abs_error_vs_P065": 0.0,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "first_layer_exact_rescale_equivalence_max_abs_error": 1.1920928955078125e-07,
+    "future_causality_max_abs_error": 0.0,
+    "geometry_indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "motion_presence_indexes_frozen": [
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+    ],
+    "person_permutation_max_abs_error": 1.1920928955078125e-06,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "trainable_parameter_names": [
+      "exit_expert.person.0.log_scale"
+    ],
+    "trainable_parameters": 6,
+    "zeroed_input_perturbation_max_abs_error": 0.0
+  }
+}
