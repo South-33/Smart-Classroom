@@ -75,6 +75,7 @@ RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "burst-residual-owned-count-time-pointer-v1-result-20261106.json"
 )
+V1_RESULT = RESULT
 V1_ABORT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "burst-residual-count-time-pointer-v1-launch-abort-20261104.json"
@@ -115,6 +116,70 @@ PROTOCOL = {
     "weight_decay": 1e-4,
     "fit_fraction": 0.8,
 }
+V1_PROTOCOL = deepcopy(PROTOCOL)
+VARIANT = "v1"
+RETRY_PROVENANCE: dict[str, Any] | None = None
+
+
+def _configure_variant(variant: str) -> None:
+    """Select one frozen experiment namespace without forking the model code."""
+
+    global VARIANT, FREEZE, SMOKE, RESULT, TECHNICAL_SEED, PROTOCOL, RETRY_PROVENANCE
+    if variant == "v1":
+        VARIANT = "v1"
+        return
+    if variant != "v2":
+        raise ValueError(f"unsupported owned-pointer variant: {variant!r}")
+    if not V1_RESULT.is_file():
+        raise FileNotFoundError("V2 requires the completed V1 population-gate result")
+    v1 = json.loads(V1_RESULT.read_text(encoding="utf-8"))
+    if v1.get("failure_stage") != "frozen_train_dev_population_gate":
+        raise RuntimeError("V2 is only authorized by the V1 population qualification failure")
+    if (v1.get("dev_population") or {}).get("count2") != 1:
+        raise RuntimeError("V1 count-2 population evidence changed")
+    if "baseline_dev" in v1 or "candidate_dev" in v1:
+        raise RuntimeError("V2 refuses to proceed if V1 independent dev was scored")
+
+    VARIANT = "v2"
+    FREEZE = ROOT / (
+        "pipeline/passage/benchmark/receipts/"
+        "burst-residual-owned-count-time-pointer-v2-freeze-20261106.json"
+    )
+    SMOKE = ROOT / (
+        "pipeline/passage/benchmark/receipts/"
+        "burst-residual-owned-count-time-pointer-v2-routing-smoke-20261106.json"
+    )
+    RESULT = ROOT / (
+        "pipeline/passage/benchmark/receipts/"
+        "burst-residual-owned-count-time-pointer-v2-result-20261106.json"
+    )
+    TECHNICAL_SEED = 2026125090
+    PROTOCOL = deepcopy(V1_PROTOCOL)
+    PROTOCOL.update({
+        "train_seed": 2026125001,
+        "dev_seed": 2026125002,
+        "model_seed": 2026125003,
+        # Preserve the V1 train/validation distribution exactly in shape.  Only
+        # enlarge the fresh independent population uniformly so the frozen
+        # count-2 qualification gate is not decided by one rare draw.
+        "dev_source_counts": {
+            key: int(value) * 2
+            for key, value in V1_PROTOCOL["dev_source_counts"].items()
+        },
+    })
+    RETRY_PROVENANCE = {
+        "reason": (
+            "V1 was never scored on independent dev. Its fresh dev population "
+            "contained one count-2 residual burst versus the predeclared minimum "
+            "of two. V2 changes only fresh seeds and uniformly doubles every dev "
+            "source count; architecture, train/validation counts, losses, selection, "
+            "acceptance gates, decoder and runtime output stay exact."
+        ),
+        "v1_result": str(V1_RESULT.relative_to(ROOT)).replace("\\", "/"),
+        "v1_result_sha256": sha256_file(V1_RESULT),
+        "v1_dev_scored": False,
+        "v1_dev_count2": 1,
+    }
 
 
 def _assert_source_protocol() -> None:
@@ -1246,6 +1311,7 @@ def _freeze_payload() -> dict[str, Any]:
     return {
         "schema_version": 1,
         "kind": "passage_burst_residual_owned_count_time_pointer_information_freeze",
+        "variant": VARIANT,
         "date": "2026-11-06",
         "status": "frozen_before_fresh_train_or_dev_generation",
         "question": (
@@ -1388,6 +1454,7 @@ def _freeze_payload() -> dict[str, Any]:
             "time pointer candidate, then the reviewed-real veto only if holdout passes."
         ),
         "if_fails": ACCEPTANCE["failure"],
+        "retry_provenance": RETRY_PROVENANCE,
         "helper_sha256": sha256_file(Path(__file__)),
         "token_source_sha256": sha256_file(Path(source.__file__)),
         "training_source_sha256": sha256_file(TRAINING_SOURCE),
@@ -1938,10 +2005,12 @@ def _freeze() -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--variant", choices=("v1", "v2"), default="v1")
     parser.add_argument("--technical-smoke", action="store_true")
     parser.add_argument("--freeze-payload", action="store_true")
     parser.add_argument("--freeze", action="store_true")
     args = parser.parse_args(argv)
+    _configure_variant(args.variant)
     lower_current_process_priority()
     if args.technical_smoke:
         print(json.dumps(_technical_smoke(), indent=2, sort_keys=True))
