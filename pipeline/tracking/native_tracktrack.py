@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 
-_ABI_VERSION = 3
+_ABI_VERSION = 2
 _ASSOCIATION_STAGES = {1: "new", 2: "main", 3: "unconfirmed"}
 _SOURCE = Path(__file__).with_suffix(".cpp")
 _OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "native-tracktrack"
@@ -50,10 +50,6 @@ class NativeTrackState:
     association_cost: float | None = None
     association_margin: float | None = None
     association_reciprocal: bool | None = None
-    birth_predecessor_track_id: int | None = None
-    birth_predecessor_cost: float | None = None
-    birth_predecessor_margin: float | None = None
-    birth_predecessor_reciprocal: bool | None = None
 
 
 def _source_key() -> str:
@@ -171,13 +167,6 @@ def _load_library() -> tuple[ctypes.CDLL, Path]:
         ctypes.c_int,
     ]
     dll.tt_copy_tracked_state.restype = ctypes.c_int
-    dll.tt_copy_birth_predecessor_state.argtypes = [
-        ctypes.c_void_p,
-        int64_p,
-        float_p,
-        ctypes.c_int,
-    ]
-    dll.tt_copy_birth_predecessor_state.restype = ctypes.c_int
     dll.tt_copy_lost_ids.argtypes = [ctypes.c_void_p, int64_p, ctypes.c_int]
     dll.tt_copy_lost_ids.restype = ctypes.c_int
     dll.tt_storage_count.argtypes = [ctypes.c_void_p]
@@ -292,8 +281,6 @@ class NativeTrackTrack:
         self._id_buffer = np.empty(self._state_capacity, dtype=np.int64)
         self._activation_buffer = np.empty(self._state_capacity, dtype=np.uint8)
         self._association_buffer = np.empty((self._state_capacity, 4), dtype=np.float32)
-        self._predecessor_id_buffer = np.empty(self._state_capacity, dtype=np.int64)
-        self._predecessor_buffer = np.empty((self._state_capacity, 3), dtype=np.float32)
         self.tracked_stracks: tuple[NativeTrackState, ...] = ()
         self.lost_stracks: tuple[NativeTrackState, ...] = ()
         self.removed_stracks: tuple[NativeTrackState, ...] = ()
@@ -340,17 +327,6 @@ class NativeTrackTrack:
             raise RuntimeError(
                 f"Native TrackTrack tracked-state copy failed: {tracked_count}"
             )
-        predecessor_count = self._dll.tt_copy_birth_predecessor_state(
-            self._handle,
-            ctypes.cast(self._predecessor_id_buffer.ctypes.data, int64_p),
-            ctypes.cast(self._predecessor_buffer.ctypes.data, float_p),
-            len(self._predecessor_id_buffer),
-        )
-        if predecessor_count != tracked_count:
-            raise RuntimeError(
-                "Native TrackTrack predecessor-state copy diverged: "
-                f"{predecessor_count} != {tracked_count}"
-            )
         self.tracked_stracks = tuple(
             NativeTrackState(
                 int(track_id), bool(activated),
@@ -358,25 +334,11 @@ class NativeTrackTrack:
                 association_cost=association[1] if isfinite(association[1]) else None,
                 association_margin=association[2] if isfinite(association[2]) else None,
                 association_reciprocal=bool(association[3]) if association[0] != 1 else None,
-                birth_predecessor_track_id=(
-                    int(predecessor_id) if int(predecessor_id) > 0 else None
-                ),
-                birth_predecessor_cost=(
-                    predecessor[0] if isfinite(predecessor[0]) else None
-                ),
-                birth_predecessor_margin=(
-                    predecessor[1] if isfinite(predecessor[1]) else None
-                ),
-                birth_predecessor_reciprocal=(
-                    bool(predecessor[2]) if int(predecessor_id) > 0 else None
-                ),
             )
-            for track_id, activated, association, predecessor_id, predecessor in zip(
+            for track_id, activated, association in zip(
                 self._id_buffer[:tracked_count],
                 self._activation_buffer[:tracked_count],
                 self._association_buffer[:tracked_count].tolist(),
-                self._predecessor_id_buffer[:tracked_count],
-                self._predecessor_buffer[:tracked_count].tolist(),
                 strict=True,
             )
         )

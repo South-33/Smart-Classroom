@@ -85,13 +85,6 @@ struct Track {
     float association_cost = std::numeric_limits<float>::quiet_NaN();
     float association_margin = std::numeric_limits<float>::quiet_NaN();
     bool association_reciprocal = false;
-    // Diagnostic-only continuity hint captured when this track is first
-    // created. It records the best already-lost predecessor from the original
-    // main-association matrix. Matching, IDs and lifecycle state never read it.
-    std::int64_t birth_predecessor_id = 0;
-    float birth_predecessor_cost = std::numeric_limits<float>::quiet_NaN();
-    float birth_predecessor_margin = std::numeric_limits<float>::quiet_NaN();
-    bool birth_predecessor_reciprocal = false;
 };
 
 std::int64_t g_next_id = 0;
@@ -369,15 +362,7 @@ struct MatchResult {
     std::vector<int> unmatched_dets;
 };
 
-struct AssociationEvidence {
-    float cost = std::numeric_limits<float>::quiet_NaN();
-    float margin = std::numeric_limits<float>::quiet_NaN();
-    bool reciprocal = false;
-};
-
-AssociationEvidence association_evidence(const CostMatrix& cost, int row, int col) {
-    AssociationEvidence evidence;
-    if (row < 0 || row >= cost.rows || col < 0 || col >= cost.cols) return evidence;
+void record_association(Track& track, const CostMatrix& cost, int row, int col, int stage) {
     const float chosen = cost.at(row, col);
     float rival = std::numeric_limits<float>::infinity();
     int best_col = 0;
@@ -390,18 +375,10 @@ AssociationEvidence association_evidence(const CostMatrix& cost, int row, int co
         if (cost.at(i, col) < cost.at(best_row, col)) best_row = i;
         if (i != row) rival = std::min(rival, cost.at(i, col));
     }
-    evidence.cost = chosen;
-    evidence.margin = rival - chosen;
-    evidence.reciprocal = best_col == col && best_row == row;
-    return evidence;
-}
-
-void record_association(Track& track, const CostMatrix& cost, int row, int col, int stage) {
-    const auto evidence = association_evidence(cost, row, col);
     track.association_stage = stage;
-    track.association_cost = evidence.cost;
-    track.association_margin = evidence.margin;
-    track.association_reciprocal = evidence.reciprocal;
+    track.association_cost = chosen;
+    track.association_margin = rival - chosen;
+    track.association_reciprocal = best_col == col && best_row == row;
 }
 
 MatchResult iterative_associate(CostMatrix cost, float threshold, float reduce_step) {
@@ -523,40 +500,6 @@ public:
                 main_cost.at(row, col) = std::clamp(main_cost.at(row, col) + config_.penalty_low, 0.0F, 1.0F);
             }
         }
-        // Preserve one diagnostic view of rejected lost-track continuity from
-        // the untouched matrix. This is deliberately detached from matching:
-        // it can be scored by Passage experiments without weakening
-        // TrackTrack's identity-safety threshold. A lost track may ultimately
-        // match another detection; in that case reciprocal/margin evidence
-        // records the competition instead of hiding it from the diagnostic.
-        struct LostPredecessorCandidate {
-            std::int64_t track_id = 0;
-            AssociationEvidence evidence{};
-        };
-        std::vector<LostPredecessorCandidate> lost_predecessors(main_cost.cols);
-        for (int col = 0; col < main_cost.cols; ++col) {
-            if (col >= high_count) continue;
-            int best_row = -1;
-            float best_cost = std::numeric_limits<float>::infinity();
-            int best_count = 0;
-            for (int row = 0; row < main_cost.rows; ++row) {
-                if (pool[row]->state != kLost) continue;
-                const float candidate_cost = main_cost.at(row, col);
-                if (candidate_cost + 1.0e-7F < best_cost) {
-                    best_cost = candidate_cost;
-                    best_row = row;
-                    best_count = 1;
-                } else if (std::abs(candidate_cost - best_cost) <= 1.0e-7F) {
-                    ++best_count;
-                }
-            }
-            // A saturated cost means the normal cost function found no useful
-            // overlap. A tied best lost row is identity-ambiguous by definition.
-            if (best_row >= 0 && best_count == 1 && best_cost < 1.0F) {
-                lost_predecessors[col].track_id = pool[best_row]->id;
-                lost_predecessors[col].evidence = association_evidence(main_cost, best_row, col);
-            }
-        }
         auto main_matches = iterative_associate(main_cost, config_.match_thresh, config_.reduce_step);
 
         std::vector<Track*> activated;
@@ -622,17 +565,6 @@ public:
         for (std::size_t i = 0; i < leftover.size(); ++i) {
             if (!tai_allow[i]) continue;
             Track* track = create_and_activate(*leftover[i]);
-            const auto original = std::find(all_dets.begin(), all_dets.end(), leftover[i]);
-            if (original != all_dets.end()) {
-                const std::size_t col = static_cast<std::size_t>(original - all_dets.begin());
-                const auto& predecessor = lost_predecessors[col];
-                if (predecessor.track_id != 0) {
-                    track->birth_predecessor_id = predecessor.track_id;
-                    track->birth_predecessor_cost = predecessor.evidence.cost;
-                    track->birth_predecessor_margin = predecessor.evidence.margin;
-                    track->birth_predecessor_reciprocal = predecessor.evidence.reciprocal;
-                }
-            }
             activated.push_back(track);
         }
 
@@ -674,22 +606,6 @@ public:
             associations[i * 4 + 1] = track.association_cost;
             associations[i * 4 + 2] = track.association_margin;
             associations[i * 4 + 3] = track.association_reciprocal ? 1.0F : 0.0F;
-        }
-        return static_cast<int>(tracked_.size());
-    }
-
-    int copy_birth_predecessor_state(
-        std::int64_t* predecessor_ids,
-        float* diagnostics,
-        int capacity
-    ) const {
-        if (static_cast<int>(tracked_.size()) > capacity) return -2;
-        for (std::size_t i = 0; i < tracked_.size(); ++i) {
-            const Track& track = *tracked_[i];
-            predecessor_ids[i] = track.birth_predecessor_id;
-            diagnostics[i * 3] = track.birth_predecessor_cost;
-            diagnostics[i * 3 + 1] = track.birth_predecessor_margin;
-            diagnostics[i * 3 + 2] = track.birth_predecessor_reciprocal ? 1.0F : 0.0F;
         }
         return static_cast<int>(tracked_.size());
     }
@@ -954,7 +870,7 @@ private:
 extern "C" {
 
 TT_API int tt_abi_version() {
-    return 3;
+    return 2;
 }
 
 struct TTConfig {
@@ -1139,19 +1055,6 @@ TT_API int tt_copy_tracked_state(
     if (handle == nullptr || capacity < 0) return -1;
     if (capacity > 0 && (ids == nullptr || activated == nullptr || associations == nullptr)) return -1;
     return static_cast<NativeTracker*>(handle)->copy_tracked_state(ids, activated, associations, capacity);
-}
-
-TT_API int tt_copy_birth_predecessor_state(
-    void* handle,
-    std::int64_t* predecessor_ids,
-    float* diagnostics,
-    int capacity
-) {
-    if (handle == nullptr || capacity < 0) return -1;
-    if (capacity > 0 && (predecessor_ids == nullptr || diagnostics == nullptr)) return -1;
-    return static_cast<NativeTracker*>(handle)->copy_birth_predecessor_state(
-        predecessor_ids, diagnostics, capacity
-    );
 }
 
 TT_API int tt_copy_lost_ids(void* handle, std::int64_t* output, int capacity) {

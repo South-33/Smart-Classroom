@@ -1,0 +1,184 @@
+{
+  "acceptance": {
+    "checks": {
+      "correct_links": false,
+      "coverage": false,
+      "precision": false,
+      "sequential_control_wrong_links": false,
+      "sequential_exit_correct_links": false,
+      "wrong_links": false
+    },
+    "pass": false
+  },
+  "calibration": {
+    "by_pattern": {
+      "dense_counterflow": {
+        "correct": 0,
+        "eligible": 11,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_double_entry": {
+        "correct": 0,
+        "eligible": 2,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_double_exit": {
+        "correct": 3,
+        "eligible": 4,
+        "proposals": 3,
+        "wrong": 0
+      },
+      "dense_entry": {
+        "correct": 0,
+        "eligible": 3,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_exit": {
+        "correct": 0,
+        "eligible": 9,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_no_crossing": {
+        "correct": 0,
+        "eligible": 19,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_sequential_exit": {
+        "correct": 0,
+        "eligible": 11,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_sequential_no_crossing": {
+        "correct": 0,
+        "eligible": 7,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_sequential_turnback": {
+        "correct": 0,
+        "eligible": 6,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_shuttle": {
+        "correct": 0,
+        "eligible": 3,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_turnback": {
+        "correct": 0,
+        "eligible": 17,
+        "proposals": 0,
+        "wrong": 0
+      }
+    },
+    "correct": 3,
+    "coverage": 0.03260869565217391,
+    "eligible": 92,
+    "precision": 1.0,
+    "proposals": 3,
+    "wrong": 0
+  },
+  "date": "2026-11-05",
+  "decision": "reject_rejected_predecessor_before_model_change",
+  "helper_sha256": "da58bf902b6cccba6e2dc9d71f6546d172302e4f25320a1cb24eec359b4ebcfd",
+  "independent_dev": {
+    "by_pattern": {
+      "dense_counterflow": {
+        "correct": 0,
+        "eligible": 8,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_double_entry": {
+        "correct": 0,
+        "eligible": 4,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_double_exit": {
+        "correct": 0,
+        "eligible": 22,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_entry": {
+        "correct": 0,
+        "eligible": 13,
+        "proposals": 0,
+        "wrong": 0
+      },
+      "dense_exit": {
+        "correct": 0,
+        "eligible": 20,
+        "proposals": 1,
+        "wrong": 1
+      },
+      "dense_no_crossing": {
+        "correct": 1,
+        "eligible": 30,
+        "proposals": 1,
+        "wrong": 0
+      },
+      "dense_sequential_exit": {
+        "correct": 0,
+        "eligible": 45,
+        "proposals": 1,
+        "wrong": 1
+      },
+      "dense_sequential_no_crossing": {
+        "correct": 0,
+        "eligible": 24,
+        "proposals": 1,
+        "wrong": 1
+      },
+      "dense_sequential_turnback": {
+        "correct": 2,
+        "eligible": 26,
+        "proposals": 2,
+        "wrong": 0
+      },
+      "dense_shuttle": {
+        "correct": 1,
+        "eligible": 9,
+        "proposals": 1,
+        "wrong": 0
+      },
+      "dense_turnback": {
+        "correct": 0,
+        "eligible": 44,
+        "proposals": 0,
+        "wrong": 0
+      }
+    },
+    "correct": 4,
+    "coverage": 0.0163265306122449,
+    "eligible": 245,
+    "precision": 0.5714285714285714,
+    "proposals": 7,
+    "wrong": 3
+  },
+  "kind": "passage_rejected_lost_predecessor_v1_result",
+  "native_reference_parity": {
+    "exact_observation_lifecycle_and_scorer_parity": true,
+    "predecessor_hint_observations": 4769,
+    "worlds": 8
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seconds": 171.60023600001296,
+  "seed_disposition": "calibration and independent-dev seeds consumed; do not reuse",
+  "selected_gate": {
+    "max_cost": 0.95,
+    "min_margin": 0.4,
+    "require_reciprocal": true
+  }
+}
