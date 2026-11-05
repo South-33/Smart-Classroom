@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "6db367a1e206daaf5ad680a0ed9481f1eed56dbc8e939fa2c88d49bf87859b4f",
+  "independent_dev_seed": 2026124403,
+  "kind": "passage_tangential_active_input_residual_v2_run_state",
+  "model_seed": 2026124404,
+  "schema_version": 1,
+  "selected_epoch": 9,
+  "stage": "completed",
+  "train_seed": 2026124401,
+  "validation_seed": 2026124402
+}
