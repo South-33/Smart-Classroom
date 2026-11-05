@@ -134,6 +134,10 @@ class SceneCrossingExample:
     observable_event_keys: frozenset[tuple[str, str, str, float]]
     lifecycle_events: torch.Tensor | None = None
     endpoint_edges: tuple[tuple[_EndpointLifecycleEdge, ...], ...] = ()
+    # Optional synthetic-training policy. This is deliberately not part of the
+    # generation cache: experiments may derive it from a frozen source model
+    # after loading the same observation tensors.
+    source_preservation_mode: torch.Tensor | None = None
 
 
 def _train_generation_contract_sha256() -> str:
@@ -832,7 +836,21 @@ def _collate(batch: Sequence[SceneCrossingExample]):
         valid[batch_index, :length] = True
         if not example.truth_events:
             train_weights[batch_index, :length] = HARD_NEGATIVE_SEQUENCE_WEIGHT
-        if not example.family.startswith("reconstruction:"):
+        if example.source_preservation_mode is not None:
+            override = example.source_preservation_mode.to(dtype=torch.uint8, device="cpu")
+            if tuple(override.shape) != (length,):
+                raise ValueError(
+                    "source preservation override must have one mode per timestep"
+                )
+            valid_override = (
+                (override == SOURCE_PRESERVATION_NONE)
+                | (override == SOURCE_PRESERVATION_FULL)
+                | (override == SOURCE_PRESERVATION_NOINCREASE)
+            )
+            if not bool(valid_override.all().item()):
+                raise ValueError("source preservation override contains unsupported mode")
+            source_preservation_mode[batch_index, :length] = override
+        elif not example.family.startswith("reconstruction:"):
             source_preservation_mode[batch_index, :length] = SOURCE_PRESERVATION_FULL
         elif not example.truth_events:
             source_preservation_mode[batch_index, :length] = SOURCE_PRESERVATION_NOINCREASE

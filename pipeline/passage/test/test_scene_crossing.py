@@ -2406,6 +2406,43 @@ def test_scene_crossing_collate_uses_one_sided_preservation_for_negative_reconst
     assert torch.all(source_preservation_mode[2] == SOURCE_PRESERVATION_NONE)
 
 
+def test_scene_crossing_collate_accepts_per_timestep_preservation_override() -> None:
+    timestamps = torch.tensor((0.0, 50.0, 100.0), dtype=torch.float64)
+    people = torch.zeros(
+        (3, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM), dtype=torch.float32
+    )
+    people_mask = torch.zeros(
+        (3, len(CAMERA_ROLES), MAX_PEOPLE), dtype=torch.bool
+    )
+    camera_meta = torch.zeros(
+        (3, len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
+    )
+    event_labels = torch.zeros(
+        (3, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32
+    )
+    override = torch.tensor(
+        (SOURCE_PRESERVATION_FULL, SOURCE_PRESERVATION_NONE, SOURCE_PRESERVATION_NOINCREASE),
+        dtype=torch.uint8,
+    )
+    example = SceneCrossingExample(
+        world_id="override",
+        family="ordinary",
+        timestamps_ms=timestamps,
+        people=people,
+        people_mask=people_mask,
+        camera_meta=camera_meta,
+        event_labels=event_labels,
+        event_supervision_mask=torch.ones_like(event_labels),
+        truth_events=(),
+        observable_event_keys=frozenset(),
+        source_preservation_mode=override,
+    )
+
+    *_inputs, source_preservation_mode = _collate((example,))
+
+    assert torch.equal(source_preservation_mode[0], override)
+
+
 def test_scene_crossing_source_preservation_kl_is_zero_at_teacher_and_positive_after_drift() -> None:
     teacher_logits = torch.tensor(
         [[[[0.2, -0.7], [1.1, -1.8]], [[0.4, -0.2], [0.0, 0.9]]]],
