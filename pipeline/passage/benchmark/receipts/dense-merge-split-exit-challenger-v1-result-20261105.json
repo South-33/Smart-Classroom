@@ -1,0 +1,25 @@
+{
+  "candidate_created": false,
+  "date": "2026-11-05",
+  "decision": "execution_aborted_before_optimization",
+  "error": "RuntimeError: inside_reacquisition_negative did not produce both same-ID TrackTrack reacquisition and local-ID fragmentation: world=dense-merge-split-exit-train-v1-handoff-robustness-0002 seed=4492710099885573570 reacquired_pairs=0 max_same_track_gap_ms=50.2 fragmented_pairs=1 max_track_ids=5",
+  "failure_stage": "building_train",
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\dense-merge-split-exit-challenger-v1-freeze-20261105.json",
+    "sha256": "6092a6c2a0104ad542dfd188f5ac52e183bc7be1ae722930bbf4ed1c2983c058"
+  },
+  "helper_sha256": "cb52332cde3020f943859cd1026aa82a51d622ada32aa85b721482837ac1e352",
+  "independent_dev_used": false,
+  "kind": "passage_dense_merge_split_exit_challenger_v1_result",
+  "lesson": "The handoff robustness generator has a strict same-ID-reacquisition plus fragmentation contract that this fresh world did not realize. Do not weaken that unrelated family to force the dense challenger through; refreeze a dense-focused candidate with fresh seeds and without the brittle handoff family.",
+  "optimization_started": false,
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "independent_dev_seed_2026122813": "retired unused; do not reuse",
+    "model_seed_2026122814": "retired unused; do not reuse",
+    "train_seed_2026122811": "partially consumed during deterministic synthetic generation; do not reuse",
+    "validation_seed_2026122812": "retired with aborted frozen protocol; do not reuse"
+  }
+}
