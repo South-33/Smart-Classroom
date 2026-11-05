@@ -83,7 +83,7 @@ SYNTHETIC_ACCEPTANCE = {
     "dense_error_reduction_min": 2,
     "overall_precision_regression_max": 0.01,
     "overall_recall_regression_max": 0.0,
-    "dense_tp_regression_max": 0,
+    "dense_tp_gain_min": 1,
     "dense_fp_increase_max": 1,
     "local_error_increase_max": 1,
     "multi_error_increase_max": 1,
@@ -328,8 +328,8 @@ def _acceptance(base: Mapping[str, Any], candidate: Mapping[str, Any]) -> dict[s
         "overall_recall": float(candidate["recall"])
         >= float(base["recall"])
         - float(SYNTHETIC_ACCEPTANCE["overall_recall_regression_max"]),
-        "dense_tp": int(dense_c.get("tp", 0))
-        >= int(dense_b.get("tp", 0)) - int(SYNTHETIC_ACCEPTANCE["dense_tp_regression_max"]),
+        "dense_tp_gain": int(dense_c.get("tp", 0))
+        >= int(dense_b.get("tp", 0)) + int(SYNTHETIC_ACCEPTANCE["dense_tp_gain_min"]),
         "dense_fp": int(dense_c.get("fp", 0))
         <= int(dense_b.get("fp", 0)) + int(SYNTHETIC_ACCEPTANCE["dense_fp_increase_max"]),
         "local_error": _family_error(candidate, "local_multiplicity")
