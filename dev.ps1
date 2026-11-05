@@ -63,6 +63,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 passage-job [action]  Compact Passage heavy-job/result status"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
+    Write-Host "  .\dev.ps1 jetson deploy-status  Read the last durable deploy result without touching the Jetson"
     Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes off-path on Jetson"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned runtime source and restart only the engine"

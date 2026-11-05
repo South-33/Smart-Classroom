@@ -13,10 +13,21 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 ```powershell
 .\dev.ps1 jetson doctor
 .\dev.ps1 jetson deploy
+.\dev.ps1 jetson deploy-status
 .\dev.ps1 jetson health
 ```
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
+Every full deploy also writes ignored `.codex/jetson-deploy-result.json`
+atomically at stage transitions and on final success/failure. The path is
+resolved from Git's shared/common directory, so deploys started from temporary
+worktrees and status checks run from `main` use the same machine-local record.
+`deploy-status`
+reads only that local receipt and reports the source commit, current/final stage,
+elapsed time, verification flags and whether a recorded running PID is still
+alive. Use it after a terminal or agent session loses deploy output; do not start
+a second deploy or sample live health mid-restart until this local state says the
+first deploy finished or failed.
 Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
 
 The [October 15 pilot receipt](receipts/face-profile-pilot-20261015.json) records
