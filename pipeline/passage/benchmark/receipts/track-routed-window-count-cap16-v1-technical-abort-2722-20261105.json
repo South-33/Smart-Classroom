@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-05",
+  "failure": "Inference tensors cannot be saved for backward.",
+  "failure_stage": "technical_gradient_check",
+  "failure_type": "RuntimeError",
+  "helper_sha256": "dc8e289f8a12de4809377f50518e656e0810a74a3ecd0b7a9b05b8826a953e12",
+  "kind": "passage_track_routed_window_count_cap16_v1_technical_abort",
+  "policy": "Technical-only harness failure before freeze or fresh train/dev generation. Retire this technical seed; no scientific conclusion.",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scientific_seeds_consumed": false,
+  "seed": 2026122722,
+  "seed_disposition": "consumed_technical_only_do_not_reuse"
+}
