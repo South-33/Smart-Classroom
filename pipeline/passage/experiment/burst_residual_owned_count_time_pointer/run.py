@@ -76,6 +76,10 @@ RESULT = ROOT / (
     "burst-residual-owned-count-time-pointer-v1-result-20261106.json"
 )
 V1_RESULT = RESULT
+V2_RESULT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-owned-count-time-pointer-v2-result-20261106.json"
+)
 V1_ABORT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "burst-residual-count-time-pointer-v1-launch-abort-20261104.json"
@@ -128,7 +132,7 @@ def _configure_variant(variant: str) -> None:
     if variant == "v1":
         VARIANT = "v1"
         return
-    if variant != "v2":
+    if variant not in {"v2", "v3"}:
         raise ValueError(f"unsupported owned-pointer variant: {variant!r}")
     if not V1_RESULT.is_file():
         raise FileNotFoundError("V2 requires the completed V1 population-gate result")
@@ -140,45 +144,92 @@ def _configure_variant(variant: str) -> None:
     if "baseline_dev" in v1 or "candidate_dev" in v1:
         raise RuntimeError("V2 refuses to proceed if V1 independent dev was scored")
 
-    VARIANT = "v2"
+    PROTOCOL = deepcopy(V1_PROTOCOL)
+    PROTOCOL["dev_source_counts"] = {
+        key: int(value) * 2
+        for key, value in V1_PROTOCOL["dev_source_counts"].items()
+    }
+    if variant == "v2":
+        VARIANT = "v2"
+        FREEZE = ROOT / (
+            "pipeline/passage/benchmark/receipts/"
+            "burst-residual-owned-count-time-pointer-v2-freeze-20261106.json"
+        )
+        SMOKE = ROOT / (
+            "pipeline/passage/benchmark/receipts/"
+            "burst-residual-owned-count-time-pointer-v2-routing-smoke-20261106.json"
+        )
+        RESULT = V2_RESULT
+        TECHNICAL_SEED = 2026125090
+        PROTOCOL.update({
+            "train_seed": 2026125001,
+            "dev_seed": 2026125002,
+            "model_seed": 2026125003,
+        })
+        RETRY_PROVENANCE = {
+            "reason": (
+                "V1 was never scored on independent dev. Its fresh dev population "
+                "contained one count-2 residual burst versus the predeclared minimum "
+                "of two. V2 changes only fresh seeds and uniformly doubles every dev "
+                "source count; architecture, train/validation counts, losses, selection, "
+                "acceptance gates, decoder and runtime output stay exact."
+            ),
+            "v1_result": str(V1_RESULT.relative_to(ROOT)).replace("\\", "/"),
+            "v1_result_sha256": sha256_file(V1_RESULT),
+            "v1_dev_scored": False,
+            "v1_dev_count2": 1,
+        }
+        return
+
+    if not V2_RESULT.is_file():
+        raise FileNotFoundError("V3 requires the completed V2 split-gate result")
+    v2 = json.loads(V2_RESULT.read_text(encoding="utf-8"))
+    if v2.get("failure_stage") != "fit_validation_population_gate":
+        raise RuntimeError("V3 is only authorized by the V2 split qualification failure")
+    if v2.get("selected_epoch") is not None:
+        raise RuntimeError("V3 refuses to proceed if V2 reached model selection")
+    if "baseline_dev" in v2 or "candidate_dev" in v2:
+        raise RuntimeError("V3 refuses to proceed if V2 independent dev was scored")
+    if (v2.get("fit_population") or {}).get("count2") != 0:
+        raise RuntimeError("V2 fit count-2 population evidence changed")
+    if (v2.get("validation_population") or {}).get("count2") != 2:
+        raise RuntimeError("V2 validation count-2 population evidence changed")
+
+    VARIANT = "v3"
     FREEZE = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v2-freeze-20261106.json"
+        "burst-residual-owned-count-time-pointer-v3-freeze-20261106.json"
     )
     SMOKE = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v2-routing-smoke-20261106.json"
+        "burst-residual-owned-count-time-pointer-v3-routing-smoke-20261106.json"
     )
     RESULT = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v2-result-20261106.json"
+        "burst-residual-owned-count-time-pointer-v3-result-20261106.json"
     )
-    TECHNICAL_SEED = 2026125090
-    PROTOCOL = deepcopy(V1_PROTOCOL)
+    TECHNICAL_SEED = 2026125190
     PROTOCOL.update({
-        "train_seed": 2026125001,
-        "dev_seed": 2026125002,
-        "model_seed": 2026125003,
-        # Preserve the V1 train/validation distribution exactly in shape.  Only
-        # enlarge the fresh independent population uniformly so the frozen
-        # count-2 qualification gate is not decided by one rare draw.
-        "dev_source_counts": {
-            key: int(value) * 2
-            for key, value in V1_PROTOCOL["dev_source_counts"].items()
-        },
+        "train_seed": 2026125101,
+        "dev_seed": 2026125102,
+        "model_seed": 2026125103,
+        "split_policy": "pattern_hash_then_bidirectional_gate_preserving_rebalance",
     })
     RETRY_PROVENANCE = {
         "reason": (
-            "V1 was never scored on independent dev. Its fresh dev population "
-            "contained one count-2 residual burst versus the predeclared minimum "
-            "of two. V2 changes only fresh seeds and uniformly doubles every dev "
-            "source count; architecture, train/validation counts, losses, selection, "
-            "acceptance gates, decoder and runtime output stay exact."
+            "V2 stopped before learning because its pattern-hash split assigned both "
+            "rare count-2 worlds to validation, leaving fit with zero. V3 changes only "
+            "the synthetic fit/validation qualification split: after the exact V2 "
+            "pattern-hash split, rows may move in either direction only when every "
+            "opposite-partition population minimum remains satisfied. Model, losses, "
+            "source counts, acceptance, decoder and runtime output stay exact."
         ),
-        "v1_result": str(V1_RESULT.relative_to(ROOT)).replace("\\", "/"),
-        "v1_result_sha256": sha256_file(V1_RESULT),
-        "v1_dev_scored": False,
-        "v1_dev_count2": 1,
+        "v2_result": str(V2_RESULT.relative_to(ROOT)).replace("\\", "/"),
+        "v2_result_sha256": sha256_file(V2_RESULT),
+        "v2_model_selection_reached": False,
+        "v2_dev_scored": False,
+        "v2_fit_count2": 0,
+        "v2_validation_count2": 2,
     }
 
 
@@ -872,6 +923,44 @@ def _split_fit_validation(
                 break
             move_index = min(candidates)[1]
             validation.append(fit.pop(move_index))
+
+    if VARIANT == "v3":
+        # V1/V2 only repaired validation deficits.  With rare count-2 worlds that
+        # can leave fit below its own frozen minimum.  Repair fit symmetrically,
+        # but never by violating any validation minimum.  This is population
+        # qualification only; it does not inspect model scores or dev outcomes.
+        minimums = {
+            metric: (validation_min, fit_min)
+            for metric, validation_min, fit_min in requirements
+        }
+        for metric, (_, fit_min) in minimums.items():
+            while _partition_stat(fit, metric) < fit_min:
+                validation_totals = {
+                    key: _partition_stat(validation, key)
+                    for key in minimums
+                }
+                candidates = []
+                for index, row in enumerate(validation):
+                    stats = _world_stats(row)
+                    if stats[metric] <= 0:
+                        continue
+                    safe = True
+                    for key, (validation_min, _) in minimums.items():
+                        if validation_totals[key] - stats[key] < validation_min:
+                            safe = False
+                            break
+                    if not safe:
+                        continue
+                    candidates.append(
+                        (
+                            hashlib.sha256(row.world_id.encode()).hexdigest(),
+                            index,
+                        )
+                    )
+                if not candidates:
+                    break
+                move_index = min(candidates)[1]
+                fit.append(validation.pop(move_index))
     if not fit or not validation:
         raise RuntimeError("owned count-time pointer split produced empty partition")
     return fit, validation
@@ -2005,7 +2094,7 @@ def _freeze() -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--variant", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--variant", choices=("v1", "v2", "v3"), default="v1")
     parser.add_argument("--technical-smoke", action="store_true")
     parser.add_argument("--freeze-payload", action="store_true")
     parser.add_argument("--freeze", action="store_true")
