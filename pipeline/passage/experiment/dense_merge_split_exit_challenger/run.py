@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from dataclasses import replace
 import hashlib
 import json
 import math
@@ -31,20 +32,22 @@ from pipeline.passage.training.source_binding import sha256_file
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 REAL_MANIFEST = ROOT / "pipeline/passage/review/labels/passage_current_real_benchmark.json"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v3-freeze-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v3-result-20261105.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v3-run-state-20261105.json"
-CANDIDATE = ROOT / "pipeline/passage/output/tmp/dense-merge-split-exit-challenger-v3-20261105.pt"
-CANDIDATE_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v3-candidate-freeze-20261105.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v4-freeze-20261105.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v4-result-20261105.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v4-run-state-20261105.json"
+CANDIDATE = ROOT / "pipeline/passage/output/tmp/dense-merge-split-exit-challenger-v4-20261105.pt"
+CANDIDATE_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v4-candidate-freeze-20261105.json"
 
 PROTOCOL = {
-    "train_seed": 2026122831,
-    "validation_seed": 2026122832,
-    "independent_dev_seed": 2026122833,
-    "model_seed": 2026122834,
+    "train_seed": 2026122841,
+    "validation_seed": 2026122842,
+    "independent_dev_seed": 2026122843,
+    "model_seed": 2026122844,
     "epochs": 8,
     "batch_size": 16,
     "learning_rate": 2e-4,
+    "source_preservation_weight": 1.0,
+    "adaptation_scope": "dense_focal_non_dense_source_preservation_v1",
     "source_fps": [15.0, 20.0, 30.0],
     "dense_control_policy": "balanced_1_to_1_requested_crossing_vs_no_crossing_turnback_v1",
     "train": {
@@ -129,7 +132,7 @@ def _write_run_state(stage: str, **extra: Any) -> None:
         RUN_STATE,
         {
             "schema_version": 1,
-            "kind": "passage_dense_merge_split_exit_challenger_v3_run_state",
+            "kind": "passage_dense_merge_split_exit_challenger_v4_run_state",
             "date": "2026-11-05",
             "stage": stage,
             "helper_sha256": sha256_file(Path(__file__)),
@@ -144,13 +147,13 @@ def _freeze_payload() -> dict[str, Any]:
         raise FileNotFoundError("P065 source and current reviewed-real manifest are required")
     return {
         "schema_version": 1,
-        "kind": "passage_dense_merge_split_exit_challenger_v3_freeze",
+        "kind": "passage_dense_merge_split_exit_challenger_v4_freeze",
         "date": "2026-11-05",
         "status": "frozen_before_fresh_train_validation_or_dev_generation",
         "question": (
-            "Can an exit-only P065 adaptation trained on a 1:1 balanced dense synthetic "
-            "requested-crossing/control population with merge/split tracker churn recover crowded/close "
-            "exits without teaching churn-as-crossing or regressing broad precision?"
+            "Can a dense-targeted exit-only P065 adaptation recover crowded/close exits when "
+            "dense examples own focal supervision, dense no-truth controls may only lower source "
+            "evidence, and non-dense synthetic families preserve frozen P065 behavior?"
         ),
         "reviewed_real_used": False,
         "failure_mechanism_source": "reviewed dense/close failures; labels choose mechanism only",
@@ -166,6 +169,11 @@ def _freeze_payload() -> dict[str, Any]:
         "real_acceptance": REAL_ACCEPTANCE,
         "entry_contract": "P065 entry weights, entry thresholds and peak prominence remain exact",
         "exit_input_contract": "Every exact-zero raw person-input column in the P065 exit expert remains zero during optimization",
+        "training_scope_contract": (
+            "Dense examples retain event supervision and are marked reconstruction-like for source preservation: "
+            "truth-bearing dense examples are unconstrained, dense no-truth controls are one-sided no-increase. "
+            "Non-dense examples have event supervision masked and use full frozen-source KL."
+        ),
         "threshold_contract": "Only exit primary/overflow thresholds are selected, on synthetic validation only; independent dev is untouched until selection is complete",
         "if_synthetic_fails": "Reject before reviewed-real replay; do not tune this candidate on independent dev.",
         "if_real_fails": "Reject this frozen candidate; reviewed-real result is final for this candidate and cannot be used to retune it.",
@@ -212,6 +220,25 @@ def _build_examples(split: str, seed: int, config: Mapping[str, Any]):
         dataset_workers=recommended_dataset_workers(),
         supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
     )
+
+
+TARGET_FAMILY = "reconstruction:dense-merge-split-target-v1"
+
+
+def _dense_target_training_examples(examples):
+    """Use dense focal supervision while preserving P065 on non-dense families."""
+    output = []
+    for example in examples:
+        if example.family == "dense_crowd":
+            output.append(replace(example, family=TARGET_FAMILY))
+        else:
+            output.append(
+                replace(
+                    example,
+                    event_supervision_mask=torch.zeros_like(example.event_supervision_mask),
+                )
+            )
+    return output
 
 
 def _entry_state(model: live.SceneCrossingDirectionalModel) -> dict[str, torch.Tensor]:
@@ -390,7 +417,11 @@ def _save_candidate(
         "data_policy": "synthetic_only",
         "source_model": str(SOURCE.relative_to(ROOT)),
         "source_model_sha256": sha256_file(SOURCE),
-        "adaptation": {"kind": "exit_expert_only_dense_merge_split_v1"},
+        "adaptation": {
+            "kind": "exit_expert_only_dense_target_preserved_v1",
+            "target_family": TARGET_FAMILY,
+            "source_preservation_weight": float(PROTOCOL["source_preservation_weight"]),
+        },
         "entry_function": "exact_frozen_P065",
         "entry_decoder": "exact_frozen_P065",
         "peak_prominence": "exact_frozen_P065",
@@ -418,7 +449,7 @@ def _candidate_freeze_payload(
 ) -> dict[str, Any]:
     return {
         "schema_version": 1,
-        "kind": "passage_dense_merge_split_exit_challenger_v3_candidate_freeze",
+        "kind": "passage_dense_merge_split_exit_challenger_v4_candidate_freeze",
         "date": "2026-11-05",
         "status": "frozen_before_reviewed_real_scoring",
         "candidate": {"path": str(CANDIDATE.relative_to(ROOT)), "sha256": sha256_file(CANDIDATE)},
@@ -459,11 +490,13 @@ def run() -> dict[str, Any]:
     if RESULT.exists() or CANDIDATE_FREEZE.exists() or CANDIDATE.exists() or RUN_STATE.exists():
         raise RuntimeError("fresh challenger run artifacts already exist; do not reuse consumed seeds")
 
-    with exclusive_heavy_job(ROOT, action="dense-merge-split-exit-challenger-v3"):
+    with exclusive_heavy_job(ROOT, action="dense-merge-split-exit-challenger-v4"):
         _write_run_state("building_train")
-        train_examples = _build_examples("dense-merge-split-exit-train-v3", PROTOCOL["train_seed"], PROTOCOL["train"])
+        train_examples = _build_examples("dense-merge-split-exit-train-v4", PROTOCOL["train_seed"], PROTOCOL["train"])
         _write_run_state("building_validation", train_worlds=len(train_examples))
-        validation_examples = _build_examples("dense-merge-split-exit-validation-v3", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        validation_examples = _build_examples("dense-merge-split-exit-validation-v4", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        train_adaptation_examples = _dense_target_training_examples(train_examples)
+        validation_adaptation_examples = _dense_target_training_examples(validation_examples)
 
         source_model, source_metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
         if source_sha != freeze_payload["source_p065"]["sha256"]:
@@ -487,15 +520,15 @@ def run() -> dict[str, Any]:
             zero_columns=list(zero_columns),
         )
         candidate_model, selected_epoch, selected_dev_loss, epoch_metrics = training.train_model(
-            train_examples,
-            validation_examples,
+            train_adaptation_examples,
+            validation_adaptation_examples,
             model_seed=int(PROTOCOL["model_seed"]),
             epochs=int(PROTOCOL["epochs"]),
             batch_size=int(PROTOCOL["batch_size"]),
             learning_rate=float(PROTOCOL["learning_rate"]),
             device=device,
             initial_model=source_model,
-            source_preservation_weight=0.0,
+            source_preservation_weight=float(PROTOCOL["source_preservation_weight"]),
         )
         hook.remove()
         if not isinstance(candidate_model, live.SceneCrossingDirectionalModel):
@@ -516,7 +549,7 @@ def run() -> dict[str, Any]:
 
         _write_run_state("building_independent_dev", selected_epoch=int(selected_epoch))
         independent_dev = _build_examples(
-            "dense-merge-split-exit-independent-dev-v3",
+            "dense-merge-split-exit-independent-dev-v4",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
         )
@@ -542,7 +575,7 @@ def run() -> dict[str, Any]:
         if not synthetic_gate["pass"]:
             result = {
                 "schema_version": 1,
-                "kind": "passage_dense_merge_split_exit_challenger_v3_result",
+                "kind": "passage_dense_merge_split_exit_challenger_v4_result",
                 "date": "2026-11-05",
                 "decision": "reject_before_reviewed_real",
                 "synthetic_only": True,
@@ -612,7 +645,7 @@ def run() -> dict[str, Any]:
         decision = "keep_for_fresh_review_confirmation" if real_gate["pass"] else "reject_after_one_shot_reviewed_real"
         result = {
             "schema_version": 1,
-            "kind": "passage_dense_merge_split_exit_challenger_v3_result",
+            "kind": "passage_dense_merge_split_exit_challenger_v4_result",
             "date": "2026-11-05",
             "decision": decision,
             "synthetic_only_training_and_calibration": True,
