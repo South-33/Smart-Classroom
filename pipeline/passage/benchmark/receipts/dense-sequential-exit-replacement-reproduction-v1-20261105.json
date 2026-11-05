@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-05",
+  "decision": "use_sequential_exit_replacement_in_next_simple_p065_exit_challenger",
+  "kind": "passage_dense_sequential_exit_replacement_reproduction_v1",
+  "production_action": "none_P065_retained",
+  "reviewed_real_role": {
+    "mechanism": "Crowded/close exits can occur sequentially while other near-door bodies persist and inside-camera local tracks churn.",
+    "numeric_parameter_fitting": false,
+    "reference": "pipeline/passage/benchmark/receipts/reviewed-miss-mechanism-triage-20261103.json",
+    "training_or_calibration": false,
+    "use": "failure-mechanism selection only"
+  },
+  "schema_version": 1,
+  "synthetic_reproduction": {
+    "base_seed": 2026122901,
+    "curriculum_worlds": 24,
+    "detector_artifact_process": "synthetic_dense_merge_split_v1",
+    "positive": {
+      "inside_fragmented_actor_camera_pairs": 19,
+      "max_local_track_ids_per_actor_role": 6,
+      "mixed_actor_tracks": 28,
+      "pattern": "dense_sequential_exit",
+      "realized_exits": 15,
+      "realized_exits_per_world_max": 4,
+      "realized_exits_per_world_min": 3,
+      "worlds": 4
+    },
+    "matched_controls": {
+      "inside_fragmented_actor_camera_pairs": 17,
+      "max_local_track_ids_per_actor_role": 8,
+      "mixed_actor_tracks": 23,
+      "patterns": {
+        "dense_sequential_no_crossing": 2,
+        "dense_sequential_turnback": 2
+      },
+      "realized_crossings": 0,
+      "worlds": 4
+    },
+    "policy": "The same dense merge/split observation process applies to positives and controls. Synthetic truth is used only to verify physical crossings and tracker-visible churn. No reviewed-real labels, tapes or candidate predictions are used for optimization or numeric fitting.",
+    "split": "sequential-replacement-mechanism-smoke"
+  },
+  "validation": {
+    "focused_tests": "2 passed, 45 deselected",
+    "mechanism_smoke": "4 sequential-positive worlds realized 15 exits total (3-4 each); four matched turnback/no-crossing controls realized zero crossings; both groups produced inside-camera fragmentation."
+  }
+}
