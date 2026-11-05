@@ -293,7 +293,7 @@ def activity_from_status(status: Mapping[str, Any]) -> tuple[bool, tuple[str, ..
 
 
 def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int, int]]:
-    """Return tracker epochs that produced one PAD-live, quality-eligible face.
+    """Return tracker epochs that queued one useful candidate face.
 
     This is an acquisition hint only. It does not imply a known identity and it
     never participates in recognition or Passage routing.
@@ -301,6 +301,27 @@ def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int,
 
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     result: set[tuple[str, int, int]] = set()
+
+    def add_queued_epoch(slot: str, track: Mapping[str, Any]) -> bool:
+        if track.get("track_id") is None:
+            return False
+        queued_frame = track.get("last_queued_source_frame_index")
+        if queued_frame is None:
+            capture = track.get("face_capture")
+            capture = capture if isinstance(capture, Mapping) else {}
+            queued_frame = capture.get("last_queued_source_frame_index")
+            queued_epoch = capture.get("last_queued_track_epoch_frame_index")
+        else:
+            queued_epoch = track.get("last_queued_track_epoch_frame_index")
+        if queued_frame is None:
+            return False
+        epoch = queued_frame if queued_epoch is None else queued_epoch
+        try:
+            result.add((str(slot), int(track["track_id"]), int(epoch)))
+        except (TypeError, ValueError):
+            return False
+        return True
+
     for slot, stream in streams.items():
         if not isinstance(stream, Mapping):
             continue
@@ -313,6 +334,11 @@ def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int,
             capture = track.get("face_capture")
             if not isinstance(capture, Mapping):
                 continue
+            if add_queued_epoch(str(slot), track):
+                continue
+            # Backward compatibility for status produced by an older engine:
+            # a currently visible PAD-live, eligible face is still a useful
+            # acquisition signal even without the durable queued marker.
             quality = capture.get("quality")
             quality = quality if isinstance(quality, Mapping) else {}
             if capture.get("pad_status") != "live" or quality.get("eligible") is not True:
@@ -326,6 +352,13 @@ def useful_face_capture_epochs(status: Mapping[str, Any]) -> set[tuple[str, int,
                 result.add((str(slot), int(track["track_id"]), int(epoch)))
             except (TypeError, ValueError):
                 continue
+        progress = stream.get("recognition_progress")
+        progress = progress if isinstance(progress, Mapping) else {}
+        recent_retirements = progress.get("recent_retirements")
+        if isinstance(recent_retirements, list):
+            for retired in recent_retirements:
+                if isinstance(retired, Mapping):
+                    add_queued_epoch(str(slot), retired)
     return result
 
 

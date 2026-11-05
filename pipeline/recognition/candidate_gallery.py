@@ -941,6 +941,26 @@ class CandidateFaceStore:
             association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
             scene=candidate.scene,
         )
+        previous_capture = (
+            state.face_capture if isinstance(state.face_capture, Mapping) else {}
+        )
+        queued_source_frame_index = previous_capture.get(
+            "last_queued_source_frame_index"
+        )
+        queued_source_timestamp_ms = previous_capture.get(
+            "last_queued_source_timestamp_ms"
+        )
+        queued_track_epoch_frame_index = previous_capture.get(
+            "last_queued_track_epoch_frame_index"
+        )
+        if decision.status == "queued":
+            queued_source_frame_index = candidate.frame_index
+            queued_source_timestamp_ms = (
+                candidate.timestamp_ms
+                if candidate.timestamp_ms is not None
+                else fallback_timestamp_ms
+            )
+            queued_track_epoch_frame_index = candidate.track_epoch_frame_index
         state.face_capture = {
             "source_frame_index": candidate.frame_index,
             "source_timestamp_ms": candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms,
@@ -949,6 +969,14 @@ class CandidateFaceStore:
             "pad_status": candidate.pad_status,
             "pad_live_score": candidate.pad_live_score,
             "quality": decision.quality,
+            # Keep the last queued source durable across later quality/PAD/rate
+            # decisions. The recorder polls status asynchronously and otherwise
+            # can miss a useful capture when a later rejection overwrites this
+            # diagnostic before the next poll. These fields are acquisition
+            # provenance only and never change capture or identity admission.
+            "last_queued_source_frame_index": queued_source_frame_index,
+            "last_queued_source_timestamp_ms": queued_source_timestamp_ms,
+            "last_queued_track_epoch_frame_index": queued_track_epoch_frame_index,
             # Diagnostic only. This exposes whether a rejected later crop
             # agreed with the exact immutable source seeds already owned by
             # this tracker epoch. It never changes capture admission.

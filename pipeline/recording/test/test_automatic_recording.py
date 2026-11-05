@@ -272,6 +272,44 @@ def test_useful_face_capture_epochs_require_live_pad_and_eligible_quality():
     assert useful_face_capture_epochs(status) == {("A", 7, 101)}
 
 
+def test_useful_face_capture_epochs_keep_queued_capture_after_later_rejection():
+    status = _status()
+    status["streams"]["A"]["tracks"] = [
+        {
+            "track_id": 7,
+            "face_capture": {
+                "track_epoch_frame_index": 101,
+                "source_frame_index": 140,
+                "pad_status": "live",
+                "quality": {"eligible": False},
+                "status": "quality",
+                "last_queued_source_frame_index": 120,
+                "last_queued_source_timestamp_ms": 4000.0,
+                "last_queued_track_epoch_frame_index": 101,
+            },
+        }
+    ]
+
+    assert useful_face_capture_epochs(status) == {("A", 7, 101)}
+
+
+def test_useful_face_capture_epochs_include_recently_retired_queued_capture():
+    status = _status()
+    status["streams"]["A"]["tracks"] = []
+    status["streams"]["A"]["recognition_progress"] = {
+        "recent_retirements": [
+            {
+                "track_id": 7,
+                "last_queued_source_frame_index": 120,
+                "last_queued_source_timestamp_ms": 4000.0,
+                "last_queued_track_epoch_frame_index": 101,
+            }
+        ]
+    }
+
+    assert useful_face_capture_epochs(status) == {("A", 7, 101)}
+
+
 def test_useful_face_capture_keeps_retrospective_high_rate_as_background(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
     recorder._last_health = RecorderHealthDecision(True, 15.0, ())

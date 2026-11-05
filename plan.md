@@ -110,21 +110,32 @@ owner. A registry change invalidates and rebuilds anonymous state, so the named
 full identity supersedes its old half profile. Half IDs are not written to
 attendance or projected onto live tracks as a second recognition result; tracker
 continuity remains tracker-local while v4 identity remains encounter-evidence
-derived. Engineering acceptance is complete for persistence, source-exact naming,
-supersession, recovery boundaries and loaded-system integration. The remaining
-product-acceptance blocker is evidence: 279 reviewed automatic return admissions
-contain zero observed wrong-person admissions, but the one-sided 95% zero-error
-upper bound is about 1.068%, not the <=0.1% target. Ordinary future native traffic
-is already captured by the deployed system; no safe offline replay, synthetic
-population or additional threshold tuning can replace independent visit-level
-evidence. A source-exact pseudonymous promotion has now exercised the real naming
-path; only a later live return can provide the remaining held-out continuity
-evidence. Resume lifecycle acceptance only after a real post-promotion `ID002`
-observation or after enough new independently reviewable native returns exist;
-do not rerun retrospective probes to simulate either condition. The consolidated
-November 4 receipt is `jetson/receipts/half-enrollment-20261104.json`. The
-investigation history below is chronological; earlier pilot and shadow
-descriptions are retained as historical evidence, not current behavior.
+derived. Engineering acceptance remains complete for persistence, source-exact
+naming, supersession, recovery boundaries and loaded-system integration, but the
+November 5 native review invalidates the earlier >=90% clear-return conclusion.
+Using conservative person-day grouping instead of the review harness's advisory
+30-minute nominations, November 5 scores 11/16 clear return person-days and the
+cumulative reviewed result is now 23/29 = 79.3%. Five clear same-person person-days
+remain unresolved with no wrong automatic target; each sampled failure encounter
+contains only one retained crop, so the frozen two-crop consensus rescue cannot
+fire. Do not lower broad similarity, PAD or capture-quality thresholds to recover
+those misses. The immediate engineering priority is acquisition depth and evidence:
+the useful-face recording trigger now latches the last queued candidate source so
+a later rejection or tracker retirement cannot hide the 15 FPS review window.
+
+The safety audit now covers 292 reviewed automatic half-return admissions with
+zero observed wrong-person assignments. The one-sided 95% zero-error upper bound
+is about 1.021%, still not the <=0.1% population target, and repeated visits remain
+correlated. The pseudonymous `ID002` promotion still has no later ordinary known
+recognition or attendance event, so held-out full-enrollment continuity remains
+open. Future native traffic is still required for both held-out continuity and a
+population error bound, but return-reuse acceptance is also open again until a
+safe acquisition change is justified and verified on new native evidence. Do not
+substitute replay, synthetic visitors or pair-count inflation for that evidence.
+The current daily receipts are `jetson/receipts/half-enrollment-20261104.json` and
+`jetson/receipts/half-enrollment-20261105.json`. The investigation history below
+is chronological; earlier pilot and shadow descriptions are retained as historical
+evidence, not current behavior.
 
 Before lifecycle integration, the pilot collected anonymous evidence even for
 known people, grouped encounters against fixed original references, and did not

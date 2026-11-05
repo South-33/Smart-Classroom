@@ -1,0 +1,321 @@
+{
+  "date": "2026-11-05",
+  "purpose": "Review the next ordinary native half-identity day with the visit-oriented harness, score clear physical returns without treating advisory nomination splits as truth, and preserve the acquisition finding exposed by the new recording linkage.",
+  "candidate_id": "adaface-staged-provisional-v4",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Source-bound visual judgments are downstream evaluation truth only. Ambiguous identity relations are excluded. Review labels never alter automatic lifecycle routing."
+  },
+  "source": {
+    "packet_path": "pipeline/recognition/output/half-lifecycle-20261105/full-packet",
+    "manifest_sha256": "02364ad46f7eac7acfd5066f2894d8e9ffbdede0c26c52174fe2a9e78386213a",
+    "gallery_sha256": "a61a123c080b22e77d7019aec4f5f992e7d3b6dfc28006f96c9e56ddf0a1f605",
+    "registry_sha256": "a74683d70da2c34631d60cc258269216aec1c676af2616be8642183208368eec",
+    "candidate_sha256": "f0136de6d237b225c07dc65f736ed1eccb0ed959a986e8fb49f8b6d565990ba4",
+    "lifecycle_state_sha256": "af08ab8a7d37cb356ba41e78c6a2f56685d21f045e57e9cb87831309cf4ab514"
+  },
+  "window": {
+    "start_local_inclusive": "2026-11-05T00:00:00+07:00",
+    "end_local_exclusive": "2026-11-05T18:30:00+07:00",
+    "first_capture_local": "2026-11-05T07:19:29.412775+07:00",
+    "last_capture_local": "2026-11-05T17:13:22.213941+07:00",
+    "captures": 79,
+    "encounters": 64,
+    "slots": {
+      "A": 8,
+      "B": 71
+    },
+    "actions": {
+      "create_provisional": 3,
+      "lock_half": 1,
+      "match_locked": 6,
+      "match_provisional": 6,
+      "unresolved": 48
+    }
+  },
+  "routing_snapshot": {
+    "routing_input_captures": 1369,
+    "full_profiles_loaded": 7,
+    "half_profiles": 92,
+    "locked_half_profiles": 38
+  },
+  "recording_context": {
+    "requested": 64,
+    "found": 62,
+    "exact": 2,
+    "nearest": 60,
+    "missing": 2,
+    "target_fps_counts": {
+      "2": 56,
+      "15": 6,
+      "missing": 2
+    },
+    "useful_face_capture_reason_count": 5,
+    "finding": "The useful-face 15 FPS trigger was under-observed because face_capture exposed only the latest gallery decision. A queued PAD-live, quality-eligible capture could be overwritten by a later quality/PAD rejection before the recorder's 250 ms status poll, or disappear when the track retired. The selected fix durably latches the last queued source frame/epoch and mirrors it into the existing bounded recent-retirement record. This changes recording evidence only, not identity admission or routing."
+  },
+  "automatic_return_review": {
+    "reviewed_return_admissions": 13,
+    "reviewed_correct_return_admissions": 13,
+    "reviewed_wrong_person_admissions": 0,
+    "note": "Admission purity is separate from physical-visit reuse. Repeated admissions from one person/visit remain correlated and are not independent population trials.",
+    "cumulative_reviewed_return_admissions": 292,
+    "cumulative_observed_wrong_person_admissions": 0,
+    "one_sided_95_zero_error_upper_bound_percent": 1.0206909410248932,
+    "population_target_percent": 0.1,
+    "population_target_statistically_established": false
+  },
+  "physical_return_review": {
+    "grouping": "Conservative person-day review. The Vnn visit nominations are inspection aids only. Clear repeated encounters for the same historical half profile on Nov 5 are counted once per person-day; this intentionally under-counts possible multiple same-day visits rather than inflate independence.",
+    "clear_return_person_days": 16,
+    "successful_reuse_person_days": 11,
+    "failed_reuse_person_days": 5,
+    "window_reuse_rate": 0.6875,
+    "wrong_automatic_targets": 0,
+    "physical_return_visits": [
+      {
+        "visit_id": "half0027-nov5",
+        "encounter_ids": [
+          "b9d9b372f246f241"
+        ],
+        "accepted_targets": [
+          "half:0027"
+        ]
+      },
+      {
+        "visit_id": "half0041-nov5",
+        "encounter_ids": [
+          "09ec0b4fc030cb25",
+          "cafb076ddb543fed",
+          "c598208beb0fef4f"
+        ],
+        "accepted_targets": [
+          "half:0041"
+        ]
+      },
+      {
+        "visit_id": "half0023-nov5",
+        "encounter_ids": [
+          "772c370d18ba9a8b"
+        ],
+        "accepted_targets": [
+          "half:0023"
+        ]
+      },
+      {
+        "visit_id": "half0080-nov5",
+        "encounter_ids": [
+          "1f91ffcd5b52cd85"
+        ],
+        "accepted_targets": [
+          "half:0080"
+        ]
+      },
+      {
+        "visit_id": "half0018-nov5",
+        "encounter_ids": [
+          "66a28baa5a7c55a7"
+        ],
+        "accepted_targets": [
+          "half:0018"
+        ]
+      },
+      {
+        "visit_id": "half0074-nov5",
+        "encounter_ids": [
+          "ff57a0fcffa5c165"
+        ],
+        "accepted_targets": [
+          "half:0074"
+        ]
+      },
+      {
+        "visit_id": "half0007-nov5",
+        "encounter_ids": [
+          "18f849cd9be99bbf"
+        ],
+        "accepted_targets": [
+          "half:0007"
+        ]
+      },
+      {
+        "visit_id": "half0087-nov5",
+        "encounter_ids": [
+          "caf80803479cf98a"
+        ],
+        "accepted_targets": [
+          "half:0087"
+        ]
+      },
+      {
+        "visit_id": "half0079-nov5",
+        "encounter_ids": [
+          "2f4b965e2042cabd"
+        ],
+        "accepted_targets": [
+          "half:0079"
+        ]
+      },
+      {
+        "visit_id": "half0040-nov5",
+        "encounter_ids": [
+          "e92fdc7c9f912512"
+        ],
+        "accepted_targets": [
+          "half:0040"
+        ]
+      },
+      {
+        "visit_id": "half0068-nov5",
+        "encounter_ids": [
+          "c5b98398838c7e77"
+        ],
+        "accepted_targets": [
+          "half:0068"
+        ]
+      },
+      {
+        "visit_id": "half0044-nov5",
+        "encounter_ids": [
+          "ec8a565bfcc30523"
+        ],
+        "accepted_targets": [
+          "half:0044"
+        ]
+      },
+      {
+        "visit_id": "half0071-nov5",
+        "encounter_ids": [
+          "37d51e1146ac523a",
+          "77bae55d4cbf7c61"
+        ],
+        "accepted_targets": [
+          "half:0071"
+        ]
+      },
+      {
+        "visit_id": "half0009-nov5",
+        "encounter_ids": [
+          "3010aa7c73d91e1b",
+          "59006c17cc92e675"
+        ],
+        "accepted_targets": [
+          "half:0009"
+        ]
+      },
+      {
+        "visit_id": "half0014-nov5",
+        "encounter_ids": [
+          "b4465515871c5d51"
+        ],
+        "accepted_targets": [
+          "half:0014"
+        ]
+      },
+      {
+        "visit_id": "half0050-nov5",
+        "encounter_ids": [
+          "39e4062c601196e7"
+        ],
+        "accepted_targets": [
+          "half:0050"
+        ]
+      }
+    ],
+    "unresolved_physical_visits": [
+      {
+        "visit_id": "possible-half0008-nov5",
+        "encounter_ids": [
+          "5d91910ecd689ae6"
+        ],
+        "reason": "Visually plausible relation to half:0008, but not clear enough to bind."
+      },
+      {
+        "visit_id": "possible-half0046-nov5",
+        "encounter_ids": [
+          "157a450f2496d744"
+        ],
+        "reason": "Visually plausible relation to half:0046, but not clear enough to bind."
+      },
+      {
+        "visit_id": "possible-half0043-nov5",
+        "encounter_ids": [
+          "cd2c0056ca0a58de"
+        ],
+        "reason": "Glasses and pose make the relation plausible but not clear enough to bind."
+      }
+    ],
+    "failures": [
+      {
+        "profile_id": "half:0044",
+        "encounter_id": "ec8a565bfcc30523",
+        "routing_reason": "half_identity_gray_zone",
+        "top_similarity": 0.627610445022583,
+        "retained_crops": 1,
+        "strong_crops": 1,
+        "review": "clear same-person return remained unresolved; no wrong identity assigned"
+      },
+      {
+        "profile_id": "half:0071",
+        "encounter_id": "37d51e1146ac523a",
+        "routing_reason": "insufficient_creation_evidence",
+        "top_similarity": 0.3361803889274597,
+        "retained_crops": 1,
+        "strong_crops": 1,
+        "review": "clear same-person return remained unresolved; no wrong identity assigned"
+      },
+      {
+        "profile_id": "half:0009",
+        "encounter_id": "59006c17cc92e675",
+        "routing_reason": "half_identity_gray_zone",
+        "top_similarity": 0.5901871919631958,
+        "retained_crops": 1,
+        "strong_crops": 1,
+        "review": "clear same-person return remained unresolved; no wrong identity assigned"
+      },
+      {
+        "profile_id": "half:0014",
+        "encounter_id": "b4465515871c5d51",
+        "routing_reason": "insufficient_creation_evidence",
+        "top_similarity": 0.314991295337677,
+        "retained_crops": 1,
+        "strong_crops": 1,
+        "review": "clear same-person return remained unresolved; no wrong identity assigned"
+      },
+      {
+        "profile_id": "half:0050",
+        "encounter_id": "39e4062c601196e7",
+        "routing_reason": "half_identity_gray_zone",
+        "top_similarity": 0.523644745349884,
+        "retained_crops": 1,
+        "strong_crops": 1,
+        "review": "clear same-person return remained unresolved; no wrong identity assigned"
+      }
+    ],
+    "common_failure_shape": "All five clear failed person-days have only one retained crop in the selected failure encounter. The frozen consensus rescues require at least two strong crops, so none can fire. This is an acquisition-depth problem to investigate; broad threshold or quality relaxation remains rejected.",
+    "cumulative_previous_clear_visits": 13,
+    "cumulative_previous_successes": 12,
+    "cumulative_clear_person_days": 29,
+    "cumulative_successes": 23,
+    "cumulative_reuse_rate": 0.7931034482758621,
+    "return_reuse_target": 0.9,
+    "return_reuse_target_met": false,
+    "executable_scorer": {
+      "owner": "pipeline.recognition.half_lifecycle_review.score_physical_return_visits",
+      "scored_visits": 16,
+      "successful_visits": 11,
+      "failed_visits": 5,
+      "reuse_rate": 0.6875,
+      "wrong_automatic_targets": 0,
+      "unresolved_visits_excluded": 3
+    }
+  },
+  "full_enrollment_continuity": {
+    "pseudonymous_label": "ID002",
+    "known_recording_sessions_today": 0,
+    "attendance_events_today": 0,
+    "held_out_postpromotion_return_observed": false
+  },
+  "decision": "November 5 adds substantial native evidence and overturns the previous >=90% physical-return conclusion: the conservative cumulative clear person-day result is 23/29 (79.3%). Automatic admission purity still shows 0 observed wrong assignments, but the <=0.1% population claim remains statistically unestablished. Do not lower broad similarity, PAD or quality thresholds. Improve acquisition evidence first; the recording trigger latch is the selected immediate fix so future clear misses retain dense source footage for deciding whether a safe second-crop acquisition change is justified."
+}
