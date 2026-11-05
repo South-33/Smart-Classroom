@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-06",
+  "decision": "invalid_before_synthetic_observation_generation",
+  "kind": "passage_subject_fragment_horizon_reproduction_v3_invalidation",
+  "next": "Use the same physical midpoint observer anchor with a predeclared 1 ms truth-consistency tolerance, fresh v4 seed, and otherwise unchanged exact-pair census.",
+  "observed_max_abs_truth_anchor_delta_ms": 0.0008543735302737332,
+  "production_action": "none_P065_retained",
+  "reason": "The v3 helper required truth timestamp and the exact 50% physical handoff anchor to agree within 1e-6 ms. On fresh paired physical worlds, truth interpolation differed by only 0.82-0.85 ms in two pairs. The run failed inside _items_for_arms before _build launched any observation worker, so no synthetic observations, logits, model selection, or result were produced.",
+  "result_exists": false,
+  "reviewed_real_used": false,
+  "schema_version": 1
+}

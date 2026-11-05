@@ -26,11 +26,11 @@ from pipeline.passage.training.worlds import Actor, CrowdedWorld, truth_for_crow
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v3-freeze-20261106.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v3-result-20261106.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v4-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v4-result-20261106.json"
 PROTOCOL = {
-    "seed": 2026124001,
-    "split": "subject-fragment-horizon-reproduction-v3",
+    "seed": 2026124101,
+    "split": "subject-fragment-horizon-reproduction-v4",
     "pair_count": 24,
     "arms": {
         "fragment_1500ms": 1500.0,
@@ -42,6 +42,7 @@ PROTOCOL = {
     # robustness test.  The production tracker timeout mechanism is exercised
     # at the same 30 FPS source cadence used by the established family.
     "source_fps": 30.0,
+    "anchor_truth_tolerance_ms": 1.0,
     "device": "cuda",
 }
 PATTERNS = ("fragmented_exit_handoff", "inside_fragmented_retreat_negative")
@@ -151,8 +152,8 @@ def _custom_item(item, visible_fragment_ms: float):
         truth = truth_for_crowded_world(world)
         if len(truth) != 1 or str(truth[0].direction) != "exit":
             raise RuntimeError("fragmented positive truth changed")
-        if abs(float(truth[0].timestamp_ms) - anchor_ms) > 1e-6:
-            raise RuntimeError("fragmented positive crossing moved off the paired 50% anchor")
+        if abs(float(truth[0].timestamp_ms) - anchor_ms) > float(PROTOCOL["anchor_truth_tolerance_ms"]):
+            raise RuntimeError("fragmented positive crossing moved materially off the paired 50% anchor")
     rng = random.Random(int(world.seed) ^ 0xB815A)
     retirement_blackout_ms = rng.uniform(1750.0, 1900.0)
     blackout_end_ms = anchor_ms - float(visible_fragment_ms)
@@ -211,7 +212,7 @@ def freeze():
     if FREEZE.exists() or RESULT.exists(): raise RuntimeError("fragment-horizon artifacts already exist")
     _m,meta,digest=_source_model()
     payload={
-        "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v3_freeze","date":"2026-11-06",
+        "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v4_freeze","date":"2026-11-06",
         "status":"frozen_before_fresh_synthetic_generation","protocol":PROTOCOL,
         "question":"Does shortening only the respawned source fragment across P065's existing 1250/750 ms motion horizons create low-score fragmented exits while an exactly paired fragmented-retreat control stays safe?",
         "comparison_contract":"Each positive/negative pair shares seed, actor ID, x, height, start/end time, 30 FPS source cadence, camera settings, detector settings and the exact deterministic inside-camera retirement blackout. Only the physical scenario differs: fragmented_jamb_exit versus inside_retreat. Across arms, only the visible source-fragment duration before the handoff/pseudo-handoff changes.",
@@ -236,7 +237,7 @@ def run():
     if RESULT.exists(): raise RuntimeError("fragment-horizon seed already consumed")
     if not torch.cuda.is_available(): raise RuntimeError("CUDA required")
     device=torch.device("cuda")
-    with exclusive_heavy_job(ROOT,action="subject-fragment-horizon-reproduction-v3"):
+    with exclusive_heavy_job(ROOT,action="subject-fragment-horizon-reproduction-v4"):
         rows=_build()
         model,meta,digest=_source_model(); model=model.to(device).eval()
         thresholds=tuple(tuple(float(v) for v in row) for row in meta["thresholds"]); prominence=float(meta["architecture"]["peak_prominence"])
@@ -280,7 +281,7 @@ def run():
             }
         clean=[arm for arm,row in summaries.items() if row["clean_reproduction_candidate"]]
         result={
-            "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v3_result","date":"2026-11-06",
+            "schema_version":1,"kind":"passage_subject_fragment_horizon_reproduction_v4_result","date":"2026-11-06",
             "decision":"candidate_reconstruction_arm_found_confirm_fresh_seed_before_model" if clean else "mechanism_not_reproduced_fix_observer_or_input_hypothesis",
             "arm_summary":summaries,"candidate_reproduction_arms":clean,"pairing_proof":_pairing_proof(),"detail":detail,
             "freeze":{"path":str(FREEZE.relative_to(ROOT)),"sha256":sha256_file(FREEZE)},"helper_sha256":sha256_file(Path(__file__)),
