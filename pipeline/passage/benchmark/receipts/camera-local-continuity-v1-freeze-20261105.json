@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-05",
+  "helper_sha256": "c468f1c1844c021c00e79ae315fcb8f67959bdd7d0c3461853dff09b25d0940f",
+  "identity_policy": "Matcher inputs are camera-local numeric IDs, boxes and timestamps only. Numeric ID values are equality keys, actor IDs are scorer-only, appearance/names are forbidden, and links never cross cameras.",
+  "kind": "passage_camera_local_continuity_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/scene_crossing.py": "071174bd857fb2699e5a097a869fa6b9fcc681d323f08dbd8e7e76dbd5a9a37b",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "calibration_seed": 2026122911,
+    "calibration_worlds": 24,
+    "eligible_max_age_ms": 1600.0,
+    "independent_dev_seed": 2026122912,
+    "independent_dev_worlds": 48,
+    "max_dev_wrong_links": 1,
+    "min_dev_correct_links": 8,
+    "min_dev_coverage": 0.2,
+    "min_dev_precision": 0.99,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ]
+  },
+  "question": "Can runtime-legal same-camera geometry and motion join a newly born local track to a recently absent predecessor with enough precision and coverage to preserve Passage motion continuity across dense tracker ID churn?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_synthetic_calibration_or_independent_dev"
+}
