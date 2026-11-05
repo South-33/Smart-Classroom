@@ -26,9 +26,6 @@ from pipeline.passage.scene_crossing import (
     RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY,
     RETIRED_MEMORY_TRACKLET_POLICY,
     RETIRED_TRACKLET_MAX_AGE_MS,
-    TRACK_ROUTED_CHECKPOINT_VERSION,
-    TRACK_ROUTED_DILATIONS,
-    TRACK_ROUTING_POLICY,
     MOTION_DIM,
     MOTION_HORIZONS_MS,
     MOTION_HISTORY_MAX_STATES,
@@ -48,7 +45,6 @@ from pipeline.passage.scene_crossing import (
     SceneCrossingFrame,
     SceneCrossingDecoder,
     SceneCrossingDirectionalModel,
-    SceneCrossingTrackRoutedDirectionalModel,
     SceneCrossingModel,
     SceneCrossingRuntime,
     _EndpointLifecycleEdge,
@@ -215,88 +211,8 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
     for count in (1, 2.0, 3, True):
         payload["architecture"]["direction_experts"] = count
         torch.save(payload, path)
-        with pytest.raises(ValueError, match="two V46/V56/V57 experts"):
+        with pytest.raises(ValueError, match="two V46/V56 experts"):
             load_scene_crossing_checkpoint(path)
-
-
-def test_track_routed_directional_model_starts_exact_and_streams_with_parity() -> None:
-    torch.manual_seed(20261106)
-    base = SceneCrossingDirectionalModel().eval()
-    routed = SceneCrossingTrackRoutedDirectionalModel().eval()
-    missing, unexpected = routed.load_state_dict(base.state_dict(), strict=False)
-    assert not unexpected
-    assert set(missing) == {
-        "track_project.weight",
-        "track_project.bias",
-        *{
-            f"track_temporal.{index}.{suffix}"
-            for index in range(len(TRACK_ROUTED_DILATIONS))
-            for suffix in ("conv.weight", "conv.bias", "norm.weight", "norm.bias")
-        },
-    }
-
-    people, mask, camera = _random_inputs(48)
-    routes = torch.full(
-        (1, 48, len(CAMERA_ROLES), MAX_PEOPLE), -1, dtype=torch.long
-    )
-    ids = torch.arange(MAX_PEOPLE, dtype=torch.long)
-    for index in range(48):
-        for camera_index in range(len(CAMERA_ROLES)):
-            routes[0, index, camera_index] = torch.where(
-                mask[0, index, camera_index], ids, -1
-            )
-
-    with torch.inference_mode():
-        expected = base(people, mask, camera)
-        actual = routed(people, mask, camera, route_ids=routes)
-        assert torch.equal(actual, expected)
-
-        state = routed.new_step_state()
-        streamed = torch.stack(
-            [
-                routed.forward_step(
-                    people[0, index],
-                    mask[0, index],
-                    camera[0, index],
-                    state,
-                    route_ids=routes[0, index],
-                )
-                for index in range(48)
-            ]
-        ).unsqueeze(0)
-        assert torch.allclose(streamed, actual, atol=2e-5, rtol=1e-5)
-
-        routed.track_project.weight.normal_(std=0.01)
-        routed.track_project.bias.normal_(std=0.01)
-        first = routed(people, mask, camera, route_ids=routes)
-        renumbered = torch.where(routes >= 0, routes + 10_000, routes)
-        second = routed(people, mask, camera, route_ids=renumbered)
-        assert torch.equal(first, second)
-
-
-def test_track_routed_directional_checkpoint_loads_v57_runtime(tmp_path: Path) -> None:
-    path = _checkpoint(tmp_path / "directional-v57.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    model = SceneCrossingTrackRoutedDirectionalModel().eval()
-    payload["state_dict"] = model.state_dict()
-    payload["checkpoint_version"] = TRACK_ROUTED_CHECKPOINT_VERSION
-    payload["architecture"]["direction_experts"] = 2
-    payload["architecture"]["lost_tracklet_policy"] = LOST_TRACKLET_POLICY
-    payload["architecture"]["lost_tracklet_max_age_ms"] = LOST_TRACKLET_MAX_AGE_MS
-    payload["architecture"]["track_routing_policy"] = TRACK_ROUTING_POLICY
-    payload["architecture"]["track_dilations"] = list(TRACK_ROUTED_DILATIONS)
-    payload["architecture"]["track_residual_position"] = (
-        "exit_person_embedding_before_anonymous_pool"
-    )
-    torch.save(payload, path)
-
-    loaded, metadata, _sha256 = load_scene_crossing_checkpoint(path)
-    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="directional-v57")
-
-    assert isinstance(loaded, SceneCrossingTrackRoutedDirectionalModel)
-    assert metadata["checkpoint_version"] == TRACK_ROUTED_CHECKPOINT_VERSION
-    assert runtime.features.retain_lost_tracklets is True
-    assert runtime.features.retain_retired_tracklets is False
 
 
 def test_directional_retired_memory_checkpoint_loads_v56_runtime(tmp_path: Path) -> None:
@@ -917,27 +833,6 @@ def test_scene_crossing_live_packing_does_not_overwrite_lost_pose() -> None:
     assert frame is not None
     assert torch.equal(frame.people[0, 1, :BASE_PERSON_DIM], expected)
     assert torch.equal(first.people[0, 0, :BASE_PERSON_DIM], expected)
-
-
-def test_scene_crossing_feature_stream_routes_follow_person_slot_order() -> None:
-    stream = SceneCrossingFeatureStream()
-    low = PersonTrack(track_id=11, bbox=(100, 100, 300, 600), confidence=0.6)
-    high = PersonTrack(track_id=22, bbox=(400, 100, 700, 700), confidence=0.9)
-    stream.observe_stream(
-        slot_id="A",
-        camera_role="inside",
-        timestamp_ms=0.0,
-        frame_size=(1000, 1000),
-        person_tracks=(low, high),
-        tracker_lifecycle={"active_track_ids": [11, 22], "lost_track_ids": []},
-    )
-    frame = stream.advance(0.0)
-
-    assert frame is not None
-    assert frame.route_ids is not None
-    assert frame.people_mask[0, :2].tolist() == [True, True]
-    assert frame.route_ids[0, :2].tolist() == [22, 11]
-    assert frame.route_ids[0, 2:].tolist() == [-1] * (MAX_PEOPLE - 2)
 
 
 def test_scene_crossing_feature_stream_retains_retired_fragment_beside_respawn() -> None:

@@ -93,9 +93,6 @@ PEAK_PROMINENCE = 0.20
 LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
-TRACK_ROUTED_CHECKPOINT_VERSION = "scene-crossing-continuous-v57"
-TRACK_ROUTED_DILATIONS = (1, 2, 4, 8)
-TRACK_ROUTING_POLICY = "camera_local_track_id_sidecar_equality_only"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
@@ -175,16 +172,6 @@ class SceneCrossingStepState:
     adapter_block_inputs: tuple[deque[torch.Tensor], ...] = ()
     timed_block_inputs: tuple[deque[tuple[float, torch.Tensor]], ...] = ()
     direction_state: tuple[torch.Tensor, torch.Tensor] | None = None
-
-
-@dataclass(slots=True)
-class SceneCrossingTrackRoutedStepState:
-    entry_state: SceneCrossingStepState
-    exit_block_inputs: tuple[deque[torch.Tensor], ...]
-    route_block_inputs: dict[
-        tuple[int, int], tuple[deque[torch.Tensor], ...]
-    ]
-    step_index: int = 0
 
 
 class _SceneCrossingStepKernel(nn.Module):
@@ -567,204 +554,6 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
         return logits
 
 
-class SceneCrossingTrackRoutedDirectionalModel(SceneCrossingDirectionalModel):
-    """Directional model with camera-local temporal state before exit pooling.
-
-    Numeric tracker IDs are routing keys only. Their values never enter a
-    learned tensor and routes are never linked across cameras.
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.track_temporal = nn.ModuleList(
-            CausalConvBlock(PERSON_EMBED_DIM, dilation)
-            for dilation in TRACK_ROUTED_DILATIONS
-        )
-        self.track_project = nn.Linear(PERSON_EMBED_DIM, PERSON_EMBED_DIM)
-        nn.init.zeros_(self.track_project.weight)
-        nn.init.zeros_(self.track_project.bias)
-
-    def _temporalize_routes(
-        self,
-        encoded: torch.Tensor,
-        route_ids: torch.Tensor,
-    ) -> torch.Tensor:
-        output = encoded.clone()
-        for batch_index in range(encoded.shape[0]):
-            for camera_index in range(encoded.shape[2]):
-                routes = route_ids[batch_index, :, camera_index]
-                route_values = torch.unique(routes[routes >= 0], sorted=True)
-                for route_value in route_values.tolist():
-                    coordinates = (routes == int(route_value)).nonzero(as_tuple=False)
-                    if not len(coordinates):
-                        continue
-                    starts = [0]
-                    for index in range(1, len(coordinates)):
-                        if int(coordinates[index, 0]) != int(coordinates[index - 1, 0]) + 1:
-                            starts.append(index)
-                    starts.append(len(coordinates))
-                    for start, end in zip(starts[:-1], starts[1:], strict=True):
-                        segment = coordinates[start:end]
-                        values = torch.stack([
-                            encoded[
-                                batch_index,
-                                int(timestamp_index),
-                                camera_index,
-                                int(person_index),
-                            ]
-                            for timestamp_index, person_index in segment.tolist()
-                        ])
-                        trace = values.transpose(0, 1).unsqueeze(0)
-                        for block in self.track_temporal:
-                            trace = block(trace)
-                        residual = self.track_project(
-                            trace.squeeze(0).transpose(0, 1)
-                        )
-                        for row, (timestamp_index, person_index) in enumerate(
-                            segment.tolist()
-                        ):
-                            output[
-                                batch_index,
-                                int(timestamp_index),
-                                camera_index,
-                                int(person_index),
-                            ] = values[row] + residual[row]
-        return output
-
-    def forward(
-        self,
-        people: torch.Tensor,
-        people_mask: torch.Tensor,
-        camera_meta: torch.Tensor,
-        lifecycle_events: torch.Tensor | None = None,
-        route_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor:
-        if route_ids is None:
-            raise ValueError("track-routed scene model requires camera-local route IDs")
-        entry = SceneCrossingModel.forward(
-            self, people, people_mask, camera_meta, lifecycle_events
-        )
-        encoded = self.exit_expert.person(people)
-        encoded = self._temporalize_routes(encoded, route_ids)
-        frame = self.exit_expert._pool_frame(encoded, people_mask, camera_meta)
-        hidden = frame.transpose(1, 2)
-        for block in self.exit_expert.temporal:
-            hidden = block(hidden)
-        hidden = hidden.transpose(1, 2)
-        exit_logits = self.exit_expert.head(hidden).reshape(
-            *hidden.shape[:-1], len(DIRECTIONS), len(EVENT_LANES)
-        )
-        return torch.stack((entry[..., 0, :], exit_logits[..., 1, :]), dim=-2)
-
-    @staticmethod
-    def _causal_step(
-        block: CausalConvBlock,
-        value: torch.Tensor,
-        history: deque[torch.Tensor],
-    ) -> torch.Tensor:
-        zero = value.new_zeros(value.shape[-1])
-        older = (
-            history[-2 * block.dilation]
-            if len(history) >= 2 * block.dilation
-            else zero
-        )
-        previous = (
-            history[-block.dilation]
-            if len(history) >= block.dilation
-            else zero
-        )
-        weight = block.conv.weight.permute(0, 2, 1).flatten(1)
-        current = F.linear(
-            torch.cat((older, previous, value)),
-            weight,
-            block.conv.bias,
-        )
-        output = F.relu(block.norm(current) + value)
-        history.append(value.detach())
-        return output
-
-    def new_step_state(self) -> SceneCrossingTrackRoutedStepState:
-        return SceneCrossingTrackRoutedStepState(
-            entry_state=SceneCrossingModel.new_step_state(self),
-            exit_block_inputs=tuple(
-                deque(maxlen=2 * block.dilation)
-                for block in self.exit_expert.temporal
-            ),
-            route_block_inputs={},
-        )
-
-    def forward_step(
-        self,
-        people: torch.Tensor,
-        people_mask: torch.Tensor,
-        camera_meta: torch.Tensor,
-        state: SceneCrossingTrackRoutedStepState,
-        lifecycle_events: torch.Tensor | None = None,
-        *,
-        timestamp_ms: float | None = None,
-        route_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor:
-        del timestamp_ms
-        if route_ids is None:
-            raise ValueError("track-routed scene model requires camera-local route IDs")
-        if route_ids.shape != people_mask.shape:
-            raise ValueError("track-routed route IDs must align with person slots")
-
-        entry = SceneCrossingModel.forward_step(
-            self,
-            people,
-            people_mask,
-            camera_meta,
-            state.entry_state,
-            lifecycle_events,
-        )[0]
-
-        encoded = self.exit_expert.person(people)
-        routed = encoded.clone()
-        seen: set[tuple[int, int]] = set()
-        for camera_index in range(len(CAMERA_ROLES)):
-            for person_index in range(MAX_PEOPLE):
-                if not bool(people_mask[camera_index, person_index]):
-                    continue
-                route_id = int(route_ids[camera_index, person_index].item())
-                if route_id < 0:
-                    continue
-                key = (camera_index, route_id)
-                seen.add(key)
-                histories = state.route_block_inputs.get(key)
-                if histories is None:
-                    histories = tuple(
-                        deque(maxlen=2 * block.dilation)
-                        for block in self.track_temporal
-                    )
-                    state.route_block_inputs[key] = histories
-                value = encoded[camera_index, person_index]
-                for block, history in zip(
-                    self.track_temporal, histories, strict=True
-                ):
-                    value = self._causal_step(block, value, history)
-                routed[camera_index, person_index] = (
-                    encoded[camera_index, person_index] + self.track_project(value)
-                )
-
-        # A route's learned state exists only while TrackTrack still represents
-        # it in the unchanged P065 token set. Any gap starts a fresh segment.
-        for key in tuple(state.route_block_inputs):
-            if key not in seen:
-                del state.route_block_inputs[key]
-
-        value = self.exit_expert._pool_frame(routed, people_mask, camera_meta)
-        for block, history in zip(
-            self.exit_expert.temporal, state.exit_block_inputs, strict=True
-        ):
-            value = self._causal_step(block, value, history)
-        exit_logits = self.exit_expert.head(value).reshape(
-            len(DIRECTIONS), len(EVENT_LANES)
-        )[1]
-        state.step_index += 1
-        return torch.stack((entry, exit_logits))
-
-
 
 
 
@@ -775,7 +564,6 @@ class SceneCrossingFrame:
     people: torch.Tensor
     people_mask: torch.Tensor
     camera_meta: torch.Tensor
-    route_ids: torch.Tensor | None = None
     lifecycle_events: torch.Tensor | None = None
     live_counts: tuple[int, ...] | None = None
 
@@ -786,7 +574,6 @@ class _LatestCamera:
     timestamp_ms: float
     people: torch.Tensor
     people_mask: torch.Tensor
-    route_ids: torch.Tensor
     active_people: int
     population: int
     last_emitted_source_ms: float | None = None
@@ -1141,7 +928,7 @@ class SceneCrossingFeatureStream:
         person_tracks: Sequence[PersonTrack],
         frame_size: tuple[int, int],
         tracker_lifecycle: Mapping[str, Any] | None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int]:
+    ) -> tuple[torch.Tensor, torch.Tensor, int]:
         lifecycle = tracker_lifecycle if isinstance(tracker_lifecycle, Mapping) else {}
         active_ids: set[int] = set()
         lost_ids: set[int] = set()
@@ -1173,7 +960,6 @@ class SceneCrossingFeatureStream:
         )[:MAX_PEOPLE]
         people = np.zeros((MAX_PEOPLE, PERSON_DIM), dtype=np.float32)
         people_mask = np.zeros(MAX_PEOPLE, dtype=np.bool_)
-        route_ids = np.full(MAX_PEOPLE, -1, dtype=np.int64)
         token_by_track: dict[int, np.ndarray] = {}
         motion_rows: list[list[float]] = []
         for track in person_tracks:
@@ -1204,9 +990,6 @@ class SceneCrossingFeatureStream:
                 token_by_track[int(track.track_id)] for track in ranked
             ])
             people_mask[:active_people] = True
-            route_ids[:active_people] = np.asarray(
-                [int(track.track_id) for track in ranked], dtype=np.int64
-            )
 
         # V44/V46 checkpoints were trained before retired-fragment memory
         # existed. Keep their feature path byte-for-byte equivalent in meaning
@@ -1237,7 +1020,6 @@ class SceneCrossingFeatureStream:
                     index = int(np.count_nonzero(people_mask))
                     people[index] = token
                     people_mask[index] = True
-                    route_ids[index] = int(key[1])
 
             slot_keys = [
                 key for key in self._track_motion if key[0] == str(slot_id)
@@ -1268,12 +1050,7 @@ class SceneCrossingFeatureStream:
                 for key in oldest:
                     self._track_motion.pop(key, None)
                     self._track_last_token.pop(key, None)
-            return (
-                torch.from_numpy(people),
-                torch.from_numpy(people_mask),
-                torch.from_numpy(route_ids),
-                active_people,
-            )
+            return torch.from_numpy(people), torch.from_numpy(people_mask), active_people
 
         lost_candidates: list[tuple[float, tuple[str, int]]] = []
         if self.retain_lost_tracklets and lost_ids:
@@ -1318,7 +1095,6 @@ class SceneCrossingFeatureStream:
                 index = int(np.count_nonzero(people_mask))
                 people[index] = token
                 people_mask[index] = True
-                route_ids[index] = int(key[1])
                 retained_keys.add(key)
             available = MAX_PEOPLE - int(np.count_nonzero(people_mask))
         if available > 0:
@@ -1332,7 +1108,6 @@ class SceneCrossingFeatureStream:
                 index = int(np.count_nonzero(people_mask))
                 people[index] = token
                 people_mask[index] = True
-                route_ids[index] = int(key[1])
                 retained_keys.add(key)
 
         slot_keys = [key for key in self._track_motion if key[0] == str(slot_id)]
@@ -1365,12 +1140,7 @@ class SceneCrossingFeatureStream:
                 self._track_motion.pop(key, None)
                 self._track_last_token.pop(key, None)
                 self._track_seen_lost.discard(key)
-        return (
-            torch.from_numpy(people),
-            torch.from_numpy(people_mask),
-            torch.from_numpy(route_ids),
-            active_people,
-        )
+        return torch.from_numpy(people), torch.from_numpy(people_mask), active_people
 
     def observe_stream(
         self,
@@ -1387,7 +1157,7 @@ class SceneCrossingFeatureStream:
         existing = self._latest.get(camera_role)
         if existing is not None and existing.slot_id != slot_id:
             raise ValueError(f"scene crossing role {camera_role!r} changed slots")
-        people, people_mask, route_ids, active_people = self._pack_people(
+        people, people_mask, active_people = self._pack_people(
             slot_id=slot_id,
             timestamp_ms=timestamp_ms,
             person_tracks=person_tracks,
@@ -1400,7 +1170,6 @@ class SceneCrossingFeatureStream:
             timestamp_ms=float(timestamp_ms),
             people=people,
             people_mask=people_mask,
-            route_ids=route_ids,
             active_people=active_people,
             population=len(person_tracks),
             last_emitted_source_ms=last_emitted,
@@ -1434,9 +1203,6 @@ class SceneCrossingFeatureStream:
         people_mask = np.zeros(
             (len(CAMERA_ROLES), MAX_PEOPLE), dtype=np.bool_
         )
-        route_ids = np.full(
-            (len(CAMERA_ROLES), MAX_PEOPLE), -1, dtype=np.int64
-        )
         camera_meta = np.zeros(
             (len(CAMERA_ROLES), CAMERA_META_DIM), dtype=np.float32
         )
@@ -1458,7 +1224,6 @@ class SceneCrossingFeatureStream:
             if available:
                 people[role_index] = latest.people.numpy()
                 people_mask[role_index] = latest.people_mask.numpy()
-                route_ids[role_index] = latest.route_ids.numpy()
                 live_counts[role_index] = latest.population
             camera_meta[role_index] = (
                 [
@@ -1477,7 +1242,6 @@ class SceneCrossingFeatureStream:
             people=torch.from_numpy(people),
             people_mask=torch.from_numpy(people_mask),
             camera_meta=torch.from_numpy(camera_meta),
-            route_ids=torch.from_numpy(route_ids),
             lifecycle_events=(
                 self._pack_endpoint_lifecycle(now_ms)
                 if self.capture_endpoint_lifecycle
@@ -1589,10 +1353,6 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
     experts = architecture.get("direction_experts")
     if experts is None:
         return SceneCrossingModel()
-    if checkpoint_version == TRACK_ROUTED_CHECKPOINT_VERSION:
-        if type(experts) is not int or experts != 2:
-            raise ValueError("track-routed scene checkpoint requires two experts")
-        return SceneCrossingTrackRoutedDirectionalModel()
     if (
         type(experts) is not int
         or experts != 2
@@ -1601,7 +1361,7 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
             RETIRED_MEMORY_CHECKPOINT_VERSION,
         }
     ):
-        raise ValueError("directional scene checkpoint requires two V46/V56/V57 experts")
+        raise ValueError("directional scene checkpoint requires two V46/V56 experts")
     return SceneCrossingDirectionalModel()
 
 
@@ -1653,14 +1413,6 @@ def load_scene_crossing_checkpoint(
             "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
             "retired_tracklet_max_age_ms": RETIRED_TRACKLET_MAX_AGE_MS,
         })
-    elif checkpoint_version == TRACK_ROUTED_CHECKPOINT_VERSION:
-        expected.update({
-            "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
-            "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
-            "track_routing_policy": TRACK_ROUTING_POLICY,
-            "track_dilations": list(TRACK_ROUTED_DILATIONS),
-            "track_residual_position": "exit_person_embedding_before_anonymous_pool",
-        })
     mismatches = {
         key: {"expected": value, "actual": architecture.get(key)}
         for key, value in expected.items()
@@ -1694,7 +1446,6 @@ def load_scene_crossing_checkpoint(
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
-        TRACK_ROUTED_CHECKPOINT_VERSION,
         LEGACY_CHECKPOINT_VERSION,
     }:
         mismatches["checkpoint_version"] = {
@@ -1702,7 +1453,6 @@ def load_scene_crossing_checkpoint(
                 LEGACY_CHECKPOINT_VERSION,
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
-                TRACK_ROUTED_CHECKPOINT_VERSION,
             ],
             "actual": checkpoint_version,
         }
@@ -2552,7 +2302,6 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             retain_lost_tracklets=checkpoint_version in {
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
-                TRACK_ROUTED_CHECKPOINT_VERSION,
             },
             retain_retired_tracklets=(
                 checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
@@ -2607,27 +2356,14 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             return
         self.sample_count += 1
         started = time.perf_counter()
-        if isinstance(self.model, SceneCrossingTrackRoutedDirectionalModel):
-            if frame.route_ids is None:
-                raise RuntimeError("track-routed Passage frame is missing route IDs")
-            event_logits = self.model.forward_step(
-                frame.people,
-                frame.people_mask,
-                frame.camera_meta,
-                self.model_state,
-                frame.lifecycle_events,
-                timestamp_ms=float(frame.timestamp_ms),
-                route_ids=frame.route_ids,
-            )
-        else:
-            event_logits = self.model.forward_step(
-                frame.people,
-                frame.people_mask,
-                frame.camera_meta,
-                self.model_state,
-                frame.lifecycle_events,
-                timestamp_ms=float(frame.timestamp_ms),
-            )
+        event_logits = self.model.forward_step(
+            frame.people,
+            frame.people_mask,
+            frame.camera_meta,
+            self.model_state,
+            frame.lifecycle_events,
+            timestamp_ms=float(frame.timestamp_ms),
+        )
         self.inference_seconds += time.perf_counter() - started
         self.inference_count += 1
         event_probabilities = torch.sigmoid(event_logits.detach().cpu()).tolist()
