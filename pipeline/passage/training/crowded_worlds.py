@@ -71,6 +71,9 @@ CrowdPattern = Literal[
     "dense_no_crossing",
     "dense_shuttle",
     "dense_turnback",
+    "dense_sequential_exit",
+    "dense_sequential_turnback",
+    "dense_sequential_no_crossing",
     "tangential_edge_exit",
     "tangential_edge_turnback",
 ]
@@ -298,19 +301,55 @@ def generate_dense_crowd_worlds(
         "dense_no_crossing", "dense_turnback",
         "dense_no_crossing", "dense_turnback",
         "dense_no_crossing", "dense_turnback",
+        # Reproduce the reviewed crowded-exit mechanism: a longer sequence of
+        # source-side replacements while unrelated near-door bodies persist.
+        # Four positive slots are matched by two turnback and two no-crossing
+        # controls. 48/96-world challenger splits are divisible by this 24-row
+        # cycle and therefore remain exactly 1:1 positive/control.
+        "dense_sequential_exit", "dense_sequential_exit",
+        "dense_sequential_turnback", "dense_sequential_no_crossing",
+        "dense_sequential_exit", "dense_sequential_exit",
+        "dense_sequential_turnback", "dense_sequential_no_crossing",
     )
     worlds = []
     for index in range(count):
         pattern = patterns[index % len(patterns)]
-        for attempt in range(8):
+        attempts = 16 if pattern.startswith("dense_sequential_") else 8
+        for attempt in range(attempts):
             namespace = f"{split}:{pattern}" if attempt == 0 else f"{split}:{pattern}:retry:{attempt}"
             seed = _world_seed(base_seed, namespace, index)
             try:
                 world = _dense_goal_world(index, pattern=pattern, seed=seed, split=split)
             except GoalMotionCollision:
-                if attempt == 7:
+                if attempt == attempts - 1:
                     raise
             else:
+                if pattern.startswith("dense_sequential_"):
+                    # This family exists to reproduce a realized sequence, not
+                    # merely to request one. Truth still comes only from the
+                    # simulated trajectories; incomplete positive draws and
+                    # accidentally crossing controls are resampled.
+                    from pipeline.passage.training.worlds import truth_for_crowded_world
+
+                    truth = sorted(
+                        truth_for_crowded_world(world),
+                        key=lambda event: float(event.timestamp_ms),
+                    )
+                    if pattern == "dense_sequential_exit":
+                        exits = [event for event in truth if event.direction == "exit"]
+                        complete = (
+                            len(exits) >= 3
+                            and float(exits[-1].timestamp_ms)
+                            - float(exits[0].timestamp_ms) >= 2_500.0
+                        )
+                    else:
+                        complete = not truth
+                    if not complete:
+                        if attempt == attempts - 1:
+                            raise RuntimeError(
+                                f"could not realize dense sequential contract: {pattern}"
+                            )
+                        continue
                 worlds.append(world)
                 break
     return worlds
@@ -330,31 +369,97 @@ def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: st
                  "dense_double_exit": ("exit", "exit"),
                  "dense_counterflow": ("entry", "exit"),
                  "dense_no_crossing": (), "dense_shuttle": ("entry", "exit"),
-                 "dense_turnback": ()}[pattern]
-    population = rng.randint(6, 16)
-    inside_probability = rng.uniform(.65, .95)
+                 "dense_turnback": (),
+                 "dense_sequential_exit": ("exit", "exit", "exit", "exit"),
+                 "dense_sequential_turnback": (),
+                 "dense_sequential_no_crossing": ()}[pattern]
+    sequential_pattern = pattern in {
+        "dense_sequential_exit",
+        "dense_sequential_turnback",
+        "dense_sequential_no_crossing",
+    }
+    sequential_tasks = 4 if sequential_pattern else 0
+    population = rng.randint(9, 11) if sequential_pattern else rng.randint(6, 16)
+    inside_probability = rng.uniform(.85, .97) if sequential_pattern else rng.uniform(.65, .95)
     walkers = []
+    sequence_base_start_ms = rng.uniform(850.0, 1_250.0)
+    sequence_spacing_ms = rng.uniform(1_150.0, 1_550.0)
 
     def point(inside):
         return (rng.uniform(-1.8, 4.3), rng.uniform(.65, 4.5) if inside else rng.uniform(-2.8, -.65))
 
+    def near_inside_point(person: int):
+        # Keep persistent clutter beside the transfer corridor rather than in
+        # its center. The reviewed hard case has nearby bodies that disturb
+        # observations without making the doorway physically impassable.
+        if person % 2:
+            x = rng.uniform(1.25, 1.58)
+        else:
+            x = rng.uniform(3.05, 3.38)
+        return (x, rng.uniform(.72, 1.32))
+
+    def sequence_source_point(person: int):
+        return (
+            rng.uniform(1.92, 2.72),
+            1.80 + person * .68 + rng.uniform(-.10, .10),
+        )
+
+    def sequence_exit_goal():
+        return (rng.uniform(1.92, 2.72), rng.uniform(-1.85, -.85))
+
     for person in range(population):
         crossing = person < len(requested)
-        inside = requested[person] == "exit" if crossing else rng.random() < inside_probability
+        sequence_task = sequential_pattern and person < sequential_tasks
+        inside = requested[person] == "exit" if crossing else (
+            True if sequence_task else rng.random() < inside_probability
+        )
         # Keep initial bodies disjoint; every actor belongs to one world,
         # including those waiting for their delayed task to start.
         for _ in range(200):
-            start = point(inside)
+            if sequence_task:
+                start = sequence_source_point(person)
+            elif sequential_pattern and person < sequential_tasks + 2:
+                start = near_inside_point(person)
+            else:
+                start = point(inside)
             if all(math.dist(start, w.start) >= .58 for w in walkers):
                 break
         else:
             raise RuntimeError("could not place the synthetic room population")
-        seated = not crossing and inside and rng.random() < .55
-        goal = point(not inside if crossing else inside)
-        if seated or (not crossing and rng.random() < (.35 if inside else .1)):
+        persistent_near_door = (
+            sequential_pattern
+            and not sequence_task
+            and person < sequential_tasks + 2
+        )
+        seated = (
+            not persistent_near_door
+            and not crossing
+            and inside
+            and rng.random() < .55
+        )
+        goal = (
+            sequence_exit_goal()
+            if pattern == "dense_sequential_exit" and sequence_task
+            else point(not inside if crossing else inside)
+        )
+        if persistent_near_door:
+            goal = start
+        if pattern == "dense_sequential_turnback" and sequence_task:
+            seated = False
+            goal = (rng.uniform(1.85, 2.85), rng.uniform(.30, .48))
+        elif pattern == "dense_sequential_no_crossing" and sequence_task:
+            seated = False
+            goal = (rng.uniform(1.45, 3.15), rng.uniform(.72, 1.10))
+        if seated or (
+            not sequence_task
+            and not crossing
+            and rng.random() < (.35 if inside else .1)
+        ):
             goal = start
         subsequent = ()
-        if pattern == "dense_shuttle" and crossing:
+        if pattern == "dense_sequential_exit" and sequence_task:
+            subsequent = ()
+        elif pattern == "dense_shuttle" and crossing:
             # Short alternating trips still use the same pedestrian solver.
             # They may queue, turn slowly, or remain unfinished.
             goal = (rng.uniform(2.0, 2.7), rng.uniform(.45, .9) * (1 if not inside else -1))
@@ -365,14 +470,29 @@ def _dense_goal_world(index: int, *, pattern: CrowdPattern, seed: int, split: st
             seated = False
             goal = (rng.uniform(2.0, 2.7), rng.uniform(.3, .5) * (1 if inside else -1))
             subsequent = (start, goal, start)
+        elif pattern == "dense_sequential_turnback" and sequence_task:
+            subsequent = (start, goal, start)
+        elif pattern == "dense_sequential_no_crossing" and sequence_task:
+            subsequent = (start, goal, start)
         elif goal != start:
             destination_inside = not inside if crossing else inside
             subsequent = tuple(point(destination_inside) for _ in range(rng.randint(2, 5)))
+        if sequential_pattern and sequence_task:
+            sequence_start_ms = (
+                sequence_base_start_ms
+                + person * sequence_spacing_ms
+                + rng.uniform(-90.0, 90.0)
+            )
+        else:
+            sequence_start_ms = 0.0
         actor = GoalActor(actor_id=f"dense-{index:04d}-{person}", scenario="goal_walk",
             x=start[0], height=rng.uniform(1.48, 1.98),
-            start_ms=rng.uniform(1000, 2200) + person * rng.uniform(0, 650) if crossing else 0,
+            start_ms=(sequence_start_ms if sequence_task else
+                      rng.uniform(1000, 2200) + person * rng.uniform(0, 650)
+                      if crossing else 0),
             seated=seated)
-        walkers.append(GoalWalker(actor, start, goal, rng.uniform(.65, 1.55), rng.uniform(.20, .26),
+        speed = rng.uniform(1.0, 1.45) if sequence_task else rng.uniform(.65, 1.55)
+        walkers.append(GoalWalker(actor, start, goal, speed, rng.uniform(.20, .26),
                                   subsequent, rng.uniform(0, .8)))
     scene = scene_for_walkers(walkers, seed=seed)
     actors = simulate_goal_walkers(walkers, seed=seed, seconds=rng.uniform(20, 28), scene=scene)

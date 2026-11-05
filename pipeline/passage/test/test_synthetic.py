@@ -133,15 +133,19 @@ def test_tangential_edge_transfer_is_optional_curriculum_family() -> None:
 
 
 def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
-    worlds = generate_dense_crowd_worlds(16, split="unit-dense", base_seed=2468)
+    worlds = generate_dense_crowd_worlds(24, split="unit-dense", base_seed=2468)
 
     assert all(6 <= len(world.actors) <= 16 for world in worlds)
     assert any(len(world.actors) > 8 for world in worlds)
     assert all(actor.scenario == "goal_walk" for world in worlds for actor in world.actors)
     assert {world.pattern for world in worlds} >= {"dense_entry", "dense_exit", "dense_double_entry",
-        "dense_double_exit", "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback"}
+        "dense_double_exit", "dense_counterflow", "dense_no_crossing", "dense_shuttle", "dense_turnback",
+        "dense_sequential_exit", "dense_sequential_turnback", "dense_sequential_no_crossing"}
     pattern_counts = Counter(world.pattern for world in worlds)
-    assert pattern_counts["dense_no_crossing"] + pattern_counts["dense_turnback"] == 8
+    assert sum(pattern_counts[pattern] for pattern in {
+        "dense_no_crossing", "dense_turnback",
+        "dense_sequential_turnback", "dense_sequential_no_crossing",
+    }) == 12
     truth_by_pattern = {
         pattern: [
             [truth.direction for truth in truth_for_crowded_world(world)]
@@ -155,11 +159,34 @@ def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:
     allowed = {"dense_entry": {"entry"}, "dense_exit": {"exit"},
                "dense_double_entry": {"entry"}, "dense_double_exit": {"exit"},
                "dense_counterflow": {"entry", "exit"}, "dense_no_crossing": set(),
-               "dense_shuttle": {"entry", "exit"}, "dense_turnback": set()}
+               "dense_shuttle": {"entry", "exit"}, "dense_turnback": set(),
+               "dense_sequential_exit": {"exit"},
+               "dense_sequential_turnback": set(),
+               "dense_sequential_no_crossing": set()}
     for pattern, rows in truth_by_pattern.items():
         assert all(set(row) <= allowed[pattern] for row in rows)
     assert sum(map(len, truth_by_pattern["dense_entry"])) > 0
     assert sum(map(len, truth_by_pattern["dense_exit"])) > 0
+    sequential_exit_times = [
+        sorted(
+            truth.timestamp_ms
+            for truth in truth_for_crowded_world(world)
+            if truth.direction == "exit"
+        )
+        for world in worlds
+        if world.pattern == "dense_sequential_exit"
+    ]
+    assert len(sequential_exit_times) == 4
+    assert all(len(times) >= 3 for times in sequential_exit_times)
+    assert all(times[-1] - times[0] >= 2_000.0 for times in sequential_exit_times)
+    assert all(
+        not truth_for_crowded_world(world)
+        for world in worlds
+        if world.pattern in {
+            "dense_sequential_turnback",
+            "dense_sequential_no_crossing",
+        }
+    )
 
 
 def test_dense_crowd_worlds_reach_high_observed_tracker_occupancy() -> None:
