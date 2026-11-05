@@ -1,0 +1,1000 @@
+{
+  "date": "2026-11-05",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "508b8b7bf1019e4876f1d3057901fbedd29737bd485592954f4f834c5794ffda",
+  "history": [
+    {
+      "epoch": 0,
+      "focal": 0.0010063274831120525,
+      "objective": 0.0010063274876014163,
+      "preservation": 4.489363685907548e-12,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 16,
+            "fp": 23,
+            "tp": 26
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 15,
+            "fp": 2,
+            "tp": 33
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 12,
+        "f1": 0.7873015873015873,
+        "fn": 39,
+        "fp": 28,
+        "precision": 0.8157894736842105,
+        "recall": 0.7607361963190185,
+        "tp": 124,
+        "wrong_direction": 3
+      },
+      "selection_key": [
+        39.0,
+        67.0,
+        28.0,
+        3.0,
+        12.0,
+        -0.7873015873015873
+      ]
+    },
+    {
+      "epoch": 1,
+      "focal": 0.0009517754801744295,
+      "objective": 0.0019911394023614365,
+      "preservation": 0.001039363922187007,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 14,
+            "fp": 26,
+            "tp": 28
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 16,
+            "fp": 2,
+            "tp": 32
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 12,
+        "f1": 0.78125,
+        "fn": 38,
+        "fp": 32,
+        "precision": 0.7961783439490446,
+        "recall": 0.7668711656441718,
+        "tp": 125,
+        "wrong_direction": 7
+      },
+      "selection_key": [
+        40.0,
+        70.0,
+        32.0,
+        7.0,
+        12.0,
+        -0.78125
+      ],
+      "train_objective": 0.00732155698407892
+    },
+    {
+      "epoch": 2,
+      "focal": 0.0008413380672854762,
+      "objective": 0.0012702207649483406,
+      "preservation": 0.0004288826976628644,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 15,
+            "fp": 21,
+            "tp": 27
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 4
+          },
+          "multi_crossing": {
+            "fn": 15,
+            "fp": 2,
+            "tp": 33
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 12,
+        "f1": 0.7923322683706071,
+        "fn": 39,
+        "fp": 26,
+        "precision": 0.8266666666666667,
+        "recall": 0.7607361963190185,
+        "tp": 124,
+        "wrong_direction": 3
+      },
+      "selection_key": [
+        36.0,
+        65.0,
+        26.0,
+        3.0,
+        12.0,
+        -0.7923322683706071
+      ],
+      "train_objective": 0.007246215398246873
+    },
+    {
+      "epoch": 3,
+      "focal": 0.0009365850729086707,
+      "objective": 0.0011958063729370254,
+      "preservation": 0.00025922130002835466,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 16,
+            "fp": 22,
+            "tp": 26
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 4,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 14,
+            "fp": 2,
+            "tp": 34
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 14,
+        "f1": 0.7886435331230284,
+        "fn": 38,
+        "fp": 29,
+        "precision": 0.8116883116883117,
+        "recall": 0.7668711656441718,
+        "tp": 125,
+        "wrong_direction": 4
+      },
+      "selection_key": [
+        38.0,
+        67.0,
+        29.0,
+        4.0,
+        14.0,
+        -0.7886435331230284
+      ],
+      "train_objective": 0.006328720787414275
+    },
+    {
+      "epoch": 4,
+      "focal": 0.0009415424015793589,
+      "objective": 0.0012120210195726326,
+      "preservation": 0.0002704786179932736,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 16,
+            "fp": 22,
+            "tp": 26
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 14,
+            "fp": 2,
+            "tp": 34
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 13,
+        "f1": 0.7911392405063291,
+        "fn": 38,
+        "fp": 28,
+        "precision": 0.8169934640522876,
+        "recall": 0.7668711656441718,
+        "tp": 125,
+        "wrong_direction": 4
+      },
+      "selection_key": [
+        38.0,
+        66.0,
+        28.0,
+        4.0,
+        13.0,
+        -0.7911392405063291
+      ],
+      "train_objective": 0.0074696499690499844
+    },
+    {
+      "epoch": 5,
+      "focal": 0.0009004379464914241,
+      "objective": 0.0012301901100023138,
+      "preservation": 0.0003297521635108898,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 15,
+            "fp": 22,
+            "tp": 27
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 4,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 14,
+            "fp": 3,
+            "tp": 34
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 14,
+        "f1": 0.7899686520376176,
+        "fn": 37,
+        "fp": 30,
+        "precision": 0.8076923076923077,
+        "recall": 0.7730061349693251,
+        "tp": 126,
+        "wrong_direction": 5
+      },
+      "selection_key": [
+        37.0,
+        67.0,
+        30.0,
+        5.0,
+        14.0,
+        -0.7899686520376176
+      ],
+      "train_objective": 0.006225441851946074
+    },
+    {
+      "epoch": 6,
+      "focal": 0.000916573031234645,
+      "objective": 0.001318530970996606,
+      "preservation": 0.00040195793976196116,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 14,
+            "fp": 25,
+            "tp": 28
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 15,
+            "fp": 3,
+            "tp": 33
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 13,
+        "f1": 0.7850467289719626,
+        "fn": 37,
+        "fp": 32,
+        "precision": 0.7974683544303798,
+        "recall": 0.7730061349693251,
+        "tp": 126,
+        "wrong_direction": 6
+      },
+      "selection_key": [
+        39.0,
+        69.0,
+        32.0,
+        6.0,
+        13.0,
+        -0.7850467289719626
+      ],
+      "train_objective": 0.00483147305579135
+    },
+    {
+      "epoch": 7,
+      "focal": 0.0008627088560212043,
+      "objective": 0.0016499442501827293,
+      "preservation": 0.000787235394161525,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 13,
+            "fp": 23,
+            "tp": 29
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 14,
+            "fp": 3,
+            "tp": 34
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 12,
+        "f1": 0.7975077881619937,
+        "fn": 35,
+        "fp": 30,
+        "precision": 0.810126582278481,
+        "recall": 0.7852760736196319,
+        "tp": 128,
+        "wrong_direction": 7
+      },
+      "selection_key": [
+        36.0,
+        65.0,
+        30.0,
+        7.0,
+        12.0,
+        -0.7975077881619937
+      ],
+      "train_objective": 0.005708645241552844
+    },
+    {
+      "epoch": 8,
+      "focal": 0.0008496374582811709,
+      "objective": 0.0012504026629856877,
+      "preservation": 0.0004007652047045168,
+      "runtime": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "continuous_stream": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 12
+          },
+          "crowded": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 4
+          },
+          "dense_crowd": {
+            "fn": 15,
+            "fp": 22,
+            "tp": 27
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 4,
+            "tp": 32
+          },
+          "mirrored_crowded": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 5
+          },
+          "multi_crossing": {
+            "fn": 14,
+            "fp": 4,
+            "tp": 34
+          },
+          "ordinary": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 1
+          },
+          "reverse_edge_negative": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "slow_out_and_back": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 4
+          },
+          "tangential_edge_transfer": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 3
+          }
+        },
+        "duplicates": 15,
+        "f1": 0.7875000000000001,
+        "fn": 37,
+        "fp": 31,
+        "precision": 0.802547770700637,
+        "recall": 0.7730061349693251,
+        "tp": 126,
+        "wrong_direction": 5
+      },
+      "selection_key": [
+        37.0,
+        68.0,
+        31.0,
+        5.0,
+        15.0,
+        -0.7875000000000001
+      ],
+      "train_objective": 0.005009871108585128
+    }
+  ],
+  "independent_dev_baseline": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 11
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 6
+      },
+      "dense_crowd": {
+        "fn": 18,
+        "fp": 11,
+        "tp": 23
+      },
+      "local_multiplicity": {
+        "fn": 4,
+        "fp": 0,
+        "tp": 28
+      },
+      "mirrored_crowded": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 3
+      },
+      "multi_crossing": {
+        "fn": 13,
+        "fp": 0,
+        "tp": 35
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 3
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "duplicates": 3,
+    "f1": 0.8082191780821918,
+    "fn": 44,
+    "fp": 12,
+    "precision": 0.9076923076923077,
+    "recall": 0.7283950617283951,
+    "tp": 118,
+    "wrong_direction": 2
+  },
+  "independent_dev_candidate": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 11
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 6
+      },
+      "dense_crowd": {
+        "fn": 18,
+        "fp": 11,
+        "tp": 23
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 0,
+        "tp": 27
+      },
+      "mirrored_crowded": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 3
+      },
+      "multi_crossing": {
+        "fn": 14,
+        "fp": 0,
+        "tp": 34
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 3
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "duplicates": 2,
+    "f1": 0.7999999999999999,
+    "fn": 46,
+    "fp": 12,
+    "precision": 0.90625,
+    "recall": 0.7160493827160493,
+    "tp": 116,
+    "wrong_direction": 3
+  },
+  "kind": "passage_track_routed_temporal_v2_result",
+  "population": {
+    "independent_dev_worlds": 124,
+    "train_worlds": 246,
+    "validation_worlds": 124
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "adaptation_scope": "dense_focal_non_dense_full_preservation_v1",
+    "batch_size": 4,
+    "dataset_workers": 2,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 8,
+    "independent_dev_counts": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_scale": 0.005,
+    "independent_dev_seed": 2026122873,
+    "learning_rate": 0.0003,
+    "model_seed": 2026122874,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 1.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "train_scale": 0.01,
+    "train_seed": 2026122871,
+    "validation_counts": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 8
+    },
+    "validation_scale": 0.005,
+    "validation_seed": 2026122872,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "routing_proof": {
+    "active_person_permutation_max_abs_error": 9.5367431640625e-07,
+    "active_route_renumber_max_abs_error": 0.0,
+    "epoch0_max_abs_error_vs_p065_exit": 0.0,
+    "feature_tensor_parity": true,
+    "identity_policy": "camera-local numeric track IDs are routing keys only; values never enter learned tensors and are never linked across cameras",
+    "person_permutation_max_abs_error": 9.5367431640625e-07,
+    "route_renumber_max_abs_error": 0.0,
+    "runtime_branch_max_abs_error": 0.0,
+    "track_birth_shift_max_abs_error": 0.0,
+    "worlds": 15
+  },
+  "schema_version": 1,
+  "seconds": 1751.3511070999957,
+  "seed_disposition": "train/validation/independent-dev/model seeds consumed; do not reuse",
+  "selected_epoch": 2,
+  "selected_validation_objective": 0.0012702207649483406,
+  "selected_validation_runtime_key": [
+    36.0,
+    65.0,
+    26.0,
+    3.0,
+    12.0,
+    -0.7923322683706071
+  ],
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_acceptance": {
+    "checks": {
+      "dense_error_reduction": false,
+      "dense_fp": true,
+      "duplicates": true,
+      "local_error": true,
+      "multi_error": true,
+      "overall_error_reduction": false,
+      "overall_precision": true,
+      "overall_recall": false,
+      "wrong_direction": true
+    },
+    "pass": false
+  },
+  "synthetic_only": true,
+  "trainable_parameter_names": [
+    "track_temporal.0.conv.weight",
+    "track_temporal.0.conv.bias",
+    "track_temporal.0.norm.weight",
+    "track_temporal.0.norm.bias",
+    "track_temporal.1.conv.weight",
+    "track_temporal.1.conv.bias",
+    "track_temporal.1.norm.weight",
+    "track_temporal.1.norm.bias",
+    "track_temporal.2.conv.weight",
+    "track_temporal.2.conv.bias",
+    "track_temporal.2.norm.weight",
+    "track_temporal.2.norm.bias",
+    "track_temporal.3.conv.weight",
+    "track_temporal.3.conv.bias",
+    "track_temporal.3.norm.weight",
+    "track_temporal.3.norm.bias",
+    "track_project.weight",
+    "track_project.bias"
+  ],
+  "trainable_parameters": 13728
+}
