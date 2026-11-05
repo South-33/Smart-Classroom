@@ -1,0 +1,38 @@
+{
+  "candidate": {
+    "path": "pipeline\\passage\\output\\tmp\\scene-crossing-history-set-v57-20261106.pt",
+    "sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967"
+  },
+  "date": "2026-11-06",
+  "helper_sha256": "a1bcd8de9b403c6075dd5f87e755380fdca62b09c2d076bc86eada4a19722159",
+  "if_fails": "Reject V57 and retain production P065; do not retune this candidate on real labels.",
+  "if_passes": "Keep V57 only for fresh candidate-blind review confirmation; production remains P065 until that evidence also passes.",
+  "kind": "passage_temporal_set_exit_decoder_v2_real_freeze",
+  "production_action": "none_P065_retained",
+  "real_acceptance": {
+    "duplicate_increase_max": 0,
+    "fn_reduction_min": 2,
+    "fp_increase_max": 0,
+    "precision_regression_max": 0.0,
+    "recall_gain_min": 1e-09,
+    "tp_gain_min": 2,
+    "wrong_direction_increase_max": 0
+  },
+  "real_acceptance_origin": "Same one-shot gate used by the prior frozen dense exit challenger: +2 TP, -2 FN, no FP/duplicate/wrong-direction increase, no precision regression, and strictly positive recall gain.",
+  "reviewed_real_manifest": {
+    "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+  },
+  "reviewed_real_used": false,
+  "runtime_freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-runtime-freeze-20261106.json",
+    "sha256": "647cb93cd07c4712bddbf35dbd5644d95887d77a2a2d4cf3498531f818abbf1b"
+  },
+  "schema_version": 1,
+  "selection_policy": "No threshold, epoch, architecture, history lag, preservation weight, decoder or settlement tuning after reviewed-real scoring.",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_first_reviewed_real_scoring"
+}
