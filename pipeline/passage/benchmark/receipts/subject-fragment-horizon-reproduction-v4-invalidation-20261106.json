@@ -1,0 +1,16 @@
+{
+  "consumed_result": {
+    "path": "pipeline/passage/benchmark/receipts/subject-fragment-horizon-reproduction-v4-result-20261106.json",
+    "sha256": "c11411cea36577ec8a4f01ef0351cd67df1bb200181ef2e05ead8a5c9d500bf9"
+  },
+  "date": "2026-11-06",
+  "decision": "invalid_measurement_do_not_use_as_scientific_evidence",
+  "kind": "passage_subject_fragment_horizon_reproduction_v4_invalidation",
+  "next": "Correct the exit-threshold row lookup, add an explicit threshold-binding assertion, refreeze v5 with fresh seed, and rerun the exact-pair census.",
+  "observed_non_threshold_fact": "The consumed v4 run reported zero settled positive misses in all four arms; this is recorded only as run disposition, not promoted scientific evidence.",
+  "production_action": "none_P065_retained",
+  "reason": "The frozen v4 helper constructed exit lane thresholds by taking column exit_idx from every direction row. For P065 this yields [0.45, 0.35] instead of the installed exit thresholds [0.55, 0.35]. The run completed, but all threshold-margin and below-all-lane classifications are invalid. Do not use the v4 result for model or observer decisions.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "2026124101 consumed; do not reuse"
+}

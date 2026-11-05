@@ -1,0 +1,1747 @@
+{
+  "arm_summary": {
+    "fragment_1300ms": {
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.19283294677734375,
+        "min": -0.28457409143447876,
+        "p50": -0.2602730393409729,
+        "p95": -0.20633993074297907
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_settled_misses": 0,
+      "positive_worlds": 24
+    },
+    "fragment_1500ms": {
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.20829489827156067,
+        "min": -0.2830534279346466,
+        "p50": -0.26201359927654266,
+        "p95": -0.22100905776023866
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_settled_misses": 0,
+      "positive_worlds": 24
+    },
+    "fragment_600ms": {
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.10941770672798157,
+        "min": -0.2528045177459717,
+        "p50": -0.1963852047920227,
+        "p95": -0.11785197705030445
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_settled_misses": 0,
+      "positive_worlds": 24
+    },
+    "fragment_900ms": {
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.11364668607711792,
+        "min": -0.2746666967868805,
+        "p50": -0.2190067544579506,
+        "p95": -0.12278892695903787
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_settled_misses": 0,
+      "positive_worlds": 24
+    }
+  },
+  "candidate_reproduction_arms": [],
+  "date": "2026-11-06",
+  "decision": "mechanism_not_reproduced_fix_observer_or_input_hypothesis",
+  "detail": [
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21490824222564697,
+      "overflow": 0.3203003406524658,
+      "pair_index": 0,
+      "primary": 0.664908230304718,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.27623724937438965,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20678585767745972,
+      "overflow": 0.27441784739494324,
+      "pair_index": 1,
+      "primary": 0.6567858457565308,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2830534279346466,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20436090230941772,
+      "overflow": 0.28138938546180725,
+      "pair_index": 2,
+      "primary": 0.6543608903884888,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.25454652309417725,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2095680832862854,
+      "overflow": 0.2596557140350342,
+      "pair_index": 3,
+      "primary": 0.6595680713653564,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2217881679534912,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2151208519935608,
+      "overflow": 0.24929320812225342,
+      "pair_index": 4,
+      "primary": 0.6651208400726318,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.28247910737991333,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2196115255355835,
+      "overflow": 0.2517279386520386,
+      "pair_index": 5,
+      "primary": 0.6696115136146545,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.24634957313537598,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21906113624572754,
+      "overflow": 0.3247843384742737,
+      "pair_index": 6,
+      "primary": 0.6690611243247986,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.28138160705566406,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20321869850158691,
+      "overflow": 0.2811203896999359,
+      "pair_index": 7,
+      "primary": 0.653218686580658,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.26637935638427734,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2114090919494629,
+      "overflow": 0.31412309408187866,
+      "pair_index": 8,
+      "primary": 0.6614090800285339,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.28178852796554565,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2027842402458191,
+      "overflow": 0.2554152309894562,
+      "pair_index": 9,
+      "primary": 0.6527842283248901,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2537001371383667,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2038610577583313,
+      "overflow": 0.298977792263031,
+      "pair_index": 10,
+      "primary": 0.6538610458374023,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.25012558698654175,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20444494485855103,
+      "overflow": 0.2828889787197113,
+      "pair_index": 11,
+      "primary": 0.6544449329376221,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.26416584849357605,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19977325201034546,
+      "overflow": 0.2693686783313751,
+      "pair_index": 12,
+      "primary": 0.6497732400894165,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2422199696302414,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21149808168411255,
+      "overflow": 0.30640313029289246,
+      "pair_index": 13,
+      "primary": 0.6614980697631836,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.25917619466781616,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2132973074913025,
+      "overflow": 0.25830286741256714,
+      "pair_index": 14,
+      "primary": 0.6632972955703735,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.23158253729343414,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2086736559867859,
+      "overflow": 0.28349775075912476,
+      "pair_index": 15,
+      "primary": 0.6586736440658569,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2693448066711426,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21895337104797363,
+      "overflow": 0.33933010697364807,
+      "pair_index": 16,
+      "primary": 0.6689533591270447,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2826133370399475,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21534466743469238,
+      "overflow": 0.3259819746017456,
+      "pair_index": 17,
+      "primary": 0.6653446555137634,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.2683466672897339,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19906973838806152,
+      "overflow": 0.2578914165496826,
+      "pair_index": 18,
+      "primary": 0.6490697264671326,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.22087156772613525,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21035659313201904,
+      "overflow": 0.3422532081604004,
+      "pair_index": 19,
+      "primary": 0.6603565812110901,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.20829489827156067,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19824481010437012,
+      "overflow": 0.2602633833885193,
+      "pair_index": 20,
+      "primary": 0.6482447981834412,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.26269346475601196,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21068722009658813,
+      "overflow": 0.28059282898902893,
+      "pair_index": 21,
+      "primary": 0.6606872081756592,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.26133373379707336,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.213120698928833,
+      "overflow": 0.3181811571121216,
+      "pair_index": 22,
+      "primary": 0.663120687007904,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.251504123210907,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-negative"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20455920696258545,
+      "overflow": 0.2411346286535263,
+      "pair_index": 23,
+      "primary": 0.6545591950416565,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-positive"
+    },
+    {
+      "arm": "fragment_1500ms",
+      "max_threshold_margin": -0.26640355587005615,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20126408338546753,
+      "overflow": 0.3235667943954468,
+      "pair_index": 0,
+      "primary": 0.6512640714645386,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2645515501499176,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19323593378067017,
+      "overflow": 0.269013375043869,
+      "pair_index": 1,
+      "primary": 0.6432359218597412,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.22140035033226013,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19405198097229004,
+      "overflow": 0.2858096659183502,
+      "pair_index": 2,
+      "primary": 0.6440519690513611,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2807779908180237,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19958341121673584,
+      "overflow": 0.2511744201183319,
+      "pair_index": 3,
+      "primary": 0.6495833992958069,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.26312369108200073,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20129996538162231,
+      "overflow": 0.2525845766067505,
+      "pair_index": 4,
+      "primary": 0.6512999534606934,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.21527771651744843,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20639365911483765,
+      "overflow": 0.2560335099697113,
+      "pair_index": 5,
+      "primary": 0.6563936471939087,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.20542286336421967,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2168368697166443,
+      "overflow": 0.34065109491348267,
+      "pair_index": 6,
+      "primary": 0.6668368577957153,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.28457409143447876,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20070838928222656,
+      "overflow": 0.2890405058860779,
+      "pair_index": 7,
+      "primary": 0.6507083773612976,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2314801812171936,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18911409378051758,
+      "overflow": 0.3051464557647705,
+      "pair_index": 8,
+      "primary": 0.6391140818595886,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.26323339343070984,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19175297021865845,
+      "overflow": 0.2582953870296478,
+      "pair_index": 9,
+      "primary": 0.6417529582977295,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.21153664588928223,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19869959354400635,
+      "overflow": 0.32970118522644043,
+      "pair_index": 10,
+      "primary": 0.6486995816230774,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2794623374938965,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19230282306671143,
+      "overflow": 0.28684815764427185,
+      "pair_index": 11,
+      "primary": 0.6423028111457825,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.26963549852371216,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18888545036315918,
+      "overflow": 0.2689710259437561,
+      "pair_index": 12,
+      "primary": 0.6388854384422302,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2579366862773895,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19461560249328613,
+      "overflow": 0.29758328199386597,
+      "pair_index": 13,
+      "primary": 0.6446155905723572,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2657025456428528,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20045626163482666,
+      "overflow": 0.26394593715667725,
+      "pair_index": 14,
+      "primary": 0.6504562497138977,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.22090290486812592,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1895875334739685,
+      "overflow": 0.2753899395465851,
+      "pair_index": 15,
+      "primary": 0.6395875215530396,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2739514112472534,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20737558603286743,
+      "overflow": 0.3258873522281647,
+      "pair_index": 16,
+      "primary": 0.6573755741119385,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2626093924045563,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21046030521392822,
+      "overflow": 0.3321591019630432,
+      "pair_index": 17,
+      "primary": 0.6604602932929993,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2182319611310959,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19532924890518188,
+      "overflow": 0.2540956735610962,
+      "pair_index": 18,
+      "primary": 0.6453292369842529,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.25104522705078125,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19218486547470093,
+      "overflow": 0.34661224484443665,
+      "pair_index": 19,
+      "primary": 0.642184853553772,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.2553803026676178,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19201719760894775,
+      "overflow": 0.25861164927482605,
+      "pair_index": 20,
+      "primary": 0.6420171856880188,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.268346905708313,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18983453512191772,
+      "overflow": 0.2656874358654022,
+      "pair_index": 21,
+      "primary": 0.6398345232009888,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.19283294677734375,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20703822374343872,
+      "overflow": 0.328681617975235,
+      "pair_index": 22,
+      "primary": 0.6570382118225098,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.24412599205970764,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-negative"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19602060317993164,
+      "overflow": 0.2378133237361908,
+      "pair_index": 23,
+      "primary": 0.6460205912590027,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-positive"
+    },
+    {
+      "arm": "fragment_1300ms",
+      "max_threshold_margin": -0.27670180797576904,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1996537446975708,
+      "overflow": 0.2828211486339569,
+      "pair_index": 0,
+      "primary": 0.6496537327766418,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2199322134256363,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18501734733581543,
+      "overflow": 0.22709834575653076,
+      "pair_index": 1,
+      "primary": 0.6350173354148865,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.23767440021038055,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19805032014846802,
+      "overflow": 0.236013263463974,
+      "pair_index": 2,
+      "primary": 0.6480503082275391,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2675330340862274,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19540953636169434,
+      "overflow": 0.22763492166996002,
+      "pair_index": 3,
+      "primary": 0.6454095244407654,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.20791026949882507,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21145009994506836,
+      "overflow": 0.21783660352230072,
+      "pair_index": 4,
+      "primary": 0.6614500880241394,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.1986466944217682,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21577143669128418,
+      "overflow": 0.2208806723356247,
+      "pair_index": 5,
+      "primary": 0.6657714247703552,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.22145003080368042,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21477168798446655,
+      "overflow": 0.2924068868160248,
+      "pair_index": 6,
+      "primary": 0.6647716760635376,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.22156699001789093,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1978946328163147,
+      "overflow": 0.24749116599559784,
+      "pair_index": 7,
+      "primary": 0.6478946208953857,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2482345849275589,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1851869821548462,
+      "overflow": 0.26250603795051575,
+      "pair_index": 8,
+      "primary": 0.6351869702339172,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.23178277909755707,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2008466124534607,
+      "overflow": 0.21628716588020325,
+      "pair_index": 9,
+      "primary": 0.6508466005325317,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.17078447341918945,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20222628116607666,
+      "overflow": 0.2580113112926483,
+      "pair_index": 10,
+      "primary": 0.6522262692451477,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.15561151504516602,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18638479709625244,
+      "overflow": 0.24201221764087677,
+      "pair_index": 11,
+      "primary": 0.6363847851753235,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.1631380319595337,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1882997751235962,
+      "overflow": 0.21949373185634613,
+      "pair_index": 12,
+      "primary": 0.6382997632026672,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.11364668607711792,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19304728507995605,
+      "overflow": 0.26688557863235474,
+      "pair_index": 13,
+      "primary": 0.6430472731590271,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.21949172019958496,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20040243864059448,
+      "overflow": 0.21981942653656006,
+      "pair_index": 14,
+      "primary": 0.6504024267196655,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.21598108112812042,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18417882919311523,
+      "overflow": 0.22748205065727234,
+      "pair_index": 15,
+      "primary": 0.6341788172721863,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.22963109612464905,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20676076412200928,
+      "overflow": 0.30391618609428406,
+      "pair_index": 16,
+      "primary": 0.6567607522010803,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.21852178871631622,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21343958377838135,
+      "overflow": 0.29165104031562805,
+      "pair_index": 17,
+      "primary": 0.6634395718574524,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.20496442914009094,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20872855186462402,
+      "overflow": 0.21667487919330597,
+      "pair_index": 18,
+      "primary": 0.6587285399436951,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2746666967868805,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20045214891433716,
+      "overflow": 0.29238760471343994,
+      "pair_index": 19,
+      "primary": 0.6504521369934082,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.21394528448581696,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.196785569190979,
+      "overflow": 0.22651620209217072,
+      "pair_index": 20,
+      "primary": 0.64678555727005,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2509629726409912,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18880778551101685,
+      "overflow": 0.21933579444885254,
+      "pair_index": 21,
+      "primary": 0.6388077735900879,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.11699670553207397,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20177394151687622,
+      "overflow": 0.2956993281841278,
+      "pair_index": 22,
+      "primary": 0.6517739295959473,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.1857759952545166,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-negative"
+    },
+    {
+      "arm": "fragment_900ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20189577341079712,
+      "overflow": 0.19405803084373474,
+      "pair_index": 23,
+      "primary": 0.6518957614898682,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-positive"
+    },
+    {
+      "arm": "fragment_900ms",
+      "max_threshold_margin": -0.2352755218744278,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21534055471420288,
+      "overflow": 0.265223890542984,
+      "pair_index": 0,
+      "primary": 0.6653405427932739,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.20416271686553955,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0000-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2059507966041565,
+      "overflow": 0.21330556273460388,
+      "pair_index": 1,
+      "primary": 0.6559507846832275,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.21915565431118011,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0001-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21084856986999512,
+      "overflow": 0.22188827395439148,
+      "pair_index": 2,
+      "primary": 0.6608485579490662,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.10941770672798157,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0002-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2144452929496765,
+      "overflow": 0.21525368094444275,
+      "pair_index": 3,
+      "primary": 0.6644452810287476,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.130691260099411,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0003-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20785140991210938,
+      "overflow": 0.21014884114265442,
+      "pair_index": 4,
+      "primary": 0.6578513979911804,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.17506194114685059,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0004-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2123708724975586,
+      "overflow": 0.2254645824432373,
+      "pair_index": 5,
+      "primary": 0.6623708605766296,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.16903409361839294,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0005-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.22003334760665894,
+      "overflow": 0.2649526596069336,
+      "pair_index": 6,
+      "primary": 0.67003333568573,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.2455136626958847,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0006-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.205114483833313,
+      "overflow": 0.23727792501449585,
+      "pair_index": 7,
+      "primary": 0.655114471912384,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.22421088814735413,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0007-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1997232437133789,
+      "overflow": 0.25111865997314453,
+      "pair_index": 8,
+      "primary": 0.64972323179245,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.21937645971775055,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0008-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2004079818725586,
+      "overflow": 0.2257833480834961,
+      "pair_index": 9,
+      "primary": 0.6504079699516296,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.17418143153190613,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0009-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1900728940963745,
+      "overflow": 0.26523324847221375,
+      "pair_index": 10,
+      "primary": 0.6400728821754456,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.21884329617023468,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0010-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19823968410491943,
+      "overflow": 0.23538993299007416,
+      "pair_index": 11,
+      "primary": 0.6482396721839905,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.18865340948104858,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0011-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2024734616279602,
+      "overflow": 0.21511948108673096,
+      "pair_index": 12,
+      "primary": 0.6524734497070312,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.2070062905550003,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0012-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21837669610977173,
+      "overflow": 0.2348765879869461,
+      "pair_index": 13,
+      "primary": 0.6683766841888428,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.11558622121810913,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0013-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19832998514175415,
+      "overflow": 0.22795526683330536,
+      "pair_index": 14,
+      "primary": 0.6483299732208252,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.18237891793251038,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0014-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1976962685585022,
+      "overflow": 0.23427322506904602,
+      "pair_index": 15,
+      "primary": 0.6476962566375732,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.20411700010299683,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0015-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2311190962791443,
+      "overflow": 0.2581924498081207,
+      "pair_index": 16,
+      "primary": 0.6811190843582153,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.165145605802536,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0016-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.22961747646331787,
+      "overflow": 0.28766122460365295,
+      "pair_index": 17,
+      "primary": 0.6796174645423889,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.15357127785682678,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0017-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20501315593719482,
+      "overflow": 0.21322761476039886,
+      "pair_index": 18,
+      "primary": 0.6550131440162659,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.16902875900268555,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0018-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1941821575164795,
+      "overflow": 0.2908993661403656,
+      "pair_index": 19,
+      "primary": 0.6441821455955505,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.2528045177459717,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0019-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19974571466445923,
+      "overflow": 0.2138018012046814,
+      "pair_index": 20,
+      "primary": 0.6497457027435303,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.22693131864070892,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0020-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21143198013305664,
+      "overflow": 0.21818114817142487,
+      "pair_index": 21,
+      "primary": 0.6614319682121277,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.2106577605009079,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0021-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21581238508224487,
+      "overflow": 0.2723526954650879,
+      "pair_index": 22,
+      "primary": 0.6658123731613159,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.18070322275161743,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0022-negative"
+    },
+    {
+      "arm": "fragment_600ms",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20134490728378296,
+      "overflow": 0.1990726888179779,
+      "pair_index": 23,
+      "primary": 0.651344895362854,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-positive"
+    },
+    {
+      "arm": "fragment_600ms",
+      "max_threshold_margin": -0.20667961239814758,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-horizon-reproduction-v4-pair-0023-negative"
+    }
+  ],
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\subject-fragment-horizon-reproduction-v4-freeze-20261106.json",
+    "sha256": "f1f62602ea70cdd8722b22953de61255f0a8e59b6592d3bbd57b0d67b36a3556"
+  },
+  "helper_sha256": "317b5a246789f4984f317e7253df8e6ffbadd993394343912763c3db0c9268bd",
+  "kind": "passage_subject_fragment_horizon_reproduction_v4_result",
+  "pairing_proof": {
+    "attribute_mismatches": [],
+    "paired_fields": [
+      "seed",
+      "actor_id",
+      "x",
+      "height",
+      "start_ms",
+      "end_ms"
+    ],
+    "pairs": 24
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "diagnostic seed consumed; do not reuse"
+}
