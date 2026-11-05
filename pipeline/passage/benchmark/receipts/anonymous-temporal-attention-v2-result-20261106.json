@@ -1,0 +1,322 @@
+{
+  "branch": null,
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "bef8734b2ef1d5eb5ec205c1426f23af9d3c51f7e78ccc1bacbcd7deffc5dce4",
+  "history": [
+    {
+      "dev_focal_loss": 0.008300443634365764,
+      "dev_loss": 0.008300443634365764,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 1,
+      "selection_key": [
+        44.0,
+        73.0,
+        21.0,
+        9.0,
+        5.0,
+        -0.7794561933534744
+      ],
+      "train_loss": 0.007672395811019515
+    },
+    {
+      "dev_focal_loss": 0.007577008025951923,
+      "dev_loss": 0.007577008025951923,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 2,
+      "selection_key": [
+        40.0,
+        70.0,
+        22.0,
+        9.0,
+        6.0,
+        -0.7916666666666666
+      ],
+      "train_loss": 0.007603160797213211
+    },
+    {
+      "dev_focal_loss": 0.007597686266043557,
+      "dev_loss": 0.007597686266043557,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 3,
+      "selection_key": [
+        44.0,
+        74.0,
+        27.0,
+        9.0,
+        6.0,
+        -0.783625730994152
+      ],
+      "train_loss": 0.0074139661702611525
+    },
+    {
+      "dev_focal_loss": 0.007477454916543663,
+      "dev_loss": 0.007477454916543663,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 4,
+      "selection_key": [
+        42.0,
+        72.0,
+        25.0,
+        9.0,
+        7.0,
+        -0.7882352941176471
+      ],
+      "train_loss": 0.0073365664679252976
+    },
+    {
+      "dev_focal_loss": 0.007478118394335396,
+      "dev_loss": 0.007478118394335396,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 5,
+      "selection_key": [
+        41.0,
+        70.0,
+        23.0,
+        9.0,
+        7.0,
+        -0.7928994082840237
+      ],
+      "train_loss": 0.007325546506273114
+    },
+    {
+      "dev_focal_loss": 0.007522133378413703,
+      "dev_loss": 0.007522133378413703,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 6,
+      "selection_key": [
+        41.0,
+        70.0,
+        23.0,
+        9.0,
+        7.0,
+        -0.7928994082840237
+      ],
+      "train_loss": 0.0071964664693475525
+    },
+    {
+      "dev_focal_loss": 0.007517091206782235,
+      "dev_loss": 0.007517091206782235,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 7,
+      "selection_key": [
+        41.0,
+        70.0,
+        23.0,
+        9.0,
+        6.0,
+        -0.7928994082840237
+      ],
+      "train_loss": 0.007190845186822166
+    },
+    {
+      "dev_focal_loss": 0.0075530104018895995,
+      "dev_loss": 0.0075530104018895995,
+      "dev_source_preservation_kl": 0.0,
+      "epoch": 8,
+      "selection_key": [
+        41.0,
+        70.0,
+        23.0,
+        9.0,
+        6.0,
+        -0.7928994082840237
+      ],
+      "train_loss": 0.00724912373481507
+    }
+  ],
+  "independent_dev_baseline": {
+    "by_family": {
+      "dense_crowd": {
+        "fn": 19,
+        "fp": 26,
+        "tp": 46
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 1,
+        "tp": 27
+      },
+      "multi_crossing": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 39
+      },
+      "tangential_edge_transfer": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      }
+    },
+    "confusion": {
+      "fn": 37,
+      "fp": 31,
+      "tp": 149
+    },
+    "duplicates": 11,
+    "f1": 0.8142076502732241,
+    "precision": 0.8277777777777777,
+    "recall": 0.8010752688172043,
+    "wrong_direction": 9
+  },
+  "independent_dev_candidate": {
+    "by_family": {
+      "dense_crowd": {
+        "fn": 21,
+        "fp": 20,
+        "tp": 44
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 1,
+        "tp": 27
+      },
+      "multi_crossing": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 39
+      },
+      "tangential_edge_transfer": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      }
+    },
+    "confusion": {
+      "fn": 38,
+      "fp": 25,
+      "tp": 148
+    },
+    "duplicates": 8,
+    "f1": 0.8245125348189414,
+    "precision": 0.8554913294797688,
+    "recall": 0.7956989247311828,
+    "wrong_direction": 8
+  },
+  "kind": "passage_anonymous_temporal_attention_v2_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/independent-dev/model seeds consumed; do not reuse",
+  "selected_epoch": 2,
+  "selected_state": {
+    "path": "pipeline\\passage\\output\\tmp\\anonymous-temporal-attention-v2-selected-20261106.pt",
+    "sha256": "47fe2e20fef9b5e6dae15f09ee9c795ef06b60bf8569f7393f7976df67cc7752"
+  },
+  "selected_validation_loss": 0.007577008025951923,
+  "selected_validation_runtime_key": [
+    40.0,
+    70.0,
+    22.0,
+    9.0,
+    6.0,
+    -0.7916666666666666
+  ],
+  "synthetic_acceptance": {
+    "checks": {
+      "dense_error_reduction": true,
+      "dense_fp": true,
+      "duplicates": true,
+      "local_error": true,
+      "multi_error": true,
+      "overall_error_reduction": true,
+      "overall_precision": true,
+      "overall_recall": false,
+      "wrong_direction": true
+    },
+    "pass": false
+  },
+  "technical_smoke": {
+    "active_branch_max_abs_delta_vs_P065_exit": 0.21916961669921875,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "excluded_exit_input_max_abs_error": 0.0,
+    "exit_zero_columns": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+    ],
+    "future_causality_max_abs_error": 0.0,
+    "identity_policy": "same-camera anonymous sets only; no track IDs, appearance, names or cross-camera linkage",
+    "person_permutation_max_abs_error": 9.5367431640625e-07,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "trainable_parameter_names": [
+    "query.weight",
+    "query.bias",
+    "key.weight",
+    "key.bias",
+    "value.weight",
+    "value.bias",
+    "project.weight",
+    "project.bias"
+  ],
+  "trainable_parameters": 8320
+}
