@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_independent_dev_scoring_selected_epoch0_exact_p065",
+  "helper_sha256": "aa16bda39e5178de9dcb5da6b226076f5a6d8c0101e1d59eba33f389aec5e9ac",
+  "independent_dev_scored": false,
+  "independent_dev_seed": 2026124803,
+  "kind": "passage_tangential_edge_relative_geometry_v1_run_state",
+  "model_seed": 2026124804,
+  "schema_version": 1,
+  "selected_epoch": 0,
+  "selected_state_sha256": "3c8906eb5bf191c62e0cb8e94328ca9dac2ae276f9ee64fae5d3ca2eea4c95bd",
+  "selected_validation_runtime_key": [
+    0.0,
+    0.0,
+    7.0,
+    0.0,
+    26.0,
+    55.0,
+    6.0,
+    8.0,
+    -0.8272921108742005
+  ],
+  "stage": "rejected_selected_epoch0_exact_p065",
+  "train_seed": 2026124801,
+  "validation_seed": 2026124802
+}

@@ -1,0 +1,62 @@
+{
+  "acceptance_impossibility": {
+    "overall_error_reduction_required": 2,
+    "selected_model_gain_possible": false,
+    "tangential_exit_tp_gain_required": 2
+  },
+  "cleanup": {
+    "reason": "Selected epoch is exact P065; retaining a duplicate checkpoint adds no scientific value.",
+    "selected_state_retained": false
+  },
+  "date": "2026-11-06",
+  "decision": "reject_before_independent_dev_scoring_selected_epoch0_exact_p065",
+  "epoch0_exact_p065": {
+    "entry_max_abs_error": 0.0,
+    "max_abs_logit_error": 0.0
+  },
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/tangential-edge-relative-geometry-v1-freeze-20261106.json",
+    "sha256": "fb6afa79db40ab819076908b682a96eda523d7bce727d13c64b9e2569b1e09de"
+  },
+  "independent_dev": {
+    "generation_started": true,
+    "scored": false,
+    "seed": 2026124803,
+    "use": "none_seed_consumed_do_not_reuse"
+  },
+  "kind": "passage_tangential_edge_relative_geometry_v1_result",
+  "production_action": "none_P065_retained",
+  "reason": "The strict settled-runtime validation selector chose epoch 0. The frozen technical smoke proves epoch-0 max absolute logit error versus P065 is exactly 0.0, so the selected challenger is functionally P065. The predeclared acceptance requires at least +2 tangential exit TP and at least two fewer overall errors. Those strict gains are impossible for a bit-identical selected model on any independent population, so independent-dev generation was stopped before scoring rather than spend the dense build.",
+  "reviewed_real_used": false,
+  "run_state_before_stop": {
+    "path": "pipeline/passage/benchmark/receipts/tangential-edge-relative-geometry-v1-run-state-20261106.json",
+    "sha256": "2f9b1efaebe4cf5e513c124c6581acb8e3c6dbc4919b320ac425f3e1f2d807fe"
+  },
+  "schema_version": 1,
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed generation started and is consumed; do not reuse any 2026124801..4804 seed.",
+  "selected_epoch": 0,
+  "selected_state_sha256": "3c8906eb5bf191c62e0cb8e94328ca9dac2ae276f9ee64fae5d3ca2eea4c95bd",
+  "selected_validation_runtime_key": [
+    0.0,
+    0.0,
+    7.0,
+    0.0,
+    26.0,
+    55.0,
+    6.0,
+    8.0,
+    -0.8272921108742005
+  ],
+  "synthetic_acceptance": {
+    "broad_family_error_increase_max": 1,
+    "duplicate_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "tangential_exit_fp_increase_max": 0,
+    "tangential_exit_tp_gain_min": 2,
+    "turnback_fp_increase_max": 0,
+    "wrong_direction_increase_max": 0
+  }
+}
