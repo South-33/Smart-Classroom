@@ -1,0 +1,1782 @@
+{
+  "arm_summary": {
+    "bottom_crop_0": {
+      "bottom_crop_fraction": 0.0,
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.21316735446453094,
+        "min": -0.28592830896377563,
+        "p50": -0.2603429704904556,
+        "p95": -0.22536070719361306
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_observable_truths": 24,
+      "positive_settled_misses": 0
+    },
+    "bottom_crop_25": {
+      "bottom_crop_fraction": 0.25,
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": -0.21331366896629333,
+        "min": -0.28592830896377563,
+        "p50": -0.25985270738601685,
+        "p95": -0.22785237431526184
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_observable_truths": 24,
+      "positive_settled_misses": 0
+    },
+    "bottom_crop_45": {
+      "bottom_crop_fraction": 0.45,
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": 0.07597392797470093,
+        "min": -0.23684197664260864,
+        "p50": -0.16781313717365265,
+        "p95": -0.0005124881863594498
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_observable_truths": 24,
+      "positive_settled_misses": 0
+    },
+    "bottom_crop_65": {
+      "bottom_crop_fraction": 0.65,
+      "clean_reproduction_candidate": false,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": 0.037822991609573364,
+        "min": -0.17859429121017456,
+        "p50": -0.02587209641933441,
+        "p95": 0.03203848302364349
+      },
+      "negative_worlds": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 0,
+      "positive_miss_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "positive_observable_truths": 24,
+      "positive_settled_misses": 0
+    }
+  },
+  "candidate_reproduction_arms": [],
+  "date": "2026-11-06",
+  "decision": "mechanism_not_reproduced_change_observer_or_input_hypothesis",
+  "detail": [
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20973020792007446,
+      "overflow": 0.29595524072647095,
+      "pair_index": 0,
+      "primary": 0.6597301959991455,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2782931625843048,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20196712017059326,
+      "overflow": 0.26249295473098755,
+      "pair_index": 1,
+      "primary": 0.6519671082496643,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2602633237838745,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19615793228149414,
+      "overflow": 0.25841912627220154,
+      "pair_index": 2,
+      "primary": 0.6461579203605652,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.262512743473053,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20692181587219238,
+      "overflow": 0.2877296805381775,
+      "pair_index": 3,
+      "primary": 0.6569218039512634,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.22472192347049713,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20627790689468384,
+      "overflow": 0.2839467227458954,
+      "pair_index": 4,
+      "primary": 0.6562778949737549,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.26042261719703674,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2100476622581482,
+      "overflow": 0.25752097368240356,
+      "pair_index": 5,
+      "primary": 0.6600476503372192,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.24700160324573517,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2155051827430725,
+      "overflow": 0.2936200797557831,
+      "pair_index": 6,
+      "primary": 0.6655051708221436,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2496514618396759,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21839123964309692,
+      "overflow": 0.3105839192867279,
+      "pair_index": 7,
+      "primary": 0.668391227722168,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2538340091705322,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2117762565612793,
+      "overflow": 0.2652357816696167,
+      "pair_index": 8,
+      "primary": 0.6617762446403503,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.25346869230270386,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2048560380935669,
+      "overflow": 0.2787444591522217,
+      "pair_index": 9,
+      "primary": 0.6548560261726379,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2549978792667389,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20004922151565552,
+      "overflow": 0.25786733627319336,
+      "pair_index": 10,
+      "primary": 0.6500492095947266,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.26584553718566895,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.22580444812774658,
+      "overflow": 0.34952935576438904,
+      "pair_index": 11,
+      "primary": 0.6758044362068176,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.26836228370666504,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20829516649246216,
+      "overflow": 0.29448041319847107,
+      "pair_index": 12,
+      "primary": 0.6582951545715332,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.25594013929367065,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20047730207443237,
+      "overflow": 0.2828260064125061,
+      "pair_index": 13,
+      "primary": 0.6504772901535034,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.22898048162460327,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2007918357849121,
+      "overflow": 0.26073047518730164,
+      "pair_index": 14,
+      "primary": 0.6507918238639832,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2765546143054962,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21425169706344604,
+      "overflow": 0.34490305185317993,
+      "pair_index": 15,
+      "primary": 0.6642516851425171,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.28592830896377563,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20706021785736084,
+      "overflow": 0.3218346834182739,
+      "pair_index": 16,
+      "primary": 0.6570602059364319,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.27344053983688354,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21358060836791992,
+      "overflow": 0.29999417066574097,
+      "pair_index": 17,
+      "primary": 0.663580596446991,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.264458566904068,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19706416130065918,
+      "overflow": 0.2606496214866638,
+      "pair_index": 18,
+      "primary": 0.6470641493797302,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.24822425842285156,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21727293729782104,
+      "overflow": 0.23046372830867767,
+      "pair_index": 19,
+      "primary": 0.6672729253768921,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.266223669052124,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2015642523765564,
+      "overflow": 0.2670716345310211,
+      "pair_index": 20,
+      "primary": 0.6515642404556274,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.27731892466545105,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2163272500038147,
+      "overflow": 0.2628862261772156,
+      "pair_index": 21,
+      "primary": 0.6663272380828857,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2344161719083786,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20394527912139893,
+      "overflow": 0.28082582354545593,
+      "pair_index": 22,
+      "primary": 0.65394526720047,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.2781171500682831,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-negative"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20767366886138916,
+      "overflow": 0.2427734136581421,
+      "pair_index": 23,
+      "primary": 0.6576736569404602,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-positive"
+    },
+    {
+      "arm": "bottom_crop_0",
+      "max_threshold_margin": -0.21316735446453094,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21173471212387085,
+      "overflow": 0.29202499985694885,
+      "pair_index": 0,
+      "primary": 0.6617347002029419,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.27917808294296265,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20427483320236206,
+      "overflow": 0.26730167865753174,
+      "pair_index": 1,
+      "primary": 0.6542748212814331,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.25854822993278503,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19949030876159668,
+      "overflow": 0.2560436427593231,
+      "pair_index": 2,
+      "primary": 0.6494902968406677,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2638932466506958,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20621895790100098,
+      "overflow": 0.27621132135391235,
+      "pair_index": 3,
+      "primary": 0.656218945980072,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.22761839628219604,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2081836462020874,
+      "overflow": 0.2733701765537262,
+      "pair_index": 4,
+      "primary": 0.6581836342811584,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.26024627685546875,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2101219892501831,
+      "overflow": 0.25516337156295776,
+      "pair_index": 5,
+      "primary": 0.6601219773292542,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.24471057951450348,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21327733993530273,
+      "overflow": 0.28371089696884155,
+      "pair_index": 6,
+      "primary": 0.6632773280143738,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2504730224609375,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21934741735458374,
+      "overflow": 0.2970816493034363,
+      "pair_index": 7,
+      "primary": 0.6693474054336548,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2535962462425232,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21224623918533325,
+      "overflow": 0.2557927668094635,
+      "pair_index": 8,
+      "primary": 0.6622462272644043,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.25663626194000244,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2065141201019287,
+      "overflow": 0.273890882730484,
+      "pair_index": 9,
+      "primary": 0.6565141081809998,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.25945913791656494,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20150667428970337,
+      "overflow": 0.25449520349502563,
+      "pair_index": 10,
+      "primary": 0.6515066623687744,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.26659905910491943,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.22939103841781616,
+      "overflow": 0.34786954522132874,
+      "pair_index": 11,
+      "primary": 0.6793910264968872,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.27148565649986267,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21049046516418457,
+      "overflow": 0.2891886532306671,
+      "pair_index": 12,
+      "primary": 0.6604904532432556,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2562302350997925,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20228761434555054,
+      "overflow": 0.2840856909751892,
+      "pair_index": 13,
+      "primary": 0.6522876024246216,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.22917824983596802,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2042258381843567,
+      "overflow": 0.2619704008102417,
+      "pair_index": 14,
+      "primary": 0.6542258262634277,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2765546143054962,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2146264910697937,
+      "overflow": 0.33535119891166687,
+      "pair_index": 15,
+      "primary": 0.6646264791488647,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.28592830896377563,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20796740055084229,
+      "overflow": 0.3143559992313385,
+      "pair_index": 16,
+      "primary": 0.6579673886299133,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2784610986709595,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21394670009613037,
+      "overflow": 0.2907503545284271,
+      "pair_index": 17,
+      "primary": 0.6639466881752014,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2669476568698883,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19720834493637085,
+      "overflow": 0.261025995016098,
+      "pair_index": 18,
+      "primary": 0.6472083330154419,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2475849688053131,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2178632616996765,
+      "overflow": 0.22725218534469604,
+      "pair_index": 19,
+      "primary": 0.6678632497787476,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2666759490966797,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20217305421829224,
+      "overflow": 0.2601468563079834,
+      "pair_index": 20,
+      "primary": 0.6521730422973633,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.27731892466545105,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21755719184875488,
+      "overflow": 0.2597872018814087,
+      "pair_index": 21,
+      "primary": 0.6675571799278259,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.23635533452033997,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20438838005065918,
+      "overflow": 0.27149972319602966,
+      "pair_index": 22,
+      "primary": 0.6543883681297302,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.2786000370979309,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-negative"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20899665355682373,
+      "overflow": 0.24188147485256195,
+      "pair_index": 23,
+      "primary": 0.6589966416358948,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-positive"
+    },
+    {
+      "arm": "bottom_crop_25",
+      "max_threshold_margin": -0.21331366896629333,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21411311626434326,
+      "overflow": 0.2998429238796234,
+      "pair_index": 0,
+      "primary": 0.6641131043434143,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.11227738857269287,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2041865587234497,
+      "overflow": 0.2881256937980652,
+      "pair_index": 1,
+      "primary": 0.6541865468025208,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.06480324268341064,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19852477312088013,
+      "overflow": 0.2579208016395569,
+      "pair_index": 2,
+      "primary": 0.6485247611999512,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.22386696934700012,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20733642578125,
+      "overflow": 0.2740993797779083,
+      "pair_index": 3,
+      "primary": 0.657336413860321,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.07701566815376282,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20892727375030518,
+      "overflow": 0.27180126309394836,
+      "pair_index": 4,
+      "primary": 0.6589272618293762,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.15740376710891724,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2093910574913025,
+      "overflow": 0.2648976147174835,
+      "pair_index": 5,
+      "primary": 0.6593910455703735,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.2091902792453766,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21327120065689087,
+      "overflow": 0.281325101852417,
+      "pair_index": 6,
+      "primary": 0.6632711887359619,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.2125755250453949,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21920496225357056,
+      "overflow": 0.29753708839416504,
+      "pair_index": 7,
+      "primary": 0.6692049503326416,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.1726849377155304,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21342003345489502,
+      "overflow": 0.25571924448013306,
+      "pair_index": 8,
+      "primary": 0.6634200215339661,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.16000795364379883,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2070469856262207,
+      "overflow": 0.2764759361743927,
+      "pair_index": 9,
+      "primary": 0.6570469737052917,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.21295571327209473,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20257943868637085,
+      "overflow": 0.2593284547328949,
+      "pair_index": 10,
+      "primary": 0.6525794267654419,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.22869469225406647,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.22996681928634644,
+      "overflow": 0.3535543382167816,
+      "pair_index": 11,
+      "primary": 0.6799668073654175,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": 0.07597392797470093,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21183234453201294,
+      "overflow": 0.2968137860298157,
+      "pair_index": 12,
+      "primary": 0.661832332611084,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.1629413366317749,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20343422889709473,
+      "overflow": 0.29412105679512024,
+      "pair_index": 13,
+      "primary": 0.6534342169761658,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.1951339840888977,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20553165674209595,
+      "overflow": 0.2736298441886902,
+      "pair_index": 14,
+      "primary": 0.655531644821167,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.216485396027565,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21464604139328003,
+      "overflow": 0.33540740609169006,
+      "pair_index": 15,
+      "primary": 0.6646460294723511,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": 0.002606809139251709,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21039772033691406,
+      "overflow": 0.3143066465854645,
+      "pair_index": 16,
+      "primary": 0.6603977084159851,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.10670951008796692,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2143545150756836,
+      "overflow": 0.29328882694244385,
+      "pair_index": 17,
+      "primary": 0.6643545031547546,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.2040509581565857,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19601374864578247,
+      "overflow": 0.27863603830337524,
+      "pair_index": 18,
+      "primary": 0.6460137367248535,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.05580925941467285,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21581631898880005,
+      "overflow": 0.23227675259113312,
+      "pair_index": 19,
+      "primary": 0.6658163070678711,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.23684197664260864,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20226126909255981,
+      "overflow": 0.26381915807724,
+      "pair_index": 20,
+      "primary": 0.6522612571716309,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.018188506364822388,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21888840198516846,
+      "overflow": 0.2670816481113434,
+      "pair_index": 21,
+      "primary": 0.6688883900642395,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.23256880044937134,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20609045028686523,
+      "overflow": 0.26976585388183594,
+      "pair_index": 22,
+      "primary": 0.6560904383659363,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.0306665301322937,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-negative"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21056818962097168,
+      "overflow": 0.24985331296920776,
+      "pair_index": 23,
+      "primary": 0.6605681777000427,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-positive"
+    },
+    {
+      "arm": "bottom_crop_45",
+      "max_threshold_margin": -0.19821497797966003,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21113276481628418,
+      "overflow": 0.32215049862861633,
+      "pair_index": 0,
+      "primary": 0.6611327528953552,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.028398960828781128,
+      "pair_index": 0,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0000-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19261544942855835,
+      "overflow": 0.3213972747325897,
+      "pair_index": 1,
+      "primary": 0.6426154375076294,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.028864502906799316,
+      "pair_index": 1,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0001-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.19429785013198853,
+      "overflow": 0.2822071611881256,
+      "pair_index": 2,
+      "primary": 0.6442978382110596,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.08622971177101135,
+      "pair_index": 2,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0002-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21084094047546387,
+      "overflow": 0.2932976186275482,
+      "pair_index": 3,
+      "primary": 0.6608409285545349,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.017102211713790894,
+      "pair_index": 3,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0003-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20617318153381348,
+      "overflow": 0.28783467411994934,
+      "pair_index": 4,
+      "primary": 0.6561731696128845,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.035395532846450806,
+      "pair_index": 4,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0004-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20135843753814697,
+      "overflow": 0.28814566135406494,
+      "pair_index": 5,
+      "primary": 0.651358425617218,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.01493111252784729,
+      "pair_index": 5,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0005-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2136164903640747,
+      "overflow": 0.2952774465084076,
+      "pair_index": 6,
+      "primary": 0.6636164784431458,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.09842213988304138,
+      "pair_index": 6,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0006-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21402400732040405,
+      "overflow": 0.31806573271751404,
+      "pair_index": 7,
+      "primary": 0.6640239953994751,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.00277063250541687,
+      "pair_index": 7,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0007-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21301710605621338,
+      "overflow": 0.27614128589630127,
+      "pair_index": 8,
+      "primary": 0.6630170941352844,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.022224009037017822,
+      "pair_index": 8,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0008-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20554983615875244,
+      "overflow": 0.30245763063430786,
+      "pair_index": 9,
+      "primary": 0.6555498242378235,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.08409687876701355,
+      "pair_index": 9,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0009-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20005613565444946,
+      "overflow": 0.2910516560077667,
+      "pair_index": 10,
+      "primary": 0.6500561237335205,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.17680492997169495,
+      "pair_index": 10,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0010-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2226656675338745,
+      "overflow": 0.3820870518684387,
+      "pair_index": 11,
+      "primary": 0.6726656556129456,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.037822991609573364,
+      "pair_index": 11,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0011-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.210889995098114,
+      "overflow": 0.31499624252319336,
+      "pair_index": 12,
+      "primary": 0.6608899831771851,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.024397671222686768,
+      "pair_index": 12,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0012-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20184177160263062,
+      "overflow": 0.31713706254959106,
+      "pair_index": 13,
+      "primary": 0.6518417596817017,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.047218650579452515,
+      "pair_index": 13,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0013-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20456820726394653,
+      "overflow": 0.30024534463882446,
+      "pair_index": 14,
+      "primary": 0.6545681953430176,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.04283502697944641,
+      "pair_index": 14,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0014-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2100955843925476,
+      "overflow": 0.35839831829071045,
+      "pair_index": 15,
+      "primary": 0.6600955724716187,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.03251844644546509,
+      "pair_index": 15,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0015-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2125837802886963,
+      "overflow": 0.3274856507778168,
+      "pair_index": 16,
+      "primary": 0.6625837683677673,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.008062481880187988,
+      "pair_index": 16,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0016-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21133863925933838,
+      "overflow": 0.3216093182563782,
+      "pair_index": 17,
+      "primary": 0.6613386273384094,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.03478085994720459,
+      "pair_index": 17,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0017-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.18717467784881592,
+      "overflow": 0.31463801860809326,
+      "pair_index": 18,
+      "primary": 0.637174665927887,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.0020476579666137695,
+      "pair_index": 18,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0018-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20682388544082642,
+      "overflow": 0.2514863610267639,
+      "pair_index": 19,
+      "primary": 0.6568238735198975,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.15337154269218445,
+      "pair_index": 19,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0019-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.1993337869644165,
+      "overflow": 0.2949085533618927,
+      "pair_index": 20,
+      "primary": 0.6493337750434875,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.029318690299987793,
+      "pair_index": 20,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0020-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.21558064222335815,
+      "overflow": 0.2955431640148163,
+      "pair_index": 21,
+      "primary": 0.6655806303024292,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.17859429121017456,
+      "pair_index": 21,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0021-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.2077622413635254,
+      "overflow": 0.28955546021461487,
+      "pair_index": 22,
+      "primary": 0.6577622294425964,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": 0.02157425880432129,
+      "pair_index": 22,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0022-negative"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "below_all": false,
+      "matched": true,
+      "max_threshold_margin": 0.20818543434143066,
+      "overflow": 0.28353169560432434,
+      "pair_index": 23,
+      "primary": 0.6581854224205017,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-positive"
+    },
+    {
+      "arm": "bottom_crop_65",
+      "max_threshold_margin": -0.027346521615982056,
+      "pair_index": 23,
+      "settled_exit_events": 0,
+      "world_id": "subject-fragment-crop-reproduction-v1-pair-0023-negative"
+    }
+  ],
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\subject-fragment-crop-reproduction-v1-freeze-20261106.json",
+    "sha256": "3a16160c8f996472d3287b96f9f6eac51e056a42c1806baf61e011c1d2229047"
+  },
+  "helper_sha256": "f8a44bdfca61747729c2d49af638c72c6295e487d5580a1ba0c836c11a100c98",
+  "kind": "passage_subject_fragment_crop_reproduction_v1_result",
+  "nominee_for_fresh_confirmation": null,
+  "pairing_proof": {
+    "attribute_mismatches": [],
+    "paired_fields": [
+      "seed",
+      "actor_id",
+      "x",
+      "height",
+      "start_ms",
+      "end_ms"
+    ],
+    "pairs": 24
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "runtime_metrics": {
+    "bottom_crop_0": {
+      "duplicates": 0,
+      "fn": 0,
+      "fp": 0,
+      "tp": 24,
+      "wrong_direction": 0
+    },
+    "bottom_crop_25": {
+      "duplicates": 0,
+      "fn": 0,
+      "fp": 0,
+      "tp": 24,
+      "wrong_direction": 0
+    },
+    "bottom_crop_45": {
+      "duplicates": 0,
+      "fn": 0,
+      "fp": 0,
+      "tp": 24,
+      "wrong_direction": 0
+    },
+    "bottom_crop_65": {
+      "duplicates": 0,
+      "fn": 0,
+      "fp": 0,
+      "tp": 24,
+      "wrong_direction": 0
+    }
+  },
+  "schema_version": 1,
+  "seed_disposition": "diagnostic seed consumed; do not reuse"
+}
