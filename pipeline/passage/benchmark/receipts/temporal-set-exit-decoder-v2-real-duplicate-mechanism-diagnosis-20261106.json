@@ -1,0 +1,79 @@
+{
+  "aggregate_accounting": {
+    "baseline": {
+      "duplicates": 10,
+      "fn": 33,
+      "fp": 23,
+      "tp": 229,
+      "wrong_direction": 6
+    },
+    "candidate": {
+      "duplicates": 17,
+      "fn": 30,
+      "fp": 30,
+      "tp": 232,
+      "wrong_direction": 6
+    },
+    "duplicate_delta": 7,
+    "explicit_reviewed_negative_fp_excluding_duplicates_and_wrong_direction": {
+      "baseline": 7,
+      "candidate": 7
+    },
+    "fp_delta": 7,
+    "wrong_direction_delta": 0
+  },
+  "candidate_duplicate_signature": {
+    "absolute_emission_separation_ms": {
+      "all_under_2000": true,
+      "max": 1670.6,
+      "median": 1002.4,
+      "min": 433.2
+    },
+    "all_pair_to_an_already_matched_truth": true,
+    "duplicate_events": 17,
+    "earlier_than_paired_tp": 5,
+    "entry": 8,
+    "exit": 9,
+    "later_than_paired_tp": 12,
+    "overflow_lane": 2,
+    "primary_lane": 15
+  },
+  "date": "2026-11-06",
+  "inputs": {
+    "baseline_receipt": {
+      "path": "pipeline\\passage\\benchmark\\receipts\\birth-backed-role-quantization-20261103.json",
+      "sha256": "68b3f7bb30910465f1c39c94e12164adb5011a850a7de78c6275811c8d6fbb19"
+    },
+    "candidate_report": {
+      "path": "pipeline\\passage\\benchmark\\output\\temporal-set-exit-decoder-v2-reviewed-real-20261106.json",
+      "sha256": "c26ffb88d29ae279b3271520e569854c8ed77b6ee0237fc1804fc91af15e671f"
+    }
+  },
+  "interpretation": "V57 did not increase the aggregate explicit reviewed-negative FP burden after removing duplicate and wrong-direction categories (7 vs 7). Its entire +7 aggregate FP regression is explained by +7 duplicates. Duplicate emissions are short-range repeat peaks around already matched truths and are concentrated in crowded/high-churn, more often close-sequential truth contexts. Treat repeated peak formation around real crossings as the next mechanism to reproduce synthetically; do not tune V57 or its decoder on these labels.",
+  "kind": "passage_temporal_set_exit_decoder_v2_real_duplicate_mechanism_diagnosis",
+  "next": "Measure whether the current fresh synthetic dense/sequential generator reproduces this duplicate-echo signature for frozen V57 versus P065. If not, strengthen observation churn around close sequential crossings with matched no-crossing controls before another model experiment.",
+  "policy": "Read-only diagnosis from the already-consumed V57 candidate report and retained P065 aggregate receipt. No replay, threshold/model/decoder selection, or additional reviewed-real scoring.",
+  "prior_parallel_failure": "The 2026-11-03 global prominence relaxation gained 6 TP while adding 7 FP and 7 duplicates; generic prominence/rearm changes are already rejected.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_again": false,
+  "schema_version": 1,
+  "truth_context": {
+    "duplicate_associated": {
+      "median_total_distinct_local_track_ids": 14,
+      "median_total_max_people": 12,
+      "nearest_same_direction_truth_ms_median": 1700.0,
+      "same_direction_within_1500ms": 8,
+      "same_direction_within_4000ms": 14,
+      "truth_rows": 19
+    },
+    "note": "19 truth rows are duplicate-associated because three duplicate emissions overlap two reviewed truth windows.",
+    "other_reviewed_truths": {
+      "median_total_distinct_local_track_ids": 5,
+      "median_total_max_people": 5,
+      "nearest_same_direction_truth_ms_median": 2266.5,
+      "same_direction_within_1500ms": 35,
+      "same_direction_within_4000ms": 78,
+      "truth_rows": 243
+    }
+  }
+}
