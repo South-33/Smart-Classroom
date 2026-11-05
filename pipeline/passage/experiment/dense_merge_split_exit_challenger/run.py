@@ -31,21 +31,23 @@ from pipeline.passage.training.source_binding import sha256_file
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 REAL_MANIFEST = ROOT / "pipeline/passage/review/labels/passage_current_real_benchmark.json"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v5-freeze-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v5-result-20261105.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v5-run-state-20261105.json"
-CANDIDATE = ROOT / "pipeline/passage/output/tmp/dense-merge-split-exit-challenger-v5-20261105.pt"
-CANDIDATE_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v5-candidate-freeze-20261105.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v6-freeze-20261105.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v6-result-20261105.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v6-run-state-20261105.json"
+CANDIDATE = ROOT / "pipeline/passage/output/tmp/dense-merge-split-exit-challenger-v6-20261105.pt"
+CANDIDATE_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/dense-merge-split-exit-challenger-v6-candidate-freeze-20261105.json"
 
 PROTOCOL = {
-    "train_seed": 2026122851,
-    "validation_seed": 2026122852,
-    "independent_dev_seed": 2026122853,
-    "model_seed": 2026122854,
+    "train_seed": 2026122861,
+    "validation_seed": 2026122862,
+    "independent_dev_seed": 2026122863,
+    "model_seed": 2026122864,
     "epochs": 8,
     "batch_size": 16,
     "learning_rate": 2e-4,
     "epoch_selection": "fixed_p065_decoder_dense_error_then_overall_runtime_v1",
+    "candidate_feature_contract": "v56_retired_fragment_memory",
+    "baseline_feature_contract": "v46_lost_only",
     "source_fps": [15.0, 20.0, 30.0],
     "dense_control_policy": "balanced_1_to_1_requested_crossing_vs_no_crossing_turnback_v1",
     "train": {
@@ -82,6 +84,10 @@ PROTOCOL = {
 SYNTHETIC_ACCEPTANCE = {
     "overall_error_reduction_min": 2,
     "dense_error_reduction_min": 2,
+    "exit_fn_reduction_min": 2,
+    "exit_fp_increase_max": 1,
+    "entry_fn_increase_max": 0,
+    "entry_fp_increase_max": 0,
     "overall_precision_regression_max": 0.01,
     "overall_recall_regression_max": 0.0,
     "dense_fp_increase_max": 1,
@@ -130,7 +136,7 @@ def _write_run_state(stage: str, **extra: Any) -> None:
         RUN_STATE,
         {
             "schema_version": 1,
-            "kind": "passage_dense_merge_split_exit_challenger_v5_run_state",
+            "kind": "passage_dense_merge_split_exit_challenger_v6_run_state",
             "date": "2026-11-05",
             "stage": stage,
             "helper_sha256": sha256_file(Path(__file__)),
@@ -145,13 +151,13 @@ def _freeze_payload() -> dict[str, Any]:
         raise FileNotFoundError("P065 source and current reviewed-real manifest are required")
     return {
         "schema_version": 1,
-        "kind": "passage_dense_merge_split_exit_challenger_v5_freeze",
+        "kind": "passage_dense_merge_split_exit_challenger_v6_freeze",
         "date": "2026-11-05",
         "status": "frozen_before_fresh_train_validation_or_dev_generation",
         "question": (
-            "Can the balanced dense exit adaptation recover crowded/close exits when epoch "
-            "selection is aligned with production settlement instead of focal loss: minimize "
-            "dense settled error first, then overall settled error, using the fixed P065 decoder?"
+            "Can the balanced dense exit adaptation recover crowded/close exits when the model "
+            "receives the runtime's bounded V56 retired-fragment memory, so a merge/split does "
+            "not erase the previous local fragment before the exit expert can use it?"
         ),
         "reviewed_real_used": False,
         "failure_mechanism_source": "reviewed dense/close failures; labels choose mechanism only",
@@ -166,7 +172,14 @@ def _freeze_payload() -> dict[str, Any]:
         "synthetic_acceptance": SYNTHETIC_ACCEPTANCE,
         "real_acceptance": REAL_ACCEPTANCE,
         "entry_contract": "P065 entry weights, entry thresholds and peak prominence remain exact",
+        "entry_behavior_contract": "On untouched paired synthetic dev, V56 entry FP and FN may not exceed the exact P065 V46 baseline",
         "exit_input_contract": "Every exact-zero raw person-input column in the P065 exit expert remains zero during optimization",
+        "feature_contract": (
+            "Candidate training/validation/dev uses SceneCrossingFeatureStream retain_retired_tracklets=True. "
+            "The paired dev baseline uses the same physical worlds and truth under legacy V46 retain_retired_tracklets=False. "
+            "Retired fragments only fill unused person slots and expire at the runtime V56 bound. "
+            "The directional V56 policy masks retired (-2) tokens from entry, so only the exit expert receives retired memory."
+        ),
         "epoch_selection_contract": (
             "Epoch 0 through 8 are ranked on synthetic validation using fixed P065 thresholds and peak prominence. "
             "Selection is lexicographic: dense FP+FN, overall FP+FN, overall FP, wrong direction, duplicates, then F1. "
@@ -203,7 +216,13 @@ def _require_freeze() -> dict[str, Any]:
     return payload
 
 
-def _build_examples(split: str, seed: int, config: Mapping[str, Any]):
+def _build_examples(
+    split: str,
+    seed: int,
+    config: Mapping[str, Any],
+    *,
+    retain_retired_tracklets: bool,
+):
     return training.build_examples(
         split=split,
         scale=float(config["scale"]),
@@ -216,8 +235,41 @@ def _build_examples(split: str, seed: int, config: Mapping[str, Any]):
         tangential_edge_transfer=int(config["tangential_edge_transfer"]),
         source_fps_values=tuple(float(value) for value in PROTOCOL["source_fps"]),
         dataset_workers=recommended_dataset_workers(),
+        retain_retired_tracklets=retain_retired_tracklets,
         supervision_policy=training.DEFAULT_SUPERVISION_POLICY,
     )
+
+
+def _retired_token_count(examples) -> int:
+    return sum(
+        int(
+            (
+                example.people_mask
+                & (example.people[..., live.BASE_PERSON_DIM] == -2.0)
+            ).sum().item()
+        )
+        for example in examples
+    )
+
+
+def _assert_paired_examples(baseline, candidate) -> None:
+    if len(baseline) != len(candidate):
+        raise RuntimeError("paired V46/V56 example counts differ")
+    for left, right in zip(baseline, candidate, strict=True):
+        if left.world_id != right.world_id or left.family != right.family:
+            raise RuntimeError("paired V46/V56 worlds differ")
+        if left.truth_events != right.truth_events:
+            raise RuntimeError(f"paired V46/V56 truth differs: {left.world_id}")
+        if left.observable_event_keys != right.observable_event_keys:
+            raise RuntimeError(f"paired V46/V56 observability differs: {left.world_id}")
+        for name in (
+            "timestamps_ms",
+            "camera_meta",
+            "event_labels",
+            "event_supervision_mask",
+        ):
+            if not torch.equal(getattr(left, name), getattr(right, name)):
+                raise RuntimeError(f"paired V46/V56 {name} differs: {left.world_id}")
 
 
 def _entry_state(model: live.SceneCrossingDirectionalModel) -> dict[str, torch.Tensor]:
@@ -264,6 +316,44 @@ def _zero_columns_exact(model: live.SceneCrossingDirectionalModel, columns: Sequ
 def _family_error(metrics: Mapping[str, Any], family: str) -> int:
     row = (metrics.get("by_family") or {}).get(family) or {}
     return int(row.get("fp", 0)) + int(row.get("fn", 0))
+
+
+@torch.inference_mode()
+def _direction_metrics(
+    model: live.SceneCrossingDirectionalModel,
+    examples,
+    *,
+    direction: str,
+    thresholds: tuple[tuple[float, float], ...],
+    peak_prominence: float,
+    device: torch.device,
+) -> dict[str, Any]:
+    logits_rows = training._logits_for_examples(model, examples, device=device)
+    events = []
+    truth = []
+    observable = set()
+    family_by_stream: dict[str, str] = {}
+    for example, logits in zip(examples, logits_rows, strict=True):
+        events.extend(
+            event
+            for event in training._events_for_logits(
+                example,
+                logits,
+                thresholds=thresholds,
+                peak_prominence=peak_prominence,
+            )
+            if event.direction == direction
+        )
+        truth.extend(event for event in example.truth_events if event.direction == direction)
+        observable.update(example.observable_event_keys)
+        family_by_stream[example.world_id] = example.family
+    return training._score_settled_events(
+        events,
+        truth_events=truth,
+        observable_event_keys=observable,
+        family_by_stream=family_by_stream,
+        event_association_ms=training.DEFAULT_EVENT_ASSOCIATION_MS,
+    )
 
 
 def _settled_epoch_selection_key(
@@ -360,11 +450,23 @@ def _calibrate_exit(
     )
 
 
-def _synthetic_acceptance(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> dict[str, Any]:
+def _synthetic_acceptance(
+    baseline: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    *,
+    baseline_entry: Mapping[str, Any],
+    candidate_entry: Mapping[str, Any],
+    baseline_exit: Mapping[str, Any],
+    candidate_exit: Mapping[str, Any],
+) -> dict[str, Any]:
     b = baseline["confusion"]
     c = candidate["confusion"]
     dense_b = (baseline.get("by_family") or {}).get("dense_crowd") or {}
     dense_c = (candidate.get("by_family") or {}).get("dense_crowd") or {}
+    entry_b = baseline_entry["confusion"]
+    entry_c = candidate_entry["confusion"]
+    exit_b = baseline_exit["confusion"]
+    exit_c = candidate_exit["confusion"]
     checks = {
         "overall_error_reduction": (
             int(b["fp"]) + int(b["fn"]) - int(c["fp"]) - int(c["fn"])
@@ -378,12 +480,25 @@ def _synthetic_acceptance(baseline: Mapping[str, Any], candidate: Mapping[str, A
         "overall_precision": float(candidate["precision"]) >= float(baseline["precision"]) - float(SYNTHETIC_ACCEPTANCE["overall_precision_regression_max"]),
         "overall_recall": float(candidate["recall"]) >= float(baseline["recall"]) - float(SYNTHETIC_ACCEPTANCE["overall_recall_regression_max"]),
         "dense_fp": int(dense_c.get("fp", 0)) <= int(dense_b.get("fp", 0)) + int(SYNTHETIC_ACCEPTANCE["dense_fp_increase_max"]),
+        "exit_fn_reduction": int(exit_b["fn"]) - int(exit_c["fn"]) >= int(SYNTHETIC_ACCEPTANCE["exit_fn_reduction_min"]),
+        "exit_fp": int(exit_c["fp"]) <= int(exit_b["fp"]) + int(SYNTHETIC_ACCEPTANCE["exit_fp_increase_max"]),
+        "entry_fn": int(entry_c["fn"]) <= int(entry_b["fn"]) + int(SYNTHETIC_ACCEPTANCE["entry_fn_increase_max"]),
+        "entry_fp": int(entry_c["fp"]) <= int(entry_b["fp"]) + int(SYNTHETIC_ACCEPTANCE["entry_fp_increase_max"]),
         "local_error": _family_error(candidate, "local_multiplicity") <= _family_error(baseline, "local_multiplicity") + int(SYNTHETIC_ACCEPTANCE["local_error_increase_max"]),
         "multi_error": _family_error(candidate, "multi_crossing") <= _family_error(baseline, "multi_crossing") + int(SYNTHETIC_ACCEPTANCE["multi_error_increase_max"]),
         "duplicates": int(candidate["duplicates"]) <= int(baseline["duplicates"]) + int(SYNTHETIC_ACCEPTANCE["duplicate_increase_max"]),
         "wrong_direction": int(candidate["wrong_direction"]) <= int(baseline["wrong_direction"]) + int(SYNTHETIC_ACCEPTANCE["wrong_direction_increase_max"]),
     }
     return {"pass": all(checks.values()), "checks": checks}
+
+
+def _compact_direction(metrics: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "confusion": dict(metrics["confusion"]),
+        "precision": float(metrics["precision"]),
+        "recall": float(metrics["recall"]),
+        "f1": float(metrics["f1"]),
+    }
 
 
 def _compact_metrics(metrics: Mapping[str, Any]) -> dict[str, Any]:
@@ -415,18 +530,25 @@ def _save_candidate(
     payload = deepcopy(dict(source_payload))
     payload["state_dict"] = model.cpu().state_dict()
     payload["thresholds"] = [list(row) for row in thresholds]
+    payload["checkpoint_version"] = live.RETIRED_MEMORY_CHECKPOINT_VERSION
     architecture = dict(payload["architecture"])
     architecture["peak_prominence"] = float(prominence)
+    architecture["lost_tracklet_policy"] = live.RETIRED_MEMORY_TRACKLET_POLICY
+    architecture["lost_tracklet_max_age_ms"] = live.LOST_TRACKLET_MAX_AGE_MS
+    architecture["retired_tracklet_max_age_ms"] = live.RETIRED_TRACKLET_MAX_AGE_MS
+    architecture["retired_memory_direction_policy"] = live.RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY
     payload["architecture"] = architecture
     payload["training"] = {
         "data_policy": "synthetic_only",
         "source_model": str(SOURCE.relative_to(ROOT)),
         "source_model_sha256": sha256_file(SOURCE),
         "adaptation": {
-            "kind": "exit_expert_only_runtime_selected_v1",
+            "kind": "exit_expert_only_retired_fragment_memory_v1",
             "epoch_selection": str(PROTOCOL["epoch_selection"]),
+            "feature_contract": str(PROTOCOL["candidate_feature_contract"]),
         },
-        "entry_function": "exact_frozen_P065",
+        "entry_weights": "exact_frozen_P065",
+        "entry_behavior": "paired synthetic V46/V56 nonregression required before reviewed real",
         "entry_decoder": "exact_frozen_P065",
         "peak_prominence": "exact_frozen_P065",
         "exit_zero_input_columns_preserved": [int(value) for value in zero_columns],
@@ -439,6 +561,13 @@ def _save_candidate(
     payload["training_data_policy"] = "synthetic_only"
     CANDIDATE.parent.mkdir(parents=True, exist_ok=True)
     torch.save(payload, CANDIDATE)
+    loaded, metadata, _digest = live.load_scene_crossing_checkpoint(CANDIDATE)
+    if not isinstance(loaded, live.SceneCrossingDirectionalModel):
+        raise RuntimeError("saved V56 candidate did not reload as a directional model")
+    if metadata.get("checkpoint_version") != live.RETIRED_MEMORY_CHECKPOINT_VERSION:
+        raise RuntimeError("saved candidate did not bind the V56 retired-memory feature contract")
+    if not loaded.entry_excludes_retired_tracklets:
+        raise RuntimeError("saved V56 candidate did not preserve the exit-only retired-memory policy")
 
 
 def _candidate_freeze_payload(
@@ -453,10 +582,12 @@ def _candidate_freeze_payload(
 ) -> dict[str, Any]:
     return {
         "schema_version": 1,
-        "kind": "passage_dense_merge_split_exit_challenger_v5_candidate_freeze",
+        "kind": "passage_dense_merge_split_exit_challenger_v6_candidate_freeze",
         "date": "2026-11-05",
         "status": "frozen_before_reviewed_real_scoring",
         "candidate": {"path": str(CANDIDATE.relative_to(ROOT)), "sha256": sha256_file(CANDIDATE)},
+        "checkpoint_version": live.RETIRED_MEMORY_CHECKPOINT_VERSION,
+        "candidate_feature_contract": str(PROTOCOL["candidate_feature_contract"]),
         "source_p065": {"path": str(SOURCE.relative_to(ROOT)), "sha256": sha256_file(SOURCE)},
         "protocol_freeze": {"path": str(FREEZE.relative_to(ROOT)), "sha256": sha256_file(FREEZE)},
         "real_manifest": {"path": str(REAL_MANIFEST.relative_to(ROOT)), "sha256": sha256_file(REAL_MANIFEST)},
@@ -494,17 +625,34 @@ def run() -> dict[str, Any]:
     if RESULT.exists() or CANDIDATE_FREEZE.exists() or CANDIDATE.exists() or RUN_STATE.exists():
         raise RuntimeError("fresh challenger run artifacts already exist; do not reuse consumed seeds")
 
-    with exclusive_heavy_job(ROOT, action="dense-merge-split-exit-challenger-v5"):
+    with exclusive_heavy_job(ROOT, action="dense-merge-split-exit-challenger-v6"):
         _write_run_state("building_train")
-        train_examples = _build_examples("dense-merge-split-exit-train-v5", PROTOCOL["train_seed"], PROTOCOL["train"])
+        train_examples = _build_examples(
+            "dense-merge-split-exit-train-v6",
+            PROTOCOL["train_seed"],
+            PROTOCOL["train"],
+            retain_retired_tracklets=True,
+        )
+        train_retired_tokens = _retired_token_count(train_examples)
+        if train_retired_tokens <= 0:
+            raise RuntimeError("V56 training population did not exercise retired-fragment memory")
         _write_run_state("building_validation", train_worlds=len(train_examples))
-        validation_examples = _build_examples("dense-merge-split-exit-validation-v5", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        validation_examples = _build_examples(
+            "dense-merge-split-exit-validation-v6",
+            PROTOCOL["validation_seed"],
+            PROTOCOL["validation"],
+            retain_retired_tracklets=True,
+        )
+        validation_retired_tokens = _retired_token_count(validation_examples)
+        if validation_retired_tokens <= 0:
+            raise RuntimeError("V56 validation population did not exercise retired-fragment memory")
 
         source_model, source_metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
         if source_sha != freeze_payload["source_p065"]["sha256"]:
             raise RuntimeError("P065 source hash changed after freeze")
         if not isinstance(source_model, live.SceneCrossingDirectionalModel):
             raise TypeError("P065 must be a directional model for exit-only adaptation")
+        source_model.entry_excludes_retired_tracklets = True
         source_payload = torch.load(SOURCE, map_location="cpu", weights_only=True)
         source_thresholds = tuple(tuple(float(value) for value in row) for row in source_payload["thresholds"])
         source_prominence = float(source_payload["architecture"]["peak_prominence"])
@@ -519,6 +667,8 @@ def run() -> dict[str, Any]:
             "training",
             train_worlds=len(train_examples),
             validation_worlds=len(validation_examples),
+            train_retired_tokens=train_retired_tokens,
+            validation_retired_tokens=validation_retired_tokens,
             zero_columns=list(zero_columns),
         )
         candidate_model, selected_epoch, selected_dev_loss, epoch_metrics = training.train_model(
@@ -569,14 +719,25 @@ def run() -> dict[str, Any]:
 
         _write_run_state("building_independent_dev", selected_epoch=int(selected_epoch))
         independent_dev = _build_examples(
-            "dense-merge-split-exit-independent-dev-v5",
+            "dense-merge-split-exit-independent-dev-v6",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
+            retain_retired_tracklets=True,
         )
+        independent_dev_baseline = _build_examples(
+            "dense-merge-split-exit-independent-dev-v6",
+            PROTOCOL["independent_dev_seed"],
+            PROTOCOL["independent_dev"],
+            retain_retired_tracklets=False,
+        )
+        _assert_paired_examples(independent_dev_baseline, independent_dev)
+        independent_retired_tokens = _retired_token_count(independent_dev)
+        if independent_retired_tokens <= 0:
+            raise RuntimeError("V56 independent dev did not exercise retired-fragment memory")
         source_model_eval, _source_meta_eval, _source_sha_eval = live.load_scene_crossing_checkpoint(SOURCE)
         baseline_metrics = training.evaluate(
             source_model_eval,
-            independent_dev,
+            independent_dev_baseline,
             thresholds=source_thresholds,
             peak_prominence=source_prominence,
             device=device,
@@ -588,14 +749,57 @@ def run() -> dict[str, Any]:
             peak_prominence=source_prominence,
             device=device,
         )
+        baseline_entry = _direction_metrics(
+            source_model_eval,
+            independent_dev_baseline,
+            direction="entry",
+            thresholds=source_thresholds,
+            peak_prominence=source_prominence,
+            device=device,
+        )
+        candidate_entry = _direction_metrics(
+            candidate_model,
+            independent_dev,
+            direction="entry",
+            thresholds=thresholds,
+            peak_prominence=source_prominence,
+            device=device,
+        )
+        baseline_exit = _direction_metrics(
+            source_model_eval,
+            independent_dev_baseline,
+            direction="exit",
+            thresholds=source_thresholds,
+            peak_prominence=source_prominence,
+            device=device,
+        )
+        candidate_exit = _direction_metrics(
+            candidate_model,
+            independent_dev,
+            direction="exit",
+            thresholds=thresholds,
+            peak_prominence=source_prominence,
+            device=device,
+        )
         compact_baseline = _compact_metrics(baseline_metrics)
         compact_candidate = _compact_metrics(candidate_metrics)
-        synthetic_gate = _synthetic_acceptance(baseline_metrics, candidate_metrics)
+        compact_baseline_entry = _compact_direction(baseline_entry)
+        compact_candidate_entry = _compact_direction(candidate_entry)
+        compact_baseline_exit = _compact_direction(baseline_exit)
+        compact_candidate_exit = _compact_direction(candidate_exit)
+        synthetic_gate = _synthetic_acceptance(
+            baseline_metrics,
+            candidate_metrics,
+            baseline_entry=baseline_entry,
+            candidate_entry=candidate_entry,
+            baseline_exit=baseline_exit,
+            candidate_exit=candidate_exit,
+        )
 
         if not synthetic_gate["pass"]:
             result = {
                 "schema_version": 1,
-                "kind": "passage_dense_merge_split_exit_challenger_v5_result",
+                "kind": "passage_dense_merge_split_exit_challenger_v6_result",
                 "date": "2026-11-05",
                 "decision": "reject_before_reviewed_real",
                 "synthetic_only": True,
@@ -605,9 +809,13 @@ def run() -> dict[str, Any]:
                 "selected_validation_runtime_key": list(selected_runtime_key),
                 "thresholds": [list(row) for row in thresholds],
                 "zero_columns_preserved": list(zero_columns),
-                "entry_exact": True,
+                "entry_weights_exact": True,
                 "independent_dev_baseline": compact_baseline,
                 "independent_dev_candidate": compact_candidate,
+                "independent_dev_by_direction": {
+                    "baseline": {"entry": compact_baseline_entry, "exit": compact_baseline_exit},
+                    "candidate": {"entry": compact_candidate_entry, "exit": compact_candidate_exit},
+                },
                 "synthetic_acceptance": synthetic_gate,
                 "calibration_rows": calibration_rows,
                 "epoch_metrics": epoch_metrics,
@@ -615,6 +823,9 @@ def run() -> dict[str, Any]:
                     "train_worlds": len(train_examples),
                     "validation_worlds": len(validation_examples),
                     "independent_dev_worlds": len(independent_dev),
+                    "train_retired_tokens": train_retired_tokens,
+                    "validation_retired_tokens": validation_retired_tokens,
+                    "independent_dev_retired_tokens": independent_retired_tokens,
                 },
                 "production_action": "none_P065_retained",
                 "helper_sha256": sha256_file(Path(__file__)),
@@ -666,7 +877,7 @@ def run() -> dict[str, Any]:
         decision = "keep_for_fresh_review_confirmation" if real_gate["pass"] else "reject_after_one_shot_reviewed_real"
         result = {
             "schema_version": 1,
-            "kind": "passage_dense_merge_split_exit_challenger_v5_result",
+            "kind": "passage_dense_merge_split_exit_challenger_v6_result",
             "date": "2026-11-05",
             "decision": decision,
             "synthetic_only_training_and_calibration": True,
@@ -676,10 +887,14 @@ def run() -> dict[str, Any]:
             "selected_validation_loss": float(selected_dev_loss),
             "selected_validation_runtime_key": list(selected_runtime_key),
             "thresholds": [list(row) for row in thresholds],
-            "entry_exact": True,
+            "entry_weights_exact": True,
             "zero_columns_preserved": list(zero_columns),
             "independent_dev_baseline": compact_baseline,
             "independent_dev_candidate": compact_candidate,
+            "independent_dev_by_direction": {
+                "baseline": {"entry": compact_baseline_entry, "exit": compact_baseline_exit},
+                "candidate": {"entry": compact_candidate_entry, "exit": compact_candidate_exit},
+            },
             "synthetic_acceptance": synthetic_gate,
             "reviewed_real_baseline": {
                 "manifest": baseline_real["manifest"],
