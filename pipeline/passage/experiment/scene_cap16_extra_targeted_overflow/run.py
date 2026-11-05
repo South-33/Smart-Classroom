@@ -40,22 +40,22 @@ from pipeline.passage.training.source_binding import sha256_file, source_binding
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-freeze-20261105.json"
-SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-smoke-20261105.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-result-20261105.json"
-CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-targeted-overflow-v2-20261105.pt"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-run-state-20261105.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v3-freeze-20261105.json"
+SMOKE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v3-smoke-20261105.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v3-result-20261105.json"
+CHECKPOINT = ROOT / "pipeline/passage/output/tmp/scene-cap16-extra-targeted-overflow-v3-20261105.pt"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v3-run-state-20261105.json"
 
 PRODUCTION_CAPACITY = 8
 CANDIDATE_CAPACITY = 16
-TECHNICAL_SEED = 2026121822
+TECHNICAL_SEED = 2026121922
 PERMUTATION_ATOL = 2e-6
 PROTOCOL = {
     "technical_seed": TECHNICAL_SEED,
-    "train_seed": 2026121812,
-    "dev_seed": 2026121813,
-    "model_seed": 2026121814,
-    "reserved_holdout_seed": 2026121815,
+    "train_seed": 2026121912,
+    "dev_seed": 2026121913,
+    "model_seed": 2026121914,
+    "reserved_holdout_seed": 2026121915,
     "train_source_counts": {
         "multi_crossing":144,"continuous_stream":24,"local_multiplicity":144,
         "handoff_robustness":8,"dense_crowd":96,"tangential_edge_transfer":16,
@@ -116,7 +116,7 @@ def _write_run_state(stage: str, **extra: Any) -> None:
 
     payload = {
         "schema_version": 1,
-        "kind": "passage_scene_cap16_extra_targeted_overflow_v2_run_state",
+        "kind": "passage_scene_cap16_extra_targeted_overflow_v3_run_state",
         "date": "2026-11-05",
         "stage": str(stage),
         "helper_sha256": sha256_file(Path(__file__)),
@@ -445,7 +445,12 @@ class ExtraTokenTargetedOverflowBranch(nn.Module):
         for block in self.temporal: value=block(value)
         raw=self.head(value.transpose(1,2)).squeeze(-1)
         centered=2.0*torch.sigmoid(raw)-1.0
-        extra=torch.maximum(centered,torch.zeros_like(centered))
+        hard=torch.maximum(centered,torch.zeros_like(centered))
+        # Preserve the exact one-sided forward contract while keeping the
+        # latent margin trainable after it moves below zero. V2 used the hard
+        # maximum directly, so a negative latent score could become a dead
+        # region with no gradient back toward a useful supplement.
+        extra=centered+(hard-centered).detach()
         return extra*active.to(extra.dtype)
 
 
@@ -647,7 +652,7 @@ def _state_sha(model: torch.nn.Module) -> str:
 
 def _technical_smoke() -> dict[str,Any]:
     if SMOKE.exists(): raise FileExistsError(SMOKE)
-    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v2-smoke"):
+    with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v3-smoke"):
         return _technical_smoke_locked()
 
 
@@ -670,7 +675,7 @@ def _technical_smoke_locked() -> dict[str,Any]:
     current_active=tail_mask.any(dim=(-1,-2)).unsqueeze(0)
     history_active=_tail_history_active(current_active)
     zero_extra=branch(summary.unsqueeze(0),history_active)
-    zero_max=float(zero_extra.abs().max())
+    zero_max=float(zero_extra.detach().abs().max())
     history_steps=int(PROTOCOL["tail_history_steps"])
     history_probe=_tail_history_active(torch.tensor([[True]+[False]*history_steps],dtype=torch.bool))
     history_persistence_ok=bool(history_probe[0,:history_steps].all().item() and not bool(history_probe[0,history_steps].item()))
@@ -685,6 +690,16 @@ def _technical_smoke_locked() -> dict[str,Any]:
     forced_loss=training._event_focal_loss(forced_combined,forced_target,positive_weights=torch.tensor(1.0),supervision_mask=forced_mask)
     branch.zero_grad(set_to_none=True); forced_loss.backward()
     gradient=sum(float(parameter.grad.abs().sum()) for parameter in branch.parameters() if parameter.grad is not None)
+    recovery_branch=ExtraTokenTargetedOverflowBranch()
+    with torch.no_grad():
+        recovery_branch.head.bias.fill_(-1.0)
+    recovery_extra=recovery_branch(forced_summary,forced_active)
+    recovery_zero_max=float(recovery_extra.detach().abs().max())
+    recovery_combined=_combine_overflow(forced_base,recovery_extra)
+    recovery_loss=training._event_focal_loss(recovery_combined,forced_target,positive_weights=torch.tensor(1.0),supervision_mask=forced_mask)
+    recovery_branch.zero_grad(set_to_none=True); recovery_loss.backward()
+    recovery_gradient=sum(float(parameter.grad.abs().sum()) for parameter in recovery_branch.parameters() if parameter.grad is not None)
+    recovery_bias_gradient=float(recovery_branch.head.bias.grad.item())
     empty_active=torch.zeros((1,3),dtype=torch.bool)
     empty_summary=torch.randn((1,3,SUMMARY_DIM))
     empty_extra=branch(empty_summary,empty_active)
@@ -713,7 +728,7 @@ def _technical_smoke_locked() -> dict[str,Any]:
     baseline_events,candidate_events=_events_with_branch(base,ExtraTokenTargetedOverflowBranch(),rows[:1],device=torch.device("cpu"),thresholds=thresholds,prominence=prominence)
     wid=rows[0].baseline.world_id
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_smoke","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v3_smoke","date":"2026-11-05",
         "seed":TECHNICAL_SEED,"seed_disposition":"consumed_technical_only_do_not_reuse",
         "source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"worlds":len(rows),
         "feature_parity":True,"top8_camera_lifecycle_parity":True,
@@ -728,9 +743,13 @@ def _technical_smoke_locked() -> dict[str,Any]:
         "training_reference_primary_exact":training_reference_primary_exact,
         "training_target_primary_exact":training_target_primary_exact,
         "runtime_emission_lane":"exit_overflow",
-        "forced_positive_gradient_l1":gradient,"initial_events_exact":baseline_events[wid]==candidate_events[wid],
+        "forced_positive_gradient_l1":gradient,
+        "negative_latent_forward_extra_max":recovery_zero_max,
+        "negative_latent_positive_target_gradient_l1":recovery_gradient,
+        "negative_latent_positive_target_bias_gradient":recovery_bias_gradient,
+        "initial_events_exact":baseline_events[wid]==candidate_events[wid],
         "source_state_sha256":source_state,
-        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact 127-tick causal history matching P065, exact-zero initialization, trainable primary-targeted bounded probability-OR into exit overflow, exact entry/primary preservation, exact never-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
+        "policy":"Technical-only smoke. Proves tail-only permutation-invariant input, exact 127-tick causal history matching P065, exact-zero one-sided forward behavior, live straight-through recovery gradient from a deliberately negative latent score, primary-targeted bounded probability-OR into exit overflow, exact entry/primary preservation, exact never-tail identity, P065 event parity at initialization, and unchanged source weights. No scientific population, optimization, holdout or reviewed-real use.",
     }
     if permutation_error>PERMUTATION_ATOL: raise RuntimeError(f"tail summary permutation drift {permutation_error} exceeds {PERMUTATION_ATOL}")
     if zero_max!=0.0 or identity_error!=0.0: raise RuntimeError("extra-token branch is not exact-zero/identity at initialization")
@@ -738,6 +757,8 @@ def _technical_smoke_locked() -> dict[str,Any]:
     if not entry_lane_exact or not primary_logit_exact or not overflow_increased: raise RuntimeError("targeted overflow supplement changed a frozen lane or failed to increase overflow")
     if not training_reference_primary_exact or not training_target_primary_exact: raise RuntimeError("targeted overflow training is not bound to frozen P065 primary evidence/target")
     if gradient<=0.0: raise RuntimeError("extra-token zero initialization has no useful gradient")
+    if recovery_zero_max!=0.0 or recovery_gradient<=0.0 or recovery_bias_gradient>=0.0:
+        raise RuntimeError("negative latent score cannot recover toward a positive supplement")
     if not result["initial_events_exact"]: raise RuntimeError("zero-initialized branch changed P065 events")
     if _state_sha(base)!=source_state: raise RuntimeError("technical smoke changed P065 state")
     SMOKE.parent.mkdir(parents=True,exist_ok=True); SMOKE.write_text(json.dumps(result,indent=2,sort_keys=True)+"\r\n",encoding="utf-8")
@@ -746,22 +767,22 @@ def _technical_smoke_locked() -> dict[str,Any]:
 
 def _freeze_payload() -> dict[str,Any]:
     return {
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_freeze","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v3_freeze","date":"2026-11-05",
         "status":"frozen_before_fresh_train_or_dev_generation","synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "question":"Can anonymous slots 9-16 learn primary-exit timing but recover missed dense events only through the frozen overflow lane, while P065 entry and primary remain exact?",
         "production_baseline":{"path":str(SOURCE.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(SOURCE)},
         "protocol":PROTOCOL,"population_gate":POPULATION_GATE,"acceptance":ACCEPTANCE,
         "technical_smoke":str(SMOKE.relative_to(ROOT)).replace("\\","/"),"technical_smoke_sha256":sha256_file(SMOKE) if SMOKE.is_file() else None,
         "technical_permutation_atol":PERMUTATION_ATOL,"helper_sha256":sha256_file(Path(__file__)),"owner_sources":source_bindings(scored_runtime_only=True),
-        "architecture":"Freeze every P065 parameter. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, the installed P065 causal dilations 1/2/4/8/16/32, and one scalar head. The branch receptive field and activity gate are exactly 127 model ticks (about 6.3 s at the fixed 20 Hz clock). The head initializes exactly zero and maps raw score to bounded additive probability max(2*sigmoid(raw)-1, 0), whose zero-boundary tie gradient remains trainable.",
+        "architecture":"Freeze every P065 parameter. Encode only slots 9-16 with the frozen P065 person encoder; pool sum/mean/max per camera; use one 64-d frame projection, the installed P065 causal dilations 1/2/4/8/16/32, and one scalar head. The branch receptive field and activity gate are exactly 127 model ticks (about 6.3 s at the fixed 20 Hz clock). The head initializes exactly zero. Forward probability remains exactly max(2*sigmoid(raw)-1, 0); backward uses the centered-sigmoid derivative through the hard floor so negative latent scores retain a recovery gradient. This is the only scientific change from V2.",
         "merge":"Only exit-overflow logits may increase: bounded probability OR with frozen P065 overflow. Final entry events and exit-primary logits stay exact; joint exit settlement remains installed and may expose duplicates/competition, which the strict dev veto must catch. No base probability can decrease, and sequences with no extra-token history are bit-exact P065.",
         "loss":"Use the installed exit-primary heatmap as the only timing target. During fitting, add the nonnegative branch probability to the frozen P065 primary logit so already-strong primary evidence naturally needs less supplement; at runtime the same learned branch probability is routed only into overflow and primary remains exact. Supervision is masked to ticks whose exact 127-tick causal branch history contains extra-token activity. Positive weighting uses the same sqrt(negative/positive), clamp 1..18 recipe on fit rows. No residual labels, P065-event matching, family filter or base-threshold gate defines the target.",
         "selection":"Generate and preflight fresh train and independent dev before optimization. Deterministically split eligible train by family/pattern/exit-count. Select epoch only by internal validation primary-targeted overflow focal loss with epoch 0 eligible. Score independent dev once after selection; no threshold, merge, branch-size or history search.",
         "execution_provenance":"After the heavy-job lock is acquired, atomically write a run-state receipt before each fresh generation/training/scoring stage. A pre-existing run-state blocks rerun so a killed process cannot silently reuse an indeterminate seed. Frozen population-floor failures are scientific reject_before_holdout results; unexpected runtime/infrastructure faults are execution_aborted results with traceback. Lock-acquisition conflicts do not write scientific result receipts.",
-        "prior_evidence":"The direct overflow-target branch stopped before training because dense extra-token history had no usable overflow targets. A consumed-train structural census found 62 dense primary centers versus one overflow center, with primary timing overlapping extra-token history. A separate primary-output trial was retired before science because it violated the governing ownership contract. Targeted-overflow V1 passed technical smoke but execution aborted at train-generation start while DevSpace was broken; it produced no train population or model evidence. V2 repeats the same scientific hypothesis under fresh seeds.",
-        "prior_execution_abort":{"protocol":"scene-cap16-extra-targeted-overflow-v1","train_seed":2026121712,"result":"pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v1-result-20261105.json","reason":"DevSpace execution failed with Windows OSError 22 immediately after train_generation_started; no scientific population result was produced"},
-        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121815. Reviewed real/runtime remain later vetoes.",
-        "if_fails":"Close primary-targeted extra-token overflow supplementation. Do not tune the OR merge, overflow threshold, branch size, history, family weights or consumed dev.",
+        "prior_evidence":"The direct overflow-target branch stopped before training because dense extra-token history had no usable overflow targets. Targeted-overflow V1 was an infrastructure abort. V2 then passed every fresh population floor but selected epoch 0: all 32 trained epochs had validation loss 0.033666022193317595, independent dev stayed exactly P065 with 0 TP gain, and no holdout was authorized. Because V2 used the hard nonnegative boundary directly, negative latent scores had no recovery gradient; V3 repeats the same representation, loss, population, ownership and acceptance contracts with only a straight-through backward path through that floor.",
+        "prior_trainability_failure":{"protocol":"scene-cap16-extra-targeted-overflow-v2","train_seed":2026121812,"dev_seed":2026121813,"model_seed":2026121814,"result":"pipeline/passage/benchmark/receipts/scene-cap16-extra-targeted-overflow-v2-result-20261105.json","selected_epoch":0,"overall_tp_gain":0,"dense_tp_gain":0},
+        "if_passes":"Save only the small branch and authorize a separately frozen fresh synthetic holdout on reserved 2026121915. Reviewed real/runtime remain later vetoes.",
+        "if_fails":"Close dead-zone-safe tail-only targeted overflow supplementation. Do not tune the straight-through gate, OR merge, overflow threshold, branch size, history, family weights or consumed dev. If training is non-flat but accuracy still fails, the next distinct representation question is a frozen P065 pooled-context delta for slots 9-16.",
     }
 
 
@@ -783,7 +804,7 @@ def _seed_disposition(stage: str) -> dict[str,str]:
 def _write_failure(stage: str,error: Exception,traceback_text: str,**extra) -> dict[str,Any]:
     decision = "reject_before_holdout" if _scientific_rejection(error) else "execution_aborted"
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_result","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v3_result","date":"2026-11-05",
         "decision":decision,"failure_stage":stage,"error":f"{type(error).__name__}: {error}",
         "traceback":traceback_text,
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
@@ -827,7 +848,7 @@ def _run() -> dict[str,Any]:
     science_started=False
     try:
         owners=source_bindings(scored_runtime_only=True)
-        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v2"):
+        with exclusive_heavy_job(ROOT,action="scene-cap16-extra-targeted-overflow-v3"):
             _write_run_state("train_generation_started",source_p065_sha256=source_sha)
             science_started=True
             train_rows,train_patterns=_build("train",prove_baseline_parity=True)
@@ -866,10 +887,10 @@ def _run() -> dict[str,Any]:
     checkpoint=None
     if acceptance["pass"]:
         CHECKPOINT.parent.mkdir(parents=True,exist_ok=True)
-        torch.save({"kind":"passage_scene_cap16_extra_targeted_overflow_v2_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
+        torch.save({"kind":"passage_scene_cap16_extra_targeted_overflow_v3_branch","branch_state":branch.state_dict(),"branch_state_sha256":_branch_state_sha(branch),"source_p065_sha256":source_sha,"helper_sha256":sha256_file(Path(__file__)),"protocol":PROTOCOL,"selected_epoch":best_epoch},CHECKPOINT)
         checkpoint={"path":str(CHECKPOINT.relative_to(ROOT)).replace("\\","/"),"sha256":sha256_file(CHECKPOINT),"branch_state_sha256":_branch_state_sha(branch)}
     result={
-        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v2_result","date":"2026-11-05",
+        "schema_version":1,"kind":"passage_scene_cap16_extra_targeted_overflow_v3_result","date":"2026-11-05",
         "decision":"eligible_for_fresh_synthetic_holdout" if acceptance["pass"] else "reject_before_holdout",
         "synthetic_only":True,"reviewed_real_used":False,"production_action":"none_P065_retained",
         "source_p065_sha256":source_sha,"source_state_sha256":initial_state,"production_thresholds_unchanged":metadata["thresholds"],
