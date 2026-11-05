@@ -1,19 +1,21 @@
-"""Synthetic-only gate for an authoritative identity-free temporal-set exit decoder.
+"""Synthetic-only P065-initialized history-set exit decoder.
 
-P065 compresses each camera's people before temporal reasoning.  This challenger
-keeps the frozen P065 person encoder but replaces the exit pooling/temporal/head
-stack.  A bounded causal set of anonymous person embeddings is read by ephemeral
-latent slots before the two exit-lane queries emit logits.  No tracker ID,
-appearance/ReID, name, reviewer identity, or persistent route enters the model.
+The rejected V1 replaced the whole exit decoder and lost broad recall. V2 keeps
+the learned P065 current-frame exit function intact at initialization, then adds
+separate anonymous history-set inputs before camera pooling. Historical people
+remain evidence after leaving the current frame without IDs, matching, ReID,
+stale emitted people, or cross-camera identity.
 
 The P065 entry path, cap-8 admission, raw-input exclusions, decoder thresholds,
-peak prominence, and production settlement remain exact.  Synthetic selection
-is complete before independent dev is generated, and the selected decoder bytes
-are serialized before that one-shot gate.
+peak prominence and settlement remain exact. Epoch 0 is P065 on the frozen CUDA
+execution device. Target exit families may move; broad source families are
+regularized toward P065 and matched target negatives may only reduce evidence.
 """
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
@@ -37,54 +39,42 @@ from pipeline.passage.training.source_binding import sha256_file
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v1-freeze-20261106.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v1-result-20261106.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v1-run-state-20261106.json"
-SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/temporal-set-exit-decoder-v1-selected-20261106.pt"
-BRANCH = ROOT / "pipeline/passage/output/tmp/temporal-set-exit-decoder-v1-20261106.pt"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v2-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v2-result-20261106.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/temporal-set-exit-decoder-v2-run-state-20261106.json"
+SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/temporal-set-exit-decoder-v2-selected-20261106.pt"
+BRANCH = ROOT / "pipeline/passage/output/tmp/temporal-set-exit-decoder-v2-20261106.pt"
 
-DEBUG_SEED = 2026122960
+DEBUG_SEED = 2026122980
 PROTOCOL = {
-    "train_seed": 2026122961,
-    "validation_seed": 2026122962,
-    "independent_dev_seed": 2026122963,
-    "model_seed": 2026122964,
-    "epochs": 12,
+    "train_seed": 2026122981,
+    "validation_seed": 2026122982,
+    "independent_dev_seed": 2026122983,
+    "model_seed": 2026122984,
+    "epochs": 10,
     "batch_size": 4,
-    "learning_rate": 3e-4,
+    "learning_rate": 2e-4,
     "weight_decay": 1e-4,
+    "source_preservation_weight": 0.25,
     "training_device": "cuda",
-    "history_lags_steps": [0, 1, 4, 8, 16, 32],
-    "latent_slots": 8,
-    "head_bias": -2.0,
+    "history_lags_steps": [1, 4, 8, 16, 32],
+    "history_slots_per_lag": 2,
     "source_fps": [15.0, 20.0, 30.0],
     "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
     "train": {
-        "scale": 0.01,
-        "multi_crossing": 32,
-        "continuous_stream": 12,
-        "local_multiplicity": 48,
-        "handoff_robustness": 0,
-        "dense_crowd": 96,
-        "tangential_edge_transfer": 16,
+        "scale": 0.01, "multi_crossing": 32, "continuous_stream": 12,
+        "local_multiplicity": 48, "handoff_robustness": 0,
+        "dense_crowd": 96, "tangential_edge_transfer": 16,
     },
     "validation": {
-        "scale": 0.005,
-        "multi_crossing": 16,
-        "continuous_stream": 6,
-        "local_multiplicity": 24,
-        "handoff_robustness": 0,
-        "dense_crowd": 48,
-        "tangential_edge_transfer": 8,
+        "scale": 0.005, "multi_crossing": 16, "continuous_stream": 6,
+        "local_multiplicity": 24, "handoff_robustness": 0,
+        "dense_crowd": 48, "tangential_edge_transfer": 8,
     },
     "independent_dev": {
-        "scale": 0.005,
-        "multi_crossing": 16,
-        "continuous_stream": 6,
-        "local_multiplicity": 24,
-        "handoff_robustness": 0,
-        "dense_crowd": 48,
-        "tangential_edge_transfer": 8,
+        "scale": 0.005, "multi_crossing": 16, "continuous_stream": 6,
+        "local_multiplicity": 24, "handoff_robustness": 0,
+        "dense_crowd": 48, "tangential_edge_transfer": 8,
     },
 }
 
@@ -100,6 +90,7 @@ SYNTHETIC_ACCEPTANCE = {
     "duplicate_increase_max": 1,
     "wrong_direction_increase_max": 1,
 }
+
 
 SOURCE_PATHS = (
     "pipeline/passage/scene_crossing.py",
@@ -137,7 +128,7 @@ def _write_run_state(stage: str, **extra: Any) -> None:
         RUN_STATE,
         {
             "schema_version": 1,
-            "kind": "passage_temporal_set_exit_decoder_v1_run_state",
+            "kind": "passage_temporal_set_exit_decoder_v2_run_state",
             "date": "2026-11-06",
             "stage": stage,
             "helper_sha256": sha256_file(Path(__file__)),
@@ -147,78 +138,25 @@ def _write_run_state(stage: str, **extra: Any) -> None:
     )
 
 
-class SetAttention(nn.Module):
-    """Small deterministic single-head attention over an unordered key set."""
-
-    def __init__(self, dim: int) -> None:
-        super().__init__()
-        self.dim = int(dim)
-        self.query = nn.Linear(dim, dim, bias=False)
-        self.key = nn.Linear(dim, dim, bias=False)
-        self.value = nn.Linear(dim, dim, bias=False)
-        self.output = nn.Linear(dim, dim, bias=False)
-
-    def forward(
-        self,
-        query: torch.Tensor,
-        key_value: torch.Tensor,
-        key_mask: torch.Tensor | None = None,
-    ) -> torch.Tensor:
-        q = self.query(query)
-        k = self.key(key_value)
-        v = self.value(key_value)
-        scores = torch.einsum("...qd,...kd->...qk", q, k) / math.sqrt(float(self.dim))
-        if key_mask is not None:
-            scores = scores.masked_fill(~key_mask.unsqueeze(-2), -1e4)
-        weights = torch.softmax(scores, dim=-1)
-        return self.output(torch.einsum("...qk,...kd->...qd", weights, v))
-
-
-class TemporalSetExitDecoder(nn.Module):
-    """Frozen P065 encoder plus authoritative causal temporal-set exit readout."""
+class HistoryExpandedExitDecoder(nn.Module):
+    """P065-initialized exit decoder with separate anonymous history-set inputs."""
 
     def __init__(self, source: live.SceneCrossingDirectionalModel) -> None:
         super().__init__()
-        self.source = source
-        self.source.requires_grad_(False)
+        self.source = source.requires_grad_(False)
+        expert = source.exit_expert
         dim = live.PERSON_EMBED_DIM
         self.lags = tuple(int(value) for value in PROTOCOL["history_lags_steps"])
-        latent_slots = int(PROTOCOL["latent_slots"])
-
-        self.age_embedding = nn.Parameter(torch.empty(len(self.lags), dim))
-        self.camera_embedding = nn.Parameter(torch.empty(len(live.CAMERA_ROLES), dim))
-        self.null_token = nn.Parameter(torch.empty(1, dim))
-        self.latent_queries = nn.Parameter(torch.empty(latent_slots, dim))
-        self.lane_queries = nn.Parameter(torch.empty(len(live.EVENT_LANES), dim))
-        self.meta = nn.Sequential(
-            nn.Linear(len(live.CAMERA_ROLES) * live.CAMERA_META_DIM, dim),
-            nn.GELU(),
-            nn.Linear(dim, dim),
-        )
-        self.cross_first = SetAttention(dim)
-        self.latent_self = SetAttention(dim)
-        self.cross_second = SetAttention(dim)
-        self.lane_read = SetAttention(dim)
-        self.latent_norm_1 = nn.LayerNorm(dim)
-        self.latent_norm_2 = nn.LayerNorm(dim)
-        self.latent_norm_3 = nn.LayerNorm(dim)
-        self.latent_norm_4 = nn.LayerNorm(dim)
-        self.latent_ffn = nn.Sequential(
-            nn.Linear(dim, dim * 2), nn.GELU(), nn.Linear(dim * 2, dim)
-        )
-        self.lane_norm_1 = nn.LayerNorm(dim)
-        self.lane_norm_2 = nn.LayerNorm(dim)
-        self.lane_ffn = nn.Sequential(
-            nn.Linear(dim, dim * 2), nn.GELU(), nn.Linear(dim * 2, dim)
-        )
-        self.head = nn.Linear(dim, 1)
-
-        nn.init.normal_(self.age_embedding, mean=0.0, std=0.02)
-        nn.init.normal_(self.camera_embedding, mean=0.0, std=0.02)
-        nn.init.normal_(self.null_token, mean=0.0, std=0.02)
-        nn.init.normal_(self.latent_queries, mean=0.0, std=0.02)
-        nn.init.normal_(self.lane_queries, mean=0.0, std=0.02)
-        nn.init.constant_(self.head.bias, float(PROTOCOL["head_bias"]))
+        slots = int(PROTOCOL["history_slots_per_lag"])
+        self.current_set = deepcopy(expert.person_set)
+        self.history_set = live.AnonymousSetPool(dim=dim, slots=slots)
+        history_dim = len(self.lags) * slots * dim
+        self.current_camera = deepcopy(expert.camera[0])
+        self.history_camera = nn.Linear(history_dim, expert.camera[0].out_features, bias=False)
+        nn.init.zeros_(self.history_camera.weight)
+        self.joint = deepcopy(expert.joint)
+        self.temporal = deepcopy(expert.temporal)
+        self.head = deepcopy(expert.head)
 
     def train(self, mode: bool = True):
         super().train(mode)
@@ -227,37 +165,34 @@ class TemporalSetExitDecoder(nn.Module):
 
     @staticmethod
     def _lagged(value: torch.Tensor, lag: int) -> torch.Tensor:
-        if lag == 0:
-            return value
         output = torch.zeros_like(value)
         if lag < value.shape[1]:
             output[:, lag:] = value[:, :-lag]
         return output
 
-    def _tokens(
-        self,
-        encoded: torch.Tensor,
-        people_mask: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        batch, steps, cameras, people, dim = encoded.shape
-        camera = self.camera_embedding.view(1, 1, cameras, 1, dim)
-        token_rows = []
-        mask_rows = []
-        for age_index, lag in enumerate(self.lags):
+    def _history_summary(self, encoded: torch.Tensor, people_mask: torch.Tensor) -> torch.Tensor:
+        rows = []
+        for lag in self.lags:
             history = self._lagged(encoded, lag)
             history_mask = self._lagged(people_mask, lag)
-            age = self.age_embedding[age_index].view(1, 1, 1, 1, dim)
-            token_rows.append((history + camera + age).reshape(batch, steps, cameras * people, dim))
-            mask_rows.append(history_mask.reshape(batch, steps, cameras * people))
-        tokens = torch.cat(token_rows, dim=-2)
-        mask = torch.cat(mask_rows, dim=-1)
-        null = self.null_token.view(1, 1, 1, dim).expand(batch, steps, 1, dim)
-        tokens = torch.cat((tokens, null), dim=-2)
-        mask = torch.cat(
-            (mask, torch.ones((batch, steps, 1), dtype=torch.bool, device=mask.device)),
-            dim=-1,
+            rows.append(self.history_set(history, history_mask).flatten(start_dim=-2))
+        return torch.cat(rows, dim=-1)
+
+    def _pool_frame(self, encoded: torch.Tensor, people_mask: torch.Tensor, camera_meta: torch.Tensor) -> torch.Tensor:
+        mask = people_mask.unsqueeze(-1)
+        masked = encoded * mask
+        count = people_mask.sum(dim=-1, keepdim=True).clamp(min=1).to(encoded.dtype)
+        summed = masked.sum(dim=-2)
+        mean = summed / count
+        maximum = encoded.masked_fill(~mask, -1e4).max(dim=-2).values
+        maximum = torch.where(
+            people_mask.any(dim=-1, keepdim=True), maximum, torch.zeros_like(maximum)
         )
-        return tokens, mask
+        current_slots = self.current_set(encoded, people_mask).flatten(start_dim=-2)
+        history = self._history_summary(encoded, people_mask)
+        current = torch.cat((summed, mean, maximum, current_slots, camera_meta), dim=-1)
+        camera = torch.relu(self.current_camera(current) + self.history_camera(history))
+        return self.joint(camera.flatten(start_dim=-2))
 
     def forward(self, people, people_mask, camera_meta, lifecycle_events=None):
         del lifecycle_events
@@ -266,27 +201,32 @@ class TemporalSetExitDecoder(nn.Module):
                 self.source, people, people_mask, camera_meta
             )[..., 0, :]
             encoded = self.source.exit_expert.person(people)
-
-        tokens, token_mask = self._tokens(encoded, people_mask)
-        meta = self.meta(camera_meta.flatten(start_dim=-2))
-        latents = self.latent_queries.view(1, 1, -1, encoded.shape[-1]) + meta.unsqueeze(-2)
-        latents = self.latent_norm_1(
-            latents + self.cross_first(latents, tokens, token_mask)
-        )
-        latents = self.latent_norm_2(
-            latents + self.latent_self(latents, latents)
-        )
-        latents = self.latent_norm_3(
-            latents + self.cross_second(latents, tokens, token_mask)
-        )
-        latents = self.latent_norm_4(latents + self.latent_ffn(latents))
-
-        lanes = self.lane_queries.view(1, 1, -1, encoded.shape[-1]) + meta.unsqueeze(-2)
-        lanes = self.lane_norm_1(lanes + self.lane_read(lanes, latents))
-        lanes = self.lane_norm_2(lanes + self.lane_ffn(lanes))
-        exit_logits = self.head(lanes).squeeze(-1)
+        hidden = self._pool_frame(encoded, people_mask, camera_meta).transpose(1, 2)
+        for block in self.temporal:
+            hidden = block(hidden)
+        hidden = hidden.transpose(1, 2)
+        exit_logits = self.head(hidden).reshape(
+            *hidden.shape[:-1], len(live.DIRECTIONS), len(live.EVENT_LANES)
+        )[..., 1, :]
         return torch.stack((entry, exit_logits), dim=-2)
 
+
+TARGET_FAMILIES = frozenset({"dense_crowd", "local_multiplicity", "multi_crossing"})
+
+
+def _preservation_training_examples(examples):
+    """Free target exits, preserve target negatives one-sided, preserve broad source fully."""
+    output = []
+    changed = 0
+    for example in examples:
+        has_exit = any(str(truth.direction) == "exit" for truth in example.truth_events)
+        target_negative = example.family in TARGET_FAMILIES and not example.truth_events
+        if example.family in TARGET_FAMILIES and (has_exit or target_negative):
+            output.append(replace(example, family=f"reconstruction:{example.family}"))
+            changed += 1
+        else:
+            output.append(example)
+    return output, changed
 
 def _build_examples(split: str, seed: int, config: Mapping[str, Any]):
     return training.build_examples(
@@ -335,24 +275,19 @@ def _selection_key(
     device: torch.device,
 ) -> tuple[float, ...]:
     metrics = training.evaluate(
-        model,
-        examples,
-        thresholds=thresholds,
-        peak_prominence=prominence,
-        device=device,
+        model, examples, thresholds=thresholds, peak_prominence=prominence, device=device
     )
     confusion = metrics["confusion"]
     dense = (metrics.get("by_family") or {}).get("dense_crowd") or {}
     return (
+        float(dense.get("fn", 0)),
         float(_family_error(metrics, "dense_crowd")),
-        -float(dense.get("tp", 0)),
         float(int(confusion["fp"]) + int(confusion["fn"])),
         float(confusion["fp"]),
         float(metrics["wrong_direction"]),
         float(metrics["duplicates"]),
         -float(metrics["f1"]),
     )
-
 
 def _compact(metrics: Mapping[str, Any]) -> dict[str, Any]:
     return {
@@ -414,97 +349,70 @@ def _acceptance(base: Mapping[str, Any], candidate: Mapping[str, Any]) -> dict[s
 
 @torch.inference_mode()
 def _technical_smoke() -> dict[str, Any]:
+    if not torch.cuda.is_available():
+        raise RuntimeError("history-expanded V2 smoke requires CUDA by protocol")
+    device = torch.device("cuda")
     source, metadata, _digest = _source_model()
     torch.manual_seed(DEBUG_SEED)
-    model = TemporalSetExitDecoder(source).eval()
+    torch.cuda.manual_seed_all(DEBUG_SEED)
+    model = HistoryExpandedExitDecoder(source).to(device).eval()
     generator = torch.Generator().manual_seed(DEBUG_SEED + 1)
     batch, steps = 2, 40
-    people = torch.randn(
-        batch,
-        steps,
-        len(live.CAMERA_ROLES),
-        live.MAX_PEOPLE,
-        live.PERSON_DIM,
-        generator=generator,
-    )
-    mask = torch.rand(
-        batch,
-        steps,
-        len(live.CAMERA_ROLES),
-        live.MAX_PEOPLE,
-        generator=generator,
-    ) > 0.35
-    meta = torch.randn(
-        batch,
-        steps,
-        len(live.CAMERA_ROLES),
-        live.CAMERA_META_DIM,
-        generator=generator,
-    )
-    baseline = source(people, mask, meta)
+    people = torch.randn(batch, steps, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_DIM, generator=generator).to(device)
+    mask = (torch.rand(batch, steps, len(live.CAMERA_ROLES), live.MAX_PEOPLE, generator=generator) > 0.35).to(device)
+    meta = torch.randn(batch, steps, len(live.CAMERA_ROLES), live.CAMERA_META_DIM, generator=generator).to(device)
+    baseline = source.to(device)(people, mask, meta)
     output = model(people, mask, meta)
-    entry_error = float((output[..., 0, :] - baseline[..., 0, :]).abs().max().item())
-    finite = bool(torch.isfinite(output).all().item())
+    epoch0_error = float((output - baseline).abs().max().item())
 
-    permuted_people = people.clone()
-    permuted_mask = mask.clone()
+    with torch.no_grad():
+        model.history_camera.weight.normal_(mean=0.0, std=0.025)
+    active = model(people, mask, meta)
+    active_delta = float((active[..., 1, :] - baseline[..., 1, :]).abs().max().item())
+
+    permuted_people = people.clone(); permuted_mask = mask.clone()
+    permutation_generator = torch.Generator().manual_seed(DEBUG_SEED + 2)
     for b in range(batch):
         for t in range(steps):
             for c in range(len(live.CAMERA_ROLES)):
-                order = torch.randperm(live.MAX_PEOPLE, generator=generator)
+                order = torch.randperm(live.MAX_PEOPLE, generator=permutation_generator).to(device)
                 permuted_people[b, t, c] = people[b, t, c, order]
                 permuted_mask[b, t, c] = mask[b, t, c, order]
     permuted = model(permuted_people, permuted_mask, meta)
-    permutation_error = float((output - permuted).abs().max().item())
-
-    future_people = people.clone()
-    future_people[:, 20:] = torch.randn(
-        future_people[:, 20:].shape, generator=generator
-    ) * 20.0
-    future = model(future_people, mask, meta)
-    causal_error = float((output[:, :20] - future[:, :20]).abs().max().item())
+    permutation_error = float((active - permuted).abs().max().item())
 
     zero_columns = _exit_zero_columns(source)
-    excluded_people = people.clone()
-    excluded_people[..., list(zero_columns)] = torch.randn(
-        excluded_people[..., list(zero_columns)].shape, generator=generator
-    ) * 20.0
-    excluded = model(excluded_people, mask, meta)
-    exclusion_error = float((output[..., 1, :] - excluded[..., 1, :]).abs().max().item())
+    altered = people.clone()
+    altered[..., list(zero_columns)] = torch.randn(altered[..., list(zero_columns)].shape, generator=generator).to(device) * 20.0
+    altered_exit = model(altered, mask, meta)[..., 1, :]
+    exclusion_error = float((active[..., 1, :] - altered_exit).abs().max().item())
 
-    history_people = people.clone()
-    history_people[:, :8] = torch.randn(
-        history_people[:, :8].shape, generator=generator
-    ) * 4.0
-    history = model(history_people, mask, meta)
-    history_delta = float((output[:, 8:, 1, :] - history[:, 8:, 1, :]).abs().max().item())
+    future = people.clone()
+    future[:, 20:] = torch.randn(future[:, 20:].shape, generator=generator).to(device) * 20.0
+    future_logits = model(future, mask, meta)
+    causal_error = float((active[:, :20] - future_logits[:, :20]).abs().max().item())
 
-    if (
-        not finite
-        or entry_error > 1e-6
-        or permutation_error > 4e-6
-        or causal_error > 1e-6
-        or exclusion_error > 1e-6
-        or history_delta <= 1e-5
-    ):
+    history_changed = people.clone()
+    history_changed[:, :8] = torch.randn(history_changed[:, :8].shape, generator=generator).to(device) * 4.0
+    history_logits = model(history_changed, mask, meta)
+    history_delta = float((active[:, 8:, 1, :] - history_logits[:, 8:, 1, :]).abs().max().item())
+    if epoch0_error > 1e-6 or active_delta <= 1e-5 or permutation_error > 4e-6 or exclusion_error > 1e-6 or causal_error > 1e-6 or history_delta <= 1e-5:
         raise RuntimeError(
-            "temporal-set decoder smoke failed "
-            f"finite={finite} entry={entry_error} permutation={permutation_error} "
-            f"causal={causal_error} exclusions={exclusion_error} history={history_delta}"
+            f"history-expanded smoke failed epoch0={epoch0_error} active={active_delta} "
+            f"permutation={permutation_error} excluded={exclusion_error} causal={causal_error} history={history_delta}"
         )
     return {
-        "entry_max_abs_error_vs_P065": entry_error,
+        "epoch0_max_abs_error_vs_P065": epoch0_error,
+        "active_history_path_max_abs_delta_vs_P065_exit": active_delta,
         "person_permutation_max_abs_error": permutation_error,
-        "future_causality_max_abs_error": causal_error,
         "excluded_exit_input_max_abs_error": exclusion_error,
+        "future_causality_max_abs_error": causal_error,
         "history_sensitivity_max_abs_delta": history_delta,
         "exit_zero_columns": list(zero_columns),
         "history_lags_steps": list(model.lags),
-        "latent_slots": int(PROTOCOL["latent_slots"]),
+        "history_slots_per_lag": int(PROTOCOL["history_slots_per_lag"]),
         "thresholds": metadata["thresholds"],
-        "identity_policy": "anonymous person-time set only; no tracker IDs, appearance, names, reviewer identity or cross-camera identity",
     }
-
 
 def freeze() -> dict[str, Any]:
     if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
@@ -512,7 +420,7 @@ def freeze() -> dict[str, Any]:
     source, metadata, digest = _source_model()
     payload = {
         "schema_version": 1,
-        "kind": "passage_temporal_set_exit_decoder_v1_freeze",
+        "kind": "passage_temporal_set_exit_decoder_v2_freeze",
         "date": "2026-11-06",
         "status": "frozen_before_fresh_train_validation_or_independent_dev_generation",
         "question": (
@@ -521,10 +429,10 @@ def freeze() -> dict[str, Any]:
         ),
         "architecture": {
             "source_person_encoder": "frozen_P065_exit_person_encoder",
+            "current_exit_decoder": "P065_weights_copied_exactly_and_trainable",
             "history_lags_steps": PROTOCOL["history_lags_steps"],
-            "latent_slots": PROTOCOL["latent_slots"],
-            "set_attention_rounds": "token_cross_then_latent_self_then_token_cross_then_lane_read",
-            "exit_ownership": "authoritative_replacement_of_P065_exit_pool_temporal_head",
+            "history_slots_per_lag": PROTOCOL["history_slots_per_lag"],
+            "history_injection": "separate anonymous set slots projected by a zero-initialized history branch and added before the original P065 camera ReLU",
             "entry": "exact_P065",
         },
         "protocol": PROTOCOL,
@@ -532,12 +440,12 @@ def freeze() -> dict[str, Any]:
         "source_p065": {"path": str(SOURCE.relative_to(ROOT)), "sha256": digest},
         "decoder_contract": "P065 thresholds and peak prominence remain exact; no candidate calibration",
         "entry_contract": "P065 entry function remains exact and frozen",
-        "input_contract": "frozen P065 person encoder preserves every intended zero raw-input column",
+        "input_contract": "Frozen P065 person encoder preserves every intended zero raw-input column; cap-8 admission is unchanged.",
         "identity_policy": (
-            "The decoder sees only anonymous person embeddings, camera role, causal lag and camera metadata. "
-            "No numeric track ID, appearance/ReID, names, reviewer identity or persistent cross-camera link."
+            "History uses anonymous same-camera set slots at fixed lags only. No numeric track ID, hard correspondence, appearance/ReID, names, reviewer identity or cross-camera link."
         ),
         "execution_device_contract": "Training and model selection require CUDA; CPU fallback is forbidden.",
+        "source_preservation_contract": "Target exit positives are free; target no-truth controls use one-sided nonincrease preservation; broad source families use full P065 preservation at weight 0.25.",
         "selected_state_contract": "Selected decoder bytes are serialized and hashed before independent-dev generation.",
         "technical_smoke": _technical_smoke(),
         "owner_sources": _source_hashes(),
@@ -547,7 +455,7 @@ def freeze() -> dict[str, Any]:
         "source_thresholds": metadata["thresholds"],
         "source_peak_prominence": float(metadata["architecture"]["peak_prominence"]),
         "if_synthetic_passes": (
-            "Integrate this exact selected decoder into bounded step runtime, prove batch/step parity, "
+            "Integrate this exact history-expanded decoder into bounded step runtime, prove batch/step parity, "
             "freeze that checkpoint, then perform the first reviewed-real replay."
         ),
         "if_synthetic_fails": "Reject before reviewed real; do not retune consumed seeds.",
@@ -577,16 +485,16 @@ def run() -> dict[str, Any]:
         raise RuntimeError("temporal-set exit decoder requires CUDA by frozen protocol")
     device = torch.device("cuda")
 
-    with exclusive_heavy_job(ROOT, action="temporal-set-exit-decoder-v1"):
+    with exclusive_heavy_job(ROOT, action="temporal-set-exit-decoder-v2"):
         _write_run_state("building_train")
         train = _build_examples(
-            "temporal-set-exit-decoder-v1-train",
+            "temporal-set-exit-decoder-v2-train",
             PROTOCOL["train_seed"],
             PROTOCOL["train"],
         )
         _write_run_state("building_validation", train_worlds=len(train))
         validation = _build_examples(
-            "temporal-set-exit-decoder-v1-validation",
+            "temporal-set-exit-decoder-v2-validation",
             PROTOCOL["validation_seed"],
             PROTOCOL["validation"],
         )
@@ -598,7 +506,7 @@ def run() -> dict[str, Any]:
         prominence = float(metadata["architecture"]["peak_prominence"])
         torch.manual_seed(int(PROTOCOL["model_seed"]))
         torch.cuda.manual_seed_all(int(PROTOCOL["model_seed"]))
-        model = TemporalSetExitDecoder(source)
+        model = HistoryExpandedExitDecoder(source)
         trainable = [name for name, parameter in model.named_parameters() if parameter.requires_grad]
         if not trainable or any(name.startswith("source.") for name in trainable):
             raise RuntimeError(f"unexpected trainable temporal-set parameters: {trainable}")
@@ -608,8 +516,9 @@ def run() -> dict[str, Any]:
             validation_worlds=len(validation),
             trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad),
         )
+        train_for_fit, preservation_target_worlds = _preservation_training_examples(train)
         model, selected_epoch, selected_loss, history = training.train_model(
-            train,
+            train_for_fit,
             validation,
             model_seed=int(PROTOCOL["model_seed"]),
             epochs=int(PROTOCOL["epochs"]),
@@ -617,7 +526,7 @@ def run() -> dict[str, Any]:
             learning_rate=float(PROTOCOL["learning_rate"]),
             device=device,
             initial_model=model,
-            source_preservation_weight=0.0,
+            source_preservation_weight=float(PROTOCOL["source_preservation_weight"]),
             selection_key_fn=lambda candidate: _selection_key(
                 candidate,
                 validation,
@@ -643,7 +552,7 @@ def run() -> dict[str, Any]:
         SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
-                "kind": "temporal_set_exit_decoder_v1_selected_state",
+                "kind": "temporal_set_exit_decoder_v2_selected_state",
                 "source_p065_sha256": digest,
                 "protocol": PROTOCOL,
                 "selected_epoch": int(selected_epoch),
@@ -663,7 +572,7 @@ def run() -> dict[str, Any]:
         )
 
         independent = _build_examples(
-            "temporal-set-exit-decoder-v1-independent-dev",
+            "temporal-set-exit-decoder-v2-independent-dev",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
         )
@@ -694,7 +603,7 @@ def run() -> dict[str, Any]:
         if acceptance["pass"]:
             torch.save(
                 {
-                    "kind": "temporal_set_exit_decoder_v1_branch",
+                    "kind": "temporal_set_exit_decoder_v2_branch",
                     "source_p065_sha256": digest,
                     "protocol": PROTOCOL,
                     "selected_epoch": int(selected_epoch),
@@ -706,7 +615,7 @@ def run() -> dict[str, Any]:
 
         result = {
             "schema_version": 1,
-            "kind": "passage_temporal_set_exit_decoder_v1_result",
+            "kind": "passage_temporal_set_exit_decoder_v2_result",
             "date": "2026-11-06",
             "decision": (
                 "integrate_runtime_and_freeze_before_reviewed_real"
@@ -723,6 +632,7 @@ def run() -> dict[str, Any]:
             "technical_smoke": frozen["technical_smoke"],
             "trainable_parameter_names": trainable,
             "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+            "preservation_target_worlds": int(preservation_target_worlds),
             "selected_state": {
                 "path": str(SELECTED_STATE.relative_to(ROOT)),
                 "sha256": selected_state_sha256,
