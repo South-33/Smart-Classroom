@@ -865,6 +865,40 @@ def test_visibility_profile_actor_blackout_uses_progress_not_absolute_time() -> 
     )
 
 
+def test_visibility_profile_forced_actor_box_crop_is_bounded_and_scoped() -> None:
+    profile = SyntheticVisibilityProfile(
+        forced_actor_box_crop_progress=(
+            ("inside", "actor-1", 0.25, 0.40, 0.10, 0.20, 0.30, 0.10),
+        )
+    )
+
+    assert profile.crop_bbox(
+        "inside",
+        (0.0, 0.0, 100.0, 200.0),
+        actor_id="actor-1",
+        actor_progress=0.30,
+    ) == pytest.approx((10.0, 40.0, 70.0, 180.0))
+    assert profile.crop_bbox(
+        "outside",
+        (0.0, 0.0, 100.0, 200.0),
+        actor_id="actor-1",
+        actor_progress=0.30,
+    ) == (0.0, 0.0, 100.0, 200.0)
+    assert profile.crop_bbox(
+        "inside",
+        (0.0, 0.0, 100.0, 200.0),
+        actor_id="actor-1",
+        actor_progress=0.50,
+    ) == (0.0, 0.0, 100.0, 200.0)
+
+    with pytest.raises(ValueError, match="retain positive"):
+        SyntheticVisibilityProfile(
+            forced_actor_box_crop_progress=(
+                ("inside", "actor-1", 0.25, 0.40, 0.50, 0.0, 0.50, 0.0),
+            )
+        )
+
+
 def test_detector_stress_is_seed_varied_and_synthetic_only() -> None:
     first = synthetic_observation_stress(1001)
     repeated = synthetic_observation_stress(1001)

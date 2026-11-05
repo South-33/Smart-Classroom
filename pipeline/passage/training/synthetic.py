@@ -183,6 +183,9 @@ class SyntheticVisibilityProfile:
     forced_actor_blackout_progress: tuple[
         tuple[str, str, float, float], ...
     ] = ()
+    forced_actor_box_crop_progress: tuple[
+        tuple[str, str, float, float, float, float, float, float], ...
+    ] = ()
 
     def __post_init__(self) -> None:
         for role in ("inside", "outside"):
@@ -207,6 +210,32 @@ class SyntheticVisibilityProfile:
                 raise ValueError("synthetic blackout progress must be finite")
             if not 0.0 <= float(start) < float(end) <= 1.0:
                 raise ValueError("synthetic blackout progress must satisfy 0 <= start < end <= 1")
+        for raw in self.forced_actor_box_crop_progress:
+            if len(raw) != 8:
+                raise ValueError(
+                    "forced actor box crop rows must be "
+                    "(role, actor_id, start_progress, end_progress, "
+                    "left, top, right, bottom)"
+                )
+            role, actor_id, start, end, left, top, right, bottom = raw
+            if str(role) not in {"inside", "outside"}:
+                raise ValueError(f"unsupported synthetic box crop role: {role!r}")
+            if not str(actor_id):
+                raise ValueError("synthetic box crop actor id must not be empty")
+            if not all(
+                math.isfinite(float(value))
+                for value in (start, end, left, top, right, bottom)
+            ):
+                raise ValueError("synthetic box crop values must be finite")
+            if not 0.0 <= float(start) < float(end) <= 1.0:
+                raise ValueError(
+                    "synthetic box crop progress must satisfy 0 <= start < end <= 1"
+                )
+            crop = tuple(float(value) for value in (left, top, right, bottom))
+            if any(value < 0.0 or value >= 0.95 for value in crop):
+                raise ValueError("synthetic box crop fractions must be within [0, 0.95)")
+            if crop[0] + crop[2] >= 0.95 or crop[1] + crop[3] >= 0.95:
+                raise ValueError("synthetic box crop must retain positive box extent")
 
     def allows(
         self,
@@ -235,6 +264,47 @@ class SyntheticVisibilityProfile:
             ):
                 return False
         return True
+
+    def crop_bbox(
+        self,
+        role: str,
+        bbox: tuple[float, float, float, float],
+        *,
+        actor_id: str | None = None,
+        actor_progress: float | None = None,
+    ) -> tuple[float, float, float, float]:
+        """Apply one explicit synthetic partial-box window, if configured."""
+
+        if role not in {"inside", "outside"}:
+            raise ValueError(f"unsupported synthetic camera role: {role!r}")
+        if actor_id is None or actor_progress is None:
+            return bbox
+        for (
+            crop_role,
+            crop_actor,
+            start,
+            end,
+            left,
+            top,
+            right,
+            bottom,
+        ) in self.forced_actor_box_crop_progress:
+            if (
+                str(crop_role) != str(role)
+                or str(crop_actor) != str(actor_id)
+                or not float(start) <= float(actor_progress) <= float(end)
+            ):
+                continue
+            x1, y1, x2, y2 = (float(value) for value in bbox)
+            width = max(0.0, x2 - x1)
+            height = max(0.0, y2 - y1)
+            return (
+                x1 + float(left) * width,
+                y1 + float(top) * height,
+                x2 - float(right) * width,
+                y2 - float(bottom) * height,
+            )
+        return bbox
 
 
 def _actor_progress(actor: Actor, timestamp_ms: float) -> float:
@@ -994,6 +1064,14 @@ def generate_passage_detection_stream(
                     stress_drops[role_name] += 1
                 if not len(row):
                     continue
+                bbox = visibility.crop_bbox(
+                    role_name,
+                    tuple(float(value) for value in row[0, :4]),
+                    actor_id=actor.actor_id,
+                    actor_progress=_actor_progress(actor, timestamp_ms),
+                )
+                if bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
+                    continue
                 hips = body.keypoints[11:13]
                 torso = tuple((hips[0][index] + hips[1][index]) * 0.5 for index in range(3))
                 torso_image = camera.project(torso)
@@ -1002,7 +1080,7 @@ def generate_passage_detection_stream(
                 candidates.append(
                     {
                         "actor_id": actor.actor_id,
-                        "bbox": tuple(float(value) for value in row[0, :4]),
+                        "bbox": bbox,
                         "confidence": float(row[0, 4]),
                         "depth": float(torso_image[2]),
                     }
