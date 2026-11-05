@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "passage_replay_scoring_invariance",
+  "date": "2026-11-06",
+  "issue": "Adding source/arrival endpoint metadata for downstream attendance identity changed reviewed-real scoring because runtime_replay preferred endpoint support times over the already-settled Passage event timestamp. The emitted Passage events did not change, but their truth classification did.",
+  "introducing_commit": "2db980d2",
+  "fixed_commit": "e3f97eb3",
+  "scoring_contract": "Reviewed-real and synthetic runtime replay score the settled anonymous Passage event at event.timestamp_ms. source/arrival evidence_timestamp_ms and camera-local track IDs are downstream causal metadata and must not change event matching.",
+  "canonical_manifest": {
+    "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611",
+    "sessions": 267,
+    "aggregate_truth_events": 262
+  },
+  "production_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "targeted_reproducibility_slice": {
+    "session_count": 11,
+    "historical_pre_metadata_runtime": {
+      "commit": "c742f9a0",
+      "tp": 46,
+      "fp": 8,
+      "fn": 6,
+      "duplicates": 7,
+      "wrong_direction": 1,
+      "emitted_events": 80
+    },
+    "endpoint_metadata_scoring_before_fix": {
+      "commit_at_or_after": "2db980d2",
+      "tp": 45,
+      "fp": 16,
+      "fn": 7,
+      "duplicates": 14,
+      "wrong_direction": 2,
+      "emitted_events": 80
+    },
+    "settled_time_scoring_after_fix": {
+      "commit": "e3f97eb3",
+      "tp": 46,
+      "fp": 8,
+      "fn": 6,
+      "duplicates": 7,
+      "wrong_direction": 1,
+      "emitted_events": 80
+    },
+    "interpretation": "The event count stayed exactly 80 while TP/FP/FN/duplicate/wrong-direction labels changed. Using settled event time restores the exact pre-metadata classification."
+  },
+  "full_p065_replay_after_fix": {
+    "execution": "Detached e3f97eb3 worktree using an absolute-path mirror of the canonical 267-session manifest so ignored reviewed traces remained read-only in the main checkout.",
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "emitted_events": 319,
+    "unlabelled_emitted_events": 67,
+    "precision": 0.90873,
+    "recall": 0.874046,
+    "f1": 0.891051,
+    "matches_retained_baseline_exactly": true
+  },
+  "v57_saved_event_rescore": {
+    "source_report": {
+      "path": "pipeline/passage/benchmark/output/temporal-set-exit-decoder-v2-reviewed-real-20261106.json",
+      "sha256": "c26ffb88d29ae279b3271520e569854c8ed77b6ee0237fc1804fc91af15e671f"
+    },
+    "method": "Read only each already-saved runtime.emitted_event_diagnostics row, reconstruct the same reviewed capture-time truth mapping, first reproduce the old endpoint-time score exactly, then rescore the identical emitted events at event.timestamp_ms. No V57 model inference or candidate replay occurred.",
+    "old_endpoint_time_score_reproduced_exactly": {
+      "tp": 232,
+      "fp": 30,
+      "fn": 30,
+      "duplicates": 17,
+      "wrong_direction": 6,
+      "truth_events": 262,
+      "emitted_events": 321,
+      "unlabelled_emitted_events": 59
+    },
+    "corrected_settled_time_score": {
+      "tp": 229,
+      "fp": 24,
+      "fn": 33,
+      "duplicates": 12,
+      "wrong_direction": 5,
+      "truth_events": 262,
+      "emitted_events": 321,
+      "unlabelled_emitted_events": 68
+    },
+    "corrected_v57_minus_p065": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "duplicates": 2,
+      "wrong_direction": -1,
+      "emitted_events": 2,
+      "unlabelled_emitted_events": 1
+    },
+    "changed_session_count": 18,
+    "model_inference_performed": false,
+    "candidate_replay_performed": false,
+    "interpretation": "The previously reported +3 TP / -3 FN V57 recall gain was caused by endpoint-metadata scoring drift. Under invariant settled-time scoring V57 has the same TP/FN as P065, one extra false event and two extra duplicates, with one fewer wrong-direction event. V57 remains rejected and consumed."
+  },
+  "tests": {
+    "pipeline/passage/test/test_runtime_tape.py": "10 passed",
+    "pipeline/passage/test/test_scene_crossing.py": "77 passed"
+  },
+  "production_action": "none_P065_retained",
+  "policy": "This corrects evaluator semantics and diagnoses already-consumed V57 outputs. It does not reopen V57, authorize another reviewed-real run, or use reviewed-real labels for candidate tuning."
+}
