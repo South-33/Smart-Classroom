@@ -1,0 +1,1110 @@
+{
+  "by_negative_pattern": {
+    "inside_extreme_edge_churn_negative": {
+      "max_threshold_margin": {
+        "max": 0.14416521787643433,
+        "min": -0.26774102449417114,
+        "p50": -0.1702013611793518,
+        "p95": 0.11669910848140713
+      },
+      "settled_exit_events": 0,
+      "worlds": 12
+    },
+    "inside_fragmentation_negative": {
+      "max_threshold_margin": {
+        "max": -0.07836705446243286,
+        "min": -0.2804560661315918,
+        "p50": -0.26358020305633545,
+        "p95": -0.13181961625814445
+      },
+      "settled_exit_events": 0,
+      "worlds": 12
+    },
+    "inside_fragmented_retreat_negative": {
+      "max_threshold_margin": {
+        "max": -0.2619847059249878,
+        "min": -0.2816236913204193,
+        "p50": -0.2746663838624954,
+        "p95": -0.26259578913450243
+      },
+      "settled_exit_events": 0,
+      "worlds": 12
+    },
+    "inside_reacquisition_negative": {
+      "max_threshold_margin": {
+        "max": 0.013729751110076904,
+        "min": -0.2763897478580475,
+        "p50": -0.16803505271673203,
+        "p95": 0.012770074605941772
+      },
+      "settled_exit_events": 2,
+      "worlds": 12
+    }
+  },
+  "by_pattern_runtime": {
+    "fragmented_exit_handoff": {
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 12
+      },
+      "duplicates": 0,
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "wrong_direction": 0
+    },
+    "inside_extreme_edge_churn_negative": {
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "inside_fragmentation_negative": {
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "inside_fragmented_retreat_negative": {
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "inside_reacquisition_negative": {
+      "confusion": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "sparse_exit_extreme_edge_churn": {
+      "confusion": {
+        "fn": 0,
+        "fp": 2,
+        "tp": 12
+      },
+      "duplicates": 0,
+      "f1": 0.923076923076923,
+      "precision": 0.8571428571428571,
+      "recall": 1.0,
+      "wrong_direction": 0
+    },
+    "sparse_exit_handoff": {
+      "confusion": {
+        "fn": 0,
+        "fp": 5,
+        "tp": 12
+      },
+      "duplicates": 0,
+      "f1": 0.8275862068965517,
+      "precision": 0.7058823529411765,
+      "recall": 1.0,
+      "wrong_direction": 1
+    },
+    "sparse_exit_reacquisition": {
+      "confusion": {
+        "fn": 2,
+        "fp": 1,
+        "tp": 10
+      },
+      "duplicates": 0,
+      "f1": 0.8695652173913043,
+      "precision": 0.9090909090909091,
+      "recall": 0.8333333333333334,
+      "wrong_direction": 0
+    }
+  },
+  "by_positive_pattern": {
+    "fragmented_exit_handoff": {
+      "below_all_lane_threshold_misses": 0,
+      "miss_max_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "observable_exit_truths": 12,
+      "settled_matches": 12,
+      "settled_misses": 0
+    },
+    "sparse_exit_extreme_edge_churn": {
+      "below_all_lane_threshold_misses": 0,
+      "miss_max_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "observable_exit_truths": 12,
+      "settled_matches": 12,
+      "settled_misses": 0
+    },
+    "sparse_exit_handoff": {
+      "below_all_lane_threshold_misses": 0,
+      "miss_max_threshold_margin": {
+        "max": null,
+        "min": null,
+        "p50": null,
+        "p95": null
+      },
+      "observable_exit_truths": 12,
+      "settled_matches": 12,
+      "settled_misses": 0
+    },
+    "sparse_exit_reacquisition": {
+      "below_all_lane_threshold_misses": 2,
+      "miss_max_threshold_margin": {
+        "max": -0.1205485463142395,
+        "min": -0.1429997980594635,
+        "p50": -0.1317741721868515,
+        "p95": -0.12167110890150071
+      },
+      "observable_exit_truths": 12,
+      "settled_matches": 10,
+      "settled_misses": 2
+    }
+  },
+  "date": "2026-11-06",
+  "decision": "mechanism_not_cleanly_reproduced_fix_synthetic_observation_before_model",
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\sparse-handoff-score-reproduction-v1-freeze-20261106.json",
+    "sha256": "9807ba3363feb169bb658df47462258ae4b5b47901da5e9c884feb1f022702db"
+  },
+  "helper_sha256": "58bf8219cde590cfa8be2390ae16604a76cd9425c28c01680e3940012bf12f65",
+  "interpretation": "A reproduced result authorizes only a new synthetic information diagnostic or focused representation experiment. It does not authorize threshold, prominence, settlement or reviewed-real tuning.",
+  "kind": "passage_sparse_handoff_score_reproduction_v1_result",
+  "mechanism_reproduced": false,
+  "negative_summary": {
+    "max_threshold_margin": {
+      "max": 0.14416521787643433,
+      "min": -0.2816236913204193,
+      "p50": -0.25776952505111694,
+      "p95": 0.013119047880172726
+    },
+    "settled_exit_events": 2,
+    "worlds": 48
+  },
+  "negative_world_rows": [
+    {
+      "max_threshold_margin": -0.25262168049812317,
+      "overflow_max_probability": 0.09737830609083176,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.25925758481025696,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0000"
+    },
+    {
+      "max_threshold_margin": -0.26947522163391113,
+      "overflow_max_probability": 0.08052477985620499,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.23790229856967926,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0002"
+    },
+    {
+      "max_threshold_margin": -0.2340083122253418,
+      "overflow_max_probability": 0.11599168926477432,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.2669553756713867,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0004"
+    },
+    {
+      "max_threshold_margin": -0.27236562967300415,
+      "overflow_max_probability": 0.07763437181711197,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.20185664296150208,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0006"
+    },
+    {
+      "max_threshold_margin": -0.07836705446243286,
+      "overflow_max_probability": 0.15747897326946259,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.4716329574584961,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0008"
+    },
+    {
+      "max_threshold_margin": -0.2743017077445984,
+      "overflow_max_probability": 0.07569830119609833,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.24238574504852295,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0010"
+    },
+    {
+      "max_threshold_margin": -0.2499273419380188,
+      "overflow_max_probability": 0.08731535822153091,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.30007266998291016,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0012"
+    },
+    {
+      "max_threshold_margin": -0.2769671380519867,
+      "overflow_max_probability": 0.07303285598754883,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.18201987445354462,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0014"
+    },
+    {
+      "max_threshold_margin": -0.2703469395637512,
+      "overflow_max_probability": 0.0796530470252037,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.19460436701774597,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0016"
+    },
+    {
+      "max_threshold_margin": -0.06580394506454468,
+      "overflow_max_probability": 0.21149565279483795,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.4841960668563843,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0018"
+    },
+    {
+      "max_threshold_margin": -0.26774102449417114,
+      "overflow_max_probability": 0.08225896209478378,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.21077921986579895,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0020"
+    },
+    {
+      "max_threshold_margin": -0.2714005708694458,
+      "overflow_max_probability": 0.07859942317008972,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.20240546762943268,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0022"
+    },
+    {
+      "max_threshold_margin": -0.2804560661315918,
+      "overflow_max_probability": 0.06954393535852432,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.19043324887752533,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0024"
+    },
+    {
+      "max_threshold_margin": 0.013729751110076904,
+      "overflow_max_probability": 0.23342005908489227,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.5637297630310059,
+      "settled_exit_events": 1,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0026"
+    },
+    {
+      "max_threshold_margin": -0.2383784055709839,
+      "overflow_max_probability": 0.11162158101797104,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.30664241313934326,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0028"
+    },
+    {
+      "max_threshold_margin": -0.2816236913204193,
+      "overflow_max_probability": 0.06837630271911621,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.1606927067041397,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0030"
+    },
+    {
+      "max_threshold_margin": -0.2493458092212677,
+      "overflow_max_probability": 0.10065417736768723,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.2918339669704437,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0032"
+    },
+    {
+      "max_threshold_margin": 0.01198488473892212,
+      "overflow_max_probability": 0.2106788456439972,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.5619848966598511,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0034"
+    },
+    {
+      "max_threshold_margin": -0.20102116465568542,
+      "overflow_max_probability": 0.13107004761695862,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.34897884726524353,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0036"
+    },
+    {
+      "max_threshold_margin": -0.2790190279483795,
+      "overflow_max_probability": 0.070980966091156,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.18757973611354828,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0038"
+    },
+    {
+      "max_threshold_margin": -0.2661433219909668,
+      "overflow_max_probability": 0.08385665714740753,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.18892152607440948,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0040"
+    },
+    {
+      "max_threshold_margin": -0.10271856188774109,
+      "overflow_max_probability": 0.17065592110157013,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.44728145003318787,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0042"
+    },
+    {
+      "max_threshold_margin": -0.1393815577030182,
+      "overflow_max_probability": 0.10323149710893631,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.41061845421791077,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0044"
+    },
+    {
+      "max_threshold_margin": -0.26309576630592346,
+      "overflow_max_probability": 0.08690422773361206,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.24671964347362518,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0046"
+    },
+    {
+      "max_threshold_margin": -0.2734576463699341,
+      "overflow_max_probability": 0.07654236257076263,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.21856774389743805,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0048"
+    },
+    {
+      "max_threshold_margin": -0.1073765754699707,
+      "overflow_max_probability": 0.19331981241703033,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.44262343645095825,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0050"
+    },
+    {
+      "max_threshold_margin": 0.14416521787643433,
+      "overflow_max_probability": 0.24062855541706085,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.6941652297973633,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0052"
+    },
+    {
+      "max_threshold_margin": -0.2619847059249878,
+      "overflow_max_probability": 0.08801528066396713,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.21802017092704773,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0054"
+    },
+    {
+      "max_threshold_margin": -0.26382628083229065,
+      "overflow_max_probability": 0.08617372065782547,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.21666835248470306,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0056"
+    },
+    {
+      "max_threshold_margin": -0.22869352996349335,
+      "overflow_max_probability": 0.12130646407604218,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.3137831687927246,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0058"
+    },
+    {
+      "max_threshold_margin": -0.06685182452201843,
+      "overflow_max_probability": 0.217894047498703,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.4831481873989105,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0060"
+    },
+    {
+      "max_threshold_margin": -0.280892550945282,
+      "overflow_max_probability": 0.06910743564367294,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.16450588405132294,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0062"
+    },
+    {
+      "max_threshold_margin": -0.2535543441772461,
+      "overflow_max_probability": 0.09644564986228943,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.23742727935314178,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0064"
+    },
+    {
+      "max_threshold_margin": -0.2763897478580475,
+      "overflow_max_probability": 0.07361024618148804,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.19613589346408844,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0066"
+    },
+    {
+      "max_threshold_margin": -0.1293601095676422,
+      "overflow_max_probability": 0.12872053682804108,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.42063990235328674,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0068"
+    },
+    {
+      "max_threshold_margin": -0.2719978094100952,
+      "overflow_max_probability": 0.07800218462944031,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.20722804963588715,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0070"
+    },
+    {
+      "max_threshold_margin": -0.26980820298194885,
+      "overflow_max_probability": 0.08019179105758667,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.19501084089279175,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0072"
+    },
+    {
+      "max_threshold_margin": -0.06018140912055969,
+      "overflow_max_probability": 0.16209378838539124,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.48981860280036926,
+      "settled_exit_events": 1,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0074"
+    },
+    {
+      "max_threshold_margin": -0.000956416130065918,
+      "overflow_max_probability": 0.17565612494945526,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.549043595790863,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0076"
+    },
+    {
+      "max_threshold_margin": -0.27091512084007263,
+      "overflow_max_probability": 0.0790848657488823,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.19964724779129028,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0078"
+    },
+    {
+      "max_threshold_margin": -0.17555353045463562,
+      "overflow_max_probability": 0.13734643161296844,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.37444648146629333,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0080"
+    },
+    {
+      "max_threshold_margin": -0.24150288105010986,
+      "overflow_max_probability": 0.10849710553884506,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.2609184682369232,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0082"
+    },
+    {
+      "max_threshold_margin": -0.23855620622634888,
+      "overflow_max_probability": 0.11144379526376724,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.26969680190086365,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0084"
+    },
+    {
+      "max_threshold_margin": -0.27876031398773193,
+      "overflow_max_probability": 0.07123969495296478,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.18125347793102264,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0086"
+    },
+    {
+      "max_threshold_margin": -0.26333412528038025,
+      "overflow_max_probability": 0.08666587620973587,
+      "pattern": "inside_fragmentation_negative",
+      "primary_max_probability": 0.25767484307289124,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0088"
+    },
+    {
+      "max_threshold_margin": -0.275350421667099,
+      "overflow_max_probability": 0.07464957982301712,
+      "pattern": "inside_reacquisition_negative",
+      "primary_max_probability": 0.20493589341640472,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0090"
+    },
+    {
+      "max_threshold_margin": 0.09422683715820312,
+      "overflow_max_probability": 0.21142175793647766,
+      "pattern": "inside_extreme_edge_churn_negative",
+      "primary_max_probability": 0.6442268490791321,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0092"
+    },
+    {
+      "max_threshold_margin": -0.2803371548652649,
+      "overflow_max_probability": 0.06966285407543182,
+      "pattern": "inside_fragmented_retreat_negative",
+      "primary_max_probability": 0.16842834651470184,
+      "settled_exit_events": 0,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0094"
+    }
+  ],
+  "population": {
+    "by_pattern": {
+      "fragmented_exit_handoff": 12,
+      "inside_extreme_edge_churn_negative": 12,
+      "inside_fragmentation_negative": 12,
+      "inside_fragmented_retreat_negative": 12,
+      "inside_reacquisition_negative": 12,
+      "sparse_exit_extreme_edge_churn": 12,
+      "sparse_exit_handoff": 12,
+      "sparse_exit_reacquisition": 12
+    },
+    "worlds": 96
+  },
+  "positive_summary": {
+    "above_or_equal_lane_threshold_misses": 0,
+    "below_all_lane_threshold_misses": 2,
+    "miss_max_threshold_margin": {
+      "max": -0.1205485463142395,
+      "min": -0.1429997980594635,
+      "p50": -0.1317741721868515,
+      "p95": -0.12167110890150071
+    },
+    "observable_exit_truths": 48,
+    "settled_matches": 46,
+    "settled_misses": 2
+  },
+  "positive_truth_rows": [
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11757385730743408,
+      "overflow_max_probability": 0.24856631457805634,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.667573869228363,
+      "truth_timestamp_ms": 10471.893506165372,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0001"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.12603014707565308,
+      "overflow_max_probability": 0.20869717001914978,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.676030158996582,
+      "truth_timestamp_ms": 11697.259781712572,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0003"
+    },
+    {
+      "below_all_exit_lane_thresholds": true,
+      "matched_settled_event": true,
+      "max_threshold_margin": -0.0016430020332336426,
+      "overflow_max_probability": 0.19347737729549408,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.5483570098876953,
+      "truth_timestamp_ms": 9349.983068147416,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0005"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11419248580932617,
+      "overflow_max_probability": 0.2989225685596466,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6641924977302551,
+      "truth_timestamp_ms": 5177.257401281143,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0007"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10960465669631958,
+      "overflow_max_probability": 0.22641527652740479,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6596046686172485,
+      "truth_timestamp_ms": 8923.216454704794,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0009"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.09045588970184326,
+      "overflow_max_probability": 0.28911909461021423,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6404559016227722,
+      "truth_timestamp_ms": 7879.323018055887,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0011"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.12630978226661682,
+      "overflow_max_probability": 0.47630977630615234,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.5906960964202881,
+      "truth_timestamp_ms": 8240.857358638466,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0013"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11947333812713623,
+      "overflow_max_probability": 0.3462051451206207,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6694733500480652,
+      "truth_timestamp_ms": 5872.0673027824005,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0015"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.08380058407783508,
+      "overflow_max_probability": 0.4338005781173706,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.5741020441055298,
+      "truth_timestamp_ms": 7826.63617471307,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0017"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10131299495697021,
+      "overflow_max_probability": 0.2446306198835373,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6513130068778992,
+      "truth_timestamp_ms": 9777.163011294746,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0019"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.0890955924987793,
+      "overflow_max_probability": 0.2006339430809021,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6390956044197083,
+      "truth_timestamp_ms": 7890.59103620611,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0021"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.0960991382598877,
+      "overflow_max_probability": 0.2552788257598877,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6460991501808167,
+      "truth_timestamp_ms": 5849.717868192507,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0023"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.1219940185546875,
+      "overflow_max_probability": 0.20867136120796204,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6719940304756165,
+      "truth_timestamp_ms": 9449.106456550006,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0025"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10610032081604004,
+      "overflow_max_probability": 0.23221181333065033,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.656100332736969,
+      "truth_timestamp_ms": 7848.277205232682,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0027"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.08424508571624756,
+      "overflow_max_probability": 0.2483893483877182,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6342450976371765,
+      "truth_timestamp_ms": 6974.204483596899,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0029"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10632038116455078,
+      "overflow_max_probability": 0.27687135338783264,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6563203930854797,
+      "truth_timestamp_ms": 5800.323604800242,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0031"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.08971130847930908,
+      "overflow_max_probability": 0.3028777837753296,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.639711320400238,
+      "truth_timestamp_ms": 11439.115798164159,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0033"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10608386993408203,
+      "overflow_max_probability": 0.3167422115802765,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.656083881855011,
+      "truth_timestamp_ms": 9903.78022945581,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0035"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.002233266830444336,
+      "overflow_max_probability": 0.2240435928106308,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.5522332787513733,
+      "truth_timestamp_ms": 8067.810846979349,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0037"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.13379597663879395,
+      "overflow_max_probability": 0.36267584562301636,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6837959885597229,
+      "truth_timestamp_ms": 4694.87379353459,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0039"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11378014087677002,
+      "overflow_max_probability": 0.36496075987815857,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.663780152797699,
+      "truth_timestamp_ms": 11309.581962442955,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0041"
+    },
+    {
+      "below_all_exit_lane_thresholds": true,
+      "matched_settled_event": false,
+      "max_threshold_margin": -0.1205485463142395,
+      "overflow_max_probability": 0.13658437132835388,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.42945146560668945,
+      "truth_timestamp_ms": 10291.94341849521,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0043"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.08550393581390381,
+      "overflow_max_probability": 0.22523237764835358,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6355039477348328,
+      "truth_timestamp_ms": 10843.752167130306,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0045"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.12130600214004517,
+      "overflow_max_probability": 0.2992818355560303,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6713060140609741,
+      "truth_timestamp_ms": 6432.773023368211,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0047"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.06424921751022339,
+      "overflow_max_probability": 0.16159465909004211,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6142492294311523,
+      "truth_timestamp_ms": 9598.283739523664,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0049"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11461156606674194,
+      "overflow_max_probability": 0.21147136390209198,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6646115779876709,
+      "truth_timestamp_ms": 10768.802819277935,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0051"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.1161620020866394,
+      "overflow_max_probability": 0.21160444617271423,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6661620140075684,
+      "truth_timestamp_ms": 8893.685059766955,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0053"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.09484535455703735,
+      "overflow_max_probability": 0.27075353264808655,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6448453664779663,
+      "truth_timestamp_ms": 5675.592531517633,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0055"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.0787096619606018,
+      "overflow_max_probability": 0.25392481684684753,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6287096738815308,
+      "truth_timestamp_ms": 8513.890389291706,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0057"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10771065950393677,
+      "overflow_max_probability": 0.2763187289237976,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6577106714248657,
+      "truth_timestamp_ms": 9381.916275763273,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0059"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.13320213556289673,
+      "overflow_max_probability": 0.22266443073749542,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6832021474838257,
+      "truth_timestamp_ms": 11068.3451837375,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0061"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10979419946670532,
+      "overflow_max_probability": 0.27044087648391724,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6597942113876343,
+      "truth_timestamp_ms": 5325.981416388836,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0063"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.0703134536743164,
+      "overflow_max_probability": 0.24365848302841187,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6203134655952454,
+      "truth_timestamp_ms": 6711.824757831742,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0065"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.06282222270965576,
+      "overflow_max_probability": 0.3237214684486389,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6128222346305847,
+      "truth_timestamp_ms": 8879.520903484572,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0067"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10252642631530762,
+      "overflow_max_probability": 0.2283901572227478,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6525264382362366,
+      "truth_timestamp_ms": 10939.8510516656,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0069"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11311280727386475,
+      "overflow_max_probability": 0.3104061782360077,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6631128191947937,
+      "truth_timestamp_ms": 4674.51668554782,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0071"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10618197917938232,
+      "overflow_max_probability": 0.2803276479244232,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6561819911003113,
+      "truth_timestamp_ms": 9259.125022845059,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0073"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.1107187271118164,
+      "overflow_max_probability": 0.44522973895072937,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6607187390327454,
+      "truth_timestamp_ms": 10162.381281721659,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0075"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.007031798362731934,
+      "overflow_max_probability": 0.2809399366378784,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.5570318102836609,
+      "truth_timestamp_ms": 7140.268809045029,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0077"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11202150583267212,
+      "overflow_max_probability": 0.30992624163627625,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6620215177536011,
+      "truth_timestamp_ms": 4628.705453802997,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0079"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.10532093048095703,
+      "overflow_max_probability": 0.23200921714305878,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.655320942401886,
+      "truth_timestamp_ms": 8456.840926957608,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0081"
+    },
+    {
+      "below_all_exit_lane_thresholds": true,
+      "matched_settled_event": false,
+      "max_threshold_margin": -0.1429997980594635,
+      "overflow_max_probability": 0.1075475662946701,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.40700021386146545,
+      "truth_timestamp_ms": 12420.692264669364,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0083"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.08562326431274414,
+      "overflow_max_probability": 0.27290916442871094,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6356232762336731,
+      "truth_timestamp_ms": 9816.69815099505,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0085"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11461728811264038,
+      "overflow_max_probability": 0.3359074890613556,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6646173000335693,
+      "truth_timestamp_ms": 4530.929274085668,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0087"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11081552505493164,
+      "overflow_max_probability": 0.3730945885181427,
+      "pattern": "sparse_exit_handoff",
+      "primary_max_probability": 0.6608155369758606,
+      "truth_timestamp_ms": 11584.85577624748,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0089"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.05768895149230957,
+      "overflow_max_probability": 0.3052809536457062,
+      "pattern": "sparse_exit_reacquisition",
+      "primary_max_probability": 0.6076889634132385,
+      "truth_timestamp_ms": 12466.129697310718,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0091"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.07204967737197876,
+      "overflow_max_probability": 0.24707496166229248,
+      "pattern": "sparse_exit_extreme_edge_churn",
+      "primary_max_probability": 0.6220496892929077,
+      "truth_timestamp_ms": 11995.381184942848,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0093"
+    },
+    {
+      "below_all_exit_lane_thresholds": false,
+      "matched_settled_event": true,
+      "max_threshold_margin": 0.11994147300720215,
+      "overflow_max_probability": 0.31279391050338745,
+      "pattern": "fragmented_exit_handoff",
+      "primary_max_probability": 0.6699414849281311,
+      "truth_timestamp_ms": 4708.673640441677,
+      "world_id": "sparse-handoff-score-reproduction-v1-handoff-robustness-0095"
+    }
+  ],
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "diagnostic seed consumed; do not reuse"
+}
