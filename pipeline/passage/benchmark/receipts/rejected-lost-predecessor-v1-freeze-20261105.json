@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-05",
+  "helper_sha256": "da58bf902b6cccba6e2dc9d71f6546d172302e4f25320a1cb24eec359b4ebcfd",
+  "identity_policy": "Gate inputs are TrackTrack motion cost, rival margin and reciprocal status. The predecessor numeric ID is an equality/routing key only; actor IDs are scorer-only; appearance, names and cross-camera linkage are forbidden.",
+  "kind": "passage_rejected_lost_predecessor_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/scene_crossing.py": "071174bd857fb2699e5a097a869fa6b9fcc681d323f08dbd8e7e76dbd5a9a37b",
+    "pipeline/passage/training/synthetic.py": "35cadb28acefbf76b43b9cbb99465341f791be0c495feb813b8f3ed2a6185b1f",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/tracking/native_tracktrack.cpp": "e2230a6a5aceb79aaf49cd3be169eb015bfd8bc84144f4cab898fc384e993312",
+    "pipeline/tracking/native_tracktrack.py": "00ec70fda99c1259ade2b756dee00fa56ade0a121c3b4c70f62afc93c94e7218",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "calibration_seed": 2026122921,
+    "calibration_worlds": 24,
+    "eligible_max_age_ms": 2000.0,
+    "independent_dev_seed": 2026122922,
+    "independent_dev_worlds": 48,
+    "max_dev_wrong_links": 1,
+    "max_sequential_control_wrong_links": 0,
+    "min_dev_correct_links": 8,
+    "min_dev_coverage": 0.15,
+    "min_dev_precision": 0.99,
+    "min_sequential_exit_correct_links": 2,
+    "parity_seed": 2026122920,
+    "parity_worlds": 8,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ]
+  },
+  "question": "Does TrackTrack's rejected lost-track association sidecar identify a new camera-local track's physical predecessor precisely enough for Passage routing?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "status": "frozen_before_synthetic_calibration_or_independent_dev",
+  "tracker_assignment_contract": "Diagnostics are read after the frozen TrackTrack assignment. No threshold, match, track ID, lifecycle or TAI decision is changed."
+}
