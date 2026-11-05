@@ -1,0 +1,601 @@
+{
+  "acceptance": {
+    "checks": {
+      "dense_crowd_two_plus_ap": false,
+      "dense_crowd_two_plus_ap_gain": false,
+      "local_multiplicity_two_plus_ap": true,
+      "local_multiplicity_two_plus_ap_gain": true,
+      "multi_crossing_two_plus_ap_nonregression": true,
+      "overall_any_exit_ap_nonregression": true,
+      "overall_two_plus_ap": true,
+      "overall_two_plus_ap_gain": true,
+      "overall_two_plus_auc": true
+    },
+    "dense_crowd_two_plus_ap_gain": -0.007561563343792698,
+    "local_multiplicity_two_plus_ap_gain": 0.8591791678793865,
+    "overall_two_plus_ap_gain": 0.6861594424640284,
+    "pass": false
+  },
+  "candidate_dev": {
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ap": 0.9630488137347313,
+        "any_exit_auc": 0.9983506381137789,
+        "any_exit_ticks": 176,
+        "ticks": 4799,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "dense_crowd": {
+        "any_exit_ap": 0.3905696161533053,
+        "any_exit_auc": 0.9338156789997075,
+        "any_exit_ticks": 836,
+        "ticks": 22383,
+        "two_plus_ap": 0.01538093814254378,
+        "two_plus_auc": 0.9422832350349128,
+        "two_plus_ticks": 33
+      },
+      "handoff_robustness": {
+        "any_exit_ap": 0.39545362985824173,
+        "any_exit_auc": 0.9089530265680635,
+        "any_exit_ticks": 120,
+        "ticks": 2554,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "local_multiplicity": {
+        "any_exit_ap": 0.9550818176835458,
+        "any_exit_auc": 0.9896444266196648,
+        "any_exit_ticks": 934,
+        "ticks": 6695,
+        "two_plus_ap": 0.9417650991865559,
+        "two_plus_auc": 0.9981482877886587,
+        "two_plus_ticks": 217
+      },
+      "multi_crossing": {
+        "any_exit_ap": 0.9642976088603933,
+        "any_exit_auc": 0.9922588228255129,
+        "any_exit_ticks": 1077,
+        "ticks": 4398,
+        "two_plus_ap": 0.8917382127053702,
+        "two_plus_auc": 0.9918352847601889,
+        "two_plus_ticks": 167
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ap": 0.4393229715244815,
+        "any_exit_auc": 0.8811970643290027,
+        "any_exit_ticks": 316,
+        "ticks": 2365,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      }
+    },
+    "overall": {
+      "any_exit_ap": 0.8079006932649059,
+      "any_exit_auc": 0.9676428905826047,
+      "any_exit_ticks": 3459,
+      "ticks": 43194,
+      "two_plus_ap": 0.7857734284780026,
+      "two_plus_auc": 0.9929738234799634,
+      "two_plus_ticks": 417
+    }
+  },
+  "candidate_history": [
+    {
+      "epoch": 0,
+      "validation_loss": 1.2811138955052586
+    },
+    {
+      "epoch": 1,
+      "train_loss": 0.6359922365898992,
+      "validation_loss": 0.5326949184912129
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4357605129983081,
+      "validation_loss": 0.3737896556325976
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.31994374010303006,
+      "validation_loss": 0.35538896035206446
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.31227438297847265,
+      "validation_loss": 0.3302736530961036
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.2714931011726805,
+      "validation_loss": 0.3377354904567883
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.2524449107750431,
+      "validation_loss": 0.3271416711238036
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.2717112313742645,
+      "validation_loss": 0.3208734116944453
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.25002900164884523,
+      "validation_loss": 0.3079569713859304
+    }
+  ],
+  "checkpoint": null,
+  "class_weights": [
+    0.2183871567249298,
+    0.7818664908409119,
+    1.999746322631836
+  ],
+  "control_dev": {
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ap": 0.24821125141918107,
+        "any_exit_auc": 0.7254132007944467,
+        "any_exit_ticks": 176,
+        "ticks": 4799,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "dense_crowd": {
+        "any_exit_ap": 0.26566220798117446,
+        "any_exit_auc": 0.9030312171700764,
+        "any_exit_ticks": 836,
+        "ticks": 22383,
+        "two_plus_ap": 0.02294250148633648,
+        "two_plus_auc": 0.9182509660362009,
+        "two_plus_ticks": 33
+      },
+      "handoff_robustness": {
+        "any_exit_ap": 0.24711345058980258,
+        "any_exit_auc": 0.7582066557107642,
+        "any_exit_ticks": 120,
+        "ticks": 2554,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "local_multiplicity": {
+        "any_exit_ap": 0.37484070682286164,
+        "any_exit_auc": 0.7684710415267395,
+        "any_exit_ticks": 934,
+        "ticks": 6695,
+        "two_plus_ap": 0.08258593130716946,
+        "two_plus_auc": 0.7694650308808402,
+        "two_plus_ticks": 217
+      },
+      "multi_crossing": {
+        "any_exit_ap": 0.5618272493380312,
+        "any_exit_auc": 0.7745910565471074,
+        "any_exit_ticks": 1077,
+        "ticks": 4398,
+        "two_plus_ap": 0.25646076410183233,
+        "two_plus_auc": 0.910053681339755,
+        "two_plus_ticks": 167
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ap": 0.22201958821235712,
+        "any_exit_auc": 0.646087007555399,
+        "any_exit_ticks": 316,
+        "ticks": 2365,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      }
+    },
+    "overall": {
+      "any_exit_ap": 0.363673362372694,
+      "any_exit_auc": 0.8502541319473661,
+      "any_exit_ticks": 3459,
+      "ticks": 43194,
+      "two_plus_ap": 0.09961398601397421,
+      "two_plus_auc": 0.8714613833864531,
+      "two_plus_ticks": 417
+    }
+  },
+  "control_history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.1728640128584469,
+      "validation_loss": 0.832699179649353
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.7816682387800777,
+      "validation_loss": 0.7777485251426697
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.7303294714759377,
+      "validation_loss": 0.7236941456794739
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.6873184337335474,
+      "validation_loss": 0.6897684335708618
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.6550166256287518,
+      "validation_loss": 0.6644394397735596
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.6254631140652824,
+      "validation_loss": 0.6387811303138733
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.5967170631184298,
+      "validation_loss": 0.6157868504524231
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.573588325696833,
+      "validation_loss": 0.598038375377655
+    }
+  ],
+  "date": "2026-11-05",
+  "decision": "reject_before_runtime",
+  "dev_population": {
+    "any_exit_ticks": 3459,
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ticks": 176,
+        "ticks": 4799,
+        "two_plus_ticks": 0,
+        "worlds": 12
+      },
+      "dense_crowd": {
+        "any_exit_ticks": 836,
+        "ticks": 22383,
+        "two_plus_ticks": 33,
+        "worlds": 48
+      },
+      "handoff_robustness": {
+        "any_exit_ticks": 120,
+        "ticks": 2554,
+        "two_plus_ticks": 0,
+        "worlds": 8
+      },
+      "local_multiplicity": {
+        "any_exit_ticks": 934,
+        "ticks": 6695,
+        "two_plus_ticks": 217,
+        "worlds": 64
+      },
+      "multi_crossing": {
+        "any_exit_ticks": 1077,
+        "ticks": 4398,
+        "two_plus_ticks": 167,
+        "worlds": 32
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ticks": 316,
+        "ticks": 2365,
+        "two_plus_ticks": 0,
+        "worlds": 24
+      }
+    },
+    "ticks": 43194,
+    "two_plus_ticks": 417,
+    "worlds": 188
+  },
+  "fit_class_counts": [
+    61461,
+    4795,
+    733
+  ],
+  "fit_population": {
+    "any_exit_ticks": 5528,
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ticks": 195,
+        "ticks": 7438,
+        "two_plus_ticks": 0,
+        "worlds": 18
+      },
+      "dense_crowd": {
+        "any_exit_ticks": 1785,
+        "ticks": 36120,
+        "two_plus_ticks": 72,
+        "worlds": 75
+      },
+      "handoff_robustness": {
+        "any_exit_ticks": 180,
+        "ticks": 3582,
+        "two_plus_ticks": 0,
+        "worlds": 11
+      },
+      "local_multiplicity": {
+        "any_exit_ticks": 1253,
+        "ticks": 9870,
+        "two_plus_ticks": 280,
+        "worlds": 97
+      },
+      "multi_crossing": {
+        "any_exit_ticks": 1758,
+        "ticks": 7462,
+        "two_plus_ticks": 381,
+        "worlds": 55
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ticks": 357,
+        "ticks": 2517,
+        "two_plus_ticks": 0,
+        "worlds": 27
+      }
+    },
+    "ticks": 66989,
+    "two_plus_ticks": 733,
+    "worlds": 283
+  },
+  "helper_sha256": "7ef01d44de4be4438d6152612368a39a4da3764efd34f7d5db43bd5162bf21d9",
+  "kind": "passage_track_routed_window_count_v1_result",
+  "p065_dev": {
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ap": 0.044906348012061205,
+        "any_exit_auc": 0.6355666086563231,
+        "any_exit_ticks": 176,
+        "ticks": 4799,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "dense_crowd": {
+        "any_exit_ap": 0.06727022428436878,
+        "any_exit_auc": 0.654633756006398,
+        "any_exit_ticks": 836,
+        "ticks": 22383,
+        "two_plus_ap": 0.0016852774888890185,
+        "two_plus_auc": 0.5342973357738459,
+        "two_plus_ticks": 33
+      },
+      "handoff_robustness": {
+        "any_exit_ap": 0.07310928271551294,
+        "any_exit_auc": 0.7016707751301013,
+        "any_exit_ticks": 120,
+        "ticks": 2554,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "local_multiplicity": {
+        "any_exit_ap": 0.1192981141652931,
+        "any_exit_auc": 0.4723708893924926,
+        "any_exit_ticks": 934,
+        "ticks": 6695,
+        "two_plus_ap": 0.022990612190354195,
+        "two_plus_auc": 0.3370720894399051,
+        "two_plus_ticks": 217
+      },
+      "multi_crossing": {
+        "any_exit_ap": 0.32754582079798605,
+        "any_exit_auc": 0.6071525927267939,
+        "any_exit_ticks": 1077,
+        "ticks": 4398,
+        "two_plus_ap": 0.04760524960477099,
+        "two_plus_auc": 0.4618463380494978,
+        "two_plus_ticks": 167
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ap": 0.08452064676527266,
+        "any_exit_auc": 0.25357692236410473,
+        "any_exit_ticks": 316,
+        "ticks": 2365,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      }
+    },
+    "overall": {
+      "any_exit_ap": 0.10157692236469204,
+      "any_exit_auc": 0.5454485380214606,
+      "any_exit_ticks": 3459,
+      "ticks": 43194,
+      "two_plus_ap": 0.008928310291968684,
+      "two_plus_auc": 0.4227750137361182,
+      "two_plus_ticks": 417
+    }
+  },
+  "policy": "Fresh synthetic information gate only. No Passage event logits, decoder, settlement, threshold, reviewed-real evidence or production artifact changed. A pass authorizes only a separately frozen fresh joint-readout experiment.",
+  "population_checks": {
+    "dev": {
+      "dense_crowd_two_plus_ticks": true,
+      "local_multiplicity_two_plus_ticks": true,
+      "multi_crossing_two_plus_ticks": true,
+      "two_plus_ticks": true,
+      "worlds": true
+    },
+    "fit": {
+      "two_plus_ticks": true
+    },
+    "train": {
+      "worlds": true
+    },
+    "validation": {
+      "two_plus_ticks": true
+    }
+  },
+  "population_gate": {
+    "dev_dense_crowd_two_plus_ticks_min": 4,
+    "dev_local_multiplicity_two_plus_ticks_min": 12,
+    "dev_multi_crossing_two_plus_ticks_min": 12,
+    "dev_two_plus_ticks_min": 40,
+    "dev_worlds_min": 160,
+    "fit_two_plus_ticks_min": 80,
+    "train_worlds_min": 300,
+    "validation_two_plus_ticks_min": 15
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "candidate_batch_size": 4,
+    "control_batch_size": 4096,
+    "count_classes": 3,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_seed": 2026122213,
+    "epochs": 8,
+    "grad_clip_norm": 2.0,
+    "head_hidden": 64,
+    "learning_rate": 0.0003,
+    "model_seed": 2026122214,
+    "reserved_runtime_seed": 2026122215,
+    "route_hidden": 96,
+    "route_set_slots": 2,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "technical_seed": 2026122222,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_seed": 2026122212,
+    "validation_modulus": 5,
+    "weight_decay": 0.0001,
+    "window_ms": 1500.0
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "dev_seed_2026122213": "consumed_do_not_reuse",
+    "model_seed_2026122214": "consumed_do_not_reuse",
+    "reserved_runtime_seed_2026122215": "retired_unused_do_not_reuse",
+    "train_seed_2026122212": "consumed_do_not_reuse"
+  },
+  "selected_candidate_epoch": 8,
+  "selected_candidate_validation_loss": 0.3079569713859304,
+  "selected_control_epoch": 8,
+  "selected_control_validation_loss": 0.598038375377655,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "source_state_sha256": "a0ead5bf3c5dd8bbb2b50b6dc76822a476e396af203d4e4dca31b6d928ca06b1",
+  "synthetic_only": true,
+  "thresholds_unchanged": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "train_population": {
+    "any_exit_ticks": 6918,
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ticks": 306,
+        "ticks": 9865,
+        "two_plus_ticks": 0,
+        "worlds": 24
+      },
+      "dense_crowd": {
+        "any_exit_ticks": 2296,
+        "ticks": 46139,
+        "two_plus_ticks": 108,
+        "worlds": 96
+      },
+      "handoff_robustness": {
+        "any_exit_ticks": 240,
+        "ticks": 5050,
+        "two_plus_ticks": 0,
+        "worlds": 16
+      },
+      "local_multiplicity": {
+        "any_exit_ticks": 1709,
+        "ticks": 13074,
+        "two_plus_ticks": 449,
+        "worlds": 128
+      },
+      "multi_crossing": {
+        "any_exit_ticks": 1969,
+        "ticks": 8685,
+        "two_plus_ticks": 410,
+        "worlds": 64
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ticks": 398,
+        "ticks": 3014,
+        "two_plus_ticks": 0,
+        "worlds": 32
+      }
+    },
+    "ticks": 85827,
+    "two_plus_ticks": 967,
+    "worlds": 360
+  },
+  "validation_population": {
+    "any_exit_ticks": 1390,
+    "by_family": {
+      "continuous_stream": {
+        "any_exit_ticks": 111,
+        "ticks": 2427,
+        "two_plus_ticks": 0,
+        "worlds": 6
+      },
+      "dense_crowd": {
+        "any_exit_ticks": 511,
+        "ticks": 10019,
+        "two_plus_ticks": 36,
+        "worlds": 21
+      },
+      "handoff_robustness": {
+        "any_exit_ticks": 60,
+        "ticks": 1468,
+        "two_plus_ticks": 0,
+        "worlds": 5
+      },
+      "local_multiplicity": {
+        "any_exit_ticks": 456,
+        "ticks": 3204,
+        "two_plus_ticks": 169,
+        "worlds": 31
+      },
+      "multi_crossing": {
+        "any_exit_ticks": 211,
+        "ticks": 1223,
+        "two_plus_ticks": 29,
+        "worlds": 9
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ticks": 41,
+        "ticks": 497,
+        "two_plus_ticks": 0,
+        "worlds": 5
+      }
+    },
+    "ticks": 18838,
+    "two_plus_ticks": 234,
+    "worlds": 77
+  }
+}
