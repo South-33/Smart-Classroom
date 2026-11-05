@@ -32,17 +32,17 @@ from pipeline.passage.training.train import _match_events_to_truth
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v1-freeze-20261106.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v1-result-20261106.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v1-run-state-20261106.json"
-SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/history-delta-selective-preservation-v1-selected-20261106.pt"
-BRANCH = ROOT / "pipeline/passage/output/tmp/history-delta-selective-preservation-v1-20261106.pt"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v2-freeze-20261106.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v2-result-20261106.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/history-delta-selective-preservation-v2-run-state-20261106.json"
+SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/history-delta-selective-preservation-v2-selected-20261106.pt"
+BRANCH = ROOT / "pipeline/passage/output/tmp/history-delta-selective-preservation-v2-20261106.pt"
 DEBUG_SEED = 2026123400
 PROTOCOL = {
-    "train_seed": 2026123401,
-    "validation_seed": 2026123402,
-    "independent_dev_seed": 2026123403,
-    "model_seed": 2026123404,
+    "train_seed": 2026123501,
+    "validation_seed": 2026123502,
+    "independent_dev_seed": 2026123503,
+    "model_seed": 2026123504,
     "epochs": 10,
     "batch_size": 4,
     "learning_rate": 2e-4,
@@ -102,7 +102,7 @@ def _source_hashes() -> dict[str, str]:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_history_delta_selective_preservation_v1_run_state",
+        "kind": "passage_history_delta_selective_preservation_v2_run_state",
         "date": "2026-11-06",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -320,6 +320,36 @@ def _technical_smoke() -> dict[str, Any]:
         active = model(people, mask, camera)
         active_delta = float((active[..., 1, :] - baseline[..., 1, :]).abs().max().item())
         entry_error = float((active[..., 0, :] - baseline[..., 0, :]).abs().max().item())
+        zero_columns = [
+            index for index in range(source.exit_expert.person[0].weight.shape[1])
+            if float(source.exit_expert.person[0].weight[:, index].abs().max().item()) == 0.0
+        ]
+        altered = people.clone()
+        altered[..., zero_columns] = torch.randn(
+            altered[..., zero_columns].shape, generator=generator
+        ).to(device) * 20.0
+        excluded_error = float(
+            (active[..., 1, :] - model(altered, mask, camera)[..., 1, :]).abs().max().item()
+        )
+        perm_people = people.clone()
+        perm_mask = mask.clone()
+        permutation_generator = torch.Generator().manual_seed(DEBUG_SEED + 2)
+        for batch_index in range(people.shape[0]):
+            for step_index in range(people.shape[1]):
+                for camera_index in range(len(live.CAMERA_ROLES)):
+                    order = torch.randperm(live.MAX_PEOPLE, generator=permutation_generator).to(device)
+                    perm_people[batch_index, step_index, camera_index] = people[
+                        batch_index, step_index, camera_index, order
+                    ]
+                    perm_mask[batch_index, step_index, camera_index] = mask[
+                        batch_index, step_index, camera_index, order
+                    ]
+        permutation_error = float((active - model(perm_people, perm_mask, camera)).abs().max().item())
+        future = people.clone()
+        future[:, 20:] = torch.randn(
+            future[:, 20:].shape, generator=generator
+        ).to(device) * 20.0
+        future_error = float((active[:, :20] - model(future, mask, camera)[:, :20]).abs().max().item())
         encoded = model.exit_expert.person(people)
         summary = model._history_summary(encoded, mask)
         ready_prefix = max(model.history_lags_steps)
@@ -339,14 +369,22 @@ def _technical_smoke() -> dict[str, Any]:
     second = _candidate_model(_source_model()[0], DEBUG_SEED)
     deterministic = _trainable_digest(first) == _trainable_digest(second)
     trainable = [name for name, parameter in first.named_parameters() if parameter.requires_grad]
-    if epoch0 > 1e-6 or active_delta <= 1e-5 or entry_error > 1e-6 or stable_ready_error > 1e-6 or unready_error > 1e-6 or not deterministic or trainable != ["history_set.queries", "history_camera.weight"]:
-        raise RuntimeError(f"history-delta smoke failed epoch0={epoch0} active={active_delta} entry={entry_error} stable={stable_ready_error} unready={unready_error} deterministic={deterministic} trainable={trainable}")
+    source_set_error = float(
+        (first.history_set.queries.detach() - first.exit_expert.person_set.queries.detach()).abs().max().item()
+    )
+    if epoch0 > 1e-6 or active_delta <= 1e-5 or entry_error > 1e-6 or excluded_error > 1e-6 or permutation_error > 4e-6 or future_error > 1e-6 or stable_ready_error > 1e-6 or unready_error > 1e-6 or source_set_error > 1e-7 or not deterministic or trainable != ["history_camera.weight"]:
+        raise RuntimeError(f"history-delta smoke failed epoch0={epoch0} active={active_delta} entry={entry_error} excluded={excluded_error} permutation={permutation_error} future={future_error} stable={stable_ready_error} unready={unready_error} deterministic={deterministic} trainable={trainable}")
     return {
         "epoch0_max_abs_error_vs_P065": epoch0,
         "active_history_path_max_abs_delta": active_delta,
         "active_entry_max_abs_error_vs_P065": entry_error,
+        "excluded_exit_input_max_abs_error": excluded_error,
+        "exit_zero_columns": zero_columns,
+        "person_permutation_max_abs_error": permutation_error,
+        "future_causality_max_abs_error": future_error,
         "stable_repeated_crowd_ready_history_max_abs": stable_ready_error,
         "unready_history_max_abs": unready_error,
+        "history_set_max_abs_error_vs_P065_exit_set": source_set_error,
         "same_seed_trainable_digest_equal_after_rng_consumption": deterministic,
         "trainable_parameter_names": trainable,
         "trainable_parameters": sum(p.numel() for p in first.parameters() if p.requires_grad),
@@ -360,7 +398,7 @@ def freeze() -> dict[str, Any]:
     source, metadata, digest = _source_model()
     payload = {
         "schema_version": 1,
-        "kind": "passage_history_delta_selective_preservation_v1_freeze",
+        "kind": "passage_history_delta_selective_preservation_v2_freeze",
         "date": "2026-11-06",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": "Can ready-lag anonymous set differences recover synthetic P065-missed exits without the duplicate/precision regression of absolute history?",
@@ -368,13 +406,13 @@ def freeze() -> dict[str, Any]:
         "population_gate": POPULATION_GATE,
         "synthetic_acceptance": ACCEPTANCE,
         "source_p065": {"path": str(SOURCE.relative_to(ROOT)), "sha256": digest},
-        "architecture": "P065 current-frame entry/exit frozen; only history_set.queries and history_camera.weight trainable; history input is current anonymous set minus each ready lagged set, with unready lags zeroed.",
+        "architecture": "P065 current-frame entry/exit and P065 exit set queries frozen; only history_camera.weight is trainable. History input is the frozen P065 anonymous set at the current frame minus the same frozen set at each ready lag, with unready lags zeroed.",
         "structural_invariants": {
             "unready_lag_is_zero": True,
             "identical_repeated_crowd_after_lag_is_zero": True,
             "identity": "anonymous camera-local set pooling only",
         },
-        "selective_preservation": "Only observable synthetic P065-missed exit heatmap windows are free; other target timesteps cannot increase P065 evidence; broad source families are fully preserved.",
+        "selective_preservation": "Only observable synthetic P065-missed exit heatmap windows are free; other target timesteps cannot increase P065 evidence. Broad source families have focal supervision disabled and are preservation-only controls.",
         "selection_contract": "Epoch zero eligible. Same strict V58 key: sequential duplicates first, then sequential TP, dense FN/error, overall error/FP, direction/duplicates and F1.",
         "decoder_contract": "Exact P065 thresholds and prominence; no calibration.",
         "technical_smoke": _technical_smoke(),
@@ -403,16 +441,16 @@ def run():
     if not torch.cuda.is_available():
         raise RuntimeError("history-delta challenger requires CUDA")
     device = torch.device("cuda")
-    with exclusive_heavy_job(ROOT, action="history-delta-selective-preservation-v1"):
+    with exclusive_heavy_job(ROOT, action="history-delta-selective-preservation-v2"):
         _write_state("building_train")
-        train = _build_examples("history-delta-selective-preservation-v1-train", PROTOCOL["train_seed"], PROTOCOL["train"])
+        train = _build_examples("history-delta-selective-preservation-v2-train", PROTOCOL["train_seed"], PROTOCOL["train"])
         _write_state("building_validation", train_worlds=len(train))
-        validation = _build_examples("history-delta-selective-preservation-v1-validation", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        validation = _build_examples("history-delta-selective-preservation-v2-validation", PROTOCOL["validation_seed"], PROTOCOL["validation"])
         source, metadata, digest = _source_model()
         thresholds = tuple(tuple(float(value) for value in row) for row in metadata["thresholds"])
         prominence = float(metadata["architecture"]["peak_prominence"])
-        train_patterns = _pattern_map("history-delta-selective-preservation-v1-train", PROTOCOL["train_seed"], PROTOCOL["train"])
-        val_patterns = _pattern_map("history-delta-selective-preservation-v1-validation", PROTOCOL["validation_seed"], PROTOCOL["validation"])
+        train_patterns = _pattern_map("history-delta-selective-preservation-v2-train", PROTOCOL["train_seed"], PROTOCOL["train"])
+        val_patterns = _pattern_map("history-delta-selective-preservation-v2-validation", PROTOCOL["validation_seed"], PROTOCOL["validation"])
         train_fit, stats = _selective_training_examples(source, train, train_patterns, thresholds=thresholds, prominence=prominence, device=device)
         failed = []
         for gate_key, minimum in POPULATION_GATE.items():
@@ -437,21 +475,21 @@ def run():
             selection_key_fn=lambda candidate: _selection_key(candidate, validation, val_patterns, thresholds=thresholds, prominence=prominence, device=device),
         )
         selected_key = list(_selection_key(model, validation, val_patterns, thresholds=thresholds, prominence=prominence, device=device))
-        state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items() if name in {"history_set.queries", "history_camera.weight"}}
+        state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items() if name == "history_camera.weight"}
         SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"kind": "history_delta_selective_preservation_v1_selected_state", "source_p065_sha256": digest, "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_validation_loss": float(selected_loss), "selected_validation_runtime_key": selected_key, "state_dict": state, "helper_sha256": sha256_file(Path(__file__))}, SELECTED_STATE)
+        torch.save({"kind": "history_delta_selective_preservation_v2_selected_state", "source_p065_sha256": digest, "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_validation_loss": float(selected_loss), "selected_validation_runtime_key": selected_key, "state_dict": state, "helper_sha256": sha256_file(Path(__file__))}, SELECTED_STATE)
         selected_sha = sha256_file(SELECTED_STATE)
         _write_state("building_independent_dev", selected_epoch=int(selected_epoch), selected_state_sha256=selected_sha, selected_validation_runtime_key=selected_key)
-        independent = _build_examples("history-delta-selective-preservation-v1-independent-dev", PROTOCOL["independent_dev_seed"], PROTOCOL["independent_dev"])
-        dev_patterns = _pattern_map("history-delta-selective-preservation-v1-independent-dev", PROTOCOL["independent_dev_seed"], PROTOCOL["independent_dev"])
+        independent = _build_examples("history-delta-selective-preservation-v2-independent-dev", PROTOCOL["independent_dev_seed"], PROTOCOL["independent_dev"])
+        dev_patterns = _pattern_map("history-delta-selective-preservation-v2-independent-dev", PROTOCOL["independent_dev_seed"], PROTOCOL["independent_dev"])
         baseline = _eval_bundle(_source_model()[0].to(device), independent, dev_patterns, thresholds=thresholds, prominence=prominence, device=device)
         candidate = _eval_bundle(model, independent, dev_patterns, thresholds=thresholds, prominence=prominence, device=device)
         acceptance = _accept(baseline, candidate)
         if acceptance["pass"]:
-            torch.save({"kind": "history_delta_selective_preservation_v1_branch", "source_p065_sha256": digest, "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_state_sha256": selected_sha, "state_dict": state}, BRANCH)
+            torch.save({"kind": "history_delta_selective_preservation_v2_branch", "source_p065_sha256": digest, "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_state_sha256": selected_sha, "state_dict": state}, BRANCH)
         result = {
             "schema_version": 1,
-            "kind": "passage_history_delta_selective_preservation_v1_result",
+            "kind": "passage_history_delta_selective_preservation_v2_result",
             "date": "2026-11-06",
             "decision": "integrate_runtime_and_freeze_before_reviewed_real" if acceptance["pass"] else "reject_before_reviewed_real",
             "selected_epoch": int(selected_epoch),

@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-06",
+  "decision": "invalid_before_synthetic_generation",
+  "kind": "passage_history_delta_selective_preservation_v1_invalidation",
+  "next": "Freeze v2 with fresh seeds and the projection-only history-delta design before any synthetic generation.",
+  "original_freeze": {
+    "helper_sha256": "b3da0ad5f9764b29b5c091a388b99f7a5ddbeb842a616a7350719ce09170f5c2",
+    "path": "pipeline\\passage\\benchmark\\receipts\\history-delta-selective-preservation-v1-freeze-20261106.json",
+    "sha256": "650c354ea09cbaea2f707c8e74797f1a03437978a579553454a390db92439fa0"
+  },
+  "production_action": "none_P065_retained",
+  "reason": "The helper changed after the v1 freeze and before any train, validation, or independent-dev generation. The stricter design freezes the P065 set queries and trains only the delta projection, so the original helper hash no longer describes the intended experiment.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "v1_artifacts_observed": {
+    "branch_exists": false,
+    "result_exists": false,
+    "run_state_exists": false,
+    "selected_state_exists": false
+  }
+}
