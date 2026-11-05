@@ -1,0 +1,111 @@
+{
+  "date": "2026-11-05",
+  "eligible_dense_worlds": 92,
+  "helper_sha256": "8976f0e954dc7f191747f437cdabde92c8891a48bb579d93090a82c20ebc6443",
+  "kind": "passage_scene_cap16_extra_target_alignment_consumed_train_diagnosis",
+  "lanes": {
+    "overflow": {
+      "by_pattern": {
+        "dense_counterflow": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_double_entry": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_double_exit": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_entry": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_exit": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_no_crossing": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_shuttle": {
+          "centers": 1,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_turnback": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        }
+      },
+      "centers": 1,
+      "current_tail_hits": 0,
+      "history31_tail_hits": 0
+    },
+    "primary": {
+      "by_pattern": {
+        "dense_counterflow": {
+          "centers": 8,
+          "current_hits": 1,
+          "history_hits": 2
+        },
+        "dense_double_entry": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_double_exit": {
+          "centers": 16,
+          "current_hits": 3,
+          "history_hits": 4
+        },
+        "dense_entry": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_exit": {
+          "centers": 9,
+          "current_hits": 1,
+          "history_hits": 2
+        },
+        "dense_no_crossing": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        },
+        "dense_shuttle": {
+          "centers": 29,
+          "current_hits": 11,
+          "history_hits": 14
+        },
+        "dense_turnback": {
+          "centers": 0,
+          "current_hits": 0,
+          "history_hits": 0
+        }
+      },
+      "centers": 62,
+      "current_tail_hits": 16,
+      "history31_tail_hits": 22
+    }
+  },
+  "policy": "Consumed-train structural diagnosis only. No optimizer, dev scoring, threshold/history selection, holdout, reviewed-real use or production change. It can only decide whether a distinct future representation has any target overlap.",
+  "schema_version": 1,
+  "scope": "eligible dense_crowd worlds from already-consumed scene-cap16-extra-overflow-v1 train population",
+  "seed": 2026121412,
+  "seed_disposition": "already_consumed_train_diagnosis_only_do_not_reuse",
+  "source_dense_worlds": 96,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "tail_history_ms": 1500.0,
+  "tail_history_steps": 31
+}
