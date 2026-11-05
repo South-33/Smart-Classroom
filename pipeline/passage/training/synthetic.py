@@ -827,15 +827,44 @@ class SyntheticPoseObserver:
 
 def _association_payload(state: Any | None) -> dict[str, Any]:
     if state is None:
-        return {"stage": None, "cost": None, "margin": None, "reciprocal": None}
+        return {
+            "stage": None,
+            "cost": None,
+            "margin": None,
+            "reciprocal": None,
+            "birth_predecessor_track_id": None,
+            "birth_predecessor_cost": None,
+            "birth_predecessor_margin": None,
+            "birth_predecessor_reciprocal": None,
+        }
     cost = getattr(state, "association_cost", None)
     margin = getattr(state, "association_margin", None)
     reciprocal = getattr(state, "association_reciprocal", None)
+    predecessor_id = getattr(state, "birth_predecessor_track_id", None)
+    predecessor_cost = getattr(state, "birth_predecessor_cost", None)
+    predecessor_margin = getattr(state, "birth_predecessor_margin", None)
+    predecessor_reciprocal = getattr(
+        state, "birth_predecessor_reciprocal", None
+    )
     return {
         "stage": getattr(state, "association_stage", None),
         "cost": None if cost is None else float(cost),
         "margin": None if margin is None else float(margin),
         "reciprocal": None if reciprocal is None else bool(reciprocal),
+        "birth_predecessor_track_id": (
+            None if predecessor_id is None else int(predecessor_id)
+        ),
+        "birth_predecessor_cost": (
+            None if predecessor_cost is None else float(predecessor_cost)
+        ),
+        "birth_predecessor_margin": (
+            None if predecessor_margin is None else float(predecessor_margin)
+        ),
+        "birth_predecessor_reciprocal": (
+            None
+            if predecessor_reciprocal is None
+            else bool(predecessor_reciprocal)
+        ),
     }
 
 

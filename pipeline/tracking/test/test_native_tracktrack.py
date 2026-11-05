@@ -163,6 +163,97 @@ def test_native_reports_confirmation_and_no_rival_without_nonfinite_json() -> No
         native.close()
 
 
+def test_native_reports_rejected_lost_predecessor_without_changing_assignment() -> None:
+    config = _config()
+    config.track_buffer = 12
+    baseline = TRACKTRACK(args=config)
+    native = NativeTrackTrack(config)
+    BaseTrack.reset_id()
+    native.reset()
+    try:
+        sequence = [
+            [[100, 100, 200, 350, .90, 0]],
+            [[102, 100, 202, 350, .90, 0]],
+            [[104, 100, 204, 350, .90, 0]],
+            [],
+            # Enough overlap to remain a meaningful motion candidate, but far
+            # enough from the lost prediction to fail the frozen match gate and
+            # become a new local track.
+            [[160, 100, 260, 350, .90, 0]],
+            [[162, 100, 262, 350, .90, 0]],
+            [[164, 100, 264, 350, .90, 0]],
+        ]
+        expected = actual = None
+        for rows in sequence:
+            boxes = _boxes(rows)
+            expected = np.asarray(baseline.update(boxes, img=None), dtype=np.float32)
+            expected = (
+                expected.reshape(-1, 8)
+                if expected.size
+                else np.empty((0, 8), dtype=np.float32)
+            )
+            actual = native.update(boxes, img=None)
+            assert np.array_equal(actual, expected)
+        assert actual is not None
+        new_states = [
+            state for state in native.tracked_stracks
+            if state.birth_predecessor_track_id is not None
+        ]
+        assert len(new_states) == 1
+        state = new_states[0]
+        assert state.birth_predecessor_track_id == 1
+        assert state.birth_predecessor_cost is not None
+        assert state.birth_predecessor_cost >= config.match_thresh
+        # One lost predecessor and one new detection has no competing rival;
+        # the public binding represents that infinite margin as None.
+        assert state.birth_predecessor_margin is None
+        assert state.birth_predecessor_reciprocal is True
+    finally:
+        baseline.reset()
+        native.close()
+
+
+def test_native_does_not_offer_predecessor_that_was_refound_elsewhere() -> None:
+    config = _config()
+    baseline = TRACKTRACK(args=config)
+    native = NativeTrackTrack(config)
+    BaseTrack.reset_id()
+    native.reset()
+    try:
+        for rows in (
+            [[100, 100, 200, 350, .90, 0]],
+            [[100, 100, 200, 350, .90, 0]],
+            [[100, 100, 200, 350, .90, 0]],
+            [[100, 100, 200, 350, .90, 0]],
+            [],
+            # Track 1 is refound by the first detection. The second detection
+            # becomes a new local track, but the already-consumed lost route
+            # must not be exposed as its Passage predecessor candidate.
+            [[104, 100, 204, 350, .90, 0], [184, 100, 284, 350, .90, 0]],
+        ):
+            boxes = _boxes(rows)
+            expected = np.asarray(baseline.update(boxes, img=None), dtype=np.float32)
+            expected = (
+                expected.reshape(-1, 8)
+                if expected.size
+                else np.empty((0, 8), dtype=np.float32)
+            )
+            actual = native.update(boxes, img=None)
+            assert np.array_equal(actual, expected)
+
+        states = {state.track_id: state for state in native.tracked_stracks}
+        assert states[1].association_stage == "main"
+        new_state = next(state for state in states.values() if state.track_id != 1)
+        assert new_state.association_stage == "new"
+        assert new_state.birth_predecessor_track_id is None
+        assert new_state.birth_predecessor_cost is None
+        assert new_state.birth_predecessor_margin is None
+        assert new_state.birth_predecessor_reciprocal is None
+    finally:
+        baseline.reset()
+        native.close()
+
+
 def test_native_core_bounds_retired_track_storage() -> None:
     config = _config()
     config.track_buffer = 1
