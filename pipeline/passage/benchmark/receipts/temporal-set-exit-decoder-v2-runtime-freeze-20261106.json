@@ -1,0 +1,197 @@
+{
+  "candidate": {
+    "path": "pipeline\\passage\\output\\tmp\\scene-crossing-history-set-v57-20261106.pt",
+    "sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967"
+  },
+  "date": "2026-11-06",
+  "helper_sha256": "d2c07d4da89e3fcbcb15bb0d64b53c70752f7c4b59de17d6a60bdd52cc159ad3",
+  "independent_dev_baseline": {
+    "by_family": {
+      "dense_crowd": {
+        "fn": 16,
+        "fp": 22,
+        "tp": 46
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 1,
+        "tp": 27
+      },
+      "multi_crossing": {
+        "fn": 5,
+        "fp": 5,
+        "tp": 43
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "confusion": {
+      "fn": 35,
+      "fp": 30,
+      "tp": 148
+    },
+    "duplicates": 11,
+    "f1": 0.8199445983379501,
+    "precision": 0.8314606741573034,
+    "recall": 0.8087431693989071,
+    "wrong_direction": 5
+  },
+  "independent_dev_candidate": {
+    "by_family": {
+      "dense_crowd": {
+        "fn": 15,
+        "fp": 20,
+        "tp": 47
+      },
+      "local_multiplicity": {
+        "fn": 4,
+        "fp": 1,
+        "tp": 28
+      },
+      "multi_crossing": {
+        "fn": 4,
+        "fp": 5,
+        "tp": 44
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "confusion": {
+      "fn": 32,
+      "fp": 28,
+      "tp": 151
+    },
+    "duplicates": 12,
+    "f1": 0.8342541436464088,
+    "precision": 0.8435754189944135,
+    "recall": 0.825136612021858,
+    "wrong_direction": 5
+  },
+  "kind": "passage_temporal_set_exit_decoder_v2_runtime_freeze",
+  "next": "one_shot_reviewed_real_baseline_vs_candidate_on_frozen_manifest",
+  "owner_sources": {
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "fd207305e116eec1600eb17f0314649fad6b7d0496c1274c111ac6ea19d9f524",
+    "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_busy_observation.py": "0573162d14981d4d2043d012edf4a4abe90cce4f22d064c4edd6aa0d4e06f72a",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "071174bd857fb2699e5a097a869fa6b9fcc681d323f08dbd8e7e76dbd5a9a37b",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_manifest": {
+    "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+  },
+  "reviewed_real_used": false,
+  "runtime_contract": {
+    "checkpoint_version": "scene-crossing-continuous-v57",
+    "history_lags_steps": [
+      1,
+      4,
+      8,
+      16,
+      32
+    ],
+    "history_policy": "anonymous_camera_local_fixed_lag_set_slots",
+    "history_slots_per_lag": 2,
+    "identity_input": "none",
+    "production_checkpoint_changed": false
+  },
+  "runtime_parity": {
+    "batch_step_max_abs_error": 1.1920928955078125e-06,
+    "bounded_person_history_capacity": 32,
+    "bounded_person_history_steps": 32,
+    "logit_signs_equal": true,
+    "selected_branch_batch_max_abs_error": 0.0,
+    "steps": 144,
+    "technical_seed": 2026122991
+  },
+  "schema_version": 1,
+  "selected_branch": {
+    "path": "pipeline\\passage\\output\\tmp\\temporal-set-exit-decoder-v2-20261106.pt",
+    "sha256": "b88f5a246a2d3e47c462b0da7cb60a9c0fef00b9a8efdb554f272ef001d90985"
+  },
+  "selected_epoch": 1,
+  "selected_state_sha256": "241825907de90c2583b8999554ec00e3249a4b1911e2f50808dbb06f8c18d45b",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_first_reviewed_real_replay",
+  "synthetic_acceptance": {
+    "checks": {
+      "dense_error_reduction": true,
+      "dense_fp": true,
+      "dense_tp_gain": true,
+      "duplicates": true,
+      "local_error": true,
+      "multi_error": true,
+      "overall_error_reduction": true,
+      "overall_precision": true,
+      "overall_recall": true,
+      "wrong_direction": true
+    },
+    "pass": true
+  },
+  "synthetic_freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-freeze-20261106.json",
+    "sha256": "d5eeba2242fa234d05ec956d57e72817e800816b5da8dc9eae14e3d676c66a6a"
+  },
+  "synthetic_result": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-result-20261106.json",
+    "sha256": "f41286254e5e2898447ac80e2374cb5daeb0494147bd4b8821978158510c7cd8"
+  }
+}

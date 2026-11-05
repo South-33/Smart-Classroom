@@ -22,6 +22,8 @@ from pipeline.passage.scene_crossing import (
     MAX_TRACK_STATES_PER_SLOT,
     LOST_TRACKLET_MAX_AGE_MS,
     LOST_TRACKLET_POLICY,
+    HISTORY_SET_CHECKPOINT_VERSION,
+    HISTORY_SET_POLICY,
     RETIRED_MEMORY_CHECKPOINT_VERSION,
     RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY,
     RETIRED_MEMORY_TRACKLET_POLICY,
@@ -45,6 +47,7 @@ from pipeline.passage.scene_crossing import (
     SceneCrossingFrame,
     SceneCrossingDecoder,
     SceneCrossingDirectionalModel,
+    SceneCrossingHistorySetDirectionalModel,
     SceneCrossingModel,
     SceneCrossingRuntime,
     _EndpointLifecycleEdge,
@@ -213,6 +216,54 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
         torch.save(payload, path)
         with pytest.raises(ValueError, match="two V46/V56 experts"):
             load_scene_crossing_checkpoint(path)
+
+
+def test_history_set_directional_checkpoint_has_batch_stream_parity(tmp_path: Path) -> None:
+    path = _checkpoint(tmp_path / "directional-history-set.pt")
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    source = SceneCrossingDirectionalModel().eval()
+    model = SceneCrossingHistorySetDirectionalModel(
+        history_lags_steps=(1, 4, 8, 16, 32),
+        history_slots_per_lag=2,
+    ).eval()
+    model.load_state_dict(source.state_dict(), strict=False)
+    with torch.no_grad():
+        model.history_set.queries.normal_(mean=0.0, std=0.05)
+        model.history_camera.weight.normal_(mean=0.0, std=0.02)
+    payload["checkpoint_version"] = HISTORY_SET_CHECKPOINT_VERSION
+    payload["state_dict"] = model.state_dict()
+    payload["architecture"].update(
+        {
+            "direction_experts": 2,
+            "history_set_policy": HISTORY_SET_POLICY,
+            "history_set_lags_steps": [1, 4, 8, 16, 32],
+            "history_set_slots_per_lag": 2,
+        }
+    )
+    torch.save(payload, path)
+
+    loaded, metadata, _ = load_scene_crossing_checkpoint(path)
+    assert isinstance(loaded, SceneCrossingHistorySetDirectionalModel)
+    assert metadata["checkpoint_version"] == HISTORY_SET_CHECKPOINT_VERSION
+    people, mask, camera = _random_inputs(144)
+    with torch.inference_mode():
+        expected = loaded(people, mask, camera)
+        state = loaded.new_step_state()
+        actual = torch.stack(
+            [
+                loaded.forward_step(
+                    people[0, index],
+                    mask[0, index],
+                    camera[0, index],
+                    state,
+                    torch.zeros(LIFECYCLE_EVENT_DIM),
+                )
+                for index in range(144)
+            ]
+        ).unsqueeze(0)
+    assert torch.allclose(actual, expected, atol=3e-6, rtol=1e-6)
+    assert len(state.encoded_history) == 32
+    assert len(state.mask_history) == 32
 
 
 def test_directional_retired_memory_checkpoint_loads_v56_runtime(tmp_path: Path) -> None:

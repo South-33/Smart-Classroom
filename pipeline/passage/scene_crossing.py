@@ -93,11 +93,13 @@ PEAK_PROMINENCE = 0.20
 LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
+HISTORY_SET_CHECKPOINT_VERSION = "scene-crossing-continuous-v57"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
 DECODER_POLICY = "independent_lane_sigmoid_local_peak_with_min_peak_prominence"
 PERSON_POOLING = "sum_mean_max_plus_learned_set_slots"
+HISTORY_SET_POLICY = "anonymous_camera_local_fixed_lag_set_slots"
 LIFECYCLE_EVENT_KINDS = ("birth", "loss")
 LIFECYCLE_EVENT_FEATURE_NAMES = (
     "count",
@@ -552,6 +554,231 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
             )
         state.direction_state = (history, index)
         return logits
+
+
+@dataclass(slots=True)
+class SceneCrossingHistorySetStepState:
+    """Bounded incremental state for the V57 history-set exit adapter."""
+
+    entry: SceneCrossingStepState
+    exit_block_inputs: tuple[deque[torch.Tensor], ...]
+    encoded_history: deque[torch.Tensor]
+    mask_history: deque[torch.Tensor]
+
+
+class SceneCrossingHistorySetDirectionalModel(SceneCrossingDirectionalModel):
+    """P065 directional model plus anonymous fixed-lag exit history slots.
+
+    The current-frame entry and exit functions are the ordinary directional
+    model.  The only new learned path pools prior camera-local person embeddings
+    into anonymous set slots and adds their projection before the frozen/current
+    exit camera ReLU.  No tracker identity enters this model.
+    """
+
+    def __init__(
+        self,
+        *,
+        history_lags_steps: Sequence[int] = (1, 4, 8, 16, 32),
+        history_slots_per_lag: int = 2,
+    ) -> None:
+        super().__init__()
+        lags = tuple(int(value) for value in history_lags_steps)
+        if not lags or any(value < 1 for value in lags) or tuple(sorted(set(lags))) != lags:
+            raise ValueError("history-set lags must be unique positive increasing integers")
+        if int(history_slots_per_lag) < 1:
+            raise ValueError("history-set slots per lag must be positive")
+        self.history_lags_steps = lags
+        self.history_slots_per_lag = int(history_slots_per_lag)
+        self.history_set = AnonymousSetPool(
+            dim=PERSON_EMBED_DIM,
+            slots=self.history_slots_per_lag,
+        )
+        self.history_camera = nn.Linear(
+            len(self.history_lags_steps)
+            * self.history_slots_per_lag
+            * PERSON_EMBED_DIM,
+            CAMERA_EMBED_DIM,
+            bias=False,
+        )
+        nn.init.zeros_(self.history_camera.weight)
+
+    @staticmethod
+    def _lagged(value: torch.Tensor, lag: int) -> torch.Tensor:
+        output = torch.zeros_like(value)
+        if lag < value.shape[1]:
+            output[:, lag:] = value[:, :-lag]
+        return output
+
+    def _history_summary(
+        self,
+        encoded: torch.Tensor,
+        people_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        rows = []
+        for lag in self.history_lags_steps:
+            history = self._lagged(encoded, lag)
+            history_mask = self._lagged(people_mask, lag)
+            rows.append(
+                self.history_set(history, history_mask).flatten(start_dim=-2)
+            )
+        return torch.cat(rows, dim=-1)
+
+    def _exit_pool_frame(
+        self,
+        encoded: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        history_summary: torch.Tensor,
+    ) -> torch.Tensor:
+        mask = people_mask.unsqueeze(-1)
+        masked = encoded * mask
+        count = people_mask.sum(dim=-1, keepdim=True).clamp(min=1).to(encoded.dtype)
+        summed = masked.sum(dim=-2)
+        mean = summed / count
+        maximum = encoded.masked_fill(~mask, -1e4).max(dim=-2).values
+        maximum = torch.where(
+            people_mask.any(dim=-1, keepdim=True),
+            maximum,
+            torch.zeros_like(maximum),
+        )
+        current_slots = self.exit_expert.person_set(
+            encoded, people_mask
+        ).flatten(start_dim=-2)
+        current = torch.cat(
+            (summed, mean, maximum, current_slots, camera_meta), dim=-1
+        )
+        camera = torch.relu(
+            self.exit_expert.camera[0](current)
+            + self.history_camera(history_summary)
+        )
+        return self.exit_expert.joint(camera.flatten(start_dim=-2))
+
+    def _exit_hidden(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+    ) -> torch.Tensor:
+        encoded = self.exit_expert.person(people)
+        history_summary = self._history_summary(encoded, people_mask)
+        hidden = self._exit_pool_frame(
+            encoded, people_mask, camera_meta, history_summary
+        ).transpose(1, 2)
+        for block in self.exit_expert.temporal:
+            hidden = block(hidden)
+        return hidden.transpose(1, 2)
+
+    def forward(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        lifecycle_events: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        entry = SceneCrossingModel.forward(
+            self, people, people_mask, camera_meta, lifecycle_events
+        )[..., 0, :]
+        exit_hidden = self._exit_hidden(people, people_mask, camera_meta)
+        exit_logits = self.exit_expert.head(exit_hidden).reshape(
+            *exit_hidden.shape[:-1], len(DIRECTIONS), len(EVENT_LANES)
+        )[..., 1, :]
+        return torch.stack((entry, exit_logits), dim=-2)
+
+    def new_step_state(self) -> SceneCrossingHistorySetStepState:
+        return SceneCrossingHistorySetStepState(
+            entry=SceneCrossingModel.new_step_state(self),
+            exit_block_inputs=tuple(
+                deque(maxlen=2 * block.dilation)
+                for block in self.exit_expert.temporal
+            ),
+            encoded_history=deque(maxlen=max(self.history_lags_steps)),
+            mask_history=deque(maxlen=max(self.history_lags_steps)),
+        )
+
+    def _history_summary_step(
+        self,
+        encoded: torch.Tensor,
+        people_mask: torch.Tensor,
+        state: SceneCrossingHistorySetStepState,
+    ) -> torch.Tensor:
+        zero_encoded = torch.zeros_like(encoded)
+        zero_mask = torch.zeros_like(people_mask)
+        rows = []
+        for lag in self.history_lags_steps:
+            if len(state.encoded_history) >= lag:
+                history = state.encoded_history[-lag]
+                history_mask = state.mask_history[-lag]
+            else:
+                history = zero_encoded
+                history_mask = zero_mask
+            rows.append(
+                self.history_set(history, history_mask).flatten(start_dim=-2)
+            )
+        return torch.cat(rows, dim=-1)
+
+    def _exit_hidden_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingHistorySetStepState,
+    ) -> torch.Tensor:
+        encoded = self.exit_expert.person(people)
+        history_summary = self._history_summary_step(encoded, people_mask, state)
+        value = self._exit_pool_frame(
+            encoded, people_mask, camera_meta, history_summary
+        )
+        zero = value.new_zeros(JOINT_DIM)
+        for block, history in zip(
+            self.exit_expert.temporal, state.exit_block_inputs, strict=True
+        ):
+            layer_input = value
+            far = (
+                history[-2 * block.dilation]
+                if len(history) >= 2 * block.dilation
+                else zero
+            )
+            near = (
+                history[-block.dilation]
+                if len(history) >= block.dilation
+                else zero
+            )
+            weight = block.conv.weight.permute(0, 2, 1).flatten(1)
+            current = F.linear(
+                torch.cat((far, near, value)), weight, block.conv.bias
+            )
+            value = F.relu(block.norm(current) + value)
+            history.append(layer_input.detach())
+        state.encoded_history.append(encoded.detach())
+        state.mask_history.append(people_mask.detach())
+        return value
+
+    def forward_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingHistorySetStepState,
+        lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamp_ms: float | None = None,
+    ) -> torch.Tensor:
+        entry_logits = SceneCrossingModel.forward_step(
+            self,
+            people,
+            people_mask,
+            camera_meta,
+            state.entry,
+            lifecycle_events,
+            timestamp_ms=timestamp_ms,
+        )[0]
+        exit_hidden = self._exit_hidden_step(
+            people, people_mask, camera_meta, state
+        )
+        exit_logits = self.exit_expert.head(exit_hidden).reshape(
+            len(DIRECTIONS), len(EVENT_LANES)
+        )[1]
+        return torch.stack((entry_logits, exit_logits), dim=0)
 
 
 
@@ -1353,6 +1580,21 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
     experts = architecture.get("direction_experts")
     if experts is None:
         return SceneCrossingModel()
+    if checkpoint_version == HISTORY_SET_CHECKPOINT_VERSION:
+        if type(experts) is not int or experts != 2:
+            raise ValueError("history-set directional checkpoint requires two experts")
+        lags = architecture.get("history_set_lags_steps")
+        slots = architecture.get("history_set_slots_per_lag")
+        if (
+            not isinstance(lags, Sequence)
+            or isinstance(lags, (str, bytes))
+            or type(slots) is not int
+        ):
+            raise ValueError("history-set directional checkpoint metadata is incomplete")
+        return SceneCrossingHistorySetDirectionalModel(
+            history_lags_steps=tuple(int(value) for value in lags),
+            history_slots_per_lag=int(slots),
+        )
     if (
         type(experts) is not int
         or experts != 2
@@ -1402,7 +1644,7 @@ def load_scene_crossing_checkpoint(
         "peak_refractory_ms": PEAK_REFRACTORY_MS,
         "dilations": list(SceneCrossingModel.DILATIONS),
     }
-    if checkpoint_version == V46_CHECKPOINT_VERSION:
+    if checkpoint_version in {V46_CHECKPOINT_VERSION, HISTORY_SET_CHECKPOINT_VERSION}:
         expected.update({
             "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
             "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
@@ -1446,6 +1688,7 @@ def load_scene_crossing_checkpoint(
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
+        HISTORY_SET_CHECKPOINT_VERSION,
         LEGACY_CHECKPOINT_VERSION,
     }:
         mismatches["checkpoint_version"] = {
@@ -1453,9 +1696,38 @@ def load_scene_crossing_checkpoint(
                 LEGACY_CHECKPOINT_VERSION,
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
+                HISTORY_SET_CHECKPOINT_VERSION,
             ],
             "actual": checkpoint_version,
         }
+    if checkpoint_version == HISTORY_SET_CHECKPOINT_VERSION:
+        history_expected = {
+            "history_set_policy": HISTORY_SET_POLICY,
+        }
+        history_mismatches = {
+            key: {"expected": value, "actual": architecture.get(key)}
+            for key, value in history_expected.items()
+            if architecture.get(key) != value
+        }
+        lags = architecture.get("history_set_lags_steps")
+        slots = architecture.get("history_set_slots_per_lag")
+        if (
+            not isinstance(lags, Sequence)
+            or isinstance(lags, (str, bytes))
+            or not lags
+            or any(type(value) is not int or value < 1 for value in lags)
+            or list(sorted(set(lags))) != list(lags)
+        ):
+            history_mismatches["history_set_lags_steps"] = {
+                "expected": "unique positive increasing integers",
+                "actual": lags,
+            }
+        if type(slots) is not int or slots < 1:
+            history_mismatches["history_set_slots_per_lag"] = {
+                "expected": "positive integer",
+                "actual": slots,
+            }
+        mismatches.update(history_mismatches)
     training = payload.get("training")
     if not isinstance(training, Mapping) or training.get("data_policy") != "synthetic_only":
         mismatches["training.data_policy"] = {
@@ -2302,6 +2574,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             retain_lost_tracklets=checkpoint_version in {
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
+                HISTORY_SET_CHECKPOINT_VERSION,
             },
             retain_retired_tracklets=(
                 checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
