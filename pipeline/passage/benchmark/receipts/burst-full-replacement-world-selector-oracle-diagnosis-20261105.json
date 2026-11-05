@@ -1,0 +1,80 @@
+{
+  "baseline_duplicates": 11,
+  "baseline_overall": {
+    "fn": 70,
+    "fp": 23,
+    "tp": 194
+  },
+  "baseline_wrong_direction": 2,
+  "date": "2026-11-05",
+  "full_replacement_overall": {
+    "fn": 43,
+    "fp": 38,
+    "tp": 221
+  },
+  "interpretation": "The full-replacement expert has material clean headroom if a selector can identify where replacement helps. Most helpful worlds and harmful worlds are separable at world level in the retained canonical failures. This justifies one fresh train-internal relative-utility selector experiment; it does not justify a threshold, runtime replacement, holdout, or reviewed-real replay.",
+  "kind": "passage_burst_full_replacement_world_selector_oracle_diagnosis",
+  "limits": [
+    "Duplicate and wrong-direction counts are aggregate in the historical receipt and are not reconstructed per world; the selector bound therefore cannot certify those vetoes.",
+    "World-level selection is an oracle using dev truth and is not an inference rule.",
+    "No historical threshold or consumed-dev feature boundary may be reused for the fresh selector."
+  ],
+  "optimistic_world_selector": {
+    "by_family": {
+      "continuous_stream": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 0,
+        "tp_gain_upper_bound": 0
+      },
+      "dense_crowd": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 5,
+        "tp_gain_upper_bound": 5
+      },
+      "handoff_robustness": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 0,
+        "tp_gain_upper_bound": 0
+      },
+      "local_multiplicity": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 7,
+        "tp_gain_upper_bound": 8
+      },
+      "multi_crossing": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 13,
+        "tp_gain_upper_bound": 13
+      },
+      "tangential_edge_transfer": {
+        "fp_delta_upper_bound": 0,
+        "selected_worlds": 1,
+        "tp_gain_upper_bound": 1
+      }
+    },
+    "fp_delta_upper_bound": 0,
+    "projected_fn": 43,
+    "projected_fp": 23,
+    "projected_tp": 221,
+    "selected_worlds": 26,
+    "tp_gain_upper_bound": 27
+  },
+  "oracle_contract": "For diagnosis only, use canonical retained dev failures and truth to choose either all frozen-P065 events or all full-replacement events per world. Maximize recovered baseline false negatives subject to non-increasing false positives. This is an optimistic upper bound, not an implementable selector and not model-selection evidence.",
+  "production_action": "none_P065_retained",
+  "replacement_duplicates": 22,
+  "replacement_wrong_direction": 2,
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_decision": "reject_before_runtime_integration",
+  "source_result": "pipeline/passage/benchmark/receipts/burst-event-set-information-v2-result-20261104.json",
+  "source_result_sha256": "e0ee51537edd2c7b18128fe667b54e289bf6da34014d23475b70432c1306e0d1",
+  "world_switch_delta_histogram": {
+    "dfn=-1,dfp=0": 25,
+    "dfn=-1,dfp=1": 2,
+    "dfn=-2,dfp=0": 1,
+    "dfn=0,dfp=0": 44,
+    "dfn=0,dfp=1": 11,
+    "dfn=0,dfp=2": 1,
+    "dfn=1,dfp=0": 2
+  }
+}

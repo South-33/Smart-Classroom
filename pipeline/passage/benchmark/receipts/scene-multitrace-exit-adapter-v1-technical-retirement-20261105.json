@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-05",
+  "kind": "passage_scene_multitrace_exit_adapter_v1_technical_retirement",
+  "prior_evidence": {
+    "freeze": "pipeline/passage/benchmark/receipts/multiplicity-trace-preservation-freeze-20261104.json",
+    "result": "pipeline/passage/benchmark/receipts/multiplicity-trace-preservation-smoke-result-20261104.json"
+  },
+  "production_action": "none_P065_retained",
+  "reason": "Two technical-only smoke attempts were consumed while Git/JSON newline normalization prevented durable helper/receipt hash binding. Before a third refreeze, architecture audit showed the proposed helper repeats the already-rejected anonymous P065 set-slot temporal residual family under the same installed exit heatmap objective. Retire instead of spending fresh scientific seeds.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_disposition": "retired_before_fresh_science",
+  "scientific_seeds_used": false,
+  "technical_attempts": [
+    {
+      "canonical_main_helper_sha256_before_refreeze": "862a5b1f7ea78186559cbcdd22647e6d91ca5ccc727a0c27a84d6bcc37ee6d56",
+      "date": "2026-11-05",
+      "kind": "passage_scene_multitrace_exit_adapter_v1_technical_abort",
+      "production_action": "none_P065_retained",
+      "reason": "Technical smoke passed in the isolated worktree, but Git normalized the helper from CRLF to LF when integrating it onto main, changing the byte hash. The smoke therefore cannot bind the canonical main helper. No train/dev/model/holdout or reviewed-real evidence was used.",
+      "schema_version": 1,
+      "seed": 2026122122,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "smoked_helper_sha256": "ef9c3c079bea114016a6ea61e7f788d88952b7c2ff27a54ebed71604d30c5f58"
+    },
+    {
+      "date": "2026-11-05",
+      "kind": "passage_scene_multitrace_exit_adapter_v1_technical_abort",
+      "production_action": "none_P065_retained",
+      "reason": "Canonical-main technical smoke passed, but durable JSON was still written with Windows CRLF. Git normalization would change receipt bytes and break the smoke/freeze hash binding, so the technical artifacts were discarded before fresh science.",
+      "schema_version": 1,
+      "seed": 2026122123,
+      "seed_disposition": "consumed_technical_only_do_not_reuse",
+      "smoked_helper_sha256": "80f166f8770a6c0d9441a49025119a733faad45610b7161d97a3d0f2c0f66d73"
+    }
+  ]
+}
