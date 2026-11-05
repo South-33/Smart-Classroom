@@ -37,6 +37,7 @@ FREEZE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attentio
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v2-result-20261106.json"
 RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/anonymous-temporal-attention-v2-run-state-20261106.json"
 BRANCH = ROOT / "pipeline/passage/output/tmp/anonymous-temporal-attention-v2-20261106.pt"
+SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/anonymous-temporal-attention-v2-selected-20261106.pt"
 
 PROTOCOL = {
     "train_seed": 2026122951,
@@ -47,6 +48,7 @@ PROTOCOL = {
     "batch_size": 4,
     "learning_rate": 3e-4,
     "weight_decay": 1e-4,
+    "training_device": "cuda",
     "attention_lags_steps": [1, 4, 8, 16, 32],
     "source_fps": [15.0, 20.0, 30.0],
     "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
@@ -364,7 +366,7 @@ def _technical_smoke() -> dict[str, Any]:
 
 
 def freeze() -> dict[str, Any]:
-    if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, BRANCH)):
+    if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, BRANCH, SELECTED_STATE)):
         raise RuntimeError("anonymous attention freeze/run artifacts already exist")
     source, metadata, digest = _source_model()
     payload = {
@@ -380,6 +382,8 @@ def freeze() -> dict[str, Any]:
         "entry_contract": "P065 entry function remains exact and frozen",
         "input_contract": "attention sees only frozen P065 exit person embeddings; exact-zero exit raw input columns therefore remain excluded",
         "model_initialization_contract": "torch model_seed is applied before constructing query/key/value/project parameters and is reset by the shared trainer before optimization",
+        "execution_device_contract": "Training and model selection require CUDA; CPU fallback is forbidden because device drift can change the selected candidate.",
+        "selected_state_contract": "The selected adapter state is serialized and hashed before independent-dev generation so a later execution failure cannot change the candidate.",
         "identity_policy": "same-camera anonymous person sets at fixed causal lags; no numeric track ID, appearance/ReID, names or cross-camera identity",
         "technical_smoke": _technical_smoke(),
         "owner_sources": {path: sha256_file(ROOT / path) for path in SOURCE_PATHS},
@@ -408,7 +412,7 @@ def _require_freeze() -> dict[str, Any]:
 
 def run() -> dict[str, Any]:
     frozen = _require_freeze()
-    if any(path.exists() for path in (RESULT, RUN_STATE, BRANCH)):
+    if any(path.exists() for path in (RESULT, RUN_STATE, BRANCH, SELECTED_STATE)):
         raise RuntimeError("fresh anonymous attention artifacts already exist; do not reuse seeds")
     with exclusive_heavy_job(ROOT, action="anonymous-temporal-attention-v2"):
         _write_run_state("building_train")
@@ -426,7 +430,9 @@ def run() -> dict[str, Any]:
         trainable = [name for name, parameter in model.named_parameters() if parameter.requires_grad]
         if any(name.startswith("source.") for name in trainable):
             raise RuntimeError("anonymous attention unfroze P065")
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if not torch.cuda.is_available():
+            raise RuntimeError("anonymous temporal attention V2 requires CUDA by frozen protocol")
+        device = torch.device("cuda")
         _write_run_state(
             "training",
             train_worlds=len(train),
@@ -452,7 +458,40 @@ def run() -> dict[str, Any]:
             ),
         )
 
-        _write_run_state("building_independent_dev", selected_epoch=int(selected_epoch))
+        selected_runtime_key = list(_selection_key(
+            model,
+            validation,
+            thresholds=thresholds,
+            prominence=prominence,
+            device=device,
+        ))
+        branch_state = {
+            name: value.detach().cpu().clone()
+            for name, value in model.state_dict().items()
+            if not name.startswith("source.")
+        }
+        SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "kind": "anonymous_temporal_attention_v2_selected_state",
+                "source_p065_sha256": digest,
+                "protocol": PROTOCOL,
+                "selected_epoch": int(selected_epoch),
+                "selected_validation_loss": float(selected_loss),
+                "selected_validation_runtime_key": selected_runtime_key,
+                "state_dict": branch_state,
+                "helper_sha256": sha256_file(Path(__file__)),
+            },
+            SELECTED_STATE,
+        )
+        selected_state_sha256 = sha256_file(SELECTED_STATE)
+
+        _write_run_state(
+            "building_independent_dev",
+            selected_epoch=int(selected_epoch),
+            selected_validation_runtime_key=selected_runtime_key,
+            selected_state_sha256=selected_state_sha256,
+        )
         independent = _build_examples(
             "anonymous-attention-independent-dev-v2",
             PROTOCOL["independent_dev_seed"],
@@ -470,11 +509,6 @@ def run() -> dict[str, Any]:
         ))
         acceptance = _acceptance(baseline, candidate)
 
-        branch_state = {
-            name: value.detach().cpu()
-            for name, value in model.state_dict().items()
-            if not name.startswith("source.")
-        }
         if acceptance["pass"]:
             BRANCH.parent.mkdir(parents=True, exist_ok=True)
             torch.save(
@@ -484,6 +518,7 @@ def run() -> dict[str, Any]:
                     "protocol": PROTOCOL,
                     "selected_epoch": int(selected_epoch),
                     "state_dict": branch_state,
+                    "selected_state_sha256": selected_state_sha256,
                 },
                 BRANCH,
             )
@@ -499,6 +534,7 @@ def run() -> dict[str, Any]:
             ),
             "selected_epoch": int(selected_epoch),
             "selected_validation_loss": float(selected_loss),
+            "selected_validation_runtime_key": selected_runtime_key,
             "history": history,
             "independent_dev_baseline": baseline,
             "independent_dev_candidate": candidate,
@@ -511,6 +547,10 @@ def run() -> dict[str, Any]:
                 if not acceptance["pass"]
                 else {"path": str(BRANCH.relative_to(ROOT)), "sha256": sha256_file(BRANCH)}
             ),
+            "selected_state": {
+                "path": str(SELECTED_STATE.relative_to(ROOT)),
+                "sha256": selected_state_sha256,
+            },
             "reviewed_real_used": False,
             "production_action": "none_P065_retained",
             "seed_disposition": "train/validation/independent-dev/model seeds consumed; do not reuse",

@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-06",
+  "decoder_contract": "P065 thresholds and peak prominence remain exact; no candidate calibration",
+  "entry_contract": "P065 entry function remains exact and frozen",
+  "helper_sha256": "0f66a31c78c3b5d333acb8166ce29ebfd49907d095696e383407465fcfdf945d",
+  "identity_policy": "same-camera anonymous person sets at fixed causal lags; no numeric track ID, appearance/ReID, names or cross-camera identity",
+  "input_contract": "attention sees only frozen P065 exit person embeddings; exact-zero exit raw input columns therefore remain excluded",
+  "kind": "passage_anonymous_temporal_attention_v2_freeze",
+  "model_initialization_contract": "torch model_seed is applied before constructing query/key/value/project parameters and is reset by the shared trainer before optimization",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "1d1261eb502bcd6210ac5e82bf9de19abd17733676952408f49654f7ed4f0824",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "071174bd857fb2699e5a097a869fa6b9fcc681d323f08dbd8e7e76dbd5a9a37b",
+    "pipeline/passage/training/synthetic.py": "acf9a13296d21b64047adf1d0ac77522b58848a4bf58dc00820e56968a5754e1",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "attention_lags_steps": [
+      1,
+      4,
+      8,
+      16,
+      32
+    ],
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 8,
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "independent_dev_seed": 2026122953,
+    "learning_rate": 0.0003,
+    "model_seed": 2026122954,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 96,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.01,
+      "tangential_edge_transfer": 16
+    },
+    "train_seed": 2026122951,
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 48,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026122952,
+    "weight_decay": 0.0001
+  },
+  "question": "Can identity-free same-camera temporal attention before person pooling recover dense sequential exits without precision regression?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_train_validation_or_independent_dev_generation",
+  "synthetic_acceptance": {
+    "dense_error_reduction_min": 2,
+    "dense_fp_increase_max": 1,
+    "duplicate_increase_max": 1,
+    "local_error_increase_max": 1,
+    "multi_error_increase_max": 1,
+    "overall_error_reduction_min": 2,
+    "overall_precision_regression_max": 0.01,
+    "overall_recall_regression_max": 0.0,
+    "wrong_direction_increase_max": 1
+  },
+  "technical_smoke": {
+    "active_branch_max_abs_delta_vs_P065_exit": 0.21916961669921875,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "excluded_exit_input_max_abs_error": 0.0,
+    "exit_zero_columns": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+    ],
+    "future_causality_max_abs_error": 0.0,
+    "identity_policy": "same-camera anonymous sets only; no track IDs, appearance, names or cross-camera linkage",
+    "person_permutation_max_abs_error": 9.5367431640625e-07,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  }
+}
