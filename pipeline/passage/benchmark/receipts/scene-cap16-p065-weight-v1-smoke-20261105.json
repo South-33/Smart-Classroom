@@ -1,0 +1,21 @@
+{
+  "baseline_feature_parity": true,
+  "camera_meta_exact": true,
+  "date": "2026-11-05",
+  "entry_events_exact": true,
+  "exit_state_sha256": "b499cb792da90ba7c97ce504c598315a953115e159f201b5bf6c5092b775b002",
+  "helper_sha256": "9f9e0f0b0e1d14d4803eedc2c444b85aee532f89486298f8284993e19109ad30",
+  "kind": "passage_scene_cap16_p065_weight_v1_smoke",
+  "lifecycle_exact": true,
+  "max_live_tokens": 11,
+  "no_optimizer": true,
+  "permutation_atol": 2e-06,
+  "permutation_logit_max_error": 1.430511474609375e-06,
+  "policy": "Technical-only smoke. Proves exact P065 weights can consume cap16 observations with top8/camera-meta parity and fixed entry/settlement behavior. No scientific population, training, threshold selection, holdout, reviewed-real use, runtime change, or production change.",
+  "schema_version": 1,
+  "seed": 2026121314,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "top8_prefix_parity": true,
+  "worlds": 11
+}

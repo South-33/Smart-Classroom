@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-05",
+  "error": "cap16 replay changed lifecycle normalization from cap8 1/8 units to cap16 1/16 units; pure tokens-only contract therefore required restoring baseline lifecycle tensor",
+  "kind": "passage_scene_cap16_p065_weight_v1_technical_abort",
+  "policy": "Technical implementation diagnosis only. No model-quality inference; no dev/holdout/reviewed-real use.",
+  "production_action": "none_P065_retained",
+  "provenance_note": "A concurrent in-memory technical process later wrote a smoke file with seed 1311 but the post-fix helper hash; that mixed-provenance file was deleted and is not evidence.",
+  "schema_version": 1,
+  "scientific_generation_started": false,
+  "seed": 2026121311,
+  "seed_disposition": "consumed_technical_only_do_not_reuse",
+  "stage": "technical_smoke"
+}
