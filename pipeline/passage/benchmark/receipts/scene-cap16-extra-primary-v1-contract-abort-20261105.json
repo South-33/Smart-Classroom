@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-05",
+  "decision": "retired_before_scientific_evidence",
+  "freeze_sha256": "0bef236613b1348991c2e496fbe21a97e653bcab184cc565020d9e782fb3b1ee",
+  "helper_sha256": "9d592737f912d3da246be85418e709e6ada69f6a9f5ee1f15a988437425c89ab",
+  "kind": "passage_scene_cap16_extra_primary_v1_contract_abort",
+  "process_action": "Concurrent science process was stopped after acquiring the heavy-job lock and before any valid result receipt existed.",
+  "production_action": "none_P065_retained",
+  "reason": "Primary-exit supplementation violates the frozen Passage contract that P065 primary exit remain exact; learned slots 9-16 evidence is limited to an overflow/multiplicity supplement.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_result": null,
+  "seed_disposition": {
+    "dev_seed_2026121613": "unused_retired_with_invalid_protocol",
+    "model_seed_2026121614": "unused_retired_with_invalid_protocol",
+    "reserved_holdout_seed_2026121615": "unused_retired_with_invalid_protocol",
+    "technical_seed_2026121622": "consumed_technical_only_do_not_reuse",
+    "train_seed_2026121612": "conservatively_retired_generation_may_have_started"
+  },
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "technical_smoke_sha256": "256db4845a8bfd41e9cce37b8efbbd6d68499b482743bcbe71c242e417fcf415"
+}
