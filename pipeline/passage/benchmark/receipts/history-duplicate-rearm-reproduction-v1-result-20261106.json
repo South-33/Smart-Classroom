@@ -1,0 +1,825 @@
+{
+  "baseline": {
+    "by_pattern": {
+      "continuous_counterflow": {
+        "duplicates": 2,
+        "f1": 0.7096774193548387,
+        "fn": 7,
+        "fp": 2,
+        "precision": 0.8461538461538461,
+        "recall": 0.6111111111111112,
+        "tp": 11,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_out_and_back": {
+        "duplicates": 0,
+        "f1": 0.9090909090909091,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "tp": 10,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_repeated_entry": {
+        "duplicates": 0,
+        "f1": 0.7142857142857143,
+        "fn": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5555555555555556,
+        "tp": 10,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "dense_counterflow": {
+        "duplicates": 3,
+        "f1": 0.6666666666666665,
+        "fn": 2,
+        "fp": 4,
+        "precision": 0.6,
+        "recall": 0.75,
+        "tp": 6,
+        "worlds": 4,
+        "wrong_direction": 1
+      },
+      "dense_double_entry": {
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 6,
+        "worlds": 4,
+        "wrong_direction": 0
+      },
+      "dense_double_exit": {
+        "duplicates": 0,
+        "f1": 0.7142857142857143,
+        "fn": 1,
+        "fp": 3,
+        "precision": 0.625,
+        "recall": 0.8333333333333334,
+        "tp": 5,
+        "worlds": 4,
+        "wrong_direction": 1
+      },
+      "dense_entry": {
+        "duplicates": 1,
+        "f1": 0.6153846153846154,
+        "fn": 4,
+        "fp": 1,
+        "precision": 0.8,
+        "recall": 0.5,
+        "tp": 4,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_exit": {
+        "duplicates": 0,
+        "f1": 0.875,
+        "fn": 1,
+        "fp": 1,
+        "precision": 0.875,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 1
+      },
+      "dense_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 16,
+        "wrong_direction": 0
+      },
+      "dense_sequential_exit": {
+        "duplicates": 1,
+        "f1": 0.8739495798319328,
+        "fn": 11,
+        "fp": 4,
+        "precision": 0.9285714285714286,
+        "recall": 0.8253968253968254,
+        "tp": 52,
+        "worlds": 16,
+        "wrong_direction": 2
+      },
+      "dense_sequential_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_sequential_turnback": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_shuttle": {
+        "duplicates": 2,
+        "f1": 0.8627450980392156,
+        "fn": 5,
+        "fp": 2,
+        "precision": 0.9166666666666666,
+        "recall": 0.8148148148148148,
+        "tp": 22,
+        "worlds": 4,
+        "wrong_direction": 0
+      },
+      "dense_turnback": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 13,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 16,
+        "wrong_direction": 0
+      },
+      "edge_linger_pair_negative": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 1,
+        "wrong_direction": 0
+      },
+      "exit_return_entry": {
+        "duplicates": 0,
+        "f1": 0.6666666666666666,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "tp": 2,
+        "worlds": 2,
+        "wrong_direction": 0
+      },
+      "local_double_entry": {
+        "duplicates": 0,
+        "f1": 0.6666666666666666,
+        "fn": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "tp": 8,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_double_exit": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_entry_single_confuser": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_opposite_crossings": {
+        "duplicates": 1,
+        "f1": 0.8666666666666666,
+        "fn": 3,
+        "fp": 1,
+        "precision": 0.9285714285714286,
+        "recall": 0.8125,
+        "tp": 13,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "opposite_close": {
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 3,
+        "worlds": 2,
+        "wrong_direction": 0
+      },
+      "ordinary": {
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "worlds": 1,
+        "wrong_direction": 0
+      },
+      "reverse_edge_linger_pair_negative": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 1,
+        "wrong_direction": 0
+      }
+    },
+    "overall": {
+      "duplicates": 10,
+      "f1": 0.7899159663865547,
+      "fn": 61,
+      "fp": 39,
+      "precision": 0.8281938325991189,
+      "recall": 0.7550200803212851,
+      "tp": 188,
+      "wrong_direction": 5
+    }
+  },
+  "date": "2026-11-06",
+  "decision": "diagnosis_complete_no_model_selection",
+  "delta_v57_minus_p065": {
+    "duplicates": 5,
+    "fn": -1,
+    "fp": 4,
+    "tp": 1,
+    "wrong_direction": 0
+  },
+  "focus_patterns": {
+    "dense_sequential_exit": {
+      "baseline": {
+        "duplicates": 1,
+        "f1": 0.8739495798319328,
+        "fn": 11,
+        "fp": 4,
+        "precision": 0.9285714285714286,
+        "recall": 0.8253968253968254,
+        "tp": 52,
+        "worlds": 16,
+        "wrong_direction": 2
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 1,
+        "fn": -1,
+        "fp": 1,
+        "tp": 1,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 2,
+        "f1": 0.8760330578512397,
+        "fn": 10,
+        "fp": 5,
+        "precision": 0.9137931034482759,
+        "recall": 0.8412698412698413,
+        "tp": 53,
+        "worlds": 16,
+        "wrong_direction": 2
+      }
+    },
+    "dense_sequential_no_crossing": {
+      "baseline": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      }
+    },
+    "dense_sequential_turnback": {
+      "baseline": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      }
+    },
+    "local_double_exit": {
+      "baseline": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "worlds": 8,
+        "wrong_direction": 0
+      }
+    },
+    "local_dual_passby": {
+      "baseline": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      }
+    },
+    "local_exit_single_confuser": {
+      "baseline": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "v57": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\history-duplicate-rearm-reproduction-v1-freeze-20261106.json",
+    "sha256": "b93024cfb646f410effcaf8fdd888ac70f46cff84746ee91e4b4f63bee0fb3a2"
+  },
+  "helper_sha256": "7ac8aff90c4b80e4523581e0cce537233a349b2bd1be7a8873ffd1f721d8bde8",
+  "kind": "passage_history_duplicate_rearm_reproduction_v1_result",
+  "models": {
+    "p065": {
+      "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "v57_rejected_probe_only": {
+      "path": "pipeline\\passage\\output\\tmp\\scene-crossing-history-set-v57-20261106.pt",
+      "sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967"
+    }
+  },
+  "production_action": "none_P065_retained",
+  "reproduction_summary": {
+    "sequential_control_fp_delta": 0,
+    "sequential_exit_duplicate_delta": 1,
+    "sequential_exit_tp_delta": 1,
+    "single_confuser_duplicate_delta": 0
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "v57": {
+    "by_pattern": {
+      "continuous_counterflow": {
+        "duplicates": 4,
+        "f1": 0.6666666666666666,
+        "fn": 7,
+        "fp": 4,
+        "precision": 0.7333333333333333,
+        "recall": 0.6111111111111112,
+        "tp": 11,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_out_and_back": {
+        "duplicates": 0,
+        "f1": 0.9090909090909091,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "tp": 10,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "continuous_repeated_entry": {
+        "duplicates": 0,
+        "f1": 0.7142857142857143,
+        "fn": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5555555555555556,
+        "tp": 10,
+        "worlds": 6,
+        "wrong_direction": 0
+      },
+      "dense_counterflow": {
+        "duplicates": 4,
+        "f1": 0.631578947368421,
+        "fn": 2,
+        "fp": 5,
+        "precision": 0.5454545454545454,
+        "recall": 0.75,
+        "tp": 6,
+        "worlds": 4,
+        "wrong_direction": 1
+      },
+      "dense_double_entry": {
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 6,
+        "worlds": 4,
+        "wrong_direction": 0
+      },
+      "dense_double_exit": {
+        "duplicates": 0,
+        "f1": 0.8,
+        "fn": 0,
+        "fp": 3,
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "tp": 6,
+        "worlds": 4,
+        "wrong_direction": 1
+      },
+      "dense_entry": {
+        "duplicates": 1,
+        "f1": 0.6153846153846154,
+        "fn": 4,
+        "fp": 1,
+        "precision": 0.8,
+        "recall": 0.5,
+        "tp": 4,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_exit": {
+        "duplicates": 0,
+        "f1": 0.875,
+        "fn": 1,
+        "fp": 1,
+        "precision": 0.875,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 1
+      },
+      "dense_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 16,
+        "wrong_direction": 0
+      },
+      "dense_sequential_exit": {
+        "duplicates": 2,
+        "f1": 0.8760330578512397,
+        "fn": 10,
+        "fp": 5,
+        "precision": 0.9137931034482759,
+        "recall": 0.8412698412698413,
+        "tp": 53,
+        "worlds": 16,
+        "wrong_direction": 2
+      },
+      "dense_sequential_no_crossing": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_sequential_turnback": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "dense_shuttle": {
+        "duplicates": 2,
+        "f1": 0.84,
+        "fn": 6,
+        "fp": 2,
+        "precision": 0.9130434782608695,
+        "recall": 0.7777777777777778,
+        "tp": 21,
+        "worlds": 4,
+        "wrong_direction": 0
+      },
+      "dense_turnback": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 12,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 16,
+        "wrong_direction": 0
+      },
+      "edge_linger_pair_negative": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 1,
+        "wrong_direction": 0
+      },
+      "exit_return_entry": {
+        "duplicates": 0,
+        "f1": 0.6666666666666666,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "tp": 2,
+        "worlds": 2,
+        "wrong_direction": 0
+      },
+      "local_double_entry": {
+        "duplicates": 0,
+        "f1": 0.6666666666666666,
+        "fn": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "tp": 8,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_double_exit": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_entry_single_confuser": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "local_opposite_crossings": {
+        "duplicates": 2,
+        "f1": 0.8387096774193549,
+        "fn": 3,
+        "fp": 2,
+        "precision": 0.8666666666666667,
+        "recall": 0.8125,
+        "tp": 13,
+        "worlds": 8,
+        "wrong_direction": 0
+      },
+      "opposite_close": {
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 3,
+        "worlds": 2,
+        "wrong_direction": 0
+      },
+      "ordinary": {
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "worlds": 1,
+        "wrong_direction": 0
+      },
+      "reverse_edge_linger_pair_negative": {
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "worlds": 1,
+        "wrong_direction": 0
+      }
+    },
+    "overall": {
+      "duplicates": 15,
+      "f1": 0.7858627858627858,
+      "fn": 60,
+      "fp": 43,
+      "precision": 0.8146551724137931,
+      "recall": 0.7590361445783133,
+      "tp": 189,
+      "wrong_direction": 5
+    }
+  },
+  "worlds": 175
+}
