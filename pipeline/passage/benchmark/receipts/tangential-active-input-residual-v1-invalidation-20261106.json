@@ -1,0 +1,24 @@
+{
+  "consumed_seed_collision": {
+    "prior_experiment": "subject-fragment-crop-reproduction-v1",
+    "seed": 2026124301
+  },
+  "date": "2026-11-06",
+  "decision": "invalid_during_train_generation_before_selection",
+  "invalidated_freeze": "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-freeze-20261106.json",
+  "kind": "passage_tangential_active_input_residual_v1_invalidation",
+  "next": "Retain the exact architecture, supervision, selection and acceptance contracts; refreeze v2 with fresh 20261244xx scientific/model seeds before generating data.",
+  "observed_stage": "building_train",
+  "persistent_artifacts_observed": {
+    "branch": false,
+    "new_dataset_cache_completed": false,
+    "result": false,
+    "selected_state": false
+  },
+  "production_action": "none_P065_retained",
+  "reason": "The v1 freeze reused scientific seed 2026124301 immediately after subject-fragment-crop-reproduction-v1 consumed that seed. Passage experiment protocol treats consumed scientific seed numbers as unavailable even across different helpers. A v1 process entered building_train before the collision was caught and was terminated immediately. No validation, optimizer training, model selection, independent dev, result, selected state, or branch artifact was produced.",
+  "reviewed_real_used": false,
+  "run_state": "pipeline/passage/benchmark/receipts/tangential-active-input-residual-v1-run-state-20261106.json",
+  "schema_version": 1,
+  "seed_disposition": "2026124301/4302/4303/4304 retired for this branch; do not reuse. 4301 was already consumed by the crop census and the v1 generator start."
+}

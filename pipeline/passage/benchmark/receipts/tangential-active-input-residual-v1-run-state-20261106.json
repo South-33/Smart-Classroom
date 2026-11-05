@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-06",
+  "helper_sha256": "dccd68a1eb9e6d63528b0e1b39cb12e43fed464d76bda69fc07ed32a46ee7105",
+  "independent_dev_seed": 2026124303,
+  "kind": "passage_tangential_active_input_residual_v1_run_state",
+  "model_seed": 2026124304,
+  "schema_version": 1,
+  "stage": "building_train",
+  "train_seed": 2026124301,
+  "validation_seed": 2026124302
+}
