@@ -1,0 +1,15 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_temporal_set_exit_decoder_v2_real_execution_abort",
+  "date": "2026-11-06",
+  "stage": "reviewed_real_baseline",
+  "baseline_sessions_completed_before_host_termination": 40,
+  "manifest_sessions": 267,
+  "candidate_scoring_started": false,
+  "candidate_result_observed": false,
+  "process_exit_code": 4294967295,
+  "original_real_protocol_sha256": "6e4fbfc5dbce66d3e174e52521f8317d09f9ae4656398364da7be9ba9c73aa39",
+  "candidate_sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967",
+  "interpretation": "Technical execution abort during the P065 baseline replay. The frozen V57 candidate was not scored and no candidate reviewed-real result was observed. Resume may change only execution chunking, not candidate, manifest, gate, model settings or scoring semantics.",
+  "production_action": "none_P065_retained"
+}

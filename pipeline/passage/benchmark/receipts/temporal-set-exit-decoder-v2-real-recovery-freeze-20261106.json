@@ -1,0 +1,50 @@
+{
+  "candidate": {
+    "path": "pipeline\\passage\\output\\tmp\\scene-crossing-history-set-v57-20261106.pt",
+    "sha256": "fac0334fbb154e1d7b0a72fd33151889bd99908ab483c9ec7cca4f0d0e886967"
+  },
+  "chunk_count": 9,
+  "chunk_size": 30,
+  "date": "2026-11-06",
+  "execution_abort": {
+    "candidate_scoring_started": false,
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-real-execution-abort-20261106.json",
+    "sha256": "59fe3b4dac606292c4133dbc0a8747db4dd949328c5edc179257d5211df5b21b"
+  },
+  "execution_order": "complete_all_baseline_chunks_then_all_candidate_chunks_then_finalize",
+  "helper_sha256": "4d5b169e991143fdaf8a3ad0d593242566bcb46364ffe6c8a4991f56ab312384",
+  "kind": "passage_temporal_set_exit_decoder_v2_real_recovery_freeze",
+  "original_protocol": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-real-freeze-20261106.json",
+    "real_acceptance": {
+      "duplicate_increase_max": 0,
+      "fn_reduction_min": 2,
+      "fp_increase_max": 0,
+      "precision_regression_max": 0.0,
+      "recall_gain_min": 1e-09,
+      "tp_gain_min": 2,
+      "wrong_direction_increase_max": 0
+    },
+    "sha256": "6e4fbfc5dbce66d3e174e52521f8317d09f9ae4656398364da7be9ba9c73aa39"
+  },
+  "production_action": "none_P065_retained",
+  "reason": "Original helper was terminated by the execution host during P065 baseline after 40/267 sessions. Candidate scoring never started. Recovery changes only fixed-size execution chunking.",
+  "reviewed_real_candidate_used_before_freeze": false,
+  "reviewed_real_manifest": {
+    "path": "pipeline\\passage\\review\\labels\\passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611"
+  },
+  "runtime_freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\temporal-set-exit-decoder-v2-runtime-freeze-20261106.json",
+    "sha256": "647cb93cd07c4712bddbf35dbd5644d95887d77a2a2d4cf3498531f818abbf1b"
+  },
+  "schema_version": 1,
+  "scoring_semantics": "benchmark_installed_scene_crossing_suite unchanged; session filter only partitions the frozen manifest",
+  "session_count": 267,
+  "session_ids_sha256": "ea4f6b8cf2abead13c938592de4fa3c22d579d553763b6cfc035a8656558697c",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_any_candidate_reviewed_real_scoring"
+}
