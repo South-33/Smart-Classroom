@@ -198,10 +198,7 @@ def settled_events_from_snapshot(
 
     output: list[SettledEvent] = []
     for event in snapshot.get("events") or ():
-        evidence = [row for row in (event.get("source"), event.get("arrival")) if row]
-        timestamps = tuple(float(row["evidence_timestamp_ms"]) for row in evidence)
-        if not timestamps:
-            timestamps = (float(event["timestamp_ms"]),)
+        timestamps = (float(event["timestamp_ms"]),)
         output.append(
             SettledEvent(
                 stream_id=str(stream_id),

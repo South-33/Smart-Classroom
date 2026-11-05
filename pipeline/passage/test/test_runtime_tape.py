@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 
+from pipeline.passage.training.runtime_replay import settled_events_from_snapshot
 from pipeline.passage.training.runtime_tape import (
     BoundaryPrediction,
     RUNTIME_OBSERVATION_KEYS,
@@ -9,6 +10,34 @@ from pipeline.passage.training.runtime_tape import (
     recorded_runtime_tape,
     settle_boundary_predictions,
 )
+
+
+def test_replay_scoring_time_is_invariant_to_endpoint_identity_metadata() -> None:
+    snapshot = {
+        "events": [
+            {
+                "direction": "exit",
+                "timestamp_ms": 1_050.0,
+                "emitted_at_ms": 1_750.0,
+                "settlement": "joint_scene",
+                "evidence_ids": ["passage:test:0"],
+                "source": {
+                    "camera_role": "inside",
+                    "evidence_timestamp_ms": 900.0,
+                    "track_id": 7,
+                },
+                "arrival": {
+                    "camera_role": "outside",
+                    "evidence_timestamp_ms": 1_200.0,
+                    "track_id": 12,
+                },
+            }
+        ]
+    }
+
+    [event] = settled_events_from_snapshot(snapshot, stream_id="test")
+
+    assert event.evidence_timestamps_ms == (1_050.0,)
 
 
 def _recording_sample(sample_index: int, timestamp_ms: float) -> dict[str, object]:
