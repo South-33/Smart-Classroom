@@ -49,6 +49,7 @@ RETIRED_TRACKLET_MAX_AGE_MS = 2_500.0
 V46_LOST_TRACKLET_POLICY = "recent_lost_sfsort_tokens_motion_marker"
 LOST_TRACKLET_POLICY = V46_LOST_TRACKLET_POLICY
 RETIRED_MEMORY_TRACKLET_POLICY = "recent_lost_and_retired_sfsort_tokens_motion_markers"
+RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY = "exit_only_entry_masks_retired"
 CAMERA_META_DIM = 4
 CAMERA_EMBED_DIM = 64
 PERSON_EMBED_DIM = 32
@@ -427,13 +428,19 @@ class _SceneCrossingDirectionalStepKernel(nn.Module):
         super().__init__()
         self.entry = _SceneCrossingStepKernel(model)
         self.exit = _SceneCrossingStepKernel(model.exit_expert)
+        self.entry_excludes_retired_tracklets = bool(
+            model.entry_excludes_retired_tracklets
+        )
         self.history_size = 2 * max(model.DILATIONS)
         self.register_buffer("layers", torch.arange(len(model.DILATIONS)).unsqueeze(-1))
         self.register_buffer("delays", torch.tensor([(2 * d, d) for d in model.DILATIONS]))
 
     def forward(self, people, people_mask, camera_meta, history, index):
         taps = history[:, self.layers, (index - self.delays) % self.history_size, :]
-        entry, entry_inputs = self.entry(people, people_mask, camera_meta, taps[0])
+        entry_mask = people_mask
+        if self.entry_excludes_retired_tracklets:
+            entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+        entry, entry_inputs = self.entry(people, entry_mask, camera_meta, taps[0])
         exit, exit_inputs = self.exit(people, people_mask, camera_meta, taps[1])
         logits = torch.stack((
             self.entry.model.head(entry).reshape(len(DIRECTIONS), len(EVENT_LANES))[0],
@@ -480,12 +487,16 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
     def __init__(self) -> None:
         super().__init__()
         self.exit_expert = SceneCrossingModel()
+        self.entry_excludes_retired_tracklets = False
 
     def forward(
         self, people: torch.Tensor, people_mask: torch.Tensor,
         camera_meta: torch.Tensor, lifecycle_events: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        entry = super().forward(people, people_mask, camera_meta, lifecycle_events)
+        entry_mask = people_mask
+        if self.entry_excludes_retired_tracklets:
+            entry_mask = people_mask & (people[..., BASE_PERSON_DIM] != -2.0)
+        entry = super().forward(people, entry_mask, camera_meta, lifecycle_events)
         exit = self.exit_expert(people, people_mask, camera_meta, lifecycle_events)
         return torch.stack((entry[..., 0, :], exit[..., 1, :]), dim=-2)
 
@@ -1041,9 +1052,7 @@ class SceneCrossingFeatureStream:
                     self._track_last_token.pop(key, None)
             return torch.from_numpy(people), torch.from_numpy(people_mask), active_people
 
-        retained_candidates: list[
-            tuple[float, tuple[str, int], float]
-        ] = []
+        lost_candidates: list[tuple[float, tuple[str, int]]] = []
         if self.retain_lost_tracklets and lost_ids:
             for track_id in lost_ids:
                 key = (str(slot_id), int(track_id))
@@ -1052,7 +1061,10 @@ class SceneCrossingFeatureStream:
                     continue
                 missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
                 if missing_age_ms <= self.lost_tracklet_max_age_ms + 1e-9:
-                    retained_candidates.append((missing_age_ms, key, -1.0))
+                    lost_candidates.append((missing_age_ms, key))
+        lost_candidates.sort(key=lambda row: (row[0], row[1][1]))
+
+        retired_candidates: list[tuple[float, tuple[str, int]]] = []
         if self.retain_retired_tracklets:
             for key in tuple(self._track_seen_lost):
                 if key[0] != slot or key[1] in known_ids:
@@ -1063,20 +1075,35 @@ class SceneCrossingFeatureStream:
                     continue
                 missing_age_ms = max(0.0, float(timestamp_ms) - history[-1].timestamp_ms)
                 if missing_age_ms <= self.retired_tracklet_max_age_ms + 1e-9:
-                    retained_candidates.append((missing_age_ms, key, -2.0))
+                    retired_candidates.append((missing_age_ms, key))
                 else:
                     self._track_seen_lost.discard(key)
-        retained_candidates.sort(key=lambda row: (row[0], row[1][1], row[2]))
+        retired_candidates.sort(key=lambda row: (row[0], row[1][1]))
+
         retained_keys: set[tuple[str, int]] = set()
-        if len(ranked) < MAX_PEOPLE:
-            for missing_age_ms, key, marker in retained_candidates[
-                : MAX_PEOPLE - len(ranked)
-            ]:
+        available = MAX_PEOPLE - len(ranked)
+        if available > 0:
+            # V56 is a strict extension of the V46 feature contract: active
+            # tokens and currently-lost tokens keep their exact prefix and
+            # priority. Retired fragments may use only slots V46 would have
+            # left empty, so a newer retired fragment can never displace a
+            # still-lost token.
+            for missing_age_ms, key in lost_candidates[:available]:
+                token = self._track_last_token[key].copy()
+                token[BASE_PERSON_DIM] = -1.0
+                token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
+                index = int(np.count_nonzero(people_mask))
+                people[index] = token
+                people_mask[index] = True
+                retained_keys.add(key)
+            available = MAX_PEOPLE - int(np.count_nonzero(people_mask))
+        if available > 0:
+            for missing_age_ms, key in retired_candidates[:available]:
                 token = self._track_last_token[key].copy()
                 # Live motion usability is 0/1. Reserve -1 for tracker-lost
                 # tokens and -2 for a recently retired local fragment. This
                 # preserves anonymous continuity without widening the model.
-                token[BASE_PERSON_DIM] = marker
+                token[BASE_PERSON_DIM] = -2.0
                 token[BASE_PERSON_DIM + 1] = min(2.0, missing_age_ms / 250.0)
                 index = int(np.count_nonzero(people_mask))
                 people[index] = token
@@ -1401,6 +1428,21 @@ def load_scene_crossing_checkpoint(
             "expected": "finite 0..1",
             "actual": peak_prominence,
         }
+    retired_direction_policy = architecture.get("retired_memory_direction_policy")
+    if retired_direction_policy is not None and (
+        checkpoint_version != RETIRED_MEMORY_CHECKPOINT_VERSION
+        or architecture.get("direction_experts") != 2
+        or retired_direction_policy != RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY
+    ):
+        mismatches["retired_memory_direction_policy"] = {
+            "expected": (
+                RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY
+                if checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
+                and architecture.get("direction_experts") == 2
+                else None
+            ),
+            "actual": retired_direction_policy,
+        }
     if checkpoint_version not in {
         V46_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
@@ -1457,6 +1499,11 @@ def load_scene_crossing_checkpoint(
         raise ValueError("scene crossing checkpoint is missing state_dict")
     model = _model_for_checkpoint(architecture, checkpoint_version)
     model.load_state_dict(state_dict)
+    if (
+        isinstance(model, SceneCrossingDirectionalModel)
+        and retired_direction_policy == RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY
+    ):
+        model.entry_excludes_retired_tracklets = True
     model.eval()
     metadata = dict(payload)
     metadata["architecture"] = dict(architecture)

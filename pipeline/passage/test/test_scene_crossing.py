@@ -23,6 +23,7 @@ from pipeline.passage.scene_crossing import (
     LOST_TRACKLET_MAX_AGE_MS,
     LOST_TRACKLET_POLICY,
     RETIRED_MEMORY_CHECKPOINT_VERSION,
+    RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY,
     RETIRED_MEMORY_TRACKLET_POLICY,
     RETIRED_TRACKLET_MAX_AGE_MS,
     MOTION_DIM,
@@ -223,15 +224,49 @@ def test_directional_retired_memory_checkpoint_loads_v56_runtime(tmp_path: Path)
     payload["checkpoint_version"] = RETIRED_MEMORY_CHECKPOINT_VERSION
     payload["architecture"]["lost_tracklet_policy"] = RETIRED_MEMORY_TRACKLET_POLICY
     payload["architecture"]["retired_tracklet_max_age_ms"] = RETIRED_TRACKLET_MAX_AGE_MS
+    payload["architecture"]["retired_memory_direction_policy"] = (
+        RETIRED_MEMORY_DIRECTIONAL_EXIT_ONLY
+    )
     torch.save(payload, path)
 
     loaded, metadata, _sha256 = load_scene_crossing_checkpoint(path)
     runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="directional-v56")
 
     assert isinstance(loaded, SceneCrossingDirectionalModel)
+    assert loaded.entry_excludes_retired_tracklets is True
     assert metadata["checkpoint_version"] == RETIRED_MEMORY_CHECKPOINT_VERSION
     assert runtime.features.retain_lost_tracklets is True
     assert runtime.features.retain_retired_tracklets is True
+
+
+def test_directional_retired_memory_is_exit_only_with_streaming_parity() -> None:
+    torch.manual_seed(20261105)
+    model = SceneCrossingDirectionalModel().eval()
+    model.entry_excludes_retired_tracklets = True
+    people, mask, camera = _random_inputs(48)
+    mask[..., 0] = True
+    people[..., 0, BASE_PERSON_DIM] = -2.0
+    entry_mask = mask & (people[..., BASE_PERSON_DIM] != -2.0)
+
+    with torch.inference_mode():
+        expected_entry = SceneCrossingModel.forward(
+            model, people, entry_mask, camera
+        )[..., 0, :]
+        expected_exit = model.exit_expert(people, mask, camera)[..., 1, :]
+        expected = torch.stack((expected_entry, expected_exit), dim=-2)
+        actual = model(people, mask, camera)
+        assert torch.equal(actual, expected)
+
+        state = model.new_step_state()
+        streamed = torch.stack(
+            [
+                model.forward_step(
+                    people[0, index], mask[0, index], camera[0, index], state
+                )
+                for index in range(48)
+            ]
+        ).unsqueeze(0)
+        assert torch.allclose(streamed, expected, atol=1e-5, rtol=1e-5)
 
 
 def test_directional_empty_step_preserves_full_kernel_state() -> None:
@@ -838,6 +873,67 @@ def test_scene_crossing_feature_stream_retains_retired_fragment_beside_respawn()
     assert frame.people[0, 0, BASE_PERSON_DIM].item() >= 0.0
     assert frame.people[0, 1, BASE_PERSON_DIM].item() == -2.0
     assert frame.camera_meta[0, 3].item() == pytest.approx(1.0 / MAX_PEOPLE)
+
+
+def test_scene_crossing_retired_memory_never_displaces_currently_lost_token() -> None:
+    stream = SceneCrossingFeatureStream(retain_retired_tracklets=True)
+    older = PersonTrack(track_id=2, bbox=(100, 100, 300, 700), confidence=0.8)
+    newer = PersonTrack(track_id=1, bbox=(350, 100, 550, 700), confidence=0.8)
+
+    stream.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=0.0,
+        frame_size=(1000, 1000),
+        person_tracks=(older,),
+        tracker_lifecycle={"active_track_ids": [2], "lost_track_ids": []},
+    )
+    stream.advance(0.0)
+    stream.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=800.0,
+        frame_size=(1000, 1000),
+        person_tracks=(newer,),
+        tracker_lifecycle={"active_track_ids": [1], "lost_track_ids": [2]},
+    )
+    stream.advance(800.0)
+    stream.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=900.0,
+        frame_size=(1000, 1000),
+        person_tracks=(),
+        tracker_lifecycle={"active_track_ids": [], "lost_track_ids": [1, 2]},
+    )
+    stream.advance(900.0)
+
+    active = tuple(
+        PersonTrack(
+            track_id=track_id,
+            bbox=(50 * track_id, 120, 50 * track_id + 120, 720),
+            confidence=0.9,
+        )
+        for track_id in range(3, 10)
+    )
+    stream.observe_stream(
+        slot_id="A",
+        camera_role="inside",
+        timestamp_ms=1_200.0,
+        frame_size=(1000, 1000),
+        person_tracks=active,
+        tracker_lifecycle={
+            "active_track_ids": list(range(3, 10)),
+            "lost_track_ids": [2],
+        },
+    )
+    frame = stream.advance(1_200.0)
+
+    assert frame is not None
+    assert frame.people_mask[0].sum().item() == MAX_PEOPLE
+    markers = frame.people[0, :, BASE_PERSON_DIM]
+    assert (markers == -1.0).sum().item() == 1
+    assert not (markers == -2.0).any()
 
 
 def test_scene_crossing_feature_stream_expires_retired_fragment_independently() -> None:
