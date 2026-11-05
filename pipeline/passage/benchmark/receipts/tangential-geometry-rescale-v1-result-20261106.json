@@ -1,0 +1,528 @@
+{
+  "adaptation_stats": {
+    "broad_preservation_only_worlds": 242,
+    "free_observable_exit_misses": 11,
+    "free_timesteps": 92,
+    "target_negative_worlds": 96,
+    "target_positive_worlds": 96
+  },
+  "branch": null,
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "add99b87c962ebcdbce31594ab78b15b397eba76703deea205504674ee344c66",
+  "history": [
+    {
+      "dev_focal_loss": 0.008928497714447167,
+      "dev_loss": 0.008928502037660997,
+      "dev_source_preservation_kl": 1.729285532158961e-08,
+      "epoch": 1,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006198484363723709
+    },
+    {
+      "dev_focal_loss": 0.008927372482314188,
+      "dev_loss": 0.008927373698309097,
+      "dev_source_preservation_kl": 4.863979635011045e-09,
+      "epoch": 2,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006196009775427564
+    },
+    {
+      "dev_focal_loss": 0.008927563005438167,
+      "dev_loss": 0.008927564412069053,
+      "dev_source_preservation_kl": 5.626523548366486e-09,
+      "epoch": 3,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006193507905293591
+    },
+    {
+      "dev_focal_loss": 0.008925343677971796,
+      "dev_loss": 0.0089253476211622,
+      "dev_source_preservation_kl": 1.5772761618460605e-08,
+      "epoch": 4,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.0061888637440345295
+    },
+    {
+      "dev_focal_loss": 0.00892297917021116,
+      "dev_loss": 0.008923014262425605,
+      "dev_source_preservation_kl": 1.4036885777782981e-07,
+      "epoch": 5,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006184181925522103
+    },
+    {
+      "dev_focal_loss": 0.008920006691064781,
+      "dev_loss": 0.008920126401598213,
+      "dev_source_preservation_kl": 4.788421337284746e-07,
+      "epoch": 6,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        44.0,
+        4.0,
+        2.0,
+        -0.8451327433628317
+      ],
+      "train_loss": 0.006180932012331562
+    },
+    {
+      "dev_focal_loss": 0.008918351308595399,
+      "dev_loss": 0.008918532935614093,
+      "dev_source_preservation_kl": 7.265080747731511e-07,
+      "epoch": 7,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        44.0,
+        4.0,
+        2.0,
+        -0.8451327433628317
+      ],
+      "train_loss": 0.006171468521828902
+    },
+    {
+      "dev_focal_loss": 0.008914678501787227,
+      "dev_loss": 0.00891502930760588,
+      "dev_source_preservation_kl": 1.4032232746101588e-06,
+      "epoch": 8,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006167823345209571
+    },
+    {
+      "dev_focal_loss": 0.008912903617542248,
+      "dev_loss": 0.008913371172550102,
+      "dev_source_preservation_kl": 1.8702200314149869e-06,
+      "epoch": 9,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006158201349162857
+    },
+    {
+      "dev_focal_loss": 0.008910882946415656,
+      "dev_loss": 0.008911504761001703,
+      "dev_source_preservation_kl": 2.487258344191203e-06,
+      "epoch": 10,
+      "selection_key": [
+        0.0,
+        0.0,
+        9.0,
+        0.0,
+        26.0,
+        45.0,
+        4.0,
+        2.0,
+        -0.8425720620842572
+      ],
+      "train_loss": 0.006155287774931416
+    }
+  ],
+  "independent_dev_baseline": {
+    "overall": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 3,
+          "tp": 11
+        },
+        "crowded": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 4
+        },
+        "dense_crowd": {
+          "fn": 28,
+          "fp": 28,
+          "tp": 53
+        },
+        "local_multiplicity": {
+          "fn": 5,
+          "fp": 1,
+          "tp": 27
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 5
+        },
+        "multi_crossing": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 38
+        },
+        "ordinary": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 40
+        }
+      },
+      "confusion": {
+        "fn": 55,
+        "fp": 33,
+        "tp": 184
+      },
+      "duplicates": 12,
+      "f1": 0.8070175438596491,
+      "precision": 0.847926267281106,
+      "recall": 0.7698744769874477,
+      "wrong_direction": 5
+    },
+    "tangential_exit": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 40
+        }
+      },
+      "confusion": {
+        "fn": 8,
+        "fp": 0,
+        "tp": 40
+      },
+      "duplicates": 0,
+      "f1": 0.9090909090909091,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "wrong_direction": 0
+    },
+    "tangential_exit_worlds": 48,
+    "tangential_turnback": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "tangential_turnback_worlds": 48
+  },
+  "independent_dev_candidate": {
+    "overall": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 3,
+          "tp": 11
+        },
+        "crowded": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 4
+        },
+        "dense_crowd": {
+          "fn": 28,
+          "fp": 27,
+          "tp": 53
+        },
+        "local_multiplicity": {
+          "fn": 5,
+          "fp": 1,
+          "tp": 27
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 5
+        },
+        "multi_crossing": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 38
+        },
+        "ordinary": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 40
+        }
+      },
+      "confusion": {
+        "fn": 55,
+        "fp": 32,
+        "tp": 184
+      },
+      "duplicates": 12,
+      "f1": 0.8087912087912088,
+      "precision": 0.8518518518518519,
+      "recall": 0.7698744769874477,
+      "wrong_direction": 5
+    },
+    "tangential_exit": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 40
+        }
+      },
+      "confusion": {
+        "fn": 8,
+        "fp": 0,
+        "tp": 40
+      },
+      "duplicates": 0,
+      "f1": 0.9090909090909091,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "wrong_direction": 0
+    },
+    "tangential_exit_worlds": 48,
+    "tangential_turnback": {
+      "by_family": {
+        "tangential_edge_transfer": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    },
+    "tangential_turnback_worlds": 48
+  },
+  "kind": "passage_tangential_geometry_rescale_v1_result",
+  "learned_geometry_scales": [
+    0.9895139932632446,
+    0.995762050151825,
+    1.0099143981933594,
+    1.0033987760543823,
+    1.0126709938049316,
+    1.0086861848831177
+  ],
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/independent-dev/model seeds consumed; do not reuse",
+  "selected_epoch": 6,
+  "selected_state": {
+    "path": "pipeline\\passage\\output\\tmp\\tangential-geometry-rescale-v1-selected-20261106.pt",
+    "sha256": "5bc17ac822e2472914d993c5ba94e1b3b2c9b551b82a2bbcf89fbd828a9b1329"
+  },
+  "selected_validation_loss": 0.008920126401598213,
+  "selected_validation_runtime_key": [
+    0.0,
+    0.0,
+    9.0,
+    0.0,
+    26.0,
+    44.0,
+    4.0,
+    2.0,
+    -0.8451327433628317
+  ],
+  "synthetic_acceptance": {
+    "checks": {
+      "continuous_stream_error": true,
+      "dense_crowd_error": true,
+      "duplicates": true,
+      "local_multiplicity_error": true,
+      "multi_crossing_error": true,
+      "overall_error_reduction": false,
+      "overall_fp": true,
+      "overall_precision": true,
+      "overall_recall": true,
+      "tangential_exit_fp": true,
+      "tangential_exit_tp_gain": false,
+      "turnback_fp": true,
+      "wrong_direction": true
+    },
+    "pass": false
+  },
+  "technical_smoke": {
+    "active_exit_max_abs_delta": 0.1046898365020752,
+    "entry_max_abs_error_vs_P065": 0.0,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "first_layer_exact_rescale_equivalence_max_abs_error": 1.1920928955078125e-07,
+    "future_causality_max_abs_error": 0.0,
+    "geometry_indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "motion_presence_indexes_frozen": [
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+    ],
+    "person_permutation_max_abs_error": 1.1920928955078125e-06,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "trainable_parameter_names": [
+      "exit_expert.person.0.log_scale"
+    ],
+    "trainable_parameters": 6,
+    "zeroed_input_perturbation_max_abs_error": 0.0
+  },
+  "trainable_parameter_names": [
+    "exit_expert.person.0.log_scale"
+  ],
+  "trainable_parameters": 6
+}

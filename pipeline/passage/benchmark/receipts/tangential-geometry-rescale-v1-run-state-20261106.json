@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_reviewed_real",
+  "helper_sha256": "add99b87c962ebcdbce31594ab78b15b397eba76703deea205504674ee344c66",
+  "independent_dev_seed": 2026124703,
+  "kind": "passage_tangential_geometry_rescale_v1_run_state",
+  "model_seed": 2026124704,
+  "schema_version": 1,
+  "selected_epoch": 6,
+  "stage": "completed",
+  "train_seed": 2026124701,
+  "validation_seed": 2026124702
+}
