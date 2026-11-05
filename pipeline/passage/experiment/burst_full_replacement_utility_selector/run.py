@@ -49,8 +49,9 @@ CHECKPOINT = ROOT / "pipeline/passage/output/tmp/burst-full-replacement-utility-
 FULL_REPLACEMENT_RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-event-set-information-v2-result-20261104.json"
 SELECTIVE_UNDERCOUNT_RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-selective-replacement-gate-v2-result-20261104.json"
 ORACLE_DIAGNOSIS = ROOT / "pipeline/passage/benchmark/receipts/burst-full-replacement-world-selector-oracle-diagnosis-20261105.json"
+TECHNICAL_RETIREMENT = ROOT / "pipeline/passage/benchmark/receipts/burst-full-replacement-utility-selector-v1-technical-abort-2322-20261105.json"
 
-TECHNICAL_SEED = 2026122322
+TECHNICAL_SEED = 2026122522
 PROTOCOL = {
     "train_seed": 2026122311,
     "selector_train_seed": 2026122312,
@@ -1897,6 +1898,12 @@ def _freeze_payload() -> dict[str, Any]:
         "acceptance": ACCEPTANCE,
         "technical_seed": TECHNICAL_SEED,
         "technical_seed_status": "must already be consumed only by routing/feature/selector mechanics smoke",
+        "prior_technical_retirement": {
+            "path": str(TECHNICAL_RETIREMENT.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": sha256_file(TECHNICAL_RETIREMENT),
+            "seed": 2026122322,
+            "reason": "A technically healthy smoke was retired before freeze because the numeric seed had already been consumed by an abandoned scratch selector. No scientific seed started.",
+        },
         "technical_smoke": None if smoke_sha is None else {
             "path": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
             "sha256": smoke_sha,
@@ -1923,6 +1930,7 @@ def _freeze_payload() -> dict[str, Any]:
 def _technical_smoke_locked() -> dict[str, Any]:
     if SMOKE.exists():
         raise FileExistsError(f"refusing to overwrite {SMOKE}")
+    helper_sha = sha256_file(Path(__file__))
     counts = CurriculumCounts(
         ordinary=0,
         crowded=0,
@@ -2052,10 +2060,35 @@ def _technical_smoke_locked() -> dict[str, Any]:
             "numeric route labels changed burst event-set output: "
             f"{count_error=} {time_error=}"
         )
+    selector_rows = usable[: min(2, len(usable))]
     selector_features = _selector_features(
         model,
-        usable[: min(2, len(usable))],
+        selector_rows,
         device=torch.device("cpu"),
+    )
+    changed_selector_feature = _selector_features(
+        model,
+        [replace(first, routes=routes)],
+        device=torch.device("cpu"),
+    )[first.world_id]
+    selector_route_error = float(
+        (selector_features[first.world_id] - changed_selector_feature).abs().max()
+    )
+    predicted_exits = _predict_exit_rows(
+        model,
+        selector_rows,
+        device=torch.device("cpu"),
+    )
+    baseline_events = _baseline_events(
+        base,
+        selector_rows,
+        device=torch.device("cpu"),
+    )
+    replacement_events = _candidate_events(predicted_exits, baseline_events)
+    utility_labels, _utility_details = _relative_utility_labels(
+        selector_rows,
+        baseline_events,
+        replacement_events,
     )
     selector = UtilitySelector()
     selector_x = torch.stack(
@@ -2095,9 +2128,11 @@ def _technical_smoke_locked() -> dict[str, Any]:
         "time_loss": time_loss,
         "selector_feature_dim": int(selector_x.shape[-1]),
         "selector_feature_finite": bool(torch.isfinite(selector_x).all()),
+        "selector_route_numeric_renumber_max_error": selector_route_error,
+        "utility_labels_constructed": len(utility_labels) == len(selector_rows),
         "selector_loss": float(selector_loss.detach()),
         "selector_gradient_l1": selector_gradient_l1,
-        "helper_sha256": sha256_file(Path(__file__)),
+        "helper_sha256": helper_sha,
         "policy": (
             "Technical-only smoke. Proves the retained burst-event-set routing/feature path, "
             "finite replacement loss, runtime-visible selector feature construction and a live "
@@ -2109,8 +2144,14 @@ def _technical_smoke_locked() -> dict[str, Any]:
         raise RuntimeError("burst event-set technical loss is not finite")
     if result["max_count_time_loss"] <= 0.0:
         raise RuntimeError("burst event-set max-count timing path was not exercised")
+    if selector_route_error > 1e-7:
+        raise RuntimeError("numeric route labels changed utility-selector features")
+    if not result["utility_labels_constructed"]:
+        raise RuntimeError("relative-utility label construction failed")
     if not result["selector_feature_finite"] or selector_gradient_l1 <= 1e-6:
         raise RuntimeError("utility selector technical path is not finite/trainable")
+    if sha256_file(Path(__file__)) != helper_sha:
+        raise RuntimeError("utility selector helper changed during technical smoke")
     _write_json(SMOKE, result)
     return result
 
@@ -2350,6 +2391,10 @@ def _write_freeze() -> dict[str, Any]:
         raise RuntimeError("utility selector technical smoke seed mismatch")
     if smoke.get("helper_sha256") != payload["helper_sha256"]:
         raise RuntimeError("utility selector technical smoke does not bind current helper")
+    if float(smoke.get("selector_route_numeric_renumber_max_error", 1.0)) > 1e-7:
+        raise RuntimeError("utility selector technical smoke route invariance failed")
+    if not bool(smoke.get("utility_labels_constructed")):
+        raise RuntimeError("utility selector technical smoke did not exercise utility labels")
     technical = payload.get("technical_smoke") or {}
     if technical.get("sha256") != sha256_file(SMOKE):
         raise RuntimeError("utility selector freeze does not bind current smoke bytes")
@@ -2383,16 +2428,20 @@ def _run() -> dict[str, Any]:
         if freeze.get(key) != expected.get(key):
             raise RuntimeError(f"utility selector freeze mismatch: {key}")
     smoke = json.loads(SMOKE.read_text(encoding="utf-8"))
+    helper_sha = sha256_file(Path(__file__))
     technical = freeze.get("technical_smoke") or {}
     if int(smoke.get("seed", -1)) != TECHNICAL_SEED:
         raise RuntimeError("utility selector technical smoke seed mismatch")
     if smoke.get("helper_sha256") != freeze["helper_sha256"]:
         raise RuntimeError("utility selector technical smoke was not run with frozen helper")
+    if helper_sha != freeze["helper_sha256"]:
+        raise RuntimeError("utility selector helper changed after freeze")
     if technical.get("sha256") != sha256_file(SMOKE):
         raise RuntimeError("utility selector frozen smoke hash mismatch")
     if max(
         float(smoke.get("route_numeric_renumber_count_max_error", 1.0)),
         float(smoke.get("route_numeric_renumber_time_max_error", 1.0)),
+        float(smoke.get("selector_route_numeric_renumber_max_error", 1.0)),
     ) > 1e-7:
         raise RuntimeError("utility selector routing numeric-ID invariance smoke failed")
     if (
@@ -2400,6 +2449,7 @@ def _run() -> dict[str, Any]:
         or not bool(smoke.get("max_count_finite_loss"))
         or float(smoke.get("max_count_time_loss", 0.0)) <= 0.0
         or not bool(smoke.get("selector_feature_finite"))
+        or not bool(smoke.get("utility_labels_constructed"))
         or float(smoke.get("selector_gradient_l1", 0.0)) <= 1e-6
     ):
         raise RuntimeError("utility selector technical trainability smoke failed")
@@ -2581,6 +2631,8 @@ def _run() -> dict[str, Any]:
             replacement = _score_groups(dev_rows, replacement_events)
             candidate = _score_groups(dev_rows, selected_events)
             acceptance = _accept_selector(candidate, baseline, classification)
+            if sha256_file(Path(__file__)) != helper_sha:
+                raise RuntimeError("utility selector helper changed during fresh science")
     except Exception as error:
         trace = traceback.format_exc()
         if stage == "preflight":
@@ -2622,7 +2674,7 @@ def _run() -> dict[str, Any]:
                 "selector_state": selector.state_dict(),
                 "selector_threshold": float(selector_threshold),
                 "source_p065_sha256": source_sha,
-                "helper_sha256": sha256_file(Path(__file__)),
+                "helper_sha256": helper_sha,
                 "protocol": PROTOCOL,
                 "selected_expert_epoch": best_expert_epoch,
                 "selected_selector_epoch": best_selector_epoch,
@@ -2674,7 +2726,7 @@ def _run() -> dict[str, Any]:
         "full_replacement_dev": replacement,
         "candidate_dev": candidate,
         "checkpoint": checkpoint,
-        "helper_sha256": sha256_file(Path(__file__)),
+        "helper_sha256": helper_sha,
         "seed_disposition": _seed_disposition(
             "completed",
             passed=bool(acceptance["pass"]),
