@@ -160,5 +160,5 @@
   "synthetic_only": true,
   "technical_permutation_atol": 2e-06,
   "technical_smoke": "pipeline/passage/benchmark/receipts/scene-cap16-extra-primary-v1-smoke-20261105.json",
-  "technical_smoke_sha256": "57a0ecd9a8716d6cdcfa5e51030b9e29f2a7a8e216b7c3fb56c0e21d1ac0ffeb"
+  "technical_smoke_sha256": "256db4845a8bfd41e9cce37b8efbbd6d68499b482743bcbe71c242e417fcf415"
 }
