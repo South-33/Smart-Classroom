@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-06",
+  "decision": "restore_v4_result_as_valid_synthetic_diagnostic_evidence",
+  "incorrect_invalidation": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\subject-fragment-horizon-reproduction-v4-invalidation-20261106.json",
+    "sha256": "c387edc9282214818a1b76eabdea4cd9a68587d1a5a9ef3ec1d807cec6cc566c"
+  },
+  "kind": "passage_subject_fragment_horizon_reproduction_v4_invalidation_correction",
+  "production_action": "none_P065_retained",
+  "production_contract_evidence": {
+    "directions": [
+      "entry",
+      "exit"
+    ],
+    "event_lanes": [
+      "primary",
+      "overflow"
+    ],
+    "installed_exit_lane_thresholds": [
+      0.45,
+      0.35
+    ],
+    "metadata_thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "scene_crossing_decoder": "tuple threshold is indexed by direction_index",
+    "scene_crossing_settlement": "one SceneCrossingDecoder per threshold row/lane",
+    "settle_frame": "decoder lane_index receives probabilities[direction][lane_index]"
+  },
+  "reason": "The invalidation transposed the checkpoint threshold contract. SceneCrossingSettlement creates one decoder per threshold row (event lane), and settle_frame sends each decoder one score per direction. SceneCrossingDecoder then indexes that lane threshold tuple by direction. For metadata [[0.45,0.45],[0.55,0.35]], installed exit thresholds are primary=0.45 and overflow=0.35. The v4 helper used exactly [row[exit_index] for row in thresholds] = [0.45,0.35], so its threshold-margin and below-all-lane classifications are valid.",
+  "restored_scientific_result": "Across 24 exact positive/negative pairs per arm, 1500/1300/900/600 ms visible source-fragment horizons produced zero settled positive misses and zero negative settled exits. Short source-fragment history alone does not reproduce the reviewed below-threshold sparse-exit mechanism.",
+  "result": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\subject-fragment-horizon-reproduction-v4-result-20261106.json",
+    "sha256": "c11411cea36577ec8a4f01ef0351cd67df1bb200181ef2e05ead8a5c9d500bf9"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1
+}
