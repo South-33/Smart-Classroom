@@ -1,0 +1,287 @@
+{
+  "arms": {
+    "churn": {
+      "by_pattern_delta": {
+        "dense_sequential_exit": {
+          "duplicates": 2,
+          "fn": -1,
+          "fp": 2,
+          "tp": 1,
+          "wrong_direction": 0
+        },
+        "dense_sequential_no_crossing": {
+          "duplicates": 0,
+          "fn": 0,
+          "fp": 0,
+          "tp": 0,
+          "wrong_direction": 0
+        },
+        "dense_sequential_turnback": {
+          "duplicates": 0,
+          "fn": 0,
+          "fp": 0,
+          "tp": 0,
+          "wrong_direction": 0
+        }
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 2,
+        "fn": -1,
+        "fp": 2,
+        "tp": 1,
+        "wrong_direction": 0
+      },
+      "p065": {
+        "by_pattern": {
+          "dense_sequential_exit": {
+            "duplicates": 3,
+            "f1": 0.7603305785123967,
+            "fn": 17,
+            "fp": 12,
+            "precision": 0.7931034482758621,
+            "recall": 0.7301587301587301,
+            "tp": 46,
+            "worlds": 16,
+            "wrong_direction": 7
+          },
+          "dense_sequential_no_crossing": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          },
+          "dense_sequential_turnback": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          }
+        },
+        "overall": {
+          "duplicates": 3,
+          "f1": 0.7301587301587301,
+          "fn": 17,
+          "fp": 17,
+          "precision": 0.7301587301587301,
+          "recall": 0.7301587301587301,
+          "tp": 46,
+          "wrong_direction": 7
+        }
+      },
+      "v57": {
+        "by_pattern": {
+          "dense_sequential_exit": {
+            "duplicates": 5,
+            "f1": 0.7580645161290323,
+            "fn": 16,
+            "fp": 14,
+            "precision": 0.7704918032786885,
+            "recall": 0.746031746031746,
+            "tp": 47,
+            "worlds": 16,
+            "wrong_direction": 7
+          },
+          "dense_sequential_no_crossing": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 2,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          },
+          "dense_sequential_turnback": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          }
+        },
+        "overall": {
+          "duplicates": 5,
+          "f1": 0.7286821705426357,
+          "fn": 16,
+          "fp": 19,
+          "precision": 0.7121212121212122,
+          "recall": 0.746031746031746,
+          "tp": 47,
+          "wrong_direction": 7
+        }
+      }
+    },
+    "current": {
+      "by_pattern_delta": {
+        "dense_sequential_exit": {
+          "duplicates": 4,
+          "fn": 0,
+          "fp": 4,
+          "tp": 0,
+          "wrong_direction": 0
+        },
+        "dense_sequential_no_crossing": {
+          "duplicates": 0,
+          "fn": 0,
+          "fp": 0,
+          "tp": 0,
+          "wrong_direction": 0
+        },
+        "dense_sequential_turnback": {
+          "duplicates": 0,
+          "fn": 0,
+          "fp": -1,
+          "tp": 0,
+          "wrong_direction": 0
+        }
+      },
+      "delta_v57_minus_p065": {
+        "duplicates": 4,
+        "fn": 0,
+        "fp": 3,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "p065": {
+        "by_pattern": {
+          "dense_sequential_exit": {
+            "duplicates": 3,
+            "f1": 0.7936507936507936,
+            "fn": 13,
+            "fp": 13,
+            "precision": 0.7936507936507936,
+            "recall": 0.7936507936507936,
+            "tp": 50,
+            "worlds": 16,
+            "wrong_direction": 9
+          },
+          "dense_sequential_no_crossing": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          },
+          "dense_sequential_turnback": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 6,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          }
+        },
+        "overall": {
+          "duplicates": 3,
+          "f1": 0.7407407407407406,
+          "fn": 13,
+          "fp": 22,
+          "precision": 0.6944444444444444,
+          "recall": 0.7936507936507936,
+          "tp": 50,
+          "wrong_direction": 9
+        }
+      },
+      "v57": {
+        "by_pattern": {
+          "dense_sequential_exit": {
+            "duplicates": 7,
+            "f1": 0.7692307692307693,
+            "fn": 13,
+            "fp": 17,
+            "precision": 0.746268656716418,
+            "recall": 0.7936507936507936,
+            "tp": 50,
+            "worlds": 16,
+            "wrong_direction": 9
+          },
+          "dense_sequential_no_crossing": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 3,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          },
+          "dense_sequential_turnback": {
+            "duplicates": 0,
+            "f1": 0.0,
+            "fn": 0,
+            "fp": 5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "tp": 0,
+            "worlds": 8,
+            "wrong_direction": 0
+          }
+        },
+        "overall": {
+          "duplicates": 7,
+          "f1": 0.7246376811594203,
+          "fn": 13,
+          "fp": 25,
+          "precision": 0.6666666666666666,
+          "recall": 0.7936507936507936,
+          "tp": 50,
+          "wrong_direction": 9
+        }
+      }
+    }
+  },
+  "causal_summary": {
+    "churn_control_duplicate_delta_v57_minus_p065": 0,
+    "churn_control_fp_delta_v57_minus_p065": 0,
+    "churn_sequential_exit_v57_minus_p065": {
+      "duplicates": 2,
+      "fn": -1,
+      "fp": 2,
+      "tp": 1,
+      "wrong_direction": 0
+    },
+    "current_sequential_exit_v57_minus_p065": {
+      "duplicates": 4,
+      "fn": 0,
+      "fp": 4,
+      "tp": 0,
+      "wrong_direction": 0
+    },
+    "duplicate_delta_amplification": -2
+  },
+  "date": "2026-11-06",
+  "decision": "diagnosis_complete_no_model_selection",
+  "freeze": {
+    "path": "pipeline\\passage\\benchmark\\receipts\\history-duplicate-churn-reproduction-v1-freeze-20261106.json",
+    "sha256": "401fa4559c963f80361a60f7f331f1f3a93e1d22a56d97cc6a5444487a526cb1"
+  },
+  "helper_sha256": "46a87654e63f142563d83891925ed4a230bae104a7b1c1901c816db7f4775bd7",
+  "kind": "passage_history_duplicate_churn_reproduction_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "worlds_per_arm": 32
+}
