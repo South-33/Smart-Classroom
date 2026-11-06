@@ -1,0 +1,10 @@
+{
+  "date": "2026-11-06",
+  "dev_seed": 2026126102,
+  "helper_sha256": "e9fab4ff655267fcdb175425f289da380f2af1452a5d644310622ae4ca6a4383",
+  "kind": "passage_proposal_owned_residual_peak_decoder_v1_run_state",
+  "model_seed": 2026126103,
+  "schema_version": 1,
+  "stage": "train_generation",
+  "train_seed": 2026126101
+}

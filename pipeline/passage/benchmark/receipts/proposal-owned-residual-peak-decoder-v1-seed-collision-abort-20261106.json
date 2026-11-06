@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "passage_proposal_owned_residual_peak_decoder_v1_seed_collision_abort",
+  "date": "2026-11-06",
+  "decision": "technical_abort_seed_collision_before_model_quality_evidence",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "conflicting_seed": 2026126101,
+  "authoritative_prior_consumer": {
+    "result": "pipeline/passage/benchmark/receipts/subject-handoff-gap-confirmation-v2-result-20261106.json",
+    "result_sha256": "feb77d22e380a338bc802eefb179a6a2a221e98e6311b018ed6c0e06a08b7677",
+    "decision": "mechanism_confirmed_authorize_focused_representation_challenger",
+    "seed_disposition": "fresh confirmation seed consumed; do not reuse"
+  },
+  "invalid_attempt": {
+    "freeze": "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-freeze-20261106.json",
+    "freeze_sha256": "a4fba5239c42c0bf9aa472b84c768901b7dadcc090c0ea5aa2dcf839fd39d6c9",
+    "run_state": "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-run-state-20261106.json",
+    "run_state_sha256": "a1c6e2ac7e5c12cacb793da64d547da2603c5397f825c249346bcb6eb8491f9a",
+    "stage_when_stopped": "train_generation",
+    "validation_generated": false,
+    "model_training_started": false,
+    "model_selection_reached": false,
+    "independent_dev_generated": false,
+    "model_quality_evidence_observed": false
+  },
+  "seed_disposition": {
+    "2026126101": "already_consumed_by_subject_handoff_gap_confirmation_do_not_reuse",
+    "2026126102": "retired_with_invalid_v1_do_not_reuse",
+    "2026126103": "retired_with_invalid_v1_do_not_reuse"
+  },
+  "policy": "The V1 run is invalid regardless of partial train-world construction because it reused an already-consumed synthetic seed. No population, validation, model, dev, holdout, or reviewed-real inference may be taken from it. Because the collision was discovered before validation or model-quality evidence, the exact frozen architecture and gates may be retried once under a new artifact namespace with entirely fresh seeds."
+}

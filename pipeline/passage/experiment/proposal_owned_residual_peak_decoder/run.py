@@ -39,7 +39,9 @@ from pipeline.passage.training.train import _match_events_to_truth
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-freeze-20261106.json"
+V1_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-freeze-20261106.json"
+V1_ABORT = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-seed-collision-abort-20261106.json"
+FREEZE = V1_FREEZE
 SMOKE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-routing-smoke-20261106.json"
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-result-20261106.json"
 RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-run-state-20261106.json"
@@ -80,6 +82,67 @@ PROTOCOL = {
     "decoder_policy": "exact_P065_exit_lane_thresholds_and_peak_prominence",
     "event_loss": "standard_Passage_temporal_heatmap_focal",
 }
+V1_PROTOCOL = deepcopy(PROTOCOL)
+VARIANT = "v1"
+EXPERIMENT_ID = "proposal-owned-residual-peak-decoder-v1"
+RETRY_PROVENANCE: dict[str, Any] | None = None
+
+
+def _configure_variant(variant: str) -> None:
+    global VARIANT, EXPERIMENT_ID, FREEZE, SMOKE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH
+    global TECHNICAL_SEED, PROTOCOL, RETRY_PROVENANCE
+    if variant == "v1":
+        return
+    if variant != "v2":
+        raise ValueError(f"unsupported residual-peak variant: {variant!r}")
+    if not V1_ABORT.is_file():
+        raise FileNotFoundError("V2 requires the recorded V1 seed-collision abort")
+    abort = json.loads(V1_ABORT.read_text(encoding="utf-8"))
+    if abort.get("decision") != "technical_abort_seed_collision_before_model_quality_evidence":
+        raise RuntimeError("V1 seed-collision abort provenance changed")
+    invalid = abort.get("invalid_attempt") or {}
+    if invalid.get("stage_when_stopped") != "train_generation":
+        raise RuntimeError("V2 requires V1 to have stopped during train generation")
+    for key in (
+        "validation_generated",
+        "model_training_started",
+        "model_selection_reached",
+        "independent_dev_generated",
+        "model_quality_evidence_observed",
+    ):
+        if invalid.get(key) is not False:
+            raise RuntimeError(f"V2 refuses retry because V1 evidence changed: {key}")
+
+    VARIANT = "v2"
+    EXPERIMENT_ID = "proposal-owned-residual-peak-decoder-v2"
+    FREEZE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v2-freeze-20261106.json"
+    SMOKE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v2-routing-smoke-20261106.json"
+    RESULT = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v2-result-20261106.json"
+    RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v2-run-state-20261106.json"
+    SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/proposal-owned-residual-peak-decoder-v2-selected-20261106.pt"
+    BRANCH = ROOT / "pipeline/passage/output/tmp/proposal-owned-residual-peak-decoder-v2-20261106.pt"
+    TECHNICAL_SEED = 2026126390
+    PROTOCOL = deepcopy(V1_PROTOCOL)
+    PROTOCOL.update({
+        "train_seed": 2026126301,
+        "dev_seed": 2026126302,
+        "model_seed": 2026126303,
+    })
+    RETRY_PROVENANCE = {
+        "reason": (
+            "V1 reused synthetic seed 2026126101, which had already been consumed by the "
+            "fresh subject-handoff-gap confirmation. It was stopped during train generation "
+            "before validation, model training, model selection, independent dev, or any "
+            "model-quality evidence. V2 keeps the exact architecture, source counts, losses, "
+            "fit split, thresholds, validation gate, acceptance gate, and runtime decoder, and "
+            "changes only fresh technical/train/dev/model seeds plus artifact/split namespaces."
+        ),
+        "v1_abort": str(V1_ABORT.relative_to(ROOT)).replace("\\", "/"),
+        "v1_abort_sha256": sha256_file(V1_ABORT),
+        "v1_freeze": str(V1_FREEZE.relative_to(ROOT)).replace("\\", "/"),
+        "v1_freeze_sha256": sha256_file(V1_FREEZE),
+        "v1_model_quality_evidence_observed": False,
+    }
 
 POPULATION_GATE = {
     "train_zero_bursts_min": 60,
@@ -213,7 +276,7 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_proposal_owned_residual_peak_decoder_v1_run_state",
+        "kind": f"passage_proposal_owned_residual_peak_decoder_{VARIANT}_run_state",
         "date": "2026-11-06",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -390,7 +453,7 @@ def _build(
     items, pattern_population = source._selected_items(
         seed=int(PROTOCOL[f"{prefix}_seed"]),
         counts=PROTOCOL[f"{prefix}_source_counts"],
-        split=f"proposal-owned-residual-peak-decoder-v1-{prefix}",
+        split=f"{EXPERIMENT_ID}-{prefix}",
     )
     rows = []
     started = time.perf_counter()
@@ -877,7 +940,7 @@ def _technical_smoke() -> dict[str, Any]:
     items, _patterns = source._selected_items(
         seed=TECHNICAL_SEED,
         counts=smoke_counts,
-        split="proposal-owned-residual-peak-decoder-v1-smoke",
+        split=f"{EXPERIMENT_ID}-smoke",
     )
     prepared = []
     for index, item in enumerate(items[:8]):
@@ -895,6 +958,7 @@ def _technical_smoke() -> dict[str, Any]:
         "schema_version": 1,
         "kind": "passage_proposal_owned_residual_peak_decoder_routing_smoke",
         "date": "2026-11-06",
+        "variant": VARIANT,
         "seed": TECHNICAL_SEED,
         "seed_disposition": "consumed_technical_only_do_not_reuse",
         "helper_sha256": sha256_file(Path(__file__)),
@@ -928,9 +992,11 @@ def _freeze_payload() -> dict[str, Any]:
         raise RuntimeError("residual peak smoke does not match helper")
     return {
         "schema_version": 1,
-        "kind": "passage_proposal_owned_residual_peak_decoder_v1_freeze",
+        "kind": f"passage_proposal_owned_residual_peak_decoder_{VARIANT}_freeze",
         "date": "2026-11-06",
         "status": "frozen_before_fresh_train_or_dev_generation",
+        "variant": VARIANT,
+        "split_namespace": EXPERIMENT_ID,
         "synthetic_only": True,
         "reviewed_real_used": False,
         "production_action": "none_P065_retained",
@@ -951,6 +1017,7 @@ def _freeze_payload() -> dict[str, Any]:
         "if_passes": "Freeze a fresh synthetic holdout with close multiplicity plus broad unmined safety coverage before any reviewed-real veto.",
         "if_fails": ACCEPTANCE["failure"],
         "technical_smoke": {"path": str(SMOKE.relative_to(ROOT)).replace("\\", "/"), "sha256": sha256_file(SMOKE)},
+        "retry_provenance": RETRY_PROVENANCE,
         "helper_sha256": sha256_file(Path(__file__)),
         "token_source_sha256": sha256_file(Path(source.__file__)),
         "owner_sources": _source_hashes(),
@@ -974,7 +1041,7 @@ def _require_freeze() -> dict[str, Any]:
         "production_baseline", "protocol", "population_gate", "validation_gate",
         "independent_dev_acceptance", "architecture", "causality", "identity_policy",
         "decoder_contract", "event_target_contract", "selection_contract", "technical_smoke",
-        "helper_sha256", "token_source_sha256", "owner_sources",
+        "retry_provenance", "helper_sha256", "token_source_sha256", "owner_sources",
     ):
         if frozen.get(key) != expected.get(key):
             raise RuntimeError(f"residual peak freeze mismatch: {key}")
@@ -984,7 +1051,7 @@ def _require_freeze() -> dict[str, Any]:
 def _write_failure(stage: str, error: Exception, **evidence: Any) -> dict[str, Any]:
     result = {
         "schema_version": 1,
-        "kind": "passage_proposal_owned_residual_peak_decoder_v1_result",
+        "kind": f"passage_proposal_owned_residual_peak_decoder_{VARIANT}_result",
         "date": "2026-11-06",
         "decision": "reject_before_holdout",
         "failure_stage": stage,
@@ -1018,7 +1085,7 @@ def _run() -> dict[str, Any]:
     selected_validation_baseline = selected_validation_candidate = None
     positive_weights = None
     stage = "train_generation"
-    with exclusive_heavy_job(ROOT, action="proposal-owned-residual-peak-decoder-v1"):
+    with exclusive_heavy_job(ROOT, action=EXPERIMENT_ID):
         try:
             _write_state(stage)
             train_rows, train_patterns = _build("train", base=base, retain_example=True)
@@ -1142,7 +1209,7 @@ def _run() -> dict[str, Any]:
 
             SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
             torch.save({
-                "kind": "proposal_owned_residual_peak_decoder_v1_selected_state",
+                "kind": f"proposal_owned_residual_peak_decoder_{VARIANT}_selected_state",
                 "source_p065_sha256": source_sha,
                 "protocol": PROTOCOL,
                 "selected_epoch": int(selected_epoch),
@@ -1189,7 +1256,7 @@ def _run() -> dict[str, Any]:
     decision = "eligible_for_fresh_residual_peak_holdout" if acceptance["pass"] else "reject_before_holdout"
     if acceptance["pass"]:
         torch.save({
-            "kind": "proposal_owned_residual_peak_decoder_v1_branch",
+            "kind": f"proposal_owned_residual_peak_decoder_{VARIANT}_branch",
             "source_p065_sha256": source_sha,
             "protocol": PROTOCOL,
             "selected_epoch": int(selected_epoch),
@@ -1197,7 +1264,7 @@ def _run() -> dict[str, Any]:
         }, BRANCH)
     result = {
         "schema_version": 1,
-        "kind": "passage_proposal_owned_residual_peak_decoder_v1_result",
+        "kind": f"passage_proposal_owned_residual_peak_decoder_{VARIANT}_result",
         "date": "2026-11-06",
         "decision": decision,
         "synthetic_only": True,
@@ -1236,10 +1303,12 @@ def _run() -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--variant", choices=("v1", "v2"), default="v1")
     parser.add_argument("--technical-smoke", action="store_true")
     parser.add_argument("--freeze-payload", action="store_true")
     parser.add_argument("--freeze", action="store_true")
     args = parser.parse_args(argv)
+    _configure_variant(args.variant)
     lower_current_process_priority()
     if args.technical_smoke:
         print(json.dumps(_technical_smoke(), indent=2, sort_keys=True))
