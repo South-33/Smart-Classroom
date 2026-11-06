@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_fifo_runtime_v58_integration",
+  "schema_version": 1,
+  "status": "runtime_infrastructure_ready_not_deployed",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "integration_commit": "9c3984dd61fbbf59b8b371ce41d63b051a504acd",
+  "checkpoint_contract": {
+    "version": "scene-crossing-continuous-v58",
+    "model": "SceneCrossingHandoffFifoDirectionalModel",
+    "lifecycle_policy": "anonymous_endpoint_mean_geometry_v1",
+    "lifecycle_dim": 40,
+    "fifo_policy": "inside_loss_outside_birth_age_fifo_oldest_first_v1",
+    "transition_max_age_ms": 3000.0,
+    "default_v46_lifecycle_dim_unchanged": 24
+  },
+  "functional_parity": {
+    "v58_batch_vs_frozen_decoy_experiment_max_abs_error": 0.0,
+    "v58_stream_vs_v58_batch_max_abs_error": 0.000001430511474609375,
+    "v58_stream_vs_v58_batch_mean_abs_error": 0.00000032203064392888336,
+    "active_transition_residual_max_abs_delta": 0.012903690338134766,
+    "repository_directional_parity_tolerance_abs": 0.00001,
+    "passes_repository_tolerance": true
+  },
+  "tests": {
+    "pipeline/passage/test/test_scene_crossing.py": {
+      "passed": 85,
+      "failed": 0
+    },
+    "replay_training_regression_bundle": {
+      "files": [
+        "pipeline/passage/test/test_runtime_replay.py",
+        "pipeline/passage/test/test_training.py",
+        "pipeline/passage/test/test_installed_replay.py"
+      ],
+      "passed": 27,
+      "failed": 0
+    }
+  },
+  "source_hashes_sha256": {
+    "pipeline/passage/scene_crossing.py": "31d2648cc3938e376ca38b306ac8d6b36eb547e5ec9bd92fa341dbb3ca92cb1d",
+    "pipeline/passage/test/test_scene_crossing.py": "4823cd00ec31794f1bd9b5bc8c8a9e9c7e7e9f3dc8679ff813d128098ccbd863",
+    "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "constraints": {
+    "p065_checkpoint_changed": false,
+    "p065_default_runtime_contract_changed": false,
+    "tracker_id_values_learned": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false
+  },
+  "promotion_boundary": "This commit supplies runtime capability only. Do not construct or deploy a V58 candidate until a frozen synthetic handoff candidate passes its selection and independent-dev gates."
+}
