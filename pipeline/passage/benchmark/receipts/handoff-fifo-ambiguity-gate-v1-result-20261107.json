@@ -30,7 +30,10 @@
     "gate_min": 0.14285714285714285,
     "gate_mean": 0.9309275793650794,
     "gate_below_0_5": 11,
-    "gate_below_0_25": 1
+    "gate_below_0_25": 1,
+    "subunit_gate_negative_label_windows": 43,
+    "subunit_gate_positive_label_windows": 6,
+    "subunit_gate_supervised_transitions": 49
   },
   "clean_path_probe": {
     "gap_seed": 2026127791,
@@ -49,6 +52,6 @@
     "additional_identity_state": false,
     "state_change": "one bounded original-count scalar per existing FIFO age slot"
   },
-  "interpretation": "The current transition token aliases a clean one-person source and a partial consumption from a larger same-tick source batch when their pooled descriptor is equal. The proposed deterministic gate breaks that exact ambiguity without changing clean sparse-handoff or simple pair-decoy transitions in the debug probes. Its historical effect is concentrated almost entirely in dense-crowd transitions. If the active 7401-family candidate still loses FP/duplicate selectivity, this is a smaller next representation change than adding learned dispersion features or residual capacity.",
+  "interpretation": "The current transition token aliases a clean one-person source and a partial consumption from a larger same-tick source batch when their pooled descriptor is equal. The proposed deterministic gate breaks that exact ambiguity without changing clean sparse-handoff or simple pair-decoy transitions in the debug probes. Its historical effect is concentrated almost entirely in dense-crowd transitions; 43/49 attenuated transitions are in negative exit-label windows and 6/49 are in positive dense-exit windows, so it is strongly safety-aligned but must still pass fresh recall gates. If the active 7401-family candidate still loses FP/duplicate selectivity, this is a smaller next representation change than adding learned dispersion features or residual capacity.",
   "next_action_if_7401_fails_selectivity": "With fresh seeds, keep frozen P065, the age-separated 3 s FIFO, the existing 384 trainable parameters, decoder, thresholds, positive handoff supervision and explicit pair-decoy negatives. Add only the deterministic partial-consumption ambiguity gate and corresponding invariance smoke. Do not retune 7401-family seeds."
 }
