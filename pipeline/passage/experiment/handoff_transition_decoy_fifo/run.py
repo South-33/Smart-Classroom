@@ -1,11 +1,13 @@
-"""Fresh-seed age-separated anonymous handoff transition challenger for frozen P065.
+"""Fresh-seed decoy-supervised anonymous handoff challenger for frozen P065.
 
 The timing audit showed that the fixed truth+700ms target frequently closes before
 outside-birth evidence exists. This challenger keeps broad supervision unchanged,
 uses causal-support-adaptive targets only on the synthetic handoff-gap shard, and
 adds one consuming anonymous transition residual to frozen P065 exit logits. Pending
 inside-loss batches keep independent ages in a bounded FIFO so later churn cannot
-rejuvenate stale evidence.
+rejuvenate stale evidence. A dedicated no-passage decoy shard presents an inside
+retirement followed by an unrelated outside appearance and trains that coincidence
+as an explicit negative rather than relying only on source-preservation KL.
 
 No tracker-ID value, cross-camera correspondence, recognition identity, route
 identity, or ReID enters the learned representation. Numeric local IDs are used
@@ -36,7 +38,9 @@ from torch import nn
 from pipeline.passage import scene_crossing as live
 from pipeline.passage.experiment.lifecycle_edge_exit_adapter import run as base
 from pipeline.passage.experiment.subject_handoff_gap_reproduction import run as gap_base
+from pipeline.passage.training import curriculum
 from pipeline.passage.training import scene_crossing as training
+from pipeline.passage.training.crowded_worlds import generate_archive_failure_family_worlds
 from pipeline.passage.training.resource_policy import (
     exclusive_heavy_job,
     initialize_cpu_worker,
@@ -50,57 +54,72 @@ SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 TIMING_RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json"
 )
-V1_RESULT = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-residual-v1-result-20261106.json"
-)
-V2_RESULT = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-geometry-v2-result-20261106.json"
-)
-AGE_REFRESH_RESULT = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-age-refresh-v1-result-20261106.json"
-)
-FREEZE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-freeze-20261106.json"
-)
-RESULT = ROOT / (
+FIFO_RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json"
 )
+DECOY_AUDIT = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json"
+)
+FREEZE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-freeze-20261107.json"
+)
+RESULT = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-result-20261107.json"
+)
 RUN_STATE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-run-state-20261106.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-run-state-20261107.json"
 )
 SELECTED_STATE = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-age-fifo-v1-selected-20261106.pt"
+    "pipeline/passage/output/tmp/handoff-transition-decoy-fifo-v1-selected-20261107.pt"
 )
 BRANCH = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-age-fifo-v1-branch-20261106.pt"
+    "pipeline/passage/output/tmp/handoff-transition-decoy-fifo-v1-branch-20261107.pt"
 )
 
-DEBUG_SEED = 2026127390
+DEBUG_SEED = 2026127490
 PROTOCOL = deepcopy(base.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026127301,
-    "validation_seed": 2026127302,
-    "independent_dev_seed": 2026127303,
-    "model_seed": 2026127304,
+    "train_seed": 2026127401,
+    "validation_seed": 2026127402,
+    "independent_dev_seed": 2026127403,
+    "model_seed": 2026127404,
     "transition_max_age_ms": 3000.0,
     "transition_hidden_dim": 16,
     "broad_supervision_policy": training.SUPERVISION_PHYSICAL_TRUTH,
     "handoff_supervision_policy": training.SUPERVISION_CAUSAL_SUPPORT,
     "geometry_observed_span_normalizer_ms": 1500.0,
+    "decoy_seed_offset": 1701,
+    "decoy_candidate_multiplier": 3,
 })
+PROTOCOL["train"]["handoff_decoy"] = 48
+PROTOCOL["validation"]["handoff_decoy"] = 16
+PROTOCOL["independent_dev"]["handoff_decoy"] = 32
 POPULATION_GATE = dict(base.POPULATION_GATE)
+POPULATION_GATE.update({
+    "train_decoy_worlds_min": 48,
+    "decoy_transition_world_fraction_min": 1.0,
+})
 VALIDATION_GATE = dict(base.VALIDATION_GATE)
 ACCEPTANCE = dict(base.ACCEPTANCE)
+for contract in (VALIDATION_GATE, ACCEPTANCE):
+    contract.update({
+        "decoy_fp_increase_max": 0,
+        "decoy_duplicate_increase_max": 0,
+        "decoy_wrong_direction_increase_max": 0,
+    })
 SOURCE_PATHS = tuple(dict.fromkeys((
     *base.SOURCE_PATHS,
     "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py",
     "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py",
     "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json",
-    "pipeline/passage/experiment/handoff_transition_residual/run.py",
-    "pipeline/passage/benchmark/receipts/handoff-transition-residual-v1-result-20261106.json",
-    "pipeline/passage/benchmark/receipts/handoff-transition-geometry-v2-result-20261106.json",
-    "pipeline/passage/benchmark/receipts/handoff-transition-age-refresh-v1-result-20261106.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json",
+    "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json",
+    "pipeline/passage/training/crowded_worlds.py",
+    "pipeline/passage/training/curriculum.py",
 )))
+
+DECOY_FAMILY = "handoff_decoy"
+TARGET_FAMILIES = frozenset((*base.TARGET_FAMILIES, DECOY_FAMILY))
 
 
 GEOMETRY_FEATURE_NAMES = (
@@ -179,6 +198,20 @@ def _outside_birth_count(example: training.SceneCrossingExample) -> float:
     return float(shaped[:, outside, birth, 0].sum().item())
 
 
+def _inside_loss_count(example: training.SceneCrossingExample) -> float:
+    if example.lifecycle_events is None:
+        return 0.0
+    shaped = example.lifecycle_events.reshape(
+        -1,
+        len(live.CAMERA_ROLES),
+        len(live.LIFECYCLE_EVENT_KINDS),
+        GEOMETRY_FEATURES_PER_BUCKET,
+    )
+    inside = live.CAMERA_ROLES.index("inside")
+    loss = live.LIFECYCLE_EVENT_KINDS.index("loss")
+    return float(shaped[:, inside, loss, 0].sum().item())
+
+
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -192,8 +225,8 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_age_fifo_v1_run_state",
-        "date": "2026-11-06",
+        "kind": "passage_handoff_transition_decoy_fifo_v1_run_state",
+        "date": "2026-11-07",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
         **{key: int(value) for key, value in PROTOCOL.items() if key.endswith("seed")},
@@ -437,13 +470,105 @@ def _build_gap(split: str, seed: int, pair_count: int):
     return examples, patterns, by_arm
 
 
+def _has_fifo_transition(example: training.SceneCrossingExample) -> bool:
+    if example.lifecycle_events is None:
+        return False
+    shaped = example.lifecycle_events.reshape(
+        -1,
+        len(live.CAMERA_ROLES),
+        len(live.LIFECYCLE_EVENT_KINDS),
+        GEOMETRY_FEATURES_PER_BUCKET,
+    )
+    inside = live.CAMERA_ROLES.index("inside")
+    outside = live.CAMERA_ROLES.index("outside")
+    birth = live.LIFECYCLE_EVENT_KINDS.index("birth")
+    loss = live.LIFECYCLE_EVENT_KINDS.index("loss")
+    max_age_ms = float(PROTOCOL["transition_max_age_ms"])
+    sample_ms = float(live.SAMPLE_PERIOD_MS)
+    queue_steps = int(math.floor(max_age_ms / sample_ms + 1e-9)) + 1
+    pending = torch.zeros(queue_steps, dtype=torch.float32)
+    for step in range(shaped.shape[0]):
+        pending = torch.cat((pending.new_zeros(1), pending[:-1]))
+        pending[0] = shaped[step, inside, loss, 0].clamp(min=0.0)
+        overflow = max(0.0, float(pending.sum().item()) - 1.0)
+        if overflow > 0.0:
+            remaining = overflow
+            for slot in range(queue_steps - 1, -1, -1):
+                if remaining <= 1e-9:
+                    break
+                take = min(float(pending[slot].item()), remaining)
+                pending[slot] -= take
+                remaining -= take
+        birth_count = float(shaped[step, outside, birth, 0].clamp(min=0.0).item())
+        if birth_count > 1e-9 and float(pending.sum().item()) > 1e-9:
+            return True
+    return False
+
+
+def _build_decoy(split: str, seed: int, count: int):
+    candidate_count = int(count) * int(PROTOCOL["decoy_candidate_multiplier"])
+    worlds = [
+        world
+        for world in generate_archive_failure_family_worlds(
+            candidate_count,
+            split=str(split),
+            base_seed=int(seed) + int(PROTOCOL["decoy_seed_offset"]),
+        )
+        if str(world.pattern) == "edge_linger_pair_negative"
+    ]
+    if len(worlds) != candidate_count:
+        raise RuntimeError(
+            f"handoff decoy generator changed: expected={candidate_count} actual={len(worlds)}"
+        )
+    items = [
+        curriculum.CurriculumWorld(
+            family=DECOY_FAMILY,
+            world=world,
+            observation_options=None,
+        )
+        for world in worlds
+    ]
+    source_fps = tuple(float(value) for value in PROTOCOL["source_fps"])
+    items = [
+        training._apply_source_fps_domain_randomization(item, source_fps)
+        for item in items
+    ]
+    fn = partial(
+        training._example_for_item,
+        supervision_policy=str(PROTOCOL["broad_supervision_policy"]),
+        retain_retired_tracklets=False,
+    )
+    workers = recommended_dataset_workers()
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers, initializer=initialize_cpu_worker) as executor:
+            raw = list(executor.map(fn, items, chunksize=1))
+    else:
+        raw = list(map(fn, items))
+    candidates = [_with_geometry(example) for example in raw]
+    if any(example.truth_events for example in candidates):
+        raise RuntimeError("handoff decoy shard unexpectedly contains passage truth")
+    eligible = [example for example in candidates if _has_fifo_transition(example)]
+    if len(eligible) < int(count):
+        raise RuntimeError(
+            "handoff decoy eligible population too small: "
+            f"needed={count} eligible={len(eligible)} candidates={len(candidates)}"
+        )
+    examples = eligible[: int(count)]
+    patterns = {example.world_id: "edge_linger_pair_negative" for example in examples}
+    return examples, patterns
+
+
 def _build_split(name: str, seed: int, config: Mapping[str, Any]):
-    broad_split = f"handoff-transition-age-fifo-v1-{name}-broad"
-    gap_split = f"handoff-transition-age-fifo-v1-{name}-handoff-gap"
+    broad_split = f"handoff-transition-decoy-fifo-v1-{name}-broad"
+    gap_split = f"handoff-transition-decoy-fifo-v1-{name}-handoff-gap"
+    decoy_split = f"handoff-transition-decoy-fifo-v1-{name}-decoy"
     broad_raw = _build_broad(broad_split, seed, config)
     broad_patterns = base._broad_pattern_map(broad_split, seed, config)
     gap_raw, gap_patterns, gap_by_arm_raw = _build_gap(
         gap_split, seed, int(config["handoff_gap_pairs"])
+    )
+    decoy, decoy_patterns = _build_decoy(
+        decoy_split, seed, int(config["handoff_decoy"])
     )
     broad = [_with_geometry(example) for example in broad_raw]
     gap = [_with_geometry(example) for example in gap_raw]
@@ -452,7 +577,13 @@ def _build_split(name: str, seed: int, config: Mapping[str, Any]):
         arm: [gap_by_world[example.world_id] for example in examples]
         for arm, examples in gap_by_arm_raw.items()
     }
-    return broad, gap, {**broad_patterns, **gap_patterns}, gap_by_arm
+    return (
+        broad,
+        gap,
+        decoy,
+        {**broad_patterns, **gap_patterns, **decoy_patterns},
+        gap_by_arm,
+    )
 
 
 def _selective_training_examples(
@@ -478,6 +609,9 @@ def _selective_training_examples(
         "handoff_positive_outside_birth_worlds": 0,
         "handoff_negative_worlds": 0,
         "handoff_negative_outside_birth_worlds": 0,
+        "handoff_decoy_worlds": 0,
+        "handoff_decoy_inside_loss_worlds": 0,
+        "handoff_decoy_outside_birth_worlds": 0,
     }
     exit_index = live.DIRECTIONS.index("exit")
     for example, logits in zip(examples, logits_rows, strict=True):
@@ -494,7 +628,18 @@ def _selective_training_examples(
                 stats["handoff_negative_worlds"] += 1
                 stats["handoff_negative_outside_birth_worlds"] += int(has_birth)
 
-        if example.family not in base.TARGET_FAMILIES:
+        if example.family == DECOY_FAMILY:
+            if example.truth_events:
+                raise RuntimeError("handoff decoy unexpectedly contains truth")
+            stats["handoff_decoy_worlds"] += 1
+            stats["handoff_decoy_inside_loss_worlds"] += int(
+                _inside_loss_count(example) > 0.0
+            )
+            stats["handoff_decoy_outside_birth_worlds"] += int(
+                _outside_birth_count(example) > 0.0
+            )
+
+        if example.family not in TARGET_FAMILIES:
             mode = torch.full(
                 (len(example.timestamps_ms),),
                 training.SOURCE_PRESERVATION_FULL,
@@ -571,6 +716,112 @@ def _selective_training_examples(
             source_preservation_mode=mode,
         ))
     return output, stats
+
+
+@torch.inference_mode()
+def _decoy_transition_stats(
+    model: HandoffAgeFifoTransitionResidualDirectionalModel,
+    examples: Sequence[training.SceneCrossingExample],
+    *,
+    device: torch.device,
+) -> dict[str, int | float]:
+    active_worlds = 0
+    for example in examples:
+        if example.lifecycle_events is None:
+            continue
+        features = model._transition_features(
+            example.lifecycle_events.unsqueeze(0).to(device),
+            example.people.unsqueeze(0).to(device),
+        )
+        active_worlds += int(bool((features[..., 0] > 1e-9).any().item()))
+    total = len(examples)
+    return {
+        "worlds": total,
+        "transition_worlds": active_worlds,
+        "transition_world_fraction": active_worlds / max(1, total),
+    }
+
+
+def _eval_decoy(model, examples, *, thresholds, prominence, device):
+    return base._evaluate(
+        model,
+        examples,
+        thresholds=thresholds,
+        prominence=prominence,
+        device=device,
+    )
+
+
+def _selection_key(
+    model,
+    broad,
+    gap,
+    gap_by_arm,
+    decoy,
+    *,
+    thresholds,
+    prominence,
+    device,
+):
+    base_key = tuple(base._selection_key(
+        model,
+        broad,
+        gap,
+        gap_by_arm,
+        thresholds=thresholds,
+        prominence=prominence,
+        device=device,
+    ))
+    decoy_metrics = _eval_decoy(
+        model,
+        decoy,
+        thresholds=thresholds,
+        prominence=prominence,
+        device=device,
+    )
+    dc = decoy_metrics["confusion"]
+    return (
+        *base_key[:6],
+        float(dc["fp"]),
+        float(decoy_metrics["duplicates"]),
+        float(decoy_metrics["wrong_direction"]),
+        *base_key[6:],
+    )
+
+
+def _gate(
+    baseline_bundle: Mapping[str, Any],
+    candidate_bundle: Mapping[str, Any],
+    baseline_decoy: Mapping[str, Any],
+    candidate_decoy: Mapping[str, Any],
+    contract: Mapping[str, Any],
+) -> dict[str, Any]:
+    result = base._gate(baseline_bundle, candidate_bundle, contract)
+    checks = dict(result["checks"])
+    bdc = baseline_decoy["confusion"]
+    cdc = candidate_decoy["confusion"]
+    decoy_fp_gain = int(cdc["fp"]) - int(bdc["fp"])
+    decoy_duplicate_gain = int(candidate_decoy["duplicates"]) - int(
+        baseline_decoy["duplicates"]
+    )
+    decoy_wrong_direction_gain = int(candidate_decoy["wrong_direction"]) - int(
+        baseline_decoy["wrong_direction"]
+    )
+    checks.update({
+        "decoy_fp": decoy_fp_gain <= int(contract["decoy_fp_increase_max"]),
+        "decoy_duplicates": decoy_duplicate_gain
+        <= int(contract["decoy_duplicate_increase_max"]),
+        "decoy_wrong_direction": decoy_wrong_direction_gain
+        <= int(contract["decoy_wrong_direction_increase_max"]),
+    })
+    return {
+        **result,
+        "pass": all(checks.values()),
+        "checks": checks,
+        "decoy_fp_gain": decoy_fp_gain,
+        "decoy_duplicate_gain": decoy_duplicate_gain,
+        "decoy_wrong_direction_gain": decoy_wrong_direction_gain,
+    }
 
 
 def _geometry_identity_smoke() -> dict[str, Any]:
@@ -825,6 +1076,38 @@ def _technical_smoke() -> dict[str, Any]:
     }
 
 
+@torch.inference_mode()
+def _decoy_smoke() -> dict[str, Any]:
+    examples, _patterns = _build_decoy(
+        "handoff-transition-decoy-fifo-v1-smoke",
+        DEBUG_SEED,
+        4,
+    )
+    source, _metadata, _digest = _source_model()
+    model = _candidate_model(source, DEBUG_SEED).to(torch.device("cpu")).eval()
+    transition = _decoy_transition_stats(model, examples, device=torch.device("cpu"))
+    inside_loss_worlds = sum(_inside_loss_count(example) > 0.0 for example in examples)
+    outside_birth_worlds = sum(_outside_birth_count(example) > 0.0 for example in examples)
+    supervised_values = sum(int(example.event_supervision_mask.sum().item()) for example in examples)
+    positive_label_values = sum(int((example.event_labels > 0.0).sum().item()) for example in examples)
+    if positive_label_values != 0:
+        raise RuntimeError("handoff decoy smoke unexpectedly contains positive labels")
+    if supervised_values <= 0:
+        raise RuntimeError("handoff decoy smoke has no negative event supervision")
+    if float(transition["transition_world_fraction"]) < 0.75:
+        raise RuntimeError(f"handoff decoy transition coverage too weak: {transition}")
+    return {
+        "worlds": len(examples),
+        "inside_loss_worlds": int(inside_loss_worlds),
+        "outside_birth_worlds": int(outside_birth_worlds),
+        "negative_supervision_values": int(supervised_values),
+        "positive_label_values": int(positive_label_values),
+        **transition,
+        "seed": DEBUG_SEED,
+        "policy": "technical-only smoke; seed is never reused for train/validation/dev",
+    }
+
+
 def _timing_evidence() -> dict[str, Any]:
     timing = json.loads(TIMING_RESULT.read_text(encoding="utf-8"))
     if timing.get("decision") != "causal_supervision_misalignment_confirmed":
@@ -840,55 +1123,43 @@ def _source_hashes() -> dict[str, str]:
     return {path: sha256_file(ROOT / path) for path in SOURCE_PATHS}
 
 
-def _v1_evidence() -> dict[str, Any]:
-    result = json.loads(V1_RESULT.read_text(encoding="utf-8"))
-    if result.get("decision") != "reject_before_independent_dev":
-        raise RuntimeError("V1 transition decision changed")
-    if int(result.get("selected_epoch", -1)) != 3:
-        raise RuntimeError("V1 selected epoch changed")
-    history = {int(row["epoch"]): row for row in result.get("train_history", [])}
-    epoch9 = history.get(9)
-    if epoch9 is None or list(epoch9.get("selection_key") or []) != [
-        0.0, 0.0, 0.0, 24.0, 10.0, 8.0, -6.0, -13.0, -185.0, 63.0
-    ]:
-        raise RuntimeError("V1 late handoff/safety evidence changed")
+def _fifo_evidence() -> dict[str, Any]:
+    result = json.loads(FIFO_RESULT.read_text(encoding="utf-8"))
+    if result.get("decision") != "reject_before_independent_dev_early_stop_selectivity":
+        raise RuntimeError("FIFO rejection decision changed")
     if result.get("reviewed_real_used") is not False:
-        raise RuntimeError("V1 unexpectedly used reviewed real")
+        raise RuntimeError("FIFO unexpectedly used reviewed real")
+    best = result.get("best_observed_safe_state") or {}
+    epoch7 = (result.get("recall_moving_states") or {}).get("epoch_7") or {}
+    if int(best.get("handoff_tp_gain", -1)) != 0 or int(best.get("epoch", -1)) != 4:
+        raise RuntimeError("FIFO safe-state evidence changed")
+    if int(epoch7.get("handoff_tp_gain", -1)) != 8 or int(epoch7.get("broad_fp_increase", -1)) != 9:
+        raise RuntimeError("FIFO late recall/selectivity evidence changed")
     return {
-        "path": str(V1_RESULT.relative_to(ROOT)).replace("\\", "/"),
-        "sha256": sha256_file(V1_RESULT),
-        "selected_epoch": 3,
-        "selected_handoff_tp_gain": int(result["validation_gate"]["handoff_tp_gain"]),
-        "epoch9_selection_key": list(epoch9["selection_key"]),
+        "path": str(FIFO_RESULT.relative_to(ROOT)).replace("\\", "/"),
+        "sha256": sha256_file(FIFO_RESULT),
+        "best_observed_safe_state": best,
+        "epoch_7": epoch7,
         "interpretation": (
-            "late one-shot states recovered handoff and broad truths but first added one broad FP "
-            "and one duplicate; add endpoint geometry without changing the consumed protocol"
+            "Age-separated FIFO recovered the handoff signal strongly by epoch 7, but every "
+            "recall-moving state increased broad false events and duplicates. Keep the state "
+            "representation and attack negative selectivity rather than add model capacity."
         ),
     }
 
 
-def _v2_rejection_evidence() -> dict[str, Any]:
-    result = json.loads(V2_RESULT.read_text(encoding="utf-8"))
-    refresh = json.loads(AGE_REFRESH_RESULT.read_text(encoding="utf-8"))
-    if result.get("decision") != "reject_invariant_violation_before_epoch1":
-        raise RuntimeError("geometry V2 rejection decision changed")
+def _decoy_audit_evidence() -> dict[str, Any]:
+    result = json.loads(DECOY_AUDIT.read_text(encoding="utf-8"))
+    if result.get("decision") != "existing_decoy_handoff_negatives_have_only_weak_preservation_training":
+        raise RuntimeError("decoy supervision audit decision changed")
     if result.get("reviewed_real_used") is not False:
-        raise RuntimeError("geometry V2 unexpectedly used reviewed real")
-    if refresh.get("decision") != "age_refresh_can_rejuvenate_expired_anonymous_capacity":
-        raise RuntimeError("age-refresh evidence changed")
-    extended = refresh.get("extended_renewal_probe") or {}
-    if float(extended.get("matched_count", -1.0)) != 0.5:
-        raise RuntimeError("extended stale-refresh evidence changed")
+        raise RuntimeError("decoy supervision audit unexpectedly used reviewed real")
     return {
-        "v2_result": str(V2_RESULT.relative_to(ROOT)).replace("\\", "/"),
-        "v2_result_sha256": sha256_file(V2_RESULT),
-        "age_refresh_result": str(AGE_REFRESH_RESULT.relative_to(ROOT)).replace("\\", "/"),
-        "age_refresh_result_sha256": sha256_file(AGE_REFRESH_RESULT),
-        "extended_renewal_probe": extended,
-        "interpretation": (
-            "The pooled transition state violated its 3000 ms horizon because newer losses "
-            "reset one shared age. Preserve each anonymous loss batch's age independently."
-        ),
+        "path": str(DECOY_AUDIT.relative_to(ROOT)).replace("\\", "/"),
+        "sha256": sha256_file(DECOY_AUDIT),
+        "decoy_pattern_counts": result["decoy_pattern_counts"],
+        "training_contract": result["training_contract"],
+        "interpretation": result["interpretation"],
     }
 
 
@@ -896,19 +1167,20 @@ def freeze() -> dict[str, Any]:
     if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
         raise RuntimeError("handoff transition fresh artifacts already exist")
     timing = _timing_evidence()
-    v1_evidence = _v1_evidence()
-    v2_evidence = _v2_rejection_evidence()
+    fifo_evidence = _fifo_evidence()
+    decoy_evidence = _decoy_audit_evidence()
     _source, metadata, digest = _source_model()
     smoke = _technical_smoke()
+    decoy_smoke = _decoy_smoke()
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_age_fifo_v1_freeze",
-        "date": "2026-11-06",
+        "kind": "passage_handoff_transition_decoy_fifo_v1_freeze",
+        "date": "2026-11-07",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": (
-            "Can independently aging anonymous inside-loss batches preserve the useful "
-            "one-shot handoff signal while preventing stale renewal, broad false events "
-            "and duplicate re-arming?"
+            "Can explicit no-passage supervision on unrelated inside-loss/outside-birth "
+            "decoys keep the age-separated FIFO's recovered handoff recall without the "
+            "broad false-event and duplicate tradeoff seen at epochs 5-7?"
         ),
         "architecture": (
             "Freeze P065. Keep anonymous inside-loss batches in a 61-slot FIFO covering "
@@ -919,20 +1191,22 @@ def freeze() -> dict[str, Any]:
             "count; weighted consumed source confidence, association quality, motion, cx, cy, "
             "height and observed span; destination descriptors; plus weighted normalized age. "
             "Concatenate gated frozen P065 exit logits, apply the same 22->16->2 bias-free "
-            "residual, and zero-initialize the final layer. Entry is exact P065."
+            "residual, and zero-initialize the final layer. Entry is exact P065. No model "
+            "capacity or geometry changes are allowed relative to FIFO v1."
         ),
         "supervision_contract": (
             "Broad synthetic examples keep physical-truth fixed-delay supervision. Only the "
             "subject-handoff-gap shard uses the existing causal cross-camera support-adaptive "
             "target. Source preservation is freed only around a P065-missed observable truth's "
-            "actual label heatmap; all other positive timesteps preserve P065, and negatives "
-            "remain no-increase constrained."
+            "actual label heatmap. A dedicated edge_linger_pair_negative decoy shard contains "
+            "no passage truth and receives ordinary negative event supervision plus no-increase "
+            "source preservation. All other positive timesteps preserve P065."
         ),
         "protocol": PROTOCOL,
         "validation_gate": VALIDATION_GATE,
         "independent_dev_acceptance": ACCEPTANCE,
-        "v1_transition_evidence": v1_evidence,
-        "v2_rejection_evidence": v2_evidence,
+        "fifo_v1_evidence": fifo_evidence,
+        "decoy_supervision_evidence": decoy_evidence,
         "timing_evidence": {
             "path": str(TIMING_RESULT.relative_to(ROOT)).replace("\\", "/"),
             "sha256": sha256_file(TIMING_RESULT),
@@ -943,13 +1217,15 @@ def freeze() -> dict[str, Any]:
         "source_peak_prominence": float(metadata["architecture"]["peak_prominence"]),
         "source_hashes": _source_hashes(),
         "technical_smoke": smoke,
+        "decoy_smoke": decoy_smoke,
         "identity_policy": (
             "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but "
             "their values are never learned, compared across cameras, or exposed to this model."
         ),
         "if_validation_fails": (
-            "Reject before independent dev. Do not retune the consumed split, FIFO policy, "
-            "geometry fields, transition age, labels, thresholds, family weights or architecture."
+            "Reject before independent dev. Do not retune the consumed split, decoy count, "
+            "decoy timing distribution, FIFO policy, geometry fields, transition age, labels, "
+            "thresholds, family weights or architecture."
         ),
         "if_validation_passes": (
             "Freeze exact selected state before generating untouched independent dev. If dev "
@@ -973,13 +1249,10 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("handoff transition source binding changed after freeze")
     if frozen["timing_evidence"]["sha256"] != sha256_file(TIMING_RESULT):
         raise RuntimeError("handoff timing evidence changed after transition freeze")
-    if frozen["v1_transition_evidence"]["sha256"] != sha256_file(V1_RESULT):
-        raise RuntimeError("V1 transition evidence changed after FIFO freeze")
-    v2 = frozen.get("v2_rejection_evidence") or {}
-    if v2.get("v2_result_sha256") != sha256_file(V2_RESULT):
-        raise RuntimeError("V2 rejection evidence changed after FIFO freeze")
-    if v2.get("age_refresh_result_sha256") != sha256_file(AGE_REFRESH_RESULT):
-        raise RuntimeError("age-refresh evidence changed after FIFO freeze")
+    if frozen["fifo_v1_evidence"]["sha256"] != sha256_file(FIFO_RESULT):
+        raise RuntimeError("FIFO evidence changed after decoy freeze")
+    if frozen["decoy_supervision_evidence"]["sha256"] != sha256_file(DECOY_AUDIT):
+        raise RuntimeError("decoy supervision evidence changed after freeze")
     _model, _metadata, digest = _source_model()
     if frozen["source_p065"]["sha256"] != digest:
         raise RuntimeError("P065 changed after handoff transition freeze")
@@ -993,17 +1266,18 @@ def run() -> dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("handoff transition selection requires CUDA")
     device = torch.device("cuda")
-    with exclusive_heavy_job(ROOT, action="handoff-transition-age-fifo-v1"):
+    with exclusive_heavy_job(ROOT, action="handoff-transition-decoy-fifo-v1"):
         _write_state("building_train")
-        train_broad, train_gap, _train_patterns, train_gap_by_arm = _build_split(
+        train_broad, train_gap, train_decoy, _train_patterns, train_gap_by_arm = _build_split(
             "train", int(PROTOCOL["train_seed"]), PROTOCOL["train"]
         )
         _write_state(
             "building_validation",
             train_broad_worlds=len(train_broad),
             train_gap_worlds=len(train_gap),
+            train_decoy_worlds=len(train_decoy),
         )
-        val_broad, val_gap, _val_patterns, val_gap_by_arm = _build_split(
+        val_broad, val_gap, val_decoy, _val_patterns, val_gap_by_arm = _build_split(
             "validation", int(PROTOCOL["validation_seed"]), PROTOCOL["validation"]
         )
         source, metadata, digest = _source_model()
@@ -1011,8 +1285,8 @@ def run() -> dict[str, Any]:
             tuple(float(value) for value in row) for row in metadata["thresholds"]
         )
         prominence = float(metadata["architecture"]["peak_prominence"])
-        train_all = [*train_broad, *train_gap]
-        val_all = [*val_broad, *val_gap]
+        train_all = [*train_broad, *train_gap, *train_decoy]
+        val_all = [*val_broad, *val_gap, *val_decoy]
         train_fit, stats = _selective_training_examples(
             source,
             train_all,
@@ -1023,6 +1297,13 @@ def run() -> dict[str, Any]:
         handoff_positive_fraction = (
             float(stats["handoff_positive_outside_birth_worlds"])
             / max(1, int(stats["handoff_positive_worlds"]))
+        )
+        probe_model = _candidate_model(source, int(PROTOCOL["model_seed"])).to(device).eval()
+        train_decoy_transition = _decoy_transition_stats(
+            probe_model, train_decoy, device=device
+        )
+        val_decoy_transition = _decoy_transition_stats(
+            probe_model, val_decoy, device=device
         )
         if int(stats["handoff_gap_free_observable_exit_misses"]) < int(
             POPULATION_GATE["train_handoff_gap_misses_min"]
@@ -1043,12 +1324,32 @@ def run() -> dict[str, Any]:
             POPULATION_GATE["train_handoff_negative_outside_birth_worlds_max"]
         ):
             raise RuntimeError(f"train handoff negative outside-birth gate failed: {stats}")
+        if int(stats["handoff_decoy_worlds"]) < int(
+            POPULATION_GATE["train_decoy_worlds_min"]
+        ):
+            raise RuntimeError(f"train handoff decoy population gate failed: {stats}")
+        minimum_decoy_fraction = float(POPULATION_GATE["decoy_transition_world_fraction_min"])
+        if float(train_decoy_transition["transition_world_fraction"]) < minimum_decoy_fraction:
+            raise RuntimeError(
+                f"train handoff decoy transition gate failed: {train_decoy_transition}"
+            )
+        if float(val_decoy_transition["transition_world_fraction"]) < minimum_decoy_fraction:
+            raise RuntimeError(
+                f"validation handoff decoy transition gate failed: {val_decoy_transition}"
+            )
 
         validation_baseline = base._eval_bundle(
-            _source_model()[0].to(device),
+            source.to(device),
             val_broad,
             val_gap,
             val_gap_by_arm,
+            thresholds=thresholds,
+            prominence=prominence,
+            device=device,
+        )
+        validation_decoy_baseline = _eval_decoy(
+            source.to(device),
+            val_decoy,
             thresholds=thresholds,
             prominence=prominence,
             device=device,
@@ -1066,6 +1367,8 @@ def run() -> dict[str, Any]:
             train_worlds=len(train_all),
             validation_worlds=len(val_all),
             adaptation_stats=stats,
+            train_decoy_transition=train_decoy_transition,
+            validation_decoy_transition=val_decoy_transition,
         )
         model = _candidate_model(_source_model()[0], int(PROTOCOL["model_seed"]))
         model, selected_epoch, selected_loss, history = training.train_model(
@@ -1078,11 +1381,12 @@ def run() -> dict[str, Any]:
             device=device,
             initial_model=model,
             source_preservation_weight=float(PROTOCOL["source_preservation_weight"]),
-            selection_key_fn=lambda candidate: base._selection_key(
+            selection_key_fn=lambda candidate: _selection_key(
                 candidate,
                 val_broad,
                 val_gap,
                 val_gap_by_arm,
+                val_decoy,
                 thresholds=thresholds,
                 prominence=prominence,
                 device=device,
@@ -1097,34 +1401,51 @@ def run() -> dict[str, Any]:
             prominence=prominence,
             device=device,
         )
-        selected_key = list(base._selection_key(
+        validation_decoy_candidate = _eval_decoy(
+            model,
+            val_decoy,
+            thresholds=thresholds,
+            prominence=prominence,
+            device=device,
+        )
+        selected_key = list(_selection_key(
             model,
             val_broad,
             val_gap,
             val_gap_by_arm,
+            val_decoy,
             thresholds=thresholds,
             prominence=prominence,
             device=device,
         ))
-        validation_gate = base._gate(
-            validation_baseline, validation_candidate, VALIDATION_GATE
+        validation_gate = _gate(
+            validation_baseline,
+            validation_candidate,
+            validation_decoy_baseline,
+            validation_decoy_candidate,
+            VALIDATION_GATE,
         )
         common = {
             "schema_version": 1,
-            "kind": "passage_handoff_transition_age_fifo_v1_result",
-            "date": "2026-11-06",
+            "kind": "passage_handoff_transition_decoy_fifo_v1_result",
+            "date": "2026-11-07",
             "adaptation_stats": stats,
             "train_handoff_positive_outside_birth_fraction": handoff_positive_fraction,
+            "train_decoy_transition": train_decoy_transition,
+            "validation_decoy_transition": val_decoy_transition,
             "selected_epoch": int(selected_epoch),
             "selected_validation_loss": float(selected_loss),
             "selected_validation_runtime_key": selected_key,
             "validation_baseline": validation_baseline,
             "validation_candidate": validation_candidate,
+            "validation_decoy_baseline": validation_decoy_baseline,
+            "validation_decoy_candidate": validation_decoy_candidate,
             "validation_gate": validation_gate,
             "train_history": history,
             "supervision": {
                 "broad": str(PROTOCOL["broad_supervision_policy"]),
                 "handoff_gap": str(PROTOCOL["handoff_supervision_policy"]),
+                "handoff_decoy": "negative event supervision plus source-preservation no-increase",
             },
             "reviewed_real_used": False,
             "production_action": "none_P065_retained",
@@ -1154,7 +1475,7 @@ def run() -> dict[str, Any]:
             if name.startswith("transition_")
         }
         torch.save({
-            "kind": "handoff_transition_geometry_v2_selected_state",
+            "kind": "handoff_transition_decoy_fifo_v1_selected_state",
             "source_p065_sha256": digest,
             "protocol": PROTOCOL,
             "selected_epoch": int(selected_epoch),
@@ -1169,7 +1490,7 @@ def run() -> dict[str, Any]:
             selected_epoch=int(selected_epoch),
             selected_state_sha256=selected_sha,
         )
-        dev_broad, dev_gap, _dev_patterns, dev_gap_by_arm = _build_split(
+        dev_broad, dev_gap, dev_decoy, _dev_patterns, dev_gap_by_arm = _build_split(
             "independent-dev",
             int(PROTOCOL["independent_dev_seed"]),
             PROTOCOL["independent_dev"],
@@ -1183,6 +1504,18 @@ def run() -> dict[str, Any]:
             prominence=prominence,
             device=device,
         )
+        baseline_decoy = _eval_decoy(
+            _source_model()[0].to(device),
+            dev_decoy,
+            thresholds=thresholds,
+            prominence=prominence,
+            device=device,
+        )
+        dev_decoy_transition = _decoy_transition_stats(model, dev_decoy, device=device)
+        if float(dev_decoy_transition["transition_world_fraction"]) < minimum_decoy_fraction:
+            raise RuntimeError(
+                f"independent-dev handoff decoy transition gate failed: {dev_decoy_transition}"
+            )
         if base._handoff_baseline_misses(baseline) < int(
             POPULATION_GATE["dev_handoff_gap_misses_min"]
         ):
@@ -1199,10 +1532,23 @@ def run() -> dict[str, Any]:
             prominence=prominence,
             device=device,
         )
-        acceptance = base._gate(baseline, candidate, ACCEPTANCE)
+        candidate_decoy = _eval_decoy(
+            model,
+            dev_decoy,
+            thresholds=thresholds,
+            prominence=prominence,
+            device=device,
+        )
+        acceptance = _gate(
+            baseline,
+            candidate,
+            baseline_decoy,
+            candidate_decoy,
+            ACCEPTANCE,
+        )
         if acceptance["pass"]:
             torch.save({
-                "kind": "handoff_transition_geometry_v2_branch",
+                "kind": "handoff_transition_decoy_fifo_v1_branch",
                 "source_p065_sha256": digest,
                 "protocol": PROTOCOL,
                 "selected_epoch": int(selected_epoch),
@@ -1222,6 +1568,9 @@ def run() -> dict[str, Any]:
             },
             "independent_dev_baseline": baseline,
             "independent_dev_candidate": candidate,
+            "independent_dev_decoy_baseline": baseline_decoy,
+            "independent_dev_decoy_candidate": candidate_decoy,
+            "independent_dev_decoy_transition": dev_decoy_transition,
             "synthetic_acceptance": acceptance,
             "branch": (
                 None

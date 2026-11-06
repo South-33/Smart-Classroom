@@ -1,0 +1,271 @@
+{
+  "architecture": "Freeze P065. Keep anonymous inside-loss batches in a 61-slot FIFO covering 0..3000 ms at the 50 ms model clock. Each batch keeps its own endpoint descriptor and age; advancing time expires it independently. Pending normalized capacity is capped at 1.0 by dropping oldest overflow. At an outside-birth tick consume eligible capacity once, oldest-first, and form the same 20D token from matched count; weighted consumed source confidence, association quality, motion, cx, cy, height and observed span; destination descriptors; plus weighted normalized age. Concatenate gated frozen P065 exit logits, apply the same 22->16->2 bias-free residual, and zero-initialize the final layer. Entry is exact P065. No model capacity or geometry changes are allowed relative to FIFO v1.",
+  "date": "2026-11-07",
+  "decoy_smoke": {
+    "inside_loss_worlds": 4,
+    "negative_supervision_values": 2492,
+    "outside_birth_worlds": 4,
+    "policy": "technical-only smoke; seed is never reused for train/validation/dev",
+    "positive_label_values": 0,
+    "seed": 2026127490,
+    "transition_world_fraction": 1.0,
+    "transition_worlds": 4,
+    "worlds": 4
+  },
+  "decoy_supervision_evidence": {
+    "decoy_pattern_counts": {
+      "edge_linger_pair_negative": 2,
+      "reverse_edge_linger_pair_negative": 2
+    },
+    "interpretation": "The curriculum already contains physically plausible unrelated inside-loss/outside-birth coincidences, but only two exit-direction decoys exist in the 7301 broad train split and they receive no explicit negative event supervision. Full source-preservation KL weakly discourages residual movement, but at weight 0.25 it is qualitatively weaker than the negative focal plus no-increase contract used for target-family controls. If FIFO gains handoff recall only by increasing broad FP or duplicates, the next fresh-seed challenger should expose a dedicated decoy-handoff negative shard under explicit negative event supervision plus no-increase preservation rather than enlarge the residual or add geometry fields.",
+    "path": "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json",
+    "sha256": "721b1f7dadeb5ce98e5c10175c731e34064b186ce35ebdd8a032e9aa9997a1f5",
+    "training_contract": {
+      "archive_failure_is_target_family": false,
+      "non_target_behavior": "zero event supervision plus full P065 source-preservation KL weighted by 0.25",
+      "reverse_edge_negative_is_target_family": false,
+      "target_families": [
+        "dense_crowd",
+        "handoff_robustness",
+        "local_multiplicity",
+        "multi_crossing",
+        "subject_handoff_gap"
+      ]
+    }
+  },
+  "fifo_v1_evidence": {
+    "best_observed_safe_state": {
+      "broad_duplicates": 9,
+      "broad_fp": 22,
+      "broad_tp": 185,
+      "broad_tp_gain": 1,
+      "broad_wrong_direction": 4,
+      "epoch": 4,
+      "failed_gate": "handoff_tp_gain_min_2",
+      "handoff_duplicates": 0,
+      "handoff_fp": 0,
+      "handoff_tp": 8,
+      "handoff_tp_gain": 0,
+      "handoff_wrong_direction": 0,
+      "validation_gate_pass": false
+    },
+    "epoch_7": {
+      "broad_duplicate_increase": 6,
+      "broad_duplicates": 15,
+      "broad_fp": 31,
+      "broad_fp_increase": 9,
+      "broad_tp": 189,
+      "handoff_tp": 16,
+      "handoff_tp_gain": 8,
+      "min_handoff_arm_tp": 8
+    },
+    "interpretation": "Age-separated FIFO recovered the handoff signal strongly by epoch 7, but every recall-moving state increased broad false events and duplicates. Keep the state representation and attack negative selectivity rather than add model capacity.",
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json",
+    "sha256": "a6698f5ee40cd1403b4d86ab99260c7e45f3313f9b060e1721969a553b74f362"
+  },
+  "helper_sha256": "97c1c7dcaae5a63078627ea3d769e23d3768030428be9084fe8cbb95fc8fca0a",
+  "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras, or exposed to this model.",
+  "if_validation_fails": "Reject before independent dev. Do not retune the consumed split, decoy count, decoy timing distribution, FIFO policy, geometry fields, transition age, labels, thresholds, family weights or architecture.",
+  "if_validation_passes": "Freeze exact selected state before generating untouched independent dev. If dev passes, separately freeze a fresh synthetic holdout before reviewed-real replay.",
+  "independent_dev_acceptance": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0
+  },
+  "kind": "passage_handoff_transition_decoy_fifo_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "broad_supervision_policy": "physical_truth_fixed_delay",
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "decoy_candidate_multiplier": 3,
+    "decoy_seed_offset": 1701,
+    "epochs": 10,
+    "geometry_observed_span_normalizer_ms": 1500.0,
+    "handoff_gap_ms": [
+      600.0,
+      1200.0
+    ],
+    "handoff_gap_source_fps": 30.0,
+    "handoff_supervision_policy": "causal_cross_camera_support_adaptive",
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_decoy": 32,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026127403,
+    "learning_rate": 0.0005,
+    "model_seed": 2026127404,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_decoy": 48,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026127401,
+    "training_device": "cuda",
+    "transition_hidden_dim": 16,
+    "transition_max_age_ms": 3000.0,
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_decoy": 16,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026127402
+  },
+  "question": "Can explicit no-passage supervision on unrelated inside-loss/outside-birth decoys keep the age-separated FIFO's recovered handoff recall without the broad false-event and duplicate tradeoff seen at epochs 5-7?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_hashes": {
+    "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json": "721b1f7dadeb5ce98e5c10175c731e34064b186ce35ebdd8a032e9aa9997a1f5",
+    "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json": "2e9f930f1596bf6e2390b779482edb277bacba8b399484f2ec612508fcb7da52",
+    "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json": "a6698f5ee40cd1403b4d86ab99260c7e45f3313f9b060e1721969a553b74f362",
+    "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",
+    "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "88101059750a5088d5ba6131996e9a3a468c1a96cd9e56b54135e57c9b231d0c",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "supervision_contract": "Broad synthetic examples keep physical-truth fixed-delay supervision. Only the subject-handoff-gap shard uses the existing causal cross-camera support-adaptive target. Source preservation is freed only around a P065-missed observable truth's actual label heatmap. A dedicated edge_linger_pair_negative decoy shard contains no passage truth and receives ordinary negative event supervision plus no-increase source preservation. All other positive timesteps preserve P065.",
+  "technical_smoke": {
+    "active_entry_max_abs_error_vs_P065": 0.0,
+    "active_exit_max_abs_delta": 0.24367070198059082,
+    "camera_local_id_value_invariance_max_abs_error": 0.0,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "expired_inside_loss_transitions": 0,
+    "fifo_first_source_cx": 0.20000000298023224,
+    "fifo_second_source_cx": 0.800000011920929,
+    "future_causality_max_abs_error": 0.0,
+    "geometry_lifecycle_dim": 40,
+    "geometry_only_transition_token_max_abs_delta": 0.17000001668930054,
+    "identity_values_used": false,
+    "one_source_loss_emits_one_transition": true,
+    "outside_birth_without_inside_loss_transitions": 0,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "smoke_device": "cpu",
+    "stale_refresh_expected_matched_count": 0.125,
+    "stale_refresh_matched_count": 0.125,
+    "trainable_parameter_names": [
+      "transition_input.weight",
+      "transition_head.weight"
+    ],
+    "trainable_parameters": 384,
+    "transition_feature_names": [
+      "matched_count",
+      "source_confidence",
+      "source_association_cost",
+      "source_association_margin",
+      "source_normalized_vx_750",
+      "source_vh_750",
+      "source_cx",
+      "source_cy",
+      "source_height",
+      "source_observed_span_1500",
+      "destination_confidence",
+      "destination_association_cost",
+      "destination_association_margin",
+      "destination_normalized_vx_750",
+      "destination_vh_750",
+      "destination_cx",
+      "destination_cy",
+      "destination_height",
+      "destination_observed_span_1500",
+      "normalized_age"
+    ],
+    "transition_first_active_steps": [
+      22,
+      22
+    ],
+    "transition_max_age_ms": 3000.0,
+    "zero_lifecycle_max_abs_error_vs_P065_after_activation": 0.0
+  },
+  "timing_evidence": {
+    "overall": {
+      "P065_hits": 35,
+      "P065_hits_after_fixed_free_window": 10,
+      "P065_misses": 29,
+      "P065_misses_after_fixed_free_window": 20,
+      "late_birth_miss_fraction": 0.6666666666666666,
+      "late_birth_worlds": 30,
+      "misses_with_late_birth_fraction": 0.6896551724137931,
+      "on_time_birth_miss_fraction": 0.2647058823529412,
+      "on_time_birth_worlds": 34,
+      "positive_arm_worlds": 64
+    },
+    "path": "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json",
+    "sha256": "2e9f930f1596bf6e2390b779482edb277bacba8b399484f2ec612508fcb7da52"
+  },
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0
+  }
+}
