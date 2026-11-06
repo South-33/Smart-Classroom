@@ -1,0 +1,12 @@
+﻿{
+    "date":  "2026-11-06",
+    "helper_sha256":  "eb740578855553906c513bce726f6003db95effb75e5becbf7a5ee2e1061ca04",
+    "independent_dev_seed":  2026124503,
+    "kind":  "passage_history_single_lag_delta_selection_v1_run_state",
+    "model_seed":  2026124504,
+    "schema_version":  1,
+    "stage":  "aborted_before_validation_for_higher_value_frozen_challenger",
+    "train_seed":  2026124501,
+    "validation_seed":  2026124502,
+    "decision":  "aborted_before_validation_for_higher_value_frozen_challenger"
+}

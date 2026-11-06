@@ -1,0 +1,22 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_history_single_lag_delta_selection_v1_abort",
+    "date":  "2026-11-06",
+    "decision":  "aborted_before_validation_for_higher_value_frozen_challenger",
+    "reason":  "The frozen single-lag history experiment remained in building_train with no validation, model-selection, independent-dev, or reviewed-real evidence. Prior accumulated/multi-lag history variants had already shown precision/duplicate failure modes, while the separately frozen proposal-owned V5 directly addresses a demonstrated residual multiplicity-capacity failure and had stronger prior validation evidence. The compute slot was reassigned before any quality result was observed.",
+    "observed_stage":  "building_train",
+    "quality_evidence_observed":  false,
+    "validation_generated":  false,
+    "independent_dev_generated":  false,
+    "reviewed_real_used":  false,
+    "production_action":  "none_P065_retained",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-freeze-20261106.json",
+    "freeze_sha256":  "c1fc15c2fc64c840a6e009d9ac34cc5909718eb204881f8d97910eceacb1e2c1",
+    "helper_sha256":  "eb740578855553906c513bce726f6003db95effb75e5becbf7a5ee2e1061ca04",
+    "seed_disposition":  {
+                             "train_seed_2026124501":  "consumed_or_partially_consumed_retired_do_not_reuse",
+                             "validation_seed_2026124502":  "retired_unscored_do_not_reuse",
+                             "independent_dev_seed_2026124503":  "retired_unused_do_not_reuse",
+                             "model_seed_2026124504":  "retired_unused_do_not_reuse"
+                         }
+}
