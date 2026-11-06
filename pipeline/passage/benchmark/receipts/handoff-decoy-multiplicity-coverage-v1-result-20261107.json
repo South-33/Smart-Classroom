@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_decoy_multiplicity_coverage_v1_result",
+  "schema_version": 1,
+  "question": "Does the active decoy family's observed lifecycle cover same-tick anonymous multiplicity after detector/tracker simulation?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "probe": {
+    "helper": "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py",
+    "seed": 2026127591,
+    "seed_policy": "debug-only seed; not train, validation, independent-dev or model selection",
+    "worlds": 16,
+    "worlds_with_any_same_role_kind_multi_edge_bucket": 0,
+    "same_role_kind_multi_edge_buckets": 0,
+    "inside_loss_multi_edge_buckets": 0,
+    "outside_birth_multi_edge_buckets": 0,
+    "max_endpoints_in_one_bucket": 0
+  },
+  "comparison": {
+    "historical_broad_split": "handoff-transition-geometry-v2-train-broad",
+    "historical_broad_worlds": 262,
+    "historical_worlds_with_multi_edge_inside_loss": 93,
+    "historical_dense_worlds_with_multi_edge_inside_loss": 76,
+    "historical_dense_worlds": 80,
+    "historical_inside_loss_multi_edge_buckets": 2331
+  },
+  "interpretation": "The active edge_linger_pair_negative decoy family exercises a simple unrelated loss-to-birth coincidence but does not directly expose the model to the same-tick multi-loss aliasing that dominates protected dense synthetic worlds. The frozen 7401-family run remains valid: it tests whether simple explicit negative supervision is sufficient. If it still loses FP/duplicate selectivity, do not increase the decoy count or retune the consumed split; move upstream to a fresh-seed anonymous multiplicity/dispersion representation.",
+  "constraints": {
+    "tracker_id_values_used": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false
+  }
+}
