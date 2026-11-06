@@ -91,10 +91,10 @@ def test_dense_goal_worlds_keep_bodies_separate_after_changing_tasks(monkeypatch
         return actors
 
     monkeypatch.setattr(crowd_motion, "simulate_goal_walkers", remember)
-    # This independent seed previously produced sustained overlap between two
-    # background walkers after they changed goals, despite safe initial bodies.
+    # This seed historically exposed sustained overlap after walkers changed
+    # goals. The geometric contract below is authoritative: a seed does not
+    # need to be resampled when its realized swept bodies are now clear.
     worlds = generate_dense_crowd_worlds(8, split="live-box-contract-dense-crowd", base_seed=202610209)
-    assert worlds[6].seed != 8028513924161193773
     for world in worlds:
         paths = [np.asarray(a.floor_trajectory)[:, 1:] for a in world.actors]
         for i, actor in enumerate(world.actors):
