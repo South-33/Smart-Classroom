@@ -1,12 +1,56 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import torch
+from pipeline.passage.training.curriculum import DEFAULT_COUNTS, build_curriculum
+from pipeline.passage.training.scene_crossing import (
+    _example_for_item_with_handoff_retries,
+    _retry_handoff_robustness_item,
+)
 from pipeline.passage.training.runtime_tape import (
     RuntimeTape,
     TrackBoundary,
     lifecycle_windows,
     predicted_direction,
 )
+
+
+def test_handoff_robustness_observation_retry_recovers_known_7601_failure() -> None:
+    zero = replace(
+        DEFAULT_COUNTS,
+        **{name: 0 for name in DEFAULT_COUNTS.__dataclass_fields__},
+    )
+    counts = replace(zero, handoff_robustness=8)
+    split = "handoff-transition-decoy-fifo-v1-train-broad"
+    seed = 2026127601
+    items = tuple(
+        item
+        for item in build_curriculum(split=split, counts=counts, base_seed=seed)
+        if item.family == "handoff_robustness"
+    )
+    failed = items[2]
+    assert failed.world.pattern == "inside_reacquisition_negative"
+    assert failed.world.seed == 4316856420717659555
+
+    retry_a = _retry_handoff_robustness_item(
+        failed, split=split, base_seed=seed, attempt=1
+    )
+    retry_b = _retry_handoff_robustness_item(
+        failed, split=split, base_seed=seed, attempt=1
+    )
+    assert retry_a == retry_b
+    assert retry_a.world.pattern == failed.world.pattern
+    assert retry_a.world.world_id == failed.world.world_id
+    assert retry_a.world.seed == 8918592559884561634
+
+    example = _example_for_item_with_handoff_retries(
+        failed,
+        split=split,
+        base_seed=seed,
+    )
+    assert example.family == "handoff_robustness"
+    assert example.world_id == failed.world.world_id
 from pipeline.passage.training.train import (
     TrackSample,
     _boundary_event,

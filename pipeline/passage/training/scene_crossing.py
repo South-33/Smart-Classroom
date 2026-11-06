@@ -96,6 +96,13 @@ SUPERVISION_POLICIES = (
     SUPERVISION_PHYSICAL_TRUTH,
     SUPERVISION_CAUSAL_SUPPORT,
 )
+HANDOFF_ROBUSTNESS_OBSERVATION_RETRY_MAX = 8
+
+
+class HandoffRobustnessObservationError(RuntimeError):
+    """A requested robustness world did not realize its tracker mechanism."""
+
+
 DEFAULT_SUPERVISION_POLICY = SUPERVISION_PHYSICAL_TRUTH
 EXAMPLE_CACHE_SCHEMA_VERSION = 8
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -527,7 +534,7 @@ def _example_for_item(
             build.fragmented_actor_role_pairs < 1
             or build.max_track_ids_per_actor_role < 2
         ):
-            raise RuntimeError(
+            raise HandoffRobustnessObservationError(
                 "inside_fragmentation_negative did not produce one actor across "
                 "at least two production TrackTrack local track IDs"
             )
@@ -537,7 +544,7 @@ def _example_for_item(
             or build.max_same_track_gap_ms < 500.0
             or build.fragmented_actor_role_pairs < 1
         ):
-            raise RuntimeError(
+            raise HandoffRobustnessObservationError(
                 "inside_reacquisition_negative did not produce both same-ID "
                 "TrackTrack reacquisition and local-ID fragmentation: "
                 f"world={item.world.world_id} seed={item.world.seed} "
@@ -554,7 +561,7 @@ def _example_for_item(
             raise RuntimeError("subject-fragmentation world must contain one actor")
         actor_id = str(item.world.actors[0].actor_id)
         if ("inside", actor_id) not in build.fragmented_actor_camera_roles:
-            raise RuntimeError(
+            raise HandoffRobustnessObservationError(
                 "subject-fragmentation world did not split the subject across "
                 "multiple production TrackTrack inside-camera IDs: "
                 f"world={item.world.world_id} seed={item.world.seed} actor={actor_id}"
@@ -601,6 +608,95 @@ def _example_for_item(
         truth_events=truth,
         observable_event_keys=observable_event_keys,
     )
+
+
+def _retry_handoff_robustness_item(
+    item,
+    *,
+    split: str,
+    base_seed: int,
+    attempt: int,
+):
+    if item.family != "handoff_robustness":
+        raise ValueError("handoff retry requires a handoff_robustness item")
+    try:
+        local_index = int(str(item.world.world_id).rsplit("-", 1)[-1])
+    except ValueError as exc:
+        raise RuntimeError(
+            f"handoff robustness world id has no numeric local index: {item.world.world_id}"
+        ) from exc
+    zero_counts = replace(
+        DEFAULT_COUNTS,
+        **{name: 0 for name in asdict(DEFAULT_COUNTS)},
+    )
+    retry_counts = replace(zero_counts, handoff_robustness=local_index + 1)
+    retry_items = tuple(
+        candidate
+        for candidate in build_curriculum(
+            split=split,
+            counts=retry_counts,
+            base_seed=base_seed,
+            handoff_robustness_seed_attempt=attempt,
+        )
+        if candidate.family == "handoff_robustness"
+    )
+    if len(retry_items) != local_index + 1:
+        raise RuntimeError("handoff robustness retry population changed size")
+    retry_item = retry_items[local_index]
+    if retry_item.world.pattern != item.world.pattern:
+        raise RuntimeError(
+            "handoff robustness retry changed pattern: "
+            f"{item.world.pattern} -> {retry_item.world.pattern}"
+        )
+    return retry_item
+
+
+def _example_for_item_with_handoff_retries(
+    item,
+    *,
+    split: str,
+    base_seed: int,
+    supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
+    retain_retired_tracklets: bool = False,
+) -> SceneCrossingExample:
+    current = item
+    for attempt in range(HANDOFF_ROBUSTNESS_OBSERVATION_RETRY_MAX + 1):
+        try:
+            return _example_for_item(
+                current,
+                supervision_policy=supervision_policy,
+                retain_retired_tracklets=retain_retired_tracklets,
+            )
+        except HandoffRobustnessObservationError as exc:
+            if (
+                item.family != "handoff_robustness"
+                or attempt >= HANDOFF_ROBUSTNESS_OBSERVATION_RETRY_MAX
+            ):
+                raise
+            next_attempt = attempt + 1
+            replacement = _retry_handoff_robustness_item(
+                item,
+                split=split,
+                base_seed=base_seed,
+                attempt=next_attempt,
+            )
+            print(
+                json.dumps(
+                    {
+                        "phase": "build_observation_retry",
+                        "split": split,
+                        "world_id": str(item.world.world_id),
+                        "pattern": str(item.world.pattern),
+                        "attempt": next_attempt,
+                        "rejected_seed": int(current.world.seed),
+                        "retry_seed": int(replacement.world.seed),
+                        "reason": str(exc),
+                    }
+                ),
+                flush=True,
+            )
+            current = replacement
+    raise AssertionError("unreachable handoff robustness retry loop")
 
 
 def _atomic_torch_save(payload: Any, path: Path) -> None:
@@ -718,7 +814,9 @@ def build_examples(
                     )
                     return examples
     build_example = partial(
-        _example_for_item,
+        _example_for_item_with_handoff_retries,
+        split=split,
+        base_seed=seed,
         supervision_policy=supervision_policy,
         retain_retired_tracklets=retain_retired_tracklets,
     )

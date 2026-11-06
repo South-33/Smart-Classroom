@@ -151,11 +151,14 @@ def build_curriculum(
     base_seed: int = 20260916,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
+    handoff_robustness_seed_attempt: int = 0,
 ) -> tuple[CurriculumWorld, ...]:
     """Build one deterministic, mixed two-camera synthetic population."""
 
     if not split.strip():
         raise ValueError("split must not be empty")
+    if handoff_robustness_seed_attempt < 0:
+        raise ValueError("handoff_robustness_seed_attempt must be non-negative")
     for field in fields(counts):
         value = int(getattr(counts, field.name))
         if value < 0:
@@ -270,6 +273,7 @@ def build_curriculum(
             counts.handoff_robustness,
             split=_family_split(split, "handoff-robustness"),
             base_seed=base_seed + 83,
+            seed_attempt=handoff_robustness_seed_attempt,
         )
         for world in handoff_worlds:
             observation_options = None
