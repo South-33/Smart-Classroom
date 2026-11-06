@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_ambiguity_gate_7601_build_failure",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "frozen_helper_commit": "af8833b39e2696997aa9c22cbd6f0f78e2dcbc16",
+  "frozen_helper_sha256": "d4ebfffd27dd22bbfc292b986a1af8fa7a1353cb05c218ffff71f90cc8d14a60",
+  "retired_seed_family": {
+    "train": 2026127601,
+    "validation": 2026127602,
+    "independent_dev": 2026127603,
+    "model": 2026127604
+  },
+  "failure_stage": "building_train",
+  "build_progress_before_failure": {
+    "completed": 160,
+    "total": 262
+  },
+  "failed_world": {
+    "world_id": "handoff-transition-decoy-fifo-v1-train-broad-handoff-robustness-0002",
+    "pattern": "inside_reacquisition_negative",
+    "seed": 4316856420717659555,
+    "reacquired_actor_role_pairs": 0,
+    "max_same_track_gap_ms": 49.824532724918754,
+    "fragmented_actor_role_pairs": 1,
+    "max_track_ids_per_actor_role": 5
+  },
+  "decision": "retire_entire_7601_family_after_generation_contract_failure",
+  "reason": "The train seed was materially consumed before a handoff-robustness world failed its required observable tracker mechanism. Do not retry or reuse any seed from this family.",
+  "diagnosis": "The churn family randomized camera geometry even though its requested mechanism is tracker blackout/reacquisition. On this fresh world, that camera variation caused every recoverable blackout to respawn a new local ID, so the requested same-ID reacquisition disappeared while fragmentation remained.",
+  "generator_fix": {
+    "commit": "5ac4e66c11d035fed1c22483c0aa81bfe700b390",
+    "change": "Keep camera geometry fixed only for the handoff tracker-churn family; retain the original world seed and blackout schedule. Do not resample replacement worlds.",
+    "exact_failed_world_after_fix": {
+      "reacquired_actor_role_pairs": 1,
+      "max_same_track_gap_ms": 831.44222037892,
+      "fragmented_actor_role_pairs": 1,
+      "max_track_ids_per_actor_role": 5
+    },
+    "all_eight_7601_handoff_robustness_worlds_build": true,
+    "synthetic_test_file_passed": 48
+  },
+  "mechanism_only_diagnostic_probe": {
+    "split": "handoff-transition-decoy-fifo-v1-train-broad",
+    "method": "Build only the eight handoff-robustness worlds and enforce their existing observation contracts directly; do not train, score, select, or inspect model outputs.",
+    "base_seeds": [
+      2026127601,
+      2026127701,
+      2026127901,
+      2026127902,
+      2026127903,
+      2026128001,
+      2026128002,
+      2026128003,
+      2026128004,
+      2026128005,
+      2026128006,
+      2026128007,
+      2026128008,
+      2026128009,
+      2026128010
+    ],
+    "worlds": 120,
+    "observation_contract_failures": 0,
+    "interpretation": "The family-local camera-geometry fix is sufficient in this diagnostic population; bounded retry/resampling machinery is unnecessary."
+  },
+  "diagnostic_seed_disposition": "Retire the entire 7701 family because train seed 2026127701 was inspected in the mechanism-only diagnostic probe. The 7901-7903 and 8001-8010 seeds are debug-only and must not be used for model selection.",
+  "next_action": "Re-freeze the unchanged ambiguity-gated model protocol on verified-unused 7801-family seeds with the corrected generator source hashes before generating any new synthetic world."
+}

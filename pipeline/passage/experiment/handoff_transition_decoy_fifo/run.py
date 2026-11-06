@@ -558,10 +558,18 @@ def _build_decoy(split: str, seed: int, count: int):
     return examples, patterns
 
 
-def _build_split(name: str, seed: int, config: Mapping[str, Any]):
-    broad_split = f"handoff-transition-decoy-fifo-v1-{name}-broad"
-    gap_split = f"handoff-transition-decoy-fifo-v1-{name}-handoff-gap"
-    decoy_split = f"handoff-transition-decoy-fifo-v1-{name}-decoy"
+def _build_split(
+    name: str,
+    seed: int,
+    config: Mapping[str, Any],
+    *,
+    experiment_prefix: str = "handoff-transition-decoy-fifo-v1",
+):
+    if not experiment_prefix.strip():
+        raise ValueError("experiment_prefix must not be empty")
+    broad_split = f"{experiment_prefix}-{name}-broad"
+    gap_split = f"{experiment_prefix}-{name}-handoff-gap"
+    decoy_split = f"{experiment_prefix}-{name}-decoy"
     broad_raw = _build_broad(broad_split, seed, config)
     broad_patterns = base._broad_pattern_map(broad_split, seed, config)
     gap_raw, gap_patterns, gap_by_arm_raw = _build_gap(

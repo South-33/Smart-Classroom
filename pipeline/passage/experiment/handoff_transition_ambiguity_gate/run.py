@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -41,6 +42,9 @@ DECOY_REJECTION = ROOT / (
 SEED_RETIREMENT = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json"
 )
+BUILD_FAILURE_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json"
+)
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-v1-freeze-20261107.json"
 )
@@ -58,12 +62,14 @@ BRANCH = ROOT / (
 )
 
 DEBUG_SEED = 2026127590
+EXPERIMENT_PREFIX = "handoff-transition-ambiguity-gate-v1"
 PROTOCOL = deepcopy(parent.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026127601,
-    "validation_seed": 2026127602,
-    "independent_dev_seed": 2026127603,
-    "model_seed": 2026127604,
+    "train_seed": 2026127801,
+    "validation_seed": 2026127802,
+    "independent_dev_seed": 2026127803,
+    "model_seed": 2026127804,
+    "split_namespace": EXPERIMENT_PREFIX,
     "ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
 })
@@ -77,6 +83,7 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json",
 )))
 
 
@@ -614,12 +621,19 @@ def _selector_smoke() -> dict[str, Any]:
         "gate_feasible_key": list(pass_key),
         "optional_safety_no_recall_key": list(no_recall_key),
         "unsafe_recall_key": list(unsafe_key),
-        "evidence_sha256": sha256_file(SELECTOR_EVIDENCE),
+        "evidence_sha256": _portable_text_sha256(SELECTOR_EVIDENCE),
     }
 
 
+def _portable_text_sha256(path: Path) -> str:
+    """Hash source semantics independent of checkout newline convention."""
+
+    content = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(content).hexdigest()
+
+
 def _source_hashes() -> dict[str, str]:
-    return {path: sha256_file(ROOT / path) for path in SOURCE_PATHS}
+    return {path: _portable_text_sha256(ROOT / path) for path in SOURCE_PATHS}
 
 
 def freeze() -> dict[str, Any]:
@@ -629,6 +643,7 @@ def freeze() -> dict[str, Any]:
     selector = json.loads(SELECTOR_EVIDENCE.read_text(encoding="utf-8"))
     rejection = json.loads(DECOY_REJECTION.read_text(encoding="utf-8"))
     seed_retirement = json.loads(SEED_RETIREMENT.read_text(encoding="utf-8"))
+    build_failure = json.loads(BUILD_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
     if ambiguity.get("reviewed_real_used") is not False:
         raise RuntimeError("ambiguity evidence unexpectedly used reviewed real")
     if selector.get("reviewed_real_used") is not False:
@@ -637,6 +652,8 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("7401 rejection evidence changed")
     if seed_retirement.get("decision") != "retire_entire_7501_family_conservatively":
         raise RuntimeError("ambiguity-gate seed-retirement evidence changed")
+    if build_failure.get("decision") != "retire_entire_7601_family_after_generation_contract_failure":
+        raise RuntimeError("ambiguity-gate 7601 build-failure evidence changed")
     source, metadata, digest = parent._source_model()
     del source
     smoke = _technical_smoke()
@@ -667,23 +684,30 @@ def freeze() -> dict[str, Any]:
         "selector_smoke": _selector_smoke(),
         "ambiguity_evidence": {
             "path": str(AMBIGUITY_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
-            "sha256": sha256_file(AMBIGUITY_EVIDENCE),
+            "sha256": _portable_text_sha256(AMBIGUITY_EVIDENCE),
             "historical_broad_probe": ambiguity["historical_broad_probe"],
             "clean_path_probe": ambiguity["clean_path_probe"],
         },
         "selector_evidence": {
             "path": str(SELECTOR_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
-            "sha256": sha256_file(SELECTOR_EVIDENCE),
+            "sha256": _portable_text_sha256(SELECTOR_EVIDENCE),
         },
         "decoy_rejection_evidence": {
             "path": str(DECOY_REJECTION.relative_to(ROOT)).replace("\\", "/"),
-            "sha256": sha256_file(DECOY_REJECTION),
+            "sha256": _portable_text_sha256(DECOY_REJECTION),
         },
         "seed_retirement_evidence": {
             "path": str(SEED_RETIREMENT.relative_to(ROOT)).replace("\\", "/"),
-            "sha256": sha256_file(SEED_RETIREMENT),
+            "sha256": _portable_text_sha256(SEED_RETIREMENT),
             "retired_seed_family": seed_retirement["retired_seed_family"],
             "decision": seed_retirement["decision"]
+        },
+        "build_failure_evidence": {
+            "path": str(BUILD_FAILURE_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(BUILD_FAILURE_EVIDENCE),
+            "retired_seed_family": build_failure["retired_seed_family"],
+            "decision": build_failure["decision"],
+            "generator_fix": build_failure["generator_fix"],
         },
         "source_p065": {
             "path": str(SOURCE.relative_to(ROOT)).replace("\\", "/"),
@@ -721,14 +745,16 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("ambiguity-gated protocol changed after freeze")
     if frozen["source_hashes"] != _source_hashes():
         raise RuntimeError("ambiguity-gated source binding changed after freeze")
-    if frozen["ambiguity_evidence"]["sha256"] != sha256_file(AMBIGUITY_EVIDENCE):
+    if frozen["ambiguity_evidence"]["sha256"] != _portable_text_sha256(AMBIGUITY_EVIDENCE):
         raise RuntimeError("ambiguity evidence changed after freeze")
-    if frozen["selector_evidence"]["sha256"] != sha256_file(SELECTOR_EVIDENCE):
+    if frozen["selector_evidence"]["sha256"] != _portable_text_sha256(SELECTOR_EVIDENCE):
         raise RuntimeError("selector evidence changed after freeze")
-    if frozen["decoy_rejection_evidence"]["sha256"] != sha256_file(DECOY_REJECTION):
+    if frozen["decoy_rejection_evidence"]["sha256"] != _portable_text_sha256(DECOY_REJECTION):
         raise RuntimeError("7401 rejection evidence changed after freeze")
-    if frozen["seed_retirement_evidence"]["sha256"] != sha256_file(SEED_RETIREMENT):
+    if frozen["seed_retirement_evidence"]["sha256"] != _portable_text_sha256(SEED_RETIREMENT):
         raise RuntimeError("seed-retirement evidence changed after freeze")
+    if frozen["build_failure_evidence"]["sha256"] != _portable_text_sha256(BUILD_FAILURE_EVIDENCE):
+        raise RuntimeError("7601 build-failure evidence changed after freeze")
     _model, _metadata, digest = parent._source_model()
     if frozen["source_p065"]["sha256"] != digest:
         raise RuntimeError("P065 changed after ambiguity-gated freeze")
@@ -745,7 +771,10 @@ def run() -> dict[str, Any]:
     with parent.exclusive_heavy_job(ROOT, action="handoff-transition-ambiguity-gate-v1"):
         _write_state("building_train")
         train_broad, train_gap, train_decoy, _train_patterns, train_gap_by_arm = parent._build_split(
-            "train", int(PROTOCOL["train_seed"]), PROTOCOL["train"]
+            "train",
+            int(PROTOCOL["train_seed"]),
+            PROTOCOL["train"],
+            experiment_prefix=EXPERIMENT_PREFIX,
         )
         _write_state(
             "building_validation",
@@ -754,7 +783,10 @@ def run() -> dict[str, Any]:
             train_decoy_worlds=len(train_decoy),
         )
         val_broad, val_gap, val_decoy, _val_patterns, val_gap_by_arm = parent._build_split(
-            "validation", int(PROTOCOL["validation_seed"]), PROTOCOL["validation"]
+            "validation",
+            int(PROTOCOL["validation_seed"]),
+            PROTOCOL["validation"],
+            experiment_prefix=EXPERIMENT_PREFIX,
         )
         source, metadata, digest = parent._source_model()
         thresholds = tuple(tuple(float(value) for value in row) for row in metadata["thresholds"])
@@ -963,6 +995,7 @@ def run() -> dict[str, Any]:
             "independent-dev",
             int(PROTOCOL["independent_dev_seed"]),
             PROTOCOL["independent_dev"],
+            experiment_prefix=EXPERIMENT_PREFIX,
         )
         baseline = parent.base._eval_bundle(
             parent._source_model()[0].to(device),

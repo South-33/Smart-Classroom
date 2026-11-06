@@ -38,9 +38,32 @@
       "subunit_gate_transitions": 49
     },
     "path": "pipeline/passage/benchmark/receipts/handoff-fifo-ambiguity-gate-v1-result-20261107.json",
-    "sha256": "5bc217d2376b3f210d330fb4568ed90e697cc5f006fdb1c37213771e4d2914c3"
+    "sha256": "57e5bb97927417ea4c8ada04a0bf97749111ebb744c015e85f7f2ff836d23e1f"
   },
   "architecture": "Exact 7401 3 s age-separated anonymous FIFO and 20D transition token with the same 384 trainable residual parameters. Retain each FIFO slot's original normalized source-batch count. Scale only the learned exit residual by min(1, matched_count/source_batch_count) after oldest-first consumption.",
+  "build_failure_evidence": {
+    "decision": "retire_entire_7601_family_after_generation_contract_failure",
+    "generator_fix": {
+      "all_eight_7601_handoff_robustness_worlds_build": true,
+      "change": "Keep camera geometry fixed only for the handoff tracker-churn family; retain the original world seed and blackout schedule. Do not resample replacement worlds.",
+      "commit": "5ac4e66c11d035fed1c22483c0aa81bfe700b390",
+      "exact_failed_world_after_fix": {
+        "fragmented_actor_role_pairs": 1,
+        "max_same_track_gap_ms": 831.44222037892,
+        "max_track_ids_per_actor_role": 5,
+        "reacquired_actor_role_pairs": 1
+      },
+      "synthetic_test_file_passed": 48
+    },
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json",
+    "retired_seed_family": {
+      "independent_dev": 2026127603,
+      "model": 2026127604,
+      "train": 2026127601,
+      "validation": 2026127602
+    },
+    "sha256": "4e75043b2268c4e39020a3398cd9be42ef72430334db229265547296be291898"
+  },
   "clean_path_smoke": {
     "decoy_seed": 2026127692,
     "gap_seed": 2026127691,
@@ -65,7 +88,7 @@
     "path": "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "sha256": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761"
   },
-  "helper_sha256": "d4ebfffd27dd22bbfc292b986a1af8fa7a1353cb05c218ffff71f90cc8d14a60",
+  "helper_sha256": "788978fec44730d30e365cd7b59801b21646f2fc111f888950c52e30c3464bad",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras or exposed to this model.",
   "if_validation_fails": "Reject before independent dev. Do not retune the consumed train/validation/model seeds. Close deterministic partial-consumption gating and move to a materially richer anonymous within-tick representation.",
   "if_validation_passes": "Freeze the exact selected state before generating the untouched independent-dev split. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
@@ -112,9 +135,9 @@
       "scale": 0.005,
       "tangential_edge_transfer": 16
     },
-    "independent_dev_seed": 2026127603,
+    "independent_dev_seed": 2026127803,
     "learning_rate": 0.0005,
-    "model_seed": 2026127604,
+    "model_seed": 2026127804,
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
     "source_fps": [
       15.0,
@@ -122,6 +145,7 @@
       30.0
     ],
     "source_preservation_weight": 0.25,
+    "split_namespace": "handoff-transition-ambiguity-gate-v1",
     "train": {
       "continuous_stream": 16,
       "dense_crowd": 80,
@@ -133,7 +157,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 8
     },
-    "train_seed": 2026127601,
+    "train_seed": 2026127801,
     "training_device": "cuda",
     "transition_hidden_dim": 16,
     "transition_max_age_ms": 3000.0,
@@ -148,7 +172,7 @@
       "scale": 0.0025,
       "tangential_edge_transfer": 8
     },
-    "validation_seed": 2026127602
+    "validation_seed": 2026127802
   },
   "question": "Can deterministic partial-consumption attenuation remove the dense FIFO safety tradeoff while preserving sparse handoff recall?",
   "reviewed_real_used": false,
@@ -279,24 +303,25 @@
   },
   "source_hashes": {
     "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json": "721b1f7dadeb5ce98e5c10175c731e34064b186ce35ebdd8a032e9aa9997a1f5",
-    "pipeline/passage/benchmark/receipts/handoff-fifo-ambiguity-gate-v1-result-20261107.json": "5bc217d2376b3f210d330fb4568ed90e697cc5f006fdb1c37213771e4d2914c3",
-    "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json": "e2c4e2ef687fb94a7ef05d9a083238acbce29a8760ebc5d0bb9dd4bf5501a44d",
+    "pipeline/passage/benchmark/receipts/handoff-fifo-ambiguity-gate-v1-result-20261107.json": "57e5bb97927417ea4c8ada04a0bf97749111ebb744c015e85f7f2ff836d23e1f",
+    "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json": "2e9f930f1596bf6e2390b779482edb277bacba8b399484f2ec612508fcb7da52",
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json": "93a5881e2f8ef49ff85a76c53d91c71b290acb01a02de33d8814b56d687b11f4",
     "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json": "a6698f5ee40cd1403b4d86ab99260c7e45f3313f9b060e1721969a553b74f362",
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json": "4e75043b2268c4e39020a3398cd9be42ef72430334db229265547296be291898",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json": "f9ff96c9a26747822b66c1f29759de111994c607a669839a4ffc3dd2fc2bdf4c",
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761",
-    "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "97c1c7dcaae5a63078627ea3d769e23d3768030428be9084fe8cbb95fc8fca0a",
+    "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "ec17416e7a19d6102af9752ad48120aae28ae2f7a95b1b6978d325de6e7c63a4",
     "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",
     "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0",
     "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
-    "pipeline/passage/scene_crossing.py": "31d2648cc3938e376ca38b306ac8d6b36eb547e5ec9bd92fa341dbb3ca92cb1d",
+    "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
     "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
     "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
-    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/curriculum.py": "c8462be6b705cf2901b0c931fb1076bf32f89b5c27f875ea36b2c83ed4a44498",
     "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
     "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
     "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
-    "pipeline/passage/training/scene_crossing.py": "404e21f0a8088da2b469cd034e6e55ca9fcf8004eec8f3de2d50473405979be7",
+    "pipeline/passage/training/scene_crossing.py": "88101059750a5088d5ba6131996e9a3a468c1a96cd9e56b54135e57c9b231d0c",
     "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
     "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
     "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
