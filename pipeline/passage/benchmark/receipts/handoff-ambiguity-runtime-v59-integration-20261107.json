@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_ambiguity_runtime_v59_integration",
+  "schema_version": 1,
+  "status": "runtime_infrastructure_ready_not_deployed",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "integration_commit": "c8ad8b08c14b70e04e54229b709315c536cd9429",
+  "checkpoint_contract": {
+    "version": "scene-crossing-continuous-v59",
+    "model": "SceneCrossingHandoffFifoDirectionalModel",
+    "handoff_fifo_policy": "inside_loss_outside_birth_age_fifo_oldest_first_v1",
+    "handoff_ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
+    "lifecycle_geometry_policy": "anonymous_endpoint_mean_geometry_v1",
+    "lifecycle_dim": 40,
+    "transition_max_age_ms": 3000.0,
+    "additional_trainable_parameters_vs_v58": 0
+  },
+  "backward_compatibility": {
+    "v58_prepatch_batch_max_abs_error": 0.0,
+    "v58_prepatch_stream_max_abs_error": 0.0,
+    "v58_batch_stream_max_abs_error": 0.0000005364418029785156,
+    "default_v46_checkpoint_version_unchanged": true
+  },
+  "functional_parity": {
+    "v59_batch_vs_frozen_ambiguity_experiment_max_abs_error": 0.0,
+    "v59_stream_vs_frozen_ambiguity_experiment_max_abs_error": 0.0000015497207641601562,
+    "v59_stream_vs_v59_batch_mean_abs_error": 0.00000034175400287494995,
+    "active_transition_residual_max_abs_delta": 0.02577686309814453,
+    "partial_one_of_four_residual_ratio": 0.25,
+    "repository_directional_parity_tolerance_abs": 0.00001,
+    "passes_repository_tolerance": true
+  },
+  "tests": {
+    "pipeline/passage/test/test_scene_crossing.py": {
+      "passed": 86,
+      "failed": 0
+    },
+    "replay_training_regression_bundle": {
+      "files": [
+        "pipeline/passage/test/test_runtime_replay.py",
+        "pipeline/passage/test/test_training.py",
+        "pipeline/passage/test/test_installed_replay.py"
+      ],
+      "passed": 27,
+      "failed": 0
+    }
+  },
+  "source_hashes_sha256": {
+    "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "pipeline/passage/test/test_scene_crossing.py": "1676575595a104107b51a4d656a3dd110e5b3cb225ec735c0490170ff30f7506",
+    "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "constraints": {
+    "v58_runtime_semantics_changed": false,
+    "p065_checkpoint_changed": false,
+    "p065_default_runtime_contract_changed": false,
+    "tracker_id_values_learned": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false
+  },
+  "promotion_boundary": "This commit supplies runtime capability only. Do not package or deploy V59 weights unless a frozen ambiguity-gated synthetic candidate passes validation, untouched independent dev, fresh synthetic holdout, runtime performance qualification, reviewed-real one-shot comparison, and candidate-blind confirmation."
+}
