@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_lifecycle_geometry_runtime_parity_v1_result",
+  "schema_version": 1,
+  "question": "Can the experiment's 40D anonymous endpoint lifecycle geometry be packed from production endpoint snapshots exactly, without changing P065 behavior?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "current_live_contract": {
+    "lifecycle_features_per_bucket": 6,
+    "lifecycle_dim": 24,
+    "features": [
+      "count",
+      "confidence",
+      "association_cost",
+      "association_margin",
+      "normalized_vx_750",
+      "vh_750"
+    ]
+  },
+  "candidate_contract": {
+    "lifecycle_features_per_bucket": 10,
+    "lifecycle_dim": 40,
+    "additional_anonymous_snapshot_features": [
+      "cx",
+      "cy",
+      "height",
+      "observed_span_1500"
+    ],
+    "production_snapshot_already_contains_all_additional_fields": true
+  },
+  "parity_probe": {
+    "gap_pair_count": 4,
+    "decoy_worlds": 4,
+    "examples": 20,
+    "frames": 4228,
+    "extended_live_style_pack_max_abs_vs_training_geometry_pack": 0.0,
+    "p065_max_abs_none_vs_arbitrary_40d_lifecycle": 0.0,
+    "debug_gap_seed": 2026127891,
+    "debug_decoy_seed": 2026127892
+  },
+  "interpretation": "The training geometry is runtime-expressible from data the production feature stream already captures. Extending the lifecycle pack from 24D to 40D can reproduce the experiment tensor exactly, and frozen P065 is invariant because its learned forward paths discard lifecycle input. A synthetic FIFO winner still requires this packer integration plus step-path parity before runtime qualification, but no new sensor, identity or cross-camera correspondence is needed.",
+  "constraints": {
+    "tracker_id_values_learned": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false
+  }
+}
