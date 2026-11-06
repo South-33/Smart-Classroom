@@ -95,6 +95,7 @@ V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
 HISTORY_SET_CHECKPOINT_VERSION = "scene-crossing-continuous-v57"
 HANDOFF_FIFO_CHECKPOINT_VERSION = "scene-crossing-continuous-v58"
+HANDOFF_AMBIGUITY_CHECKPOINT_VERSION = "scene-crossing-continuous-v59"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
@@ -131,6 +132,9 @@ HANDOFF_LIFECYCLE_EVENT_DIM = (
 )
 HANDOFF_LIFECYCLE_GEOMETRY_POLICY = "anonymous_endpoint_mean_geometry_v1"
 HANDOFF_FIFO_POLICY = "inside_loss_outside_birth_age_fifo_oldest_first_v1"
+HANDOFF_AMBIGUITY_GATE_POLICY = (
+    "partial_consumption_original_source_batch_fraction_v1"
+)
 HANDOFF_TRANSITION_MAX_AGE_MS = 3_000.0
 HANDOFF_OBSERVED_SPAN_NORMALIZER_MS = 1_500.0
 def _sha256(path: Path) -> str:
@@ -583,6 +587,7 @@ class SceneCrossingHandoffFifoStepState:
     base: SceneCrossingStepState
     pending_count: torch.Tensor
     pending_desc: torch.Tensor
+    pending_source_batch_count: torch.Tensor
 
 
 class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
@@ -595,14 +600,20 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
         *,
         transition_hidden_dim: int = 16,
         transition_max_age_ms: float = HANDOFF_TRANSITION_MAX_AGE_MS,
+        ambiguity_gate_policy: str | None = None,
     ) -> None:
         super().__init__()
         self.transition_hidden_dim = int(transition_hidden_dim)
         self.transition_max_age_ms = float(transition_max_age_ms)
+        self.ambiguity_gate_policy = ambiguity_gate_policy
         if self.transition_hidden_dim < 1:
             raise ValueError("handoff transition hidden dim must be positive")
         if self.transition_max_age_ms <= 0.0:
             raise ValueError("handoff transition max age must be positive")
+        if self.ambiguity_gate_policy not in {None, HANDOFF_AMBIGUITY_GATE_POLICY}:
+            raise ValueError(
+                f"unsupported handoff ambiguity gate policy: {self.ambiguity_gate_policy}"
+            )
         self.transition_input = nn.Linear(
             self.TRANSITION_DIM + len(EVENT_LANES),
             self.transition_hidden_dim,
@@ -637,7 +648,14 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
         current_birth: torch.Tensor,
         pending_count: torch.Tensor,
         pending_desc: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        pending_source_batch_count: torch.Tensor,
+    ) -> tuple[
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+        torch.Tensor,
+    ]:
         pending_count = torch.cat(
             (pending_count.new_zeros((*pending_count.shape[:-1], 1)), pending_count[..., :-1]),
             dim=-1,
@@ -649,10 +667,20 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             ),
             dim=-2,
         )
+        pending_source_batch_count = torch.cat(
+            (
+                pending_source_batch_count.new_zeros(
+                    (*pending_source_batch_count.shape[:-1], 1)
+                ),
+                pending_source_batch_count[..., :-1],
+            ),
+            dim=-1,
+        )
 
         loss_count = current_loss[..., 0].clamp(min=0.0)
         pending_count[..., 0] = loss_count
         pending_desc[..., 0, :] = current_loss[..., 1:]
+        pending_source_batch_count[..., 0] = loss_count
 
         overflow = (pending_count.sum(dim=-1) - 1.0).clamp(min=0.0)
         dropped = self._oldest_first_amount(pending_count, overflow)
@@ -661,6 +689,11 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             (pending_count > 1e-9).unsqueeze(-1),
             pending_desc,
             torch.zeros_like(pending_desc),
+        )
+        pending_source_batch_count = torch.where(
+            pending_count > 1e-9,
+            pending_source_batch_count,
+            torch.zeros_like(pending_source_batch_count),
         )
 
         birth_count = current_birth[..., 0].clamp(min=0.0)
@@ -679,6 +712,13 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             / self.transition_max_age_ms
         ).clamp(0.0, 1.0)
         matched_age = (consumed * age).sum(dim=-1) / safe
+        source_batch_count = (
+            pending_source_batch_count * consumed
+        ).sum(dim=-1) / safe
+        ambiguity_gate = (
+            matched_count / source_batch_count.clamp(min=1e-9)
+        ).clamp(min=0.0, max=1.0)
+        ambiguity_gate = ambiguity_gate * active.to(ambiguity_gate.dtype)
         token = torch.cat(
             (
                 matched_count.unsqueeze(-1),
@@ -696,13 +736,24 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             pending_desc,
             torch.zeros_like(pending_desc),
         )
-        return token, pending_count, pending_desc
+        pending_source_batch_count = torch.where(
+            pending_count > 1e-9,
+            pending_source_batch_count,
+            torch.zeros_like(pending_source_batch_count),
+        )
+        return (
+            token,
+            ambiguity_gate,
+            pending_count,
+            pending_desc,
+            pending_source_batch_count,
+        )
 
-    def _transition_features(
+    def _transition_features_and_ambiguity(
         self,
         lifecycle_events: torch.Tensor | None,
         reference: torch.Tensor,
-    ) -> torch.Tensor:
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         if lifecycle_events is None:
             lifecycle_events = reference.new_zeros(
                 (*reference.shape[:2], HANDOFF_LIFECYCLE_EVENT_DIM)
@@ -731,16 +782,38 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             self._queue_steps,
             HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET - 1,
         )
+        pending_source_batch_count = lifecycle_events.new_zeros(
+            batch, self._queue_steps
+        )
         output = []
+        ambiguity = []
         for index in range(inside_loss.shape[1]):
-            token, pending_count, pending_desc = self._transition_tick(
+            (
+                token,
+                ambiguity_gate,
+                pending_count,
+                pending_desc,
+                pending_source_batch_count,
+            ) = self._transition_tick(
                 inside_loss[:, index],
                 outside_birth[:, index],
                 pending_count,
                 pending_desc,
+                pending_source_batch_count,
             )
             output.append(token)
-        return torch.stack(output, dim=1)
+            ambiguity.append(ambiguity_gate)
+        return torch.stack(output, dim=1), torch.stack(ambiguity, dim=1)
+
+    def _transition_features(
+        self,
+        lifecycle_events: torch.Tensor | None,
+        reference: torch.Tensor,
+    ) -> torch.Tensor:
+        features, _ambiguity = self._transition_features_and_ambiguity(
+            lifecycle_events, reference
+        )
+        return features
 
     def forward(
         self,
@@ -752,11 +825,15 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
         base_logits = SceneCrossingDirectionalModel.forward(
             self, people, people_mask, camera_meta, lifecycle_events
         )
-        transition = self._transition_features(lifecycle_events, people)
+        transition, ambiguity = self._transition_features_and_ambiguity(
+            lifecycle_events, people
+        )
         active = (transition[..., :1].abs() > 1e-9).to(base_logits.dtype)
         source_exit = base_logits[..., 1, :]
         features = torch.cat((transition, source_exit * active), dim=-1)
         delta = self.transition_head(torch.relu(self.transition_input(features)))
+        if self.ambiguity_gate_policy is not None:
+            delta = delta * ambiguity.unsqueeze(-1).to(delta.dtype)
         return torch.stack((base_logits[..., 0, :], source_exit + delta), dim=-2)
 
     def new_step_state(self) -> SceneCrossingHandoffFifoStepState:
@@ -767,6 +844,7 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             pending_desc=reference.new_zeros(
                 self._queue_steps, HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET - 1
             ),
+            pending_source_batch_count=reference.new_zeros(self._queue_steps),
         )
 
     def forward_step(
@@ -800,16 +878,25 @@ class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
             len(LIFECYCLE_EVENT_KINDS),
             HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
         )
-        token, state.pending_count, state.pending_desc = self._transition_tick(
+        (
+            token,
+            ambiguity,
+            state.pending_count,
+            state.pending_desc,
+            state.pending_source_batch_count,
+        ) = self._transition_tick(
             shaped[CAMERA_ROLES.index("inside"), LIFECYCLE_EVENT_KINDS.index("loss")],
             shaped[CAMERA_ROLES.index("outside"), LIFECYCLE_EVENT_KINDS.index("birth")],
             state.pending_count,
             state.pending_desc,
+            state.pending_source_batch_count,
         )
         active = (token[:1].abs() > 1e-9).to(base_logits.dtype)
         source_exit = base_logits[1]
         features = torch.cat((token, source_exit * active), dim=-1)
         delta = self.transition_head(torch.relu(self.transition_input(features)))
+        if self.ambiguity_gate_policy is not None:
+            delta = delta * ambiguity.to(delta.dtype)
         return torch.stack((base_logits[0], source_exit + delta), dim=0)
 
 
@@ -1878,12 +1965,20 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
             history_lags_steps=tuple(int(value) for value in lags),
             history_slots_per_lag=int(slots),
         )
-    if checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION:
+    if checkpoint_version in {
+        HANDOFF_FIFO_CHECKPOINT_VERSION,
+        HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
+    }:
         if type(experts) is not int or experts != 2:
             raise ValueError("handoff FIFO directional checkpoint requires two experts")
         return SceneCrossingHandoffFifoDirectionalModel(
             transition_hidden_dim=int(architecture["handoff_transition_hidden_dim"]),
             transition_max_age_ms=float(architecture["handoff_transition_max_age_ms"]),
+            ambiguity_gate_policy=(
+                HANDOFF_AMBIGUITY_GATE_POLICY
+                if checkpoint_version == HANDOFF_AMBIGUITY_CHECKPOINT_VERSION
+                else None
+            ),
         )
     if (
         type(experts) is not int
@@ -1938,6 +2033,7 @@ def load_scene_crossing_checkpoint(
         V46_CHECKPOINT_VERSION,
         HISTORY_SET_CHECKPOINT_VERSION,
         HANDOFF_FIFO_CHECKPOINT_VERSION,
+        HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
     }:
         expected.update({
             "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
@@ -1984,6 +2080,7 @@ def load_scene_crossing_checkpoint(
         RETIRED_MEMORY_CHECKPOINT_VERSION,
         HISTORY_SET_CHECKPOINT_VERSION,
         HANDOFF_FIFO_CHECKPOINT_VERSION,
+        HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
         LEGACY_CHECKPOINT_VERSION,
     }:
         mismatches["checkpoint_version"] = {
@@ -1993,6 +2090,7 @@ def load_scene_crossing_checkpoint(
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
                 HANDOFF_FIFO_CHECKPOINT_VERSION,
+                HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
             ],
             "actual": checkpoint_version,
         }
@@ -2024,12 +2122,20 @@ def load_scene_crossing_checkpoint(
                 "actual": slots,
             }
         mismatches.update(history_mismatches)
-    if checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION:
+    if checkpoint_version in {
+        HANDOFF_FIFO_CHECKPOINT_VERSION,
+        HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
+    }:
         handoff_expected = {
             "handoff_fifo_policy": HANDOFF_FIFO_POLICY,
             "handoff_lifecycle_geometry_policy": HANDOFF_LIFECYCLE_GEOMETRY_POLICY,
             "handoff_lifecycle_event_dim": HANDOFF_LIFECYCLE_EVENT_DIM,
             "handoff_transition_max_age_ms": HANDOFF_TRANSITION_MAX_AGE_MS,
+            "handoff_ambiguity_gate_policy": (
+                HANDOFF_AMBIGUITY_GATE_POLICY
+                if checkpoint_version == HANDOFF_AMBIGUITY_CHECKPOINT_VERSION
+                else None
+            ),
         }
         handoff_mismatches = {
             key: {"expected": value, "actual": architecture.get(key)}
@@ -2891,6 +2997,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
                 HANDOFF_FIFO_CHECKPOINT_VERSION,
+                HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
             },
             retain_retired_tracklets=(
                 checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
@@ -2909,7 +3016,11 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             # already consume the same tensor.
             capture_endpoint_lifecycle=True,
             endpoint_lifecycle_geometry=(
-                checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION
+                checkpoint_version
+                in {
+                    HANDOFF_FIFO_CHECKPOINT_VERSION,
+                    HANDOFF_AMBIGUITY_CHECKPOINT_VERSION,
+                }
             ),
         )
         self.model_state = self.model.new_step_state()
