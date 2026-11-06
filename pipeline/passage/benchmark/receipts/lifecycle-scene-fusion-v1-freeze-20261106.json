@@ -6,7 +6,7 @@
   },
   "causality": "Lifecycle convolutions use left-only padding with a 31-step / 1550 ms receptive field. Scene conditioning uses only the current P065 frame. Bias-free lifecycle layers and multiplicative conditioning make the learned residual exactly zero when no lifecycle edge is present, even after training.",
   "date": "2026-11-06",
-  "helper_sha256": "caedaf31665948cb1ca788740e37200847f0039cffebfb0995db7900605e190d",
+  "helper_sha256": "06d58a8402a7f49962af977477f0b041683f5c2c8459bfc86af73a64c3f6aefb",
   "identity_policy": "Learned lifecycle inputs are only camera role, birth/loss kind, count, confidence, association cost/margin, normalized horizontal velocity and height-change summary. Tracker ID values route endpoint collection but never enter the tensor. Route identity, actor identity, recognition identity, ReID and cross-camera correspondence are excluded.",
   "if_fails": "Reject without tuning this architecture, lifecycle gaps, loss, thresholds, family weights, or consumed split.",
   "if_passes": "Freeze selected state and a separately frozen fresh synthetic holdout before any reviewed-real replay.",
@@ -69,7 +69,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 16
     },
-    "independent_dev_seed": 2026126803,
+    "independent_dev_seed": 2026126903,
     "learning_rate": 0.0005,
     "lifecycle_dilations": [
       1,
@@ -78,7 +78,7 @@
       8
     ],
     "lifecycle_hidden_dim": 32,
-    "model_seed": 2026126804,
+    "model_seed": 2026126904,
     "scene_condition_dim": 32,
     "source_fps": [
       15.0,
@@ -96,7 +96,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 8
     },
-    "train_seed": 2026126801,
+    "train_seed": 2026126901,
     "training_device": "cuda",
     "validation": {
       "continuous_stream": 8,
@@ -108,7 +108,7 @@
       "scale": 0.0025,
       "tangential_edge_transfer": 8
     },
-    "validation_seed": 2026126802
+    "validation_seed": 2026126902
   },
   "question": "Can full anonymous lifecycle endpoint descriptors recover confirmed handoff-gap exits when they are interpreted jointly with P065's current exit scene state?",
   "reviewed_real_used": false,
@@ -133,7 +133,7 @@
   "supervision_contract": "Reuse the frozen selective-supervision policy on fresh synthetic seeds: only observable P065-missed exit windows in target families are free, target negatives are no-increase, and unrelated worlds are source-preservation-only.",
   "technical_smoke": {
     "active_entry_max_abs_error_vs_P065": 0.0,
-    "active_exit_max_abs_delta": 0.03574109077453613,
+    "active_exit_max_abs_delta": 0.07714104652404785,
     "epoch0_max_abs_error_vs_P065": 0.0,
     "future_causality_max_abs_error": 0.0,
     "identity_values_used": false,
@@ -165,8 +165,9 @@
     ],
     "lifecycle_receptive_field_ms_at_20hz": 1550.0,
     "lifecycle_receptive_field_steps": 31,
+    "non_count_descriptor_max_abs_delta": 0.025649547576904297,
     "same_seed_trainable_digest_equal_after_rng_consumption": true,
-    "scene_conditioning_max_abs_delta": 0.019795894622802734,
+    "scene_conditioning_max_abs_delta": 0.03472665324807167,
     "smoke_device": "cpu",
     "trainable_parameter_names": [
       "lifecycle_input.weight",
