@@ -1,0 +1,74 @@
+{
+  "arm_summary": {
+    "gap_1200ms": {
+      "confirmation_pass": true,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": 0.22209298610687256,
+        "min": 0.08856141567230225,
+        "p50": 0.17162483930587769,
+        "p95": 0.19632632732391359
+      },
+      "negative_worlds": 32,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 22,
+      "positive_miss_threshold_margin": {
+        "max": -0.0009405910968780518,
+        "min": -0.24175813794136047,
+        "p50": -0.14999161660671234,
+        "p95": -0.0035155832767486605
+      },
+      "positive_observable_truths": 32,
+      "positive_settled_misses": 22,
+      "positive_worlds": 32
+    },
+    "gap_600ms": {
+      "confirmation_pass": true,
+      "negative_settled_exit_events": 0,
+      "negative_threshold_margin": {
+        "max": 0.19803357124328613,
+        "min": -0.12677869200706482,
+        "p50": 0.13976988196372986,
+        "p95": 0.1916478544473648
+      },
+      "negative_worlds": 32,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_below_all_lane_threshold_misses": 7,
+      "positive_miss_threshold_margin": {
+        "max": -0.04620447754859924,
+        "min": -0.18597468733787537,
+        "p50": -0.14128857851028442,
+        "p95": -0.06481296420097356
+      },
+      "positive_observable_truths": 32,
+      "positive_settled_misses": 7,
+      "positive_worlds": 32
+    }
+  },
+  "date": "2026-11-06",
+  "decision": "mechanism_confirmed_authorize_focused_representation_challenger",
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/subject-handoff-gap-confirmation-v2-freeze-20261106.json",
+    "sha256": "9f1f634949aac30afb95d89978eef8529fbd82500de87d5ebcd101b19a0df396"
+  },
+  "helper_sha256": "bf9bb2949a3b41ecc145cf496008484fdf72a35656fb494565895a86f39e820c",
+  "kind": "passage_subject_handoff_gap_confirmation_v2_result",
+  "mechanism_confirmed": true,
+  "model_selection": false,
+  "pairing_proof": {
+    "attribute_mismatches": [],
+    "paired_fields": [
+      "seed",
+      "actor_id",
+      "x",
+      "height",
+      "start_ms",
+      "end_ms"
+    ],
+    "pairs": 32
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "fresh confirmation seed consumed; do not reuse"
+}
