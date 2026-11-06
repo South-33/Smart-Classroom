@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_ambiguity_gate_8101_early_stop",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "seed_family": {
+    "train": 2026128101,
+    "validation": 2026128102,
+    "independent_dev": 2026128103,
+    "model": 2026128104
+  },
+  "seed_disposition": "train/validation/model consumed; independent-dev remained unopened; do not reuse this family for selection",
+  "population": {
+    "train_worlds": 406,
+    "validation_worlds": 187,
+    "train_broad_worlds": 262,
+    "train_handoff_gap_worlds": 96,
+    "train_decoy_worlds": 48,
+    "validation_decoy_worlds": 16,
+    "train_decoy_transition_fraction": 1.0,
+    "validation_decoy_transition_fraction": 1.0,
+    "train_free_observable_exit_misses": 65,
+    "train_handoff_gap_free_observable_exit_misses": 24,
+    "train_dense_free_observable_exit_misses": 16
+  },
+  "epoch_observations": {
+    "epoch_0": "exact P065 settled-event surface; all safety excess zero; handoff recall deficits unchanged",
+    "epoch_1": "exact P065 settled-event surface",
+    "epoch_2": "exact P065 settled-event surface",
+    "epoch_3": "exact P065 settled-event surface",
+    "epoch_4": {
+      "safety_budget_excess": 0,
+      "broad_tp_gain": 1,
+      "handoff_tp_gain": 0,
+      "selected_so_far": true,
+      "validation_gate": "fail_required_handoff_recall"
+    },
+    "epoch_5": {
+      "safety_budget_excess_max": 5,
+      "safety_budget_excess_sum": 11,
+      "handoff_tp_gain": 1,
+      "gap_600ms_tp_gain_min": 1,
+      "gap_1200ms_tp_gain_min": 1,
+      "broad_tp_gain": 1,
+      "broad_fp_increase": 5,
+      "broad_duplicate_increase": 2,
+      "broad_wrong_direction_increase": 0,
+      "dense_crowd_error_increase": 3,
+      "local_multiplicity_error_increase": 1,
+      "decoy_fp_increase": 0,
+      "decoy_duplicate_increase": 0,
+      "decoy_wrong_direction_increase": 0,
+      "validation_gate": "fail_safety_and_handoff_tp_gain_min"
+    }
+  },
+  "decision": "intentional_early_reject_before_independent_dev",
+  "reason": "The ambiguity attenuation preserved safety through the first small broad gain, but the first handoff-recall movement still required a much larger unsafe residual: +1 handoff TP arrived with +5 broad FP, +2 duplicates and protected-family regressions. The frozen gate requires +2 handoff TP with zero safety/family regressions. Continuing stronger residual epochs was not justified after the same monotone safety tradeoff seen in the predecessor became visible.",
+  "independent_dev_generated": false,
+  "reviewed_real_opened": false,
+  "runtime_after_stop": {
+    "exclusive_experiment_service": "inactive",
+    "smartcampus_engine_service": "active"
+  },
+  "next_action": "Use a fresh seed family and materially change the anonymous lifecycle representation. Preserve within-tick endpoint dispersion instead of collapsing every same-tick batch to count plus means; do not add more decoys, residual capacity, identity, ReID or tracker-ID values."
+}
