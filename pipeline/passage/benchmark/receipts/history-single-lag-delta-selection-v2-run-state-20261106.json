@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_all_lags_before_independent_dev",
+  "helper_sha256": "27b6250927a88104a10cf31b36eb4c905b719d785b6c14fcc69e311698a9b538",
+  "independent_dev_seed": 2026125803,
+  "kind": "passage_history_single_lag_delta_selection_v2_run_state",
+  "model_seed": 2026125804,
+  "schema_version": 1,
+  "stage": "completed",
+  "train_seed": 2026125801,
+  "validation_seed": 2026125802
+}
