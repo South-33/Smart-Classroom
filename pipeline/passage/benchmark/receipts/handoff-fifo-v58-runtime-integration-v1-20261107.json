@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_fifo_v58_runtime_integration_v1",
+  "schema_version": 1,
+  "commit": "9c3984dd61fbbf59b8b371ce41d63b051a504acd",
+  "question": "Can the anonymous age-separated handoff FIFO family execute through the production checkpoint/runtime path without changing deployed P065 behavior?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "runtime_contract": {
+    "checkpoint_version": "scene-crossing-continuous-v58",
+    "opt_in_only": true,
+    "default_v46_lifecycle_dim": 24,
+    "v58_lifecycle_dim": 40,
+    "fifo_max_age_ms": 3000.0,
+    "fifo_age_slots": 61,
+    "consumption": "oldest_first_one_shot",
+    "identity_values_used": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false
+  },
+  "parity": {
+    "owner_v58_vs_frozen_experiment_batch_max_abs": 0.0,
+    "owner_v58_step_vs_batch_max_abs": 0.000001430511474609375,
+    "owner_v58_step_vs_batch_mean_abs": 0.00000032203064392888336,
+    "repository_directional_tolerance_abs": 0.00001,
+    "active_transition_residual_max_abs": 0.012903690338134766,
+    "passes_directional_tolerance": true
+  },
+  "geometry": {
+    "policy": "anonymous_endpoint_mean_geometry_v1",
+    "additional_fields": ["cx", "cy", "height", "observed_span_1500"],
+    "production_endpoint_snapshot_already_contains_fields": true,
+    "default_p065_pack_unchanged": true
+  },
+  "tests": {
+    "scene_crossing_owner": "85 passed",
+    "runtime_replay_training_installed_replay": "27 passed",
+    "crowd_motion_after_stale_seed_assertion_fix": "12 passed"
+  },
+  "source_hashes": {
+    "pipeline/passage/scene_crossing.py": "31d2648cc3938e376ca38b306ac8d6b36eb547e5ec9bd92fa341dbb3ca92cb1d",
+    "pipeline/passage/test/test_scene_crossing.py": "4823cd00ec31794f1bd9b5bc8c8a9e9c7e7e9f3dc8679ff813d128098ccbd863"
+  },
+  "interpretation": "The handoff FIFO family no longer has a batch-only runtime blocker. V58 is a separate opt-in checkpoint contract, so the deployed P065/V46 path retains its prior lifecycle width and learned behavior. This receipt is infrastructure evidence only; a V58 checkpoint must not be emitted or deployed unless a frozen synthetic challenger first passes its selection and independent-dev gates."
+}
