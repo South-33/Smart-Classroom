@@ -94,6 +94,7 @@ LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
 HISTORY_SET_CHECKPOINT_VERSION = "scene-crossing-continuous-v57"
+HANDOFF_FIFO_CHECKPOINT_VERSION = "scene-crossing-continuous-v58"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
 OUTPUT_CONTRACT = "directional_reusable_two_lane_binary_logits"
@@ -113,6 +114,25 @@ LIFECYCLE_EVENT_FEATURES_PER_BUCKET = len(LIFECYCLE_EVENT_FEATURE_NAMES)
 LIFECYCLE_EVENT_DIM = (
     len(CAMERA_ROLES) * len(LIFECYCLE_EVENT_KINDS) * LIFECYCLE_EVENT_FEATURES_PER_BUCKET
 )
+HANDOFF_LIFECYCLE_EVENT_FEATURE_NAMES = (
+    *LIFECYCLE_EVENT_FEATURE_NAMES,
+    "cx",
+    "cy",
+    "height",
+    "observed_span_1500",
+)
+HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET = len(
+    HANDOFF_LIFECYCLE_EVENT_FEATURE_NAMES
+)
+HANDOFF_LIFECYCLE_EVENT_DIM = (
+    len(CAMERA_ROLES)
+    * len(LIFECYCLE_EVENT_KINDS)
+    * HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET
+)
+HANDOFF_LIFECYCLE_GEOMETRY_POLICY = "anonymous_endpoint_mean_geometry_v1"
+HANDOFF_FIFO_POLICY = "inside_loss_outside_birth_age_fifo_oldest_first_v1"
+HANDOFF_TRANSITION_MAX_AGE_MS = 3_000.0
+HANDOFF_OBSERVED_SPAN_NORMALIZER_MS = 1_500.0
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -557,6 +577,243 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
 
 
 @dataclass(slots=True)
+class SceneCrossingHandoffFifoStepState:
+    """Bounded incremental state for the anonymous handoff FIFO residual."""
+
+    base: SceneCrossingStepState
+    pending_count: torch.Tensor
+    pending_desc: torch.Tensor
+
+
+class SceneCrossingHandoffFifoDirectionalModel(SceneCrossingDirectionalModel):
+    """Frozen P065 directional model plus one anonymous handoff FIFO residual."""
+
+    TRANSITION_DIM = 20
+
+    def __init__(
+        self,
+        *,
+        transition_hidden_dim: int = 16,
+        transition_max_age_ms: float = HANDOFF_TRANSITION_MAX_AGE_MS,
+    ) -> None:
+        super().__init__()
+        self.transition_hidden_dim = int(transition_hidden_dim)
+        self.transition_max_age_ms = float(transition_max_age_ms)
+        if self.transition_hidden_dim < 1:
+            raise ValueError("handoff transition hidden dim must be positive")
+        if self.transition_max_age_ms <= 0.0:
+            raise ValueError("handoff transition max age must be positive")
+        self.transition_input = nn.Linear(
+            self.TRANSITION_DIM + len(EVENT_LANES),
+            self.transition_hidden_dim,
+            bias=False,
+        )
+        self.transition_head = nn.Linear(
+            self.transition_hidden_dim, len(EVENT_LANES), bias=False
+        )
+        nn.init.zeros_(self.transition_head.weight)
+
+    @property
+    def _queue_steps(self) -> int:
+        return int(
+            math.floor(self.transition_max_age_ms / SAMPLE_PERIOD_MS + 1e-9)
+        ) + 1
+
+    @staticmethod
+    def _oldest_first_amount(
+        counts: torch.Tensor, amount: torch.Tensor
+    ) -> torch.Tensor:
+        oldest = counts.flip(dims=(-1,))
+        before = oldest.cumsum(dim=-1) - oldest
+        take = torch.minimum(
+            oldest,
+            (amount.unsqueeze(-1) - before).clamp(min=0.0),
+        )
+        return take.flip(dims=(-1,))
+
+    def _transition_tick(
+        self,
+        current_loss: torch.Tensor,
+        current_birth: torch.Tensor,
+        pending_count: torch.Tensor,
+        pending_desc: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        pending_count = torch.cat(
+            (pending_count.new_zeros((*pending_count.shape[:-1], 1)), pending_count[..., :-1]),
+            dim=-1,
+        )
+        pending_desc = torch.cat(
+            (
+                pending_desc.new_zeros((*pending_desc.shape[:-2], 1, pending_desc.shape[-1])),
+                pending_desc[..., :-1, :],
+            ),
+            dim=-2,
+        )
+
+        loss_count = current_loss[..., 0].clamp(min=0.0)
+        pending_count[..., 0] = loss_count
+        pending_desc[..., 0, :] = current_loss[..., 1:]
+
+        overflow = (pending_count.sum(dim=-1) - 1.0).clamp(min=0.0)
+        dropped = self._oldest_first_amount(pending_count, overflow)
+        pending_count = (pending_count - dropped).clamp(min=0.0)
+        pending_desc = torch.where(
+            (pending_count > 1e-9).unsqueeze(-1),
+            pending_desc,
+            torch.zeros_like(pending_desc),
+        )
+
+        birth_count = current_birth[..., 0].clamp(min=0.0)
+        consumed = self._oldest_first_amount(pending_count, birth_count)
+        matched_count = consumed.sum(dim=-1)
+        active = matched_count > 1e-9
+        safe = matched_count.clamp(min=1e-9)
+        source_desc = (pending_desc * consumed.unsqueeze(-1)).sum(dim=-2) / safe.unsqueeze(-1)
+        age = (
+            torch.arange(
+                self._queue_steps,
+                device=pending_count.device,
+                dtype=pending_count.dtype,
+            )
+            * SAMPLE_PERIOD_MS
+            / self.transition_max_age_ms
+        ).clamp(0.0, 1.0)
+        matched_age = (consumed * age).sum(dim=-1) / safe
+        token = torch.cat(
+            (
+                matched_count.unsqueeze(-1),
+                source_desc,
+                current_birth[..., 1:],
+                matched_age.unsqueeze(-1),
+            ),
+            dim=-1,
+        )
+        token = token * active.unsqueeze(-1).to(token.dtype)
+
+        pending_count = (pending_count - consumed).clamp(min=0.0)
+        pending_desc = torch.where(
+            (pending_count > 1e-9).unsqueeze(-1),
+            pending_desc,
+            torch.zeros_like(pending_desc),
+        )
+        return token, pending_count, pending_desc
+
+    def _transition_features(
+        self,
+        lifecycle_events: torch.Tensor | None,
+        reference: torch.Tensor,
+    ) -> torch.Tensor:
+        if lifecycle_events is None:
+            lifecycle_events = reference.new_zeros(
+                (*reference.shape[:2], HANDOFF_LIFECYCLE_EVENT_DIM)
+            )
+        if lifecycle_events.shape[-1] != HANDOFF_LIFECYCLE_EVENT_DIM:
+            raise ValueError(
+                "handoff lifecycle dim changed: "
+                f"{lifecycle_events.shape[-1]} != {HANDOFF_LIFECYCLE_EVENT_DIM}"
+            )
+        shaped = lifecycle_events.reshape(
+            *lifecycle_events.shape[:-1],
+            len(CAMERA_ROLES),
+            len(LIFECYCLE_EVENT_KINDS),
+            HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
+        )
+        inside = CAMERA_ROLES.index("inside")
+        outside = CAMERA_ROLES.index("outside")
+        birth = LIFECYCLE_EVENT_KINDS.index("birth")
+        loss = LIFECYCLE_EVENT_KINDS.index("loss")
+        inside_loss = shaped[..., inside, loss, :]
+        outside_birth = shaped[..., outside, birth, :]
+        batch = inside_loss.shape[0]
+        pending_count = lifecycle_events.new_zeros(batch, self._queue_steps)
+        pending_desc = lifecycle_events.new_zeros(
+            batch,
+            self._queue_steps,
+            HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET - 1,
+        )
+        output = []
+        for index in range(inside_loss.shape[1]):
+            token, pending_count, pending_desc = self._transition_tick(
+                inside_loss[:, index],
+                outside_birth[:, index],
+                pending_count,
+                pending_desc,
+            )
+            output.append(token)
+        return torch.stack(output, dim=1)
+
+    def forward(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        lifecycle_events: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        base_logits = SceneCrossingDirectionalModel.forward(
+            self, people, people_mask, camera_meta, lifecycle_events
+        )
+        transition = self._transition_features(lifecycle_events, people)
+        active = (transition[..., :1].abs() > 1e-9).to(base_logits.dtype)
+        source_exit = base_logits[..., 1, :]
+        features = torch.cat((transition, source_exit * active), dim=-1)
+        delta = self.transition_head(torch.relu(self.transition_input(features)))
+        return torch.stack((base_logits[..., 0, :], source_exit + delta), dim=-2)
+
+    def new_step_state(self) -> SceneCrossingHandoffFifoStepState:
+        reference = self.person[0].weight
+        return SceneCrossingHandoffFifoStepState(
+            base=SceneCrossingDirectionalModel.new_step_state(self),
+            pending_count=reference.new_zeros(self._queue_steps),
+            pending_desc=reference.new_zeros(
+                self._queue_steps, HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET - 1
+            ),
+        )
+
+    def forward_step(
+        self,
+        people: torch.Tensor,
+        people_mask: torch.Tensor,
+        camera_meta: torch.Tensor,
+        state: SceneCrossingHandoffFifoStepState,
+        lifecycle_events: torch.Tensor | None = None,
+        *,
+        timestamp_ms: float | None = None,
+    ) -> torch.Tensor:
+        base_logits = SceneCrossingDirectionalModel.forward_step(
+            self,
+            people,
+            people_mask,
+            camera_meta,
+            state.base,
+            lifecycle_events,
+            timestamp_ms=timestamp_ms,
+        )
+        if lifecycle_events is None:
+            lifecycle_events = people.new_zeros(HANDOFF_LIFECYCLE_EVENT_DIM)
+        if lifecycle_events.shape != (HANDOFF_LIFECYCLE_EVENT_DIM,):
+            raise ValueError(
+                "handoff step lifecycle dim changed: "
+                f"{tuple(lifecycle_events.shape)} != ({HANDOFF_LIFECYCLE_EVENT_DIM},)"
+            )
+        shaped = lifecycle_events.reshape(
+            len(CAMERA_ROLES),
+            len(LIFECYCLE_EVENT_KINDS),
+            HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
+        )
+        token, state.pending_count, state.pending_desc = self._transition_tick(
+            shaped[CAMERA_ROLES.index("inside"), LIFECYCLE_EVENT_KINDS.index("loss")],
+            shaped[CAMERA_ROLES.index("outside"), LIFECYCLE_EVENT_KINDS.index("birth")],
+            state.pending_count,
+            state.pending_desc,
+        )
+        active = (token[:1].abs() > 1e-9).to(base_logits.dtype)
+        source_exit = base_logits[1]
+        features = torch.cat((token, source_exit * active), dim=-1)
+        delta = self.transition_head(torch.relu(self.transition_input(features)))
+        return torch.stack((base_logits[0], source_exit + delta), dim=0)
+
+
+@dataclass(slots=True)
 class SceneCrossingHistorySetStepState:
     """Bounded incremental state for the V57 history-set exit adapter."""
 
@@ -851,12 +1108,14 @@ class SceneCrossingFeatureStream:
         retain_lost_tracklets: bool = True,
         retain_retired_tracklets: bool = False,
         capture_endpoint_lifecycle: bool = False,
+        endpoint_lifecycle_geometry: bool = False,
         lost_tracklet_max_age_ms: float = LOST_TRACKLET_MAX_AGE_MS,
         retired_tracklet_max_age_ms: float = RETIRED_TRACKLET_MAX_AGE_MS,
     ) -> None:
         self.retain_lost_tracklets = bool(retain_lost_tracklets)
         self.retain_retired_tracklets = bool(retain_retired_tracklets)
         self.capture_endpoint_lifecycle = bool(capture_endpoint_lifecycle)
+        self.endpoint_lifecycle_geometry = bool(endpoint_lifecycle_geometry)
         self.lost_tracklet_max_age_ms = float(lost_tracklet_max_age_ms)
         self.retired_tracklet_max_age_ms = float(retired_tracklet_max_age_ms)
         self._latest: dict[str, _LatestCamera] = {}
@@ -1108,11 +1367,16 @@ class SceneCrossingFeatureStream:
     def _pack_endpoint_lifecycle(self, timestamp_ms: float) -> torch.Tensor:
         """Pack sparse local lifecycle edges onto one anonymous causal feature tick."""
 
+        features_per_bucket = (
+            HANDOFF_LIFECYCLE_EVENT_FEATURES_PER_BUCKET
+            if self.endpoint_lifecycle_geometry
+            else LIFECYCLE_EVENT_FEATURES_PER_BUCKET
+        )
         output = torch.zeros(
             (
                 len(CAMERA_ROLES),
                 len(LIFECYCLE_EVENT_KINDS),
-                LIFECYCLE_EVENT_FEATURES_PER_BUCKET,
+                features_per_bucket,
             ),
             dtype=torch.float32,
         )
@@ -1134,14 +1398,28 @@ class SceneCrossingFeatureStream:
             for snapshot in snapshots:
                 normalized_vx = snapshot.vx_750 / max(float(snapshot.height), 0.05)
                 features.append(
-                    (
+                    [
                         float(snapshot.confidence),
                         math.tanh(float(snapshot.association_cost or 0.0)),
                         math.tanh(float(snapshot.association_margin or 0.0)),
                         math.tanh(normalized_vx),
                         math.tanh(float(snapshot.vh_750)),
-                    )
+                    ]
                 )
+                if self.endpoint_lifecycle_geometry:
+                    features[-1].extend((
+                        max(-0.25, min(1.25, float(snapshot.cx))),
+                        max(-0.25, min(1.25, float(snapshot.cy))),
+                        max(0.0, min(1.5, float(snapshot.height))),
+                        max(
+                            0.0,
+                            min(
+                                1.0,
+                                float(snapshot.observed_span_ms)
+                                / HANDOFF_OBSERVED_SPAN_NORMALIZER_MS,
+                            ),
+                        ),
+                    ))
             means = torch.tensor(features, dtype=torch.float32).mean(dim=0)
             output[role_index, kind_index, 0] = min(1.0, count / float(MAX_PEOPLE))
             output[role_index, kind_index, 1:] = means
@@ -1472,7 +1750,12 @@ class SceneCrossingFeatureStream:
             lifecycle_events=(
                 self._pack_endpoint_lifecycle(now_ms)
                 if self.capture_endpoint_lifecycle
-                else torch.zeros(LIFECYCLE_EVENT_DIM, dtype=torch.float32)
+                else torch.zeros(
+                    HANDOFF_LIFECYCLE_EVENT_DIM
+                    if self.endpoint_lifecycle_geometry
+                    else LIFECYCLE_EVENT_DIM,
+                    dtype=torch.float32,
+                )
             ),
             live_counts=tuple(live_counts),
         )
@@ -1595,6 +1878,13 @@ def _model_for_checkpoint(architecture: Mapping[str, Any], checkpoint_version: s
             history_lags_steps=tuple(int(value) for value in lags),
             history_slots_per_lag=int(slots),
         )
+    if checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION:
+        if type(experts) is not int or experts != 2:
+            raise ValueError("handoff FIFO directional checkpoint requires two experts")
+        return SceneCrossingHandoffFifoDirectionalModel(
+            transition_hidden_dim=int(architecture["handoff_transition_hidden_dim"]),
+            transition_max_age_ms=float(architecture["handoff_transition_max_age_ms"]),
+        )
     if (
         type(experts) is not int
         or experts != 2
@@ -1644,7 +1934,11 @@ def load_scene_crossing_checkpoint(
         "peak_refractory_ms": PEAK_REFRACTORY_MS,
         "dilations": list(SceneCrossingModel.DILATIONS),
     }
-    if checkpoint_version in {V46_CHECKPOINT_VERSION, HISTORY_SET_CHECKPOINT_VERSION}:
+    if checkpoint_version in {
+        V46_CHECKPOINT_VERSION,
+        HISTORY_SET_CHECKPOINT_VERSION,
+        HANDOFF_FIFO_CHECKPOINT_VERSION,
+    }:
         expected.update({
             "lost_tracklet_policy": V46_LOST_TRACKLET_POLICY,
             "lost_tracklet_max_age_ms": LOST_TRACKLET_MAX_AGE_MS,
@@ -1689,6 +1983,7 @@ def load_scene_crossing_checkpoint(
         V46_CHECKPOINT_VERSION,
         RETIRED_MEMORY_CHECKPOINT_VERSION,
         HISTORY_SET_CHECKPOINT_VERSION,
+        HANDOFF_FIFO_CHECKPOINT_VERSION,
         LEGACY_CHECKPOINT_VERSION,
     }:
         mismatches["checkpoint_version"] = {
@@ -1697,6 +1992,7 @@ def load_scene_crossing_checkpoint(
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
+                HANDOFF_FIFO_CHECKPOINT_VERSION,
             ],
             "actual": checkpoint_version,
         }
@@ -1728,6 +2024,25 @@ def load_scene_crossing_checkpoint(
                 "actual": slots,
             }
         mismatches.update(history_mismatches)
+    if checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION:
+        handoff_expected = {
+            "handoff_fifo_policy": HANDOFF_FIFO_POLICY,
+            "handoff_lifecycle_geometry_policy": HANDOFF_LIFECYCLE_GEOMETRY_POLICY,
+            "handoff_lifecycle_event_dim": HANDOFF_LIFECYCLE_EVENT_DIM,
+            "handoff_transition_max_age_ms": HANDOFF_TRANSITION_MAX_AGE_MS,
+        }
+        handoff_mismatches = {
+            key: {"expected": value, "actual": architecture.get(key)}
+            for key, value in handoff_expected.items()
+            if architecture.get(key) != value
+        }
+        hidden = architecture.get("handoff_transition_hidden_dim")
+        if type(hidden) is not int or hidden < 1:
+            handoff_mismatches["handoff_transition_hidden_dim"] = {
+                "expected": "positive integer",
+                "actual": hidden,
+            }
+        mismatches.update(handoff_mismatches)
     training = payload.get("training")
     if not isinstance(training, Mapping) or training.get("data_policy") != "synthetic_only":
         mismatches["training.data_policy"] = {
@@ -2575,6 +2890,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
                 V46_CHECKPOINT_VERSION,
                 RETIRED_MEMORY_CHECKPOINT_VERSION,
                 HISTORY_SET_CHECKPOINT_VERSION,
+                HANDOFF_FIFO_CHECKPOINT_VERSION,
             },
             retain_retired_tracklets=(
                 checkpoint_version == RETIRED_MEMORY_CHECKPOINT_VERSION
@@ -2592,6 +2908,9 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             # learned model input/output contract. Lifecycle residual models
             # already consume the same tensor.
             capture_endpoint_lifecycle=True,
+            endpoint_lifecycle_geometry=(
+                checkpoint_version == HANDOFF_FIFO_CHECKPOINT_VERSION
+            ),
         )
         self.model_state = self.model.new_step_state()
         super().__init__(run_id=run_id, thresholds=self.thresholds, peak_prominence=self.peak_prominence)
