@@ -1,0 +1,759 @@
+{
+  "analysis_mode": "posthoc_timing_audit_on_previously_frozen_confirmation_population",
+  "arm_summary": {
+    "gap_1200ms": {
+      "P065_hit_outside_birth_offset_ms": {
+        "max": 1065.7029156582703,
+        "min": 671.095275361009,
+        "p50": 689.5144820954752,
+        "p95": 976.7760445712064
+      },
+      "P065_hits_after_fixed_free_window": 1,
+      "P065_miss_outside_birth_offset_ms": {
+        "max": 1465.483956230375,
+        "min": 681.2199196303718,
+        "p50": 1079.6199869408774,
+        "p95": 1374.278192178304
+      },
+      "P065_misses_after_fixed_free_window": 14,
+      "causal_support_target_offset_ms": {
+        "max": 1499.9785510530064,
+        "min": 707.2557593409119,
+        "p50": 910.7276575408487,
+        "p95": 1362.6802291669417
+      },
+      "causal_support_targets_after_fixed_free_window": 15,
+      "confirmation_expected_P065_misses": 22,
+      "negative_outside_birth_worlds": 0,
+      "outside_birth_after_fixed_free_window": 15,
+      "outside_birth_offset_ms": {
+        "max": 1465.483956230375,
+        "min": 671.095275361009,
+        "p50": 894.2631083112979,
+        "p95": 1355.9638934062423
+      },
+      "positive_worlds": 32,
+      "reproduced_P065_matched": 10,
+      "reproduced_P065_misses": 22
+    },
+    "gap_600ms": {
+      "P065_hit_outside_birth_offset_ms": {
+        "max": 1465.483956230375,
+        "min": 376.2807416952828,
+        "p50": 786.489118763131,
+        "p95": 1278.5141973947577
+      },
+      "P065_hits_after_fixed_free_window": 9,
+      "P065_miss_outside_birth_offset_ms": {
+        "max": 1376.10962205551,
+        "min": 774.6750467271104,
+        "p50": 1246.7062982943917,
+        "p95": 1365.121042792273
+      },
+      "P065_misses_after_fixed_free_window": 6,
+      "causal_support_target_offset_ms": {
+        "max": 1499.9785510530064,
+        "min": 707.2557593409119,
+        "p50": 910.7276575408487,
+        "p95": 1362.6802291669417
+      },
+      "causal_support_targets_after_fixed_free_window": 15,
+      "confirmation_expected_P065_misses": 7,
+      "negative_outside_birth_worlds": 0,
+      "outside_birth_after_fixed_free_window": 15,
+      "outside_birth_offset_ms": {
+        "max": 1465.483956230375,
+        "min": 376.2807416952828,
+        "p50": 894.2631083112979,
+        "p95": 1355.9638934062423
+      },
+      "positive_worlds": 32,
+      "reproduced_P065_matched": 25,
+      "reproduced_P065_misses": 7
+    }
+  },
+  "confirmation_result": {
+    "path": "pipeline/passage/benchmark/receipts/subject-handoff-gap-confirmation-v2-result-20261106.json",
+    "sha256": "feb77d22e380a338bc802eefb179a6a2a221e98e6311b018ed6c0e06a08b7677"
+  },
+  "date": "2026-11-06",
+  "decision": "causal_supervision_misalignment_confirmed",
+  "detail": [
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1117.2785888017597,
+      "inside_loss_offset_ms": -296.5328319374539,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1117.2785888017597,
+      "packed_outside_birth_offset_ms": 1117.2785888017597,
+      "pair_index": 0
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1390.1347002429611,
+      "inside_loss_offset_ms": -276.3058968554251,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1376.10962205551,
+      "packed_outside_birth_offset_ms": 1390.1347002429611,
+      "pair_index": 1
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1059.6060588259925,
+      "inside_loss_offset_ms": -277.9662226371256,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1041.9613850799951,
+      "packed_outside_birth_offset_ms": 1059.6060588259925,
+      "pair_index": 2
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1086.631383111775,
+      "inside_loss_offset_ms": -280.348424337697,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1065.7029156582703,
+      "packed_outside_birth_offset_ms": 1086.631383111775,
+      "pair_index": 3
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 707.2557593409119,
+      "inside_loss_offset_ms": -295.20873101015786,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 575.0587745279372,
+      "packed_outside_birth_offset_ms": 575.0587745279372,
+      "pair_index": 4
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1339.4810245113867,
+      "inside_loss_offset_ms": -296.99939369390995,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1339.4810245113867,
+      "packed_outside_birth_offset_ms": 1339.4810245113867,
+      "pair_index": 5
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 901.0167450350082,
+      "inside_loss_offset_ms": -299.3072922305055,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 868.0876465759065,
+      "packed_outside_birth_offset_ms": 901.0167450350082,
+      "pair_index": 6
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 711.220063581608,
+      "inside_loss_offset_ms": -288.21031147507983,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 441.3488467579955,
+      "packed_outside_birth_offset_ms": 479.40717750664317,
+      "pair_index": 7
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1263.188851200137,
+      "inside_loss_offset_ms": -270.2032642408831,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1210.6637717702033,
+      "packed_outside_birth_offset_ms": 1263.188851200137,
+      "pair_index": 8
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1195.6056796592848,
+      "inside_loss_offset_ms": -286.29098438531764,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1163.947970399283,
+      "packed_outside_birth_offset_ms": 1195.6056796592848,
+      "pair_index": 9
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1131.019731012876,
+      "inside_loss_offset_ms": -275.6047689961015,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1131.019731012876,
+      "packed_outside_birth_offset_ms": 1131.019731012876,
+      "pair_index": 10
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1312.044289131447,
+      "inside_loss_offset_ms": -291.1802012721482,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1309.3615122317278,
+      "packed_outside_birth_offset_ms": 1312.044289131447,
+      "pair_index": 11
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 730.038736390753,
+      "inside_loss_offset_ms": -269.50712204211686,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 490.3746047316572,
+      "packed_outside_birth_offset_ms": 531.0831940428989,
+      "pair_index": 12
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 920.4385700466892,
+      "inside_loss_offset_ms": -288.342811578259,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 920.4385700466892,
+      "packed_outside_birth_offset_ms": 920.4385700466892,
+      "pair_index": 13
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 802.543531689761,
+      "inside_loss_offset_ms": -270.61848147855017,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 773.69228226215,
+      "packed_outside_birth_offset_ms": 802.543531689761,
+      "pair_index": 14
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 723.4278362596033,
+      "inside_loss_offset_ms": -293.066748261861,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 689.5651375005273,
+      "packed_outside_birth_offset_ms": 723.4278362596033,
+      "pair_index": 15
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 836.9163674700048,
+      "inside_loss_offset_ms": -293.32489700357746,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 836.9163674700048,
+      "packed_outside_birth_offset_ms": 836.9163674700048,
+      "pair_index": 16
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 721.3425782830345,
+      "inside_loss_offset_ms": -280.12268391289217,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 481.855445887164,
+      "packed_outside_birth_offset_ms": 492.7050519718323,
+      "pair_index": 17
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1138.2008883948856,
+      "inside_loss_offset_ms": -298.22645268904944,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1134.4007524296903,
+      "packed_outside_birth_offset_ms": 1138.2008883948856,
+      "pair_index": 18
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 774.6750467271104,
+      "inside_loss_offset_ms": -299.20878732820256,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 774.6750467271104,
+      "packed_outside_birth_offset_ms": 774.6750467271104,
+      "pair_index": 19
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 735.4015212910572,
+      "inside_loss_offset_ms": -298.8851589488813,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 702.5155806350722,
+      "packed_outside_birth_offset_ms": 735.4015212910572,
+      "pair_index": 20
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 771.9656884870346,
+      "inside_loss_offset_ms": -277.8140332021294,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 738.1875130273493,
+      "packed_outside_birth_offset_ms": 771.9656884870346,
+      "pair_index": 21
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1499.9785510530064,
+      "inside_loss_offset_ms": -296.4025071347078,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1465.483956230375,
+      "packed_outside_birth_offset_ms": 1499.9785510530064,
+      "pair_index": 22
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 716.3080910256203,
+      "inside_loss_offset_ms": -298.0241139011632,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 584.44809850607,
+      "packed_outside_birth_offset_ms": 584.44809850607,
+      "pair_index": 23
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 713.8227028780148,
+      "inside_loss_offset_ms": -299.5667722879789,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 647.6335291760861,
+      "packed_outside_birth_offset_ms": 647.6335291760861,
+      "pair_index": 24
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1044.1790283975852,
+      "inside_loss_offset_ms": -286.70330622528945,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1005.275932341081,
+      "packed_outside_birth_offset_ms": 1044.1790283975852,
+      "pair_index": 25
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1022.1815016235059,
+      "inside_loss_offset_ms": -287.5494284768947,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 963.454140211611,
+      "packed_outside_birth_offset_ms": 1022.1815016235059,
+      "pair_index": 26
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 793.1543757820164,
+      "inside_loss_offset_ms": -284.042379332157,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 786.489118763131,
+      "packed_outside_birth_offset_ms": 793.1543757820164,
+      "pair_index": 27
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 718.3333825045747,
+      "inside_loss_offset_ms": -284.1087940869711,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 569.6096439780031,
+      "packed_outside_birth_offset_ms": 587.1311235602752,
+      "pair_index": 28
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1340.217480104744,
+      "inside_loss_offset_ms": -287.92040680990704,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1307.1557541436268,
+      "packed_outside_birth_offset_ms": 1340.217480104744,
+      "pair_index": 29
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 1278.87769213292,
+      "inside_loss_offset_ms": -271.5479827795243,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1246.7062982943917,
+      "packed_outside_birth_offset_ms": 1278.87769213292,
+      "pair_index": 30
+    },
+    {
+      "arm": "gap_600ms",
+      "causal_support_target_offset_ms": 742.2454253629976,
+      "inside_loss_offset_ms": -295.61379999345354,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 376.2807416952828,
+      "packed_outside_birth_offset_ms": 376.2807416952828,
+      "pair_index": 31
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1117.2785888017597,
+      "inside_loss_offset_ms": -595.716115747131,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1117.2785888017597,
+      "packed_outside_birth_offset_ms": 1117.2785888017597,
+      "pair_index": 0
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1390.1347002429611,
+      "inside_loss_offset_ms": -574.3292734224415,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1376.10962205551,
+      "packed_outside_birth_offset_ms": 1390.1347002429611,
+      "pair_index": 1
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1059.6060588259925,
+      "inside_loss_offset_ms": -580.9151867648443,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1041.9613850799951,
+      "packed_outside_birth_offset_ms": 1059.6060588259925,
+      "pair_index": 2
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1086.631383111775,
+      "inside_loss_offset_ms": -578.9153243307419,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1065.7029156582703,
+      "packed_outside_birth_offset_ms": 1086.631383111775,
+      "pair_index": 3
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 707.2557593409119,
+      "inside_loss_offset_ms": -596.8197008737216,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 673.9108382556287,
+      "packed_outside_birth_offset_ms": 673.9108382556287,
+      "pair_index": 4
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1339.4810245113867,
+      "inside_loss_offset_ms": -593.4965826237112,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1339.4810245113867,
+      "packed_outside_birth_offset_ms": 1339.4810245113867,
+      "pair_index": 5
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 901.0167450350082,
+      "inside_loss_offset_ms": -598.2284899305841,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 868.0876465759065,
+      "packed_outside_birth_offset_ms": 901.0167450350082,
+      "pair_index": 6
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 711.220063581608,
+      "inside_loss_offset_ms": -586.8842988296028,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 676.8713335281509,
+      "packed_outside_birth_offset_ms": 676.8713335281509,
+      "pair_index": 7
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1263.188851200137,
+      "inside_loss_offset_ms": -576.2182949020298,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1210.6637717702033,
+      "packed_outside_birth_offset_ms": 1263.188851200137,
+      "pair_index": 8
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1195.6056796592848,
+      "inside_loss_offset_ms": -584.3091463267092,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1163.947970399283,
+      "packed_outside_birth_offset_ms": 1195.6056796592848,
+      "pair_index": 9
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1131.019731012876,
+      "inside_loss_offset_ms": -579.0564419041239,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1131.019731012876,
+      "packed_outside_birth_offset_ms": 1131.019731012876,
+      "pair_index": 10
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1312.044289131447,
+      "inside_loss_offset_ms": -591.0794643085137,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1309.3615122317278,
+      "packed_outside_birth_offset_ms": 1312.044289131447,
+      "pair_index": 11
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 730.038736390753,
+      "inside_loss_offset_ms": -569.4276618592812,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 691.8199701813646,
+      "packed_outside_birth_offset_ms": 730.038736390753,
+      "pair_index": 12
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 920.4385700466892,
+      "inside_loss_offset_ms": -588.7512971164024,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 920.4385700466892,
+      "packed_outside_birth_offset_ms": 920.4385700466892,
+      "pair_index": 13
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 802.543531689761,
+      "inside_loss_offset_ms": -571.779476587988,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 773.69228226215,
+      "packed_outside_birth_offset_ms": 802.543531689761,
+      "pair_index": 14
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 723.4278362596033,
+      "inside_loss_offset_ms": -590.9245528344218,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 689.5651375005273,
+      "packed_outside_birth_offset_ms": 723.4278362596033,
+      "pair_index": 15
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 836.9163674700048,
+      "inside_loss_offset_ms": -592.2631385465684,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 836.9163674700048,
+      "packed_outside_birth_offset_ms": 836.9163674700048,
+      "pair_index": 16
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 721.3425782830345,
+      "inside_loss_offset_ms": -574.4607468461099,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 687.2089940095857,
+      "packed_outside_birth_offset_ms": 721.3425782830345,
+      "pair_index": 17
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1138.2008883948856,
+      "inside_loss_offset_ms": -597.8477833981451,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1134.4007524296903,
+      "packed_outside_birth_offset_ms": 1138.2008883948856,
+      "pair_index": 18
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 774.6750467271104,
+      "inside_loss_offset_ms": -597.3683807062062,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 774.6750467271104,
+      "packed_outside_birth_offset_ms": 774.6750467271104,
+      "pair_index": 19
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 735.4015212910572,
+      "inside_loss_offset_ms": -597.480071166332,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 702.5155806350722,
+      "packed_outside_birth_offset_ms": 735.4015212910572,
+      "pair_index": 20
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 771.9656884870346,
+      "inside_loss_offset_ms": -574.851011091323,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 738.1875130273493,
+      "packed_outside_birth_offset_ms": 771.9656884870346,
+      "pair_index": 21
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1499.9785510530064,
+      "inside_loss_offset_ms": -599.1169998942441,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1465.483956230375,
+      "packed_outside_birth_offset_ms": 1499.9785510530064,
+      "pair_index": 22
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 716.3080910256203,
+      "inside_loss_offset_ms": -567.3438167150225,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 716.3080910256203,
+      "packed_outside_birth_offset_ms": 716.3080910256203,
+      "pair_index": 23
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 713.8227028780148,
+      "inside_loss_offset_ms": -599.2926433907533,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 681.2199196303718,
+      "packed_outside_birth_offset_ms": 713.8227028780148,
+      "pair_index": 24
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1044.1790283975852,
+      "inside_loss_offset_ms": -584.4044456441061,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1005.275932341081,
+      "packed_outside_birth_offset_ms": 1044.1790283975852,
+      "pair_index": 25
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1022.1815016235059,
+      "inside_loss_offset_ms": -586.0940202205511,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 963.454140211611,
+      "packed_outside_birth_offset_ms": 1022.1815016235059,
+      "pair_index": 26
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 793.1543757820164,
+      "inside_loss_offset_ms": -583.5164090039216,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 786.489118763131,
+      "packed_outside_birth_offset_ms": 793.1543757820164,
+      "pair_index": 27
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 718.3333825045747,
+      "inside_loss_offset_ms": -587.5159306997857,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 671.095275361009,
+      "packed_outside_birth_offset_ms": 685.6454921772693,
+      "pair_index": 28
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1340.217480104744,
+      "inside_loss_offset_ms": -588.8370207321559,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1307.1557541436268,
+      "packed_outside_birth_offset_ms": 1340.217480104744,
+      "pair_index": 29
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 1278.87769213292,
+      "inside_loss_offset_ms": -573.6011667384419,
+      "matched_by_P065": false,
+      "outside_birth_after_fixed_free_window": true,
+      "outside_birth_offset_ms": 1246.7062982943917,
+      "packed_outside_birth_offset_ms": 1278.87769213292,
+      "pair_index": 30
+    },
+    {
+      "arm": "gap_1200ms",
+      "causal_support_target_offset_ms": 742.2454253629976,
+      "inside_loss_offset_ms": -598.4369644525759,
+      "matched_by_P065": true,
+      "outside_birth_after_fixed_free_window": false,
+      "outside_birth_offset_ms": 674.4138784444594,
+      "packed_outside_birth_offset_ms": 674.4138784444594,
+      "pair_index": 31
+    }
+  ],
+  "fixed_supervision": {
+    "free_end_offset_ms": 925.0,
+    "free_start_offset_ms": 475.0,
+    "target_offset_ms": 700.0
+  },
+  "helper_sha256": "8de1034e4483afc81e4bc96ed83e315e89b2d7934ab2428d67ced6617330ecc9",
+  "interpretation": "The fixed lifecycle-challenger learning window often closes before the decisive outside birth is observable. The next fresh-seed challenger should align positive supervision to causal cross-camera support and represent the completed anonymous inside-loss -> outside-birth transition as a one-shot hypothesis. Do not tune the consumed lifecycle scene-fusion split or thresholds.",
+  "kind": "passage_handoff_lifecycle_timing_v1_result",
+  "model_selection": false,
+  "new_synthetic_seed_consumed": false,
+  "overall": {
+    "P065_hits": 35,
+    "P065_hits_after_fixed_free_window": 10,
+    "P065_misses": 29,
+    "P065_misses_after_fixed_free_window": 20,
+    "late_birth_miss_fraction": 0.6666666666666666,
+    "late_birth_worlds": 30,
+    "misses_with_late_birth_fraction": 0.6896551724137931,
+    "on_time_birth_miss_fraction": 0.2647058823529412,
+    "on_time_birth_worlds": 34,
+    "positive_arm_worlds": 64
+  },
+  "production_action": "none_P065_retained",
+  "question": "Does anonymous destination-birth evidence become model-visible in time for the fixed truth+700ms / +/-225ms supervision window used by the failed lifecycle challengers?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_hashes": {
+    "pipeline/passage/experiment/subject_handoff_gap_confirmation/run.py": "bf9bb2949a3b41ecc145cf496008484fdf72a35656fb494565895a86f39e820c",
+    "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/training/scene_crossing.py": "b8f1ebe923748b7f707615c34333cad9c07ed4cdc360477aab6f2a88fec08a66"
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  }
+}
