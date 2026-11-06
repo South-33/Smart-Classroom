@@ -11,9 +11,9 @@ import cv2
 import numpy as np
 
 from pipeline.recognition.live import RecognitionSnapshot
-from pipeline.pose.body_pose import COCO_SKELETON
 from pipeline.cameras.frame_lease import FrameLease
 from pipeline.preview.ipc import PreviewStreamWriter
+from pipeline.preview.overlay_style import draw_person_box, draw_pose, person_box_color
 from pipeline.preview.native_area_resize import (
     resize_bgr_1080p_to_640x360_area,
     warm_native_area_resize,
@@ -174,12 +174,11 @@ def _place_preview_badge(
     return min(candidates, key=score)
 
 def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
-    """Return BGR preview color, with confirmed presentation attacks dominant."""
-    if str(getattr(snapshot, "pad_status", "untested")).casefold() == "spoof":
-        return (40, 40, 235)
-    if snapshot.is_known:
-        return (70, 220, 120)
-    return (0, 190, 255)
+    """Return the shared person-box color for one live snapshot."""
+    return person_box_color(
+        is_known=bool(snapshot.is_known),
+        is_spoof=str(getattr(snapshot, "pad_status", "untested")).casefold() == "spoof",
+    )
 
 
 def _preview_label(snapshot: RecognitionSnapshot) -> str | None:
@@ -221,28 +220,6 @@ def annotate_preview(
     prepared_badges: list[
         tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int, tuple[str, ...]]
     ] = []
-    pending_box_color: tuple[int, int, int] | None = None
-    pending_box_contours: list[np.ndarray] = []
-
-    def flush_box_run() -> None:
-        nonlocal pending_box_color, pending_box_contours
-        if pending_box_color is None or not pending_box_contours:
-            return
-        # With pose disabled there is no geometry draw between person boxes.
-        # One native OpenCV call for a same-color run is pixel-identical to
-        # repeated thickness-1 cv2.rectangle calls, while removing dozens of
-        # Python -> OpenCV transitions in dense scenes. Flush on color changes
-        # so overlapping known/unknown/spoof boxes retain the original order.
-        cv2.polylines(
-            rendered,
-            pending_box_contours,
-            True,
-            pending_box_color,
-            2,
-        )
-        pending_box_color = None
-        pending_box_contours = []
-
     # Draw geometry first. Badges are laid out and rendered in a second pass so
     # another person's box cannot paint over a previously rendered label.
     for snapshot in items:
@@ -256,25 +233,7 @@ def annotate_preview(
                 )
                 for point in keypoints
             ]
-            for first, second in COCO_SKELETON:
-                if (
-                    first >= len(scaled_points)
-                    or second >= len(scaled_points)
-                    or scaled_points[first][2] < 0.35
-                    or scaled_points[second][2] < 0.35
-                ):
-                    continue
-                cv2.line(
-                    rendered,
-                    scaled_points[first][:2],
-                    scaled_points[second][:2],
-                    (255, 170, 40),
-                    1,
-                    cv2.LINE_AA,
-                )
-            for x, y, confidence in scaled_points:
-                if confidence >= 0.35:
-                    cv2.circle(rendered, (x, y), 2, (255, 210, 80), -1, cv2.LINE_AA)
+            draw_pose(rendered, scaled_points)
         track_id = getattr(snapshot, "track_id", None)
         display_bbox = snapshot.bbox
         if bbox_overrides is not None and track_id is not None:
@@ -286,20 +245,7 @@ def annotate_preview(
         color = _preview_color(snapshot)
         if show_boxes:
             box_color = (255, 255, 255) if show_diagnostics else color
-            if show_pose:
-                # Pose strokes are intentionally interleaved with each
-                # snapshot's box. Preserve that debug-view draw order exactly.
-                cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 2)
-            else:
-                if pending_box_color is not None and box_color != pending_box_color:
-                    flush_box_run()
-                pending_box_color = box_color
-                pending_box_contours.append(
-                    np.asarray(
-                        ((x1, y1), (x2, y1), (x2, y2), (x1, y2)),
-                        dtype=np.int32,
-                    )
-                )
+            draw_person_box(rendered, (x1, y1, x2, y2), box_color)
 
         # Normal previews only label identities. Diagnostics labels every ID
         # and keeps the detector, recognition and association evidence separate.
@@ -358,7 +304,6 @@ def annotate_preview(
             (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6, details)
         )
 
-    flush_box_run()
     occupied: list[tuple[int, int, int, int]] = []
     # Stable spatial order keeps the small overlap adjustments deterministic
     # frame to frame without sending labels into distant collision-free lanes.

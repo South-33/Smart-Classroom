@@ -16,7 +16,7 @@ from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 
 import cv2
 
-from pipeline.pose.body_pose import COCO_SKELETON
+from pipeline.preview.overlay_style import draw_person_box, draw_pose, person_box_color
 from pipeline.runtime.site_time import SITE_TIME_ZONE
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.status import read_recorder_status
@@ -1975,14 +1975,10 @@ class RecordingLibrary:
             is_provisional = bool(provisional_label)
 
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
-            color = (
-                (40, 40, 235)
-                if is_spoof
-                else (70, 220, 120)
-                if is_known
-                else (0, 255, 255)
-                if is_provisional
-                else (0, 190, 255)
+            color = person_box_color(
+                is_known=is_known,
+                is_spoof=is_spoof,
+                is_provisional=is_provisional,
             )
 
             bbox = track.get("bbox")
@@ -1996,10 +1992,7 @@ class RecordingLibrary:
                     if x2 > x1 and y2 > y1:
                         scaled_bbox = (x1, y1, x2, y2)
                         if show_boxes:
-                            # Two pixels preserve the box color through chroma-subsampled
-                            # video/JPEG paths. A one-pixel colored line can collapse to
-                            # neutral gray when it lands on an odd YUV420 sample row/column.
-                            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2, cv2.LINE_AA)
+                            draw_person_box(frame, scaled_bbox, color)
                 except (TypeError, ValueError):
                     pass
 
@@ -2020,18 +2013,7 @@ class RecordingLibrary:
                         )
                     except (TypeError, ValueError):
                         points.append((0, 0, 0.0))
-                for first, second in COCO_SKELETON:
-                    if (
-                        first >= len(points)
-                        or second >= len(points)
-                        or points[first][2] < 0.35
-                        or points[second][2] < 0.35
-                    ):
-                        continue
-                    cv2.line(frame, points[first][:2], points[second][:2], (255, 170, 40), 1, cv2.LINE_AA)
-                for x, y, confidence in points:
-                    if confidence >= 0.35:
-                        cv2.circle(frame, (x, y), 2, (255, 210, 80), -1, cv2.LINE_AA)
+                draw_pose(frame, points)
 
             if not show_labels or scaled_bbox is None:
                 continue

@@ -1584,7 +1584,7 @@ def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
     assert np.any(frame)
 
 
-def test_preview_batches_dense_same_color_boxes_with_exact_pixels(monkeypatch) -> None:
+def test_preview_dense_same_color_boxes_match_simple_rectangles() -> None:
     frame = np.zeros((180, 320, 3), dtype=np.uint8)
     snapshots = tuple(
         SimpleNamespace(
@@ -1602,14 +1602,6 @@ def test_preview_batches_dense_same_color_boxes_with_exact_pixels(monkeypatch) -
         x1, y1, x2, y2 = snapshot.bbox
         cv2.rectangle(expected, (x1, y1), (x2, y2), (0, 190, 255), 2)
 
-    calls: list[int] = []
-    original_polylines = cv2.polylines
-
-    def capture(image, contours, *args, **kwargs):
-        calls.append(len(contours))
-        return original_polylines(image, contours, *args, **kwargs)
-
-    monkeypatch.setattr(cv2, "polylines", capture)
     rendered = annotate_preview(
         frame.copy(),
         snapshots,
@@ -1620,10 +1612,9 @@ def test_preview_batches_dense_same_color_boxes_with_exact_pixels(monkeypatch) -
     )
 
     np.testing.assert_array_equal(rendered, expected)
-    assert calls == [20]
 
 
-def test_preview_box_batching_preserves_mixed_color_overlap_order() -> None:
+def test_preview_preserves_mixed_color_overlap_order() -> None:
     frame = np.zeros((100, 120, 3), dtype=np.uint8)
     snapshots = (
         SimpleNamespace(

@@ -387,8 +387,8 @@ startup camera wipe, staggered screen/calendar entry, live Health number/ring
 updates, timeline band/tick/tooltip motion, Attendance selection/connectors,
 deferred Apply/Save swaps, skeleton loading and animated pickers. Prototype-only
 mock chrome, fake camera drawings and fake enrollment-session progress stay out
-of production. Saved review boxes use the same one-pixel stroke as live preview
-boxes so changing the media source does not change the visual weight.
+of production. Saved review boxes use the same two-pixel, non-antialiased stroke
+as live preview boxes so changing the media source does not change the visual weight.
 
 Host GPU utilization is an instantaneous one-second sysfs sample and can swing
 sharply with scheduler timing even while camera throughput is steady. The large

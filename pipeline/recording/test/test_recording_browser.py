@@ -1391,11 +1391,12 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
 
 
 def test_recording_review_boxes_use_chroma_safe_stroke(monkeypatch) -> None:
-    thicknesses: list[int] = []
+    strokes: list[tuple[int, int | None]] = []
     original = cv2.rectangle
 
     def capture_rectangle(image, pt1, pt2, color, thickness=1, *args, **kwargs):
-        thicknesses.append(int(thickness))
+        line_type = int(args[0]) if args else kwargs.get("lineType")
+        strokes.append((int(thickness), None if line_type is None else int(line_type)))
         return original(image, pt1, pt2, color, thickness, *args, **kwargs)
 
     monkeypatch.setattr(cv2, "rectangle", capture_rectangle)
@@ -1415,7 +1416,7 @@ def test_recording_review_boxes_use_chroma_safe_stroke(monkeypatch) -> None:
         show_labels=False,
     )
 
-    assert thicknesses == [2]
+    assert strokes == [(2, cv2.LINE_8)]
 
 
 def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypatch) -> None:
