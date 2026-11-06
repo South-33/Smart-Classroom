@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_same_tick_pooling_prevalence_v1_result",
+  "schema_version": 1,
+  "question": "Is same-tick anonymous endpoint aliasing common enough in protected synthetic families to plausibly limit the handoff FIFO?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "dataset": {
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "binding_split": "handoff-transition-geometry-v2-train-broad",
+    "binding_seed": 2026127201,
+    "worlds": 262,
+    "disposition": "consumed historical synthetic split used only for representation diagnosis; not used to select or retune the active 7401-family candidate"
+  },
+  "same_role_kind_multiplicity": {
+    "worlds_with_any_multi_edge_bucket": 100,
+    "fraction": 0.3816793893129771,
+    "family_worlds": {
+      "multi_crossing": 14,
+      "continuous_stream": 2,
+      "local_multiplicity": 7,
+      "dense_crowd": 77
+    },
+    "multi_edge_buckets": 2607,
+    "max_endpoints_in_one_bucket": 10
+  },
+  "inside_loss_channel": {
+    "worlds_with_multi_edge_bucket": 93,
+    "family_worlds": {
+      "dense_crowd": 76,
+      "multi_crossing": 12,
+      "local_multiplicity": 3,
+      "continuous_stream": 2
+    },
+    "multi_edge_buckets": 2331,
+    "dense_crowd_multi_edge_buckets": 2310,
+    "max_endpoints_in_one_bucket": 10,
+    "buckets_with_nonzero_cx_dispersion": 2331,
+    "mean_abs_cx_dispersion_mean": 0.09553422364358732,
+    "mean_abs_cx_dispersion_max": 0.41302083333333334
+  },
+  "outside_birth_channel": {
+    "worlds_with_multi_edge_bucket": 9,
+    "family_worlds": {
+      "dense_crowd": 8,
+      "local_multiplicity": 1
+    },
+    "multi_edge_buckets": 9,
+    "max_endpoints_in_one_bucket": 2,
+    "buckets_with_nonzero_cx_dispersion": 9,
+    "mean_abs_cx_dispersion_mean": 0.1866753472222222,
+    "mean_abs_cx_dispersion_max": 0.310546875
+  },
+  "interpretation": "The proven mean-pooling collision is common on the FIFO's source channel. Inside-loss multiplicity occurs in 93/262 protected broad worlds and 76/80 dense-crowd worlds, with 2,331 same-tick inside-loss buckets carrying geometry spread that the current mean descriptor cannot preserve. This makes within-tick anonymous dispersion a plausible selectivity feature if explicit single-decoy supervision still fails. It does not justify changing the frozen 7401-family protocol mid-run.",
+  "next_action_if_7401_fails_selectivity": "Keep P065, the age-separated FIFO, 3 s expiry, decoder and thresholds fixed. With fresh seeds, replace mean-only same-tick endpoint packing with the smallest permutation-invariant representation that preserves within-bucket spread; do not add tracker-ID values, cross-camera correspondence, residual capacity, or another retune of the consumed 7401 split."
+}
