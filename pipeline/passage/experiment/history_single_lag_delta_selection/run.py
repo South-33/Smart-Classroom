@@ -1,4 +1,4 @@
-﻿"""Synthetic-only selection of one anonymous history-delta lag for crowded exits.
+"""Synthetic-only selection of one anonymous history-delta lag for crowded exits.
 
 One-step set change was precision-safe but recall-insufficient.  A five-lag delta
 adapter added false events without improving the dense/sequential target.  This
@@ -14,6 +14,7 @@ projection over current-minus-lagged anonymous set slots.  Reviewed real is clos
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from dataclasses import replace
 import hashlib
 import json
@@ -35,7 +36,9 @@ from pipeline.passage.training.source_binding import sha256_file
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 BASE_HELPER = Path(step_base.__file__).resolve()
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-freeze-20261106.json"
+V1_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-freeze-20261106.json"
+V1_ABORT = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-abort-20261106.json"
+FREEZE = V1_FREEZE
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-result-20261106.json"
 RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v1-run-state-20261106.json"
 SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/history-single-lag-delta-selection-v1-selected-20261106.pt"
@@ -60,6 +63,10 @@ PROTOCOL = {
     "validation": {"scale": .005, "multi_crossing": 16, "continuous_stream": 6, "local_multiplicity": 24, "handoff_robustness": 0, "dense_crowd": 96, "tangential_edge_transfer": 8},
     "independent_dev": {"scale": .005, "multi_crossing": 16, "continuous_stream": 6, "local_multiplicity": 24, "handoff_robustness": 0, "dense_crowd": 96, "tangential_edge_transfer": 8},
 }
+V1_PROTOCOL = deepcopy(PROTOCOL)
+VARIANT = "v1"
+EXPERIMENT_ID = "history-single-lag-delta-selection-v1"
+RETRY_PROVENANCE: dict[str, Any] | None = None
 POPULATION_GATE = dict(step_base.POPULATION_GATE)
 ACCEPTANCE = dict(step_base.ACCEPTANCE)
 VALIDATION_GATE = {
@@ -73,6 +80,57 @@ VALIDATION_GATE = {
     "wrong_direction_increase_max": 0,
 }
 SOURCE_PATHS = step_base.SOURCE_PATHS
+
+
+def _configure_variant(variant: str) -> None:
+    """Select a fresh retry namespace before any synthetic generation."""
+
+    global VARIANT, EXPERIMENT_ID, FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH
+    global DEBUG_SEED, PROTOCOL, RETRY_PROVENANCE
+    if variant == "v1":
+        return
+    if variant != "v2":
+        raise ValueError(f"unsupported single-lag variant: {variant!r}")
+    if not V1_ABORT.is_file():
+        raise FileNotFoundError("V2 requires the completed V1 pre-validation abort receipt")
+    abort = json.loads(V1_ABORT.read_text(encoding="utf-8-sig"))
+    if abort.get("decision") != "aborted_before_validation_for_higher_value_frozen_challenger":
+        raise RuntimeError("V1 abort provenance changed")
+    if abort.get("quality_evidence_observed") is not False:
+        raise RuntimeError("V2 refuses to retry if V1 observed model-quality evidence")
+    if abort.get("validation_generated") is not False or abort.get("independent_dev_generated") is not False:
+        raise RuntimeError("V2 refuses to retry if V1 generated validation or independent dev")
+
+    VARIANT = "v2"
+    EXPERIMENT_ID = "history-single-lag-delta-selection-v2"
+    FREEZE = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v2-freeze-20261106.json"
+    RESULT = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v2-result-20261106.json"
+    RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/history-single-lag-delta-selection-v2-run-state-20261106.json"
+    SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/history-single-lag-delta-selection-v2-selected-20261106.pt"
+    BRANCH = ROOT / "pipeline/passage/output/tmp/history-single-lag-delta-selection-v2-20261106.pt"
+    DEBUG_SEED = 2026125890
+    PROTOCOL = deepcopy(V1_PROTOCOL)
+    PROTOCOL.update({
+        "train_seed": 2026125801,
+        "validation_seed": 2026125802,
+        "independent_dev_seed": 2026125803,
+        "model_seed": 2026125804,
+    })
+    RETRY_PROVENANCE = {
+        "reason": (
+            "V1 was aborted while still building its training population, before validation, "
+            "model selection, independent dev, or any model-quality evidence. V2 keeps the exact "
+            "architecture, lag set, data counts, optimizer, losses, safety gates, acceptance gates, "
+            "and selection procedure, and changes only fresh seeds plus artifact/split namespaces."
+        ),
+        "v1_abort": str(V1_ABORT.relative_to(ROOT)).replace("\\", "/"),
+        "v1_abort_sha256": sha256_file(V1_ABORT),
+        "v1_freeze": str(V1_FREEZE.relative_to(ROOT)).replace("\\", "/"),
+        "v1_freeze_sha256": sha256_file(V1_FREEZE),
+        "v1_quality_evidence_observed": False,
+        "v1_validation_generated": False,
+        "v1_independent_dev_generated": False,
+    }
 
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -90,7 +148,7 @@ def _source_hashes() -> dict[str, str]:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_history_single_lag_delta_selection_v1_run_state",
+        "kind": f"passage_history_single_lag_delta_selection_{VARIANT}_run_state",
         "date": "2026-11-06",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -274,9 +332,11 @@ def freeze() -> dict[str, Any]:
     source, metadata, digest = _source_model()
     payload = {
         "schema_version": 1,
-        "kind": "passage_history_single_lag_delta_selection_v1_freeze",
+        "kind": f"passage_history_single_lag_delta_selection_{VARIANT}_freeze",
         "date": "2026-11-06",
         "status": "frozen_before_fresh_synthetic_generation",
+        "variant": VARIANT,
+        "split_namespace": EXPERIMENT_ID,
         "question": "Does one intermediate anonymous set-change lag recover dense sequential exits without the duplicate/precision cost of accumulated multi-lag history?",
         "protocol": PROTOCOL,
         "population_gate": POPULATION_GATE,
@@ -292,6 +352,7 @@ def freeze() -> dict[str, Any]:
         "base_step_helper": {"path": str(BASE_HELPER.relative_to(ROOT)), "sha256": sha256_file(BASE_HELPER)},
         "reviewed_real_used": False,
         "production_action": "none_P065_retained",
+        "retry_provenance": RETRY_PROVENANCE,
         "helper_sha256": sha256_file(Path(__file__)),
         "source_thresholds": metadata["thresholds"],
         "source_peak_prominence": float(metadata["architecture"]["peak_prominence"]),
@@ -319,16 +380,16 @@ def run():
     if not torch.cuda.is_available():
         raise RuntimeError("single-lag selection requires CUDA")
     device = torch.device("cuda")
-    with exclusive_heavy_job(ROOT, action="history-single-lag-delta-selection-v1"):
+    with exclusive_heavy_job(ROOT, action=EXPERIMENT_ID):
         _write_state("building_train")
         train = _build_examples(
-            "history-single-lag-delta-selection-v1-train",
+            f"{EXPERIMENT_ID}-train",
             PROTOCOL["train_seed"],
             PROTOCOL["train"],
         )
         _write_state("building_validation", train_worlds=len(train))
         validation = _build_examples(
-            "history-single-lag-delta-selection-v1-validation",
+            f"{EXPERIMENT_ID}-validation",
             PROTOCOL["validation_seed"],
             PROTOCOL["validation"],
         )
@@ -336,12 +397,12 @@ def run():
         thresholds = tuple(tuple(float(value) for value in row) for row in metadata["thresholds"])
         prominence = float(metadata["architecture"]["peak_prominence"])
         train_patterns = _pattern_map(
-            "history-single-lag-delta-selection-v1-train",
+            f"{EXPERIMENT_ID}-train",
             PROTOCOL["train_seed"],
             PROTOCOL["train"],
         )
         val_patterns = _pattern_map(
-            "history-single-lag-delta-selection-v1-validation",
+            f"{EXPERIMENT_ID}-validation",
             PROTOCOL["validation_seed"],
             PROTOCOL["validation"],
         )
@@ -411,7 +472,7 @@ def run():
         if not eligible:
             result = {
                 "schema_version": 1,
-                "kind": "passage_history_single_lag_delta_selection_v1_result",
+                "kind": f"passage_history_single_lag_delta_selection_{VARIANT}_result",
                 "date": "2026-11-06",
                 "decision": "reject_all_lags_before_independent_dev",
                 "adaptation_stats": stats,
@@ -437,7 +498,7 @@ def run():
         state = {"history_camera.weight": model.history_camera.weight.detach().cpu().clone()}
         SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
         torch.save({
-            "kind": "history_single_lag_delta_selection_v1_selected_state",
+            "kind": f"history_single_lag_delta_selection_{VARIANT}_selected_state",
             "source_p065_sha256": digest,
             "protocol": PROTOCOL,
             "selected_lag": selected_lag,
@@ -460,12 +521,12 @@ def run():
             } for row in candidates],
         )
         independent = _build_examples(
-            "history-single-lag-delta-selection-v1-independent-dev",
+            f"{EXPERIMENT_ID}-independent-dev",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
         )
         dev_patterns = _pattern_map(
-            "history-single-lag-delta-selection-v1-independent-dev",
+            f"{EXPERIMENT_ID}-independent-dev",
             PROTOCOL["independent_dev_seed"],
             PROTOCOL["independent_dev"],
         )
@@ -480,7 +541,7 @@ def run():
         acceptance = step_base._accept(baseline, candidate)
         if acceptance["pass"]:
             torch.save({
-                "kind": "history_single_lag_delta_selection_v1_branch",
+                "kind": f"history_single_lag_delta_selection_{VARIANT}_branch",
                 "source_p065_sha256": digest,
                 "protocol": PROTOCOL,
                 "selected_lag": selected_lag,
@@ -490,7 +551,7 @@ def run():
             }, BRANCH)
         result = {
             "schema_version": 1,
-            "kind": "passage_history_single_lag_delta_selection_v1_result",
+            "kind": f"passage_history_single_lag_delta_selection_{VARIANT}_result",
             "date": "2026-11-06",
             "decision": (
                 "integrate_runtime_and_freeze_before_reviewed_real"
@@ -527,9 +588,11 @@ def run():
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--variant", choices=("v1", "v2"), default="v1")
     parser.add_argument("--freeze", action="store_true")
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
+    _configure_variant(args.variant)
     if args.smoke:
         print(json.dumps(_technical_smoke(), indent=2, sort_keys=True))
         return
