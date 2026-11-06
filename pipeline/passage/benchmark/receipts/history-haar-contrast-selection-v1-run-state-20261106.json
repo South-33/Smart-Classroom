@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_holdout",
+  "helper_sha256": "08ddb56eb86d8370be9baeb893d1bda0c3b0ac40b22f575591d208f9bd021436",
+  "independent_dev_seed": 2026126003,
+  "kind": "passage_history_haar_contrast_selection_v1_run_state",
+  "model_seed": 2026126004,
+  "schema_version": 1,
+  "selected_epoch": 6,
+  "selected_window_steps": 8,
+  "stage": "completed",
+  "train_seed": 2026126001,
+  "validation_seed": 2026126002
+}
