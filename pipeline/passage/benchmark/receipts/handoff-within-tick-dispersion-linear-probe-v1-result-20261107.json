@@ -1,0 +1,87 @@
+{
+  "dataset": {
+    "binding_seed": 2026127201,
+    "binding_split": "handoff-transition-geometry-v2-train-broad",
+    "disposition": "consumed historical synthetic split used only for representation diagnosis; not used to alter the frozen 8201 protocol",
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt"
+  },
+  "date": "2026-11-07",
+  "grouped_cv_auc": {
+    "all_means_mads_std_ranges": {
+      "folds": [
+        0.7796,
+        0.6734,
+        0.5766,
+        0.5919,
+        0.5731
+      ],
+      "mean": 0.6389
+    },
+    "existing_count_plus_mean10": {
+      "folds": [
+        0.787,
+        0.6574,
+        0.5394,
+        0.6719,
+        0.6378
+      ],
+      "mean": 0.6587
+    },
+    "existing_plus_all_nine_mads": {
+      "folds": [
+        0.7831,
+        0.6885,
+        0.5963,
+        0.5865,
+        0.5415
+      ],
+      "mean": 0.6392
+    },
+    "existing_plus_five_component_mad_vector": {
+      "folds": [
+        0.7806,
+        0.6881,
+        0.6469,
+        0.6177,
+        0.6161
+      ],
+      "mean": 0.6699
+    },
+    "existing_plus_frozen_single_dispersion": {
+      "folds": [
+        0.7897,
+        0.6805,
+        0.6292,
+        0.6996,
+        0.6255
+      ],
+      "mean": 0.6849
+    },
+    "existing_plus_nine_mads_and_std": {
+      "folds": [
+        0.7792,
+        0.6846,
+        0.5899,
+        0.5827,
+        0.5517
+      ],
+      "mean": 0.6376
+    }
+  },
+  "interpretation": "The one frozen dispersion scalar improves world-grouped linear separability over existing count+means, while wider per-component moment vectors do not improve and often generalize worse. This supports the current 21D minimal representation and argues against adding feature width merely because it is available.",
+  "kind": "passage_handoff_within_tick_dispersion_linear_probe_v1_result",
+  "population": {
+    "multi_inside_loss_buckets": 2331,
+    "negative_exit_window": 2164,
+    "positive_exit_within_3s": 167
+  },
+  "probe": {
+    "grouping": "five folds by sha256(world_id) mod 5; all buckets from one world stay in one fold",
+    "model": "fixed L2-regularized balanced logistic probe implemented in Torch",
+    "purpose": "diagnostic comparison only; no threshold or hyperparameter is promoted"
+  },
+  "production_action": "none_P065_retained",
+  "protocol_action": "none; 8201 was already frozen and active before this probe, so these results do not modify its seeds, feature definition, selector, gates, or training.",
+  "reviewed_real_used": false,
+  "schema_version": 1
+}
