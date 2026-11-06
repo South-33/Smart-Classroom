@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_occupancy_flux_representation_probe_v1",
+  "date": "2026-11-06",
+  "decision": "representation_supported_for_fresh_challenger",
+  "model_selection": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source": {
+    "receipt": "pipeline/passage/benchmark/receipts/history-duplicate-churn-reproduction-v1-result-20261106.json",
+    "policy": "Reuse already-consumed paired synthetic mechanism worlds only for a bounded representation check. No model parameter, threshold, acceptance gate, or fresh scientific seed is selected from this probe."
+  },
+  "representation": {
+    "grid_size": 4,
+    "lag_steps": 16,
+    "geometry_indexes": [0, 1, 2, 3],
+    "cell_rule": "max active bbox overlap fraction",
+    "delta_rule": "current occupancy envelope minus occupancy envelope 16 model steps earlier",
+    "identity_policy": "No track ID, route ID, recognition identity, actor identity, or cross-camera correspondence."
+  },
+  "sample": {
+    "dense_sequential_exit": 4,
+    "dense_sequential_turnback": 2,
+    "dense_sequential_no_crossing": 2
+  },
+  "measurements": {
+    "mean_current_vs_churn_abs_delta": {
+      "dense_sequential_exit": 0.01164748560404405,
+      "dense_sequential_turnback": 0.0070467565674334764,
+      "dense_sequential_no_crossing": 0.008514169603586197
+    },
+    "mean_event_window_flux": {
+      "dense_sequential_exit": 0.030275328346760944
+    },
+    "mean_background_flux": {
+      "dense_sequential_exit": 0.014281867071986198,
+      "dense_sequential_turnback": 0.013938782270997763,
+      "dense_sequential_no_crossing": 0.018430062104016542
+    }
+  },
+  "interpretation": "The coarse max-envelope is not a standalone classifier, but real sequential-exit windows carry materially stronger occupancy change than background in the same exit worlds while the representation is structurally invariant to slot identity and exact duplicate geometry. This is sufficient to test one fresh zero-initialized synthetic challenger; it does not authorize promotion or reviewed-real replay."
+}
