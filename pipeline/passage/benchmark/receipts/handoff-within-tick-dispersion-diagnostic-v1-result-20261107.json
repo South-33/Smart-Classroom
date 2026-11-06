@@ -1,0 +1,106 @@
+{
+  "compact_candidates": {
+    "five_component_max_mad": {
+      "auc": 0.6697,
+      "negative_mean": 0.15366,
+      "positive_mean": 0.22483
+    },
+    "five_component_mean_mad": {
+      "auc": 0.7062,
+      "components": [
+        "normalized_vx_750",
+        "vh_750",
+        "cx",
+        "height",
+        "observed_span_1500"
+      ],
+      "negative_mean": 0.05381,
+      "positive_mean": 0.09082
+    },
+    "motion_mean_mad": {
+      "auc": 0.6947,
+      "components": [
+        "normalized_vx_750",
+        "vh_750"
+      ],
+      "negative_mean": 0.03254,
+      "positive_mean": 0.08554
+    }
+  },
+  "dataset": {
+    "binding_seed": 2026127201,
+    "binding_split": "handoff-transition-geometry-v2-train-broad",
+    "disposition": "consumed historical synthetic split used only for representation diagnosis; never reused for model selection",
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "worlds": 262
+  },
+  "date": "2026-11-07",
+  "interpretation": "The known mean-pooling collision is not best addressed by a hard cx gate. Positive exit contexts have somewhat higher spread than negatives, especially motion spread, so dispersion should be exposed as learned anonymous evidence rather than used as deterministic suppression. The five-component mean MAD is the strongest tested one-scalar summary and adds new information with minimal width.",
+  "kind": "passage_handoff_within_tick_dispersion_diagnostic_v1_result",
+  "next_action": "With fresh 8201-family seeds, keep P065, the 3 s age-separated FIFO, partial-consumption attenuation, supervision, decoder, thresholds and hidden width fixed. Add only this one source-batch dispersion scalar to the transition token and retain the safety-budget-first selector.",
+  "per_feature_mean_absolute_deviation": {
+    "association_cost": {
+      "auc": 0.5,
+      "negative_mean": 0.0,
+      "positive_mean": 0.0
+    },
+    "association_margin": {
+      "auc": 0.5,
+      "negative_mean": 0.0,
+      "positive_mean": 0.0
+    },
+    "confidence": {
+      "auc": 0.496,
+      "negative_mean": 0.09998,
+      "positive_mean": 0.09928
+    },
+    "cx": {
+      "auc": 0.5824,
+      "negative_mean": 0.09394,
+      "positive_mean": 0.11615
+    },
+    "cy": {
+      "auc": 0.5059,
+      "negative_mean": 0.02796,
+      "positive_mean": 0.02922
+    },
+    "height": {
+      "auc": 0.5946,
+      "negative_mean": 0.05568,
+      "positive_mean": 0.07444
+    },
+    "normalized_vx_750": {
+      "auc": 0.6751,
+      "negative_mean": 0.03495,
+      "positive_mean": 0.10953
+    },
+    "observed_span_1500": {
+      "auc": 0.5891,
+      "negative_mean": 0.05434,
+      "positive_mean": 0.09244
+    },
+    "vh_750": {
+      "auc": 0.6547,
+      "negative_mean": 0.03013,
+      "positive_mean": 0.06155
+    }
+  },
+  "population": {
+    "dense_negative_buckets": 2151,
+    "dense_positive_buckets": 159,
+    "multi_inside_loss_buckets_negative_exit_window": 2164,
+    "multi_inside_loss_buckets_positive_exit_within_3s": 167
+  },
+  "production_action": "none_P065_retained",
+  "question": "Which smallest anonymous within-tick spread statistic best separates multi-loss source contexts before a 3 s FIFO transition?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selected_representation": {
+    "cross_camera_correspondence_used": false,
+    "definition": "For each anonymous same-tick lifecycle bucket, compute per-component mean absolute deviation after the existing normalization/clamping, then average MAD for normalized_vx_750, vh_750, cx, height and observed_span_1500 into one scalar.",
+    "extra_transition_scalars": 1,
+    "identity_values_used": false,
+    "name": "source_batch_mean_mad_nvx_vh_cx_height_span_v1",
+    "singleton_value": 0.0
+  }
+}
