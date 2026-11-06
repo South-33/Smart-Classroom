@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_before_holdout",
+  "dev_seed": 2026126302,
+  "helper_sha256": "400baa3b22f610066c14511e455460b2c2cd4188bf9b2c9e5d22b2389e957d08",
+  "kind": "passage_proposal_owned_residual_peak_decoder_v2_run_state",
+  "model_seed": 2026126303,
+  "schema_version": 1,
+  "selected_epoch": 6,
+  "stage": "completed",
+  "train_seed": 2026126301
+}
