@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_selection_gate_consistency_audit_v1_result",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "question": "Can the frozen 7401 selector reject even when another observed epoch would satisfy the frozen validation gate?",
+  "audit_timing": "recorded after frozen validation generation and epoch-0 evaluation, before any trained epoch metric was observed",
+  "epoch0_validation_selection_key": [
+    0.0,
+    0.0,
+    0.0,
+    26.0,
+    8.0,
+    5.0,
+    0.0,
+    0.0,
+    0.0,
+    -3.0,
+    -10.0,
+    -193.0,
+    61.0
+  ],
+  "selection_order": [
+    "handoff_fp",
+    "handoff_duplicates",
+    "handoff_wrong_direction",
+    "broad_fp",
+    "broad_duplicates",
+    "broad_wrong_direction",
+    "decoy_fp",
+    "decoy_duplicates",
+    "decoy_wrong_direction",
+    "negative_min_arm_tp",
+    "negative_handoff_tp",
+    "negative_broad_tp",
+    "broad_fp_plus_fn"
+  ],
+  "counterexample": {
+    "candidate_a": {
+      "description": "safer broad FP but no handoff recall gain",
+      "selection_prefix": [0, 0, 0, 25, 8, 5, 0, 0, 0, -3, -10, -193],
+      "validation_gate": "fails handoff_tp_gain_min and each-arm recall"
+    },
+    "candidate_b": {
+      "description": "baseline safety with the required handoff recall gain",
+      "selection_prefix": [0, 0, 0, 26, 8, 5, 0, 0, 0, -4, -12, -193],
+      "validation_gate": "passes the headline safety and recall constraints if family errors are unchanged"
+    },
+    "selector_prefers": "candidate_a",
+    "reason": "broad_fp is compared before handoff recall"
+  },
+  "interpretation": "The selector is promotion-safe but not gate-complete. A selected state that passes the frozen gate remains valid. A validation rejection can be conservative if training produced extra safety improvements at one epoch and gate-feasible recall at another epoch, because only the lexicographically best state is retained. This audit does not change or invalidate the active 7401 run.",
+  "future_protocol_rule": "For fresh future challengers, rank safety by excess over the frozen baseline/allowed budget rather than by absolute safety count before recall. Among all zero-regression states, rank required recall gains before optional extra safety improvements. Do not use the consumed 7402 metrics to tune this rule."
+}
