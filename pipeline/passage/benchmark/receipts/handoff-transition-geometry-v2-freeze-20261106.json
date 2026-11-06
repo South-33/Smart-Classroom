@@ -1,7 +1,7 @@
 {
   "architecture": "Freeze P065. Maintain only anonymous normalized pending inside-loss capacity and its mean endpoint descriptors for at most 3000 ms. At an outside-birth tick, consume matching capacity once and form a 20D token from matched count; source and destination confidence, association quality, motion, cx, cy, height and observed-span descriptors; plus normalized age. Concatenate the gated frozen P065 exit logits, apply a 22->16->2 bias-free residual, and zero-initialize the final layer. Entry is exact P065.",
   "date": "2026-11-06",
-  "helper_sha256": "a27ffa43b0834727aabd57988721954893e7b4de5a15fcc446f05567bfa24924",
+  "helper_sha256": "ec22a99c8ae0fe6aec4f9319c8fc770ebde11561ebeb500822c3e1eb1a433e37",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras, or exposed to this model.",
   "if_validation_fails": "Reject before independent dev. Do not retune the consumed split, geometry fields, transition age, labels, thresholds, family weights or architecture.",
   "if_validation_passes": "Freeze exact selected state before generating untouched independent dev. If dev passes, separately freeze a fresh synthetic holdout before reviewed-real replay.",
