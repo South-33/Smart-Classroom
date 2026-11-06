@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_fifo_ambiguity_gate_v1_result",
+  "schema_version": 1,
+  "question": "Can the FIFO expose same-tick source-batch ambiguity without adding learned capacity or changing clean sparse-handoff transitions?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "mechanism": "Retain each FIFO slot's original anonymous normalized source-batch count. When an outside birth consumes pending capacity, compute the consumed source batch count weighted by consumed capacity and scale the transition residual by min(1, matched_count / source_batch_count). A full clean consumption is unchanged; partial consumption of a pooled same-tick batch is attenuated.",
+  "direct_alias_probe": {
+    "single_source_batch_count": 0.125,
+    "four_source_batch_count": 0.5,
+    "outside_birth_count": 0.125,
+    "current_transition_token_max_abs_delta": 0.0,
+    "current_matched_count_single": 0.125,
+    "current_matched_count_four_source": 0.125,
+    "proposed_gate_single": 1.0,
+    "proposed_gate_four_source": 0.25
+  },
+  "historical_broad_probe": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "disposition": "consumed historical synthetic split used only for representation diagnosis",
+    "fifo_transitions": 384,
+    "subunit_gate_transitions": 49,
+    "subunit_gate_fraction": 0.12760416666666666,
+    "subunit_gate_by_family": {
+      "dense_crowd": 48,
+      "multi_crossing": 1
+    },
+    "gate_min": 0.14285714285714285,
+    "gate_mean": 0.9309275793650794,
+    "gate_below_0_5": 11,
+    "gate_below_0_25": 1
+  },
+  "clean_path_probe": {
+    "gap_seed": 2026127791,
+    "gap_positive_transitions": 16,
+    "gap_positive_min_gate": 1.0,
+    "gap_positive_subunit_gate_transitions": 0,
+    "gap_negative_fifo_transitions": 0,
+    "decoy_seed": 2026127792,
+    "decoy_transitions": 17,
+    "decoy_min_gate": 1.0,
+    "decoy_subunit_gate_transitions": 0,
+    "seed_policy": "debug-only probes; no train, validation, independent-dev or model seed reused"
+  },
+  "capacity": {
+    "additional_trainable_parameters": 0,
+    "additional_identity_state": false,
+    "state_change": "one bounded original-count scalar per existing FIFO age slot"
+  },
+  "interpretation": "The current transition token aliases a clean one-person source and a partial consumption from a larger same-tick source batch when their pooled descriptor is equal. The proposed deterministic gate breaks that exact ambiguity without changing clean sparse-handoff or simple pair-decoy transitions in the debug probes. Its historical effect is concentrated almost entirely in dense-crowd transitions. If the active 7401-family candidate still loses FP/duplicate selectivity, this is a smaller next representation change than adding learned dispersion features or residual capacity.",
+  "next_action_if_7401_fails_selectivity": "With fresh seeds, keep frozen P065, the age-separated 3 s FIFO, the existing 384 trainable parameters, decoder, thresholds, positive handoff supervision and explicit pair-decoy negatives. Add only the deterministic partial-consumption ambiguity gate and corresponding invariance smoke. Do not retune 7401-family seeds."
+}
