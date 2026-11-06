@@ -1,0 +1,574 @@
+{
+  "adaptation_stats": {
+    "broad_preservation_only_worlds": 46,
+    "dense_free_observable_exit_misses": 7,
+    "free_observable_exit_misses": 49,
+    "free_timesteps": 416,
+    "handoff_gap_free_observable_exit_misses": 19,
+    "handoff_negative_outside_birth_worlds": 0,
+    "handoff_negative_worlds": 48,
+    "handoff_positive_outside_birth_worlds": 48,
+    "handoff_positive_worlds": 48,
+    "target_negative_worlds": 103,
+    "target_positive_worlds": 209
+  },
+  "date": "2026-11-06",
+  "decision": "reject_before_independent_dev",
+  "helper_sha256": "8f4ec03de4b593a446d8e792cf83ea77f0864c3c63eb7ac0742dc845d5315809",
+  "independent_dev_generated": false,
+  "kind": "passage_lifecycle_pair_residual_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed remains unused",
+  "selected_epoch": 0,
+  "selected_validation_loss": 0.009549141552416972,
+  "selected_validation_runtime_key": [
+    0.0,
+    0.0,
+    0.0,
+    28.0,
+    11.0,
+    3.0,
+    -2.0,
+    -7.0,
+    -179.0,
+    68.0
+  ],
+  "train_handoff_positive_outside_birth_fraction": 1.0,
+  "train_history": [
+    {
+      "dev_focal_loss": 0.009549055437350521,
+      "dev_loss": 0.0095490561178041,
+      "dev_source_preservation_kl": 2.7218143155331175e-09,
+      "epoch": 1,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        28.0,
+        11.0,
+        3.0,
+        -2.0,
+        -7.0,
+        -179.0,
+        68.0
+      ],
+      "train_loss": 0.007797862861946477
+    },
+    {
+      "dev_focal_loss": 0.009548204897464987,
+      "dev_loss": 0.009548301244709172,
+      "dev_source_preservation_kl": 3.853889767367442e-07,
+      "epoch": 2,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        28.0,
+        11.0,
+        3.0,
+        -2.0,
+        -7.0,
+        -179.0,
+        68.0
+      ],
+      "train_loss": 0.0078009742001988805
+    },
+    {
+      "dev_focal_loss": 0.009564899146793147,
+      "dev_loss": 0.009591736790335063,
+      "dev_source_preservation_kl": 0.00010735057416766405,
+      "epoch": 3,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        30.0,
+        12.0,
+        3.0,
+        -2.0,
+        -7.0,
+        -180.0,
+        69.0
+      ],
+      "train_loss": 0.007853649844279926
+    },
+    {
+      "dev_focal_loss": 0.010588068577426446,
+      "dev_loss": 0.011474745954340254,
+      "dev_source_preservation_kl": 0.003546709507655232,
+      "epoch": 4,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        56.0,
+        16.0,
+        8.0,
+        -3.0,
+        -8.0,
+        -187.0,
+        88.0
+      ],
+      "train_loss": 0.009362544822835486
+    },
+    {
+      "dev_focal_loss": 0.010490503754157162,
+      "dev_loss": 0.011376805771122999,
+      "dev_source_preservation_kl": 0.003545208067863351,
+      "epoch": 5,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        55.0,
+        19.0,
+        7.0,
+        -3.0,
+        -8.0,
+        -188.0,
+        86.0
+      ],
+      "train_loss": 0.013685349060432896
+    },
+    {
+      "dev_focal_loss": 0.010107111136532287,
+      "dev_loss": 0.01071285306331576,
+      "dev_source_preservation_kl": 0.002422967707133892,
+      "epoch": 6,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        49.0,
+        18.0,
+        6.0,
+        -3.0,
+        -8.0,
+        -188.0,
+        80.0
+      ],
+      "train_loss": 0.011369358071650551
+    },
+    {
+      "dev_focal_loss": 0.010745905776563381,
+      "dev_loss": 0.011806772493076528,
+      "dev_source_preservation_kl": 0.0042434668660525825,
+      "epoch": 7,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        68.0,
+        18.0,
+        9.0,
+        -3.0,
+        -8.0,
+        -188.0,
+        99.0
+      ],
+      "train_loss": 0.01125626079838811
+    },
+    {
+      "dev_focal_loss": 0.010391898251357088,
+      "dev_loss": 0.011257996089165579,
+      "dev_source_preservation_kl": 0.003464391351233962,
+      "epoch": 8,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        52.0,
+        20.0,
+        7.0,
+        -3.0,
+        -8.0,
+        -190.0,
+        81.0
+      ],
+      "train_loss": 0.015377321049823133
+    },
+    {
+      "dev_focal_loss": 0.010172012984164036,
+      "dev_loss": 0.010895469751374821,
+      "dev_source_preservation_kl": 0.0028938270688431424,
+      "epoch": 9,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        52.0,
+        21.0,
+        6.0,
+        -3.0,
+        -8.0,
+        -190.0,
+        81.0
+      ],
+      "train_loss": 0.012227760964349771
+    },
+    {
+      "dev_focal_loss": 0.010694056846304716,
+      "dev_loss": 0.011967098051712522,
+      "dev_source_preservation_kl": 0.005092164821631224,
+      "epoch": 10,
+      "selection_key": [
+        0.0,
+        0.0,
+        0.0,
+        69.0,
+        28.0,
+        8.0,
+        -3.0,
+        -8.0,
+        -190.0,
+        98.0
+      ],
+      "train_loss": 0.012298956721540093
+    }
+  ],
+  "validation_baseline": {
+    "broad": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 6,
+          "fp": 1,
+          "tp": 10
+        },
+        "crowded": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4
+        },
+        "dense_crowd": {
+          "fn": 10,
+          "fp": 18,
+          "tp": 31
+        },
+        "handoff_robustness": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4
+        },
+        "local_multiplicity": {
+          "fn": 8,
+          "fp": 1,
+          "tp": 36
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 4
+        },
+        "multi_crossing": {
+          "fn": 14,
+          "fp": 6,
+          "tp": 82
+        },
+        "ordinary": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 1
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "confusion": {
+        "fn": 40,
+        "fp": 28,
+        "tp": 179
+      },
+      "duplicates": 11,
+      "f1": 0.8403755868544601,
+      "precision": 0.8647342995169082,
+      "recall": 0.817351598173516,
+      "wrong_direction": 3
+    },
+    "handoff_gap": {
+      "by_family": {
+        "subject_handoff_gap": {
+          "fn": 9,
+          "fp": 0,
+          "tp": 7
+        }
+      },
+      "confusion": {
+        "fn": 9,
+        "fp": 0,
+        "tp": 7
+      },
+      "duplicates": 0,
+      "f1": 0.6086956521739131,
+      "precision": 1.0,
+      "recall": 0.4375,
+      "wrong_direction": 0
+    },
+    "handoff_gap_by_arm": {
+      "gap_1200ms": {
+        "by_family": {
+          "subject_handoff_gap": {
+            "fn": 6,
+            "fp": 0,
+            "tp": 2
+          }
+        },
+        "confusion": {
+          "fn": 6,
+          "fp": 0,
+          "tp": 2
+        },
+        "duplicates": 0,
+        "f1": 0.4,
+        "precision": 1.0,
+        "recall": 0.25,
+        "wrong_direction": 0
+      },
+      "gap_600ms": {
+        "by_family": {
+          "subject_handoff_gap": {
+            "fn": 3,
+            "fp": 0,
+            "tp": 5
+          }
+        },
+        "confusion": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 5
+        },
+        "duplicates": 0,
+        "f1": 0.7692307692307693,
+        "precision": 1.0,
+        "recall": 0.625,
+        "wrong_direction": 0
+      }
+    },
+    "handoff_gap_negatives": {
+      "by_family": {
+        "subject_handoff_gap": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    }
+  },
+  "validation_candidate": {
+    "broad": {
+      "by_family": {
+        "archive_failure": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 2
+        },
+        "continuous_stream": {
+          "fn": 6,
+          "fp": 1,
+          "tp": 10
+        },
+        "crowded": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4
+        },
+        "dense_crowd": {
+          "fn": 10,
+          "fp": 18,
+          "tp": 31
+        },
+        "handoff_robustness": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 4
+        },
+        "local_multiplicity": {
+          "fn": 8,
+          "fp": 1,
+          "tp": 36
+        },
+        "mirrored_crowded": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 4
+        },
+        "multi_crossing": {
+          "fn": 14,
+          "fp": 6,
+          "tp": 82
+        },
+        "ordinary": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 1
+        },
+        "reverse_edge_negative": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "slow_out_and_back": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 2
+        },
+        "tangential_edge_transfer": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "confusion": {
+        "fn": 40,
+        "fp": 28,
+        "tp": 179
+      },
+      "duplicates": 11,
+      "f1": 0.8403755868544601,
+      "precision": 0.8647342995169082,
+      "recall": 0.817351598173516,
+      "wrong_direction": 3
+    },
+    "handoff_gap": {
+      "by_family": {
+        "subject_handoff_gap": {
+          "fn": 9,
+          "fp": 0,
+          "tp": 7
+        }
+      },
+      "confusion": {
+        "fn": 9,
+        "fp": 0,
+        "tp": 7
+      },
+      "duplicates": 0,
+      "f1": 0.6086956521739131,
+      "precision": 1.0,
+      "recall": 0.4375,
+      "wrong_direction": 0
+    },
+    "handoff_gap_by_arm": {
+      "gap_1200ms": {
+        "by_family": {
+          "subject_handoff_gap": {
+            "fn": 6,
+            "fp": 0,
+            "tp": 2
+          }
+        },
+        "confusion": {
+          "fn": 6,
+          "fp": 0,
+          "tp": 2
+        },
+        "duplicates": 0,
+        "f1": 0.4,
+        "precision": 1.0,
+        "recall": 0.25,
+        "wrong_direction": 0
+      },
+      "gap_600ms": {
+        "by_family": {
+          "subject_handoff_gap": {
+            "fn": 3,
+            "fp": 0,
+            "tp": 5
+          }
+        },
+        "confusion": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 5
+        },
+        "duplicates": 0,
+        "f1": 0.7692307692307693,
+        "precision": 1.0,
+        "recall": 0.625,
+        "wrong_direction": 0
+      }
+    },
+    "handoff_gap_negatives": {
+      "by_family": {
+        "subject_handoff_gap": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "confusion": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "wrong_direction": 0
+    }
+  },
+  "validation_gate": {
+    "broad_tp_gain": 0,
+    "checks": {
+      "broad_duplicates": true,
+      "broad_fp": true,
+      "broad_tp": true,
+      "broad_wrong_direction": true,
+      "continuous_stream_error": true,
+      "dense_crowd_error": true,
+      "gap_1200ms_tp_gain": false,
+      "gap_600ms_tp_gain": false,
+      "handoff_duplicates": true,
+      "handoff_fp": true,
+      "handoff_robustness_error": true,
+      "handoff_tp_gain": false,
+      "handoff_wrong_direction": true,
+      "local_multiplicity_error": true,
+      "multi_crossing_error": true,
+      "tangential_edge_transfer_error": true
+    },
+    "family_error_delta": {
+      "continuous_stream": 0,
+      "dense_crowd": 0,
+      "handoff_robustness": 0,
+      "local_multiplicity": 0,
+      "multi_crossing": 0,
+      "tangential_edge_transfer": 0
+    },
+    "handoff_arm_tp_gain": {
+      "gap_1200ms": 0,
+      "gap_600ms": 0
+    },
+    "handoff_tp_gain": 0,
+    "pass": false
+  }
+}
