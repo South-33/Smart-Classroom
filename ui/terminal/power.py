@@ -29,6 +29,7 @@ class DisplayPower:
         self._lock = threading.Lock()
         self._refresh_checked_at: float | None = None
         self._refresh_on: bool | None = None
+        self._refresh_dpms_enabled: bool | None = None
         self._refresh_error: str | None = None
         self._awake_until: float | None = None
 
@@ -37,7 +38,7 @@ class DisplayPower:
         now = time.monotonic()
         if self._refresh_checked_at is None or now - self._refresh_checked_at >= 1.0:
             try:
-                self._refresh_on = self.snapshot()["on"]
+                self._refresh_on, self._refresh_dpms_enabled = self._x11_state()
                 self._refresh_error = None
             except (OSError, ValueError, RuntimeError) as exc:
                 error = str(exc)
@@ -45,6 +46,7 @@ class DisplayPower:
                     logger.warning("Cannot read screen power; keeping normal refresh: %s", error)
                 self._refresh_error = error
                 self._refresh_on = None
+                self._refresh_dpms_enabled = None
             self._refresh_checked_at = time.monotonic()
         return (
             max(normal_interval_ms, round(1000.0 / REMOTE_DISPLAY_PREVIEW_FPS))
@@ -95,10 +97,13 @@ class DisplayPower:
                 on = self._awake_until is not None and now < self._awake_until
                 if not on:
                     self._awake_until = None
-            if self._refresh_on is not on:
-                self._apply(on)
-                self._refresh_on = on
-                self._refresh_checked_at = time.monotonic()
+            desired_dpms_enabled = not on
+            dpms_drifted = (
+                self._refresh_dpms_enabled is not None
+                and self._refresh_dpms_enabled != desired_dpms_enabled
+            )
+            if self._refresh_on is not on or dpms_drifted:
+                self._set_power(on)
 
     @staticmethod
     def _xset(*args: str) -> str:
@@ -117,15 +122,20 @@ class DisplayPower:
             raise RuntimeError(result.stderr.strip() or "X11 screen control failed")
         return result.stdout
 
-    def _snapshot(self) -> dict[str, Any]:
+    def _x11_state(self) -> tuple[bool | None, bool]:
         output = self._xset("q")
         dpms = re.search(r"DPMS is (Enabled|Disabled)", output)
         if dpms is None:
             raise RuntimeError("This display does not report power-management support")
+        dpms_enabled = dpms.group(1) == "Enabled"
         monitor = re.search(r"Monitor is (On|Off|Standby|Suspend)\b", output)
-        # Xorg may omit the Monitor line when DPMS is disabled. Disabled DPMS
-        # means X11 cannot put the display to sleep, so report it as on.
-        on = monitor.group(1) == "On" if monitor else dpms.group(1) == "Disabled"
+        # Xorg omits the Monitor line when DPMS is disabled. In that state X11
+        # cannot put the panel to sleep, so treat it as awake.
+        on = monitor.group(1) == "On" if monitor else (True if not dpms_enabled else None)
+        return on, dpms_enabled
+
+    def _snapshot(self) -> dict[str, Any]:
+        on, _dpms_enabled = self._x11_state()
         mode = self._requested_mode()
         return {
             "mode": mode,
@@ -154,12 +164,16 @@ class DisplayPower:
         if on:
             self._xset("-dpms")
 
+    def _set_power(self, on: bool) -> None:
+        self._apply(on)
+        self._refresh_on = on
+        self._refresh_dpms_enabled = not on
+        self._refresh_checked_at = time.monotonic()
+
     def restore(self) -> None:
         with self._lock:
             on = self._effective_mode(self._requested_mode()) == "on"
-            self._apply(on)
-            self._refresh_on = on
-            self._refresh_checked_at = time.monotonic()
+            self._set_power(on)
 
     def set_mode(self, mode: str) -> dict[str, Any]:
         if mode not in ("auto", "daytime", "on", "off"):
@@ -167,14 +181,8 @@ class DisplayPower:
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
             effective_mode = self._effective_mode(mode)
-            if effective_mode != "auto":
-                self._apply(effective_mode == "on")
-                self._refresh_on = effective_mode == "on"
-            else:
-                self._apply(False)
-                self._refresh_on = False
-                self._awake_until = None
-            self._refresh_checked_at = time.monotonic()
+            self._awake_until = None
+            self._set_power(effective_mode == "on")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary: str | None = None
             try:

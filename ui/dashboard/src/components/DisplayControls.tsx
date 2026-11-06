@@ -29,14 +29,15 @@ export function DisplayControls({
     }
   }
 
-  const data = query.error ? undefined : query.data;
+  const data = query.data;
   const mode = data?.mode;
   const reportedOn = data?.on;
+  const powerLabel = reportedOn == null ? "Unknown" : reportedOn ? "On" : "Off";
 
   return (
     <section className="lcd-controls" aria-label="Physical screen power">
       <label className="lcd-power-switch">
-        <span>{reportedOn === true ? "On" : "Off"}</span>
+        <span>{powerLabel}</span>
         <input
           type="checkbox"
           role="switch"

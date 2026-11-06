@@ -45,6 +45,14 @@ it("renders only the four LCD controls", async () => {
   expect(host.querySelectorAll("p")).toHaveLength(0);
 });
 
+it("does not report unknown screen state as off", async () => {
+  vi.mocked(apiGet).mockRejectedValue(new Error("Display unavailable"));
+  await act(async () => root.render(<DisplayControls active onClose={close} />));
+  expect(host.querySelector(".lcd-power-switch span")?.textContent).toBe("Unknown");
+  expect(powerSwitch().disabled).toBe(true);
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Display unavailable");
+});
+
 it("manual switch sets the requested physical state", async () => {
   await act(async () => root.render(<DisplayControls active onClose={close} />));
   await act(async () => powerSwitch().click());

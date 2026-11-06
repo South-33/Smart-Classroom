@@ -205,7 +205,7 @@ full-appliance throughput qualification.
 The private LCD panel controls screen power through `/api/v1/display` (GET,
 POST `{ "mode": "auto"|"daytime"|"on"|"off" }`). It polls only while visible.
 The UI has one manual Screen On/Off switch plus Auto and Daytime. Auto wakes only
-for outside-person activity. Daytime is unconditionally on from 07:00–19:00
+for outside-person activity. Daytime is unconditionally on from 07:00 to 19:00
 campus time and uses Auto outside that window. The API's `on` field is X11 DPMS
 state, not measured physical backlight power.
 

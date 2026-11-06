@@ -130,11 +130,11 @@ def test_sleep_refresh_is_bounded_and_recovers_when_display_wakes(tmp_path, monk
     power = DisplayPower(tmp_path / "display.json")
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
 
-    def snapshot():
+    def x11_state():
         calls.append(now[0])
-        return state
+        return state["on"], True
 
-    monkeypatch.setattr(power, "snapshot", snapshot)
+    monkeypatch.setattr(power, "_x11_state", x11_state)
     asleep = power.refresh_interval_ms(33)
     assert asleep > 33
     for _ in range(30):
@@ -151,12 +151,12 @@ def test_sleep_refresh_is_bounded_and_recovers_when_display_wakes(tmp_path, monk
 def test_unknown_power_never_slows_a_possibly_visible_screen(tmp_path, monkeypatch, failure):
     power = DisplayPower(tmp_path / "display.json")
 
-    def snapshot():
+    def x11_state():
         if failure:
             raise failure
-        return {"on": None}
+        return None, True
 
-    monkeypatch.setattr(power, "snapshot", snapshot)
+    monkeypatch.setattr(power, "_x11_state", x11_state)
     assert power.refresh_interval_ms(33) == 33
 
 
@@ -171,7 +171,7 @@ def test_a_slow_failed_probe_does_not_start_another_probe_on_the_next_tick(tmp_p
         now[0] += 3.0
         raise RuntimeError("X11 timed out")
 
-    monkeypatch.setattr(power, "snapshot", unavailable)
+    monkeypatch.setattr(power, "_x11_state", unavailable)
     assert power.refresh_interval_ms(33) == 33
     now[0] += .1
     assert power.refresh_interval_ms(33) == 33
@@ -245,6 +245,26 @@ def test_auto_camera_faults_never_wake_the_screen(tmp_path, monkeypatch, fault):
         outside.pop("last_person_detected_at_ns")
     power.follow_activity(status)
     assert changes == []
+
+
+def test_daytime_repairs_dpms_drift_without_extra_polling(tmp_path, monkeypatch):
+    path = tmp_path / "display.json"
+    path.write_text('{"mode": "daytime"}')
+    power = DisplayPower(path)
+    power._refresh_on = True
+    power._refresh_dpms_enabled = True
+    changes = []
+    monkeypatch.setattr(
+        time,
+        "time",
+        lambda: datetime(2026, 10, 19, 0, tzinfo=timezone.utc).timestamp(),
+    )
+    monkeypatch.setattr(power, "_apply", changes.append)
+
+    power.follow_activity(None)
+
+    assert changes == [True]
+    assert power._refresh_dpms_enabled is False
 
 
 def test_manual_modes_override_daytime_activity(tmp_path, monkeypatch):

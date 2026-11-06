@@ -43,8 +43,9 @@ persists until another mode is selected. Saved choices remain in
 New installs default to Daytime. Automatic transitions do not write files. X11
 idle timers remain disabled. Every wake (manual On, Daytime or Auto activity)
 forces the panel on and then disables DPMS; a sleep transition re-enables DPMS
-only to force the panel off. Reported power is X11 state, not a physical backlight
-measurement.
+only to force the panel off. The existing once-per-second X11 state read also
+repairs DPMS if another actor re-enables it while SmartCampus expects the panel
+awake. Reported power is X11 state, not a physical backlight measurement.
 
 Awake/unknown power keeps the configured redraw rate. While X11 reports sleep,
 redraws match the remote LCD capture's 4 FPS; one power read per second restores
