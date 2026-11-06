@@ -1,0 +1,48 @@
+{
+  "date": "2026-11-06",
+  "decision": "existing_decoy_handoff_negatives_have_only_weak_preservation_training",
+  "kind": "passage_handoff_decoy_supervision_audit_v1_result",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "active_candidate": "handoff-transition-age-fifo-v1",
+  "train_seed": 2026127301,
+  "train_broad_worlds": 262,
+  "train_family_counts": {
+    "archive_failure": 4,
+    "continuous_stream": 16,
+    "crowded": 4,
+    "dense_crowd": 80,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "mirrored_crowded": 4,
+    "multi_crossing": 64,
+    "ordinary": 6,
+    "reverse_edge_negative": 2,
+    "slow_out_and_back": 2,
+    "tangential_edge_transfer": 8
+  },
+  "decoy_pattern_counts": {
+    "edge_linger_pair_negative": 2,
+    "reverse_edge_linger_pair_negative": 2
+  },
+  "training_contract": {
+    "target_families": [
+      "dense_crowd",
+      "handoff_robustness",
+      "local_multiplicity",
+      "multi_crossing",
+      "subject_handoff_gap"
+    ],
+    "archive_failure_is_target_family": false,
+    "reverse_edge_negative_is_target_family": false,
+    "non_target_behavior": "zero event supervision plus full P065 source-preservation KL weighted by 0.25"
+  },
+  "interpretation": "The curriculum already contains physically plausible unrelated inside-loss/outside-birth coincidences, but only two exit-direction decoys exist in the 7301 broad train split and they receive no explicit negative event supervision. Full source-preservation KL weakly discourages residual movement, but at weight 0.25 it is qualitatively weaker than the negative focal plus no-increase contract used for target-family controls. If FIFO gains handoff recall only by increasing broad FP or duplicates, the next fresh-seed challenger should expose a dedicated decoy-handoff negative shard under explicit negative event supervision plus no-increase preservation rather than enlarge the residual or add geometry fields.",
+  "next_action_if_fifo_validation_fails_selectivity": "Freeze a fresh-seed FIFO challenger with a dedicated exit-direction decoy shard derived from edge_linger_pair_negative. Give those no-truth worlds ordinary negative event supervision and no-increase preservation so the residual can learn not to fire. Keep P065, FIFO semantics, transition dimensions, thresholds and positive handoff supervision unchanged.",
+  "source_hashes": {
+    "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846"
+  },
+  "production_action": "none_P065_retained"
+}
