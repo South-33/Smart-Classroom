@@ -316,7 +316,7 @@ def _configure_variant(variant: str) -> None:
         "pipeline/passage/benchmark/receipts/"
         "burst-residual-owned-count-time-pointer-v5-result-20261106.json"
     )
-    TECHNICAL_SEED = 2026125590
+    TECHNICAL_SEED = 2026125591
     PROTOCOL.update({
         "train_seed": 2026125301,
         "dev_seed": 2026125302,
@@ -2100,6 +2100,15 @@ def _write_failure(
             f"model_seed_{PROTOCOL['model_seed']}": (
                 "consumed_if_training_started_otherwise_retired_do_not_reuse"
             ),
+            **(
+                {
+                    f"targeted_count3_seed_{PROTOCOL['targeted_count3_train']['seed']}": (
+                        "consumed_if_targeted_fit_acquisition_started_otherwise_retired_do_not_reuse"
+                    )
+                }
+                if VARIANT == "v5"
+                else {}
+            ),
         },
     }
     for key, value in (
@@ -2140,6 +2149,8 @@ def _run() -> dict[str, Any]:
         "rejected_time_set_evidence",
         "rejected_count_pointer_evidence",
         "proposal_ownership_contract",
+        "retry_provenance",
+        "targeted_count3_training",
         "owner_sources",
     ):
         if freeze.get(key) != expected.get(key):
@@ -2398,6 +2409,13 @@ def _run() -> dict[str, Any]:
             f"train_seed_{PROTOCOL['train_seed']}": "consumed_do_not_reuse",
             f"dev_seed_{PROTOCOL['dev_seed']}": "consumed_do_not_reuse",
             f"model_seed_{PROTOCOL['model_seed']}": "consumed_do_not_reuse",
+            **(
+                {
+                    f"targeted_count3_seed_{PROTOCOL['targeted_count3_train']['seed']}": "consumed_do_not_reuse"
+                }
+                if VARIANT == "v5"
+                else {}
+            ),
         },
         "policy": (
             "Every P065 event remains exact. Learned additions choose residual count "
