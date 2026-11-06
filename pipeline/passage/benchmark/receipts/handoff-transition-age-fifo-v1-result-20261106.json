@@ -1,0 +1,111 @@
+{
+  "date": "2026-11-07",
+  "decision": "reject_before_independent_dev_early_stop_selectivity",
+  "kind": "passage_handoff_transition_age_fifo_v1_result",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "78d3c7effd2d50a2eb9c2251e38c7c8b534a4fb6d9008b5d005995f6903b9eb7",
+  "train_seed": 2026127301,
+  "validation_seed": 2026127302,
+  "independent_dev_seed": 2026127303,
+  "model_seed": 2026127304,
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed remained unused; do not resume or retune this split",
+  "interruption": {
+    "external_stop_after_completed_epoch": 7,
+    "epoch_7_completed": true,
+    "result_receipt_emitted_by_frozen_helper": false,
+    "production_engine_restored": true,
+    "interpretation": "The frozen 10-epoch schedule did not complete. The candidate was intentionally stopped after epoch 7 because epochs 5, 6 and 7 moved progressively farther outside the zero-regression safety envelope while the safety-first selector remained epoch 4. Early stopping can only reject this candidate; no promotion evidence is claimed from the incomplete schedule."
+  },
+  "validation_population": {
+    "train_worlds": 358,
+    "validation_worlds": 171,
+    "handoff_gap_free_observable_exit_misses": 21,
+    "handoff_positive_worlds": 48,
+    "handoff_positive_outside_birth_worlds": 48,
+    "handoff_negative_worlds": 48,
+    "handoff_negative_outside_birth_worlds": 0
+  },
+  "observed_epochs": [
+    {
+      "epoch": 0,
+      "selection_key": [0, 0, 0, 22, 9, 4, -1, -8, -184, 64]
+    },
+    {
+      "epoch": 1,
+      "selection_key": [0, 0, 0, 22, 9, 4, -1, -8, -184, 64]
+    },
+    {
+      "epoch": 2,
+      "selection_key": [0, 0, 0, 22, 9, 4, -1, -8, -184, 64]
+    },
+    {
+      "epoch": 3,
+      "selection_key": [0, 0, 0, 22, 9, 4, -1, -8, -184, 64]
+    },
+    {
+      "epoch": 4,
+      "selection_key": [0, 0, 0, 22, 9, 4, -1, -8, -185, 63]
+    },
+    {
+      "epoch": 5,
+      "selection_key": [0, 0, 0, 24, 10, 4, -3, -10, -188, 62]
+    },
+    {
+      "epoch": 6,
+      "selection_key": [0, 0, 0, 26, 11, 4, -4, -11, -189, 63]
+    },
+    {
+      "epoch": 7,
+      "selection_key": [0, 0, 0, 31, 15, 4, -8, -16, -189, 68]
+    }
+  ],
+  "best_observed_safe_state": {
+    "epoch": 4,
+    "handoff_tp": 8,
+    "handoff_tp_gain": 0,
+    "handoff_fp": 0,
+    "handoff_duplicates": 0,
+    "handoff_wrong_direction": 0,
+    "broad_tp": 185,
+    "broad_tp_gain": 1,
+    "broad_fp": 22,
+    "broad_duplicates": 9,
+    "broad_wrong_direction": 4,
+    "validation_gate_pass": false,
+    "failed_gate": "handoff_tp_gain_min_2"
+  },
+  "recall_moving_states": {
+    "epoch_5": {
+      "handoff_tp": 10,
+      "handoff_tp_gain": 2,
+      "broad_tp": 188,
+      "broad_fp": 24,
+      "broad_fp_increase": 2,
+      "broad_duplicates": 10,
+      "broad_duplicate_increase": 1
+    },
+    "epoch_6": {
+      "handoff_tp": 11,
+      "handoff_tp_gain": 3,
+      "broad_tp": 189,
+      "broad_fp": 26,
+      "broad_fp_increase": 4,
+      "broad_duplicates": 11,
+      "broad_duplicate_increase": 2
+    },
+    "epoch_7": {
+      "handoff_tp": 16,
+      "handoff_tp_gain": 8,
+      "min_handoff_arm_tp": 8,
+      "broad_tp": 189,
+      "broad_fp": 31,
+      "broad_fp_increase": 9,
+      "broad_duplicates": 15,
+      "broad_duplicate_increase": 6
+    }
+  },
+  "conclusion": "Age-separated FIFO fixes stale renewal and can move the missing handoff signal, but the observed recall-moving states are not selective enough. Do not add capacity. The next challenger should keep the FIFO/model/decoder fixed and strengthen explicit negative supervision on physically plausible unrelated inside-loss/outside-birth decoys.",
+  "next_evidence": "pipeline/passage/benchmark/receipts/handoff-decoy-supervision-audit-v1-result-20261106.json"
+}
