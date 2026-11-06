@@ -1,0 +1,340 @@
+{
+  "adaptation_stats": {
+    "broad_preservation_only_worlds": 70,
+    "dense_free_observable_exit_misses": 29,
+    "free_observable_exit_misses": 41,
+    "free_timesteps": 374,
+    "sequential_exit_free_observable_exit_misses": 14,
+    "target_negative_worlds": 108,
+    "target_positive_worlds": 164
+  },
+  "date": "2026-11-06",
+  "decision": "reject_before_independent_dev",
+  "helper_sha256": "5bce3704b513847f4da929b60ff00cae98c6857196424371bd46436db5c422b3",
+  "independent_dev_generated": false,
+  "kind": "passage_anonymous_occupancy_flux_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed remains unused",
+  "selected_epoch": 0,
+  "selected_validation_loss": 0.00910484416857443,
+  "selected_validation_runtime_key": [
+    2.0,
+    -59.0,
+    26.0,
+    67.0,
+    93.0,
+    45.0,
+    14.0,
+    12.0,
+    -0.813627254509018
+  ],
+  "train_history": [
+    {
+      "dev_focal_loss": 0.009109705313297288,
+      "dev_loss": 0.00910996781921433,
+      "dev_source_preservation_kl": 1.0500236681695482e-06,
+      "epoch": 1,
+      "selection_key": [
+        3.0,
+        -59.0,
+        26.0,
+        68.0,
+        94.0,
+        46.0,
+        14.0,
+        13.0,
+        -0.8119999999999999
+      ],
+      "train_loss": 0.0040560198672315775
+    },
+    {
+      "dev_focal_loss": 0.009116334189932086,
+      "dev_loss": 0.009117430494099,
+      "dev_source_preservation_kl": 4.385216667658477e-06,
+      "epoch": 2,
+      "selection_key": [
+        3.0,
+        -60.0,
+        25.0,
+        65.0,
+        91.0,
+        44.0,
+        14.0,
+        13.0,
+        -0.8176352705410822
+      ],
+      "train_loss": 0.0040449994907950605
+    },
+    {
+      "dev_focal_loss": 0.009118926972325,
+      "dev_loss": 0.009120533076519104,
+      "dev_source_preservation_kl": 6.424416776414556e-06,
+      "epoch": 3,
+      "selection_key": [
+        3.0,
+        -60.0,
+        25.0,
+        65.0,
+        91.0,
+        44.0,
+        14.0,
+        13.0,
+        -0.8176352705410822
+      ],
+      "train_loss": 0.0040169036098438755
+    },
+    {
+      "dev_focal_loss": 0.009132007559590758,
+      "dev_loss": 0.009134411645166604,
+      "dev_source_preservation_kl": 9.61634230338603e-06,
+      "epoch": 4,
+      "selection_key": [
+        3.0,
+        -59.0,
+        26.0,
+        66.0,
+        92.0,
+        44.0,
+        14.0,
+        13.0,
+        -0.8152610441767069
+      ],
+      "train_loss": 0.004001368897155928
+    },
+    {
+      "dev_focal_loss": 0.009129357708311173,
+      "dev_loss": 0.009132857526341227,
+      "dev_source_preservation_kl": 1.3999272120215346e-05,
+      "epoch": 5,
+      "selection_key": [
+        3.0,
+        -60.0,
+        25.0,
+        65.0,
+        92.0,
+        44.0,
+        14.0,
+        13.0,
+        -0.8152610441767069
+      ],
+      "train_loss": 0.003993157863629254
+    },
+    {
+      "dev_focal_loss": 0.00911616127016408,
+      "dev_loss": 0.009120841577077946,
+      "dev_source_preservation_kl": 1.8721227655461705e-05,
+      "epoch": 6,
+      "selection_key": [
+        3.0,
+        -59.0,
+        26.0,
+        65.0,
+        92.0,
+        43.0,
+        14.0,
+        13.0,
+        -0.8145161290322581
+      ],
+      "train_loss": 0.003975810616261341
+    },
+    {
+      "dev_focal_loss": 0.009118804324709072,
+      "dev_loss": 0.009124841623785023,
+      "dev_source_preservation_kl": 2.414919630381001e-05,
+      "epoch": 7,
+      "selection_key": [
+        3.0,
+        -59.0,
+        26.0,
+        65.0,
+        91.0,
+        43.0,
+        14.0,
+        13.0,
+        -0.8169014084507041
+      ],
+      "train_loss": 0.00394742345735591
+    },
+    {
+      "dev_focal_loss": 0.009114127227884423,
+      "dev_loss": 0.009120497404783478,
+      "dev_source_preservation_kl": 2.5480707596218124e-05,
+      "epoch": 8,
+      "selection_key": [
+        3.0,
+        -59.0,
+        26.0,
+        65.0,
+        91.0,
+        43.0,
+        14.0,
+        13.0,
+        -0.8169014084507041
+      ],
+      "train_loss": 0.00394051515406215
+    },
+    {
+      "dev_focal_loss": 0.009123768294936776,
+      "dev_loss": 0.009132222473383482,
+      "dev_source_preservation_kl": 3.381671378682584e-05,
+      "epoch": 9,
+      "selection_key": [
+        3.0,
+        -58.0,
+        27.0,
+        66.0,
+        92.0,
+        43.0,
+        14.0,
+        13.0,
+        -0.8145161290322581
+      ],
+      "train_loss": 0.003932007441361012
+    },
+    {
+      "dev_focal_loss": 0.00912880068047245,
+      "dev_loss": 0.00913842639817886,
+      "dev_source_preservation_kl": 3.850287082563549e-05,
+      "epoch": 10,
+      "selection_key": [
+        3.0,
+        -58.0,
+        27.0,
+        66.0,
+        92.0,
+        43.0,
+        14.0,
+        13.0,
+        -0.8145161290322581
+      ],
+      "train_loss": 0.003908700830058662
+    }
+  ],
+  "validation_baseline": {
+    "overall": {
+      "by_family": {
+        "dense_crowd": {
+          "fn": 26,
+          "fp": 41,
+          "tp": 104
+        },
+        "local_multiplicity": {
+          "fn": 8,
+          "fp": 1,
+          "tp": 24
+        },
+        "multi_crossing": {
+          "fn": 9,
+          "fp": 1,
+          "tp": 39
+        },
+        "tangential_edge_transfer": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "confusion": {
+        "fn": 48,
+        "fp": 45,
+        "tp": 203
+      },
+      "duplicates": 12,
+      "f1": 0.813627254509018,
+      "precision": 0.8185483870967742,
+      "recall": 0.8087649402390438,
+      "wrong_direction": 14
+    },
+    "sequential_exit": {
+      "by_family": {
+        "dense_crowd": {
+          "fn": 4,
+          "fp": 13,
+          "tp": 59
+        }
+      },
+      "confusion": {
+        "fn": 4,
+        "fp": 13,
+        "tp": 59
+      },
+      "duplicates": 2,
+      "f1": 0.874074074074074,
+      "precision": 0.8194444444444444,
+      "recall": 0.9365079365079365,
+      "wrong_direction": 9
+    },
+    "sequential_exit_worlds": 16
+  },
+  "validation_candidate": {
+    "overall": {
+      "by_family": {
+        "dense_crowd": {
+          "fn": 26,
+          "fp": 41,
+          "tp": 104
+        },
+        "local_multiplicity": {
+          "fn": 8,
+          "fp": 1,
+          "tp": 24
+        },
+        "multi_crossing": {
+          "fn": 9,
+          "fp": 1,
+          "tp": 39
+        },
+        "tangential_edge_transfer": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "confusion": {
+        "fn": 48,
+        "fp": 45,
+        "tp": 203
+      },
+      "duplicates": 12,
+      "f1": 0.813627254509018,
+      "precision": 0.8185483870967742,
+      "recall": 0.8087649402390438,
+      "wrong_direction": 14
+    },
+    "sequential_exit": {
+      "by_family": {
+        "dense_crowd": {
+          "fn": 4,
+          "fp": 13,
+          "tp": 59
+        }
+      },
+      "confusion": {
+        "fn": 4,
+        "fp": 13,
+        "tp": 59
+      },
+      "duplicates": 2,
+      "f1": 0.874074074074074,
+      "precision": 0.8194444444444444,
+      "recall": 0.9365079365079365,
+      "wrong_direction": 9
+    },
+    "sequential_exit_worlds": 16
+  },
+  "validation_safety_gate": {
+    "checks": {
+      "dense_fp": true,
+      "duplicates": true,
+      "overall_precision": true,
+      "overall_recall": true,
+      "sequential_exit_duplicates": true,
+      "sequential_exit_fp": true,
+      "sequential_exit_tp_gain": false,
+      "wrong_direction": true
+    },
+    "pass": false
+  }
+}
