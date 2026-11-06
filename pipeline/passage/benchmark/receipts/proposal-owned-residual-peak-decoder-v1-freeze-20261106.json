@@ -1,0 +1,125 @@
+{
+  "architecture": "Every P065 event remains exact. Frozen P065 exit hidden state, exit logits, burst-relative time, and causal decoded-P065 proposal count/impulse/distance feed a 64-d residual temporal CNN. A retrospective readout at the frozen burst deadline predicts two reusable residual exit heatmap lanes. No learned count, person selector, identity, threshold, or post-filter.",
+  "causality": "All learned inputs stop strictly before burst readout. The exact decoder is flushed by a fixed zero-valued right neighbor at readout; no future observation or settlement outcome is read.",
+  "date": "2026-11-06",
+  "decoder_contract": "Residual lanes use the exact P065 per-lane exit thresholds and exact P065 peak prominence; no calibration or threshold search.",
+  "event_target_contract": "Standard Passage reusable two-lane temporal heatmaps centered at truth timestamp plus P065 decision delay. Only observable P065-unmatched exit truths are residual positives. Ambiguous/unrenderable positives are excluded and bounded by >=0.90 positive coverage.",
+  "helper_sha256": "e9fab4ff655267fcdb175425f289da380f2af1452a5d644310622ae4ca6a4383",
+  "identity_policy": "No tracker ID, route ID, actor identity, recognition identity, ReID, or cross-camera identity enters learned tensors. Synthetic actor identity is used only offline to determine unmatched truth after runtime features exist.",
+  "if_fails": "Reject before holdout or reviewed-real replay. Do not tune residual lane thresholds, prominence, loss weights, burst windows, architecture, family weights, filters, or consumed seeds on independent dev.",
+  "if_passes": "Freeze a fresh synthetic holdout with close multiplicity plus broad unmined safety coverage before any reviewed-real veto.",
+  "independent_dev_acceptance": {
+    "failure": "Reject before holdout or reviewed-real replay. Do not tune residual lane thresholds, prominence, loss weights, burst windows, architecture, family weights, filters, or consumed seeds on independent dev.",
+    "multi_crossing_tp_gain_min": 3,
+    "overall_tp_gain_min": 3,
+    "triple_exit_close_tp_gain_min": 3
+  },
+  "kind": "passage_proposal_owned_residual_peak_decoder_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "dev_handoff_zero_min": 4,
+    "dev_multi_residual_bursts_min": 2,
+    "dev_positive_bursts_min": 16,
+    "dev_positive_coverage_min": 0.9,
+    "dev_triple_close_positive_min": 6,
+    "dev_zero_bursts_min": 40,
+    "fit_multi_residual_bursts_min": 1,
+    "fit_positive_bursts_min": 10,
+    "fit_triple_close_positive_min": 4,
+    "fit_zero_bursts_min": 35,
+    "max_time_steps_per_burst": 96,
+    "train_handoff_zero_min": 4,
+    "train_multi_residual_bursts_min": 2,
+    "train_positive_bursts_min": 16,
+    "train_positive_coverage_min": 0.9,
+    "train_triple_close_positive_min": 8,
+    "train_zero_bursts_min": 60,
+    "validation_multi_residual_bursts_min": 1,
+    "validation_positive_bursts_min": 2,
+    "validation_triple_close_positive_min": 1,
+    "validation_zero_bursts_min": 8
+  },
+  "production_action": "none_P065_retained",
+  "production_baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "protocol": {
+    "batch_worlds": 4,
+    "decoder_policy": "exact_P065_exit_lane_thresholds_and_peak_prominence",
+    "dev_seed": 2026126102,
+    "dev_source_counts": {
+      "continuous_stream": 48,
+      "dense_crowd": 128,
+      "handoff_robustness": 16,
+      "local_multiplicity": 144,
+      "multi_crossing": 144,
+      "tangential_edge_transfer": 32
+    },
+    "epochs": 10,
+    "event_loss": "standard_Passage_temporal_heatmap_focal",
+    "fit_fraction": 0.8,
+    "hidden_dim": 64,
+    "history_ms": 1500.0,
+    "learning_rate": 0.0003,
+    "model_seed": 2026126103,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "time_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_seed": 2026126101,
+    "train_source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 8,
+      "local_multiplicity": 144,
+      "multi_crossing": 144,
+      "tangential_edge_transfer": 16
+    },
+    "wait_ms": 1500.0,
+    "weight_decay": 0.0001
+  },
+  "question": "Can proposal-owned residual heatmap peaks recover close P065-missed exits without a learned count/person decoder and without duplicate re-arm?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selection_contract": "Epoch zero is eligible and emits no residual events. Select validation safety first, then triple/multi/overall TP gain, then fit-derived standard focal loss. Independent dev is generated only after a selected validation checkpoint has real settled TP gain with no frozen FP/duplicate/wrong-direction regression.",
+  "status": "frozen_before_fresh_train_or_dev_generation",
+  "synthetic_only": true,
+  "technical_smoke": {
+    "path": "pipeline/passage/benchmark/receipts/proposal-owned-residual-peak-decoder-v1-routing-smoke-20261106.json",
+    "sha256": "be4335a43929d00e1600ea31b705e61bef68cfc53077b9f00ca93a17720cc364"
+  },
+  "token_source_sha256": "bc7607841ce5c8cac2896df5a6d23867d144e2b0cafe858223e17520a8eff02d",
+  "validation_gate": {
+    "multi_crossing_duplicate_increase_max": 0,
+    "multi_crossing_fp_increase_max": 0,
+    "multi_crossing_tp_gain_min": 1,
+    "overall_duplicate_increase_max": 0,
+    "overall_fp_increase_max": 0,
+    "overall_tp_gain_min": 1,
+    "overall_wrong_direction_increase_max": 0,
+    "triple_exit_close_duplicate_increase_max": 0,
+    "triple_exit_close_fp_increase_max": 0,
+    "triple_exit_close_tp_gain_min": 1
+  }
+}
