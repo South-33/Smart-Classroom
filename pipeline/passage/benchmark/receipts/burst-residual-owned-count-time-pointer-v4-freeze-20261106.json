@@ -236,7 +236,7 @@
     "path": "pipeline/passage/benchmark/receipts/burst-residual-owned-count-time-pointer-v4-routing-smoke-20261106.json",
     "proposal_bursts": 6,
     "safe_epoch_zero_residual_events": 0,
-    "sha256": "ed0959ebfded68d28c82efccec4a5f52b01649aefe5ffb937041398286caa441"
+    "sha256": "c5b7c665bd2228c35774b7b24f936d55a1afe45c93deedce94af6beef235cdb7"
   },
   "token_source_sha256": "626be3db5945da081d4fc151e241513b999a8ac03e2c01839156479f2f3b938a",
   "training_source": {
