@@ -1,0 +1,34 @@
+{
+  "active_helper_normalized_lf_sha256": "9b647c1d4f43110ebbe346019e2d69c881185dd1de4f70a53f3557b2e5afe17e",
+  "active_helper_sha256": "5ce0eba31f05c8c4d548c542db498125556b84df014439702bfab1a0f2d5be0d",
+  "active_research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-dispersion-fifo-v1-53b4be6b",
+  "active_service": "passage-handoff8201b-53b4be6b.service",
+  "committed_freeze_commit": "ffe22d82",
+  "date": "2026-11-07",
+  "decision": "continue_active_run_without_restart",
+  "kind": "passage_handoff_transition_dispersion_fifo_8201_launch_provenance",
+  "launch_preflight": {
+    "freeze_helper_sha256": "5ce0eba31f05c8c4d548c542db498125556b84df014439702bfab1a0f2d5be0d",
+    "freeze_ok": true,
+    "jupedsim": "1.4.2",
+    "trainable_parameters": 400
+  },
+  "post_launch_hardening_commit": "336cb813",
+  "production_action": "none_P065_retained",
+  "reason": "The source difference is preflight-only and its omitted condition is true on the active frozen receipt. Restarting would retire a fresh seed family without changing model or selection semantics.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seeds": {
+    "independent_dev": 2026128203,
+    "model": 2026128204,
+    "train": 2026128201,
+    "validation": 2026128202
+  },
+  "source_difference": {
+    "active_diagnostic_selected_representation": "source_batch_mean_mad_nvx_vh_cx_height_span_v1",
+    "active_protocol_dispersion_policy": "source_batch_mean_mad_nvx_vh_cx_height_span_v1",
+    "difference": "The active helper omits one later-added freeze-time assertion that checks selected_representation.name == protocol.dispersion_policy, plus trailing blank-line/line-ending differences. No model, dataset, selector, training, validation, or independent-dev run path differs.",
+    "model_data_training_run_logic_changed": false,
+    "omitted_assertion_verified_true_on_active_freeze": true
+  }
+}
