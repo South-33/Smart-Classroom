@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-06",
+  "decision": "reject_invariant_violation_before_epoch1",
+  "epoch0_validation_selection_key": [
+    0.0,
+    0.0,
+    0.0,
+    21.0,
+    9.0,
+    1.0,
+    -2.0,
+    -7.0,
+    -175.0,
+    68.0
+  ],
+  "freeze": "pipeline/passage/benchmark/receipts/handoff-transition-geometry-v2-freeze-20261106.json",
+  "helper_sha256": "b974e44b0d2ad6a8d5486803f62dbd7024b5c8f45074ceb0cb90d1a96e2a9dac",
+  "independent_dev_generated": false,
+  "invariant_evidence": {
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-age-refresh-v1-result-20261106.json",
+    "reason": "Repeated renewal kept losses aged 8700, 5900 and 3100 ms eligible at an outside birth despite transition_max_age_ms=3000."
+  },
+  "kind": "passage_handoff_transition_geometry_v2_result",
+  "model_fitting": "started_but_stopped_before_epoch1_completed",
+  "production_action": "none_P065_retained",
+  "reason": "The exact frozen implementation violates its declared bounded-state contract. Pending inside-loss capacity has one shared age; any new loss rejuvenates older unmatched capacity. Periodic churn can therefore keep stale causal support eligible indefinitely, so this candidate is not safe enough to promote even if downstream validation metrics were to improve.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "train/validation/model seeds 2026127201/7202/7204 consumed; independent-dev seed 2026127203 unused and retired with this candidate",
+  "service_cleanup": {
+    "experiment_service_stopped": true,
+    "production_engine_restored_explicitly": true
+  },
+  "validation_generation_completed": true,
+  "validation_gate_evaluated": false
+}

@@ -14,8 +14,19 @@
     "second_loss_step": 56,
     "transition_max_age_ms": 3000.0
   },
+  "extended_renewal_probe": {
+    "birth_step": 174,
+    "eligible_capacity_if_each_loss_expires": 0.125,
+    "loss_ages_ms": [
+      8700.0,
+      5900.0,
+      3100.0,
+      300.0
+    ],
+    "matched_count": 0.5
+  },
   "mechanism": "The transition state merges all pending inside-loss capacity into one descriptor and one age. Any new inside loss resets that shared age to zero, so older unmatched capacity can remain eligible beyond transition_max_age_ms. The same sequence reproduces in V1, so geometry V2 inherited this state-semantic risk rather than introducing it.",
-  "next_action": "Do not change the already-frozen geometry V2 candidate. If it clears validation and independent dev, require a separately frozen fresh synthetic holdout with repeated inside-loss renewal before reviewed-real replay. If geometry V2 fails, the next materially different challenger should preserve age-separated anonymous loss capacity and consume it once without tracker-ID values, ReID, recognition identity or cross-camera identity.",
+  "next_action": "Reject geometry V2 before further fitting because the exact candidate violates its declared 3000 ms bounded-state contract. The next materially different challenger should preserve age-separated anonymous loss capacity and consume it once without tracker-ID values, ReID, recognition identity or cross-camera identity.",
   "production_action": "none_P065_retained",
   "reviewed_real_used": false,
   "schema_version": 1,
