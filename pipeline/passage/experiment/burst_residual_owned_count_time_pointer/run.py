@@ -260,7 +260,7 @@ def _configure_variant(variant: str) -> None:
         "pipeline/passage/benchmark/receipts/"
         "burst-residual-owned-count-time-pointer-v4-result-20261106.json"
     )
-    TECHNICAL_SEED = 2026125290
+    TECHNICAL_SEED = 2026125490
     PROTOCOL.update({
         "train_seed": 2026125201,
         "dev_seed": 2026125202,
@@ -271,6 +271,7 @@ def _configure_variant(variant: str) -> None:
     POPULATION_GATE.update({
         "train_count3_bursts_min": 1,
         "fit_count3_bursts_min": 1,
+        "dev_count3_bursts_min": 1,
     })
     RETRY_PROVENANCE = {
         "reason": (
@@ -835,6 +836,10 @@ def _require_population(
     if "train_count3_bursts_min" in POPULATION_GATE:
         checks["train_count3"] = int(train["count3"]) >= int(
             POPULATION_GATE["train_count3_bursts_min"]
+        )
+    if "dev_count3_bursts_min" in POPULATION_GATE:
+        checks["dev_count3"] = int(dev["count3"]) >= int(
+            POPULATION_GATE["dev_count3_bursts_min"]
         )
     failed = [name for name, passed in checks.items() if not passed]
     if failed:
@@ -1637,9 +1642,9 @@ def _freeze_payload() -> dict[str, Any]:
 
 def _technical_items() -> tuple[Any, ...]:
     counts = {
-        "multi_crossing": 12,
+        "multi_crossing": 24 if VARIANT == "v4" else 12,
         "continuous_stream": 4,
-        "local_multiplicity": 12,
+        "local_multiplicity": 24 if VARIANT == "v4" else 12,
         "handoff_robustness": 8,
         "dense_crowd": 8,
         "tangential_edge_transfer": 4,
@@ -1660,17 +1665,26 @@ def _technical_items() -> tuple[Any, ...]:
     selected = []
     seen_patterns = set()
     seen_context = set()
+    pattern_quota = {
+        key: (4 if VARIANT == "v4" else 1)
+        for key in wanted_patterns
+    }
     for item in items:
         family = str(item.family)
         pattern = str(getattr(item.world, "pattern", "unknown"))
         key = (family, pattern)
-        if key in wanted_patterns and key not in seen_patterns:
+        if key in wanted_patterns and pattern_quota[key] > 0:
             selected.append(item)
+            pattern_quota[key] -= 1
             seen_patterns.add(key)
         elif family in wanted_context and family not in seen_context:
             selected.append(item)
             seen_context.add(family)
-    if seen_patterns != wanted_patterns or seen_context != wanted_context:
+    if (
+        seen_patterns != wanted_patterns
+        or seen_context != wanted_context
+        or any(pattern_quota.values())
+    ):
         raise RuntimeError("technical smoke did not cover retained contexts")
     return tuple(selected)
 
@@ -1707,6 +1721,51 @@ def _technical_smoke() -> dict[str, Any]:
     )
     if positive is None or zero is None:
         raise RuntimeError("technical smoke lacks positive or zero-residual burst")
+    loss_rows = list(rows)
+    count3_exercised = False
+    if VARIANT == "v4":
+        technical_count3 = None
+        technical_row = None
+        for row in rows:
+            for burst in row.bursts:
+                pairs = [
+                    (int(time_index), int(person_index))
+                    for time_index, person_index in burst.person_mask.nonzero(
+                        as_tuple=False
+                    ).tolist()
+                ]
+                if len(pairs) < 3:
+                    continue
+                chosen = pairs[:3]
+                technical_count3 = replace(
+                    burst,
+                    time_targets=torch.tensor(
+                        [time_index for time_index, _person_index in chosen],
+                        dtype=torch.long,
+                    ),
+                    person_targets=torch.tensor(
+                        [person_index for _time_index, person_index in chosen],
+                        dtype=torch.long,
+                    ),
+                    supervised=True,
+                    residual_count=3,
+                )
+                technical_row = replace(
+                    row,
+                    world_id=f"{row.world_id}:technical-count3",
+                    bursts=(technical_count3,),
+                    overflow_bursts=0,
+                    incomplete_positive_bursts=0,
+                )
+                break
+            if technical_count3 is not None:
+                break
+        if technical_row is None:
+            raise RuntimeError(
+                "V4 technical smoke lacks three runtime-visible person-time pairs"
+            )
+        loss_rows.append(technical_row)
+        count3_exercised = True
     max_time_steps = max(len(burst.timestamps_ms) for row in rows for burst in row.bursts)
     if max_time_steps > int(PROTOCOL["max_time_steps_per_burst"]):
         raise RuntimeError("technical burst exceeds frozen time-step bound")
@@ -1738,13 +1797,22 @@ def _technical_smoke() -> dict[str, Any]:
 
     torch.manual_seed(TECHNICAL_SEED)
     model = OwnedCountTimePointerModel()
+    count_classes = int(model.count_head[-1].out_features)
+    pointer_slots = int(model.slot.num_embeddings)
+    expected_slots = int(PROTOCOL["max_residual_events_per_burst"])
+    if count_classes != expected_slots + 1 or pointer_slots != expected_slots:
+        raise RuntimeError(
+            "owned pointer capacity does not match frozen residual-count protocol"
+        )
+    if VARIANT == "v4" and not count3_exercised:
+        raise RuntimeError("V4 technical smoke did not exercise count-3 capacity")
     initial_predictions = _predict_exits(model, rows, device=torch.device("cpu"))
     initial_residual_events = sum(len(events) for events in initial_predictions.values())
     if initial_residual_events != 0:
         raise RuntimeError("safe epoch-zero initialization emitted residual events")
     loss, count_loss, time_loss, person_loss, supervised = _loss(
         model,
-        rows,
+        loss_rows,
         device=torch.device("cpu"),
     )
     if not bool(torch.isfinite(loss)):
@@ -1808,6 +1876,15 @@ def _technical_smoke() -> dict[str, Any]:
         "proposal_bursts": proposal_bursts,
         "max_p065_proposals_per_burst": max_proposal_count,
         "safe_epoch_zero_residual_events": initial_residual_events,
+        "count3_exercised": count3_exercised,
+        "count3_exercise_policy": (
+            "V4 technical-only slot/gradient exercise built from three distinct "
+            "runtime-visible person-time pairs; not train/dev or model-selection evidence."
+            if count3_exercised
+            else None
+        ),
+        "count_classes": count_classes,
+        "pointer_slots": pointer_slots,
         "count_slot_permutation_max_error": count_permutation_error,
         "time_slot_permutation_max_error": time_permutation_error,
         "person_slot_permutation_max_error": person_permutation_error,

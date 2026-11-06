@@ -46,7 +46,7 @@
     "sha256": "8b742633ce578c6c2fb2602b00f80711c03e2118e6959d51a1cc084d4ccd587a"
   },
   "date": "2026-11-06",
-  "helper_sha256": "e8c48242a68f32e89c8cd1014bd74280b9706f1a3cc7fd8e18e9c2b4eb7acf0f",
+  "helper_sha256": "061051f95eceaa8c0c4d2a25c76c19d53e70e4a5c3492bf9d34853d578017d57",
   "identity_policy": "No tracker ID, route ID, actor identity, recognition identity, or cross-camera identity enters learned tensors. Synthetic actor identity labels only the chosen person-time target after runtime features exist.",
   "if_fails": "Reject before runtime integration or holdout. Do not tune count, time or person losses, slot count, burst windows, family weights, person selection, post-filters, or consumed seeds on independent dev.",
   "if_passes": "Authorizes a separately frozen fresh synthetic holdout for the ownership-conditioned count-time pointer candidate, then the reviewed-real veto only if holdout passes.",
@@ -108,6 +108,7 @@
   },
   "population_gate": {
     "dev_count2_bursts_min": 2,
+    "dev_count3_bursts_min": 1,
     "dev_handoff_zero_min": 4,
     "dev_positive_bursts_min": 16,
     "dev_positive_coverage_min": 0.9,
@@ -231,12 +232,12 @@
   "status": "frozen_before_fresh_train_or_dev_generation",
   "synthetic_only": true,
   "target": "For each observable P065 residual exit, choose the nearest clean runtime-visible inside person token within canonical association. Its feature tick is the time target and its anonymous person slot is the within-tick target. Residuals must use distinct person-time pairs. Every supervised burst has one count target 0..3. Zero-residual bursts have no time or person target. Positive bursts without complete clean token support are excluded, not converted to negatives.",
-  "technical_seed": 2026125290,
+  "technical_seed": 2026125490,
   "technical_smoke": {
     "path": "pipeline/passage/benchmark/receipts/burst-residual-owned-count-time-pointer-v4-routing-smoke-20261106.json",
-    "proposal_bursts": 6,
+    "proposal_bursts": 21,
     "safe_epoch_zero_residual_events": 0,
-    "sha256": "c5b7c665bd2228c35774b7b24f936d55a1afe45c93deedce94af6beef235cdb7"
+    "sha256": "528c2784618c20e435cb63749d6bda8c2cfaa844352827b67c39853039ba82de"
   },
   "token_source_sha256": "626be3db5945da081d4fc151e241513b999a8ac03e2c01839156479f2f3b938a",
   "training_source": {
