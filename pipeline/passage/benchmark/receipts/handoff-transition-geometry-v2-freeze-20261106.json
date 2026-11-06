@@ -1,0 +1,211 @@
+{
+  "architecture": "Freeze P065. Maintain only anonymous normalized pending inside-loss capacity and its mean endpoint descriptors for at most 3000 ms. At an outside-birth tick, consume matching capacity once and form a 20D token from matched count; source and destination confidence, association quality, motion, cx, cy, height and observed-span descriptors; plus normalized age. Concatenate the gated frozen P065 exit logits, apply a 22->16->2 bias-free residual, and zero-initialize the final layer. Entry is exact P065.",
+  "date": "2026-11-06",
+  "helper_sha256": "a27ffa43b0834727aabd57988721954893e7b4de5a15fcc446f05567bfa24924",
+  "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras, or exposed to this model.",
+  "if_validation_fails": "Reject before independent dev. Do not retune the consumed split, geometry fields, transition age, labels, thresholds, family weights or architecture.",
+  "if_validation_passes": "Freeze exact selected state before generating untouched independent dev. If dev passes, separately freeze a fresh synthetic holdout before reviewed-real replay.",
+  "independent_dev_acceptance": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0
+  },
+  "kind": "passage_handoff_transition_geometry_v2_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "broad_supervision_policy": "physical_truth_fixed_delay",
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "geometry_observed_span_normalizer_ms": 1500.0,
+    "handoff_gap_ms": [
+      600.0,
+      1200.0
+    ],
+    "handoff_gap_source_fps": 30.0,
+    "handoff_supervision_policy": "causal_cross_camera_support_adaptive",
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026127103,
+    "learning_rate": 0.0005,
+    "model_seed": 2026127104,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026127101,
+    "training_device": "cuda",
+    "transition_hidden_dim": 16,
+    "transition_max_age_ms": 3000.0,
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026127102
+  },
+  "question": "Can restoring anonymous endpoint position, size and observed span make the one-shot inside-loss -> outside-birth transition selective enough to recover sparse handoff exits without broad false events or duplicate re-arming?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_hashes": {
+    "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json": "e2c4e2ef687fb94a7ef05d9a083238acbce29a8760ebc5d0bb9dd4bf5501a44d",
+    "pipeline/passage/benchmark/receipts/handoff-transition-residual-v1-result-20261106.json": "b07a96af9d97eebe641a49e278d1a8f46466a142aa7a845fe55c6e0ccc32b4d9",
+    "pipeline/passage/experiment/handoff_transition_residual/run.py": "8e2adbbafe27bf898b65e0de2b8a25bed0d160e99899b63750ca8e9b46812788",
+    "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",
+    "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "b8f1ebe923748b7f707615c34333cad9c07ed4cdc360477aab6f2a88fec08a66",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "supervision_contract": "Broad synthetic examples keep physical-truth fixed-delay supervision. Only the subject-handoff-gap shard uses the existing causal cross-camera support-adaptive target. Source preservation is freed only around a P065-missed observable truth's actual label heatmap; all other positive timesteps preserve P065, and negatives remain no-increase constrained.",
+  "technical_smoke": {
+    "active_entry_max_abs_error_vs_P065": 0.0,
+    "active_exit_max_abs_delta": 0.3822927474975586,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "expired_inside_loss_transitions": 0,
+    "future_causality_max_abs_error": 0.0,
+    "geometry_only_transition_token_max_abs_delta": 0.17000001668930054,
+    "identity_values_used": false,
+    "one_source_loss_emits_one_transition": true,
+    "outside_birth_without_inside_loss_transitions": 0,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "smoke_device": "cpu",
+    "trainable_parameter_names": [
+      "transition_input.weight",
+      "transition_head.weight"
+    ],
+    "trainable_parameters": 384,
+    "transition_feature_names": [
+      "matched_count",
+      "source_confidence",
+      "source_association_cost",
+      "source_association_margin",
+      "source_normalized_vx_750",
+      "source_vh_750",
+      "source_cx",
+      "source_cy",
+      "source_height",
+      "source_observed_span_1500",
+      "destination_confidence",
+      "destination_association_cost",
+      "destination_association_margin",
+      "destination_normalized_vx_750",
+      "destination_vh_750",
+      "destination_cx",
+      "destination_cy",
+      "destination_height",
+      "destination_observed_span_1500",
+      "normalized_age"
+    ],
+    "transition_first_active_steps": [
+      22,
+      22
+    ],
+    "transition_max_age_ms": 3000.0,
+    "zero_lifecycle_max_abs_error_vs_P065_after_activation": 0.0
+  },
+  "timing_evidence": {
+    "overall": {
+      "P065_hits": 35,
+      "P065_hits_after_fixed_free_window": 10,
+      "P065_misses": 29,
+      "P065_misses_after_fixed_free_window": 20,
+      "late_birth_miss_fraction": 0.6666666666666666,
+      "late_birth_worlds": 30,
+      "misses_with_late_birth_fraction": 0.6896551724137931,
+      "on_time_birth_miss_fraction": 0.2647058823529412,
+      "on_time_birth_worlds": 34,
+      "positive_arm_worlds": 64
+    },
+    "path": "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json",
+    "sha256": "e2c4e2ef687fb94a7ef05d9a083238acbce29a8760ebc5d0bb9dd4bf5501a44d"
+  },
+  "v1_transition_evidence": {
+    "epoch9_selection_key": [
+      0.0,
+      0.0,
+      0.0,
+      24.0,
+      10.0,
+      8.0,
+      -6.0,
+      -13.0,
+      -185.0,
+      63.0
+    ],
+    "interpretation": "late one-shot states recovered handoff and broad truths but first added one broad FP and one duplicate; add endpoint geometry without changing the consumed protocol",
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-residual-v1-result-20261106.json",
+    "selected_epoch": 3,
+    "selected_handoff_tp_gain": 0,
+    "sha256": "b07a96af9d97eebe641a49e278d1a8f46466a142aa7a845fe55c6e0ccc32b4d9"
+  },
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0
+  }
+}
