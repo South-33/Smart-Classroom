@@ -84,6 +84,10 @@ V3_RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "burst-residual-owned-count-time-pointer-v3-result-20261106.json"
 )
+V4_RESULT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "burst-residual-owned-count-time-pointer-v4-result-20261106.json"
+)
 V1_ABORT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
     "burst-residual-count-time-pointer-v1-launch-abort-20261104.json"
@@ -136,7 +140,7 @@ def _configure_variant(variant: str) -> None:
     if variant == "v1":
         VARIANT = "v1"
         return
-    if variant not in {"v2", "v3", "v4"}:
+    if variant not in {"v2", "v3", "v4", "v5"}:
         raise ValueError(f"unsupported owned-pointer variant: {variant!r}")
     if not V1_RESULT.is_file():
         raise FileNotFoundError("V2 requires the completed V1 population-gate result")
@@ -247,45 +251,102 @@ def _configure_variant(variant: str) -> None:
     if "dev_population" in v3:
         raise RuntimeError("V4 refuses to proceed if V3 generated independent dev")
 
-    VARIANT = "v4"
+    if variant == "v4":
+        VARIANT = "v4"
+        FREEZE = ROOT / (
+            "pipeline/passage/benchmark/receipts/"
+            "burst-residual-owned-count-time-pointer-v4-freeze-20261106.json"
+        )
+        SMOKE = ROOT / (
+            "pipeline/passage/benchmark/receipts/"
+            "burst-residual-owned-count-time-pointer-v4-routing-smoke-20261106.json"
+        )
+        RESULT = V4_RESULT
+        TECHNICAL_SEED = 2026125490
+        PROTOCOL.update({
+            "train_seed": 2026125201,
+            "dev_seed": 2026125202,
+            "model_seed": 2026125203,
+            "max_residual_events_per_burst": 3,
+        })
+        POPULATION_GATE = dict(POPULATION_GATE)
+        POPULATION_GATE.update({
+            "train_count3_bursts_min": 1,
+            "fit_count3_bursts_min": 1,
+            "dev_count3_bursts_min": 1,
+        })
+        RETRY_PROVENANCE = {
+            "reason": (
+                "V3 stopped before learning because one fresh training burst contained "
+                "more than the frozen two residual exits. V4 raises only residual-count "
+                "capacity and ordered pointer slots from two to three, and requires at "
+                "least one count-3 training/fit burst. Source populations, split policy, "
+                "losses, selection, acceptance, decoder and original P065 events stay exact."
+            ),
+            "v3_result": str(V3_RESULT.relative_to(ROOT)).replace("\\", "/"),
+            "v3_result_sha256": sha256_file(V3_RESULT),
+            "v3_train_overflow": 1,
+            "v3_model_selection_reached": False,
+            "v3_dev_generated": False,
+        }
+        return
+
+    if not V4_RESULT.is_file():
+        raise FileNotFoundError("V5 requires the completed V4 count-3 coverage result")
+    v4 = json.loads(V4_RESULT.read_text(encoding="utf-8"))
+    if v4.get("failure_stage") != "frozen_train_population_gate":
+        raise RuntimeError("V5 is only authorized by the V4 count-3 training coverage failure")
+    if int((v4.get("train_population") or {}).get("count3", -1)) != 0:
+        raise RuntimeError("V4 count-3 training population evidence changed")
+    if int((v4.get("train_population") or {}).get("overflow", -1)) != 0:
+        raise RuntimeError("V4 three-slot overflow evidence changed")
+    if v4.get("selected_epoch") is not None or "dev_population" in v4:
+        raise RuntimeError("V5 refuses to proceed if V4 reached selection or dev generation")
+
+    VARIANT = "v5"
     FREEZE = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v4-freeze-20261106.json"
+        "burst-residual-owned-count-time-pointer-v5-freeze-20261106.json"
     )
     SMOKE = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v4-routing-smoke-20261106.json"
+        "burst-residual-owned-count-time-pointer-v5-routing-smoke-20261106.json"
     )
     RESULT = ROOT / (
         "pipeline/passage/benchmark/receipts/"
-        "burst-residual-owned-count-time-pointer-v4-result-20261106.json"
+        "burst-residual-owned-count-time-pointer-v5-result-20261106.json"
     )
-    TECHNICAL_SEED = 2026125490
+    TECHNICAL_SEED = 2026125590
     PROTOCOL.update({
-        "train_seed": 2026125201,
-        "dev_seed": 2026125202,
-        "model_seed": 2026125203,
+        "train_seed": 2026125301,
+        "dev_seed": 2026125302,
+        "model_seed": 2026125303,
         "max_residual_events_per_burst": 3,
+        "targeted_count3_train": {
+            "seed": 2026125304,
+            "multi_crossing_pool": 2880,
+            "pattern": "triple_exit_close",
+            "target_rows": 4,
+            "split": "burst-residual-owned-count-time-pointer-v5-count3-fit",
+        },
     })
     POPULATION_GATE = dict(POPULATION_GATE)
-    POPULATION_GATE.update({
-        "train_count3_bursts_min": 1,
-        "fit_count3_bursts_min": 1,
-        "dev_count3_bursts_min": 1,
-    })
+    POPULATION_GATE.update({"fit_count3_bursts_min": 4})
     RETRY_PROVENANCE = {
         "reason": (
-            "V3 stopped before learning because one fresh training burst contained "
-            "more than the frozen two residual exits. V4 raises only residual-count "
-            "capacity and ordered pointer slots from two to three, and requires at "
-            "least one count-3 training/fit burst. Source populations, split policy, "
-            "losses, selection, acceptance, decoder and original P065 events stay exact."
+            "V4 proved three-slot capacity but its fresh ordinary training population "
+            "contained zero count-3 residual bursts. V5 keeps the V4 model, losses, "
+            "selection, acceptance and decoder exact. It mines four deterministic "
+            "synthetic triple-exit-close rows using only frozen P065 residual truth and "
+            "adds them to fit after the ordinary fit/validation split. Validation and "
+            "broad dev remain ordinary, unmined populations."
         ),
-        "v3_result": str(V3_RESULT.relative_to(ROOT)).replace("\\", "/"),
-        "v3_result_sha256": sha256_file(V3_RESULT),
-        "v3_train_overflow": 1,
-        "v3_model_selection_reached": False,
-        "v3_dev_generated": False,
+        "v4_result": str(V4_RESULT.relative_to(ROOT)).replace("\\", "/"),
+        "v4_result_sha256": sha256_file(V4_RESULT),
+        "v4_train_count3": 0,
+        "v4_train_overflow": 0,
+        "v4_model_selection_reached": False,
+        "v4_dev_generated": False,
     }
 
 
@@ -715,6 +776,83 @@ def _build(
             }), flush=True)
     return rows, pattern_population
 
+
+def _build_targeted_count3_fit(
+    *,
+    base: live.SceneCrossingDirectionalModel,
+) -> tuple[list[WorldRow], dict[str, Any]]:
+    """Mine synthetic count-3 rows for fit only; never touch validation/dev."""
+
+    if VARIANT != "v5":
+        return [], {"enabled": False}
+    targeted = PROTOCOL["targeted_count3_train"]
+    pool_counts = {key: 0 for key in PROTOCOL["train_source_counts"]}
+    pool_counts["multi_crossing"] = int(targeted["multi_crossing_pool"])
+    pool_items, pool_patterns = source._selected_items(
+        seed=int(targeted["seed"]),
+        counts=pool_counts,
+        split=str(targeted["split"]),
+    )
+    target_pattern = str(targeted["pattern"])
+    target_rows = int(targeted["target_rows"])
+    acquired: list[WorldRow] = []
+    selected_hashes: list[str] = []
+    examined = 0
+    started = time.perf_counter()
+    for item in pool_items:
+        if str(getattr(item.world, "pattern", "unknown")) != target_pattern:
+            continue
+        examined += 1
+        world = source._token_world_for_item(item, prove_feature_parity=False)
+        row = _prepare_world(base, world, retain_example=False)
+        count3 = sum(
+            int(burst.supervised and int(burst.residual_count) == 3)
+            for burst in row.bursts
+        )
+        if count3 > 0 and int(row.overflow_bursts) == 0:
+            acquired.append(row)
+            selected_hashes.append(hashlib.sha256(row.world_id.encode()).hexdigest())
+            if len(acquired) >= target_rows:
+                break
+        if examined % 16 == 0:
+            print(json.dumps({
+                "phase": "owned_count_time_pointer_fit_count3_acquisition",
+                "examined": examined,
+                "acquired": len(acquired),
+                "target": target_rows,
+                "seconds": round(time.perf_counter() - started, 3),
+            }), flush=True)
+    if len(acquired) != target_rows:
+        raise RuntimeError(
+            "owned count-time pointer targeted count-3 acquisition failed: "
+            f"acquired={len(acquired)} target={target_rows} examined={examined}"
+        )
+    population = _population(acquired)
+    if int(population["count3"]) < target_rows or int(population["overflow"]) != 0:
+        raise RuntimeError(
+            "owned count-time pointer targeted count-3 rows failed capacity qualification"
+        )
+    diagnostic = {
+        "enabled": True,
+        "seed": int(targeted["seed"]),
+        "split": str(targeted["split"]),
+        "target_pattern": target_pattern,
+        "pool_multi_crossing": int(targeted["multi_crossing_pool"]),
+        "pool_pattern_population": pool_patterns,
+        "examined_target_pattern_rows": examined,
+        "selected_rows": len(acquired),
+        "selected_world_id_sha256": selected_hashes,
+        "population": population,
+    }
+    print(json.dumps({
+        "phase": "owned_count_time_pointer_fit_count3_acquisition_complete",
+        "examined": examined,
+        "acquired": len(acquired),
+        "count3": int(population["count3"]),
+        "seconds": round(time.perf_counter() - started, 3),
+    }), flush=True)
+    return acquired, diagnostic
+
 def _population(rows: Sequence[WorldRow]) -> dict[str, Any]:
     counts = {
         "supervised": 0,
@@ -977,7 +1115,7 @@ def _split_fit_validation(
             int(POPULATION_GATE["fit_triple_close_positive_min"]),
         ),
     )
-    if "fit_count3_bursts_min" in POPULATION_GATE:
+    if "fit_count3_bursts_min" in POPULATION_GATE and VARIANT != "v5":
         requirements = (*requirements, (
             "count3",
             0,
@@ -1004,7 +1142,7 @@ def _split_fit_validation(
             move_index = min(candidates)[1]
             validation.append(fit.pop(move_index))
 
-    if VARIANT in {"v3", "v4"}:
+    if VARIANT in {"v3", "v4", "v5"}:
         # V1/V2 only repaired validation deficits.  With rare count-2 worlds that
         # can leave fit below its own frozen minimum.  Repair fit symmetrically,
         # but never by violating any validation minimum.  This is population
@@ -1605,7 +1743,7 @@ def _freeze_payload() -> dict[str, Any]:
             "initialized to count=0. Over ten fixed epochs on the deterministic "
             + (
                 "pattern-hash 80/20 split followed by frozen bidirectional population-gate-preserving rebalancing, "
-                if VARIANT in {"v3", "v4"}
+                if VARIANT in {"v3", "v4", "v5"}
                 else "pattern-stratified 80/20 train split, "
             )
             + "select lexicographically by settled "
@@ -1629,10 +1767,30 @@ def _freeze_payload() -> dict[str, Any]:
         ),
         "if_passes": (
             "Authorizes a separately frozen fresh synthetic holdout for the ownership-conditioned count-"
+            "time pointer candidate. V5 holdout must include a fresh targeted count-3 component plus broad "
+            "unmined safety coverage. Reviewed-real veto is allowed only if that holdout passes."
+            if VARIANT == "v5"
+            else "Authorizes a separately frozen fresh synthetic holdout for the ownership-conditioned count-"
             "time pointer candidate, then the reviewed-real veto only if holdout passes."
         ),
         "if_fails": ACCEPTANCE["failure"],
         "retry_provenance": RETRY_PROVENANCE,
+        "targeted_count3_training": (
+            {
+                "enabled": True,
+                "policy": PROTOCOL["targeted_count3_train"],
+                "selection_input": (
+                    "synthetic training truth plus frozen P065 residual matching only; "
+                    "no candidate-model score, validation result, dev result, reviewed-real "
+                    "value, threshold, or post-filter participates in acquisition"
+                ),
+                "fit_policy": "selected rows are appended to fit only after ordinary fit/validation split",
+                "validation_policy": "ordinary unmined validation only",
+                "dev_policy": "ordinary unmined dev only",
+            }
+            if VARIANT == "v5"
+            else {"enabled": False}
+        ),
         "helper_sha256": sha256_file(Path(__file__)),
         "token_source_sha256": sha256_file(Path(source.__file__)),
         "training_source_sha256": sha256_file(TRAINING_SOURCE),
@@ -1642,9 +1800,9 @@ def _freeze_payload() -> dict[str, Any]:
 
 def _technical_items() -> tuple[Any, ...]:
     counts = {
-        "multi_crossing": 24 if VARIANT == "v4" else 12,
+        "multi_crossing": 24 if VARIANT in {"v4", "v5"} else 12,
         "continuous_stream": 4,
-        "local_multiplicity": 24 if VARIANT == "v4" else 12,
+        "local_multiplicity": 24 if VARIANT in {"v4", "v5"} else 12,
         "handoff_robustness": 8,
         "dense_crowd": 8,
         "tangential_edge_transfer": 4,
@@ -1666,7 +1824,7 @@ def _technical_items() -> tuple[Any, ...]:
     seen_patterns = set()
     seen_context = set()
     pattern_quota = {
-        key: (4 if VARIANT == "v4" else 1)
+        key: (4 if VARIANT in {"v4", "v5"} else 1)
         for key in wanted_patterns
     }
     for item in items:
@@ -1723,7 +1881,7 @@ def _technical_smoke() -> dict[str, Any]:
         raise RuntimeError("technical smoke lacks positive or zero-residual burst")
     loss_rows = list(rows)
     count3_exercised = False
-    if VARIANT == "v4":
+    if VARIANT in {"v4", "v5"}:
         technical_count3 = None
         technical_row = None
         for row in rows:
@@ -1804,8 +1962,8 @@ def _technical_smoke() -> dict[str, Any]:
         raise RuntimeError(
             "owned pointer capacity does not match frozen residual-count protocol"
         )
-    if VARIANT == "v4" and not count3_exercised:
-        raise RuntimeError("V4 technical smoke did not exercise count-3 capacity")
+    if VARIANT in {"v4", "v5"} and not count3_exercised:
+        raise RuntimeError("three-slot technical smoke did not exercise count-3 capacity")
     initial_predictions = _predict_exits(model, rows, device=torch.device("cpu"))
     initial_residual_events = sum(len(events) for events in initial_predictions.values())
     if initial_residual_events != 0:
@@ -1878,7 +2036,7 @@ def _technical_smoke() -> dict[str, Any]:
         "safe_epoch_zero_residual_events": initial_residual_events,
         "count3_exercised": count3_exercised,
         "count3_exercise_policy": (
-            "V4 technical-only slot/gradient exercise built from three distinct "
+            "Three-slot technical-only slot/gradient exercise built from three distinct "
             "runtime-visible person-time pairs; not train/dev or model-selection evidence."
             if count3_exercised
             else None
@@ -1907,8 +2065,10 @@ def _write_failure(
     error: Exception,
     train_population: Mapping[str, Any] | None = None,
     fit_population: Mapping[str, Any] | None = None,
+    base_fit_population: Mapping[str, Any] | None = None,
     validation_population: Mapping[str, Any] | None = None,
     dev_population: Mapping[str, Any] | None = None,
+    targeted_count3_training: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     result = {
         "schema_version": 1,
@@ -1945,8 +2105,10 @@ def _write_failure(
     for key, value in (
         ("train_population", train_population),
         ("fit_population", fit_population),
+        ("base_fit_population", base_fit_population),
         ("validation_population", validation_population),
         ("dev_population", dev_population),
+        ("targeted_count3_training", targeted_count3_training),
     ):
         if value is not None:
             result[key] = value
@@ -1997,8 +2159,10 @@ def _run() -> dict[str, Any]:
 
     train_population = None
     fit_population = None
+    base_fit_population = None
     validation_population = None
     dev_population = None
+    targeted_count3_training = None
     stage = "train_generation"
     with exclusive_heavy_job(ROOT, action="burst-residual-owned-count-time-pointer"):
         try:
@@ -2012,8 +2176,15 @@ def _run() -> dict[str, Any]:
             stage = "frozen_train_population_gate"
             _require_train_population(train_population)
             fit_rows, validation_rows = _split_fit_validation(train_rows)
-            fit_population = _population(fit_rows)
+            base_fit_population = _population(fit_rows)
             validation_population = _population(validation_rows)
+            if VARIANT == "v5":
+                stage = "targeted_count3_fit_acquisition"
+                targeted_rows, targeted_count3_training = _build_targeted_count3_fit(
+                    base=base,
+                )
+                fit_rows.extend(targeted_rows)
+            fit_population = _population(fit_rows)
             stage = "fit_validation_population_gate"
             _require_fit_validation(
                 fit_population,
@@ -2183,8 +2354,10 @@ def _run() -> dict[str, Any]:
                 error=error,
                 train_population=train_population,
                 fit_population=fit_population,
+                base_fit_population=base_fit_population,
                 validation_population=validation_population,
                 dev_population=dev_population,
+                targeted_count3_training=targeted_count3_training,
             )
 
     result = {
@@ -2212,8 +2385,10 @@ def _run() -> dict[str, Any]:
         "train_history": history,
         "train_population": train_population,
         "fit_population": fit_population,
+        "base_fit_population": base_fit_population,
         "validation_population": validation_population,
         "dev_population": dev_population,
+        "targeted_count3_training": targeted_count3_training,
         "baseline_dev": baseline,
         "candidate_dev": candidate,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -2255,7 +2430,7 @@ def _freeze() -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--variant", choices=("v1", "v2", "v3", "v4"), default="v1")
+    parser.add_argument("--variant", choices=("v1", "v2", "v3", "v4", "v5"), default="v1")
     parser.add_argument("--technical-smoke", action="store_true")
     parser.add_argument("--freeze-payload", action="store_true")
     parser.add_argument("--freeze", action="store_true")

@@ -338,9 +338,10 @@ def _selected_items(
     *,
     seed: int,
     counts: Mapping[str, int],
+    split: str = "burst-residual-owned-count-time-pointer",
 ) -> tuple[tuple[Any, ...], dict[str, int]]:
     items = build_curriculum(
-        split="burst-residual-owned-count-time-pointer",
+        split=str(split),
         counts=_counts(counts),
         base_seed=int(seed),
     )
