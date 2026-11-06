@@ -65,10 +65,10 @@
     "path": "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "sha256": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761"
   },
-  "helper_sha256": "ff7aea7b91def43dc46f73cb0734f61597e9f88940635d3295932f7cd25f2dd6",
+  "helper_sha256": "d4ebfffd27dd22bbfc292b986a1af8fa7a1353cb05c218ffff71f90cc8d14a60",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras or exposed to this model.",
-  "if_validation_fails": "Reject before independent dev. Do not retune consumed 7501/7502/model seeds. Close deterministic partial-consumption gating and move to a materially richer anonymous within-tick representation.",
-  "if_validation_passes": "Freeze the exact selected state before generating untouched 7503 independent dev. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
+  "if_validation_fails": "Reject before independent dev. Do not retune the consumed train/validation/model seeds. Close deterministic partial-consumption gating and move to a materially richer anonymous within-tick representation.",
+  "if_validation_passes": "Freeze the exact selected state before generating the untouched independent-dev split. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
   "independent_dev_acceptance": {
     "broad_duplicate_increase_max": 0,
     "broad_family_error_increase_max": 0,
@@ -112,9 +112,9 @@
       "scale": 0.005,
       "tangential_edge_transfer": 16
     },
-    "independent_dev_seed": 2026127503,
+    "independent_dev_seed": 2026127603,
     "learning_rate": 0.0005,
-    "model_seed": 2026127504,
+    "model_seed": 2026127604,
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
     "source_fps": [
       15.0,
@@ -133,7 +133,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 8
     },
-    "train_seed": 2026127501,
+    "train_seed": 2026127601,
     "training_device": "cuda",
     "transition_hidden_dim": 16,
     "transition_max_age_ms": 3000.0,
@@ -148,11 +148,22 @@
       "scale": 0.0025,
       "tangential_edge_transfer": 8
     },
-    "validation_seed": 2026127502
+    "validation_seed": 2026127602
   },
   "question": "Can deterministic partial-consumption attenuation remove the dense FIFO safety tradeoff while preserving sparse handoff recall?",
   "reviewed_real_used": false,
   "schema_version": 1,
+  "seed_retirement_evidence": {
+    "decision": "retire_entire_7501_family_conservatively",
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json",
+    "retired_seed_family": {
+      "independent_dev": 2026127503,
+      "model": 2026127504,
+      "train": 2026127501,
+      "validation": 2026127502
+    },
+    "sha256": "f9ff96c9a26747822b66c1f29759de111994c607a669839a4ffc3dd2fc2bdf4c"
+  },
   "selection_policy": "Rank all safety-budget excess before recall deficit; among zero-regression states rank required handoff/arm recall before optional safety improvements.",
   "selector_evidence": {
     "path": "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json",
@@ -272,6 +283,7 @@
     "pipeline/passage/benchmark/receipts/handoff-lifecycle-timing-v1-result-20261106.json": "e2c4e2ef687fb94a7ef05d9a083238acbce29a8760ebc5d0bb9dd4bf5501a44d",
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json": "93a5881e2f8ef49ff85a76c53d91c71b290acb01a02de33d8814b56d687b11f4",
     "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json": "a6698f5ee40cd1403b4d86ab99260c7e45f3313f9b060e1721969a553b74f362",
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json": "f9ff96c9a26747822b66c1f29759de111994c607a669839a4ffc3dd2fc2bdf4c",
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761",
     "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "97c1c7dcaae5a63078627ea3d769e23d3768030428be9084fe8cbb95fc8fca0a",
     "pipeline/passage/experiment/lifecycle_edge_exit_adapter/run.py": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",

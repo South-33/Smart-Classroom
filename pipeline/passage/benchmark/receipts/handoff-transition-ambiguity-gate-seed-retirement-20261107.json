@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_ambiguity_gate_seed_retirement",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "retired_seed_family": {
+    "train": 2026127501,
+    "validation": 2026127502,
+    "independent_dev": 2026127503,
+    "model": 2026127504
+  },
+  "original_thin_freeze": {
+    "commit": "e875f81a",
+    "helper_sha256": "ff7aea7b91def43dc46f73cb0734f61597e9f88940635d3295932f7cd25f2dd6",
+    "freeze_sha256": "d50d4e199d176515d2c0672819c05aa4277214c4ac21f06aa9e8e1e21f527a7b"
+  },
+  "collision": {
+    "source": "concurrent duplicate ambiguity-FIFO deployment",
+    "duplicate_run_state_stage": "building_train",
+    "duplicate_run_state_helper_sha256": "73439cb88a3dbf22542951aecb70cf5478dd4cf932571a0af73c7279a0f20e95",
+    "experiment_cpu_time_seconds_approx": 20.7,
+    "build_progress_rows_observed": 0,
+    "durable_dataset_cache_files_observed": 0,
+    "result_written": false,
+    "independent_dev_generated": false
+  },
+  "decision": "retire_entire_7501_family_conservatively",
+  "reason": "The duplicate process entered building_train. Even though no durable dataset cache or build-progress row was observed, reuse would make fresh-generation provenance ambiguous. Retire all four seeds instead of inferring that no world completed in memory.",
+  "replacement_policy": "Use a verified-unused seed family without changing architecture, data counts, supervision, optimizer, gates, selector, or any other protocol value."
+}
