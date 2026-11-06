@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_decoy_fifo_v1_early_stop",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "helper_sha256": "97c1c7dcaae5a63078627ea3d769e23d3768030428be9084fe8cbb95fc8fca0a",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "seeds": {
+    "train": 2026127401,
+    "validation": 2026127402,
+    "independent_dev": 2026127403,
+    "model": 2026127404
+  },
+  "observed_epochs": {
+    "epoch_0": {
+      "selection_key": [0, 0, 0, 26, 8, 5, 0, 0, 0, -3, -10, -193, 61],
+      "interpretation": "exact P065 settled behavior"
+    },
+    "epoch_1": {
+      "selection_key": [0, 0, 0, 26, 8, 5, 0, 0, 0, -3, -10, -193, 61]
+    },
+    "epoch_2": {
+      "selection_key": [0, 0, 0, 26, 8, 5, 0, 0, 0, -3, -10, -193, 61]
+    },
+    "epoch_3": {
+      "selection_key": [0, 0, 0, 26, 8, 5, 0, 0, 0, -3, -10, -193, 61]
+    },
+    "epoch_4": {
+      "selection_key": [0, 0, 0, 26, 8, 5, 0, 0, 0, -3, -10, -193, 61]
+    },
+    "epoch_5": {
+      "selection_key": [0, 0, 0, 30, 11, 6, 0, 0, 0, -3, -10, -198, 60],
+      "delta_vs_epoch_0": {
+        "handoff_tp": 0,
+        "handoff_fp": 0,
+        "handoff_duplicates": 0,
+        "handoff_wrong_direction": 0,
+        "broad_tp": 5,
+        "broad_fp": 4,
+        "broad_duplicates": 3,
+        "broad_wrong_direction": 1,
+        "decoy_fp": 0,
+        "decoy_duplicates": 0,
+        "decoy_wrong_direction": 0
+      }
+    }
+  },
+  "decision": "intentional_early_reject_before_independent_dev",
+  "reason": "The first learned settled-event movement at epoch 5 added four broad false positives, three duplicates and one wrong-direction event before recovering any handoff truth. Dedicated pair-decoy errors stayed at zero, showing that explicit simple-decoy supervision did not solve the dense partial-consumption ambiguity that drives the residual-family safety tradeoff. Continuing later epochs would spend substantial Jetson time on a trajectory already worse than the prior FIFO at comparable movement.",
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed 2026127403 was never generated and remains unused but is retired with this protocol for clarity",
+  "service_cleanup": {
+    "experiment_service": "inactive",
+    "smartcampus_engine": "active",
+    "stop_was_intentional": true
+  },
+  "next_action": "Close additional decoy-supervision tuning. Use fresh 7501-family seeds for the zero-parameter partial-consumption ambiguity gate, keep the age-separated FIFO/384 trainable parameters/3 s horizon/decoder/thresholds/supervision fixed, and use a selector that ranks safety-budget excess before required recall."
+}
