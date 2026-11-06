@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_fifo_step_parity_probe_v1_result",
+  "schema_version": 1,
+  "question": "Can the sequence-trained age-separated FIFO residual be executed incrementally with production forward_step semantics without changing its learned function?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "current_helper_gap": {
+    "helper": "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py",
+    "candidate_overrides_forward": true,
+    "candidate_overrides_forward_step": false,
+    "inherited_forward_step": "SceneCrossingDirectionalModel.forward_step",
+    "inherited_behavior": "ignores lifecycle_events and therefore executes plain frozen P065 at runtime",
+    "promotion_status": "runtime integration blocker only; synthetic sequence selection remains valid"
+  },
+  "prototype": {
+    "state": "wrap the existing P065 directional step state plus bounded FIFO pending_count and pending_desc tensors",
+    "fifo_semantics": "same 61 age slots, 3 s expiry, oldest-first overflow and one-shot consumption as sequence forward",
+    "learned_parameters_changed": false,
+    "test_steps": 72,
+    "transition_head_zero": false,
+    "transition_active_max_abs_delta_vs_P065": 0.8707432746887207,
+    "max_abs_step_vs_sequence": 0.000001430511474609375,
+    "mean_abs_step_vs_sequence": 0.0000003238932890781143,
+    "repository_directional_parity_tolerance_abs": 0.00001,
+    "repository_directional_parity_tolerance_rel": 0.00001,
+    "passes_repository_tolerance": true
+  },
+  "interpretation": "A synthetic winner cannot be promoted by loading its transition weights into the current live directional model because production invokes forward_step and the inherited method discards lifecycle input. The blocker is implementation, not model semantics: a bounded stateful FIFO step path reproduces the sequence candidate within the repository's existing directional parity tolerance while the residual is materially active.",
+  "required_before_runtime_qualification": "Integrate the candidate's FIFO state and forward_step path under the exact selected helper/state binding, add sequence-vs-step parity tests with active transition weights, and extend the live endpoint lifecycle tensor to the geometry width required by the candidate. Do not open reviewed real solely to discover this runtime mismatch."
+}
