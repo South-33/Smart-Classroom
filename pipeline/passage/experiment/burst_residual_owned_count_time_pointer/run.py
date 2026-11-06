@@ -376,11 +376,11 @@ def _configure_variant(variant: str) -> None:
         "pipeline/passage/benchmark/receipts/"
         "burst-residual-owned-count-time-pointer-v6-result-20261106.json"
     )
-    TECHNICAL_SEED = 2026125690
+    TECHNICAL_SEED = 2026125791
     PROTOCOL.update({
-        "train_seed": 2026125601,
-        "dev_seed": 2026125602,
-        "model_seed": 2026125603,
+        "train_seed": 2026125701,
+        "dev_seed": 2026125702,
+        "model_seed": 2026125703,
         "max_residual_events_per_burst": 2,
         "overflow_policy": "exclude_from_residual_supervision_bound_by_positive_coverage",
     })
@@ -1029,6 +1029,13 @@ def _require_population(
         checks["overflow"] = int(train["overflow"]) + int(dev["overflow"]) <= int(
             POPULATION_GATE["overflow_bursts_max"]
         )
+    else:
+        checks["train_overflow_accounted_as_incomplete"] = int(
+            train["incomplete_positive"]
+        ) >= int(train["overflow"])
+        checks["dev_overflow_accounted_as_incomplete"] = int(
+            dev["incomplete_positive"]
+        ) >= int(dev["overflow"])
     if "train_count3_bursts_min" in POPULATION_GATE:
         checks["train_count3"] = int(train["count3"]) >= int(
             POPULATION_GATE["train_count3_bursts_min"]
@@ -1076,6 +1083,10 @@ def _require_train_population(train: Mapping[str, Any]) -> None:
         checks["overflow"] = int(train["overflow"]) <= int(
             POPULATION_GATE["overflow_bursts_max"]
         )
+    else:
+        checks["train_overflow_accounted_as_incomplete"] = int(
+            train["incomplete_positive"]
+        ) >= int(train["overflow"])
     if "train_count3_bursts_min" in POPULATION_GATE:
         checks["train_count3"] = int(train["count3"]) >= int(
             POPULATION_GATE["train_count3_bursts_min"]
@@ -1851,6 +1862,31 @@ def _freeze_payload() -> dict[str, Any]:
             if VARIANT == "v5"
             else {"enabled": False}
         ),
+        "overflow_supervision_contract": (
+            {
+                "enabled": True,
+                "policy": PROTOCOL["overflow_policy"],
+                "max_residual_events_per_burst": int(
+                    PROTOCOL["max_residual_events_per_burst"]
+                ),
+                "overflow_is_supervised": False,
+                "overflow_is_converted_to_negative": False,
+                "accounting": (
+                    "Every observable >2-residual burst increments both overflow and "
+                    "incomplete_positive, so it lowers the same train/dev positive-coverage "
+                    "metric that is frozen at >=0.90. It remains present in settled runtime "
+                    "scoring and can therefore still contribute false negatives."
+                ),
+                "train_positive_coverage_min": float(
+                    POPULATION_GATE["train_positive_coverage_min"]
+                ),
+                "dev_positive_coverage_min": float(
+                    POPULATION_GATE["dev_positive_coverage_min"]
+                ),
+            }
+            if VARIANT == "v6"
+            else {"enabled": False}
+        ),
         "helper_sha256": sha256_file(Path(__file__)),
         "token_source_sha256": sha256_file(Path(source.__file__)),
         "training_source_sha256": sha256_file(TRAINING_SOURCE),
@@ -2211,6 +2247,7 @@ def _run() -> dict[str, Any]:
         "proposal_ownership_contract",
         "retry_provenance",
         "targeted_count3_training",
+        "overflow_supervision_contract",
         "owner_sources",
     ):
         if freeze.get(key) != expected.get(key):
