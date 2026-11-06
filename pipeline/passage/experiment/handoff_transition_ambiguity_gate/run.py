@@ -45,6 +45,9 @@ SEED_RETIREMENT = ROOT / (
 BUILD_FAILURE_EVIDENCE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json"
 )
+ENV_FAILURE_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json"
+)
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-v1-freeze-20261107.json"
 )
@@ -65,10 +68,10 @@ DEBUG_SEED = 2026127590
 EXPERIMENT_PREFIX = "handoff-transition-ambiguity-gate-v1"
 PROTOCOL = deepcopy(parent.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026127801,
-    "validation_seed": 2026127802,
-    "independent_dev_seed": 2026127803,
-    "model_seed": 2026127804,
+    "train_seed": 2026128101,
+    "validation_seed": 2026128102,
+    "independent_dev_seed": 2026128103,
+    "model_seed": 2026128104,
     "split_namespace": EXPERIMENT_PREFIX,
     "ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
@@ -84,6 +87,7 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json",
 )))
 
 
@@ -644,6 +648,7 @@ def freeze() -> dict[str, Any]:
     rejection = json.loads(DECOY_REJECTION.read_text(encoding="utf-8"))
     seed_retirement = json.loads(SEED_RETIREMENT.read_text(encoding="utf-8"))
     build_failure = json.loads(BUILD_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
+    env_failure = json.loads(ENV_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
     if ambiguity.get("reviewed_real_used") is not False:
         raise RuntimeError("ambiguity evidence unexpectedly used reviewed real")
     if selector.get("reviewed_real_used") is not False:
@@ -654,6 +659,8 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("ambiguity-gate seed-retirement evidence changed")
     if build_failure.get("decision") != "retire_entire_7601_family_after_generation_contract_failure":
         raise RuntimeError("ambiguity-gate 7601 build-failure evidence changed")
+    if env_failure.get("decision") != "retire_entire_7801_family_after_environment_failure":
+        raise RuntimeError("ambiguity-gate 7801 environment-failure evidence changed")
     source, metadata, digest = parent._source_model()
     del source
     smoke = _technical_smoke()
@@ -709,6 +716,13 @@ def freeze() -> dict[str, Any]:
             "decision": build_failure["decision"],
             "generator_fix": build_failure["generator_fix"],
         },
+        "environment_failure_evidence": {
+            "path": str(ENV_FAILURE_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(ENV_FAILURE_EVIDENCE),
+            "retired_seed_family": env_failure["retired_seed_family"],
+            "decision": env_failure["decision"],
+            "next_launch_environment_contract": env_failure["next_launch_environment_contract"],
+        },
         "source_p065": {
             "path": str(SOURCE.relative_to(ROOT)).replace("\\", "/"),
             "sha256": digest,
@@ -755,6 +769,8 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("seed-retirement evidence changed after freeze")
     if frozen["build_failure_evidence"]["sha256"] != _portable_text_sha256(BUILD_FAILURE_EVIDENCE):
         raise RuntimeError("7601 build-failure evidence changed after freeze")
+    if frozen["environment_failure_evidence"]["sha256"] != _portable_text_sha256(ENV_FAILURE_EVIDENCE):
+        raise RuntimeError("7801 environment-failure evidence changed after freeze")
     _model, _metadata, digest = parent._source_model()
     if frozen["source_p065"]["sha256"] != digest:
         raise RuntimeError("P065 changed after ambiguity-gated freeze")

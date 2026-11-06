@@ -88,7 +88,19 @@
     "path": "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "sha256": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761"
   },
-  "helper_sha256": "788978fec44730d30e365cd7b59801b21646f2fc111f888950c52e30c3464bad",
+  "environment_failure_evidence": {
+    "decision": "retire_entire_7801_family_after_environment_failure",
+    "next_launch_environment_contract": "Before stopping production or invoking the experiment helper, import jupedsim from the known-good shared Passage research overlay and verify the frozen helper with _require_freeze(). Use that same overlay in PYTHONPATH for the guarded experiment process.",
+    "path": "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json",
+    "retired_seed_family": {
+      "independent_dev": 2026127803,
+      "model": 2026127804,
+      "train": 2026127801,
+      "validation": 2026127802
+    },
+    "sha256": "732849e57f0df21fa6cb66dc1236016fe756e687c739556ab47d83d56d226f2f"
+  },
+  "helper_sha256": "74292600e7e5c914a4dd89e828d11deea2dd5371cc413a7ffa70315e93f1756d",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras or exposed to this model.",
   "if_validation_fails": "Reject before independent dev. Do not retune the consumed train/validation/model seeds. Close deterministic partial-consumption gating and move to a materially richer anonymous within-tick representation.",
   "if_validation_passes": "Freeze the exact selected state before generating the untouched independent-dev split. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
@@ -135,9 +147,9 @@
       "scale": 0.005,
       "tangential_edge_transfer": 16
     },
-    "independent_dev_seed": 2026127803,
+    "independent_dev_seed": 2026128103,
     "learning_rate": 0.0005,
-    "model_seed": 2026127804,
+    "model_seed": 2026128104,
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
     "source_fps": [
       15.0,
@@ -157,7 +169,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 8
     },
-    "train_seed": 2026127801,
+    "train_seed": 2026128101,
     "training_device": "cuda",
     "transition_hidden_dim": 16,
     "transition_max_age_ms": 3000.0,
@@ -172,7 +184,7 @@
       "scale": 0.0025,
       "tangential_edge_transfer": 8
     },
-    "validation_seed": 2026127802
+    "validation_seed": 2026128102
   },
   "question": "Can deterministic partial-consumption attenuation remove the dense FIFO safety tradeoff while preserving sparse handoff recall?",
   "reviewed_real_used": false,
@@ -308,6 +320,7 @@
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json": "93a5881e2f8ef49ff85a76c53d91c71b290acb01a02de33d8814b56d687b11f4",
     "pipeline/passage/benchmark/receipts/handoff-transition-age-fifo-v1-result-20261106.json": "a6698f5ee40cd1403b4d86ab99260c7e45f3313f9b060e1721969a553b74f362",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json": "4e75043b2268c4e39020a3398cd9be42ef72430334db229265547296be291898",
+    "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json": "732849e57f0df21fa6cb66dc1236016fe756e687c739556ab47d83d56d226f2f",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json": "f9ff96c9a26747822b66c1f29759de111994c607a669839a4ffc3dd2fc2bdf4c",
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761",
     "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "ec17416e7a19d6102af9752ad48120aae28ae2f7a95b1b6978d325de6e7c63a4",

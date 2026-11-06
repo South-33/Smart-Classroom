@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_ambiguity_gate_7801_environment_failure",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "frozen_commit": "52304618b136100bc9f4fb4dd75e47274aa7b4db",
+  "frozen_helper_sha256": "788978fec44730d30e365cd7b59801b21646f2fc111f888950c52e30c3464bad",
+  "retired_seed_family": {
+    "train": 2026127801,
+    "validation": 2026127802,
+    "independent_dev": 2026127803,
+    "model": 2026127804
+  },
+  "failure_stage": "building_train",
+  "build_progress_rows": 0,
+  "dataset_cache_published": false,
+  "decision": "retire_entire_7801_family_after_environment_failure",
+  "failure": {
+    "exception": "ModuleNotFoundError: No module named 'jupedsim'",
+    "raised_as": "RuntimeError: Goal-world generation needs the simulation extra: pip install -e \".[simulation]\"",
+    "location": "pipeline/passage/training/crowd_motion.py:simulate_goal_walkers",
+    "service": "passage-handoff7801-52304618.service",
+    "service_cpu_seconds": 5.393
+  },
+  "diagnosis": "The exact frozen source tree was valid, but the isolated research directory lost its qualified .research-site dependency overlay before launch. The previous 7401 overlay contains jupedsim 1.4.2; the 7801 launch directory did not contain that overlay. No model training, validation, scoring, or reviewed-real evaluation occurred.",
+  "service_cleanup": {
+    "smartcampus_engine_restored": true,
+    "experiment_process_remaining": false
+  },
+  "seed_disposition": "Retire all 7801-family model-selection seeds conservatively because the train seed entered build_curriculum before the environment failure. Do not retry this family.",
+  "next_launch_environment_contract": "Before stopping production or invoking the experiment helper, import jupedsim from the known-good shared Passage research overlay and verify the frozen helper with _require_freeze(). Use that same overlay in PYTHONPATH for the guarded experiment process.",
+  "next_action": "Re-freeze the unchanged ambiguity-gated challenger on verified-unused 8101-family seeds."
+}
