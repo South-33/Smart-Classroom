@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-06",
+  "event": "operational_service_interruption_before_first_challenger_epoch_metric",
+  "first_service": {
+    "name": "passage-handoff7201-c481dbfa.service",
+    "started_at": "2026-11-06T20:26:48+07:00",
+    "stopped_at": "2026-11-06T21:41:37+07:00",
+    "systemd_exit_status": 143
+  },
+  "kind": "passage_handoff_transition_geometry_v2_interruption",
+  "last_emitted_training_metric": {
+    "epoch": 0,
+    "selection_key": [
+      0.0,
+      0.0,
+      0.0,
+      21.0,
+      9.0,
+      1.0,
+      -2.0,
+      -7.0,
+      -175.0,
+      68.0
+    ]
+  },
+  "model_result_existed_before_resume": false,
+  "observed_cause": "The transient service received an explicit stop concurrently with an SSH disconnect. The journal contains no model exception or failed scientific gate before termination; the exact external stop origin is not established.",
+  "production_restoration": {
+    "engine_active_at": "2026-11-06T21:41:48+07:00",
+    "healthy_combined_fps": 60.0
+  },
+  "resume": {
+    "broad_train_cache_reused": true,
+    "broad_validation_cache_reused": true,
+    "name": "passage-handoff7201-resume-c481dbfa.service",
+    "same_frozen_helper": true,
+    "same_model_seed": 2026127204,
+    "same_train_seed": 2026127201,
+    "same_validation_seed": 2026127202,
+    "started_at": "2026-11-06T21:45:57+07:00"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_disposition": "continue_same_frozen_deterministic_run_no_retuning"
+}
