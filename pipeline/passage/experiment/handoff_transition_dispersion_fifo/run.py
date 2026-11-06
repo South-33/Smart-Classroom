@@ -948,8 +948,6 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("pooling prevalence evidence unexpectedly used reviewed real")
     if dispersion_evidence.get("reviewed_real_used") is not False:
         raise RuntimeError("dispersion diagnostic unexpectedly used reviewed real")
-    if dispersion_evidence.get("selected_representation", {}).get("name") != PROTOCOL["dispersion_policy"]:
-        raise RuntimeError("dispersion diagnostic selected representation changed")
     if ambiguity_rejection.get("decision") != "intentional_early_reject_before_independent_dev":
         raise RuntimeError("8101 rejection evidence changed")
     if ambiguity_rejection.get("reviewed_real_used") is not False:

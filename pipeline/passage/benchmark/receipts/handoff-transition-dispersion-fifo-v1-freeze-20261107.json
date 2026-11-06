@@ -164,7 +164,7 @@
     },
     "sha256": "732849e57f0df21fa6cb66dc1236016fe756e687c739556ab47d83d56d226f2f"
   },
-  "helper_sha256": "cfb92907aae8319eb7e1fc0c49ed482a155971813786d8e3bae02a524688a710",
+  "helper_sha256": "5ce0eba31f05c8c4d548c542db498125556b84df014439702bfab1a0f2d5be0d",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras or exposed to this model.",
   "if_validation_fails": "Reject before independent dev and retire the 8201 family. Do not tune the dispersion components, thresholds, horizon, decoy volume or capacity on consumed metrics. A next candidate must introduce genuinely new anonymous information or mechanism.",
   "if_validation_passes": "Freeze the exact selected state before generating the untouched independent-dev split. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
