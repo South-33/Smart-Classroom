@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-06",
+  "decision": "age_refresh_can_rejuvenate_expired_anonymous_capacity",
+  "helper_sha256": "b974e44b0d2ad6a8d5486803f62dbd7024b5c8f45074ceb0cb90d1a96e2a9dac",
+  "kind": "passage_handoff_transition_age_refresh_v1_result",
+  "measured": {
+    "birth_step": 62,
+    "first_loss_age_ms": 3100.0,
+    "ideal_max_matched_count_with_per_loss_expiry": 0.125,
+    "matched_count": 0.25,
+    "one_loss_normalized_capacity": 0.125,
+    "sample_period_ms": 50.0,
+    "second_loss_age_ms": 300.0,
+    "second_loss_step": 56,
+    "transition_max_age_ms": 3000.0
+  },
+  "mechanism": "The transition state merges all pending inside-loss capacity into one descriptor and one age. Any new inside loss resets that shared age to zero, so older unmatched capacity can remain eligible beyond transition_max_age_ms. The same sequence reproduces in V1, so geometry V2 inherited this state-semantic risk rather than introducing it.",
+  "next_action": "Do not change the already-frozen geometry V2 candidate. If it clears validation and independent dev, require a separately frozen fresh synthetic holdout with repeated inside-loss renewal before reviewed-real replay. If geometry V2 fails, the next materially different challenger should preserve age-separated anonymous loss capacity and consume it once without tracker-ID values, ReID, recognition identity or cross-camera identity.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "sequence": {
+    "inside_loss_steps": [
+      0,
+      56
+    ],
+    "outside_birth_count": 0.25,
+    "outside_birth_step": 62
+  },
+  "source": "pipeline/passage/experiment/handoff_transition_geometry/run.py",
+  "status": "bounded_architecture_invariant_probe",
+  "v1": {
+    "helper_sha256": "8e2adbbafe27bf898b65e0de2b8a25bed0d160e99899b63750ca8e9b46812788",
+    "ideal_max_matched_count_with_per_loss_expiry": 0.125,
+    "matched_count": 0.25
+  }
+}
