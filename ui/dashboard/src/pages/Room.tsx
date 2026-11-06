@@ -216,7 +216,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
     setLightOverrides((current) => ({ ...current, [load]: state }));
     try {
       await roomControl({ target: "light", load, state });
-      window.setTimeout(() => void refresh(), 3200);
+      window.setTimeout(() => void refresh(), 3500);
       lightOverrideTimers.current[load] = window.setTimeout(() => {
         if (lightRequestId.current[load] !== requestId) return;
         delete lightOverrideTimers.current[load];
@@ -227,7 +227,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
           return next;
         });
         void refresh();
-      }, 5500);
+      }, 12000);
     } catch (reason) {
       if (lightRequestId.current[load] === requestId) {
         const timer = lightOverrideTimers.current[load];
@@ -248,10 +248,47 @@ export function RoomPage({ active = true }: { active?: boolean }) {
     }
   }
 
+  async function setAcPower(power: boolean) {
+    if (!room || acWorking) return;
+    const previous = acDraft;
+    const next = { ...acDraft, power };
+    setAcDraft(next);
+    markAcDirty(false);
+    setAcWorking(true);
+    try {
+      const result = await roomControl({ target: "ac", ...next });
+      const accepted = record(result.ac);
+      const applied: AcDraft = {
+        power: accepted.power == null ? power : Boolean(accepted.power),
+        temperature: number(accepted.temperature, next.temperature),
+        mode: text(accepted.mode, next.mode),
+        fan: text(accepted.fan, next.fan),
+      };
+      setAcDraft(applied);
+      setRoom((current) => current ? { ...current, ac: applied } : current);
+      setError(null);
+      window.setTimeout(() => void refresh(), 1500);
+    } catch (reason) {
+      setAcDraft(previous);
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setAcWorking(false);
+    }
+  }
+
   async function applyAc() {
     setAcWorking(true);
     try {
-      await roomControl({ target: "ac", ...acDraft });
+      const result = await roomControl({ target: "ac", ...acDraft });
+      const accepted = record(result.ac);
+      const applied: AcDraft = {
+        power: accepted.power == null ? acDraft.power : Boolean(accepted.power),
+        temperature: number(accepted.temperature, acDraft.temperature),
+        mode: text(accepted.mode, acDraft.mode),
+        fan: text(accepted.fan, acDraft.fan),
+      };
+      setAcDraft(applied);
+      setRoom((current) => current ? { ...current, ac: applied } : current);
       markAcDirty(false);
       setError(null);
       window.setTimeout(() => void refresh(), 1500);
@@ -332,8 +369,8 @@ export function RoomPage({ active = true }: { active?: boolean }) {
               type="button"
               disabled={!roomReady || acWorking}
               aria-pressed={acDraft.power}
-              title="AC has no physical readback. This is the last accepted IR command state."
-              onClick={() => { setAcDraft((value) => ({ ...value, power: !value.power })); markAcDirty(true); }}
+              title="Turn the AC on or off now. Tuya confirms the IR command, but the AC has no physical readback."
+              onClick={() => void setAcPower(!acDraft.power)}
             >
               {!roomReady ? "AC · unknown" : acDraft.power ? `AC · ${acDraft.temperature}°C · ${cap(acDraft.mode)}` : "AC · off"}
             </button>

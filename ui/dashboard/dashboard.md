@@ -364,6 +364,12 @@ library, CSS framework or animation framework is needed.
 The application shell owns navigation, live cameras, one persistent rail player,
 shared recording overlays, theme, connection, display and service controls.
 Attendance and Recordings command that same player and recorded-media owner.
+Room manual controls also keep device latency out of the interaction path: an
+accepted light command remains the displayed target while Tuya relay readback
+catches up, and the AC power badge sends its complete IR state immediately.
+Temperature, mode and fan edits remain deferred behind Apply. AC state is still
+Tuya's virtual/last-accepted state because the infrared unit has no physical
+readback.
 Live is the player's right edge, not a second player or UI mode: dragging left
 selects a campus-day timestamp and hands it to the indexed recording reviewer;
 dragging a current-day review back to the right edge returns to the fresh

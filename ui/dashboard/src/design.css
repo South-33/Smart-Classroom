@@ -166,7 +166,7 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 .card{background:var(--surface);display:flex;flex-direction:column;min-width:0}
 .card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;height:var(--head);padding:0 var(--pad);flex:none}
 .card-h b{font-size:13px;font-weight:600}
-.card-m{display:flex;align-items:center;gap:12px;color:var(--ink-3);font:12px var(--font-mono)}
+.card-m{display:flex;align-items:center;gap:12px;color:var(--ink-3);font:12px var(--font-mono);min-width:0}
 .card-f{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px var(--pad) 20px;margin-top:auto}
 .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:stretch}
 
@@ -199,7 +199,7 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 .switch input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
 .switch input:disabled+i{opacity:.4}
 
-.stepper{display:flex;align-items:center;background:var(--raised);height:var(--ctl);width:120px}
+.stepper{display:flex;align-items:center;background:var(--raised);height:var(--ctl);width:120px;min-width:0}
 .stepper button{width:36px;height:100%}
 .stepper button:hover{background:var(--sunk)}
 .stepper b{flex:1;text-align:center;font:600 14px var(--font-mono)}
@@ -289,11 +289,15 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 .ac-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);height:28px;padding:0 12px;display:flex;align-items:center;background:var(--ink);color:var(--bg);font:600 12px var(--font-mono);z-index:1;white-space:nowrap;transition:background .4s}
 .ac-badge.is-on{background:var(--accent);color:var(--on-accent)}
 .ac-badge:disabled{background:var(--sunk);color:var(--ink-3)}
-.ac-controls{display:flex;gap:8px;align-items:center;padding:0 var(--pad) var(--gap)}
+.ac-controls{display:grid;grid-template-columns:minmax(104px,1.05fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;padding:0 var(--pad) var(--gap);min-width:0}
 .ac-controls.is-disabled{opacity:.4;pointer-events:none}
-.cycle{height:var(--ctl);padding:0 10px;background:var(--raised);display:flex;gap:8px;align-items:center;font-weight:600;transition:background .2s}
+.ac-controls .stepper{width:100%}
+.cycle{height:var(--ctl);padding:0 8px;background:var(--raised);display:flex;gap:6px;align-items:center;font-weight:600;transition:background .2s;min-width:0}
 .cycle:hover{background:var(--sunk)}
-.cycle i{font-style:normal;font-weight:400;color:var(--ink-3)}
+.cycle i{font-style:normal;font-weight:400;color:var(--ink-3);flex:none}
+.cycle .pick{flex:1;min-width:0;overflow:hidden}
+.cycle .pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-view .role-tags{overflow:visible;flex-wrap:wrap;justify-content:flex-end}
 .timeline{padding:calc(var(--gap) + 14px) var(--pad) calc(var(--gap) + 8px);box-shadow:inset 0 -1px 0 var(--hair)}
 .timeline-line{position:relative;height:2px;background:var(--ink);margin:0 8px}
 .timeline-line b{position:absolute;top:-4px;width:10px;height:10px;margin-left:-5px;background:var(--accent);border-radius:50%;transition:left .5s var(--ease)}
@@ -410,7 +414,7 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 .toast button{color:var(--accent-2);font-weight:600}
 .column{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
 .row--note{min-height:40px;font-size:12.5px}
-.swap{display:grid;justify-items:end;align-items:center}.swap>*{grid-area:1/1}.swap-text{transition:opacity .2s}
+.swap{display:grid;justify-items:end;align-items:center;min-width:0;max-width:100%}.swap>*{grid-area:1/1}.swap-text{transition:opacity .2s;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .swap:has(.btn--defer:not(:disabled)) .swap-text{opacity:0}
 .swap:has(.btn--defer[data-visible="true"]) .swap-text{opacity:0}
 .btn--defer[data-visible="true"]:disabled{opacity:.45;pointer-events:none}
@@ -434,6 +438,7 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 }
 @container (max-width:760px){
   .main{--pad:16px}
+  .room-view{grid-template-columns:1fr}
   .tree{gap:28px}
   .nav{padding:0 8px}.nav-tab{padding:0 9px}.nav-status span{display:none}
   .range input[type=range]{width:84px}.range .field{width:58px}

@@ -6,15 +6,19 @@ vi.mock("../api", () => ({
   apiGet: vi.fn(),
   getFaceGalleryCaptureImage: vi.fn(),
   recordingFramePair: vi.fn(),
+  roomControl: vi.fn(),
   sendControl: vi.fn(),
+  setDoorAccess: vi.fn(),
   setFaceGalleryReviewAction: vi.fn(),
   setRecordingPassageIdentity: vi.fn(),
+  setRoomAutomation: vi.fn(),
 }));
 vi.mock("../components/CameraPreview", () => ({ CameraPreview: ({ notice }: { notice?: string }) => notice ? <div role="status">{notice}</div> : null }));
 import {
   apiGet,
   getFaceGalleryCaptureImage,
   recordingFramePair,
+  roomControl,
   sendControl,
   setFaceGalleryReviewAction,
 } from "../api";
@@ -34,6 +38,7 @@ beforeEach(() => {
   vi.mocked(getFaceGalleryCaptureImage).mockReset();
   vi.mocked(getFaceGalleryCaptureImage).mockResolvedValue("data:image/png;base64,AA==");
   vi.mocked(recordingFramePair).mockReset();
+  vi.mocked(roomControl).mockReset();
   vi.mocked(setFaceGalleryReviewAction).mockReset();
   host = document.createElement("div");
   root = createRoot(host);
@@ -813,6 +818,41 @@ it("does not poll room devices while their page is hidden", async () => {
   await act(async () => root.render(<RoomPage active={false} />));
   await act(async () => vi.advanceTimersByTimeAsync(30000));
   expect(apiGet).toHaveBeenCalledTimes(1);
+});
+
+it("sends AC power immediately and keeps accepted light state through stale Tuya readback", async () => {
+  const roomState = {
+    available: true,
+    ac: { power: false, temperature: 24, mode: "cool", fan: "low" },
+    lights: { front: false, back: false },
+    lights_online: true,
+    automation: { policy: { enabled: false }, inside: { total: 0, named: [] }, state: "disabled" },
+    door: { policy: { enabled: false, allowed_roles: [], relock_seconds: 30 } },
+  };
+  vi.mocked(apiGet).mockResolvedValue(roomState);
+  vi.mocked(roomControl).mockImplementation(async (payload) => {
+    const command = payload as Record<string, unknown>;
+    if (command.target === "ac") {
+      return { accepted: true, target: "ac", ac: { power: true, temperature: 24, mode: "cool", fan: "low" } };
+    }
+    return { accepted: true, target: "light", load: "front", state: true };
+  });
+
+  await act(async () => root.render(<RoomPage active />));
+  const ac = host.querySelector<HTMLButtonElement>(".ac-badge")!;
+  expect(ac.textContent).toContain("off");
+  await act(async () => ac.click());
+  expect(roomControl).toHaveBeenCalledWith({
+    target: "ac", power: true, temperature: 24, mode: "cool", fan: "low",
+  });
+  expect(ac.textContent).toContain("24°C");
+
+  const front = [...host.querySelectorAll<HTMLButtonElement>(".zone-btn")]
+    .find((button) => button.textContent?.includes("Front"))!;
+  await act(async () => front.click());
+  expect(front.textContent).toContain("On");
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
+  expect(front.textContent).toContain("On");
 });
 
 function candidateReport(): FaceGalleryReviewPayload {
