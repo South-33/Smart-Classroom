@@ -1390,7 +1390,7 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
     assert labels == ["Alice", "Bob ?", "Carol ?"]
 
 
-def test_recording_review_boxes_match_live_preview_stroke(monkeypatch) -> None:
+def test_recording_review_boxes_use_chroma_safe_stroke(monkeypatch) -> None:
     thicknesses: list[int] = []
     original = cv2.rectangle
 
@@ -1415,7 +1415,7 @@ def test_recording_review_boxes_match_live_preview_stroke(monkeypatch) -> None:
         show_labels=False,
     )
 
-    assert thicknesses == [1]
+    assert thicknesses == [2]
 
 
 def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypatch) -> None:

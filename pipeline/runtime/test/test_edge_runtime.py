@@ -1600,7 +1600,7 @@ def test_preview_batches_dense_same_color_boxes_with_exact_pixels(monkeypatch) -
     expected = frame.copy()
     for snapshot in snapshots:
         x1, y1, x2, y2 = snapshot.bbox
-        cv2.rectangle(expected, (x1, y1), (x2, y2), (0, 190, 255), 1)
+        cv2.rectangle(expected, (x1, y1), (x2, y2), (0, 190, 255), 2)
 
     calls: list[int] = []
     original_polylines = cv2.polylines
@@ -1647,7 +1647,7 @@ def test_preview_box_batching_preserves_mixed_color_overlap_order() -> None:
             (x1, y1),
             (x2, y2),
             _preview_color(snapshot),
-            1,
+            2,
         )
 
     rendered = annotate_preview(
@@ -1660,6 +1660,33 @@ def test_preview_box_batching_preserves_mixed_color_overlap_order() -> None:
     )
 
     np.testing.assert_array_equal(rendered, expected)
+
+
+def test_preview_box_color_survives_yuv420_chroma_subsampling() -> None:
+    frame = np.full((180, 320, 3), 240, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        pose_keypoints=None,
+        bbox=(41, 51, 201, 151),
+        is_known=False,
+        label="Unknown",
+        pad_status="ambiguous",
+        track_id=1,
+    )
+
+    rendered = annotate_preview(
+        frame,
+        (snapshot,),
+        scale=1.0,
+        copy=False,
+        show_pose=False,
+        show_labels=False,
+    )
+    yuv420 = cv2.cvtColor(rendered, cv2.COLOR_BGR2YUV_I420)
+    decoded = cv2.cvtColor(yuv420, cv2.COLOR_YUV2BGR_I420)
+
+    blue, green, red = (int(value) for value in decoded[80, 41])
+    assert red - blue > 150
+    assert green - blue > 100
 
 
 def test_preview_identity_badge_uses_confirmed_name_and_spoof_state() -> None:

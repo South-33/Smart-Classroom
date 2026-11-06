@@ -238,7 +238,7 @@ def annotate_preview(
             pending_box_contours,
             True,
             pending_box_color,
-            1,
+            2,
         )
         pending_box_color = None
         pending_box_contours = []
@@ -289,7 +289,7 @@ def annotate_preview(
             if show_pose:
                 # Pose strokes are intentionally interleaved with each
                 # snapshot's box. Preserve that debug-view draw order exactly.
-                cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 1)
+                cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 2)
             else:
                 if pending_box_color is not None and box_color != pending_box_color:
                     flush_box_run()

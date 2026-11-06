@@ -1996,10 +1996,10 @@ class RecordingLibrary:
                     if x2 > x1 and y2 > y1:
                         scaled_bbox = (x1, y1, x2, y2)
                         if show_boxes:
-                            # Match the live preview renderer. Saved review should
-                            # not make the same person box look heavier merely
-                            # because the pixels came from retained footage.
-                            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 1, cv2.LINE_AA)
+                            # Two pixels preserve the box color through chroma-subsampled
+                            # video/JPEG paths. A one-pixel colored line can collapse to
+                            # neutral gray when it lands on an odd YUV420 sample row/column.
+                            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2, cv2.LINE_AA)
                 except (TypeError, ValueError):
                     pass
 
