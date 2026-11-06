@@ -53,5 +53,13 @@
     "state_change": "one bounded original-count scalar per existing FIFO age slot"
   },
   "interpretation": "The current transition token aliases a clean one-person source and a partial consumption from a larger same-tick source batch when their pooled descriptor is equal. The proposed deterministic gate breaks that exact ambiguity without changing clean sparse-handoff or simple pair-decoy transitions in the debug probes. Its historical effect is concentrated almost entirely in dense-crowd transitions; 43/49 attenuated transitions are in negative exit-label windows and 6/49 are in positive dense-exit windows, so it is strongly safety-aligned but must still pass fresh recall gates. If the active 7401-family candidate still loses FP/duplicate selectivity, this is a smaller next representation change than adding learned dispersion features or residual capacity.",
-  "next_action_if_7401_fails_selectivity": "With fresh seeds, keep frozen P065, the age-separated 3 s FIFO, the existing 384 trainable parameters, decoder, thresholds, positive handoff supervision and explicit pair-decoy negatives. Add only the deterministic partial-consumption ambiguity gate and corresponding invariance smoke. Do not retune 7401-family seeds."
+  "next_action_if_7401_fails_selectivity": "With fresh seeds, keep frozen P065, the age-separated 3 s FIFO, the existing 384 trainable parameters, decoder, thresholds, positive handoff supervision and explicit pair-decoy negatives. Add only the deterministic partial-consumption ambiguity gate and corresponding invariance smoke. Do not retune 7401-family seeds.",
+  "implementation_smoke": {
+    "trainable_parameters": 384,
+    "clean_one_person_max_abs_vs_current_fifo": 0.0,
+    "full_four_source_consumption_max_abs_vs_current_fifo": 0.0,
+    "partial_one_of_four_gate": 0.25,
+    "partial_residual_delta_ratio_vs_current_fifo": 0.25000008940696716,
+    "model_capacity_changed": false
+  }
 }
