@@ -1,7 +1,7 @@
 {
   "architecture": "Freeze P065. Maintain only anonymous normalized pending inside-loss capacity and its mean endpoint descriptors for at most 3000 ms. At an outside-birth tick, consume matching capacity once and form a 20D token from matched count; source and destination confidence, association quality, motion, cx, cy, height and observed-span descriptors; plus normalized age. Concatenate the gated frozen P065 exit logits, apply a 22->16->2 bias-free residual, and zero-initialize the final layer. Entry is exact P065.",
   "date": "2026-11-06",
-  "helper_sha256": "ec22a99c8ae0fe6aec4f9319c8fc770ebde11561ebeb500822c3e1eb1a433e37",
+  "helper_sha256": "b974e44b0d2ad6a8d5486803f62dbd7024b5c8f45074ceb0cb90d1a96e2a9dac",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras, or exposed to this model.",
   "if_validation_fails": "Reject before independent dev. Do not retune the consumed split, geometry fields, transition age, labels, thresholds, family weights or architecture.",
   "if_validation_passes": "Freeze exact selected state before generating untouched independent dev. If dev passes, separately freeze a fresh synthetic holdout before reviewed-real replay.",
@@ -41,9 +41,9 @@
       "scale": 0.005,
       "tangential_edge_transfer": 16
     },
-    "independent_dev_seed": 2026127103,
+    "independent_dev_seed": 2026127203,
     "learning_rate": 0.0005,
-    "model_seed": 2026127104,
+    "model_seed": 2026127204,
     "source_fps": [
       15.0,
       20.0,
@@ -60,7 +60,7 @@
       "scale": 0.005,
       "tangential_edge_transfer": 8
     },
-    "train_seed": 2026127101,
+    "train_seed": 2026127201,
     "training_device": "cuda",
     "transition_hidden_dim": 16,
     "transition_max_age_ms": 3000.0,
@@ -74,7 +74,7 @@
       "scale": 0.0025,
       "tangential_edge_transfer": 8
     },
-    "validation_seed": 2026127102
+    "validation_seed": 2026127202
   },
   "question": "Can restoring anonymous endpoint position, size and observed span make the one-shot inside-loss -> outside-birth transition selective enough to recover sparse handoff exits without broad false events or duplicate re-arming?",
   "reviewed_real_used": false,
@@ -93,7 +93,7 @@
     "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
     "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
     "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
-    "pipeline/passage/training/scene_crossing.py": "b8f1ebe923748b7f707615c34333cad9c07ed4cdc360477aab6f2a88fec08a66",
+    "pipeline/passage/training/scene_crossing.py": "404e21f0a8088da2b469cd034e6e55ca9fcf8004eec8f3de2d50473405979be7",
     "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
     "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
     "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
@@ -117,10 +117,12 @@
   "supervision_contract": "Broad synthetic examples keep physical-truth fixed-delay supervision. Only the subject-handoff-gap shard uses the existing causal cross-camera support-adaptive target. Source preservation is freed only around a P065-missed observable truth's actual label heatmap; all other positive timesteps preserve P065, and negatives remain no-increase constrained.",
   "technical_smoke": {
     "active_entry_max_abs_error_vs_P065": 0.0,
-    "active_exit_max_abs_delta": 0.3822927474975586,
+    "active_exit_max_abs_delta": 0.10264706611633301,
+    "camera_local_id_value_invariance_max_abs_error": 0.0,
     "epoch0_max_abs_error_vs_P065": 0.0,
     "expired_inside_loss_transitions": 0,
     "future_causality_max_abs_error": 0.0,
+    "geometry_lifecycle_dim": 40,
     "geometry_only_transition_token_max_abs_delta": 0.17000001668930054,
     "identity_values_used": false,
     "one_source_loss_emits_one_transition": true,

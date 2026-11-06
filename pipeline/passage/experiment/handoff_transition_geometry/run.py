@@ -21,6 +21,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator, Mapping, Sequence
 
 from pipeline.passage.training.resource_policy import configure_development_environment
@@ -66,13 +67,13 @@ BRANCH = ROOT / (
     "pipeline/passage/output/tmp/handoff-transition-geometry-v2-branch-20261106.pt"
 )
 
-DEBUG_SEED = 2026127190
+DEBUG_SEED = 2026127290
 PROTOCOL = deepcopy(base.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026127101,
-    "validation_seed": 2026127102,
-    "independent_dev_seed": 2026127103,
-    "model_seed": 2026127104,
+    "train_seed": 2026127201,
+    "validation_seed": 2026127202,
+    "independent_dev_seed": 2026127203,
+    "model_seed": 2026127204,
     "transition_max_age_ms": 3000.0,
     "transition_hidden_dim": 16,
     "broad_supervision_policy": training.SUPERVISION_PHYSICAL_TRUTH,
@@ -533,6 +534,56 @@ def _selective_training_examples(
     return output, stats
 
 
+def _geometry_identity_smoke() -> dict[str, Any]:
+    snapshot = SimpleNamespace(
+        confidence=0.88,
+        association_cost=0.17,
+        association_margin=0.42,
+        vx_750=-0.15,
+        vh_750=0.09,
+        cx=0.21,
+        cy=0.73,
+        height=0.34,
+        observed_span_ms=900.0,
+    )
+    edges = (
+        SimpleNamespace(
+            kind="loss", camera_role="inside", local_track_id=7, snapshot=snapshot
+        ),
+        SimpleNamespace(
+            kind="birth", camera_role="outside", local_track_id=11, snapshot=snapshot
+        ),
+    )
+    changed_ids = tuple(
+        SimpleNamespace(
+            kind=edge.kind,
+            camera_role=edge.camera_role,
+            local_track_id=edge.local_track_id + 9000,
+            snapshot=edge.snapshot,
+        )
+        for edge in edges
+    )
+    base = SimpleNamespace(
+        timestamps_ms=torch.tensor([50.0], dtype=torch.float32),
+        endpoint_edges=(edges,),
+    )
+    changed = SimpleNamespace(
+        timestamps_ms=base.timestamps_ms,
+        endpoint_edges=(changed_ids,),
+    )
+    packed = _geometry_lifecycle(base)
+    changed_packed = _geometry_lifecycle(changed)
+    identity_error = float((packed - changed_packed).abs().max().item())
+    if identity_error > 0.0:
+        raise RuntimeError(
+            f"geometry lifecycle depends on camera-local ID values: {identity_error}"
+        )
+    return {
+        "camera_local_id_value_invariance_max_abs_error": identity_error,
+        "geometry_lifecycle_dim": GEOMETRY_LIFECYCLE_DIM,
+    }
+
+
 @torch.inference_mode()
 def _technical_smoke() -> dict[str, Any]:
     device = torch.device("cpu")
@@ -660,6 +711,7 @@ def _technical_smoke() -> dict[str, Any]:
             f"deterministic={deterministic} trainable={trainable}"
         )
     return {
+        **_geometry_identity_smoke(),
         "smoke_device": str(device),
         "epoch0_max_abs_error_vs_P065": epoch0,
         "active_exit_max_abs_delta": exit_delta,
@@ -1093,3 +1145,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
