@@ -835,6 +835,16 @@ SOURCE_PRESERVATION_NOINCREASE = 2
 def _collate(batch: Sequence[SceneCrossingExample]):
     max_steps = max(len(example.timestamps_ms) for example in batch)
     batch_size = len(batch)
+    lifecycle_widths = {
+        int(example.lifecycle_events.shape[-1])
+        for example in batch
+        if example.lifecycle_events is not None
+    }
+    if len(lifecycle_widths) > 1:
+        raise ValueError(
+            f"scene crossing batch mixes lifecycle widths: {sorted(lifecycle_widths)}"
+        )
+    lifecycle_dim = next(iter(lifecycle_widths), LIFECYCLE_EVENT_DIM)
     people = torch.zeros(
         (batch_size, max_steps, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM),
         dtype=torch.float32,
@@ -846,7 +856,7 @@ def _collate(batch: Sequence[SceneCrossingExample]):
         (batch_size, max_steps, len(CAMERA_ROLES), CAMERA_META_DIM), dtype=torch.float32
     )
     lifecycle_events = torch.zeros(
-        (batch_size, max_steps, LIFECYCLE_EVENT_DIM), dtype=torch.float32
+        (batch_size, max_steps, lifecycle_dim), dtype=torch.float32
     )
     event_labels = torch.zeros(
         (batch_size, max_steps, len(DIRECTIONS), len(EVENT_LANES)),

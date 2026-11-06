@@ -2407,6 +2407,74 @@ def test_scene_crossing_collate_upweights_truth_free_sequences() -> None:
     assert torch.all(source_preservation_mode == SOURCE_PRESERVATION_FULL)
 
 
+def test_scene_crossing_collate_accepts_uniform_extended_lifecycle_width() -> None:
+    timestamps = torch.tensor((0.0, 50.0), dtype=torch.float64)
+    event_labels = torch.zeros(
+        (2, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32
+    )
+    lifecycle = torch.arange(80, dtype=torch.float32).reshape(2, 40)
+    example = SceneCrossingExample(
+        world_id="extended-lifecycle",
+        family="ordinary",
+        timestamps_ms=timestamps,
+        people=torch.zeros(
+            2, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM, dtype=torch.float32
+        ),
+        people_mask=torch.zeros(
+            2, len(CAMERA_ROLES), MAX_PEOPLE, dtype=torch.bool
+        ),
+        camera_meta=torch.zeros(
+            2, len(CAMERA_ROLES), CAMERA_META_DIM, dtype=torch.float32
+        ),
+        lifecycle_events=lifecycle,
+        event_labels=event_labels,
+        event_supervision_mask=torch.ones_like(event_labels),
+        truth_events=(),
+        observable_event_keys=frozenset(),
+    )
+
+    _people, _mask, _camera, batched_lifecycle, *_rest = _collate((example,))
+
+    assert batched_lifecycle.shape == (1, 2, 40)
+    assert torch.equal(batched_lifecycle[0], lifecycle)
+
+
+def test_scene_crossing_collate_rejects_mixed_lifecycle_widths() -> None:
+    from dataclasses import replace
+
+    timestamps = torch.tensor((0.0, 50.0), dtype=torch.float64)
+    event_labels = torch.zeros(
+        (2, len(DIRECTIONS), len(EVENT_LANES)), dtype=torch.float32
+    )
+    base = SceneCrossingExample(
+        world_id="base-lifecycle",
+        family="ordinary",
+        timestamps_ms=timestamps,
+        people=torch.zeros(
+            2, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM, dtype=torch.float32
+        ),
+        people_mask=torch.zeros(
+            2, len(CAMERA_ROLES), MAX_PEOPLE, dtype=torch.bool
+        ),
+        camera_meta=torch.zeros(
+            2, len(CAMERA_ROLES), CAMERA_META_DIM, dtype=torch.float32
+        ),
+        lifecycle_events=torch.zeros(2, LIFECYCLE_EVENT_DIM),
+        event_labels=event_labels,
+        event_supervision_mask=torch.ones_like(event_labels),
+        truth_events=(),
+        observable_event_keys=frozenset(),
+    )
+    extended = replace(
+        base,
+        world_id="extended-lifecycle",
+        lifecycle_events=torch.zeros(2, LIFECYCLE_EVENT_DIM + 16),
+    )
+
+    with pytest.raises(ValueError, match="mixes lifecycle widths"):
+        _collate((base, extended))
+
+
 def test_scene_crossing_collate_uses_one_sided_preservation_for_negative_reconstruction() -> None:
     timestamps = torch.tensor((0.0, 50.0), dtype=torch.float64)
     people = torch.zeros(
