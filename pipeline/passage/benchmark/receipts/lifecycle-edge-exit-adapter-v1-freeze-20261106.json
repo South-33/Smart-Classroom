@@ -1,0 +1,170 @@
+{
+  "architecture": "Freeze every P065 parameter. Reshape the existing lifecycle event tensor by camera and event kind, keep only normalized birth/loss counts, and pass each camera's two count impulses through one shared zero-initialized 2->64 bias-free linear projection added before the frozen P065 exit camera ReLU. The frozen joint, causal temporal stack, exit head, decoder and settlement then operate unchanged. Entry is exact P065.",
+  "date": "2026-11-06",
+  "decoder_contract": "Exact P065 thresholds and peak prominence; no calibration.",
+  "gap_helper": {
+    "path": "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py",
+    "sha256": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0"
+  },
+  "handoff_gap_confirmation": {
+    "path": "pipeline/passage/benchmark/receipts/subject-handoff-gap-confirmation-v2-result-20261106.json",
+    "sha256": "feb77d22e380a338bc802eefb179a6a2a221e98e6311b018ed6c0e06a08b7677"
+  },
+  "helper_sha256": "bcca499fbe43ee2123198225c85e567bc8bb3f6d2eacbfe4f79e580bca585d47",
+  "identity_policy": "The learned tensor contains only anonymous per-camera birth/loss counts. Tracker ID values, route identity, actor identity, recognition identity, ReID, lifecycle association cost/margin, and cross-camera correspondence are excluded.",
+  "if_fails": "Reject without tuning this architecture, thresholds, loss, selected gaps, or consumed split.",
+  "if_passes": "Freeze the selected state and a fresh synthetic holdout before any reviewed-real replay.",
+  "independent_dev_acceptance": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0
+  },
+  "kind": "passage_lifecycle_edge_exit_adapter_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "05cbc5b3a25bd8ab98e810582cb8f2fb37458b075f3bad73e3dfdeb2828cf846",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "75fd5b2eca5c0168b8a48e8456bebbd12b0710bedfc0dbf402474a19a53fcb00",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "edd8a55ca465298281e72dce79ed00af597239ce2d8378fef07f7d62e8095806",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "dev_handoff_gap_misses_min": 6,
+    "train_free_observable_exit_misses_min": 20,
+    "train_handoff_gap_misses_min": 10,
+    "train_handoff_negative_outside_birth_worlds_max": 0,
+    "train_handoff_positive_outside_birth_fraction_min": 0.95,
+    "validation_handoff_gap_misses_min": 3
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "handoff_gap_ms": [
+      600.0,
+      1200.0
+    ],
+    "handoff_gap_source_fps": 30.0,
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026126503,
+    "learning_rate": 0.0005,
+    "model_seed": 2026126504,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026126501,
+    "training_device": "cuda",
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026126502
+  },
+  "question": "Can the already-produced anonymous per-camera birth/loss edge counts recover confirmed low-score handoff-gap exits while broad P065 behavior stays exact or improves?",
+  "representation_smoke": {
+    "arms": [
+      "gap_1200ms",
+      "gap_600ms"
+    ],
+    "negative_with_inside_loss": 8,
+    "negative_with_outside_birth": 0,
+    "negative_worlds": 8,
+    "policy": "technical representation check only; seed is not reused for train/validation/dev",
+    "positive_with_inside_loss": 8,
+    "positive_with_outside_birth": 8,
+    "positive_worlds": 8,
+    "seed": 2026126591,
+    "worlds": 16
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selection_contract": "Epoch zero is eligible and bit-matches P065. Select validation lexicographically by handoff/broad FP, duplicates and wrong direction first, then balanced 600/1200 ms handoff TP, total handoff TP and broad TP. Independent dev is generated only if the frozen validation gate passes.",
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "supervision_contract": "Only observable P065-missed exit heatmap windows in target synthetic families are free to change. Target negatives use no-increase preservation. Unrelated worlds are source-preservation-only. No real data, thresholds, loss weights, family weights, post-filters or settlement values are selected.",
+  "technical_smoke": {
+    "active_entry_max_abs_error_vs_P065": 0.0,
+    "active_exit_max_abs_delta": 0.0023255348205566406,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "future_causality_max_abs_error": 0.0,
+    "identity_values_used": false,
+    "learned_lifecycle_features": [
+      "birth_count",
+      "loss_count"
+    ],
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "trainable_parameter_names": [
+      "lifecycle_camera.weight"
+    ],
+    "trainable_parameters": 128,
+    "zero_lifecycle_max_abs_error_vs_P065": 0.0
+  },
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0
+  }
+}
