@@ -37,9 +37,11 @@
     "same_model_seed": 2026127204,
     "same_train_seed": 2026127201,
     "same_validation_seed": 2026127202,
-    "started_at": "2026-11-06T21:45:57+07:00"
+    "started_at": "2026-11-06T21:45:57+07:00",
+    "stopped_at": "2026-11-06T21:50:29+07:00"
   },
   "reviewed_real_used": false,
   "schema_version": 1,
-  "scientific_disposition": "continue_same_frozen_deterministic_run_no_retuning"
+  "scientific_disposition": "superseded_by_invariant_rejection_before_epoch1",
+  "superseded_by": "pipeline/passage/benchmark/receipts/handoff-transition-geometry-v2-result-20261106.json"
 }
