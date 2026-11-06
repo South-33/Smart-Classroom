@@ -603,6 +603,20 @@ def _example_for_item(
     )
 
 
+def _atomic_torch_save(payload: Any, path: Path) -> None:
+    """Publish a derived Torch cache only after the complete payload is written."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(
+        f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp"
+    )
+    try:
+        torch.save(payload, temporary)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def build_examples(
     *,
     split: str,
@@ -663,27 +677,46 @@ def build_examples(
     )
     cache_path = _example_cache_path(binding)
     if cache_path.exists():
-        payload = torch.load(cache_path, map_location="cpu", weights_only=True, mmap=True)
-        if isinstance(payload, Mapping) and payload.get("binding") == binding:
-            rows = payload.get("examples")
-            if isinstance(rows, Sequence):
-                examples = [
-                    _example_from_cache(row, supervision_policy=supervision_policy)
-                    for row in rows
-                ]
-                print(
-                    json.dumps(
-                        {
-                            "phase": "build_cache_hit",
-                            "split": split,
-                            "worlds": len(examples),
-                            "seconds": round(time.perf_counter() - started, 3),
-                            "cache": str(cache_path),
-                        }
-                    ),
-                    flush=True,
-                )
-                return examples
+        try:
+            payload = torch.load(
+                cache_path,
+                map_location="cpu",
+                weights_only=True,
+                mmap=True,
+            )
+        except Exception as exc:
+            print(
+                json.dumps(
+                    {
+                        "phase": "build_cache_invalid",
+                        "split": split,
+                        "cache": str(cache_path),
+                        "error": type(exc).__name__,
+                    }
+                ),
+                flush=True,
+            )
+        else:
+            if isinstance(payload, Mapping) and payload.get("binding") == binding:
+                rows = payload.get("examples")
+                if isinstance(rows, Sequence):
+                    examples = [
+                        _example_from_cache(row, supervision_policy=supervision_policy)
+                        for row in rows
+                    ]
+                    print(
+                        json.dumps(
+                            {
+                                "phase": "build_cache_hit",
+                                "split": split,
+                                "worlds": len(examples),
+                                "seconds": round(time.perf_counter() - started, 3),
+                                "cache": str(cache_path),
+                            }
+                        ),
+                        flush=True,
+                    )
+                    return examples
     build_example = partial(
         _example_for_item,
         supervision_policy=supervision_policy,
@@ -761,8 +794,7 @@ def build_examples(
             "scene-crossing dataset source changed while examples were being built; "
             "discarding the mixed-source result and requiring a clean rerun"
         )
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
+    _atomic_torch_save(
         {
             "binding": binding,
             "examples": [_example_to_cache(example) for example in examples],

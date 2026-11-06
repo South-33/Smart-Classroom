@@ -64,6 +64,7 @@ from pipeline.passage.training.scene_crossing import (
     SOURCE_PRESERVATION_NONE,
     SUPERVISION_CAUSAL_SUPPORT,
     SceneCrossingExample,
+    _atomic_torch_save,
     _example_cache_binding,
     _collate,
     _event_focal_loss,
@@ -76,6 +77,43 @@ from pipeline.passage.training.scene_crossing import (
 from pipeline.passage.training.curriculum import DEFAULT_COUNTS
 from pipeline.passage.training.train import TruthEvent
 from pipeline.runtime.types import PersonTrack
+
+
+def test_scene_crossing_atomic_cache_save_publishes_complete_payload(tmp_path: Path) -> None:
+    path = tmp_path / "dataset.pt"
+    payload = {"binding": {"split": "atomic"}, "examples": [torch.arange(4)]}
+
+    _atomic_torch_save(payload, path)
+
+    assert path.exists()
+    assert not list(tmp_path.glob(".*.tmp"))
+    loaded = torch.load(path, map_location="cpu", weights_only=True)
+    assert loaded["binding"] == payload["binding"]
+    assert torch.equal(loaded["examples"][0], payload["examples"][0])
+
+
+def test_scene_crossing_atomic_cache_save_keeps_previous_cache_on_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "dataset.pt"
+    original = {"binding": {"split": "original"}, "examples": [torch.tensor([1.0])]}
+    torch.save(original, path)
+
+    real_save = torch.save
+
+    def fail_after_partial_write(payload, destination, *args, **kwargs):
+        real_save({"partial": True}, destination)
+        raise RuntimeError("injected cache write failure")
+
+    monkeypatch.setattr(torch, "save", fail_after_partial_write)
+
+    with pytest.raises(RuntimeError, match="injected cache write failure"):
+        _atomic_torch_save({"binding": {"split": "replacement"}}, path)
+
+    loaded = torch.load(path, map_location="cpu", weights_only=True)
+    assert loaded["binding"] == original["binding"]
+    assert not list(tmp_path.glob(".*.tmp"))
 
 
 def test_scene_crossing_reconstruction_specs_are_cache_bound_without_changing_base_cache() -> None:
