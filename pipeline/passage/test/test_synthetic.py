@@ -676,9 +676,11 @@ def test_handoff_reacquisition_curriculum_forces_same_track_reappearance() -> No
         handoff_robustness=4,
     )
     items = build_curriculum(
-        split="unit-same-track-reacquisition",
+        split="handoff-transition-decoy-fifo-v1-train-broad",
         counts=counts,
-        base_seed=9876,
+        # This exact split/seed exposed a false curriculum failure when camera
+        # randomization made every recoverable blackout respawn a new local ID.
+        base_seed=2026127601,
     )
     negative = next(
         item
@@ -686,7 +688,9 @@ def test_handoff_reacquisition_curriculum_forces_same_track_reappearance() -> No
         if item.world.pattern == "inside_reacquisition_negative"
     )
     actor = negative.world.actors[0]
+    assert negative.world.seed == 4316856420717659555
     visibility = dict((negative.observation_options or {}).get("visibility") or {})
+    camera = dict((negative.observation_options or {}).get("camera") or {})
     blackouts = tuple(visibility.get("forced_actor_blackout_progress") or ())
     inside_blackouts = [row for row in blackouts if row[0] == "inside"]
 
@@ -695,6 +699,7 @@ def test_handoff_reacquisition_curriculum_forces_same_track_reappearance() -> No
     assert sum(width < 0.08 for width in widths) == 3
     assert sum(width >= 0.104 for width in widths) == 1
     assert all(row[1] == actor.actor_id for row in inside_blackouts)
+    assert camera == {"randomize_geometry": 0.0}
 
     build = samples_for_world(negative, include_pose=False)
     assert build.reacquired_actor_role_pairs >= 1

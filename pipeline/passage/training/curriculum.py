@@ -151,14 +151,11 @@ def build_curriculum(
     base_seed: int = 20260916,
     family_specs: Sequence[Mapping[str, Any]] = (),
     family_count: int = 100,
-    handoff_robustness_seed_attempt: int = 0,
 ) -> tuple[CurriculumWorld, ...]:
     """Build one deterministic, mixed two-camera synthetic population."""
 
     if not split.strip():
         raise ValueError("split must not be empty")
-    if handoff_robustness_seed_attempt < 0:
-        raise ValueError("handoff_robustness_seed_attempt must be non-negative")
     for field in fields(counts):
         value = int(getattr(counts, field.name))
         if value < 0:
@@ -273,7 +270,6 @@ def build_curriculum(
             counts.handoff_robustness,
             split=_family_split(split, "handoff-robustness"),
             base_seed=base_seed + 83,
-            seed_attempt=handoff_robustness_seed_attempt,
         )
         for world in handoff_worlds:
             observation_options = None
@@ -340,9 +336,15 @@ def build_curriculum(
                         for base in (0.078, 0.288, 0.578, 0.788)
                     )
                 observation_options = {
-                    # The blackout owns this matched churn mechanism. A random
-                    # low-confidence regime can otherwise remove every detection
-                    # before TrackTrack, so no retirement or reacquisition is tested.
+                    # This family owns a tracker churn/reacquisition mechanism, not
+                    # a camera-pose stress test. Camera randomization can move the
+                    # churn actor far enough that every recoverable blackout causes
+                    # a new ID, erasing the requested same-ID reacquisition. Broad
+                    # camera variation is covered by the other curriculum families.
+                    "camera": {"randomize_geometry": 0.0},
+                    # A random low-confidence regime can likewise remove every
+                    # detection before TrackTrack, so no retirement or reacquisition
+                    # is tested.
                     "detector": dict(_ISOLATED_FRAGMENTATION_DETECTOR, confidence_scale=1.0),
                     "visibility": {
                         "forced_actor_blackout_progress": (

@@ -839,7 +839,6 @@ def generate_handoff_robustness_worlds(
     *,
     split: str,
     base_seed: int = 20260906,
-    seed_attempt: int = 0,
 ) -> list[CrowdedWorld]:
     """Generate matched same-side churn negatives and sparse-exit positives.
 
@@ -852,8 +851,6 @@ def generate_handoff_robustness_worlds(
 
     if count <= 0:
         raise ValueError("count must be positive")
-    if seed_attempt < 0:
-        raise ValueError("seed_attempt must be non-negative")
     worlds: list[CrowdedWorld] = []
     for index in range(count):
         variant = index % 8
@@ -868,12 +865,7 @@ def generate_handoff_robustness_worlds(
             "inside_fragmented_retreat_negative",
             "fragmented_exit_handoff",
         )[variant]
-        namespace = (
-            f"{split}:{pattern}"
-            if seed_attempt == 0
-            else f"{split}:{pattern}:retry:{seed_attempt}"
-        )
-        seed = _world_seed(base_seed, namespace, index)
+        seed = _world_seed(base_seed, f"{split}:{pattern}", index)
         rng = random.Random(seed)
         if pattern in {
             "inside_fragmented_retreat_negative",
