@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_same_tick_pooling_alias_v1_result",
+  "schema_version": 1,
+  "question": "Can different anonymous endpoint sets collapse to the same lifecycle tensor before the handoff FIFO sees them?",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "probe_method": "Invoke the frozen decoy challenger's _geometry_lifecycle packer on two one-tick inside-loss batches. Every endpoint field is identical except cx. Both batches contain two anonymous endpoints and therefore have the same normalized count and the same per-field means.",
+  "collision_case": {
+    "batch_a_cx": [0.2, 0.8],
+    "batch_b_cx": [0.4, 0.6],
+    "other_endpoint_fields_equal": true,
+    "max_abs_current_lifecycle_delta": 0.0,
+    "current_mean_cx": 0.5,
+    "mean_abs_cx_dispersion_a": 0.3,
+    "mean_abs_cx_dispersion_b": 0.1
+  },
+  "current_contract": {
+    "same_tick_grouping": "camera_role x lifecycle_kind",
+    "count": "min(1, endpoint_count / MAX_PEOPLE)",
+    "descriptor_reduction": "arithmetic mean",
+    "fifo_effect": "A same-age batch keeps one aggregate descriptor. If later births consume only part of its anonymous capacity, each partial consumption reuses that same aggregate descriptor."
+  },
+  "interpretation": "The current lifecycle representation is non-injective before the FIFO: physically different anonymous endpoint sets can become exactly identical learned inputs. The failure is not caused by model capacity. A permutation-invariant spread statistic can distinguish this demonstrated collision without tracker-ID values or cross-camera correspondence.",
+  "next_action_if_decoy_fifo_fails_selectivity": "Do not enlarge the residual or retune the consumed 7401-family split. Keep P065, age-separated FIFO semantics, 3 s expiry, decoder and thresholds fixed. Test the smallest upstream representation change that preserves anonymous within-tick dispersion in addition to the existing mean, with fresh seeds and the same zero-regression gates.",
+  "constraints": {
+    "tracker_id_values_used": false,
+    "cross_camera_identity_used": false,
+    "reid_used": false,
+    "route_identity_used": false
+  },
+  "source_hashes": {
+    "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "97c1c7dcaae5a63078627ea3d769e23d3768030428be9084fe8cbb95fc8fca0a",
+    "pipeline/passage/scene_crossing.py": "a457782047a40e1e5453b7120ef67ace1121fa1081469476db234ecf2a2a5374"
+  }
+}
