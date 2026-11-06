@@ -61,5 +61,12 @@
     "partial_one_of_four_gate": 0.25,
     "partial_residual_delta_ratio_vs_current_fifo": 0.25000008940696716,
     "model_capacity_changed": false
+  },
+  "runtime_step_parity_smoke": {
+    "trainable_parameters": 384,
+    "transition_head_active": true,
+    "max_abs_step_vs_sequence": 1.430511474609375e-06,
+    "mean_abs_step_vs_sequence": 3.266491432896146e-07,
+    "passes_existing_directional_1e-5_tolerance": true
   }
 }
