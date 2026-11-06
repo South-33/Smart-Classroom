@@ -119,14 +119,18 @@ class DisplayPower:
 
     def _snapshot(self) -> dict[str, Any]:
         output = self._xset("q")
-        if not re.search(r"DPMS is (Enabled|Disabled)", output):
+        dpms = re.search(r"DPMS is (Enabled|Disabled)", output)
+        if dpms is None:
             raise RuntimeError("This display does not report power-management support")
-        match = re.search(r"Monitor is (On|Off|Standby|Suspend)\b", output)
+        monitor = re.search(r"Monitor is (On|Off|Standby|Suspend)\b", output)
+        # Xorg may omit the Monitor line when DPMS is disabled. Disabled DPMS
+        # means X11 cannot put the display to sleep, so report it as on.
+        on = monitor.group(1) == "On" if monitor else dpms.group(1) == "Disabled"
         mode = self._requested_mode()
         return {
             "mode": mode,
             "requested_on": None if mode in ("auto", "daytime") else mode == "on",
-            "on": match.group(1) == "On" if match else None,
+            "on": on,
             "idle_seconds": LCD_IDLE_SECONDS,
             "schedule": {
                 "start": f"{LCD_DAYTIME_START_HOUR:02}:00",
@@ -140,10 +144,15 @@ class DisplayPower:
             return self._snapshot()
 
     def _apply(self, on: bool) -> None:
-        # The terminal owns activity timing. X11 idle timers and screenshot
-        # requests must not compete with that policy.
-        self._xset("s", "off", "+dpms", "dpms", "0", "0", "0",
-                   "dpms", "force", "on" if on else "off")
+        # The terminal owns all screen power timing. Enable DPMS only long
+        # enough to issue an explicit state change; while awake, disable it so
+        # X11 cannot independently put the panel back to sleep.
+        self._xset(
+            "s", "off", "+dpms", "dpms", "0", "0", "0",
+            "dpms", "force", "on" if on else "off",
+        )
+        if on:
+            self._xset("-dpms")
 
     def restore(self) -> None:
         with self._lock:

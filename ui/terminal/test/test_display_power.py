@@ -37,6 +37,27 @@ def test_saved_power_survives_a_new_terminal_owner(tmp_path, monkeypatch):
     assert list(path.parent.iterdir()) == [path]
 
 
+def test_wake_forces_on_then_disables_dpms(tmp_path, monkeypatch):
+    calls = []
+    power = DisplayPower(tmp_path / "display.json")
+    monkeypatch.setattr(power, "_xset", lambda *args: calls.append(args) or "")
+
+    power._apply(True)
+
+    assert calls[0][-2:] == ("force", "on")
+    assert calls[1] == ("-dpms",)
+
+
+def test_disabled_dpms_without_monitor_line_is_awake(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        DisplayPower,
+        "_xset",
+        staticmethod(lambda *args: "DPMS is Disabled\n"),
+    )
+
+    assert DisplayPower(tmp_path / "display.json").snapshot() == display_state("daytime", True)
+
+
 def test_display_read_does_not_change_power_or_create_settings(tmp_path, monkeypatch):
     calls = []
 

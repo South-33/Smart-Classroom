@@ -41,8 +41,10 @@ Recording dates and this schedule share the campus-clock owner. Manual On/Off
 persists until another mode is selected. Saved choices remain in
 `~/.config/smartcampus/display.json`; legacy booleans retain manual meaning.
 New installs default to Daytime. Automatic transitions do not write files. X11
-idle timers remain disabled. Reported power is X11 state, not a physical
-backlight measurement.
+idle timers remain disabled. Every wake (manual On, Daytime or Auto activity)
+forces the panel on and then disables DPMS; a sleep transition re-enables DPMS
+only to force the panel off. Reported power is X11 state, not a physical backlight
+measurement.
 
 Awake/unknown power keeps the configured redraw rate. While X11 reports sleep,
 redraws match the remote LCD capture's 4 FPS; one power read per second restores
