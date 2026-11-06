@@ -248,35 +248,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
     }
   }
 
-  async function setAcPower(power: boolean) {
-    if (!room || acWorking) return;
-    const previous = acDraft;
-    const next = { ...acDraft, power };
-    setAcDraft(next);
-    markAcDirty(false);
-    setAcWorking(true);
-    try {
-      const result = await roomControl({ target: "ac", ...next });
-      const accepted = record(result.ac);
-      const applied: AcDraft = {
-        power: accepted.power == null ? power : Boolean(accepted.power),
-        temperature: number(accepted.temperature, next.temperature),
-        mode: text(accepted.mode, next.mode),
-        fan: text(accepted.fan, next.fan),
-      };
-      setAcDraft(applied);
-      setRoom((current) => current ? { ...current, ac: applied } : current);
-      setError(null);
-      window.setTimeout(() => void refresh(), 1500);
-    } catch (reason) {
-      setAcDraft(previous);
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setAcWorking(false);
-    }
-  }
-
-  async function applyAc() {
+  async function saveAc() {
     setAcWorking(true);
     try {
       const result = await roomControl({ target: "ac", ...acDraft });
@@ -356,24 +328,63 @@ export function RoomPage({ active = true }: { active?: boolean }) {
           <header className="card-h">
             <b>Now</b>
             <span className="card-m">
-              <span className="swap">
-                <span className="swap-text">{controlUnavailable ? <span className="is-bad">Control unavailable</span> : "IR state · last accepted command"}</span>
-                <button className="btn btn--defer" data-visible={acDirty ? "true" : "false"} type="button" onClick={() => void applyAc()} disabled={!acDirty || acWorking || !roomReady}>{acWorking ? "Applying…" : "Apply"}</button>
-              </span>
+              {controlUnavailable ? <span className="is-bad">Control unavailable</span> : "IR remote · sends on Save"}
             </span>
           </header>
 
-          <div className="plan">
-            <button
-              className={`ac-badge ${acDraft.power && roomReady ? "is-on" : ""}`}
-              type="button"
-              disabled={!roomReady || acWorking}
-              aria-pressed={acDraft.power}
-              title="Turn the AC on or off now. Tuya confirms the IR command, but the AC has no physical readback."
-              onClick={() => void setAcPower(!acDraft.power)}
-            >
-              {!roomReady ? "AC · unknown" : acDraft.power ? `AC · ${acDraft.temperature}°C · ${cap(acDraft.mode)}` : "AC · off"}
-            </button>
+          <div className="ac-remote">
+            <div className="ac-remote-head">
+              <div>
+                <b>Air conditioner</b>
+                <span>{roomReady ? `Last sent: ${Boolean(record(room?.ac).power) ? "On" : "Off"} · ${number(record(room?.ac).temperature, acDraft.temperature)}°C · ${cap(text(record(room?.ac).mode, acDraft.mode))} · ${cap(text(record(room?.ac).fan, acDraft.fan))}` : "Last sent unavailable"}</span>
+              </div>
+              <Switch
+                checked={acDraft.power}
+                label={acDraft.power ? "On" : "Off"}
+                ariaLabel="AC power command"
+                disabled={!roomReady || acWorking}
+                title="This is the command that will be sent when you save. The IR AC has no physical readback."
+                onChange={(power) => { setAcDraft((value) => ({ ...value, power })); markAcDirty(true); }}
+              />
+            </div>
+
+            <div className="ac-controls">
+              <div className="stepper" role="group" aria-label="Temperature">
+                <button type="button" disabled={acWorking} aria-label="Cooler" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}>−</button>
+                <b>{acDraft.temperature}°C</b>
+                <button type="button" disabled={acWorking} aria-label="Warmer" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}>+</button>
+              </div>
+              <div className="cycle"><i>Mode</i>
+                <Picker
+                  className="pick--inline"
+                  ariaLabel="AC mode"
+                  value={acDraft.mode}
+                  disabled={acWorking}
+                  options={["cool", "dry", "fan", "auto", "heat"].map((mode) => ({ value: mode, label: cap(mode) }))}
+                  onChange={(mode) => { setAcDraft((value) => ({ ...value, mode })); markAcDirty(true); }}
+                />
+              </div>
+              <div className="cycle"><i>Fan</i>
+                <Picker
+                  className="pick--inline"
+                  ariaLabel="AC fan"
+                  value={acDraft.fan}
+                  disabled={acWorking}
+                  options={["auto", "low", "medium", "high"].map((fan) => ({ value: fan, label: cap(fan) }))}
+                  onChange={(fan) => { setAcDraft((value) => ({ ...value, fan })); markAcDirty(true); }}
+                />
+              </div>
+            </div>
+
+            <div className="ac-remote-save">
+              <span className="muted">{acDirty ? "Pending command not sent" : "No pending changes"}</span>
+              <button className="btn" type="button" onClick={() => void saveAc()} disabled={!acDirty || acWorking || !roomReady}>{acWorking ? "Saving…" : "Save"}</button>
+            </div>
+          </div>
+
+          <div className="room-lights">
+            <div className="room-section-label">Lights</div>
+            <div className="plan">
             {(["front", "back"] as const).map((load) => {
               const on = lightState(load);
               return (
@@ -391,33 +402,6 @@ export function RoomPage({ active = true }: { active?: boolean }) {
                 </button>
               );
             })}
-          </div>
-
-          <div className={`ac-controls ${acDraft.power && roomReady ? "" : "is-disabled"}`}>
-            <div className="stepper" role="group" aria-label="Temperature">
-              <button type="button" disabled={acWorking} aria-label="Cooler" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}>−</button>
-              <b>{acDraft.temperature}°C</b>
-              <button type="button" disabled={acWorking} aria-label="Warmer" onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}>+</button>
-            </div>
-            <div className="cycle"><i>Mode</i>
-              <Picker
-                className="pick--inline"
-                ariaLabel="AC mode"
-                value={acDraft.mode}
-                disabled={acWorking}
-                options={["cool", "dry", "fan", "auto", "heat"].map((mode) => ({ value: mode, label: cap(mode) }))}
-                onChange={(mode) => { setAcDraft((value) => ({ ...value, mode })); markAcDirty(true); }}
-              />
-            </div>
-            <div className="cycle"><i>Fan</i>
-              <Picker
-                className="pick--inline"
-                ariaLabel="AC fan"
-                value={acDraft.fan}
-                disabled={acWorking}
-                options={["auto", "low", "medium", "high"].map((fan) => ({ value: fan, label: cap(fan) }))}
-                onChange={(fan) => { setAcDraft((value) => ({ ...value, fan })); markAcDirty(true); }}
-              />
             </div>
           </div>
           {error ? <div className="row row--note is-warn"><span>{error}</span></div> : null}

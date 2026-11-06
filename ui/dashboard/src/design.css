@@ -280,23 +280,27 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 /* ==========================================================================
    9. ROOM
    ========================================================================== */
-.plan{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:2px;height:var(--plan);margin:calc(var(--gap) + 6px) var(--pad) var(--gap)}
+.plan{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:2px;height:var(--plan);margin:0 var(--pad) var(--gap)}
 .zone-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--raised);color:var(--ink-3);transition:background .5s var(--ease),color .5s}
 .zone-btn b{color:var(--ink);font-weight:600}
 .zone-btn:hover:not(:disabled):not(.is-lit){background:var(--sunk)}
 .zone-btn.is-lit{background:var(--lit);color:var(--lit-ink)}
 .zone-btn:disabled{background:var(--sunk)}
-.ac-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);height:28px;padding:0 12px;display:flex;align-items:center;background:var(--ink);color:var(--bg);font:600 12px var(--font-mono);z-index:1;white-space:nowrap;transition:background .4s}
-.ac-badge.is-on{background:var(--accent);color:var(--on-accent)}
-.ac-badge:disabled{background:var(--sunk);color:var(--ink-3)}
-.ac-controls{display:grid;grid-template-columns:minmax(104px,1.05fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;padding:0 var(--pad) var(--gap);min-width:0}
-.ac-controls.is-disabled{opacity:.4;pointer-events:none}
+.ac-remote{margin:0 var(--pad) var(--gap);background:var(--raised);padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.ac-remote-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-width:0}
+.ac-remote-head>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ac-remote-head>div>b{font-size:13px}.ac-remote-head>div>span{color:var(--ink-3);font:11px var(--font-mono);white-space:normal}
+.ac-controls{display:grid;grid-template-columns:minmax(104px,1.05fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;min-width:0}
 .ac-controls .stepper{width:100%}
 .cycle{height:var(--ctl);padding:0 8px;background:var(--raised);display:flex;gap:6px;align-items:center;font-weight:600;transition:background .2s;min-width:0}
 .cycle:hover{background:var(--sunk)}
 .cycle i{font-style:normal;font-weight:400;color:var(--ink-3);flex:none}
 .cycle .pick{flex:1;min-width:0;overflow:hidden}
 .cycle .pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-remote-save{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.ac-remote-save .muted{font-size:11.5px;min-width:0}.ac-remote-save .btn{height:var(--ctl);flex:none}
+.room-lights{display:flex;flex-direction:column;gap:8px}
+.room-section-label{padding:0 var(--pad);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
 .room-view .role-tags{overflow:visible;flex-wrap:wrap;justify-content:flex-end}
 .timeline{padding:calc(var(--gap) + 14px) var(--pad) calc(var(--gap) + 8px);box-shadow:inset 0 -1px 0 var(--hair)}
 .timeline-line{position:relative;height:2px;background:var(--ink);margin:0 8px}

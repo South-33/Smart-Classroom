@@ -820,7 +820,7 @@ it("does not poll room devices while their page is hidden", async () => {
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
 
-it("sends AC power immediately and keeps accepted light state through stale Tuya readback", async () => {
+it("keeps AC edits pending until Save and preserves accepted light state through stale Tuya readback", async () => {
   const roomState = {
     available: true,
     ac: { power: false, temperature: 24, mode: "cool", fan: "low" },
@@ -839,13 +839,21 @@ it("sends AC power immediately and keeps accepted light state through stale Tuya
   });
 
   await act(async () => root.render(<RoomPage active />));
-  const ac = host.querySelector<HTMLButtonElement>(".ac-badge")!;
-  expect(ac.textContent).toContain("off");
-  await act(async () => ac.click());
+  const acPower = host.querySelector<HTMLInputElement>('input[aria-label="AC power command"]')!;
+  const warmer = host.querySelector<HTMLButtonElement>('button[aria-label="Warmer"]')!;
+  const save = host.querySelector<HTMLButtonElement>(".ac-remote-save .btn")!;
+  expect(acPower.checked).toBe(false);
+  await act(async () => acPower.click());
+  await act(async () => warmer.click());
+  expect(acPower.checked).toBe(true);
+  expect(roomControl).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("Pending command not sent");
+
+  await act(async () => save.click());
   expect(roomControl).toHaveBeenCalledWith({
-    target: "ac", power: true, temperature: 24, mode: "cool", fan: "low",
+    target: "ac", power: true, temperature: 25, mode: "cool", fan: "low",
   });
-  expect(ac.textContent).toContain("24°C");
+  expect(host.textContent).toContain("No pending changes");
 
   const front = [...host.querySelectorAll<HTMLButtonElement>(".zone-btn")]
     .find((button) => button.textContent?.includes("Front"))!;
