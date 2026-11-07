@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_newest_first_recency_1500_closure",
+  "date": "2026-11-07",
+  "decision": "close_1500ms_pending_retention_fallback_before_fresh_challenger",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "production_action": "none_P065_retained",
+  "parent_diagnostics": [
+    "pipeline/passage/benchmark/receipts/handoff-transition-recency-diagnostic-v1-result-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-newest-first-recency-horizon-diagnostic-v1-result-20261107.json"
+  ],
+  "reason": "The historical broad-only scan was incomplete for the sparse-handoff mechanism. A separate technical-only clean handoff-gap probe produced valid newest-first transitions older than 1500 ms, so shortening pending retention to 1500 ms would remove target evidence before the model can use it.",
+  "clean_handoff_probe": {
+    "seed": 2026128991,
+    "seed_policy": "technical-only; never used for train, validation or independent dev",
+    "worlds": 32,
+    "active_transitions": 16,
+    "source_age_ms_min": 700.0,
+    "source_age_ms_max": 1900.0,
+    "active_transitions_over_1500ms": 7,
+    "source_ages_ms": [1550.0, 900.0, 1300.0, 700.0, 1600.0, 1500.0, 1150.0, 1250.0, 1850.0, 1250.0, 1600.0, 1250.0, 1900.0, 1800.0, 1450.0, 1600.0]
+  },
+  "clean_decoy_probe": {
+    "seed": 2026128992,
+    "seed_policy": "technical-only; never used for train, validation or independent dev",
+    "worlds": 16,
+    "active_transitions": 17,
+    "source_age_ms_min": 50.0,
+    "source_age_ms_max": 2200.0,
+    "active_transitions_over_1500ms": 1
+  },
+  "implication": "Do not launch the proposed 1500 ms retention challenger. Keep active 8501 unchanged. If newest-first fails, choose a different mechanism or establish positive-mechanism coverage before freezing any shorter retention horizon."
+}
