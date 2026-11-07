@@ -1,0 +1,88 @@
+{
+  "data_policy": {
+    "candidate_selection": false,
+    "independent_dev_opened": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "v2_validation_reused_after_rejection": true
+  },
+  "date": "2026-11-08",
+  "decision": "close_threshold_only_rescue",
+  "decisive_rows": [
+    {
+      "accepted_ambiguous": 11,
+      "accepted_negative": 7,
+      "cutoff": 1.7556257247924805,
+      "duplicate_delta": 1,
+      "handoff_tp_gain": 7,
+      "overall_fp_delta": 6,
+      "wrong_direction_delta": 2
+    },
+    {
+      "accepted_ambiguous": 8,
+      "accepted_negative": 0,
+      "cutoff": 6.0,
+      "duplicate_delta": 1,
+      "handoff_tp_gain": 7,
+      "overall_fp_delta": 1,
+      "wrong_direction_delta": 0
+    },
+    {
+      "accepted_ambiguous": 5,
+      "accepted_negative": 0,
+      "cutoff": 20.0,
+      "duplicate_delta": 1,
+      "handoff_tp_gain": 3,
+      "overall_fp_delta": 1,
+      "wrong_direction_delta": 0
+    },
+    {
+      "accepted_ambiguous": 3,
+      "accepted_negative": 0,
+      "cutoff": 40.0,
+      "duplicate_delta": 0,
+      "handoff_tp_gain": 0,
+      "overall_fp_delta": 0,
+      "wrong_direction_delta": 0
+    },
+    {
+      "accepted_ambiguous": 0,
+      "accepted_negative": 0,
+      "cutoff": 60.0,
+      "duplicate_delta": 0,
+      "handoff_tp_gain": 0,
+      "overall_fp_delta": 0,
+      "wrong_direction_delta": 0
+    }
+  ],
+  "evaluation_stage": "consumed_validation_diagnosis",
+  "kind": "passage_handoff_candidate_hidden_verifier_v2_threshold_diagnosis",
+  "next_decision": "Do not run a threshold-only v3. Diagnose candidate utility on already-consumed synthetic train/validation: label each runtime candidate by its one-candidate settled-event effect, then ask whether frozen P065 hidden state contains stable information separating useful rescues from harmful/no-op broad candidates. Only a strong out-of-sample information result can justify a new fresh-seed candidate.",
+  "production_action": "none_P065_retained",
+  "reason": "Raising the cutoff removes ordinary labeled negatives, but high-scoring broad candidates overlap and exceed the true handoff-positive score range. Every cutoff retaining any handoff gain leaves at least one broad false event or duplicate. The first zero-regression cutoff has zero handoff gain.",
+  "schema_version": 1,
+  "score_distributions": {
+    "ambiguous_broad": {
+      "max": 54.18684768676758,
+      "min": -41.04593276977539,
+      "n": 25,
+      "p50": 0.4206268787384033,
+      "p90": 42.889095306396484
+    },
+    "negative": {
+      "max": 5.926600456237793,
+      "min": -780.941650390625,
+      "n": 109,
+      "p50": -4.548480033874512,
+      "p90": -2.092440605163574
+    },
+    "positive": {
+      "max": 24.225893020629883,
+      "min": -3.3408355712890625,
+      "n": 9,
+      "p50": 18.384939193725586,
+      "p90": 21.66288185119629
+    }
+  },
+  "source_result": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-result-20261108.json"
+}
