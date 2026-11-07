@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-07",
+  "fresh_validation_evidence": false,
+  "interpretation": "The current selective trainer protects most non-target timesteps through source-preservation loss, but it does not directly teach the residual that many active lifecycle transitions in positive worlds must remain negative. The gap is concentrated in dense crowd, the same protected family that regressed when 8501 first gained sparse-handoff recall. Explicit negative supervision at only evaluation-guaranteed-negative transition ticks is therefore a stronger fallback than another runtime gate: it adds no runtime feature, parameter, threshold, identity or ReID path.",
+  "kind": "passage_handoff_transition_supervision_gap_diagnostic_v1_result",
+  "model_selection": false,
+  "negative_rule": {
+    "definition": "A newest-first anonymous transition tick is guaranteed negative only when its timestamp is more than DEFAULT_EVENT_ASSOCIATION_MS from every physical exit truth in that synthetic world.",
+    "event_association_ms": 3000.0,
+    "identity_used": false,
+    "uses_all_physical_exit_truth_not_only_observable_truth": true
+  },
+  "next_action": "Keep frozen 8801 unchanged. Only if 8801 fails its frozen validation gate, consider one fresh-seed supervision-only challenger that keeps its runtime/model architecture fixed and adds exit-negative supervision on active transition ticks farther than 3000 ms from every physical exit truth. Do not tune the rule, weights, thresholds or candidate against consumed validation.",
+  "production_action": "none_P065_retained",
+  "question": "Does the current P065-selective handoff training mask leave anonymous transition ticks that are guaranteed negatives under the evaluation association window unsupervised, especially in dense crowd?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selective_training_stats": {
+    "broad_preservation_only_worlds": 46,
+    "dense_free_observable_exit_misses": 10,
+    "free_observable_exit_misses": 30,
+    "free_timesteps": 250,
+    "target_negative_worlds": 54,
+    "target_positive_worlds": 162
+  },
+  "source": {
+    "disposition": "consumed historical synthetic train split only; fallback mechanism diagnosis, not validation or promotion evidence",
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "seed": 2026127201,
+    "split": "handoff-transition-geometry-v2-train-broad"
+  },
+  "transition_coverage": {
+    "active_transitions": 384,
+    "dense_crowd": {
+      "active_transitions": 212,
+      "guaranteed_negative_explicitly_supervised": 46,
+      "guaranteed_negative_transitions": 133,
+      "guaranteed_negative_unsupervised": 87
+    },
+    "guaranteed_negative_explicitly_supervised": 50,
+    "guaranteed_negative_transitions": 150,
+    "guaranteed_negative_unsupervised": 100,
+    "other_unsupervised_guaranteed_negative_by_family": {
+      "archive_failure": 1,
+      "continuous_stream": 8,
+      "multi_crossing": 4
+    }
+  }
+}
