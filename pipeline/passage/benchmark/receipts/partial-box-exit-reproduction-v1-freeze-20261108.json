@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-08",
+  "gate": {
+    "negative_settled_exit_events_max": 1,
+    "negative_threshold_crossing_worlds_max": 4,
+    "observable_positive_exits_min": 48,
+    "severity_arms_with_two_supported_low_score_misses_min": 2,
+    "supported_low_score_misses_min": 8,
+    "supported_low_score_misses_per_route_min": 2
+  },
+  "helper_sha256": "7356839ed6950464e6b64cf770b1d683246db33afa3790bc54c3fbde9d86c5e1",
+  "interpretation_rule": "A pass only establishes a synthetic observation reconstruction. It may justify a fresh-seed representation trial; it cannot tune real thresholds, settlement, crop parameters or production behavior.",
+  "kind": "passage_partial_box_exit_reproduction_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/curriculum.py": "c8462be6b705cf2901b0c931fb1076bf32f89b5c27f875ea36b2c83ed4a44498",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "parameter_provenance": "Crop severities and progress window are generic synthetic occlusion stress levels, not fitted to reviewed box sizes, confidence, timestamps or scores. Actor ranges reuse pre-existing synthetic task domains.",
+  "population_design": "Matched crossing/retreat pairs share x, height, duration, FPS, crop side and severity. Crop is applied to one side of the inside detector box before production tracking; outside observations are unchanged. All route/severity arms are evaluated; no arm is selected after seeing P065.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "crop_progress": [
+      0.3,
+      0.55
+    ],
+    "crop_severities": [
+      0.25,
+      0.4,
+      0.55
+    ],
+    "crop_sides": [
+      "left",
+      "right"
+    ],
+    "device": "cuda",
+    "pair_count": 72,
+    "route_arms": [
+      "ordinary_exit",
+      "near_jamb_exit"
+    ],
+    "seed": 2026130801,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ]
+  },
+  "question": "Can physically partial inside-camera visibility produce supported P065 low-score exit misses while matched same-side retreats remain safe?",
+  "reviewed_real_used_for_parameter_selection": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "peak_prominence": 0.25,
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "status": "frozen_before_fresh_synthetic_generation"
+}
