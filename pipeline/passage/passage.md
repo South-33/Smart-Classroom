@@ -12,7 +12,7 @@ Passage detects anonymous doorway entries and exits. Start at the [research chec
 
 ## Goal and scoreboard
 
-**Reach at least 99% precision and 95% recall on fresh, candidate-blind reviewed real data.** Use at least three distinct school days, 200 truth crossings and 100 reviewed hard-negative intervals for the goal claim. Cover both directions, close/crowded crossings and negatives from outside the normal review filter. Report the actual coverage and denominators. When coverage is too thin, keep collecting.
+**Reach at least 99% precision and 95% recall on fresh, candidate-blind reviewed real data.** Measure the headline on preselected clock windows across at least three school days and 200 truth crossings. Review the whole usable span, including the gaps between crossings. Cover both directions and close or crowded traffic. Also check at least 100 reviewed hard-negative intervals, including footage outside the normal review filter. Report deliberately enriched stress samples separately so their mix cannot drive headline precision. Report usable and deferred time, the actual counts and the coverage limits.
 
 **First milestone: 96% precision and 93% recall.** On the current 262-truth suite this would require at least 244 matched crossings and at most 10 false events. The final bar on that suite would require at least 249 matches and at most two false events. These counts show the size of the gap. The known suite is a regression check. Use a separate fresh cohort to confirm progress.
 
@@ -22,7 +22,7 @@ A useful step below the milestone needs a repeatable reduction in real errors an
 
 ## Research checkpoint
 
-- **Baseline:** P065. Start by reviewing recent Jetson recordings and running a P065 error census on the newly labeled development batch. Reserve separate blind days or blocks for confirmation.
+- **Baseline:** P065. Start by reviewing recent Jetson recordings and running a P065 error census on the newly labeled development batch. Reserve separate blind days or blocks for confirmation. The known suite is useful for regression and diagnosis. Budget for prediction-independent, high-rate footage before committing to a large model run.
 - **Open question:** Which observed mechanism accounts for the most real errors now? The last census found 24 exit misses among 33 misses, including 16 below threshold. Thirteen misses overall were above threshold and failed at proposal or support. [Miss census](benchmark/receipts/reviewed-miss-mechanism-triage-20261103.json)
 - **Active trial:** None. 9301 closed on synthetic safety. 9401 is an old proposal. Use `dev.ps1 passage-job` to check the local job and latest recorded decision. Replace this checkpoint after a real change in the baseline, open question or active trial.
 
@@ -76,7 +76,7 @@ Copy-Item pipeline/passage/review/labels/passage_current_real_benchmark.json $su
 .\dev.ps1 validate passage bench --manifest $suite --scene-crossing-model pipeline/passage/training/output/candidate.pt --report "$out/challenger.json"
 ~~~
 
-Check `valid`, warnings, `trace_status` and eligible counts before scoring. On a new checkout, restore missing frozen observations with `dev.ps1 jetson pull <trace_dir>` using the exact repo-relative manifest path, if the Jetson still has them. Audit again after restoring. The baseline command uses the local production config. Replay scores reviewed spans and omits live worker drops. Use per-session outcomes and observation, score and support diagnostics to locate failures.
+Check `valid`, warnings, `trace_status` and eligible counts before scoring. On a new checkout, restore missing frozen observations with `dev.ps1 jetson pull <trace_dir>` using the exact repo-relative manifest path, if the Jetson still has them. Audit again after restoring. The baseline command uses the local production config. Before quoting deltas, match the manifest hash, selected sessions and per-session label hashes across both reports. Replay scores reviewed spans and omits live worker drops. Use per-session outcomes and observation, score and support diagnostics to locate failures.
 
 ## Recording review
 
@@ -92,7 +92,7 @@ New-Item -ItemType Directory -Force pipeline/passage/review/output | Out-Null
 .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD > pipeline/passage/review/output/catalog.json
 ~~~
 
-Select blocks by time and safe recorder metadata before watching outcomes. Record what was retained, sampled, reviewed and deferred by day, actual per-camera cadence and acquisition stratum. Below 10 source FPS or with unclear provenance, use the result for diagnosis. A backlog count measures review queue coverage, and a filtered file says nothing about crossing truth. Periodic high-rate audit capture is paused. If background pixels cannot answer an acquisition or coverage question, use the existing bounded, prediction-independent recorder audit path on school days. Measure written cadence, usable camera time, gaps, drops and retention before claiming broader coverage.
+Select headline blocks by clock before seeing activity, contact or predictions. Record what was retained, sampled, reviewed and deferred by day, actual per-camera cadence and acquisition stratum. Below 10 source FPS or with unclear provenance, use the result for diagnosis. Periodic high-rate audit capture is paused. Use the existing bounded recorder audit on school days to fill the gap left by trigger-based capture. Check its input-availability filter and account separately for intervals lost to unusable vision. Measure written cadence, usable camera time, gaps, drops and retention before expanding collection. See [recorder operations](../../jetson/jetson.md#automatic-recording).
 
 ### Review loop
 

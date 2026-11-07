@@ -54,6 +54,34 @@ def test_audit_report_keeps_session_details_off_stdout(tmp_path: Path, capsys) -
     assert json.loads(report.read_text(encoding="utf-8"))["sessions"] == []
 
 
+def test_benchmark_and_audit_reject_duplicate_sessions(tmp_path: Path) -> None:
+    manifest = _write_manifest(tmp_path, [{"session_id": "repeat"}, {"session_id": "repeat"}])
+    with pytest.raises(ValueError, match="duplicate benchmark session_id: repeat"):
+        audit_installed_suite(manifest_path=manifest)
+    with pytest.raises(ValueError, match="duplicate benchmark session_id: repeat"):
+        benchmark_installed_scene_crossing_suite(manifest_path=manifest, model_path=tmp_path / "model.pt")
+
+
+@pytest.mark.parametrize("changed_input", ("model", "ground truth"))
+def test_benchmark_rejects_artifacts_changed_during_scoring(tmp_path: Path, changed_input: str) -> None:
+    model = tmp_path / "scene.pt"
+    model.write_bytes(b"scene")
+    traces, truth = _session_files(tmp_path, "review")
+    manifest = _write_manifest(tmp_path, [
+        {"session_id": "review", "split": "development", "trace_dir": str(traces), "ground_truth": str(truth)},
+    ])
+
+    def change_input(**_kwargs):
+        (model if changed_input == "model" else truth).write_bytes(b"changed")
+        return {"metrics": {}}
+
+    with patch(
+        "pipeline.passage.benchmark.installed_benchmark.evaluate_installed_scene_crossing",
+        side_effect=change_input,
+    ), pytest.raises(RuntimeError, match=f"mixed-artifact result: {changed_input}"):
+        benchmark_installed_scene_crossing_suite(manifest_path=manifest, model_path=model)
+
+
 def test_benchmark_session_filter_selects_only_requested_reviews(tmp_path: Path) -> None:
     model = tmp_path / "scene.pt"
     model.write_bytes(b"scene")
