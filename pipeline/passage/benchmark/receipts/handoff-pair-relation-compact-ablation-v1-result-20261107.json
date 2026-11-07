@@ -1,0 +1,45 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_pair_relation_compact_ablation_v1_result",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "timing": "completed while 8801 was still generating fresh validation data, before any 8801 train_initial or trained-epoch metric was observed",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "transitions": 384,
+    "positive_transitions": 85,
+    "negative_transitions": 299,
+    "disposition": "consumed historical synthetic train only; mechanism diagnosis, not validation"
+  },
+  "readout": "five deterministic world-group folds repeated with five hash salts; balanced L2 logistic regression; feature standardization fit on each training fold only",
+  "auc": {
+    "raw_21d": {"mean": 0.60080},
+    "raw_plus_all_six_relations_27d": {"mean": 0.64375, "sd": 0.00889, "folds": [0.64930, 0.65804, 0.63439, 0.63549, 0.64155]},
+    "raw_plus_abs_dcx_abs_dheight_abs_dvh_24d": {"mean": 0.64905, "sd": 0.00659, "folds": [0.64848, 0.65910, 0.63844, 0.65072, 0.64851]},
+    "raw_plus_abs_dcx_abs_dheight_23d": {"mean": 0.63993},
+    "raw_plus_abs_dcx_abs_dvh_23d": {"mean": 0.62663},
+    "raw_plus_abs_dheight_abs_dvh_23d": {"mean": 0.63594}
+  },
+  "single_relation_delta_auc_vs_raw21": {
+    "abs_dcx": 0.01912,
+    "abs_dcy": 0.01786,
+    "abs_dheight": 0.02335,
+    "abs_dnormalized_vx": -0.00223,
+    "abs_dvh": 0.00807,
+    "abs_dobserved_span": 0.00009
+  },
+  "leave_one_out_from_all_six_delta_auc": {
+    "remove_abs_dcx": -0.01095,
+    "remove_abs_dcy": 0.00294,
+    "remove_abs_dheight": -0.01004,
+    "remove_abs_dnormalized_vx": 0.00229,
+    "remove_abs_dvh": -0.00660,
+    "remove_abs_dobserved_span": 0.00002
+  },
+  "interpretation": "The historical pair-relation gain is distributed across lateral position, height and vertical-size-motion mismatch rather than depending on one fragile coordinate. Normalized-vx and observed-span mismatch add essentially no held-out information, and dcy is redundant once the stronger trio is present. The three-relation token is both smaller and slightly stronger than all six on this consumed diagnostic.",
+  "conditional_next_action": "Do not alter active 8801. If 8801 is recall-flat or safety-clean but misses the required recall gain, do not launch negative-supervision 8901. Prefer one fresh-seed compact three-relation challenger that keeps all other 8801 behavior fixed and removes only dcy, dnormalized_vx and dobs_span. If 8801 instead shows handoff recall gain with safety debt, follow the separately preregistered 8901 supervision-only path."
+}
