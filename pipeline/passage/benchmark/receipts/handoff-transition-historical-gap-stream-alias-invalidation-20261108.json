@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_historical_gap_stream_alias_invalidation",
+  "date": "2026-11-08",
+  "decision": "invalidate_historical_handoff_arm_and_aggregate_gap_metrics",
+  "reason": "The November 7 compact transition runners consumed two handoff-gap duration arms whose examples shared world_id values. Those runners rebuilt arm membership through a dictionary keyed by world_id, the exact downstream pattern later proven to alias 600 ms and 1200 ms streams. Historical broad-only safety metrics remain descriptive, but handoff-arm gains, aggregate handoff-gap gains, and any selection decision that depended on those aliased metrics are not valid evidence for a new candidate.",
+  "affected_receipts": [
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-9101-early-stop-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-9301-early-stop-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-early-stop-20261108.json"
+  ],
+  "root_cause": {
+    "historical_gap_builder": "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py::_item_with_gap preserved the base world_id across duration arms",
+    "historical_compact_runner": "pipeline/passage/experiment/handoff_transition_compact_pair_relation/run.py::_build_split keyed gap examples by world_id before rebuilding arm lists",
+    "fixed_behavior": "append the gap duration arm to world_id before truth and observation generation"
+  },
+  "authoritative_fix": {
+    "commit": "beb64de4",
+    "receipt": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v1-stream-alias-invalidation-20261108.json",
+    "receipt_sha256": "72a5bc903d396ef0a28398dcab5fb53369410bf4aa2d50a1de2021d8c3897b05",
+    "regression_test": "pipeline/passage/test/test_handoff_gap_reproduction.py::test_handoff_gap_arm_variants_have_unique_world_ids"
+  },
+  "scientific_disposition": "Do not tune from the historical aliased validation metrics. Requalify the exact compact 24-D, 16-unit, 448-parameter intervention with corrected unique arm stream IDs and genuinely fresh seeds before considering any capacity or supervision change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false
+}

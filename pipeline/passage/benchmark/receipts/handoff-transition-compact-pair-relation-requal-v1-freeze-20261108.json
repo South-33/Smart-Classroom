@@ -1,0 +1,178 @@
+{
+  "architecture": "Exact compact 24-D transition token with abs_dcx, abs_dheight and abs_dvh pair relations, 16-unit zero-init residual, 448 trainable parameters, newest-first 3 s FIFO, fractional source-batch ambiguity gate, exact P065 decoder and thresholds.",
+  "date": "2026-11-08",
+  "evidence": {
+    "authoritative_stream_fix": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v1-stream-alias-invalidation-20261108.json",
+      "sha256": "72a5bc903d396ef0a28398dcab5fb53369410bf4aa2d50a1de2021d8c3897b05"
+    },
+    "historical_alias_invalidation": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-transition-historical-gap-stream-alias-invalidation-20261108.json",
+      "sha256": "ab2e3ecfa0f9e36031096c7d114cc9855d2c14d0f28679e9522cc13c46b730fb"
+    },
+    "historical_exact_architecture_freeze": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-v1-freeze-20261107.json",
+      "role": "architecture, protocol and gates only; historical aliased handoff metrics are not selection evidence",
+      "sha256": "ba627908d365d7a2b5405910bdfb12f3354924799b724fdbb30e1a5254ef9c7d"
+    }
+  },
+  "helper_sha256": "3d3a28e5759a045e266b277ead7165ff6a8ebf48cca8a16e0a0e19d80637a464",
+  "if_validation_fails": "Reject before independent dev. Do not tune width, learning rate, features, supervision or gates on the consumed fresh validation.",
+  "if_validation_passes": "Freeze exact selected state before opening 2026132103 independent dev.",
+  "independent_dev_acceptance": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0
+  },
+  "kind": "passage_handoff_transition_compact_pair_relation_requal_v1_freeze",
+  "local_source_hashes": {
+    "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v1-stream-alias-invalidation-20261108.json": "2dd737852aaeb0f27432742858f004a7072dc078928d9be3163fe04e474ae0e2",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-v1-freeze-20261107.json": "ba627908d365d7a2b5405910bdfb12f3354924799b724fdbb30e1a5254ef9c7d",
+    "pipeline/passage/benchmark/receipts/handoff-transition-historical-gap-stream-alias-invalidation-20261108.json": "ab2e3ecfa0f9e36031096c7d114cc9855d2c14d0f28679e9522cc13c46b730fb",
+    "pipeline/passage/experiment/handoff_transition_compact_pair_relation/model.py": "ebd870a9452d9f98b6fd788b1d49b0c97daa7879c3304e490cd3b6c08f4ce54a",
+    "pipeline/passage/experiment/handoff_transition_compact_pair_relation_requal/run.py": "3d3a28e5759a045e266b277ead7165ff6a8ebf48cca8a16e0a0e19d80637a464",
+    "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "ec17416e7a19d6102af9752ad48120aae28ae2f7a95b1b6978d325de6e7c63a4",
+    "pipeline/passage/experiment/handoff_transition_pair_relation/run.py": "266a39299634eacfb67b186ebf047a094137d95004bccc84cf51565a1fff598b",
+    "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py": "6a908c8d0e9404b8059d7fcab474f9ea57b57e59fe5055f4cd1bf88e983519e6"
+  },
+  "population_gate": {
+    "decoy_transition_world_fraction_min": 1.0,
+    "dev_handoff_gap_misses_min": 6,
+    "train_decoy_worlds_min": 48,
+    "train_free_observable_exit_misses_min": 20,
+    "train_handoff_gap_misses_min": 10,
+    "train_handoff_negative_outside_birth_worlds_max": 0,
+    "train_handoff_positive_outside_birth_fraction_min": 0.95,
+    "validation_handoff_gap_misses_min": 3
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
+    "batch_size": 4,
+    "broad_supervision_policy": "physical_truth_fixed_delay",
+    "consumption_policy": "newest_pending_capacity_first_v1",
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "decoy_candidate_multiplier": 3,
+    "decoy_seed_offset": 1701,
+    "dispersion_policy": "source_batch_mean_mad_nvx_vh_cx_height_span_v1",
+    "epochs": 10,
+    "geometry_observed_span_normalizer_ms": 1500.0,
+    "handoff_gap_ms": [
+      600.0,
+      1200.0
+    ],
+    "handoff_gap_source_fps": 30.0,
+    "handoff_supervision_policy": "causal_cross_camera_support_adaptive",
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_decoy": 32,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026132103,
+    "learning_rate": 0.0005,
+    "model_seed": 2026132104,
+    "pair_relation_policy": "compact_abs_dcx_dheight_dvh_v1",
+    "selection_policy": "safety_budget_excess_then_required_recall_v1",
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "split_namespace": "handoff-transition-compact-pair-relation-requal-v1",
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_decoy": 48,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026132101,
+    "training_device": "cuda",
+    "transition_hidden_dim": 16,
+    "transition_max_age_ms": 3000.0,
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_decoy": 16,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026132102
+  },
+  "question": "Does the exact historical compact 24-D pair-relation residual produce a real zero-safety-debt handoff recall gain after correcting the handoff-arm stream alias?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "source_peak_prominence": 0.25,
+  "status": "frozen_before_fresh_synthetic_generation",
+  "stream_integrity": {
+    "historical_metrics_used_for_selection": false,
+    "required": "all gap examples have unique world_id values and 600/1200 ms arm ID sets are disjoint"
+  },
+  "technical_smoke": {
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "identity_values_used": false,
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "technical_seed": 2026132190,
+    "trainable_parameter_names": [
+      "transition_input.weight",
+      "transition_head.weight"
+    ],
+    "trainable_parameters": 448,
+    "transition_dim": 24,
+    "transition_hidden_dim": 16
+  },
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0
+  }
+}
