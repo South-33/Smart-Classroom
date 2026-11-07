@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_dispersion_fifo_8201_early_stop",
+  "schema_version": 1,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "active_helper_sha256": "5ce0eba31f05c8c4d548c542db498125556b84df014439702bfab1a0f2d5be0d",
+  "seed_family": {
+    "train": 2026128201,
+    "validation": 2026128202,
+    "independent_dev": 2026128203,
+    "model": 2026128204
+  },
+  "seed_disposition": "train/validation/model consumed; independent-dev remained unopened; do not reuse this family for selection",
+  "population": {
+    "train_worlds": 406,
+    "validation_worlds": 187,
+    "train_broad_worlds": 262,
+    "train_handoff_gap_worlds": 96,
+    "train_decoy_worlds": 48,
+    "validation_decoy_worlds": 16,
+    "train_decoy_transition_fraction": 1.0,
+    "validation_decoy_transition_fraction": 1.0,
+    "train_free_observable_exit_misses": 56,
+    "train_handoff_gap_free_observable_exit_misses": 20,
+    "train_dense_free_observable_exit_misses": 14,
+    "handoff_positive_worlds": 48,
+    "handoff_positive_outside_birth_worlds": 48,
+    "handoff_negative_worlds": 48,
+    "handoff_negative_outside_birth_worlds": 0
+  },
+  "epoch_observations": {
+    "epoch_0": "exact P065 settled-event surface; all safety excess zero; handoff recall deficits unchanged",
+    "epoch_1": "exact P065 settled-event surface",
+    "epoch_2": "exact P065 settled-event surface",
+    "epoch_3": "exact P065 settled-event surface",
+    "epoch_4": "exact P065 settled-event surface",
+    "epoch_5": {
+      "safety_budget_excess_max": 1,
+      "safety_budget_excess_sum": 3,
+      "handoff_tp_gain": 0,
+      "gap_600ms_tp_gain": 0,
+      "gap_1200ms_tp_gain": 0,
+      "broad_tp_gain": 3,
+      "broad_fp_increase": 1,
+      "broad_duplicate_increase": 1,
+      "broad_wrong_direction_increase": 0,
+      "dense_crowd_error_increase": 1,
+      "decoy_fp_increase": 0,
+      "decoy_duplicate_increase": 0,
+      "decoy_wrong_direction_increase": 0,
+      "validation_gate": "fail_safety_and_required_handoff_recall"
+    }
+  },
+  "decision": "intentional_early_reject_before_independent_dev",
+  "reason": "The added anonymous within-tick dispersion scalar did not move the sparse-handoff decision frontier before broad dense safety degraded. Epochs 0-4 stayed exactly P065. The first settled-event movement at epoch 5 gained three broad truths but no handoff truth, while adding one broad false event, one duplicate and one dense-crowd family error. The frozen gate requires +2 handoff TP, +1 on each gap arm and zero safety/family regressions. Continuing stronger residual epochs was not justified after the first movement was already off-target and unsafe.",
+  "independent_dev_generated": false,
+  "reviewed_real_opened": false,
+  "runtime_after_stop": {
+    "exclusive_experiment_service": "inactive",
+    "smartcampus_engine_service": "active"
+  },
+  "next_action": "Keep P065 in production. Do not retune dispersion components, thresholds, horizon, decoy volume or residual capacity against consumed 8202 validation. Use only consumed historical synthetic diagnostics to choose a materially different anonymous set representation before a fresh-seed challenger."
+}
