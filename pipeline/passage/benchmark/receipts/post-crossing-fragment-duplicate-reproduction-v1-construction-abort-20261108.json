@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_construction_abort",
+  "date": "2026-11-08",
+  "decision": "construction_abort_before_scientific_scoring",
+  "failure_stage": "synthetic_example_construction",
+  "reason": "The matched retreat control was relabeled to inside_fragmentation_negative, whose training harness invariant requires production TrackTrack fragmentation even in the clean arm. The run stopped on that invariant before logits, settled-event metrics, or the frozen decision rule were evaluated.",
+  "failed_seed": 2026129511,
+  "seed_disposition": "retired_do_not_reuse",
+  "scientific_evidence_opened": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "next_action": "Use a fresh seed and a neutral no-crossing pattern label for the retreat control. Keep the physical world, blackout ranges, P065, and decision rule unchanged."
+}

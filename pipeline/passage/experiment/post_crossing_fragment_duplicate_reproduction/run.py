@@ -35,17 +35,25 @@ ROOT = Path(__file__).resolve().parents[4]
 P065 = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "post-crossing-fragment-duplicate-reproduction-v1-freeze-20261108.json"
+    "post-crossing-fragment-duplicate-reproduction-v2-freeze-20261108.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "post-crossing-fragment-duplicate-reproduction-v1-result-20261108.json"
+    "post-crossing-fragment-duplicate-reproduction-v2-result-20261108.json"
+)
+V1_FREEZE = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "post-crossing-fragment-duplicate-reproduction-v1-freeze-20261108.json"
+)
+V1_ABORT = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "post-crossing-fragment-duplicate-reproduction-v1-construction-abort-20261108.json"
 )
 P065_SHA256 = "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
 
 PROTOCOL = {
-    "seed": 2026129511,
-    "split": "post-crossing-fragment-duplicate-reproduction-v1",
+    "seed": 2026129521,
+    "split": "post-crossing-fragment-duplicate-reproduction-v2",
     "handoff_worlds": 64,
     "patterns": ["fragmented_exit_handoff", "inside_fragmented_retreat_negative"],
     "observer_arms": ["clean", "short_fragment"],
@@ -88,7 +96,7 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("P065 bytes changed")
     payload = {
         "schema_version": 1,
-        "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_freeze",
+        "kind": "passage_post_crossing_fragment_duplicate_reproduction_v2_freeze",
         "date": "2026-11-08",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": (
@@ -124,6 +132,17 @@ def freeze() -> dict[str, Any]:
             "supporting a duplicate exit; synthetic blackout ranges are deliberately broad"
         ),
         "production_action": "none_P065_retained",
+        "antecedent": {
+            "v1_freeze": {
+                "path": str(V1_FREEZE.relative_to(ROOT)).replace("\\", "/"),
+                "sha256": sha256_file(V1_FREEZE),
+            },
+            "v1_construction_abort": {
+                "path": str(V1_ABORT.relative_to(ROOT)).replace("\\", "/"),
+                "sha256": sha256_file(V1_ABORT),
+            },
+            "change": "fresh seed plus neutral dense_no_crossing harness label for the retreat control only",
+        },
         "helper_sha256": _portable_sha256(Path(__file__)),
     }
     _write_json(FREEZE, payload)
@@ -283,7 +302,7 @@ def run() -> dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("post-crossing fragment reproduction requires CUDA")
 
-    with exclusive_heavy_job(ROOT, action="post-crossing-fragment-duplicate-reproduction-v1"):
+    with exclusive_heavy_job(ROOT, action="post-crossing-fragment-duplicate-reproduction-v2"):
         worlds = generate_handoff_robustness_worlds(
             int(PROTOCOL["handoff_worlds"]),
             split=str(PROTOCOL["split"]),
@@ -392,7 +411,7 @@ def run() -> dict[str, Any]:
         )
         payload = {
             "schema_version": 1,
-            "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_result",
+            "kind": "passage_post_crossing_fragment_duplicate_reproduction_v2_result",
             "date": "2026-11-08",
             "decision": decision,
             "freeze": {
