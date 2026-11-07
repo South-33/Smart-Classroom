@@ -745,6 +745,10 @@ recorder crash. Independent audits use the same writer and their own schedule.
 Native face capture keeps its own source pixels and cadence.
 The [lead-up receipt](../jetson/receipts/recording-lead-up-20261107.json) links
 the reviewed timing examples and the loaded writer check.
+The [matched compute check](../jetson/receipts/recording-lookback-cost-20261108.json)
+found about 90–95 MiB of extra quiet recorder memory with both horizons peaking
+near 448 MiB under load. The two five-second runs bracketed the three-second
+control on busy and overload throughput. Keep the existing raw snapshots.
 
 The recorder uses idle CPU/I/O scheduling and software FFmpeg 7 MPEG-4 Q3.
 This Jetson has no usable hardware encoder. x264 used about 3.6 times the storage

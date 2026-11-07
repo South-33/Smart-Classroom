@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-08",
+  "question": "Does extending the raw recording lookback from three to five seconds materially reduce Jetson capacity, and would compact pixels be a better fit?",
+  "method": "Bracket one three-second control with two five-second runs of the full appliance scenario. Change only the lookback constant in the control and restore production bytes afterward. The runs match model artifacts, settings, workload and measurement method. The two five-second source inventories match exactly.",
+  "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+  "run_order": ["recording-leadup-5s-full-20261107", "recording-compute-3s-control-20261107", "recording-compute-5s-repeat-20261108"],
+  "lookback_seconds": [5, 3, 5],
+  "phase_order": ["quiet", "normal", "busy", "overload", "recovery"],
+  "processed_fps_per_camera": [[29.975, 29.858, 28.714, 22.818, 29.874], [29.970, 29.723, 28.997, 23.013, 29.757], [29.987, 29.813, 29.150, 23.179, 29.866]],
+  "recorder_cpu_percent_one_core_mean": [[12.74, 14.27, 65.43, 83.08, 44.68], [12.86, 14.12, 71.01, 84.27, 39.51], [12.67, 14.23, 64.77, 83.64, 43.41]],
+  "recorder_cgroup_memory_mib_mean": [[347.20, 383.85, 446.84, 446.36, 445.00], [257.05, 290.63, 438.21, 446.40, 444.12], [351.91, 384.44, 446.75, 446.64, 444.81]],
+  "recorder_sampled_peak_memory_mib": [447.9, 448.0, 447.9],
+  "recorder_memory_high_mib": 448,
+  "recorder_memory_max_mib": 512,
+  "written_pairs": [1442, 1417, 1443],
+  "dropped_pairs": [0, 0, 0],
+  "sealed_sessions": [6, 6, 6],
+  "completed_enrollment_images": [176, 176, 176],
+  "writer_queue_peak_fill_ratio": [0.625, 0.375, 0.625],
+  "writer_enqueue_rejections": [0, 0, 0],
+  "compact_pixel_probe": {
+    "method": "Eight synthetic 960x540 textured BGR frames. Time 600 OpenCV BGR-to-I420 conversions in each of five repeats, one thread and reused output arrays. Compare the I420 bytes against the current FFmpeg BGR-to-yuv420p conversion.",
+    "bgr_bytes_per_frame": 1555200,
+    "i420_bytes_per_frame": 777600,
+    "single_thread_cpu_ms_per_conversion_median": 0.9071,
+    "bytes_compared": 6220800,
+    "bytes_different": 3219906,
+    "interpretation": "This route halves pixel-buffer bytes. Applied to both streams at 15 FPS it spends about 27 ms of one core each second on conversion alone. This is a kernel cost, not a measured net encoder cost. It changes the input to the encoder."
+  },
+  "decision": "Keep one five-second raw buffer. It retains the extra approach frames using snapshots the IPC reader already owns. It adds about 90 to 95 MiB of quiet cgroup memory and writes more event frames. Busy and overload throughput bracket the control, both horizons reach about the same loaded cgroup peak, and all requested recording and enrollment work completes. A compact pixel path, earlier trigger or intermediate high-rate file adds a transform, risks losing lead-up, or adds encoding and I/O work without a demonstrated need on this device.",
+  "limits": "This is a matched synthetic workload on the installed appliance. It establishes completed work and no consistent busy or overload penalty across these runs. Camera frame coverage was incomplete under load in all three runs. Sustained 30 FPS under load was not established.",
+  "restored": {"health": "PASS", "lookback_seconds": 5, "buffered_pairs": 75, "buffer_dropped_pairs": 0, "recorder_oom_kills": 0}
+}
