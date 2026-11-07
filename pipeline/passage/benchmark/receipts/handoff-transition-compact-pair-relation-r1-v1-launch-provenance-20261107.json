@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_r1_v1_launch_provenance",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "P065_guarded_inactive_during_experiment",
+  "source_commit": "6cbd5178",
+  "research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-compact-pair-relation-r1-v1-6cbd5178",
+  "service": "passage-handoff9101-6cbd5178.service",
+  "archive_sha256": "76633cfc01c03a30ea292d270312cf8a3a192f34954a3ef9e92531d1d11560d6",
+  "helper_sha256": "ca8825d42473afcd6469b7c2326d1e3ba73f927f5f701139d121a8e3114d97b3",
+  "seeds": {
+    "train": 2026129101,
+    "validation": 2026129102,
+    "independent_dev": 2026129103,
+    "model": 2026129104
+  },
+  "preflight": {
+    "freeze_binding": "pass",
+    "jupedsim": "1.4.2",
+    "tracker_config_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "transition_dim": 24,
+    "trainable_parameters": 448,
+    "epoch0_max_abs_error_vs_P065": 0.0
+  },
+  "launcher_history": {
+    "first_start": "launcher line-ending failure before the Python runner could open; run.py path ended in CR; no run-state or synthetic world was generated",
+    "second_start": "launcher corrected to LF before scientific generation; same frozen tree and seed family; FREEZE_OK passed before run",
+    "scientific_seed_integrity": "preserved because the failed first start never invoked the runner or generated data"
+  },
+  "first_scientific_progress": {
+    "stage": "building_train",
+    "train_broad_completed": 64,
+    "train_broad_total": 262,
+    "validation_started": false,
+    "independent_dev_opened": false
+  },
+  "prohibition": "Do not alter or replace the active research tree, launcher, feature set, seeds, thresholds, horizon, supervision, decoder, selector, or gates while this run is active."
+}
