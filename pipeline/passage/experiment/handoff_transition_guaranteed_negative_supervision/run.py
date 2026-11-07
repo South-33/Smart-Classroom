@@ -293,7 +293,6 @@ def _selective_training_examples(source, examples, *, thresholds, prominence, de
     # available only while constructing synthetic supervision.
     transition_probe = HandoffPairRelationDirectionalModel().to(device).eval()
     exit_index = live.DIRECTIONS.index("exit")
-    association_ms = float(training.DEFAULT_EVENT_ASSOCIATION_MS)
     newly_supervised = 0
     dense_newly_supervised = 0
     active_ticks = 0
@@ -310,14 +309,7 @@ def _selective_training_examples(source, examples, *, thresholds, prominence, de
             )
             active = (features[0, :, 0] > 1e-9).cpu()
             active_ticks += int(active.sum().item())
-            guaranteed_negative = active.clone()
-            for truth in example.truth_events:
-                if truth.direction != "exit":
-                    continue
-                guaranteed_negative &= (
-                    (example.timestamps_ms - float(truth.timestamp_ms)).abs()
-                    > association_ms + 1e-9
-                )
+            guaranteed_negative = _guaranteed_negative_exit_ticks(example, active)
             guaranteed_negative_ticks += int(guaranteed_negative.sum().item())
             if not bool(guaranteed_negative.any().item()):
                 output.append(example)
@@ -345,6 +337,24 @@ def _selective_training_examples(source, examples, *, thresholds, prominence, de
         "dense_guaranteed_negative_transition_ticks_newly_supervised": dense_newly_supervised,
     }
     return output, stats
+
+
+def _guaranteed_negative_exit_ticks(
+    example: training.SceneCrossingExample | SimpleNamespace,
+    active: torch.Tensor,
+) -> torch.Tensor:
+    """Return active ticks outside every physical exit association window."""
+
+    negative = active.clone()
+    association_ms = float(training.DEFAULT_EVENT_ASSOCIATION_MS)
+    for truth in example.truth_events:
+        if truth.direction != "exit":
+            continue
+        negative &= (
+            (example.timestamps_ms - float(truth.timestamp_ms)).abs()
+            > association_ms + 1e-9
+        )
+    return negative
 
 
 class HandoffPairRelationDirectionalModel(
@@ -708,6 +718,27 @@ def _technical_smoke() -> dict[str, Any]:
     if trainable != ["transition_input.weight", "transition_head.weight"]:
         raise RuntimeError(f"dispersion challenger changed trainable parameters: {trainable}")
 
+    # The negative rule is intentionally conservative at the evaluation boundary:
+    # exactly +/-3 s from any physical exit remains protected. Non-exit truth must
+    # not affect the mask.
+    negative_probe = SimpleNamespace(
+        timestamps_ms=torch.tensor([0.0, 3000.0, 3000.1, 4000.0, 10000.0]),
+        truth_events=(
+            SimpleNamespace(direction="exit", timestamp_ms=0.0),
+            SimpleNamespace(direction="exit", timestamp_ms=7000.0),
+            SimpleNamespace(direction="entry", timestamp_ms=3000.1),
+        ),
+    )
+    negative_mask = _guaranteed_negative_exit_ticks(
+        negative_probe, torch.ones(5, dtype=torch.bool)
+    )
+    expected_negative_mask = torch.tensor([False, False, True, False, False])
+    if not torch.equal(negative_mask, expected_negative_mask):
+        raise RuntimeError(
+            "guaranteed-negative association-boundary smoke failed: "
+            f"{negative_mask.tolist()}"
+        )
+
     # Reproduce the proven mean-pooling collision through the new packer.
     snapshot = dict(
         confidence=0.8,
@@ -949,6 +980,7 @@ def _technical_smoke() -> dict[str, Any]:
         "trainable_parameters": trainable_parameters,
         "additional_trainable_parameters_vs_8101": trainable_parameters - 384,
         "additional_trainable_parameters_vs_8501": trainable_parameters - 400,
+        "guaranteed_negative_association_boundary_mask": negative_mask.tolist(),
     }
 
 
