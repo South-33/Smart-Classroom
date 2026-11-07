@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_pair_relation_8801_early_stop",
+  "date": "2026-11-07",
+  "decision": "intentional_early_reject_before_independent_dev",
+  "reason": "Epochs 0-3 stayed exactly on the P065 settled-event surface. Epoch 4 was the first event-level movement, but it was entirely off-target and unsafe: handoff TP and both timing arms remained unchanged while broad FP increased by one, broad duplicates increased by one, and dense-crowd family error increased by one. Broad TP also did not improve. The frozen safety-first selector therefore still preferred exact P065 epoch 0. Continuing to stronger residual epochs was not justified after the first movement already reproduced the unsafe broad/dense direction without any target recall movement.",
+  "reviewed_real_used": false,
+  "reviewed_real_opened": false,
+  "independent_dev_generated": false,
+  "result_file_generated": false,
+  "production_action": "none_P065_retained",
+  "source_commit": "e8c947e4",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "active_helper_sha256": "266a39299634eacfb67b186ebf047a094137d95004bccc84cf51565a1fff598b",
+  "seed_family": {
+    "train": 2026128801,
+    "validation": 2026128802,
+    "independent_dev": 2026128803,
+    "model": 2026128804
+  },
+  "seed_disposition": "train/validation/model consumed; independent-dev remained unopened; do not reuse this family for selection",
+  "population": {
+    "train_broad_worlds": 262,
+    "train_worlds": 406,
+    "validation_broad_worlds": 139,
+    "validation_worlds": 187
+  },
+  "epoch_observations": {
+    "epoch_0": "exact P065 settled-event surface; all safety excess zero; handoff recall deficits unchanged",
+    "epoch_1": "exact P065 settled-event surface",
+    "epoch_2": "exact P065 settled-event surface",
+    "epoch_3": "exact P065 settled-event surface",
+    "epoch_4": {
+      "safety_budget_excess_max": 1,
+      "safety_budget_excess_sum": 3,
+      "handoff_tp_gain": 0,
+      "gap_600ms_tp_gain": 0,
+      "gap_1200ms_tp_gain": 0,
+      "handoff_fp_increase": 0,
+      "handoff_duplicate_increase": 0,
+      "handoff_wrong_direction_increase": 0,
+      "broad_tp_gain": 0,
+      "broad_fp_increase": 1,
+      "broad_duplicate_increase": 1,
+      "broad_wrong_direction_increase": 0,
+      "dense_crowd_error_increase": 1,
+      "decoy_fp_increase": 0,
+      "decoy_duplicate_increase": 0,
+      "decoy_wrong_direction_increase": 0,
+      "candidate_broad_fp": 35,
+      "candidate_broad_duplicates": 13,
+      "candidate_broad_wrong_direction": 6,
+      "validation_gate": "fail_safety_and_required_handoff_recall"
+    }
+  },
+  "failure_mode_gate": {
+    "any_epoch_with_handoff_tp_gain_ge_1_and_safety_budget_excess_ge_1": false,
+    "guaranteed_negative_8901_eligible": false,
+    "compact_pair_relation_9001_eligible": true,
+    "basis": "8801 failed without any observed handoff recall movement; supervision-only 8901 cannot create the missing positive signal. Use the preregistered 24D three-relation deletion with fresh 9001/9002/9003/9004 seeds."
+  },
+  "runtime_after_stop": {
+    "exclusive_experiment_service": "intentionally_stopped_exit_143",
+    "smartcampus_engine_service": "active",
+    "health": "PASS"
+  },
+  "next_action": "Freeze and launch only the preregistered compact 9001 pair-relation challenger: keep the exact 8801 FIFO, gate, supervision, decoder, thresholds and 16-unit residual; retain only abs_dcx, abs_dheight and abs_dvh relation channels for a 24D token and 448 trainable parameters. Do not use 8901 and do not open 9003 unless 9002 passes."
+}
