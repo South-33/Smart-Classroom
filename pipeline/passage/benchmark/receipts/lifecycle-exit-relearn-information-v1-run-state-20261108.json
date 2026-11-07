@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-08",
+  "decision": "close_lifecycle_exit_relearn_architecture",
+  "helper_sha256": "72fec214a280917c555c90c2c5401aac754728a94fd17a2a06b67ef1c7a1b049",
+  "kind": "passage_lifecycle_exit_relearn_information_v1_run_state",
+  "schema_version": 1,
+  "stage": "completed"
+}
