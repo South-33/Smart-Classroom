@@ -1,0 +1,48 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_before_validation",
+  "failure_stage": "fresh_train_classifier_separation",
+  "kind": "passage_handoff_candidate_structural_gated_verifier_v1_result",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "fresh train and model seeds consumed; validation and independent-dev seeds remain unopened",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "structural_gate": {
+    "id": "single_recent_loss",
+    "rule": "recent_inside_losses == 1"
+  },
+  "synthetic_only": true,
+  "train_metrics": {
+    "max_negative_logit": 2.7923805713653564,
+    "min_positive_logit": 0.8148772716522217,
+    "negative": 241,
+    "positive": 28,
+    "selected_midpoint_logit_if_separated": 1.803628921508789,
+    "strict_linear_separation": false,
+    "training_margin_logit": -1.9775032997131348
+  },
+  "train_population_generated": true,
+  "validation_generated": false,
+  "independent_dev_generated": false,
+  "reason": "The fresh 2026131901 training population did not reproduce the strict hidden-state separation required by the frozen train population gate. The highest negative verifier logit exceeded the lowest positive by 1.9775 logits. Stop before validation rather than retune the classifier, cutoff, or structural gate on fresh evidence.",
+  "evidence": {
+    "freeze": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-structural-gated-verifier-v1-freeze-20261108.json",
+      "sha256": "09122523f4ae14824bf11c22f79e149599db272b3dba37f37e3ed538905a9890"
+    },
+    "fresh_train_broad_cache": {
+      "path": "pipeline/passage/training/output/scene-crossing-datasets/873a38d144b392074edce332ffb6d7cb496596ef0d30e35d398c5c6edc7c14fe.pt",
+      "sha256": "74b382769d81b0ed4d8d5c15053db9b304ffa743b03dcff42faaf53115908ad3"
+    },
+    "stdout_log": {
+      "path": "pipeline/passage/output/tmp/structural-gated-verifier-v1-20261108.out.log",
+      "sha256": "6c3ba08cf7b107f248b20a0daef94f7d5bdef5c28961f5a6863cb699a3e971bb"
+    },
+    "stderr_log": {
+      "path": "pipeline/passage/output/tmp/structural-gated-verifier-v1-20261108.err.log",
+      "sha256": "226543da8147a498ad9140f0d511946dff58193d0819e693338cf3dac26bf968"
+    }
+  },
+  "next_action": "Close the hidden-state candidate-verifier family. Do not open 2026131902/1903. Move to a distinct mechanism that changes the normal exit readout instead of injecting post-hoc rescue pulses."
+}
