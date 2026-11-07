@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_r1_9101_early_stop",
+  "date": "2026-11-07",
+  "decision": "intentional_early_reject_before_independent_dev",
+  "reason": "Epoch 4 was the first useful safe state but remained one handoff TP below the frozen validation gate. Epoch 5 reached the full handoff recall gate only by adding protected broad safety debt. This exactly activates the preregistered post-9101 recall-plus-safety-debt path; continuing the same objective is lower-value than adding the already-precommitted guaranteed-negative supervision rule.",
+  "reviewed_real_used": false,
+  "independent_dev_generated": false,
+  "selected_state_generated": false,
+  "result_file_generated_by_runner": false,
+  "production_action": "P065_retained_and_restored_after_guarded_stop",
+  "source": {
+    "freeze_commit": "6cbd5178",
+    "helper_sha256": "ca8825d42473afcd6469b7c2326d1e3ba73f927f5f701139d121a8e3114d97b3",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "train_seed": 2026129101,
+    "validation_seed": 2026129102,
+    "independent_dev_seed": 2026129103,
+    "model_seed": 2026129104,
+    "train_worlds": 406,
+    "validation_worlds": 187,
+    "trainable_parameters": 448,
+    "transition_dim": 24
+  },
+  "population": {
+    "free_observable_exit_misses": 69,
+    "dense_free_observable_exit_misses": 22,
+    "handoff_gap_free_observable_exit_misses": 25,
+    "handoff_positive_worlds": 48,
+    "handoff_positive_outside_birth_worlds": 48,
+    "handoff_negative_worlds": 48,
+    "handoff_negative_outside_birth_worlds": 0,
+    "train_decoy_transition_world_fraction": 1.0,
+    "validation_decoy_transition_world_fraction": 1.0
+  },
+  "epochs": [
+    {
+      "epoch": 0,
+      "dev_loss": 0.008527403754030582,
+      "safety_budget_excess_max": 0,
+      "handoff_tp_gain": 0,
+      "broad_tp_gain": 0
+    },
+    {
+      "epoch": 1,
+      "train_loss": 0.007433311875771339,
+      "dev_loss": 0.008492997240448087,
+      "dev_source_preservation_kl": 2.2776205680710478e-07,
+      "safety_budget_excess_max": 0,
+      "handoff_tp_gain": 0,
+      "broad_tp_gain": 0
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0072947646472431215,
+      "dev_loss": 0.008420482387625846,
+      "dev_source_preservation_kl": 2.3909671267634728e-06,
+      "safety_budget_excess_max": 0,
+      "handoff_tp_gain": 0,
+      "broad_tp_gain": 0
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.0070921675407030395,
+      "dev_loss": 0.008313079905239669,
+      "dev_source_preservation_kl": 8.95158238362334e-06,
+      "safety_budget_excess_max": 0,
+      "handoff_tp_gain": 0,
+      "broad_tp_gain": 0
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.006804963380272484,
+      "dev_loss": 0.008193142662121223,
+      "dev_focal_loss": 0.008186437709635555,
+      "dev_source_preservation_kl": 2.6819809942670273e-05,
+      "selection_key": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, -1, -1, -1, 25, 8, 6, 0, 0, 0],
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0,
+      "handoff_tp_gain": 1,
+      "handoff_each_arm_gain_min": 1,
+      "broad_tp_gain": 1,
+      "broad_fp": 25,
+      "broad_duplicates": 8,
+      "broad_wrong_direction": 6,
+      "decoy_fp": 0,
+      "decoy_duplicates": 0,
+      "decoy_wrong_direction": 0,
+      "disposition": "best_observed_safe_state_but_below_frozen_handoff_tp_gain_min_2"
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.006582000510608844,
+      "dev_loss": 0.008109112096996801,
+      "dev_focal_loss": 0.008095364113401613,
+      "dev_source_preservation_kl": 5.499193438074894e-05,
+      "selection_key": [1, 3, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1, -2, -2, 26, 9, 6, 0, 0, 0],
+      "safety_budget_excess_max": 1,
+      "safety_budget_excess_sum": 3,
+      "handoff_tp_gain": 2,
+      "handoff_each_arm_gain_min": 1,
+      "broad_tp_gain": 2,
+      "broad_fp_increase": 1,
+      "broad_duplicate_increase": 1,
+      "local_multiplicity_error_increase": 1,
+      "broad_wrong_direction_increase": 0,
+      "decoy_fp_increase": 0,
+      "decoy_duplicate_increase": 0,
+      "decoy_wrong_direction_increase": 0,
+      "disposition": "recall_gate_reached_with_protected_safety_debt"
+    }
+  ],
+  "failure_mode_gate": {
+    "precommitted_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-post-9101-decision-tree-20261107.json",
+    "condition": "at_least_one_observed_epoch_has_handoff_tp_gain_ge_1_and_safety_budget_excess_max_ge_1",
+    "observed": true,
+    "selected_next_family": "9301_guaranteed_negative_supervision_on_exact_24d_compact_runtime",
+    "fresh_seeds": {
+      "train": 2026129301,
+      "validation": 2026129302,
+      "independent_dev": 2026129303,
+      "model": 2026129304
+    }
+  },
+  "seed_disposition": "9101 train, 9102 validation and 9104 model seeds consumed; 9103 independent-dev seed remains unopened and must not be used for later selection",
+  "next_action": "Freeze 9301 with the exact 24D compact FIFO/model/decoder/thresholds/selector and add only guaranteed-negative exit focal supervision at active transition ticks more than 3000 ms from every physical exit truth. Do not add the confidence-mismatch feature because the observed 9101 failure mode is recall-plus-safety debt, not recall-flat representation failure."
+}
