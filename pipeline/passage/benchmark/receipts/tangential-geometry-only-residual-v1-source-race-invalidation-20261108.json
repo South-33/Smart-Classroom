@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_geometry_only_residual_v1_source_race_invalidation",
+  "date": "2026-11-08",
+  "decision": "invalidate_before_validation_scoring",
+  "reason": "During the active build, the tracked helper was accidentally removed and then restored from HEAD. The launch-bound helper hash recorded by the freeze and initial run state was 3432cc2920d1c159fb0f411480ca942a2d90b57345e229a6bfd65b6ac4056064, while the restored committed helper hash is 57d22fef570a076739841baa44231153a493072e7cea90362da22a0c3daef021. The exact pre-restore source bytes are not recoverable, so a mixed-source Windows multiprocessing run cannot be treated as scientific evidence.",
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v1-freeze-20261108.json",
+    "frozen_helper_sha256": "3432cc2920d1c159fb0f411480ca942a2d90b57345e229a6bfd65b6ac4056064"
+  },
+  "restored_committed_helper": {
+    "path": "pipeline/passage/experiment/tangential_geometry_only_residual/run.py",
+    "sha256": "57d22fef570a076739841baa44231153a493072e7cea90362da22a0c3daef021",
+    "git_diff_vs_head": "none"
+  },
+  "last_persisted_state": {
+    "stage": "building_validation",
+    "train_worlds": 434,
+    "validation_gate_evaluated": false,
+    "selected_state_generated": false,
+    "branch_generated": false,
+    "result_generated": false,
+    "independent_dev_opened": false
+  },
+  "seed_disposition": {
+    "train_seed_2026131101": "retired_do_not_reuse",
+    "validation_seed_2026131102": "retired_do_not_reuse",
+    "independent_dev_seed_2026131103": "retired_unopened_do_not_reuse",
+    "model_seed_2026131104": "retired_do_not_reuse"
+  },
+  "scientific_evidence": {
+    "validation_scored": false,
+    "independent_dev_scored": false,
+    "reviewed_real_opened": false,
+    "decision": "operational_invalidation_no_candidate_result"
+  },
+  "recovery": "Freeze the same 64x6 geometry-only residual, decoder, supervision, validation gate and independent-dev policy on fresh seeds from one immutable committed helper before any generation.",
+  "production_action": "none_P065_retained"
+}
