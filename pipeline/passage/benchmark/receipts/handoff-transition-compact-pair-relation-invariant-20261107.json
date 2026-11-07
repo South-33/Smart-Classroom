@@ -1,0 +1,20 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_invariant",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "seed_policy": "technical-only prototype seed 2026129992; never train, validation, independent-dev or model selection",
+  "prototype": {
+    "base": "frozen 8801 pair-relation model mechanics",
+    "transition_feature_selection": "raw 21D token plus relation indices abs_dcx, abs_dheight, abs_dvh",
+    "transition_dim": 24,
+    "trainable_parameters": 448,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "clean_single_transition_gate": 1.0
+  },
+  "interpretation": "The preregistered compact relation candidate requires no new state or mechanism. It is a strict feature deletion from 8801, reduces residual parameters from 496 to 448, preserves the zero-residual P065 initialization exactly, and keeps the same anonymous FIFO/gate semantics.",
+  "next_action": "Keep active 8801 unchanged. Only if its precommitted failure-mode gate selects the recall-focused path, implement and freeze this exact 24D feature deletion with fresh 9001/9002/9003/9004 seeds."
+}
