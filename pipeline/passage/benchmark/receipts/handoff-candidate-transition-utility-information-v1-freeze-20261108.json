@@ -1,0 +1,63 @@
+{
+  "acceptance": "A readout supports fresh work only if every seeded fit has validation AUROC 1.0 and every useful validation candidate scores strictly above the highest harmful/no-op validation candidate. If both pass, prefer the linear readout. If neither passes, close this compact transition-token candidate-rescue representation.",
+  "antecedents": {
+    "hidden_utility_linear": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-utility-information-v1-result-20261108.json",
+      "sha256": "5013b0853b3658533a022e87b82f7c0d21006aee02337d6cb244d5407fca11e9"
+    },
+    "threshold_diagnosis": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-threshold-diagnosis-20261108.json",
+      "sha256": "2894fada7f46364b0161b86e1076f359a790f6df23624ad1c6e2a47e78674b70"
+    },
+    "verifier_v2": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-result-20261108.json",
+      "sha256": "646a4a96daa83b3fa099d74423b616380c48b1c669211b6c837197a29edee009"
+    }
+  },
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "kind": "passage_handoff_candidate_transition_utility_information_v1_freeze",
+  "model_seeds": [
+    2026131801,
+    2026131802,
+    2026131803,
+    2026131804,
+    2026131805
+  ],
+  "production_action": "none_P065_retained",
+  "question": "Does the existing anonymous handoff transition representation separate event-useful subthreshold rescue candidates from harmful/no-op candidates better than P065 hidden state alone?",
+  "readouts": {
+    "linear": {
+      "classifier": "Linear(28,1)",
+      "learning_rate": 0.01,
+      "steps": 750,
+      "weight_decay": 0.02
+    },
+    "mlp8": {
+      "classifier": "Linear(28,8)+GELU+Linear(8,1)",
+      "learning_rate": 0.005,
+      "steps": 750,
+      "weight_decay": 0.02
+    }
+  },
+  "representation": {
+    "ambiguity_gate": 1,
+    "base_p065_exit_logits": 2,
+    "identity_features": false,
+    "total_dim": 28,
+    "transition_token": "existing 25-D 9401 compact anonymous loss-to-birth relation token"
+  },
+  "schema_version": 1,
+  "status": "frozen_before_consumed_validation_information_probe",
+  "utility_label": {
+    "negative": "harmful or no-op candidate",
+    "positive": "one-candidate intervention adds TP with no FP, duplicate, or wrong-direction increase",
+    "probe_primary_exit_logit": 60.0
+  }
+}
