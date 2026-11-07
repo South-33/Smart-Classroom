@@ -1,0 +1,88 @@
+{
+  "consumed_synthetic_instrumentation": {
+    "baseline": {
+      "duplicates": 34,
+      "fn": 87,
+      "fp": 36,
+      "tp": 513,
+      "wrong_direction": 2
+    },
+    "interpretation": "The existing close/multiplicity simulator contains deferred overflow behavior but never reproduces the reviewed owned-primary re-support state.",
+    "overflow_confirmed_after_defer": 50,
+    "overflow_proposals": 114,
+    "overflow_unsupported_at_proposal": 57,
+    "target_owned_primary_episodes": 0,
+    "worlds": 300
+  },
+  "data_policy": {
+    "fresh_seed_opened": false,
+    "reviewed_real_replay_for_selection": false,
+    "reviewed_real_role": "failure diagnosis only; no parameter selection",
+    "synthetic_role": "consumed close-event instrumentation plus deterministic settlement reconstruction"
+  },
+  "date": "2026-11-08",
+  "decision": "close_settlement_only_overflow_ownership",
+  "evidence": {
+    "instrumentation_path": "pipeline/passage/output/tmp/overflow-episode-ownership-instrumentation-v1.json",
+    "instrumentation_sha256": "5507133135afed72e7d0de667a248e24173a996b8f7d921a88e6969042c755b3",
+    "reconstruction_helper_sha256": "a8c4f025cb848ff0f9fcf3a977b29bd576b89ecfde1ec9b9aa77b8de63ac3eeb",
+    "reconstruction_path": "pipeline/passage/output/tmp/overflow-resupport-indistinguishability-v1.json",
+    "reconstruction_sha256": "91484ac4b775db50696ef811621a2b294e465f395d221b1c5417ef831b9613b7",
+    "scratch_disposition": "ignored diagnostic artifacts; decisive measurements copied into this receipt"
+  },
+  "kind": "passage_overflow_episode_ownership_indistinguishability_v1_result",
+  "next_action": "Move the distinction upstream into anonymous person/tracklet representation. The strongest distinct relation experiment is synthetic-only auxiliary same-actor supervision for an internal relation representation, with actor identity absent from runtime inputs.",
+  "paired_reconstruction": {
+    "conclusion": "The same anonymous decoder/support trace can be either one physical crossing plus churn or two genuine close crossings. A deterministic settlement-only veto cannot distinguish them.",
+    "one_crossing_truth": {
+      "baseline": {
+        "duplicates": 1,
+        "fn": 0,
+        "fp": 1,
+        "tp": 1
+      },
+      "candidate": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      }
+    },
+    "runtime_visible_trace_identical": true,
+    "trace": {
+      "overflow_evidence_ms": 1200.0,
+      "primary_evidence_ms": 1000.0,
+      "support_edges_ms": [
+        900.0,
+        1100.0,
+        1180.0,
+        2100.0
+      ]
+    },
+    "two_crossing_truth": {
+      "baseline": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "candidate": {
+        "duplicates": 0,
+        "fn": 1,
+        "fp": 0,
+        "tp": 1
+      }
+    }
+  },
+  "production_action": "none_P065_retained",
+  "question": "Can a settlement-only 600 ms lane-episode ownership veto remove reviewed cross-lane duplicates without sacrificing legitimate close multiplicity?",
+  "reviewed_failure_diagnosis": {
+    "all_cross_lane_pairs_inside_existing_event_lane_reuse_ms": true,
+    "all_harmful_overflow_events_confirmed_after_defer": true,
+    "cross_lane_duplicate_episodes": 4,
+    "event_lane_reuse_ms": 600.0,
+    "genuine_deferred_overflow_counterexample_has_no_same_direction_primary_within_600ms": true,
+    "known_suite_duplicates": 10
+  },
+  "schema_version": 1
+}
