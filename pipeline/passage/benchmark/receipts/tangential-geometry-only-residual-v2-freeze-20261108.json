@@ -2,8 +2,8 @@
   "antecedent": {
     "change": "fresh seeds and clean committed-helper freeze only; architecture, data families, gates, decoder and optimization protocol unchanged",
     "v1_invalidation": {
-      "path": "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v1-provenance-invalidation-20261108.json",
-      "sha256": "56d9fcba4dd50c77f99384649bb9254e820dabb6c34db8d18af04f25807a97da"
+      "path": "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v1-source-race-invalidation-20261108.json",
+      "sha256": "2865bf1c16d85ad6b869f53ae9404e7c0022feedef3e256801bb1cdc8608ac3a"
     }
   },
   "architecture": "All P065 weights frozen. Add one zero-initialized 64x6 residual into the exit expert first person layer using only geometry columns 0..5. Frozen P065 still reads its existing motion/presence inputs, but the new residual cannot read them. Entry is exact P065.",
@@ -35,7 +35,7 @@
     "motion_presence_residual_excluded": true,
     "p065_zeroed_inputs_preserved": true
   },
-  "helper_sha256": "bcac9289dbbe46850a9ebf5f5c1fbd216c437c728028c0d445c5efe5173b8c1c",
+  "helper_sha256": "daf3938f3a371cc79e75d0614c241e13b3684284bc1319bf659403d993f8e3bf",
   "independent_dev_acceptance": {
     "broad_family_error_increase_max": 1,
     "duplicate_increase_max": 0,
