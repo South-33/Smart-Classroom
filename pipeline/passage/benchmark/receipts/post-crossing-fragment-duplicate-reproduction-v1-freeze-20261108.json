@@ -2,6 +2,8 @@
   "amendment": {
     "before_fresh_synthetic_generation": true,
     "decision_rule_changed": false,
+    "helper_hash_correction_before_generation": true,
+    "helper_hash_correction_reason": "prior maintenance command escaped newline normalization incorrectly; helper source and protocol unchanged",
     "protocol_changed": false,
     "reason": "nonsemantic unused import cleanup only",
     "seed_changed": false
@@ -21,7 +23,7 @@
     "reason": "freeze was generated before the final committed helper edit; committed helper and all scored runtime owner bindings were verified before generation",
     "status": "rebound_before_any_synthetic_generation"
   },
-  "helper_sha256": "288fdc41e999e602555769c806e19ad2147889a73809bcf7aa10583fc7f176fb",
+  "helper_sha256": "fa5879e60f9c8fd44c1628db5aa565393596fb71bf2da8ad88ab57cc5ec1c523",
   "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_freeze",
   "models": {
     "p065": {
