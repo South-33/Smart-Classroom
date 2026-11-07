@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-07",
+  "decision": "close_interrupted_inconclusive_no_followon",
+  "early_stop_policy": "pipeline/passage/benchmark/receipts/handoff-transition-9301-early-stop-policy-20261107.json",
+  "experiment": "handoff-transition-compact-guaranteed-negative-r1-v1",
+  "followon": {
+    "9401_launched": false,
+    "action": "none_current_session; retain P065. Any future frontier work must begin from a new explicit experiment decision rather than treating 9301 as a completed validation result."
+  },
+  "freeze_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-r1-v1-freeze-20261107.json",
+  "frozen_baseline": "P065",
+  "interruption_and_recovery": {
+    "final_recovery_service_stopped_at_local": "2026-11-07T20:11:05+07:00",
+    "interpretation": "Do not infer epoch 6/7 outcomes or convert the interruption into a completed validation rejection.",
+    "original_service_exit_status": 143,
+    "original_training_interrupted_after_epoch": 5,
+    "recovery_attempts_produced_new_epoch_6_or_7_evidence": false,
+    "recovery_result_artifact_generated": false
+  },
+  "interruption_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-9301-interruption-20261107.json",
+  "kind": "passage_handoff_transition_9301_closeout",
+  "observed_epochs": {
+    "epoch_0": "exact P065 settled-event surface",
+    "epoch_1": "exact P065 settled-event surface",
+    "epoch_2": {
+      "broad_tp_gain": 1,
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0
+    },
+    "epoch_3": "exact P065 settled-event surface",
+    "epoch_4": {
+      "broad_tp_gain": 0,
+      "candidate_broad_duplicates": 10,
+      "candidate_broad_fp": 32,
+      "candidate_broad_wrong_direction": 3,
+      "disposition": "best_observed_safe_state_but_below_frozen_validation_recall_gate",
+      "handoff_tp_gain": 1,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_5": {
+      "broad_duplicate_increase": 1,
+      "broad_fp_increase": 1,
+      "broad_tp_gain": 1,
+      "candidate_broad_duplicates": 11,
+      "candidate_broad_fp": 33,
+      "candidate_broad_wrong_direction": 3,
+      "dense_crowd_error_increase": 1,
+      "disposition": "unsafe_and_no_handoff_gain_beyond_best_safe_epoch",
+      "handoff_tp_gain": 1,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 1,
+      "safety_budget_excess_sum": 3
+    }
+  },
+  "population": {
+    "active_transition_ticks": 543,
+    "dense_guaranteed_negative_transition_ticks_newly_supervised": 93,
+    "guaranteed_negative_transition_ticks": 248,
+    "guaranteed_negative_transition_ticks_newly_supervised": 115,
+    "train_decoy_transition_world_fraction": 1.0,
+    "train_worlds": 406,
+    "validation_decoy_transition_world_fraction": 1.0,
+    "validation_worlds": 187
+  },
+  "production": {
+    "model": "P065",
+    "restored": true,
+    "verification": "smartcampus-engine active after cleanup; health reported about 60.5 combined FPS, pairing ratio 1.0, normal memory pressure and both cameras healthy"
+  },
+  "protected_evidence": {
+    "independent_dev_opened": false,
+    "reviewed_real_opened": false
+  },
+  "schema_version": 1,
+  "scientific_disposition": "not_promotable_and_not_a_completed_validation_rejection",
+  "validation_gate": {
+    "best_observed_safe_state_passed": false,
+    "final_runner_gate_evaluated": false,
+    "required_each_timing_arm_tp_gain": 1,
+    "required_handoff_tp_gain": 2,
+    "required_protected_safety_regressions": 0
+  }
+}
