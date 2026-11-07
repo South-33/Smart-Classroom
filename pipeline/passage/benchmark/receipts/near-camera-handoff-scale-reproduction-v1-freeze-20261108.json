@@ -1,0 +1,101 @@
+{
+  "antecedents": {
+    "fresh_field_diagnosis": {
+      "path": "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json",
+      "role": "trial selection and simulator-gap diagnosis only",
+      "sha256": "28e060bd4be0e33ccf521dd62b67cec2a0e50297fd3e24f95eaeaef23370f905"
+    },
+    "synthetic_handoff_confirmation": {
+      "path": "pipeline/passage/benchmark/receipts/subject-handoff-gap-confirmation-v2-result-20261106.json",
+      "selected_gap_ms": 600.0,
+      "sha256": "feb77d22e380a338bc802eefb179a6a2a221e98e6311b018ed6c0e06a08b7677"
+    }
+  },
+  "band_derivation": "The control is the checked-in near-jamb 2.80..2.86 m range. The two near-camera bands are fixed +0.12 m and +0.24 m translations of that range in 0.06 m-wide bands; both remain below the installed inside-camera x=3.1537 m. No band boundary or optical setting was selected from a real score.",
+  "date": "2026-11-08",
+  "decision_rule": {
+    "all_positive_misses_below_all_exit_lane_thresholds": true,
+    "all_positive_truths_observable": true,
+    "low_score_miss_gain_vs_control_min": 2,
+    "low_score_misses_min": 4,
+    "matched_negative_exit_events_max": 1
+  },
+  "helper_sha256": "b01c2a4ebe594427d34d6e22fa02ecf10c5aea29e30b216521a5f35ea8ebf2ab",
+  "interpretation": "This is reconstruction diagnosis only. A passing near-camera arm may be confirmed on a fresh seed before representation work; it does not select a model, threshold, camera calibration, runtime gate, or production value.",
+  "kind": "passage_near_camera_handoff_scale_reproduction_v1_freeze",
+  "model_selection": false,
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/curriculum.py": "c8462be6b705cf2901b0c931fb1076bf32f89b5c27f875ea36b2c83ed4a44498",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "actor_height_m": [
+      1.55,
+      1.94
+    ],
+    "camera": {
+      "randomize_geometry": 0.0
+    },
+    "detector_profile": "_ISOLATED_FRAGMENTATION_DETECTOR",
+    "duration_ms": [
+      8500.0,
+      9500.0
+    ],
+    "handoff_gap_ms": 600.0,
+    "pair_count": 24,
+    "seed": 2026131201,
+    "source_fps": 15.0,
+    "split": "near-camera-handoff-scale-reproduction-v1",
+    "start_ms": [
+      300.0,
+      700.0
+    ],
+    "training_or_selection": false,
+    "x_arms_m": {
+      "near_camera_close": [
+        3.04,
+        3.1
+      ],
+      "near_camera_mid": [
+        2.92,
+        2.98
+      ],
+      "near_jamb_control": [
+        2.8,
+        2.86
+      ]
+    }
+  },
+  "question": "Does extending the existing near-jamb route toward the installed camera, without changing camera optics, reproduce supported below-threshold P065 exit misses under the already-confirmed 600 ms handoff gap while matched retreat controls remain safe?",
+  "reviewed_real_used_for_parameter_or_gate_selection": false,
+  "reviewed_real_used_for_trial_selection": true,
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation"
+}
