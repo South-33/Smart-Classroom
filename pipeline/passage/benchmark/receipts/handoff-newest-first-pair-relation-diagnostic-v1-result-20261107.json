@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-07",
+  "fresh_validation_evidence": false,
+  "interpretation": "Raw pair descriptors already contain source and destination geometry, but the small residual must spend nonlinear capacity constructing absolute cross-camera mismatch. Supplying six deterministic anonymous mismatch relations materially improves held-out future-exit discrimination on every group split while relation features alone are insufficient. This is a materially different representation change from more within-tick dispersion, covariance channels, or a DeepSets source encoder.",
+  "kind": "passage_handoff_newest_first_pair_relation_diagnostic_v1_result",
+  "model_selection": false,
+  "next_action": "Build one fresh-seed challenger that keeps 8501 newest-first ordering, 3 s age-separated state, one-shot consumption, fractional source-batch ambiguity gate, 21D token, supervision, decoder, thresholds, safety-budget-first selector and frozen P065. Append only the six deterministic pair-relation channels to make a 27D transition token. Do not reuse 8502 validation or the closed 1.5 s retention fallback.",
+  "population": {
+    "negative_transitions": 299,
+    "positive_transitions": 85,
+    "transitions": 384
+  },
+  "probe": {
+    "augmented_better_on_all_salts": true,
+    "fold_policy": "five deterministic world-group folds repeated with five hash salts; balanced L2-regularized logistic readout; feature standardization fit on each training fold only",
+    "raw_21d_auc": [
+      0.60039,
+      0.61782,
+      0.59028,
+      0.59437,
+      0.60102
+    ],
+    "raw_21d_auc_mean": 0.60078,
+    "raw_21d_auc_sd": 0.0094,
+    "raw_plus_relation_27d_auc": [
+      0.64934,
+      0.65815,
+      0.63463,
+      0.63545,
+      0.64151
+    ],
+    "raw_plus_relation_27d_auc_mean": 0.64382,
+    "raw_plus_relation_27d_auc_sd": 0.0089,
+    "relation_6d_auc": [
+      0.56715,
+      0.56235,
+      0.55975,
+      0.56199,
+      0.56219
+    ],
+    "relation_6d_auc_mean": 0.56268,
+    "relation_6d_auc_sd": 0.00242
+  },
+  "production_action": "none_P065_retained",
+  "question": "Do explicit anonymous source-loss to destination-birth mismatch relations add held-out exit information beyond the 8501 newest-first 21D token?",
+  "relation_features": [
+    "abs_destination_minus_source_cx",
+    "abs_destination_minus_source_cy",
+    "abs_destination_minus_source_height",
+    "abs_destination_minus_source_normalized_vx_750",
+    "abs_destination_minus_source_vh_750",
+    "abs_destination_minus_source_observed_span"
+  ],
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source": {
+    "disposition": "consumed historical synthetic train split only; mechanism diagnosis, not validation or promotion evidence",
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "seed": 2026127201,
+    "split": "handoff-transition-geometry-v2-train-broad"
+  },
+  "target": "transition timestep is positive when an observable physical-truth exit occurs within the following 3000 ms"
+}
