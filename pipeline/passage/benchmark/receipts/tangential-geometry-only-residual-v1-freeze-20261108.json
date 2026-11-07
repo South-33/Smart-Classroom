@@ -1,0 +1,264 @@
+{
+  "architecture": "All P065 weights frozen. Add one zero-initialized 64x6 residual into the exit expert first person layer using only geometry columns 0..5. Frozen P065 still reads its existing motion/presence inputs, but the new residual cannot read them. Entry is exact P065.",
+  "date": "2026-11-08",
+  "decoder_contract": "Exact P065 thresholds and prominence; no calibration.",
+  "evidence": {
+    "fresh_field_census": {
+      "path": "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json",
+      "sha256": "28e060bd4be0e33ccf521dd62b67cec2a0e50297fd3e24f95eaeaef23370f905"
+    },
+    "group_ablation": {
+      "path": "pipeline/passage/benchmark/receipts/active-input-residual-group-ablation-20261106.json",
+      "sha256": "d3a368c81dfa95b5f6ba32778ab5e9935a4c08dd2836dd9361bed66eba8f6fab"
+    },
+    "tangential_family": {
+      "path": "pipeline/passage/benchmark/receipts/tangential-edge-independent-family-20261103.json",
+      "sha256": "712ecffef5986696d44be5464a4c4f89bd4854a415d142351925b8f8060d926f"
+    }
+  },
+  "geometry_input_contract": {
+    "indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "motion_presence_residual_excluded": true,
+    "p065_zeroed_inputs_preserved": true
+  },
+  "helper_sha256": "3432cc2920d1c159fb0f411480ca942a2d90b57345e229a6bfd65b6ac4056064",
+  "independent_dev_acceptance": {
+    "broad_family_error_increase_max": 1,
+    "duplicate_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "tangential_exit_fp_increase_max": 0,
+    "tangential_exit_tp_gain_min": 2,
+    "turnback_fp_increase_max": 0,
+    "wrong_direction_increase_max": 0
+  },
+  "kind": "passage_tangential_geometry_only_residual_v1_freeze",
+  "owner_sources": {
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/scene_crossing.py": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/training/crowded_worlds.py": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "pipeline/passage/training/curriculum.py": "c8462be6b705cf2901b0c931fb1076bf32f89b5c27f875ea36b2c83ed4a44498",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "pipeline/passage/training/synthetic.py": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "pipeline/passage/training/train.py": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "population_gate": {
+    "train_free_observable_exit_misses_min": 8
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "decoder_policy": "exact_P065_thresholds_and_peak_prominence",
+    "epochs": 10,
+    "independent_dev": {
+      "continuous_stream": 6,
+      "dense_crowd": 64,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.003,
+      "tangential_edge_transfer": 96
+    },
+    "independent_dev_seed": 2026131103,
+    "learning_rate": 0.0002,
+    "model_seed": 2026131104,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 0.25,
+    "train": {
+      "continuous_stream": 12,
+      "dense_crowd": 128,
+      "handoff_robustness": 0,
+      "local_multiplicity": 48,
+      "multi_crossing": 32,
+      "scale": 0.005,
+      "tangential_edge_transfer": 192
+    },
+    "train_seed": 2026131101,
+    "training_device": "cuda",
+    "validation": {
+      "continuous_stream": 6,
+      "dense_crowd": 64,
+      "handoff_robustness": 0,
+      "local_multiplicity": 24,
+      "multi_crossing": 16,
+      "scale": 0.003,
+      "tangential_edge_transfer": 96
+    },
+    "validation_seed": 2026131102
+  },
+  "question": "Can a zero-initialized residual on only P065's six active box-geometry inputs recover supported low-score tangential exits without the broad recall regression caused by the earlier motion/presence residual?",
+  "reviewed_real_used_for_parameter_or_gate_selection": false,
+  "reviewed_real_used_for_trial_selection": true,
+  "schema_version": 1,
+  "selection_contract": "Epoch zero eligible. Safety-budget excess is ranked before required tangential TP and overall error reduction. Independent dev remains unopened unless the selected validation state passes the frozen gate.",
+  "selective_preservation": "Only observable P065-missed tangential exit heatmap windows are free. Tangential turnbacks may suppress but not increase P065 evidence. Broad families are preservation-only.",
+  "source_p065": {
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "technical_smoke": {
+    "active_exit_max_abs_delta": 0.16644620895385742,
+    "entry_max_abs_error_vs_P065": 0.0,
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "future_causality_max_abs_error": 0.0,
+    "geometry_input_indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "motion_presence_indexes_excluded_from_residual": [
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+    ],
+    "person_permutation_max_abs_error": 1.430511474609375e-06,
+    "same_seed_trainable_digest_equal_after_rng_consumption": true,
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "trainable_parameter_names": [
+      "exit_expert.person.0.residual.weight"
+    ],
+    "trainable_parameters": 384,
+    "zeroed_input_indexes": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+    ],
+    "zeroed_input_perturbation_max_abs_error": 0.0
+  },
+  "validation_gate": {
+    "broad_family_error_increase_max": 1,
+    "duplicate_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_precision_regression_max": 0.0,
+    "overall_recall_regression_max": 0.0,
+    "tangential_exit_fp_increase_max": 0,
+    "tangential_exit_tp_gain_min": 2,
+    "turnback_fp_increase_max": 0,
+    "wrong_direction_increase_max": 0
+  }
+}
