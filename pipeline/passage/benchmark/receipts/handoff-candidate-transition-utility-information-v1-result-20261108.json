@@ -1,0 +1,155 @@
+{
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "close_compact_transition_candidate_rescue",
+  "helper_sha256": "d04f2e088083c7b0ae29548f5d777db2efc45a353b21d9999d473fd347b6462b",
+  "kind": "passage_handoff_candidate_transition_utility_information_v1_result",
+  "production_action": "none_P065_retained",
+  "question": "Does the existing anonymous handoff transition representation separate event-useful subthreshold rescue candidates from harmful/no-op candidates better than P065 hidden state alone?",
+  "representation": {
+    "ambiguity_gate": 1,
+    "base_p065_exit_logits": 2,
+    "identity_features": false,
+    "total_dim": 28,
+    "transition_token": "existing 25-D 9401 compact anonymous loss-to-birth relation token"
+  },
+  "representations": {
+    "linear": {
+      "runs": [
+        {
+          "max_not_useful_score": 0.9950587749481201,
+          "min_useful_score": 0.0057633440010249615,
+          "seed": 2026131801,
+          "strict_zero_fp_true_positives": 1,
+          "validation_auc": 0.771875,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9940567016601562,
+          "min_useful_score": 0.006776387803256512,
+          "seed": 2026131802,
+          "strict_zero_fp_true_positives": 1,
+          "validation_auc": 0.7786458333333334,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9937833547592163,
+          "min_useful_score": 0.007673677522689104,
+          "seed": 2026131803,
+          "strict_zero_fp_true_positives": 1,
+          "validation_auc": 0.7786458333333334,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9945657253265381,
+          "min_useful_score": 0.00858762115240097,
+          "seed": 2026131804,
+          "strict_zero_fp_true_positives": 0,
+          "validation_auc": 0.7786458333333334,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9943056702613831,
+          "min_useful_score": 0.00819599162787199,
+          "seed": 2026131805,
+          "strict_zero_fp_true_positives": 0,
+          "validation_auc": 0.7786458333333334,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        }
+      ],
+      "supports_fresh_trial": false
+    },
+    "mlp8": {
+      "runs": [
+        {
+          "max_not_useful_score": 0.993225634098053,
+          "min_useful_score": 5.142943511605981e-17,
+          "seed": 2026131801,
+          "strict_zero_fp_true_positives": 3,
+          "validation_auc": 0.7885416666666667,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9999924898147583,
+          "min_useful_score": 2.337110799999209e-06,
+          "seed": 2026131802,
+          "strict_zero_fp_true_positives": 1,
+          "validation_auc": 0.8546875,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9987497329711914,
+          "min_useful_score": 7.906335142138232e-09,
+          "seed": 2026131803,
+          "strict_zero_fp_true_positives": 1,
+          "validation_auc": 0.7911458333333333,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.7289265990257263,
+          "min_useful_score": 5.6658609537407756e-05,
+          "seed": 2026131804,
+          "strict_zero_fp_true_positives": 8,
+          "validation_auc": 0.8807291666666667,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        },
+        {
+          "max_not_useful_score": 0.9997174143791199,
+          "min_useful_score": 2.2146840568046389e-13,
+          "seed": 2026131805,
+          "strict_zero_fp_true_positives": 2,
+          "validation_auc": 0.7265625,
+          "validation_not_useful": 128,
+          "validation_useful": 15
+        }
+      ],
+      "supports_fresh_trial": false
+    }
+  },
+  "schema_version": 1,
+  "selected_representation": null,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_population": {
+    "harmful": 192,
+    "not_useful": 250,
+    "rows": 279,
+    "useful": 29,
+    "useful_by_family": {
+      "dense_crowd": 7,
+      "multi_crossing": 2,
+      "subject_handoff_gap": 20
+    }
+  },
+  "utility_label": {
+    "negative": "harmful or no-op candidate",
+    "positive": "one-candidate intervention adds TP with no FP, duplicate, or wrong-direction increase",
+    "probe_primary_exit_logit": 60.0
+  },
+  "validation_population": {
+    "harmful": 101,
+    "not_useful": 128,
+    "rows": 143,
+    "useful": 15,
+    "useful_by_family": {
+      "dense_crowd": 5,
+      "handoff_robustness": 1,
+      "multi_crossing": 1,
+      "subject_handoff_gap": 8
+    }
+  }
+}
