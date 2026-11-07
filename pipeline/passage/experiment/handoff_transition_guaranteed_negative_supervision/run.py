@@ -69,6 +69,9 @@ SUPERVISION_PREREGISTRATION = ROOT / (
 MODEL_PARITY_EVIDENCE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-model-parity-20261107.json"
 )
+LAUNCH_CONDITION_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-launch-condition-20261107.json"
+)
 PAIR_RELATION_REJECTION = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-early-stop-20261107.json"
 )
@@ -146,6 +149,7 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-transition-supervision-gap-diagnostic-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-preregister-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-model-parity-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-launch-condition-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-early-stop-20261107.json",
     "pipeline/passage/experiment/handoff_transition_pair_relation/run.py",
     "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-8301-superseded-20261107.json",
@@ -1150,6 +1154,7 @@ def freeze() -> dict[str, Any]:
         SUPERVISION_PREREGISTRATION.read_text(encoding="utf-8")
     )
     model_parity = json.loads(MODEL_PARITY_EVIDENCE.read_text(encoding="utf-8"))
+    launch_condition = json.loads(LAUNCH_CONDITION_EVIDENCE.read_text(encoding="utf-8"))
     pair_relation_rejection = json.loads(PAIR_RELATION_REJECTION.read_text(encoding="utf-8"))
     full_batch_retirement = json.loads(FULL_BATCH_RETIREMENT.read_text(encoding="utf-8"))
     selector = json.loads(SELECTOR_EVIDENCE.read_text(encoding="utf-8"))
@@ -1198,12 +1203,26 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("model-parity invariant used protected evidence")
     if any(float(value) != 0.0 for value in model_parity.get("result", {}).values()):
         raise RuntimeError("8901 no longer has exact 8801 runtime/model parity")
+    if launch_condition.get("decision") != "8901_is_eligible_only_for_recall_plus_safety_failure":
+        raise RuntimeError("8901 launch-condition preregistration changed")
+    if launch_condition.get("reviewed_real_used") is not False or launch_condition.get("fresh_validation_evidence") is not False:
+        raise RuntimeError("8901 launch condition used protected evidence")
     if pair_relation_rejection.get("decision") != "intentional_early_reject_before_independent_dev":
         raise RuntimeError("8801 must fail validation before 8901 can freeze")
     if pair_relation_rejection.get("reviewed_real_used") is not False:
         raise RuntimeError("8801 unexpectedly used reviewed real before rejection")
     if pair_relation_rejection.get("independent_dev_generated") is not False:
         raise RuntimeError("8801 unexpectedly opened independent dev before rejection")
+    observed_epochs = [
+        value for value in pair_relation_rejection.get("epoch_observations", {}).values()
+        if isinstance(value, Mapping)
+    ]
+    if not any(
+        int(value.get("handoff_tp_gain", 0)) >= 1
+        and int(value.get("safety_budget_excess_max", 0)) >= 1
+        for value in observed_epochs
+    ):
+        raise RuntimeError("8801 failure mode does not justify supervision-only 8901")
     if full_batch_retirement.get("decision") != "retire_after_partial_train_generation":
         raise RuntimeError("8301 retirement evidence changed")
     if full_batch_retirement.get("reviewed_real_used") is not False:
@@ -1324,6 +1343,12 @@ def freeze() -> dict[str, Any]:
             "sha256": _portable_text_sha256(MODEL_PARITY_EVIDENCE),
             "result": model_parity["result"],
         },
+        "launch_condition_evidence": {
+            "path": str(LAUNCH_CONDITION_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(LAUNCH_CONDITION_EVIDENCE),
+            "decision": launch_condition["decision"],
+            "eligibility": launch_condition["eligibility"],
+        },
         "pair_relation_rejection_evidence": {
             "path": str(PAIR_RELATION_REJECTION.relative_to(ROOT)).replace("\\", "/"),
             "sha256": _portable_text_sha256(PAIR_RELATION_REJECTION),
@@ -1431,6 +1456,8 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("supervision preregistration changed after freeze")
     if frozen["model_parity_evidence"]["sha256"] != _portable_text_sha256(MODEL_PARITY_EVIDENCE):
         raise RuntimeError("model-parity invariant changed after freeze")
+    if frozen["launch_condition_evidence"]["sha256"] != _portable_text_sha256(LAUNCH_CONDITION_EVIDENCE):
+        raise RuntimeError("8901 launch-condition evidence changed after freeze")
     if frozen["pair_relation_rejection_evidence"]["sha256"] != _portable_text_sha256(PAIR_RELATION_REJECTION):
         raise RuntimeError("8801 rejection evidence changed after freeze")
     if frozen["full_batch_retirement_evidence"]["sha256"] != _portable_text_sha256(FULL_BATCH_RETIREMENT):
