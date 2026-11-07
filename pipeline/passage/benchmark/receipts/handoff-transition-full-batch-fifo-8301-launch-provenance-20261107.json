@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_full_batch_fifo_8301_launch_provenance",
+  "schema_version": 1,
+  "source_commit": "e133eaf3",
+  "research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-full-batch-fifo-v1-e133eaf3",
+  "service": "passage-handoff8301-e133eaf3.service",
+  "helper_sha256": "a2a68cd109592a5654c1fa4fa728768dd7b15f2bc76e58bb69eeb9d833c82e83",
+  "freeze_path": "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-v1-freeze-20261107.json",
+  "seed_family": {
+    "train": 2026128301,
+    "validation": 2026128302,
+    "independent_dev": 2026128303,
+    "model": 2026128304
+  },
+  "preflight": {
+    "jupedsim_version": "1.4.2",
+    "freeze_verified_before_production_stop": true,
+    "helper_hash_verified_before_production_stop": true,
+    "partial_one_of_four_gate": 0.0,
+    "clean_single_source_gate": 1.0,
+    "full_four_source_gate": 1.0,
+    "trainable_parameters": 400
+  },
+  "launch_state": {
+    "experiment_service": "active",
+    "smartcampus_engine_service": "inactive_intentionally_under_exclusive_run",
+    "run_stage": "building_train"
+  },
+  "reviewed_real_used": false,
+  "independent_dev_generated": false,
+  "instruction": "Do not restart or mutate the active 8301 run to pick up later local changes. Let the frozen helper reach a scientific pass/reject condition; its cleanup trap restores production when the service exits."
+}
