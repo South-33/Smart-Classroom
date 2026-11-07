@@ -1,0 +1,26 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_guaranteed_negative_supervision_model_parity",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "question": "Does the prepared 8901 supervision-only fallback preserve the exact 8801 runtime model and representation before any training?",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "examples_checked": 24,
+    "disposition": "consumed historical synthetic train only; implementation parity check, not validation"
+  },
+  "technical_model_seed": 2026129991,
+  "result": {
+    "initialized_state_max_abs_error": 0.0,
+    "lifecycle_tensor_max_abs_error": 0.0,
+    "transition_token_max_abs_error": 0.0,
+    "ambiguity_gate_max_abs_error": 0.0,
+    "forward_logit_max_abs_error": 0.0
+  },
+  "interpretation": "The prepared 8901 challenger is bit-identical to frozen 8801 at initialization and inference for the checked consumed examples. Its intended scientific intervention is training supervision only: no runtime feature, representation, FIFO behavior, ambiguity gate, parameterization, decoder or threshold change.",
+  "next_action": "Keep 8801 unchanged. If 8801 fails validation, freeze 8901 only after binding the 8801 rejection receipt and this parity invariant; then use fresh 8901/8902/8903/8904 seeds without tuning the preregistered negative rule."
+}
