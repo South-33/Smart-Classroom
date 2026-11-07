@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-07",
+  "decision": "supports_fresh_long_gap_decoy_challenger",
+  "fresh_validation_evidence": false,
+  "interpretation": "The existing 3 s retention window is necessary, but negative supervision needs long-gap coincidences too. A broad 0.5-2.4 s delayed no-passage family produces transition ages that overlap and extend beyond the valid 0.7-1.9 s handoff mechanism. This removes transition age as an easy shortcut while preserving all target evidence.",
+  "kind": "passage_handoff_long_gap_decoy_coverage_v1_result",
+  "model_selection": false,
+  "next_action": "Use a fresh seed family. Keep the 8501 newest-first 21D representation, 3 s retention, fractional ambiguity gate, residual capacity, thresholds, decoder and supervision. Keep total decoy count unchanged, but replace half of the simple decoy shard with delayed 0.5-2.4 s no-passage decoys. Do not tune the range or fraction on fresh validation.",
+  "positive_mechanism_reference": {
+    "receipt": "pipeline/passage/benchmark/receipts/handoff-newest-first-recency-1500-closure-20261107.json",
+    "valid_transition_age_ms_max": 1900,
+    "valid_transition_age_ms_min": 700,
+    "valid_transitions": 16,
+    "valid_transitions_over_1500ms": 7
+  },
+  "probe": {
+    "active_transitions": 20,
+    "active_transitions_over_1500ms": 9,
+    "active_transitions_over_1800ms": 5,
+    "source_age_ms_max": 2350,
+    "source_age_ms_min": 650,
+    "source_ages_ms": [
+      650,
+      700,
+      800,
+      850,
+      900,
+      1300,
+      1350,
+      1400,
+      1400,
+      1450,
+      1500,
+      1550,
+      1550,
+      1700,
+      1750,
+      1800,
+      1850,
+      1850,
+      2050,
+      2350
+    ],
+    "truth_events": 0,
+    "worlds": 24,
+    "worlds_with_transition": 20
+  },
+  "production_action": "none_P065_retained",
+  "question": "Can no-passage loss-to-birth decoys cover the long anonymous transition ages required by valid sparse handoffs without shortening the 3 s evidence window?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source": {
+    "mechanism": "edge_linger_pair_negative with outside appearance delayed 500-2400 ms after inside actor end",
+    "seed": 2026129091,
+    "seed_policy": "technical-only; never used for train, validation or independent dev",
+    "source_fps_policy": "same 15/20/30 fps domain randomization as active handoff experiments"
+  }
+}

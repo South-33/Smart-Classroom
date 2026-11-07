@@ -41,7 +41,8 @@
   },
   "independent_dev_generated": false,
   "kind": "passage_handoff_transition_newest_fifo_8501_early_stop",
-  "next_action": "Use fresh 8601/8602/8603/8604 seeds for the pre-registered recency-horizon challenger. Keep newest-first consumption, 21D dispersion token, fractional ambiguity gate, decoder, thresholds, supervision, residual capacity and 3 s age normalization unchanged; only expire anonymous pending losses after 1.5 s. Do not reuse 8502 validation or inspect it to tune the horizon.",
+  "next_action": "Use fresh 8701/8702/8703/8704 seeds for a long-gap-decoy challenger. Keep the 8501 newest-first 21D representation, 3 s retention, fractional ambiguity gate, residual capacity, thresholds, decoder and supervision unchanged. Keep total decoy count unchanged, but replace half of the simple no-passage decoy shard with delayed 0.5-2.4 s loss-to-birth decoys so negative timing covers the valid long-gap handoff region. Do not tune the fraction or delay range on fresh validation.",
+  "next_candidate_basis": "pipeline/passage/benchmark/receipts/handoff-long-gap-decoy-coverage-v1-result-20261107.json",
   "population": {
     "handoff_negative_outside_birth_worlds": 0,
     "handoff_negative_worlds": 48,
@@ -59,12 +60,18 @@
   },
   "production_action": "none_P065_retained",
   "reason": "Newest-first consumption moved the intended sparse-handoff surface earlier than 8201, but its first event-level movement was already outside the zero-regression budget. Epoch 3 recovered one handoff truth while adding one broad false event and one dense-crowd family error. Epoch 4 kept the same +1 handoff gain and the same safety debt while adding two broad truths, so stronger residual training was moving the broad frontier without closing the required +2 handoff target or repairing safety. The frozen selector therefore still preferred exact P065 epoch 0. Continuing to later epochs was not justified.",
+  "recency_fallback_closed": {
+    "decision": "close_1500ms_pending_retention_fallback_before_fresh_challenger",
+    "reason": "clean handoff mechanism evidence includes valid newest-first transitions at 1550-1900 ms; shortening retention would delete target evidence",
+    "receipt": "pipeline/passage/benchmark/receipts/handoff-newest-first-recency-1500-closure-20261107.json"
+  },
   "recency_fallback_preregistered": {
     "commit": "1a7a50cf",
     "evidence_scope": "consumed historical 7201 synthetic train only; fixed before 8501 epoch-3 movement",
     "proposed_pending_horizon_ms": 1500,
     "receipt": "pipeline/passage/benchmark/receipts/handoff-newest-first-recency-horizon-diagnostic-v1-result-20261107.json",
-    "retained_age_feature_normalizer_ms": 3000
+    "retained_age_feature_normalizer_ms": 3000,
+    "status": "superseded_before_launch_by_clean_handoff_mechanism_probe"
   },
   "result_file_generated": false,
   "reviewed_real_opened": false,
