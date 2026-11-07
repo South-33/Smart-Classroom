@@ -1184,6 +1184,51 @@ def _dataset_source_preservation_kl(
     return loss_sum / max(1, preserved_steps)
 
 
+@torch.inference_mode()
+def _batched_logits_for_examples(
+    model: SceneCrossingModel,
+    examples: Sequence[SceneCrossingExample],
+    *,
+    batch_size: int,
+    device: torch.device,
+) -> list[torch.Tensor]:
+    """Compute immutable logits efficiently while preserving each valid prefix."""
+
+    model.eval()
+    loader = DataLoader(
+        _SequenceDataset(examples),
+        batch_size=batch_size,
+        shuffle=False,
+        collate_fn=_collate,
+        pin_memory=device.type == "cuda",
+    )
+    non_blocking = device.type == "cuda"
+    output: list[torch.Tensor] = []
+    for (
+        people,
+        people_mask,
+        camera_meta,
+        lifecycle_events,
+        _event_labels,
+        _event_supervision_mask,
+        valid,
+        _train_weights,
+        _source_preservation_mode,
+    ) in loader:
+        logits = model(
+            people.to(device, non_blocking=non_blocking),
+            people_mask.to(device, non_blocking=non_blocking),
+            camera_meta.to(device, non_blocking=non_blocking),
+            lifecycle_events.to(device, non_blocking=non_blocking),
+        ).cpu()
+        for row, row_valid in zip(logits, valid, strict=True):
+            length = int(row_valid.sum().item())
+            output.append(row[:length].clone())
+    if len(output) != len(examples):
+        raise RuntimeError("batched scene crossing logits lost examples")
+    return output
+
+
 def train_model(
     examples: Sequence[SceneCrossingExample],
     dev_examples: Sequence[SceneCrossingExample],
@@ -1214,14 +1259,24 @@ def train_model(
     source_teacher = None
     train_teacher_logits: list[torch.Tensor] | None = None
     dev_teacher_logits: list[torch.Tensor] | None = None
+    teacher_cache_batch_size = batch_size
     if source_preservation_weight > 0.0:
         source_teacher = deepcopy(initial_model if initial_model is not None else model).to(device).eval()
         source_teacher.requires_grad_(False)
-        train_teacher_logits = _logits_for_examples(
-            source_teacher, examples, device=device
+        teacher_cache_batch_size = (
+            max(batch_size, 32) if device.type == "cuda" else batch_size
         )
-        dev_teacher_logits = _logits_for_examples(
-            source_teacher, dev_examples, device=device
+        train_teacher_logits = _batched_logits_for_examples(
+            source_teacher,
+            examples,
+            batch_size=teacher_cache_batch_size,
+            device=device,
+        )
+        dev_teacher_logits = _batched_logits_for_examples(
+            source_teacher,
+            dev_examples,
+            batch_size=teacher_cache_batch_size,
+            device=device,
         )
     positive_weights = _event_positive_weights(examples).to(device)
     train_dataset: Dataset
@@ -1256,6 +1311,11 @@ def train_model(
                 "model_seed": model_seed,
                 "source_preservation_weight": source_preservation_weight,
                 "source_teacher_logits_cached": train_teacher_logits is not None,
+                "teacher_cache_batch_size": (
+                    teacher_cache_batch_size
+                    if train_teacher_logits is not None
+                    else None
+                ),
             }
         ),
         flush=True,
