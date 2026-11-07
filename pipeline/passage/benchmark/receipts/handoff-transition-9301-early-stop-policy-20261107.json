@@ -1,0 +1,22 @@
+{
+  "active_candidate": "9301 exact compact 24D plus guaranteed-negative transition supervision",
+  "date": "2026-11-07",
+  "fresh_validation_evidence": "epoch0 source-parity surface only; no learned candidate metric observed",
+  "identity_policy": "No tracker-ID value, recognition identity, ReID or cross-camera correspondence is learned or compared.",
+  "kind": "passage_handoff_transition_9301_early_stop_policy",
+  "model_selection": false,
+  "policy": {
+    "continue_past_epoch_5_if": "at least one zero-safety-debt learned epoch has handoff TP gain >=1, because the candidate is then within one target event of the frozen validation gate",
+    "continue_through_epoch_5_unless": "protocol/infrastructure failure or a severe protected-safety regression that makes continued training scientifically uninformative",
+    "movement_window_end_epoch": 5,
+    "never_early_stop_if": "a zero-safety-debt state reaches the full frozen validation recall gate; allow the frozen selector/run to complete and open independent dev only through the existing runner",
+    "selection_rule": "All decisions use the frozen safety-first selector. Training loss alone never justifies continuation or promotion.",
+    "stop_after_epoch_5_if": "the best observed zero-safety-debt state still has handoff TP gain 0",
+    "stop_after_epoch_7_if": "no zero-safety-debt state improves beyond handoff TP gain 1 by epoch 7 and later learned epochs only add protected safety debt"
+  },
+  "post_stop_path": "An intentional scientific early rejection under this policy counts as 9301 scientific validation failure for the already-precommitted post-9301 9401 path, provided independent dev and reviewed real remain unopened.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "timing": "fixed after epoch 0 confirmed exact source event parity and before any trained epoch (epoch >=1) metric was observed"
+}
