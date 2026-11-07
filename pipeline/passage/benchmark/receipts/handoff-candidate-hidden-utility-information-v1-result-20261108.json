@@ -1,0 +1,277 @@
+{
+  "classifier": {
+    "architecture": "Linear(96,1)",
+    "learning_rate": 0.01,
+    "model_seeds": [
+      2026131601,
+      2026131602,
+      2026131603,
+      2026131604,
+      2026131605
+    ],
+    "steps": 500,
+    "train_standardization": true,
+    "weight_decay": 0.02
+  },
+  "data_policy": {
+    "candidate_selection": false,
+    "consumed_v2_train_validation": true,
+    "independent_dev_opened": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "does_not_support_fresh_utility_supervised_verifier_trial",
+  "features": "frozen P065 exit_expert final 96-D causal hidden state at candidate tick",
+  "interpretation": "Only stable perfect separation across all seeded probes justifies a fresh-seed utility-supervised verifier trial. Any overlap closes this 96-D linear-verifier family because consumed validation already exposed high-scoring broad ambiguity.",
+  "kind": "passage_handoff_candidate_hidden_utility_information_v1_result",
+  "production_action": "none_P065_retained",
+  "question": "On causal subthreshold handoff candidates, does frozen P065 96-D exit hidden state linearly separate candidates whose one-pulse intervention improves settled event truth with zero safety debt from candidates that are harmful or no-op?",
+  "runs": [
+    {
+      "auc": 0.7583333333333333,
+      "max_not_useful_score": 0.9984049201011658,
+      "min_useful_score": 4.085015632426803e-07,
+      "seed": 2026131601,
+      "strict_zero_fp_true_positives": 5,
+      "top_not_useful_scores": [
+        0.9984049201011658,
+        0.9964805245399475,
+        0.9223893284797668,
+        0.8829596042633057,
+        0.8038868308067322,
+        0.6945956349372864,
+        0.647728681564331,
+        0.5279130935668945,
+        0.5260016322135925,
+        0.5127218961715698
+      ],
+      "validation_not_useful": 128,
+      "validation_useful": 15
+    },
+    {
+      "auc": 0.7609375,
+      "max_not_useful_score": 0.9979436993598938,
+      "min_useful_score": 8.480359952045546e-07,
+      "seed": 2026131602,
+      "strict_zero_fp_true_positives": 5,
+      "top_not_useful_scores": [
+        0.9979436993598938,
+        0.9234371185302734,
+        0.90285724401474,
+        0.7919574975967407,
+        0.6949019432067871,
+        0.6583935618400574,
+        0.5950703620910645,
+        0.5626288056373596,
+        0.5462468862533569,
+        0.41462990641593933
+      ],
+      "validation_not_useful": 128,
+      "validation_useful": 15
+    },
+    {
+      "auc": 0.7442708333333333,
+      "max_not_useful_score": 0.9990963935852051,
+      "min_useful_score": 1.2821720929423464e-06,
+      "seed": 2026131603,
+      "strict_zero_fp_true_positives": 4,
+      "top_not_useful_scores": [
+        0.9990963935852051,
+        0.9976860284805298,
+        0.923832893371582,
+        0.8733741641044617,
+        0.7636911273002625,
+        0.7330785393714905,
+        0.6436236500740051,
+        0.5791944861412048,
+        0.5515403747558594,
+        0.46102383732795715
+      ],
+      "validation_not_useful": 128,
+      "validation_useful": 15
+    },
+    {
+      "auc": 0.7536458333333333,
+      "max_not_useful_score": 0.998115062713623,
+      "min_useful_score": 8.949001539804158e-07,
+      "seed": 2026131604,
+      "strict_zero_fp_true_positives": 5,
+      "top_not_useful_scores": [
+        0.998115062713623,
+        0.926966667175293,
+        0.894863486289978,
+        0.7803767323493958,
+        0.7440337538719177,
+        0.6623526811599731,
+        0.6567034721374512,
+        0.6102432012557983,
+        0.5406917333602905,
+        0.4086035192012787
+      ],
+      "validation_not_useful": 128,
+      "validation_useful": 15
+    },
+    {
+      "auc": 0.7546875,
+      "max_not_useful_score": 0.9984220266342163,
+      "min_useful_score": 1.6446007293779985e-06,
+      "seed": 2026131605,
+      "strict_zero_fp_true_positives": 5,
+      "top_not_useful_scores": [
+        0.9984220266342163,
+        0.9304448366165161,
+        0.8776944875717163,
+        0.7745400667190552,
+        0.6967418789863586,
+        0.6691184043884277,
+        0.618902325630188,
+        0.6143831610679626,
+        0.5605108141899109,
+        0.33643975853919983
+      ],
+      "validation_not_useful": 128,
+      "validation_useful": 15
+    }
+  ],
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_population": {
+    "by_family": {
+      "archive_failure": {
+        "harmful": 2,
+        "neutral": 0,
+        "rows": 2,
+        "useful": 0
+      },
+      "continuous_stream": {
+        "harmful": 5,
+        "neutral": 0,
+        "rows": 5,
+        "useful": 0
+      },
+      "crowded": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "dense_crowd": {
+        "harmful": 122,
+        "neutral": 22,
+        "rows": 151,
+        "useful": 7
+      },
+      "handoff_decoy": {
+        "harmful": 52,
+        "neutral": 7,
+        "rows": 59,
+        "useful": 0
+      },
+      "handoff_robustness": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "local_multiplicity": {
+        "harmful": 6,
+        "neutral": 8,
+        "rows": 14,
+        "useful": 0
+      },
+      "mirrored_crowded": {
+        "harmful": 0,
+        "neutral": 2,
+        "rows": 2,
+        "useful": 0
+      },
+      "multi_crossing": {
+        "harmful": 5,
+        "neutral": 10,
+        "rows": 17,
+        "useful": 2
+      },
+      "subject_handoff_gap": {
+        "harmful": 0,
+        "neutral": 7,
+        "rows": 27,
+        "useful": 20
+      }
+    },
+    "harmful": 192,
+    "neutral": 58,
+    "not_useful": 250,
+    "rows": 279,
+    "useful": 29
+  },
+  "utility_label": {
+    "negative": "all other candidates, including harmful and no-op",
+    "positive": "one-candidate intervention adds at least one TP and does not increase FP, duplicate, or wrong-direction",
+    "probe_primary_exit_logit": 60.0,
+    "purpose": "information diagnosis only; probe amplitude is not a candidate parameter"
+  },
+  "validation_population": {
+    "by_family": {
+      "archive_failure": {
+        "harmful": 1,
+        "neutral": 0,
+        "rows": 1,
+        "useful": 0
+      },
+      "continuous_stream": {
+        "harmful": 6,
+        "neutral": 0,
+        "rows": 6,
+        "useful": 0
+      },
+      "dense_crowd": {
+        "harmful": 78,
+        "neutral": 12,
+        "rows": 95,
+        "useful": 5
+      },
+      "handoff_decoy": {
+        "harmful": 13,
+        "neutral": 4,
+        "rows": 17,
+        "useful": 0
+      },
+      "handoff_robustness": {
+        "harmful": 0,
+        "neutral": 0,
+        "rows": 1,
+        "useful": 1
+      },
+      "local_multiplicity": {
+        "harmful": 3,
+        "neutral": 4,
+        "rows": 7,
+        "useful": 0
+      },
+      "mirrored_crowded": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "multi_crossing": {
+        "harmful": 0,
+        "neutral": 5,
+        "rows": 6,
+        "useful": 1
+      },
+      "subject_handoff_gap": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 9,
+        "useful": 8
+      }
+    },
+    "harmful": 101,
+    "neutral": 27,
+    "not_useful": 128,
+    "rows": 143,
+    "useful": 15
+  }
+}
