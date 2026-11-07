@@ -1,0 +1,313 @@
+{
+  "acceptance": "A representation supports a fresh trial only if every seeded fit has validation AUROC 1.0 and every useful validation candidate scores strictly above the highest non-useful validation candidate. Otherwise close that representation.",
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "close_hidden_candidate_verifier_direction",
+  "helper_sha256": "d052e1c7ef61d2cfb7cd619ad8e01f530a9c8b5dd458498255ac2346d72a3953",
+  "interpretation": "Only a representation with perfect validation ranking and all useful candidates above every non-useful candidate on all five fixed seeds can authorize a fresh trial. Otherwise this candidate-verifier direction is closed.",
+  "kind": "passage_handoff_candidate_hidden_representation_information_v1_result",
+  "production_action": "none_P065_retained",
+  "question": "Does candidate utility become perfectly separable using either a tiny nonlinear readout of current P065 hidden state or a simple causal temporal hidden-state representation?",
+  "representations": {
+    "current_mlp32": {
+      "contract": {
+        "classifier": "Linear(96,32)+GELU+Linear(32,1)",
+        "features": "current frozen P065 96-D exit hidden state",
+        "learning_rate": 0.001,
+        "steps": 750,
+        "weight_decay": 0.02
+      },
+      "decision": "close_representation",
+      "positive_weight": "train negative/useful ratio",
+      "runs": [
+        {
+          "seed": 2026131701,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.2636847198009491,
+          "train_min_useful_score": 0.9709360599517822,
+          "validation_auc": 0.7052083333333333,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 6.159187250887044e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131702,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.26584187150001526,
+          "train_min_useful_score": 0.9713394641876221,
+          "validation_auc": 0.7322916666666667,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 1.1766055685313859e-08,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131703,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.24621140956878662,
+          "train_min_useful_score": 0.9722087383270264,
+          "validation_auc": 0.73125,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 3.056342450236116e-07,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131704,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.2695818543434143,
+          "train_min_useful_score": 0.9719430208206177,
+          "validation_auc": 0.7145833333333333,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 8.150621511049394e-09,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131705,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.24611620604991913,
+          "train_min_useful_score": 0.9720498919487,
+          "validation_auc": 0.7166666666666667,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 2.354264838633213e-10,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        }
+      ],
+      "stable_perfect": false,
+      "temporal_missing_history": null,
+      "train_standardization": true
+    },
+    "temporal_linear_1s_3s": {
+      "contract": {
+        "classifier": "Linear(288,1)",
+        "features": "concat current, latest causal hidden at or before t-1000ms, latest causal hidden at or before t-3000ms (288-D)",
+        "learning_rate": 0.01,
+        "steps": 750,
+        "weight_decay": 0.02
+      },
+      "decision": "close_representation",
+      "positive_weight": "train negative/useful ratio",
+      "runs": [
+        {
+          "seed": 2026131701,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.4058704972267151,
+          "train_min_useful_score": 0.9606767296791077,
+          "validation_auc": 0.8057291666666667,
+          "validation_max_not_useful_score": 0.999997615814209,
+          "validation_min_useful_score": 3.314514515295741e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 4,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131702,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.36949676275253296,
+          "train_min_useful_score": 0.9644761085510254,
+          "validation_auc": 0.8088541666666667,
+          "validation_max_not_useful_score": 0.9999977350234985,
+          "validation_min_useful_score": 2.590507392596919e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 4,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131703,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.3503619134426117,
+          "train_min_useful_score": 0.9654222726821899,
+          "validation_auc": 0.7885416666666667,
+          "validation_max_not_useful_score": 1.0,
+          "validation_min_useful_score": 1.0694719776438433e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 0,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131704,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.3883580267429352,
+          "train_min_useful_score": 0.9620568156242371,
+          "validation_auc": 0.8046875,
+          "validation_max_not_useful_score": 0.9999972581863403,
+          "validation_min_useful_score": 1.465831587665889e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 4,
+          "validation_useful": 15
+        },
+        {
+          "seed": 2026131705,
+          "train_auc": 1.0,
+          "train_max_not_useful_score": 0.370924711227417,
+          "train_min_useful_score": 0.9646485447883606,
+          "validation_auc": 0.8088541666666667,
+          "validation_max_not_useful_score": 0.9999978542327881,
+          "validation_min_useful_score": 2.222443526989082e-06,
+          "validation_not_useful": 128,
+          "validation_strict_zero_fp_true_positives": 4,
+          "validation_useful": 15
+        }
+      ],
+      "stable_perfect": false,
+      "temporal_missing_history": "zero hidden state, matching causal model history padding",
+      "train_standardization": true
+    }
+  },
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "supported_representations": [],
+  "train_population": {
+    "families": {
+      "archive_failure": {
+        "harmful": 2,
+        "neutral": 0,
+        "rows": 2,
+        "useful": 0
+      },
+      "continuous_stream": {
+        "harmful": 5,
+        "neutral": 0,
+        "rows": 5,
+        "useful": 0
+      },
+      "crowded": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "dense_crowd": {
+        "harmful": 122,
+        "neutral": 22,
+        "rows": 151,
+        "useful": 7
+      },
+      "handoff_decoy": {
+        "harmful": 52,
+        "neutral": 7,
+        "rows": 59,
+        "useful": 0
+      },
+      "handoff_robustness": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "local_multiplicity": {
+        "harmful": 6,
+        "neutral": 8,
+        "rows": 14,
+        "useful": 0
+      },
+      "mirrored_crowded": {
+        "harmful": 0,
+        "neutral": 2,
+        "rows": 2,
+        "useful": 0
+      },
+      "multi_crossing": {
+        "harmful": 5,
+        "neutral": 10,
+        "rows": 17,
+        "useful": 2
+      },
+      "subject_handoff_gap": {
+        "harmful": 0,
+        "neutral": 7,
+        "rows": 27,
+        "useful": 20
+      }
+    },
+    "harmful": 192,
+    "not_useful": 250,
+    "rows": 279,
+    "temporal_padding_1s": 7,
+    "temporal_padding_3s": 52,
+    "useful": 29
+  },
+  "utility_label": {
+    "negative": "harmful or no-op",
+    "positive": "one-candidate intervention adds TP with no FP, duplicate, or wrong-direction increase",
+    "probe_primary_exit_logit": 60.0
+  },
+  "validation_population": {
+    "families": {
+      "archive_failure": {
+        "harmful": 1,
+        "neutral": 0,
+        "rows": 1,
+        "useful": 0
+      },
+      "continuous_stream": {
+        "harmful": 6,
+        "neutral": 0,
+        "rows": 6,
+        "useful": 0
+      },
+      "dense_crowd": {
+        "harmful": 78,
+        "neutral": 12,
+        "rows": 95,
+        "useful": 5
+      },
+      "handoff_decoy": {
+        "harmful": 13,
+        "neutral": 4,
+        "rows": 17,
+        "useful": 0
+      },
+      "handoff_robustness": {
+        "harmful": 0,
+        "neutral": 0,
+        "rows": 1,
+        "useful": 1
+      },
+      "local_multiplicity": {
+        "harmful": 3,
+        "neutral": 4,
+        "rows": 7,
+        "useful": 0
+      },
+      "mirrored_crowded": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 1,
+        "useful": 0
+      },
+      "multi_crossing": {
+        "harmful": 0,
+        "neutral": 5,
+        "rows": 6,
+        "useful": 1
+      },
+      "subject_handoff_gap": {
+        "harmful": 0,
+        "neutral": 1,
+        "rows": 9,
+        "useful": 8
+      }
+    },
+    "harmful": 101,
+    "not_useful": 128,
+    "rows": 143,
+    "temporal_padding_1s": 3,
+    "temporal_padding_3s": 25,
+    "useful": 15
+  }
+}
