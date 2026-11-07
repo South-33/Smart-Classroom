@@ -73,30 +73,33 @@ BUILD_FAILURE_EVIDENCE = ROOT / (
 ENV_FAILURE_EVIDENCE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json"
 )
+STAGING_FAILURE_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-8401-staging-failure-20261107.json"
+)
 FREEZE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-freeze-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-r1-v1-freeze-20261107.json"
 )
 RESULT = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-result-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-r1-v1-result-20261107.json"
 )
 RUN_STATE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-run-state-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-r1-v1-run-state-20261107.json"
 )
 SELECTED_STATE = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-v1-selected-20261107.pt"
+    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-r1-v1-selected-20261107.pt"
 )
 BRANCH = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-v1-branch-20261107.pt"
+    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-r1-v1-branch-20261107.pt"
 )
 
-DEBUG_SEED = 2026128590
-EXPERIMENT_PREFIX = "handoff-transition-newest-fifo-v1"
+DEBUG_SEED = 2026128790
+EXPERIMENT_PREFIX = "handoff-transition-newest-fifo-r1-v1"
 PROTOCOL = deepcopy(parent.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026128401,
-    "validation_seed": 2026128402,
-    "independent_dev_seed": 2026128403,
-    "model_seed": 2026128404,
+    "train_seed": 2026128501,
+    "validation_seed": 2026128502,
+    "independent_dev_seed": 2026128503,
+    "model_seed": 2026128504,
     "split_namespace": EXPERIMENT_PREFIX,
     "ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
     "consumption_policy": "newest_pending_capacity_first_v1",
@@ -123,6 +126,7 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7601-build-failure-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-8401-staging-failure-20261107.json",
 )))
 
 
@@ -583,7 +587,7 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_newest_fifo_v1_run_state",
+        "kind": "passage_handoff_transition_newest_fifo_r1_v1_run_state",
         "date": "2026-11-07",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -996,6 +1000,7 @@ def freeze() -> dict[str, Any]:
     seed_retirement = json.loads(SEED_RETIREMENT.read_text(encoding="utf-8"))
     build_failure = json.loads(BUILD_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
     env_failure = json.loads(ENV_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
+    staging_failure = json.loads(STAGING_FAILURE_EVIDENCE.read_text(encoding="utf-8"))
     if ambiguity.get("reviewed_real_used") is not False:
         raise RuntimeError("ambiguity evidence unexpectedly used reviewed real")
     if pooling_alias.get("reviewed_real_used") is not False:
@@ -1028,12 +1033,14 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("ambiguity-gate 7601 build-failure evidence changed")
     if env_failure.get("decision") != "retire_entire_7801_family_after_environment_failure":
         raise RuntimeError("ambiguity-gate 7801 environment-failure evidence changed")
+    if staging_failure.get("decision") != "retire_entire_8401_family_conservatively":
+        raise RuntimeError("8401 staging-failure evidence changed")
     source, metadata, digest = parent._source_model()
     del source
     smoke = _technical_smoke()
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_newest_fifo_v1_freeze",
+        "kind": "passage_handoff_transition_newest_fifo_r1_v1_freeze",
         "date": "2026-11-07",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": (
@@ -1135,6 +1142,13 @@ def freeze() -> dict[str, Any]:
             "decision": env_failure["decision"],
             "next_launch_environment_contract": env_failure["next_launch_environment_contract"],
         },
+        "staging_failure_evidence": {
+            "path": str(STAGING_FAILURE_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(STAGING_FAILURE_EVIDENCE),
+            "retired_seed_family": staging_failure["seed_family"],
+            "decision": staging_failure["decision"],
+            "next_action": staging_failure["next_action"],
+        },
         "source_p065": {
             "path": str(SOURCE.relative_to(ROOT)).replace("\\", "/"),
             "sha256": digest,
@@ -1147,7 +1161,7 @@ def freeze() -> dict[str, Any]:
             "their values are never learned, compared across cameras or exposed to this model."
         ),
         "if_validation_fails": (
-            "Reject before independent dev and retire the 8401 family. Do not tune consumption "
+            "Reject before independent dev and retire the 8501 family. Do not tune consumption "
             "order, dispersion components, thresholds, horizon, decoy volume or capacity on consumed "
             "metrics. A next candidate must introduce genuinely new anonymous information or mechanism."
         ),
@@ -1197,6 +1211,8 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("7601 build-failure evidence changed after freeze")
     if frozen["environment_failure_evidence"]["sha256"] != _portable_text_sha256(ENV_FAILURE_EVIDENCE):
         raise RuntimeError("7801 environment-failure evidence changed after freeze")
+    if frozen["staging_failure_evidence"]["sha256"] != _portable_text_sha256(STAGING_FAILURE_EVIDENCE):
+        raise RuntimeError("8401 staging-failure evidence changed after freeze")
     _model, _metadata, digest = parent._source_model()
     if frozen["source_p065"]["sha256"] != digest:
         raise RuntimeError("P065 changed after newest-first freeze")
@@ -1210,7 +1226,7 @@ def run() -> dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("newest-first handoff selection requires CUDA")
     device = torch.device("cuda")
-    with parent.exclusive_heavy_job(ROOT, action="handoff-transition-newest-fifo-v1"):
+    with parent.exclusive_heavy_job(ROOT, action="handoff-transition-newest-fifo-r1-v1"):
         _write_state("building_train")
         train_broad, train_gap, train_decoy, _train_patterns, train_gap_by_arm = _build_split(
             "train",
@@ -1370,7 +1386,7 @@ def run() -> dict[str, Any]:
         )
         common = {
             "schema_version": 1,
-            "kind": "passage_handoff_transition_newest_fifo_v1_result",
+            "kind": "passage_handoff_transition_newest_fifo_r1_v1_result",
             "date": "2026-11-07",
             "adaptation_stats": stats,
             "train_handoff_positive_outside_birth_fraction": handoff_positive_fraction,
@@ -1418,7 +1434,7 @@ def run() -> dict[str, Any]:
             if name.startswith("transition_")
         }
         torch.save({
-            "kind": "handoff_transition_newest_fifo_v1_selected_state",
+            "kind": "handoff_transition_newest_fifo_r1_v1_selected_state",
             "source_p065_sha256": digest,
             "protocol": PROTOCOL,
             "selected_epoch": int(selected_epoch),
@@ -1489,7 +1505,7 @@ def run() -> dict[str, Any]:
         )
         if acceptance["pass"]:
             torch.save({
-                "kind": "handoff_transition_newest_fifo_v1_branch",
+                "kind": "handoff_transition_newest_fifo_r1_v1_branch",
                 "source_p065_sha256": digest,
                 "protocol": PROTOCOL,
                 "selected_epoch": int(selected_epoch),

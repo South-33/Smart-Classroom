@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import torch
+
+from pipeline.passage.training import train as training_train
 from pipeline.passage.training.runtime_tape import (
     RuntimeTape,
     TrackBoundary,
@@ -13,6 +15,14 @@ from pipeline.passage.training.train import (
     _redundant_event_endpoint_indices,
     _label_lifecycle_windows,
 )
+
+
+def test_default_tracker_path_is_independent_of_process_cwd(tmp_path, monkeypatch) -> None:
+    expected = training_train._tracker_args(training_train.DEFAULT_TRACKER)
+
+    monkeypatch.chdir(tmp_path)
+
+    assert training_train._tracker_args(training_train.DEFAULT_TRACKER) == expected
 
 
 def _row(

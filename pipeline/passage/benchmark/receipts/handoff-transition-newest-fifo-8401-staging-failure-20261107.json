@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_transition_newest_fifo_8401_staging_failure",
+  "schema_version": 1,
+  "decision": "retire_entire_8401_family_conservatively",
+  "source_commit": "0be5c0b6",
+  "seed_family": {
+    "train": 2026128401,
+    "validation": 2026128402,
+    "independent_dev": 2026128403,
+    "model": 2026128404
+  },
+  "seed_disposition": "entire 8401 family retired; failure occurred before the first generated world, but no seed in the family may be reused",
+  "failure": {
+    "stage": "building_train",
+    "first_build_progress_emitted": false,
+    "new_dataset_cache_written": false,
+    "validation_generated": false,
+    "training_started": false,
+    "independent_dev_generated": false,
+    "reviewed_real_used": false,
+    "exception": "FileNotFoundError: pipeline/tracking/tracktrack.yaml",
+    "cause": "A dataset worker could not resolve the relative default tracker-config path even though the main-process freeze preflight had already read and hashed that source file. The exact worker cwd transition was not established; the actionable defect is that the trainer default depended on process cwd."
+  },
+  "runtime_after_failure": {
+    "experiment_service": "failed",
+    "smartcampus_engine_service": "active"
+  },
+  "production_action": "none_P065_retained",
+  "next_action": "Keep the newest-first model candidate unchanged, bind it to fresh 8501-family seeds, and make the shared trainer default resolve tracktrack.yaml from the repository root before re-freezing. Launch only after the complete isolated tree and frozen source hashes verify."
+}
