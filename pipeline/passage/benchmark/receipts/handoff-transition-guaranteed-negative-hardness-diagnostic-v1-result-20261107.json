@@ -1,0 +1,42 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_guaranteed_negative_hardness_diagnostic_v1_result",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "transitions": 384,
+    "disposition": "consumed historical synthetic train only; mechanism diagnosis, not validation"
+  },
+  "readout": "five repeated deterministic world-group out-of-fold balanced logistic readouts over the frozen 27D pair-relation token; scores averaged per transition",
+  "population": {
+    "positive_future_exit_transitions": 85,
+    "negative_transitions": 299,
+    "new_guaranteed_negative_supervision_ticks": 100,
+    "dense_crowd_new_ticks": 87
+  },
+  "score_summary": {
+    "positive": {"mean": 0.53350, "median": 0.57930, "p90": 0.78997, "max": 0.88394},
+    "new_guaranteed_negative": {"mean": 0.38552, "median": 0.37358, "p90": 0.69299, "max": 0.99777},
+    "other_negative": {"mean": 0.42841, "median": 0.43049, "p90": 0.74368, "max": 0.91244},
+    "dense_crowd_new_guaranteed_negative": {"mean": 0.40752, "median": 0.42360, "p90": 0.71099, "max": 0.99777},
+    "new_negative_ticks_at_or_above_positive_median": 17,
+    "new_negative_ticks_among_top_50_negative_scores": 15
+  },
+  "loss_normalization_check": {
+    "new_supervision_values": 200,
+    "all_supervision_values_before": 93928,
+    "all_supervision_values_after": 94128,
+    "all_mask_mass_increase_fraction": 0.002129,
+    "exit_supervision_values_before": 47214,
+    "exit_supervision_values_after": 47414,
+    "exit_mask_mass_increase_fraction": 0.004236,
+    "positive_exit_label_values_supervised": 254
+  },
+  "interpretation": "The 100 added negatives are not uniformly harder than all other negatives, so this rule should not be treated as a new recall mechanism. Its value is concentrated in the dense high-score tail: 87/100 are dense-crowd, 17 score at or above the positive median, and 15 occupy the top 50 negative scores. The extra mask mass is only 0.42% of exit supervision, so focal-loss normalization dilution is negligible.",
+  "decision_implication": "Keep the failure-mode gate: use supervision-only 8901 only when 8801 demonstrates handoff recall signal with simultaneous safety debt. Do not use 8901 after a recall-flat 8801 failure."
+}
