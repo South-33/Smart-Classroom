@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_before_independent_dev",
+  "helper_sha256": "3d3a28e5759a045e266b277ead7165ff6a8ebf48cca8a16e0a0e19d80637a464",
+  "independent_dev_seed": 2026132103,
+  "kind": "passage_handoff_transition_compact_pair_relation_requal_v1_run_state",
+  "model_seed": 2026132104,
+  "schema_version": 1,
+  "selected_epoch": 4,
+  "stage": "completed",
+  "train_seed": 2026132101,
+  "validation_seed": 2026132102
+}
