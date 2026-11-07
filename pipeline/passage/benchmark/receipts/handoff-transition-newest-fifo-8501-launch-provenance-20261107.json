@@ -1,0 +1,35 @@
+{
+  "active_research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-newest-fifo-r1-v1-aa12ceed",
+  "active_service": "passage-handoff8501-aa12ceed.service",
+  "date": "2026-11-07",
+  "decision": "continue_active_frozen_run_without_restart",
+  "first_build_progress": {
+    "completed": 32,
+    "seconds": 28.54,
+    "split": "handoff-transition-newest-fifo-r1-v1-train-broad",
+    "total": 262
+  },
+  "helper_sha256": "df983bb1c2c5c24842cfce0abd62a7be17294f86ce85bc20ff37f83fbbabebbf",
+  "independent_dev_opened": false,
+  "kind": "passage_handoff_transition_newest_fifo_8501_launch_provenance",
+  "launch_preflight": {
+    "complete_git_archive_staged": true,
+    "freeze_ok": true,
+    "jupedsim": "1.4.2",
+    "tracker_path_absolute": true,
+    "tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "trainable_parameters": 400,
+    "trainer_sha256": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095"
+  },
+  "production_state_during_run": "smartcampus-engine.service intentionally inactive under guarded exclusive run; launcher restores it on exit",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seeds": {
+    "independent_dev": 2026128503,
+    "model": 2026128504,
+    "train": 2026128501,
+    "validation": 2026128502
+  },
+  "source_commit": "aa12ceed",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
