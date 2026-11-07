@@ -1,0 +1,62 @@
+{
+  "boundary_check": {
+    "horizon_1250ms_positive_retained": 83,
+    "horizon_1500ms_positive_retained": 85,
+    "horizon_1750ms_positive_retained": 85,
+    "interpretation": "1.5 s is the shortest tested boundary that preserved all historical future-exit-positive transitions; shorter horizons began deleting positives."
+  },
+  "date": "2026-11-07",
+  "future_exit_probe": {
+    "dropped_negative_by_family": {
+      "continuous_stream": 4,
+      "dense_crowd": 1,
+      "handoff_robustness": 2,
+      "local_multiplicity": 3,
+      "multi_crossing": 2,
+      "slow_out_and_back": 1,
+      "tangential_edge_transfer": 1
+    },
+    "negative_drop_fraction": 0.04682274247491639,
+    "negative_dropped_at_1500ms": 14,
+    "negative_retained_at_1500ms": 285,
+    "negative_transitions": 299,
+    "positive_dropped_at_1500ms": 0,
+    "positive_retained_at_1500ms": 85,
+    "positive_transitions": 85,
+    "target": "an observable physical-truth exit occurs within the following 3000 ms"
+  },
+  "helper_sha256": "df983bb1c2c5c24842cfce0abd62a7be17294f86ce85bc20ff37f83fbbabebbf",
+  "interpretation": "A separate 1.5 s pending-retention horizon is a cleaner fallback than changing the transition age feature scale. On consumed historical data it removes only stale negative transitions while leaving all retained newest-first tokens unchanged. This is mechanism evidence only and justifies, but does not validate, a fresh-seed challenger if 8501 fails.",
+  "kind": "passage_handoff_newest_first_recency_horizon_diagnostic_v1_result",
+  "mechanism": {
+    "additional_trainable_parameters": 0,
+    "consumption_policy": "newest_pending_capacity_first_v1",
+    "identity_policy": "No tracker-ID value, route identity, recognition identity, ReID or cross-camera correspondence is used. Recency is anonymous lifecycle age only.",
+    "one_shot_consumption": true,
+    "original_pending_horizon_ms": 3000,
+    "overflow_policy": "drop_oldest_capacity_unchanged",
+    "proposed_pending_horizon_ms": 1500,
+    "retained_age_feature_normalizer_ms": 3000
+  },
+  "model_selection": false,
+  "next_action": "Do not alter or restart active 8501. If 8501 fails its frozen validation gate, retire it before independent dev. Then use a fresh seed family with newest-first consumption and all 8501 behavior frozen except a 1500 ms pending-loss retention horizon; keep the transition age feature normalized by 3000 ms.",
+  "production_action": "none_P065_retained",
+  "question": "Can a shorter anonymous pending-loss retention horizon remove stale newest-first matches without changing retained transition tokens?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source": {
+    "disposition": "consumed historical synthetic train split used only for representation diagnosis; no fresh validation, independent-dev or reviewed-real evidence used",
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "seed": 2026127201,
+    "split": "handoff-transition-geometry-v2-train-broad"
+  },
+  "transition_equivalence": {
+    "added_transitions": 0,
+    "dropped_transitions": 14,
+    "note": "The 1.5 s queue was compared with the age feature rescaled back to the frozen 3 s normalizer. Every retained token and ambiguity gate was bit-identical at float comparison tolerance; only 14 stale transitions disappeared.",
+    "original_transitions": 384,
+    "retained_ambiguity_gate_max_abs_error": 0,
+    "retained_token_max_abs_error": 0,
+    "retained_transitions": 370
+  }
+}
