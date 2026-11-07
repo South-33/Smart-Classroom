@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_9001_staging_failure",
+  "date": "2026-11-07",
+  "decision": "retire_9001_family_after_staging_race",
+  "reason": "The first 9001 service started before the c98ec408 research archive had finished materializing. Freeze preflight passed at 14:04:42+07, then generation failed at 14:05:30+07 because pipeline/tracking/tracktrack.yaml was not present yet. A same-seed restart later reached train build progress (32 worlds at 14:07:18+07 and 64 worlds at 14:07:54+07) before it was intentionally stopped. No validation build, epoch metric, selected checkpoint, independent dev, or reviewed real was observed. Conservatively retire the entire 9001/9002/9003/9004 family and relaunch the exact unchanged intervention on fresh seeds.",
+  "source_commit": "c98ec4087782328942a865319bafc6cdf1b9a290",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "helper_sha256": "8941a658f715aa97366f6ac6cd71f17aed19f12f36d97e117422f2b30c7aece7",
+  "failure": {
+    "first_freeze_ok_at": "2026-11-07T14:04:42+07:00",
+    "first_failure_at": "2026-11-07T14:05:30+07:00",
+    "missing_path": "pipeline/tracking/tracktrack.yaml",
+    "cause": "research archive staging race; launcher started before archive materialization completed",
+    "same_seed_restart_started_at": "2026-11-07T14:06:20+07:00",
+    "same_seed_restart_train_build_progress": [32, 64],
+    "intentionally_stopped_at": "2026-11-07T14:07:59+07:00"
+  },
+  "tracker_after_staging": {
+    "path": "pipeline/tracking/tracktrack.yaml",
+    "sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "matches_laptop_and_production": true
+  },
+  "seed_family": {
+    "train": 2026129001,
+    "validation": 2026129002,
+    "independent_dev": 2026129003,
+    "model": 2026129004
+  },
+  "seed_disposition": "retire entire family conservatively; do not reuse for selection",
+  "fresh_validation_evidence": false,
+  "complete_dataset_cache_written": false,
+  "model_training_metrics_observed": false,
+  "independent_dev_generated": false,
+  "reviewed_real_used": false,
+  "production_action": "P065_restored_health_PASS",
+  "next_action": "Preregister an unchanged compact challenger on fresh 9101/9102/9103/9104 seeds. Require complete archive staging and tracker SHA-256 verification before launch."
+}

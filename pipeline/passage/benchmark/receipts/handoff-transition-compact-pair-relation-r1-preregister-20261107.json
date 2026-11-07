@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_r1_preregister",
+  "date": "2026-11-07",
+  "decision": "relaunch_exact_compact_intervention_after_environment_only_9001_failure",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained_until_guarded_launch",
+  "basis": [
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-preregister-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-freeze-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-9001-staging-failure-20261107.json"
+  ],
+  "model_change_vs_9001": "none",
+  "protocol_change_vs_9001": "fresh seed family and split namespace only; model, relation set, FIFO, horizon, ambiguity gate, supervision, residual width, decoder, thresholds, selector, validation gate and independent-dev gate are unchanged",
+  "fresh_seed_family": {
+    "train": 2026129101,
+    "validation": 2026129102,
+    "independent_dev": 2026129103,
+    "model": 2026129104
+  },
+  "required_tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+  "staging_precondition": "Do not start the 9101 service until the complete frozen archive is materialized, pipeline/tracking/tracktrack.yaml exists with the required SHA-256, the compact freeze source binding passes on Jetson, and no r1 fresh artifact exists.",
+  "gate_policy": "Use the exact 8801/9001 validation and independent-dev gates. Never open 9103 unless 9102 passes. Reviewed real remains closed until synthetic gates and fresh candidate-blind confirmation pass.",
+  "prohibition": "Do not alter the three-feature relation set, residual width, supervision, horizon, FIFO order, thresholds, decoder, seed family or gates after inspecting any 9102 validation evidence."
+}

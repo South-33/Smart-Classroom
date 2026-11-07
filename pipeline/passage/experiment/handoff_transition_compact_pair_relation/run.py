@@ -1,4 +1,4 @@
-﻿"""Fresh-seed runner for the preregistered compact 9001 handoff challenger.
+"""Fresh-seed runner for the preregistered compact 9101 handoff retry.
 
 This runner reuses the frozen 8801 data, supervision, FIFO, ambiguity gate,
 decoder, thresholds, selector and acceptance logic. The only model change is the
@@ -24,12 +24,12 @@ from pipeline.passage.training.source_binding import sha256_file
 
 ROOT = Path(__file__).resolve().parents[4]
 DATE = "2026-11-07"
-EXPERIMENT_PREFIX = "handoff-transition-compact-pair-relation-v1"
-FREEZE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-freeze-20261107.json"
-RESULT = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-result-20261107.json"
-RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-run-state-20261107.json"
-SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/handoff-transition-compact-pair-relation-v1-selected-20261107.pt"
-BRANCH = ROOT / "pipeline/passage/output/tmp/handoff-transition-compact-pair-relation-v1-branch-20261107.pt"
+EXPERIMENT_PREFIX = "handoff-transition-compact-pair-relation-r1-v1"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-v1-freeze-20261107.json"
+RESULT = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-v1-result-20261107.json"
+RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-v1-run-state-20261107.json"
+SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/handoff-transition-compact-pair-relation-r1-v1-selected-20261107.pt"
+BRANCH = ROOT / "pipeline/passage/output/tmp/handoff-transition-compact-pair-relation-r1-v1-branch-20261107.pt"
 
 REJECTION_8801 = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-early-stop-20261107.json"
 COMPACT_ABLATION = ROOT / "pipeline/passage/benchmark/receipts/handoff-pair-relation-compact-ablation-v1-result-20261107.json"
@@ -37,13 +37,16 @@ COMPACT_PREREG = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-
 COMPACT_INVARIANT = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-invariant-20261107.json"
 POSITIVE_ALIGNMENT = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-positive-alignment-diagnostic-v1-result-20261107.json"
 PAIR_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-v1-freeze-20261107.json"
+COMPACT_9001_FREEZE = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-freeze-20261107.json"
+STAGING_FAILURE_9001 = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-9001-staging-failure-20261107.json"
+RETRY_PREREG = ROOT / "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-preregister-20261107.json"
 
 PROTOCOL = deepcopy(pair.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026129001,
-    "validation_seed": 2026129002,
-    "independent_dev_seed": 2026129003,
-    "model_seed": 2026129004,
+    "train_seed": 2026129101,
+    "validation_seed": 2026129102,
+    "independent_dev_seed": 2026129103,
+    "model_seed": 2026129104,
     "split_namespace": EXPERIMENT_PREFIX,
     "pair_relation_policy": "compact_abs_dcx_dheight_dvh_v1",
 })
@@ -61,6 +64,9 @@ LOCAL_SOURCE_PATHS = (
     "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-invariant-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-positive-alignment-diagnostic-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-v1-freeze-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-v1-freeze-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-9001-staging-failure-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-compact-pair-relation-r1-preregister-20261107.json",
 )
 
 
@@ -85,7 +91,7 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
 def _write_state(stage: str, **extra: Any) -> None:
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_compact_pair_relation_v1_run_state",
+        "kind": "passage_handoff_transition_compact_pair_relation_r1_v1_run_state",
         "date": DATE,
         "stage": stage,
         "helper_sha256": _portable_text_sha256(Path(__file__)),
@@ -180,20 +186,57 @@ def _technical_smoke() -> dict[str, Any]:
 
 def freeze() -> dict[str, Any]:
     if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
-        raise RuntimeError("compact 9001 freeze/fresh artifacts already exist")
+        raise RuntimeError("compact 9101 freeze/fresh artifacts already exist")
     eligible, reason = eligibility.load_and_evaluate(REJECTION_8801)
     if not eligible:
-        raise RuntimeError(f"9001 launch gate failed: {reason}")
+        raise RuntimeError(f"9101 inherited 8801 launch gate failed: {reason}")
     prereg = _read_json(COMPACT_PREREG)
     invariant = _read_json(COMPACT_INVARIANT)
     ablation = _read_json(COMPACT_ABLATION)
     alignment = _read_json(POSITIVE_ALIGNMENT)
     rejection = _read_json(REJECTION_8801)
+    compact_9001_freeze = _read_json(COMPACT_9001_FREEZE)
+    staging_failure = _read_json(STAGING_FAILURE_9001)
+    retry_prereg = _read_json(RETRY_PREREG)
     if prereg.get("fresh_seed_family") != {
         "train": 2026129001, "validation": 2026129002,
         "independent_dev": 2026129003, "model": 2026129004,
     }:
-        raise RuntimeError("9001 preregistered seed family changed")
+        raise RuntimeError("original 9001 preregistration changed")
+    if retry_prereg.get("decision") != "relaunch_exact_compact_intervention_after_environment_only_9001_failure":
+        raise RuntimeError("9101 retry preregistration changed")
+    if retry_prereg.get("fresh_seed_family") != {
+        "train": 2026129101, "validation": 2026129102,
+        "independent_dev": 2026129103, "model": 2026129104,
+    }:
+        raise RuntimeError("9101 preregistered seed family changed")
+    if retry_prereg.get("reviewed_real_used") is not False or retry_prereg.get("fresh_validation_evidence") is not False:
+        raise RuntimeError("9101 retry preregistration used protected evidence")
+    if staging_failure.get("decision") != "retire_9001_family_after_staging_race":
+        raise RuntimeError("9001 staging-failure evidence changed")
+    if staging_failure.get("fresh_validation_evidence") is not False or staging_failure.get("independent_dev_generated") is not False:
+        raise RuntimeError("9001 staging failure unexpectedly reached protected evaluation")
+    if compact_9001_freeze.get("technical_smoke", {}).get("transition_dim") != 24 or compact_9001_freeze.get("technical_smoke", {}).get("trainable_parameters") != 448:
+        raise RuntimeError("frozen 9001 compact model contract changed")
+    original_protocol = dict(compact_9001_freeze.get("protocol", {}))
+    retry_protocol = dict(PROTOCOL)
+    for key in (
+        "train_seed",
+        "validation_seed",
+        "independent_dev_seed",
+        "model_seed",
+        "split_namespace",
+    ):
+        original_protocol.pop(key, None)
+        retry_protocol.pop(key, None)
+    if original_protocol != retry_protocol:
+        raise RuntimeError(
+            "9101 retry changed the scientific protocol beyond seeds/namespace"
+        )
+    if compact_9001_freeze.get("validation_gate") != VALIDATION_GATE:
+        raise RuntimeError("9101 retry changed the frozen 9001 validation gate")
+    if compact_9001_freeze.get("independent_dev_acceptance") != ACCEPTANCE:
+        raise RuntimeError("9101 retry changed the frozen 9001 independent-dev gate")
     if invariant.get("prototype", {}).get("transition_dim") != 24 or invariant.get("prototype", {}).get("trainable_parameters") != 448:
         raise RuntimeError("compact invariant changed")
     if ablation.get("reviewed_real_used") is not False or ablation.get("fresh_validation_evidence") is not False:
@@ -207,11 +250,11 @@ def freeze() -> dict[str, Any]:
     smoke = _technical_smoke()
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_compact_pair_relation_v1_freeze",
+        "kind": "passage_handoff_transition_compact_pair_relation_r1_v1_freeze",
         "date": DATE,
         "status": "frozen_before_fresh_synthetic_generation",
-        "decision": "launch_fresh_9001_compact_pair_relation",
-        "question": "Can deleting three weak 8801 mismatch channels recover sparse-handoff recall without the first-movement broad safety debt?",
+        "decision": "launch_fresh_9101_exact_compact_retry",
+        "question": "Can the exact preregistered compact relation deletion recover sparse-handoff recall without safety debt on a pristine fresh seed family after the 9001 staging failure?",
         "architecture": "Exact 8801 newest-first 3 s anonymous FIFO, dispersion token, fractional source-batch ambiguity gate, supervision, decoder, thresholds, selector and 16-unit residual; delete only abs_dcy, abs_dnormalized_vx and abs_dobserved_span mismatch channels. Keep abs_dcx, abs_dheight and abs_dvh for a 24D transition token and 448 trainable parameters.",
         "protocol": PROTOCOL,
         "validation_gate": VALIDATION_GATE,
@@ -227,14 +270,17 @@ def freeze() -> dict[str, Any]:
             "compact_invariant": {"path": str(COMPACT_INVARIANT.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(COMPACT_INVARIANT)},
             "positive_alignment": {"path": str(POSITIVE_ALIGNMENT.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(POSITIVE_ALIGNMENT)},
             "pair_relation_freeze": {"path": str(PAIR_FREEZE.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(PAIR_FREEZE)},
+            "compact_9001_freeze": {"path": str(COMPACT_9001_FREEZE.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(COMPACT_9001_FREEZE)},
+            "compact_9001_staging_failure": {"path": str(STAGING_FAILURE_9001.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(STAGING_FAILURE_9001)},
+            "retry_preregistration": {"path": str(RETRY_PREREG.relative_to(ROOT)).replace("\\", "/"), "sha256": _portable_text_sha256(RETRY_PREREG)},
         },
         "parent_source_hashes": pair._source_hashes(),
         "local_source_hashes": _local_source_hashes(),
         "helper_sha256": _portable_text_sha256(Path(__file__)),
         "reviewed_real_used": False,
         "production_action": "none_P065_retained",
-        "if_validation_fails": "Reject before independent dev and retire 9001/9002/9003/9004. Do not tune the compact feature set on consumed validation.",
-        "if_validation_passes": "Freeze exact selected state before opening 9003 independent dev; reviewed real remains unopened until synthetic gates and fresh candidate-blind confirmation pass.",
+        "if_validation_fails": "Reject before independent dev and retire 9101/9102/9103/9104. Do not tune the compact feature set on consumed validation.",
+        "if_validation_passes": "Freeze exact selected state before opening 9103 independent dev; reviewed real remains unopened until synthetic gates and fresh candidate-blind confirmation pass.",
     }
     _write_json(FREEZE, payload)
     return payload
@@ -243,18 +289,25 @@ def freeze() -> dict[str, Any]:
 def _require_freeze() -> dict[str, Any]:
     frozen = _read_json(FREEZE)
     if frozen["helper_sha256"] != _portable_text_sha256(Path(__file__)):
-        raise RuntimeError("compact 9001 helper changed after freeze")
+        raise RuntimeError("compact 9101 helper changed after freeze")
     if frozen["protocol"] != PROTOCOL:
-        raise RuntimeError("compact 9001 protocol changed after freeze")
+        raise RuntimeError("compact 9101 protocol changed after freeze")
     if frozen["validation_gate"] != VALIDATION_GATE or frozen["independent_dev_acceptance"] != ACCEPTANCE:
-        raise RuntimeError("compact 9001 gates changed after freeze")
+        raise RuntimeError("compact 9101 gates changed after freeze")
     if frozen["parent_source_hashes"] != pair._source_hashes():
         raise RuntimeError("8801 shared source binding changed after compact freeze")
     if frozen["local_source_hashes"] != _local_source_hashes():
         raise RuntimeError("compact source binding changed after freeze")
     eligible, reason = eligibility.load_and_evaluate(REJECTION_8801)
     if not eligible or frozen["eligibility"]["reason"] != reason:
-        raise RuntimeError("9001 eligibility changed after freeze")
+        raise RuntimeError("9101 inherited eligibility changed after freeze")
+    for name, path in (
+        ("compact_9001_freeze", COMPACT_9001_FREEZE),
+        ("compact_9001_staging_failure", STAGING_FAILURE_9001),
+        ("retry_preregistration", RETRY_PREREG),
+    ):
+        if frozen["evidence"][name]["sha256"] != _portable_text_sha256(path):
+            raise RuntimeError(f"{name} changed after compact retry freeze")
     source, _metadata, digest = pair.parent._source_model()
     del source
     if frozen["source_p065"]["sha256"] != digest:
@@ -265,9 +318,9 @@ def _require_freeze() -> dict[str, Any]:
 def run() -> dict[str, Any]:
     _require_freeze()
     if any(path.exists() for path in (RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
-        raise RuntimeError("compact 9001 fresh artifacts already exist")
+        raise RuntimeError("compact 9101 fresh artifacts already exist")
     if not torch.cuda.is_available():
-        raise RuntimeError("compact 9001 selection requires CUDA")
+        raise RuntimeError("compact 9101 selection requires CUDA")
     device = torch.device("cuda")
     with pair.parent.exclusive_heavy_job(ROOT, action=EXPERIMENT_PREFIX):
         _write_state("building_train")
@@ -320,7 +373,7 @@ def run() -> dict[str, Any]:
         selected_key = list(pair._budget_selection_key(model, val_broad, val_gap, val_gap_by_arm, val_decoy, baseline_bundle=validation_baseline, baseline_decoy=validation_decoy_baseline, contract=VALIDATION_GATE, thresholds=thresholds, prominence=prominence, device=device))
         validation_gate = pair.parent._gate(validation_baseline, validation_candidate, validation_decoy_baseline, validation_decoy_candidate, VALIDATION_GATE)
         common = {
-            "schema_version": 1, "kind": "passage_handoff_transition_compact_pair_relation_v1_result", "date": DATE,
+            "schema_version": 1, "kind": "passage_handoff_transition_compact_pair_relation_r1_v1_result", "date": DATE,
             "adaptation_stats": stats, "train_handoff_positive_outside_birth_fraction": handoff_positive_fraction,
             "train_decoy_transition": train_decoy_transition, "validation_decoy_transition": val_decoy_transition,
             "selected_epoch": int(selected_epoch), "selected_validation_loss": float(selected_loss),
@@ -340,7 +393,7 @@ def run() -> dict[str, Any]:
 
         SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
         state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items() if name.startswith("transition_")}
-        torch.save({"kind": "handoff_transition_compact_pair_relation_v1_selected_state", "source_p065_sha256": digest,
+        torch.save({"kind": "handoff_transition_compact_pair_relation_r1_v1_selected_state", "source_p065_sha256": digest,
                     "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_validation_runtime_key": selected_key,
                     "state_dict": state, "helper_sha256": _portable_text_sha256(Path(__file__))}, SELECTED_STATE)
         selected_sha = sha256_file(SELECTED_STATE)
@@ -357,7 +410,7 @@ def run() -> dict[str, Any]:
         candidate_decoy = pair.parent._eval_decoy(model, dev_decoy, thresholds=thresholds, prominence=prominence, device=device)
         acceptance = pair.parent._gate(baseline, candidate, baseline_decoy, candidate_decoy, ACCEPTANCE)
         if acceptance["pass"]:
-            torch.save({"kind": "handoff_transition_compact_pair_relation_v1_branch", "source_p065_sha256": digest,
+            torch.save({"kind": "handoff_transition_compact_pair_relation_r1_v1_branch", "source_p065_sha256": digest,
                         "protocol": PROTOCOL, "selected_epoch": int(selected_epoch), "selected_state_sha256": selected_sha,
                         "state_dict": state}, BRANCH)
         result = {
