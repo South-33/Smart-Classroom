@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-07",
+  "question": "Can the existing adaptive recorder keep more of a doorway approach without changing disk format or starving the shared appliance?",
+  "field_review": {
+    "date": "2026-11-06",
+    "reviewed_event_files": 3,
+    "reviewed_preceding_files": 2,
+    "exit_example": {
+      "event_session": "20261106_142803_ddba8a1b",
+      "context_session": "20261106_142704_a8ca74be",
+      "finding": "The inside walk-up was already visible in the final four seconds of 2 FPS context. The 15 FPS clip opened with the person already close to the camera.",
+      "event_pairs": 168,
+      "event_coverage_seconds": 11.211846,
+      "source_boundary_gap_seconds": 0.334
+    },
+    "engine_outage_example": {
+      "context_session": "20261106_140802_eee7f976",
+      "next_event_session": "20261106_140838_da682425",
+      "ended_reason": "health_suspension: engine_not_running",
+      "source_boundary_gap_seconds": {"inside": 4.507, "outside": 4.499},
+      "interpretation": "The gap includes the engine interruption. The previous recorder also discarded its accepted pending pairs on this suspension path."
+    }
+  },
+  "decision": "Keep five seconds in the existing RAM buffer. Save the extended lead-up at event rate on paired contact or for a useful face clip, and drain accepted pairs on engine loss when the prior health decision and current disk space allow it.",
+  "deployed_recorder_sha256": "92e000b80b9e51cb1dfef28e6b2ff2c0dee6a286db637bff6bf03b944277f5fa",
+  "laptop_tests": {"recording": 201, "passage_review_and_jetson_video": 131},
+  "jetson": {
+    "short_comparison": {
+      "phase_seconds": 12,
+      "warmup_seconds": 8,
+      "control": {"run": "recording-leadup-3s-control-20261107", "written_pairs": 662, "dropped_pairs": 0, "sealed_sessions": 2, "enrollment_images": 92, "queue_peak_fill_ratio": 0.25},
+      "candidate": {"run": "recording-leadup-5s-candidate-20261107", "written_pairs": 707, "dropped_pairs": 0, "sealed_sessions": 3, "enrollment_images": 80, "queue_peak_fill_ratio": 1.0},
+      "interpretation": "Candidate completed fewer enrollment images and reached the queue limit without enqueue rejection. Use the full candidate run to check completion."
+    },
+    "full_candidate": {
+      "run": "recording-leadup-5s-full-20261107",
+      "written_pairs": 1442,
+      "dropped_pairs": 0,
+      "sealed_sessions": 6,
+      "unsealed_sessions": 0,
+      "queue_peak_fill_ratio": 0.625,
+      "enqueue_rejections": 0,
+      "enrollment_images": 176,
+      "expected_enrollment_images": 176,
+      "workload_complete": true,
+      "coverage_complete": false,
+      "services_restored": true
+    },
+    "post_restore": {"health": "PASS", "recorder_memory_limit_mib": 512, "recorder_oom_kills": 0, "acquisition_target_fps": 15, "background_fps": 2, "camera_delivery_fps": [30, 30], "inside_vision": "unavailable in low light"},
+    "space_reclaimed_bytes": 462977405,
+    "space_reclaimed_from": "one byte-verified duplicate synthetic cache under /tmp"
+  },
+  "limits": "Archived footage establishes the original coverage gap. Tests and a synthetic device workload exercise the new recorder. The workload does not establish loaded camera capacity or new school-hours crossing coverage."
+}

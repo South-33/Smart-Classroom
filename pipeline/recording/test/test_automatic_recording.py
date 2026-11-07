@@ -361,7 +361,7 @@ def test_useful_face_capture_keeps_retrospective_high_rate_as_background(tmp_pat
         now = index / 15
         if index == 90:
             recorder._poll_status(now)
-            assert recorder.face_evidence_started_at == pytest.approx(3.0)
+            assert recorder.face_evidence_started_at == pytest.approx(1.0)
             assert recorder.face_evidence_until == pytest.approx(9.0)
         frames = [
             RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {})
@@ -371,10 +371,10 @@ def test_useful_face_capture_keeps_retrospective_high_rate_as_background(tmp_pat
         recorder._flush_pending(now)
     recorder._flush_pending(12.0, drain=True)
 
-    evidence = [row for row in saved if 3.0 <= row[0] / 15 < 9.0]
-    assert len(evidence) == 90
+    evidence = [row for row in saved if 1.0 <= row[0] / 15 < 9.0]
+    assert len(evidence) == 120
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in evidence)
-    assert all(row[2] == 2 for row in saved if row[0] / 15 < 3.0)
+    assert all(row[2] == 2 for row in saved if row[0] / 15 < 1.0)
     assert all(row[2] == 2 for row in saved if row[0] / 15 >= 9.0)
 
     recorder._close_session()
@@ -436,16 +436,23 @@ def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_pa
         frames = [RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {}) for slot in ("A", "B")]
         recorder._pending_pairs.append((now, *frames, {"marker": index}, False, 15.0))
         recorder._flush_pending(now)
-        if now < 3:
+        if now < 5:
             assert not saved
-    recorder._flush_pending(10.0, drain=True)
+    monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: None)
+    recorder._poll_status(10.1)
+    recorder._flush_pending(10.1)
+    assert recorder.mode == "suspended"
+    assert recorder._buffer_dropped_pairs == 0
+    approach = [row for row in saved if 1.1 <= row[0] / 15 < 4.2]
+    assert len(approach) == 46
+    assert all(a == b == marker and fps == 15 for a, b, fps, marker in approach)
     # The first contact is at 4.2s, well before confirmation at 6s. Every
     # acquired frame in that lead-up survives at event rate, with its own facts.
     lead_up = [row for row in saved if 4.2 <= row[0] / 15 < 6]
     assert len(lead_up) == 27
     assert all(a == b == marker and fps == 15 for a, b, fps, marker in lead_up)
-    background = [row for row in saved if row[0] / 15 < 3]
-    assert 5 <= len(background) <= 6
+    background = [row for row in saved if row[0] / 15 < 1]
+    assert len(background) == 2
     assert all(row[2] == 2 for row in background)
     assert len({row[0] for row in saved}) == len(saved)
     assert not recorder._pending_pairs

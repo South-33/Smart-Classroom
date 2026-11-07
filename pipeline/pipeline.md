@@ -721,11 +721,12 @@ Direct writes into recording IPC and a VIC-only conversion path are rejected:
 neither earned another buffer or conversion owner. See the [direct-IPC trial](../jetson/receipts/recording-direct-ipc-rejected-20261013.json)
 and [VIC upper bound](../jetson/receipts/recording-vic-upper-bound-20261012.json).
 
-The recorder acquires paired clean frames at the event rate into one bounded
-three-second RAM window. Paired bottom contact within two source seconds selects
-high-rate saving retrospectively, including the first camera's lead-up. The
-engine remembers every processed contact; status polling does not reconstruct
-it. This is a recording trigger, not a Passage crossing prediction.
+The recorder acquires paired clean frames at up to 15 FPS into one bounded
+five-second RAM window. Paired bottom contact within two source seconds keeps
+that lookback at full rate. The window budgets two seconds for approach, two
+for pairing and one for status delivery. It protects the final approach that
+was still at 2 FPS in reviewed exits. The engine remembers processed contact
+times. The recorder uses them as an acquisition hint.
 
 After that short decision delay, one writer saves background at 2 FPS or events
 at 15 FPS, in 60-second files with post-roll. Frames are encoded once; there is
@@ -735,14 +736,15 @@ remain authoritative despite delayed writing. An earlier background file can
 still be linked as wider context, without copying its pixels. Inside darkness
 uses a cached placeholder while outside footage continues.
 
-At the selected 960x540/15-FPS input, the RAM window is bounded to 47 pairs
-(about 140 MiB of pixels, plus metadata and the writer queue). Health suspension
-releases it; discarded pairs are reported. Normal shutdown drains it with a
-bounded writer wait. The newest RAM window is not crash-durable; ordinary MP4
-fragment and durability limits still apply. Research audits use this same writer
-and selection path, with their independent schedule/tag rather than an encoder
-subclass. Native face capture remains separate because resized video cannot
-replace exact recognition input pixels.
+At 960x540 the buffer holds at most 77 pairs (about 228 MiB of pixels, plus
+metadata and the writer queue). Normal shutdown drains it with a bounded writer
+wait. On an engine outage, drain already acquired pairs if the previous health
+decision and current disk space permit. Resource suspension releases the
+buffer and counts discarded pairs. The newest RAM window is vulnerable to a
+recorder crash. Independent audits use the same writer and their own schedule.
+Native face capture keeps its own source pixels and cadence.
+The [lead-up receipt](../jetson/receipts/recording-lead-up-20261107.json) links
+the reviewed timing examples and the loaded writer check.
 
 The recorder uses idle CPU/I/O scheduling and software FFmpeg 7 MPEG-4 Q3.
 This Jetson has no usable hardware encoder. x264 used about 3.6 times the storage
@@ -758,15 +760,10 @@ the session, and stop waits for completion. See the [durability measurement](../
 
 Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
 
-Recording acquisition and disk cadence are intentionally different. While the
-recorder is healthy it already requests paired A+B source frames at up to the
-selected 15 FPS event rate and holds about three seconds in RAM. Only after that
-lookback does it decide which pairs are encoded. Ordinary background still
-writes 2 FPS; paired bottom contact retrospectively keeps the buffered lead-up
-and event/post-roll at 15 FPS. A candidate face that actually queues into the
-native gallery now also keeps one bounded high-rate **background** window for
-that tracker epoch: three seconds before and three seconds after the queued
-source. Queue admission already requires live PAD, capture-quality eligibility
+A candidate face that queues into the native gallery also keeps one bounded
+high-rate **background** window for that tracker epoch, using the same
+five-second lookback and three seconds after the recorder observes the queue
+admission. Queue admission requires live PAD, capture-quality eligibility
 and unambiguous track association. Recognition latches that queued source
 frame/epoch across later rejected crops and copies it into the existing bounded
 recent-retirement record, so the recorder's 250 ms status poll cannot miss the

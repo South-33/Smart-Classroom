@@ -129,9 +129,10 @@ PASSAGE_PROVENANCE_FIELDS = (
     "profile_sha256",
 )
 SOURCE_REQUEST_LEAD_SECONDS = 1.0 / 30.0
-# Paired contact can arrive two source seconds apart, plus status publication
-# and polling. Hold raw pairs through that decision; encode selected frames once.
-RECORDING_LOOKBACK_SECONDS = PASSAGE_CONTACT_PAIR_SECONDS + 1.0
+# Leave two seconds of approach before the first contact, even when the second
+# contact takes the full pairing window. One second covers status delivery.
+RECORDING_LOOKBACK_SECONDS = PASSAGE_CONTACT_PAIR_SECONDS + 3.0
+FACE_EVIDENCE_POST_ROLL_SECONDS = 3.0
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field
     for field in PASSAGE_PROVENANCE_FIELDS
@@ -1024,6 +1025,10 @@ class AutomaticRecorder:
         if self._storage["storage_pressure"]:
             reasons = tuple(dict.fromkeys((*health.reasons, storage_reason)))
             health = RecorderHealthDecision(False, 0.0, reasons)
+        if self._last_health.allowed and health.reasons == ("engine_not_running",):
+            # Stop taking new frames, but save already acquired pairs while
+            # storage and the previous resource decision still permit it.
+            self._flush_pending(now, drain=True)
         self._last_health = health
         if status is None:
             return
@@ -1069,7 +1074,7 @@ class AutomaticRecorder:
             )
             self.face_evidence_until = max(
                 self.face_evidence_until,
-                now + RECORDING_LOOKBACK_SECONDS,
+                now + FACE_EVIDENCE_POST_ROLL_SECONDS,
             )
         if active:
             start = now - RECORDING_LOOKBACK_SECONDS

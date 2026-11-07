@@ -324,7 +324,7 @@ capacity permits; older unprotected footage yields under pressure. Native face
 evidence is count-bounded by its collector. Generated test bulk is not a footage
 allocation. Keep selected models, runtime caches and source-bound observations;
 do not create separate archives of the same classroom video for each consumer.
-The recorder's memory limit includes its bounded three-second raw decision window.
+The recorder's memory limit includes its bounded five-second raw decision window.
 Persistent system logging uses the bounded journal. Disable the duplicate
 rsyslog text sink; retain old text logs compressed rather than growing two
 copies of the same device messages.
