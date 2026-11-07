@@ -1,0 +1,24 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_guaranteed_negative_supervision_launch_condition",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "timing": "fixed while 8801 was still generating its fresh validation split, before any 8801 train_initial or trained-epoch metric was observed",
+  "decision": "8901_is_eligible_only_for_recall_plus_safety_failure",
+  "rationale": "The 8901 intervention adds only guaranteed-negative exit supervision. It can plausibly suppress unsafe residual activations, but it cannot create a missing positive handoff signal. Launching it after a recall-flat 8801 failure would spend fresh seeds on a mechanism that does not address the observed failure.",
+  "eligibility": {
+    "required_8801_handoff_tp_gain_min_at_an_observed_epoch": 1,
+    "required_8801_safety_budget_excess_max_at_same_epoch_min": 1,
+    "interpretation": "At least one 8801 epoch must show useful handoff recall movement and simultaneous safety debt. Only that failure mode justifies a supervision-only safety correction."
+  },
+  "ineligible_failure_modes": [
+    "8801 has zero handoff TP gain at every observed moving epoch",
+    "8801 is safety-clean but misses only the required recall gain",
+    "8801 fails for generation, environment or protocol integrity rather than model selectivity"
+  ],
+  "next_action_if_ineligible": "Retire the prepared 8901 family unused and choose a materially different recall mechanism with new preregistered seeds. Do not consume 8901/8902/8903/8904 merely because 8801 failed.",
+  "next_action_if_eligible": "After recording the 8801 early-rejection receipt and before fresh generation, freeze the exact prepared 8901 supervision-only challenger. Keep its 3000 ms negative rule, pair-relation representation, runtime, decoder, thresholds, weights and gates unchanged."
+}
