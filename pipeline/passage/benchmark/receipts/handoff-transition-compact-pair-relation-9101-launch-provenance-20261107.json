@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_9101_launch_provenance",
+  "date": "2026-11-07",
+  "decision": "continue_active_pristine_compact_retry_without_restart",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source_commit": "6cbd5178",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "helper_sha256": "ca8825d42473afcd6469b7c2326d1e3ba73f927f5f701139d121a8e3114d97b3",
+  "active_research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-compact-pair-relation-r1-v1-6cbd5178",
+  "active_service": "passage-handoff9101-6cbd5178.service",
+  "seeds": {
+    "train": 2026129101,
+    "validation": 2026129102,
+    "independent_dev": 2026129103,
+    "model": 2026129104
+  },
+  "launch_preflight": {
+    "complete_git_archive_staged": true,
+    "freeze_ok": true,
+    "jupedsim": "1.4.2",
+    "tracker_file_present_before_engine_stop": true,
+    "tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "transition_dim": 24,
+    "trainable_parameters": 448,
+    "protocol_difference_vs_frozen_9001": "only train/validation/independent-dev/model seeds and split/artifact namespace"
+  },
+  "launcher_transport_attempt": {
+    "started_at": "2026-11-07T14:15:10+07:00",
+    "failure": "Transferred shell launcher retained a CR byte on the final Python path.",
+    "runner_started": false,
+    "run_state_created": false,
+    "build_progress": false,
+    "seed_disposition": "not consumed by this launcher-only failure",
+    "production_restored_automatically": true
+  },
+  "scientific_launch": {
+    "started_at": "2026-11-07T14:15:57+07:00",
+    "first_build_progress": {
+      "completed": 32,
+      "total": 262,
+      "seconds": 29.221,
+      "split": "handoff-transition-compact-pair-relation-r1-v1-train-broad",
+      "observed_at": "2026-11-07T14:16:52+07:00"
+    },
+    "train_seed_consumed": true,
+    "validation_seed_consumed": false,
+    "independent_dev_opened": false
+  },
+  "production_state_during_run": "smartcampus-engine.service intentionally inactive under guarded exclusive run; launcher restores it on exit"
+}
