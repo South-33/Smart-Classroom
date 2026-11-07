@@ -1,0 +1,48 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_handoff_candidate_structural_gated_training_domain_information_v1_result",
+    "date":  "2026-11-08",
+    "decision":  "supports_fresh_gate_aligned_training_trial",
+    "question":  "Did fresh v1 fail because the verifier was fit on candidates that the runtime structural gate would never allow?",
+    "data_policy":  {
+                        "synthetic_only":  true,
+                        "reuse_consumed_fresh_v1_train":  true,
+                        "validation_opened":  false,
+                        "independent_dev_opened":  false,
+                        "reviewed_real_used":  false
+                    },
+    "source_v1_result":  {
+                             "path":  "pipeline/passage/benchmark/receipts/handoff-candidate-structural-gated-verifier-v1-result-20261108.json",
+                             "sha256":  "633e45f55cec7d78688f3af9ba4c1ac97424d2207ccc009b87a3bf6f75e035eb"
+                         },
+    "gate":  {
+                 "id":  "single_recent_loss",
+                 "rule":  "recent_inside_losses == 1"
+             },
+    "all_train_population":  {
+                                 "runtime_candidates":  314,
+                                 "labeled_candidates":  269,
+                                 "positive":  28,
+                                 "negative":  241,
+                                 "ambiguous_runtime_only":  45
+                             },
+    "gated_train_population":  {
+                                   "runtime_candidates":  86,
+                                   "labeled_candidates":  78,
+                                   "positive":  28,
+                                   "negative":  50,
+                                   "ambiguous_runtime_only":  8
+                               },
+    "gated_fit":  {
+                      "architecture":  "Linear(96,1)",
+                      "optimizer":  "same 500-step AdamW fit as frozen v1",
+                      "model_seed":  2026131904,
+                      "strict_linear_separation":  true,
+                      "min_positive_logit":  0.99138116836547852,
+                      "max_negative_logit":  -0.52710568904876709,
+                      "training_margin_logit":  1.5184868574142456
+                  },
+    "interpretation":  "All 28 positive candidates survive the structural gate, while the gate removes 191 of 241 labeled negatives. Fitting on the runtime-eligible domain changes the same fresh training seed from a -1.9775-logit overlap to a +1.5185-logit separation. This is new training-only evidence that directly addresses the v1 failure without opening validation.",
+    "next_action":  "Freeze a fresh-seed gate-aligned verifier. Fit only candidates with exactly one recent inside loss, strengthen same-domain negative supervision with additional handoff decoys, keep the runtime gate and conservative training-only cutoff unchanged.",
+    "production_action":  "none_P065_retained"
+}
