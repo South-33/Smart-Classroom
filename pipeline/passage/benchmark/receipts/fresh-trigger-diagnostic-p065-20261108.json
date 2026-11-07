@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "kind": "passage_fresh_trigger_diagnostic_p065",
+  "date": "2026-11-08",
+  "decision": "baseline_failure_census_complete_diagnosis_only",
+  "evaluation_stage": "reviewed_real_diagnosis",
+  "source_revision": "d71a2c635ed816047086f02a1286a6925d701a3f",
+  "baseline": {
+    "model": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "role": "production_control"
+  },
+  "selection": {
+    "parent_clock_selection": "pipeline/passage/benchmark/receipts/fresh-clock-cohort-20261108-selection.json",
+    "candidate_blind_truth_commit": "d71a2c635ed816047086f02a1286a6925d701a3f",
+    "candidate_output_opened_before_truth": false,
+    "scope": "The native-rate clips happened inside the preselected clock windows but were event-trigger retained. They are deliberately enriched and therefore diagnostic only, never headline precision evidence."
+  },
+  "report": {
+    "path": "pipeline/passage/benchmark/output/fresh-trigger-diagnostic-p065-20261108.json",
+    "sha256": "9c5c0bba641288b30f748a8c09eff943623ca93742fe5f6e744211fea4ad46fc",
+    "sessions": 8,
+    "truth_events": 5,
+    "complete_no_crossing_controls": 3,
+    "tp": 3,
+    "fp": 1,
+    "fn": 2,
+    "duplicates": 1,
+    "wrong_direction": 0,
+    "precision_on_reviewed_event_coverage": 0.75,
+    "recall": 0.6
+  },
+  "failures": [
+    {
+      "session_id": "20261105_073102_cfa1a655",
+      "truth": "exit",
+      "kind": "false_negative",
+      "stage": "score_representation",
+      "primary_probability": 0.244054,
+      "primary_threshold": 0.45,
+      "overflow_probability": 0.112722,
+      "overflow_threshold": 0.35,
+      "support": "Correct inside departure and birth-backed outside arrival are present, but neither lane scores high enough to propose an event.",
+      "interpretation": "Fresh instance of the historically dominant below-threshold exit-miss class."
+    },
+    {
+      "session_id": "20261105_073819_8e1d2510",
+      "truth": "entry",
+      "kind": "false_negative",
+      "stage": "support_proposal",
+      "primary_probability": 0.755125,
+      "primary_threshold": 0.45,
+      "support": "Outside source departure exists, but no inside destination-arrival edge is available. The high-score proposal is deferred and expires.",
+      "interpretation": "Model score is sufficient; settlement cannot confirm missing destination support."
+    },
+    {
+      "session_id": "20261106_153340_a8f78d05",
+      "truth": "exit",
+      "kind": "duplicate_false_event",
+      "stage": "tracking_settlement",
+      "primary_probability": 0.699205,
+      "overflow_probability": 0.397345,
+      "duplicate_evidence_delta_ms": 133.286,
+      "support": "The primary event is correct. Track churn creates a new inside birth/departure and later outside arrival, which settles a second overflow exit for the same physical crossing.",
+      "interpretation": "Fresh dense/churn duplicate consistent with the protected safety failure seen in prior handoff challengers."
+    }
+  ],
+  "controls": {
+    "complete_no_crossing_sessions": [
+      "20261105_080142_b7cb979c",
+      "20261105_115338_ee1be518",
+      "20261106_122520_88a999a9"
+    ],
+    "false_events": 0
+  },
+  "mechanism_ranking": {
+    "fresh_slice": {
+      "score_representation_misses": 1,
+      "support_proposal_misses": 1,
+      "tracking_settlement_false_events": 1
+    },
+    "historical_context": "The larger reviewed census remains dominated by exit misses, especially 16 below-threshold exits. This small fresh slice does not replace that denominator, but it confirms both a supported low-score exit and churn-related safety debt remain live mechanisms."
+  },
+  "next_action": {
+    "trial": "9401",
+    "basis": "Reopen the precommitted post-9301 representation step because fresh field evidence now satisfies the checkpoint condition for revisiting the handoff family. Keep the exact 9301 safety-targeted guaranteed-negative supervision and add only the already-preregistered anonymous abs(destination_confidence - source_confidence) relation.",
+    "precommit": "pipeline/passage/benchmark/receipts/handoff-transition-post-9301-decision-tree-20261107.json",
+    "synthetic_only_selection": true,
+    "real_tuning_prohibited": true
+  },
+  "headline_blocker": "The preselected historical clock cohort has no prediction-independent >=10 FPS audit footage. Final 99%/95% evidence requires newly collected audit footage across at least three school days and 200 truth crossings; the audit capture policy was restored separately."
+}
