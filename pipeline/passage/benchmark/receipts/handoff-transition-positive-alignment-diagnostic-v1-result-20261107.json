@@ -1,0 +1,28 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_handoff_transition_positive_alignment_diagnostic_v1_result",
+    "date":  "2026-11-07",
+    "question":  "Do active anonymous handoff transition ticks already overlap the positive exit heatmap that supplies focal-loss gradient?",
+    "reviewed_real_used":  false,
+    "fresh_validation_evidence":  false,
+    "model_selection":  false,
+    "production_action":  "none_P065_retained",
+    "timing":  "technical-only probe completed while frozen 8801 was training but before any trained-epoch metric was observed",
+    "source":  {
+                   "builder":  "subject_handoff_gap technical debug population",
+                   "seed":  2026130191,
+                   "seed_policy":  "technical-only; never train, validation, independent-dev or model",
+                   "requested_gap_pairs":  32
+               },
+    "result":  {
+                   "active_transition_ticks":  64,
+                   "active_transition_ticks_within_3000ms_of_physical_exit_truth":  64,
+                   "active_transition_ticks_on_positive_exit_heatmap":  60,
+                   "within_association_but_outside_positive_heatmap":  4,
+                   "positive_heatmap_overlap_fraction_of_associated_active_transitions":  0.9375,
+                   "transition_minus_truth_ms_min":  371.28401266136188,
+                   "transition_minus_truth_ms_max":  1394.2451343315433
+               },
+    "interpretation":  "The positive handoff gradient path is already aligned for nearly all active technical handoff transitions. If 8801 is recall-flat, do not spend a fresh challenger merely widening positive heatmap supervision; prefer a materially different representation or learning mechanism. The four non-overlap ticks remain inside the evaluation association window, so this probe does not claim perfect training alignment.",
+    "next_action":  "Keep frozen 8801 unchanged. Use this only to rule out broad positive-supervision widening as the default fallback if 8801 fails without recall movement."
+}
