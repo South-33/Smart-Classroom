@@ -1,0 +1,88 @@
+{
+  "acceptance": {
+    "combined_tp_gain_min": 3,
+    "duplicate_increase_max": 0,
+    "fp_increase_max": 0,
+    "per_family_fp_increase_max": 0,
+    "train_tp_gain_min": 1,
+    "validation_tp_gain_min": 1,
+    "wrong_direction_increase_max": 0
+  },
+  "data_policy": {
+    "fresh_seed_opened": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_hidden_verifier_v2_train_validation": true,
+    "reviewed_real_used_for_mechanism_selection": true,
+    "reviewed_real_used_for_parameter_selection": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "helper_sha256": "68823a5a56ac3af75615a72a7e133015d44455805e6952875c6fd5a1556e825e",
+  "kind": "passage_source_only_entry_support_information_v1_freeze",
+  "mechanism_evidence": {
+    "path": "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json",
+    "role": "mechanism selection only; no score, timing, or geometry threshold selected from real data",
+    "sha256": "28e060bd4be0e33ccf521dd62b67cec2a0e50297fd3e24f95eaeaef23370f905"
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "split_prefix": "hidden-verifier-v2",
+    "train_config": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_decoy": 48,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026131501,
+    "validation_config": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_decoy": 16,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026131502
+  },
+  "question": "When P065 already decodes an entry but normal settlement expires for missing destination support, can a production-compatible unconsumed source departure safely authorize the event if no destination arrival exists at all?",
+  "rules": [
+    {
+      "id": "source_departure_no_destination",
+      "rule": "At expiry of an already-decoded entry proposal, require at least one still-unconsumed outside departure in the production source window, the newest departure to pass the existing entry-source motion veto, and zero still-unconsumed inside arrivals in the complete production destination window. Emit one entry and consume only that source edge."
+    },
+    {
+      "id": "endpoint_source_no_destination",
+      "rule": "Same as source_departure_no_destination, and additionally require the selected source departure to carry one unambiguous endpoint lifecycle snapshot."
+    }
+  ],
+  "schema_version": 1,
+  "selection": "Evaluate rules in declared order. Select the first rule that passes every frozen train and validation safety check. No numeric threshold or timing search.",
+  "selection_order": [
+    "source_departure_no_destination",
+    "endpoint_source_no_destination"
+  ],
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_consumed_synthetic_information_probe"
+}
