@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_recency_diagnostic_v1_result",
+  "date": "2026-11-07",
+  "question": "Under newest-first anonymous one-shot consumption, can a shorter pending-loss retention window remove stale negative transitions without deleting historical future-exit-positive transitions?",
+  "model_selection": false,
+  "fresh_validation_evidence": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "sha256": "047172c073fdc2a0043c4a0127cfa3b07d5072e63f922e421036525274e86d5f",
+    "disposition": "consumed historical synthetic train split only; suitable for mechanism diagnosis and future fresh-seed challenger design, not validation or promotion evidence"
+  },
+  "parent_diagnostic": {
+    "path": "pipeline/passage/benchmark/receipts/handoff-newest-first-fifo-diagnostic-v1-result-20261107.json",
+    "sha256": "250d8ee60d1cbdda1d892cd5f6f979b6497c2bb067cade4bbf05ad0fb8e080cd"
+  },
+  "target": "a transition timestep is positive when an observable physical-truth exit occurs in the following 3000 ms",
+  "population": {
+    "transitions": 384,
+    "positive_transitions": 85,
+    "negative_transitions": 299
+  },
+  "selected_source_age_ms": {
+    "positive": {
+      "min": 0.0,
+      "median": 150.0,
+      "p90": 780.0,
+      "p95": 1010.0,
+      "max": 1500.0
+    },
+    "negative": {
+      "min": 0.0,
+      "median": 200.0,
+      "p90": 1100.0,
+      "p95": 1500.0,
+      "max": 2250.0
+    }
+  },
+  "retention_scan": [
+    {"retention_ms": 750, "positive_kept": 76, "negative_kept": 245},
+    {"retention_ms": 1000, "positive_kept": 80, "negative_kept": 261},
+    {"retention_ms": 1250, "positive_kept": 83, "negative_kept": 281},
+    {"retention_ms": 1500, "positive_kept": 85, "negative_kept": 285},
+    {"retention_ms": 1750, "positive_kept": 85, "negative_kept": 295},
+    {"retention_ms": 2000, "positive_kept": 85, "negative_kept": 295},
+    {"retention_ms": 2250, "positive_kept": 85, "negative_kept": 299},
+    {"retention_ms": 2500, "positive_kept": 85, "negative_kept": 299},
+    {"retention_ms": 2750, "positive_kept": 85, "negative_kept": 299},
+    {"retention_ms": 3000, "positive_kept": 85, "negative_kept": 299}
+  ],
+  "minimal_intervention_check": {
+    "retention_ms": 1500.0,
+    "age_feature_normalizer_ms": 3000.0,
+    "common_transition_tokens": 370,
+    "dropped_transition_tokens": 14,
+    "added_transition_tokens": 0,
+    "max_common_token_abs_error": 0.0,
+    "max_common_ambiguity_gate_abs_error": 0.0,
+    "dropped_positive_transitions": 0,
+    "dropped_negative_transitions": 14,
+    "interpretation": "Keep the learned token semantics unchanged for every retained transition. Shorten only anonymous pending-loss retention, so the candidate removes stale source-destination coincidences without rescaling age or changing capacity, ordering, gates, decoder, thresholds or trainable parameter count."
+  },
+  "family_negative_drops_over_1500ms": {
+    "continuous_stream": 4,
+    "dense_crowd": 1,
+    "handoff_robustness": 2,
+    "local_multiplicity": 3,
+    "multi_crossing": 2,
+    "slow_out_and_back": 1,
+    "tangential_edge_transfer": 1
+  },
+  "decision": "fallback_mechanism_only_if_8501_fails",
+  "next_action": "Do not alter or restart active 8501. If 8501 fails its frozen validation gate, build one fresh-seed challenger that changes only pending-loss retention from 3000 ms to 1500 ms while preserving the original 3000 ms age-feature normalization and all other newest-first 8501 behavior. Fresh validation must decide whether this consumed-train hypothesis generalizes."
+}
