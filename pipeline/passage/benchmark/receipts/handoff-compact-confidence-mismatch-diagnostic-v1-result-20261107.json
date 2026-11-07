@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_compact_confidence_mismatch_diagnostic_v1_result",
+  "date": "2026-11-07",
+  "question": "After the preregistered compact three-relation token, is there one additional anonymous source-to-destination compatibility scalar that materially improves historical future-exit separation?",
+  "model_selection": false,
+  "fresh_validation_evidence": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "timing": "completed while fresh 9101 was still the active challenger and before any 9101 trained-epoch metric was observed",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "disposition": "consumed historical synthetic train only; mechanism diagnosis, not validation or promotion evidence"
+  },
+  "population": {
+    "transitions": 384,
+    "positive_transitions": 85,
+    "negative_transitions": 299
+  },
+  "target": "transition timestep is positive when an observable physical-truth exit occurs in the following 3000 ms",
+  "probe": {
+    "fold_policy": "five deterministic world-group folds repeated with five hash salts; per-fold standardization; balanced L2-regularized logistic readout solved by deterministic Newton/IRLS",
+    "compact_24d_auc": [
+      0.64844,
+      0.65914,
+      0.63876,
+      0.65099,
+      0.64851
+    ],
+    "compact_24d_auc_mean": 0.64917,
+    "compact_24d_auc_sd": 0.00651,
+    "compact_plus_abs_confidence_mismatch_25d_auc": [
+      0.65001,
+      0.67,
+      0.64757,
+      0.66126,
+      0.66323
+    ],
+    "compact_plus_abs_confidence_mismatch_25d_auc_mean": 0.65841,
+    "compact_plus_abs_confidence_mismatch_25d_auc_sd": 0.00841,
+    "augmented_better_on_all_salts": true,
+    "abs_association_cost_mismatch_added_auc": 0.0,
+    "abs_association_margin_mismatch_added_auc": 0.0
+  },
+  "confidence_mismatch_distribution": {
+    "definition": "abs(destination_confidence - source_confidence)",
+    "positive_mean": 0.19379,
+    "positive_median": 0.176542,
+    "positive_p90": 0.435272,
+    "positive_nonzero": 79,
+    "negative_mean": 0.162187,
+    "negative_median": 0.116777,
+    "negative_p90": 0.35406,
+    "negative_nonzero": 295,
+    "overall_nonzero": 374,
+    "rounded_unique_values": 375
+  },
+  "interpretation": "The useful extra relation is one nonlinear compatibility scalar, not another bundle. Confidence mismatch improves the compact trio on every grouped split, while cost and margin mismatch contribute no measurable gain. It adds no state, identity or cross-camera correspondence and would grow the compact residual from 24D/448 trainable parameters to only 25D/464.",
+  "next_action": "Keep active 9101 unchanged. Only if 9101 fails without useful handoff recall movement, a future fresh-seed representation fallback may append this one scalar to the exact compact token. Do not tune thresholds, decoder, FIFO, supervision or residual width from 9101 validation."
+}

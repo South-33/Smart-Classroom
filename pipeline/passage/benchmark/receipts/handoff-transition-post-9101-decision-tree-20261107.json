@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_post_9101_decision_tree",
+  "date": "2026-11-07",
+  "model_selection": false,
+  "fresh_validation_evidence": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "timing": "fixed before any 9101 trained-epoch metric was observed",
+  "active_candidate": "9101 exact compact 24D retry remains unchanged",
+  "decision": "precommit_failure_mode_specific_post_9101_paths",
+  "if_9101_passes_validation": "Retire all fallbacks unused and open only frozen 9103 independent dev.",
+  "if_9101_has_recall_plus_safety_debt": {
+    "condition": "At least one observed 9101 epoch has handoff TP gain >= 1 and safety-budget excess max >= 1.",
+    "next_mechanism": "Keep the exact 24D compact runtime/model and add only the preregistered guaranteed-negative transition supervision rule: exit-negative focal supervision at active anonymous transition ticks more than 3000 ms from every physical exit truth.",
+    "fresh_seed_family": {
+      "train": 2026129301,
+      "validation": 2026129302,
+      "independent_dev": 2026129303,
+      "model": 2026129304
+    },
+    "prohibition": "No feature, FIFO, ambiguity gate, residual width, decoder, threshold, positive supervision, selector or gate changes."
+  },
+  "if_9101_is_recall_flat_or_moves_safety_before_handoff_recall": {
+    "condition": "No observed moving epoch has handoff TP gain >= 1, or the selected zero-regression state remains below the required recall gate without any useful handoff movement.",
+    "next_mechanism": "Append only abs(destination_confidence - source_confidence) to the exact compact 24D token for a 25D token and 464 trainable residual parameters.",
+    "fresh_seed_family": {
+      "train": 2026129201,
+      "validation": 2026129202,
+      "independent_dev": 2026129203,
+      "model": 2026129204
+    },
+    "evidence": "pipeline/passage/benchmark/receipts/handoff-compact-confidence-mismatch-diagnostic-v1-result-20261107.json",
+    "prohibition": "Do not add cost/margin mismatch, scale-normalized geometry, age interactions, capacity, new state, threshold changes or supervision changes."
+  },
+  "if_9101_fails_for_infrastructure_or_protocol_integrity": "Retire its complete seed family conservatively. Any retry must keep the exact scientific protocol and use a new artifact namespace plus genuinely unused seeds.",
+  "identity_policy": "All paths remain anonymous and permutation-invariant; no tracker-ID value, recognition identity, ReID or cross-camera correspondence is learned or compared."
+}
