@@ -1,0 +1,60 @@
+{
+  "active_research_tree": "/home/jetsonnum/smartcampus-research/handoff-transition-pair-relation-v1-e8c947e4",
+  "active_service": "passage-handoff8801-e8c947e4.service",
+  "date": "2026-11-07",
+  "decision": "continue_active_frozen_run_without_restart",
+  "helper_sha256": "266a39299634eacfb67b186ebf047a094137d95004bccc84cf51565a1fff598b",
+  "kind": "passage_handoff_transition_pair_relation_8801_launch_provenance",
+  "launch_preflight": {
+    "complete_git_archive_staged": true,
+    "epoch0_max_abs_error_vs_P065": 0,
+    "freeze_ok": true,
+    "helper_hash_portable_across_checkouts": true,
+    "jupedsim": "1.4.2",
+    "pair_relation_augmented_auc_mean": 0.64382,
+    "pair_relation_raw_auc_mean": 0.60078,
+    "tracker_path_absolute": true,
+    "tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "trainable_parameters": 496,
+    "transition_dim": 27
+  },
+  "production_state_during_run": "smartcampus-engine.service intentionally inactive under guarded exclusive run; launcher restores it on exit",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "scientific_launch": {
+    "first_build_progress": {
+      "completed": 32,
+      "seconds": 27.654,
+      "split": "handoff-transition-pair-relation-v1-train-broad",
+      "total": 262
+    },
+    "independent_dev_opened": false,
+    "started_at": "2026-11-07T11:22:02+07:00",
+    "train_seed_consumed": true,
+    "validation_seed_consumed": "not_yet_at_first_build_progress"
+  },
+  "seeds": {
+    "independent_dev": 2026128803,
+    "model": 2026128804,
+    "train": 2026128801,
+    "validation": 2026128802
+  },
+  "source_commit": "e8c947e4",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "staging_attempts_before_generation": [
+    {
+      "failure": "CRLF launcher passed a trailing carriage return into the Python helper path",
+      "first_build_progress": false,
+      "run_state_created": false,
+      "seed_disposition": "not consumed by this staging attempt",
+      "started_at": "2026-11-07T11:20:32+07:00"
+    },
+    {
+      "failure": "launcher shell syntax error after freeze preflight",
+      "first_build_progress": false,
+      "run_state_created": false,
+      "seed_disposition": "not consumed by this staging attempt",
+      "started_at": "2026-11-07T11:20:55+07:00"
+    }
+  ]
+}
