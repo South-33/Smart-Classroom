@@ -1,0 +1,137 @@
+{
+  "additional_gate": "handoff_robustness broad-family FP+FN may not increase on validation or independent dev",
+  "base_v1_helper_sha256": "65ce2e2a4375d2c124fb46b50dc523a9a532b1f2091170ca979d6be4489937c5",
+  "classifier": "Linear(96,1) on frozen P065 exit hidden state",
+  "data_policy": {
+    "fresh_validation_generated_only_after_classifier_and_cutoff_frozen": true,
+    "independent_dev_generated_only_if_validation_passes": true,
+    "reviewed_real_used": false,
+    "synthetic_training_selection_only": true,
+    "v1_independent_dev_seed_reused": false,
+    "v1_validation_seed_reused": false
+  },
+  "date": "2026-11-08",
+  "evidence": {
+    "training_domain_path": "pipeline/passage/benchmark/receipts/handoff-candidate-structural-gated-training-domain-information-v1-result-20261108.json",
+    "training_domain_sha256": "cca64b5c2396ee789aefccb2b7a476bc94e116ac682cafbb950884ee35574678",
+    "v1_result_path": "pipeline/passage/benchmark/receipts/handoff-candidate-structural-gated-verifier-v1-result-20261108.json",
+    "v1_result_sha256": "633e45f55cec7d78688f3af9ba4c1ac97424d2207ccc009b87a3bf6f75e035eb"
+  },
+  "gate_id": "single_recent_loss",
+  "gate_rule": "recent_inside_losses == 1",
+  "helper_sha256": "9d48858d381dcc6e810e17764acae9cd08008f03a8ae1128035ec77f76437b99",
+  "independent_dev_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "candidate_false_accepts_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "duplicate_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0,
+    "overall_error_reduction_min": 6,
+    "overall_fp_increase_max": 0,
+    "overall_tp_regression_max": 0,
+    "wrong_direction_increase_max": 0
+  },
+  "kind": "passage_handoff_candidate_structural_gated_verifier_v2_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "candidate_max_age_ms": 3000.0,
+    "classifier_learning_rate": 0.01,
+    "classifier_steps": 500,
+    "classifier_weight_decay": 0.02,
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_decoy": 32,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026132003,
+    "model_seed": 2026132004,
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_decoy": 96,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026132001,
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_decoy": 16,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026132002
+  },
+  "question": "Can gate-aligned verifier training preserve the single-recent-loss zero-safety-debt recall gain on fresh validation and independent dev?",
+  "rescue_policy": "For an eligible accepted candidate only, raise P065 primary-exit logit to at least the verifier logit; entry, overflow, thresholds, prominence, support and settlement remain unchanged.",
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "threshold_rule": "fresh gated-training minimum positive classifier logit; runtime accepts only scores strictly greater than the frozen cutoff",
+  "train_population_gate": {
+    "negative_candidates_min": 40,
+    "positive_candidates_min": 12,
+    "strict_linear_separation_required": true
+  },
+  "training_domain": "only runtime candidates satisfying the structural gate",
+  "training_negative_strengthening": "handoff_decoy train worlds increased from 48 to 96 before fresh generation; validation and independent-dev populations unchanged",
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "candidate_false_accepts_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "duplicate_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_tp_regression_max": 0,
+    "wrong_direction_increase_max": 0
+  }
+}
