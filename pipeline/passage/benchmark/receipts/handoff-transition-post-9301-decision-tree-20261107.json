@@ -1,0 +1,28 @@
+{
+  "active_candidate": "9301 exact compact 24D plus guaranteed-negative transition supervision",
+  "date": "2026-11-07",
+  "decision": "precommit_single_post_9301_representation_step",
+  "fresh_validation_evidence": false,
+  "identity_policy": "All paths remain anonymous and permutation-invariant; no tracker-ID value, recognition identity, ReID or cross-camera correspondence is learned or compared.",
+  "if_9301_fails_for_infrastructure_or_protocol_integrity": "Do not interpret it scientifically and do not advance to 9401. Retire the affected seed family conservatively and retry the exact frozen 9301 intervention with genuinely unused seeds/artifact namespace.",
+  "if_9301_fails_validation_scientifically": {
+    "basis": "The extra confidence-mismatch scalar improved grouped historical synthetic separation on all five salts. 9301 already owns the safety-targeted supervision change, so the smallest next step is one orthogonal anonymous compatibility scalar, not another supervision or runtime change.",
+    "condition": "9301 completes fresh validation and the frozen validation gate does not pass, regardless of whether the remaining deficit is recall, safety, or both.",
+    "evidence": "pipeline/passage/benchmark/receipts/handoff-compact-confidence-mismatch-diagnostic-v1-result-20261107.json",
+    "fresh_seed_family": {
+      "independent_dev": 2026129403,
+      "model": 2026129404,
+      "train": 2026129401,
+      "validation": 2026129402
+    },
+    "next_mechanism": "Retain the exact 9301 guaranteed-negative supervision and exact compact runtime/FIFO/gate/decoder/threshold/selector/gates, and append only abs(destination_confidence - source_confidence) to the 24D token, yielding 25D and 464 trainable residual parameters.",
+    "prohibition": "No cost/margin mismatch, scale normalization, age interactions, capacity/state changes, threshold/decoder/FIFO/gate changes, residual-width change, positive-supervision change, or identity/ReID/cross-camera correspondence."
+  },
+  "if_9301_passes_validation": "Use only the selected frozen 9301 state and open frozen 9303 independent dev. Do not build or evaluate the fallback.",
+  "kind": "passage_handoff_transition_post_9301_decision_tree",
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "timing": "fixed while 9301 was still building fresh train data, before any 9301 learned-epoch metric or fresh validation result existed"
+}
