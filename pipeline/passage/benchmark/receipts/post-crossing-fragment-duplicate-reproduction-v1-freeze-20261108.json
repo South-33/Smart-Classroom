@@ -12,7 +12,16 @@
     "matched_negative_guard": "short-fragment retreat controls add at most one false event versus clean",
     "mechanism_present": "short-fragment arm has at least two more duplicate exits than the clean arm and at least two positive worlds contain a new post-blackout inside track whose departure observed span is <=500 ms"
   },
-  "helper_sha256": "d722f99580f3e77fa742a7977933c7a0b93d7b8efaca28f96958d50dd18eaa95",
+  "freeze_rebinding": {
+    "current_helper_sha256": "288fdc41e999e602555769c806e19ad2147889a73809bcf7aa10583fc7f176fb",
+    "decision_rule_changed": false,
+    "owner_sources_match": true,
+    "previous_helper_sha256": "d722f99580f3e77fa742a7977933c7a0b93d7b8efaca28f96958d50dd18eaa95",
+    "protocol_changed": false,
+    "reason": "freeze was generated before the final committed helper edit; committed helper and all scored runtime owner bindings were verified before generation",
+    "status": "rebound_before_any_synthetic_generation"
+  },
+  "helper_sha256": "288fdc41e999e602555769c806e19ad2147889a73809bcf7aa10583fc7f176fb",
   "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_freeze",
   "models": {
     "p065": {
