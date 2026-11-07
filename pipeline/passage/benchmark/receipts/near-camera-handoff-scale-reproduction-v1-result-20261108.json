@@ -1,0 +1,3011 @@
+{
+  "arm_summary": {
+    "near_camera_close": {
+      "below_all_lane_threshold_misses": 7,
+      "endpoint_geometry": {
+        "destination_cx": {
+          "max": 0.65234375,
+          "min": 0.39557291666666666,
+          "p50": 0.5315104166666667,
+          "p95": 0.6269661458333333
+        },
+        "destination_cy": {
+          "max": 0.8523148148148149,
+          "min": 0.5111111111111111,
+          "p50": 0.6432870370370369,
+          "p95": 0.8376851851851851
+        },
+        "destination_height": {
+          "max": 0.9537037037037037,
+          "min": 0.2351851851851852,
+          "p50": 0.6958333333333333,
+          "p95": 0.9427314814814814
+        },
+        "source_cx": {
+          "max": 0.7,
+          "min": 0.515625,
+          "p50": 0.6522135416666666,
+          "p95": 0.6893098958333334
+        },
+        "source_cy": {
+          "max": 0.8555555555555555,
+          "min": 0.49398148148148147,
+          "p50": 0.7430555555555556,
+          "p95": 0.8408333333333333
+        },
+        "source_height": {
+          "max": 0.9731481481481481,
+          "min": 0.2111111111111111,
+          "p50": 0.4925925925925926,
+          "p95": 0.9309722222222222
+        },
+        "source_observed_span_ms": {
+          "max": 3142.9768477466614,
+          "min": 3111.1779280169667,
+          "p50": 3132.586683334699,
+          "p95": 3141.843953289741
+        }
+      },
+      "matched_negative_exit_events": 2,
+      "matched_negative_worlds": 24,
+      "observable_positive_truths": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_worlds": 24,
+      "reconstruction_checks": {
+        "all_positive_misses_below_all_exit_lane_thresholds": true,
+        "all_positive_truths_observable": true,
+        "low_score_miss_gain_vs_control_min": false,
+        "low_score_misses_min": true,
+        "matched_negative_exit_events_max": false
+      },
+      "settled_positive_misses": 7
+    },
+    "near_camera_mid": {
+      "below_all_lane_threshold_misses": 6,
+      "endpoint_geometry": {
+        "destination_cx": {
+          "max": 0.7494791666666667,
+          "min": 0.5921875,
+          "p50": 0.6436197916666666,
+          "p95": 0.7301302083333333
+        },
+        "destination_cy": {
+          "max": 0.8472222222222222,
+          "min": 0.5222222222222223,
+          "p50": 0.6414351851851852,
+          "p95": 0.8303472222222222
+        },
+        "destination_height": {
+          "max": 0.9444444444444444,
+          "min": 0.22962962962962963,
+          "p50": 0.6791666666666667,
+          "p95": 0.9396296296296296
+        },
+        "source_cx": {
+          "max": 0.6354166666666666,
+          "min": 0.42265625,
+          "p50": 0.612890625,
+          "p95": 0.6330989583333333
+        },
+        "source_cy": {
+          "max": 0.8546296296296296,
+          "min": 0.5273148148148148,
+          "p50": 0.7456018518518519,
+          "p95": 0.80875
+        },
+        "source_height": {
+          "max": 0.9268518518518518,
+          "min": 0.25555555555555554,
+          "p50": 0.47962962962962963,
+          "p95": 0.8213425925925926
+        },
+        "source_observed_span_ms": {
+          "max": 3142.9768477466614,
+          "min": 3111.1779280169667,
+          "p50": 3132.586683334699,
+          "p95": 3141.843953289741
+        }
+      },
+      "matched_negative_exit_events": 0,
+      "matched_negative_worlds": 24,
+      "observable_positive_truths": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_worlds": 24,
+      "reconstruction_checks": {
+        "all_positive_misses_below_all_exit_lane_thresholds": true,
+        "all_positive_truths_observable": true,
+        "low_score_miss_gain_vs_control_min": false,
+        "low_score_misses_min": true,
+        "matched_negative_exit_events_max": true
+      },
+      "settled_positive_misses": 6
+    },
+    "near_jamb_control": {
+      "below_all_lane_threshold_misses": 6,
+      "endpoint_geometry": {
+        "destination_cx": {
+          "max": 0.8622395833333333,
+          "min": 0.69375,
+          "p50": 0.7604166666666666,
+          "p95": 0.8481119791666666
+        },
+        "destination_cy": {
+          "max": 0.8245370370370371,
+          "min": 0.49953703703703706,
+          "p50": 0.6444444444444444,
+          "p95": 0.8197685185185185
+        },
+        "destination_height": {
+          "max": 0.9916666666666667,
+          "min": 0.21388888888888888,
+          "p50": 0.6726851851851852,
+          "p95": 0.9266203703703704
+        },
+        "source_cx": {
+          "max": 0.603125,
+          "min": 0.35,
+          "p50": 0.526171875,
+          "p95": 0.6008463541666667
+        },
+        "source_cy": {
+          "max": 0.8287037037037037,
+          "min": 0.5773148148148148,
+          "p50": 0.7414351851851853,
+          "p95": 0.8121759259259259
+        },
+        "source_height": {
+          "max": 0.8212962962962963,
+          "min": 0.2490740740740741,
+          "p50": 0.46944444444444444,
+          "p95": 0.7560185185185185
+        },
+        "source_observed_span_ms": {
+          "max": 3142.9768477466614,
+          "min": 3111.1779280169667,
+          "p50": 3132.586683334699,
+          "p95": 3141.843953289741
+        }
+      },
+      "matched_negative_exit_events": 0,
+      "matched_negative_worlds": 24,
+      "observable_positive_truths": 24,
+      "positive_above_or_equal_lane_threshold_misses": 0,
+      "positive_worlds": 24,
+      "settled_positive_misses": 6
+    }
+  },
+  "candidate_reproduction_arms": [],
+  "date": "2026-11-08",
+  "decision": "near_camera_scale_does_not_cleanly_reproduce_low_score_exit_mechanism",
+  "detail": [
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7979166666666667,
+        "destination_cy": 0.6569444444444444,
+        "destination_height": 0.5712962962962963,
+        "source_cx": 0.35598958333333336,
+        "source_cy": 0.7152777777777778,
+        "source_height": 0.5287037037037037,
+        "source_observed_span_ms": 3130.6920411594842
+      },
+      "height_m": 1.7301493669199064,
+      "matched": true,
+      "max_threshold_margin": 0.24556171894073486,
+      "observable": true,
+      "overflow_max_probability": 0.16862334311008453,
+      "pair_index": 0,
+      "primary_max_probability": 0.6955617070198059,
+      "role": "positive",
+      "x_m": 2.81792224532023
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5932291666666667,
+        "source_cy": 0.7662037037037037,
+        "source_height": 0.43425925925925923,
+        "source_observed_span_ms": 3133.1151214740457
+      },
+      "height_m": 1.7301493669199064,
+      "pair_index": 0,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.81792224532023
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.7606770833333333,
+        "destination_cy": 0.7481481481481481,
+        "destination_height": 0.2518518518518518,
+        "source_cx": 0.40911458333333334,
+        "source_cy": 0.7925925925925926,
+        "source_height": 0.34074074074074073,
+        "source_observed_span_ms": 3136.054792619434
+      },
+      "height_m": 1.6009472409985022,
+      "matched": false,
+      "max_threshold_margin": -0.26454490423202515,
+      "observable": true,
+      "overflow_max_probability": 0.05792621895670891,
+      "pair_index": 1,
+      "primary_max_probability": 0.1854550689458847,
+      "role": "positive",
+      "x_m": 2.8226823268655283
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5940104166666667,
+        "source_cy": 0.7944444444444444,
+        "source_height": 0.3925925925925926,
+        "source_observed_span_ms": 3136.940420698199
+      },
+      "height_m": 1.6009472409985022,
+      "pair_index": 1,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8226823268655283
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6940104166666666,
+        "destination_cy": 0.49953703703703706,
+        "destination_height": 0.9916666666666667,
+        "source_cx": 0.46119791666666665,
+        "source_cy": 0.5773148148148148,
+        "source_height": 0.8212962962962963,
+        "source_observed_span_ms": 3141.4935418828427
+      },
+      "height_m": 1.9329362357552191,
+      "matched": true,
+      "max_threshold_margin": 0.2866050601005554,
+      "observable": true,
+      "overflow_max_probability": 0.27116096019744873,
+      "pair_index": 2,
+      "primary_max_probability": 0.7366050481796265,
+      "role": "positive",
+      "x_m": 2.8312578805970574
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5921875,
+        "source_cy": 0.736574074074074,
+        "source_height": 0.5157407407407407,
+        "source_observed_span_ms": 3126.6855100561434
+      },
+      "height_m": 1.9329362357552191,
+      "pair_index": 2,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8312578805970574
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.76015625,
+        "destination_cy": 0.6717592592592593,
+        "destination_height": 0.5768518518518518,
+        "source_cx": 0.371875,
+        "source_cy": 0.6921296296296297,
+        "source_height": 0.4787037037037037,
+        "source_observed_span_ms": 3125.6880221177826
+      },
+      "height_m": 1.7220682380897858,
+      "matched": true,
+      "max_threshold_margin": 0.25468307733535767,
+      "observable": true,
+      "overflow_max_probability": 0.21083346009254456,
+      "pair_index": 3,
+      "primary_max_probability": 0.7046830654144287,
+      "role": "positive",
+      "x_m": 2.8501763777898397
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6013020833333333,
+        "source_cy": 0.7708333333333334,
+        "source_height": 0.43796296296296294,
+        "source_observed_span_ms": 3131.154655646328
+      },
+      "height_m": 1.7220682380897858,
+      "pair_index": 3,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8501763777898397
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7315104166666667,
+        "destination_cy": 0.5666666666666667,
+        "destination_height": 0.8333333333333334,
+        "source_cx": 0.3921875,
+        "source_cy": 0.6523148148148148,
+        "source_height": 0.6768518518518518,
+        "source_observed_span_ms": 3134.4938909421576
+      },
+      "height_m": 1.8494754724578355,
+      "matched": true,
+      "max_threshold_margin": 0.2696998119354248,
+      "observable": true,
+      "overflow_max_probability": 0.26666519045829773,
+      "pair_index": 4,
+      "primary_max_probability": 0.7196998000144958,
+      "role": "positive",
+      "x_m": 2.8480586688977203
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5942708333333333,
+        "source_cy": 0.7462962962962963,
+        "source_height": 0.47962962962962963,
+        "source_observed_span_ms": 3130.6253188925402
+      },
+      "height_m": 1.8494754724578355,
+      "pair_index": 4,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8480586688977203
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.8049479166666667,
+        "destination_cy": 0.6319444444444444,
+        "destination_height": 0.7305555555555555,
+        "source_cx": 0.3502604166666667,
+        "source_cy": 0.6884259259259259,
+        "source_height": 0.5916666666666667,
+        "source_observed_span_ms": 3134.9602339042813
+      },
+      "height_m": 1.78033830116881,
+      "matched": true,
+      "max_threshold_margin": 0.25499576330184937,
+      "observable": true,
+      "overflow_max_probability": 0.2122478187084198,
+      "pair_index": 5,
+      "primary_max_probability": 0.7049957513809204,
+      "role": "positive",
+      "x_m": 2.8268927362168013
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.59375,
+        "source_cy": 0.7657407407407407,
+        "source_height": 0.4685185185185185,
+        "source_observed_span_ms": 3136.526782812858
+      },
+      "height_m": 1.78033830116881,
+      "pair_index": 5,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8268927362168013
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7872395833333333,
+        "destination_cy": 0.5314814814814814,
+        "destination_height": 0.9148148148148149,
+        "source_cx": 0.35,
+        "source_cy": 0.6324074074074074,
+        "source_height": 0.7314814814814815,
+        "source_observed_span_ms": 3133.232266074806
+      },
+      "height_m": 1.9040909727115807,
+      "matched": true,
+      "max_threshold_margin": 0.2725045084953308,
+      "observable": true,
+      "overflow_max_probability": 0.2356780618429184,
+      "pair_index": 6,
+      "primary_max_probability": 0.7225044965744019,
+      "role": "positive",
+      "x_m": 2.8045383272448507
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5890625,
+        "source_cy": 0.737037037037037,
+        "source_height": 0.49444444444444446,
+        "source_observed_span_ms": 3128.903832863344
+      },
+      "height_m": 1.9040909727115807,
+      "pair_index": 6,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8045383272448507
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7369791666666666,
+        "destination_cy": 0.6601851851851852,
+        "destination_height": 0.6148148148148148,
+        "source_cx": 0.41171875,
+        "source_cy": 0.7171296296296297,
+        "source_height": 0.5472222222222223,
+        "source_observed_span_ms": 3128.761336677288
+      },
+      "height_m": 1.7305624497911176,
+      "matched": true,
+      "max_threshold_margin": 0.2907114624977112,
+      "observable": true,
+      "overflow_max_probability": 0.23158231377601624,
+      "pair_index": 7,
+      "primary_max_probability": 0.7407114505767822,
+      "role": "positive",
+      "x_m": 2.8567306332019187
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5953125,
+        "source_cy": 0.7638888888888888,
+        "source_height": 0.43148148148148147,
+        "source_observed_span_ms": 3124.841663696382
+      },
+      "height_m": 1.7305624497911176,
+      "pair_index": 7,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8567306332019187
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7677083333333333,
+        "destination_cy": 0.7083333333333334,
+        "destination_height": 0.5462962962962963,
+        "source_cx": 0.37916666666666665,
+        "source_cy": 0.7277777777777777,
+        "source_height": 0.4703703703703704,
+        "source_observed_span_ms": 3131.788129522185
+      },
+      "height_m": 1.6925941573047087,
+      "matched": true,
+      "max_threshold_margin": 0.26437968015670776,
+      "observable": true,
+      "overflow_max_probability": 0.22959068417549133,
+      "pair_index": 8,
+      "primary_max_probability": 0.7143796682357788,
+      "role": "positive",
+      "x_m": 2.859841812268365
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.603125,
+        "source_cy": 0.7782407407407408,
+        "source_height": 0.4305555555555556,
+        "source_observed_span_ms": 3139.7056148425663
+      },
+      "height_m": 1.6925941573047087,
+      "pair_index": 8,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.859841812268365
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.728125,
+        "destination_cy": 0.7777777777777778,
+        "destination_height": 0.39814814814814814,
+        "source_cx": 0.4,
+        "source_cy": 0.7916666666666666,
+        "source_height": 0.4111111111111111,
+        "source_observed_span_ms": 3130.154897699508
+      },
+      "height_m": 1.6237215719089269,
+      "matched": false,
+      "max_threshold_margin": -0.25271832942962646,
+      "observable": true,
+      "overflow_max_probability": 0.08292977511882782,
+      "pair_index": 9,
+      "primary_max_probability": 0.19728165864944458,
+      "role": "positive",
+      "x_m": 2.827400557591787
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5908854166666667,
+        "source_cy": 0.7921296296296296,
+        "source_height": 0.4046296296296296,
+        "source_observed_span_ms": 3131.1091546578
+      },
+      "height_m": 1.6237215719089269,
+      "pair_index": 9,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.827400557591787
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7434895833333334,
+        "destination_cy": 0.7388888888888889,
+        "destination_height": 0.5092592592592593,
+        "source_cx": 0.38229166666666664,
+        "source_cy": 0.7472222222222222,
+        "source_height": 0.4462962962962963,
+        "source_observed_span_ms": 3120.0991755714963
+      },
+      "height_m": 1.6691865834132023,
+      "matched": true,
+      "max_threshold_margin": 0.2586473822593689,
+      "observable": true,
+      "overflow_max_probability": 0.24015149474143982,
+      "pair_index": 10,
+      "primary_max_probability": 0.7086473703384399,
+      "role": "positive",
+      "x_m": 2.8413605435254707
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5950520833333334,
+        "source_cy": 0.7777777777777778,
+        "source_height": 0.412962962962963,
+        "source_observed_span_ms": 3142.3086097186588
+      },
+      "height_m": 1.6691865834132023,
+      "pair_index": 10,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8413605435254707
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.7645833333333333,
+        "destination_cy": 0.7657407407407407,
+        "destination_height": 0.2462962962962963,
+        "source_cx": 0.40078125,
+        "source_cy": 0.8050925925925926,
+        "source_height": 0.33425925925925926,
+        "source_observed_span_ms": 3133.2901773060235
+      },
+      "height_m": 1.5902477717805357,
+      "matched": false,
+      "max_threshold_margin": -0.2559341788291931,
+      "observable": true,
+      "overflow_max_probability": 0.061644550412893295,
+      "pair_index": 11,
+      "primary_max_probability": 0.19406579434871674,
+      "role": "positive",
+      "x_m": 2.8000730397399476
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.58359375,
+        "source_cy": 0.8004629629629629,
+        "source_height": 0.39537037037037037,
+        "source_observed_span_ms": 3132.204957958221
+      },
+      "height_m": 1.5902477717805357,
+      "pair_index": 11,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8000730397399476
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.74375,
+        "destination_cy": 0.5564814814814815,
+        "destination_height": 0.8777777777777778,
+        "source_cx": 0.41744791666666664,
+        "source_cy": 0.6310185185185185,
+        "source_height": 0.7342592592592593,
+        "source_observed_span_ms": 3111.1779280169667
+      },
+      "height_m": 1.873894798335384,
+      "matched": true,
+      "max_threshold_margin": 0.2633373737335205,
+      "observable": true,
+      "overflow_max_probability": 0.2377813458442688,
+      "pair_index": 12,
+      "primary_max_probability": 0.7133373618125916,
+      "role": "positive",
+      "x_m": 2.8046409915578248
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5833333333333334,
+        "source_cy": 0.7402777777777778,
+        "source_height": 0.48055555555555557,
+        "source_observed_span_ms": 3135.471969244765
+      },
+      "height_m": 1.873894798335384,
+      "pair_index": 12,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8046409915578248
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.8557291666666667,
+        "destination_cy": 0.8245370370370371,
+        "destination_height": 0.22314814814814815,
+        "source_cx": 0.35989583333333336,
+        "source_cy": 0.8287037037037037,
+        "source_height": 0.29074074074074074,
+        "source_observed_span_ms": 3138.054292485248
+      },
+      "height_m": 1.5540628287778053,
+      "matched": false,
+      "max_threshold_margin": -0.2362588495016098,
+      "observable": true,
+      "overflow_max_probability": 0.06790469586849213,
+      "pair_index": 13,
+      "primary_max_probability": 0.21374113857746124,
+      "role": "positive",
+      "x_m": 2.8240105750556377
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5940104166666667,
+        "source_cy": 0.8055555555555556,
+        "source_height": 0.37777777777777777,
+        "source_observed_span_ms": 3125.154576396759
+      },
+      "height_m": 1.5540628287778053,
+      "pair_index": 13,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8240105750556377
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.70703125,
+        "destination_cy": 0.6032407407407407,
+        "destination_height": 0.7342592592592593,
+        "source_cx": 0.44114583333333335,
+        "source_cy": 0.6685185185185185,
+        "source_height": 0.65,
+        "source_observed_span_ms": 3125.691216578739
+      },
+      "height_m": 1.7913109191599448,
+      "matched": true,
+      "max_threshold_margin": 0.27690255641937256,
+      "observable": true,
+      "overflow_max_probability": 0.23938992619514465,
+      "pair_index": 14,
+      "primary_max_probability": 0.7269025444984436,
+      "role": "positive",
+      "x_m": 2.8581231818725814
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.596875,
+        "source_cy": 0.7625,
+        "source_height": 0.47129629629629627,
+        "source_observed_span_ms": 3129.7348597163345
+      },
+      "height_m": 1.7913109191599448,
+      "pair_index": 14,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8581231818725814
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.8020833333333334,
+        "destination_cy": 0.8226851851851852,
+        "destination_height": 0.21388888888888888,
+        "source_cx": 0.37734375,
+        "source_cy": 0.8189814814814815,
+        "source_height": 0.2490740740740741,
+        "source_observed_span_ms": 3135.5832350504284
+      },
+      "height_m": 1.5503684182180408,
+      "matched": false,
+      "max_threshold_margin": -0.24467310309410095,
+      "observable": true,
+      "overflow_max_probability": 0.06593665480613708,
+      "pair_index": 15,
+      "primary_max_probability": 0.2053268849849701,
+      "role": "positive",
+      "x_m": 2.8553098629397655
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6015625,
+        "source_cy": 0.8041666666666667,
+        "source_height": 0.3712962962962963,
+        "source_observed_span_ms": 3130.5431345043025
+      },
+      "height_m": 1.5503684182180408,
+      "pair_index": 15,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8553098629397655
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7364583333333333,
+        "destination_cy": 0.5444444444444444,
+        "destination_height": 0.8981481481481481,
+        "source_cx": 0.40286458333333336,
+        "source_cy": 0.6166666666666667,
+        "source_height": 0.762962962962963,
+        "source_observed_span_ms": 3134.5309883528844
+      },
+      "height_m": 1.8893003316571706,
+      "matched": true,
+      "max_threshold_margin": 0.26362764835357666,
+      "observable": true,
+      "overflow_max_probability": 0.29733118414878845,
+      "pair_index": 16,
+      "primary_max_probability": 0.7136276364326477,
+      "role": "positive",
+      "x_m": 2.833341097006194
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5916666666666667,
+        "source_cy": 0.7425925925925926,
+        "source_height": 0.4981481481481482,
+        "source_observed_span_ms": 3142.032636354994
+      },
+      "height_m": 1.8893003316571706,
+      "pair_index": 16,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.833341097006194
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.69375,
+        "destination_cy": 0.5393518518518519,
+        "destination_height": 0.8916666666666667,
+        "source_cx": 0.46901041666666665,
+        "source_cy": 0.6212962962962963,
+        "source_height": 0.75,
+        "source_observed_span_ms": 3142.9768477466614
+      },
+      "height_m": 1.870201566236675,
+      "matched": true,
+      "max_threshold_margin": 0.28239309787750244,
+      "observable": true,
+      "overflow_max_probability": 0.25160667300224304,
+      "pair_index": 17,
+      "primary_max_probability": 0.7323930859565735,
+      "role": "positive",
+      "x_m": 2.8591778460780497
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6,
+        "source_cy": 0.7273148148148149,
+        "source_height": 0.4564814814814815,
+        "source_observed_span_ms": 3136.1417516310075
+      },
+      "height_m": 1.870201566236675,
+      "pair_index": 17,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8591778460780497
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7544270833333333,
+        "destination_cy": 0.5523148148148148,
+        "destination_height": 0.7490740740740741,
+        "source_cx": 0.3651041666666667,
+        "source_cy": 0.6546296296296297,
+        "source_height": 0.6759259259259259,
+        "source_observed_span_ms": 3132.9684087111777
+      },
+      "height_m": 1.8430946408243392,
+      "matched": true,
+      "max_threshold_margin": 0.27393198013305664,
+      "observable": true,
+      "overflow_max_probability": 0.250043660402298,
+      "pair_index": 18,
+      "primary_max_probability": 0.7239319682121277,
+      "role": "positive",
+      "x_m": 2.8472035779333136
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5994791666666667,
+        "source_cy": 0.736574074074074,
+        "source_height": 0.4546296296296296,
+        "source_observed_span_ms": 3131.314675788568
+      },
+      "height_m": 1.8430946408243392,
+      "pair_index": 18,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8472035779333136
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7786458333333334,
+        "destination_cy": 0.6023148148148149,
+        "destination_height": 0.7824074074074074,
+        "source_cx": 0.3541666666666667,
+        "source_cy": 0.6773148148148148,
+        "source_height": 0.6361111111111111,
+        "source_observed_span_ms": 3128.6781301689275
+      },
+      "height_m": 1.8133883998962403,
+      "matched": true,
+      "max_threshold_margin": 0.2576689124107361,
+      "observable": true,
+      "overflow_max_probability": 0.2384880632162094,
+      "pair_index": 19,
+      "primary_max_probability": 0.7076689004898071,
+      "role": "positive",
+      "x_m": 2.8093755320374414
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5838541666666667,
+        "source_cy": 0.7537037037037037,
+        "source_height": 0.4666666666666667,
+        "source_observed_span_ms": 3140.4882545855644
+      },
+      "height_m": 1.8133883998962403,
+      "pair_index": 19,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8093755320374414
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7200520833333334,
+        "destination_cy": 0.5185185185185185,
+        "destination_height": 0.9111111111111111,
+        "source_cx": 0.44609375,
+        "source_cy": 0.6157407407407407,
+        "source_height": 0.7592592592592593,
+        "source_observed_span_ms": 3140.1573276717622
+      },
+      "height_m": 1.8873582194957423,
+      "matched": true,
+      "max_threshold_margin": 0.2836465835571289,
+      "observable": true,
+      "overflow_max_probability": 0.2650845944881439,
+      "pair_index": 20,
+      "primary_max_probability": 0.7336465716362,
+      "role": "positive",
+      "x_m": 2.819028266467029
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5854166666666667,
+        "source_cy": 0.7361111111111112,
+        "source_height": 0.48333333333333334,
+        "source_observed_span_ms": 3136.6697907240123
+      },
+      "height_m": 1.8873582194957423,
+      "pair_index": 20,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.819028266467029
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.8622395833333333,
+        "destination_cy": 0.8032407407407407,
+        "destination_height": 0.23055555555555557,
+        "source_cx": 0.35598958333333336,
+        "source_cy": 0.8157407407407408,
+        "source_height": 0.30185185185185187,
+        "source_observed_span_ms": 3133.4246320771813
+      },
+      "height_m": 1.5679640240548198,
+      "matched": false,
+      "max_threshold_margin": -0.16433128714561462,
+      "observable": true,
+      "overflow_max_probability": 0.06467323005199432,
+      "pair_index": 21,
+      "primary_max_probability": 0.2856687009334564,
+      "role": "positive",
+      "x_m": 2.8237696509857986
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5934895833333333,
+        "source_cy": 0.8027777777777778,
+        "source_height": 0.38333333333333336,
+        "source_observed_span_ms": 3128.2602878790867
+      },
+      "height_m": 1.5679640240548198,
+      "pair_index": 21,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8237696509857986
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7934895833333333,
+        "destination_cy": 0.5273148148148148,
+        "destination_height": 0.9287037037037037,
+        "source_cx": 0.35625,
+        "source_cy": 0.6351851851851852,
+        "source_height": 0.725925925925926,
+        "source_observed_span_ms": 3132.130259343935
+      },
+      "height_m": 1.8984394451712725,
+      "matched": true,
+      "max_threshold_margin": 0.2619040608406067,
+      "observable": true,
+      "overflow_max_probability": 0.24297314882278442,
+      "pair_index": 22,
+      "primary_max_probability": 0.7119040489196777,
+      "role": "positive",
+      "x_m": 2.8096577923368775
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.5901041666666667,
+        "source_cy": 0.7328703703703704,
+        "source_height": 0.4824074074074074,
+        "source_observed_span_ms": 3136.959522494386
+      },
+      "height_m": 1.8984394451712725,
+      "pair_index": 22,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8096577923368775
+    },
+    {
+      "arm": "near_jamb_control",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.8,
+        "destination_cy": 0.7023148148148148,
+        "destination_height": 0.5435185185185185,
+        "source_cx": 0.36276041666666664,
+        "source_cy": 0.7212962962962963,
+        "source_height": 0.45555555555555555,
+        "source_observed_span_ms": 3120.878022554317
+      },
+      "height_m": 1.6949797579375014,
+      "matched": true,
+      "max_threshold_margin": 0.25712519884109497,
+      "observable": true,
+      "overflow_max_probability": 0.19835560023784637,
+      "pair_index": 23,
+      "primary_max_probability": 0.707125186920166,
+      "role": "positive",
+      "x_m": 2.8288873225413758
+    },
+    {
+      "arm": "near_jamb_control",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.59609375,
+        "source_cy": 0.7768518518518519,
+        "source_height": 0.42962962962962964,
+        "source_observed_span_ms": 3126.9104206751163
+      },
+      "height_m": 1.6949797579375014,
+      "pair_index": 23,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.8288873225413758
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6776041666666667,
+        "destination_cy": 0.6583333333333333,
+        "destination_height": 0.5851851851851851,
+        "source_cx": 0.4296875,
+        "source_cy": 0.6930555555555555,
+        "source_height": 0.5324074074074074,
+        "source_observed_span_ms": 3130.6920411594842
+      },
+      "height_m": 1.7301493669199064,
+      "matched": true,
+      "max_threshold_margin": 0.2760714292526245,
+      "observable": true,
+      "overflow_max_probability": 0.22919078171253204,
+      "pair_index": 0,
+      "primary_max_probability": 0.7260714173316956,
+      "role": "positive",
+      "x_m": 2.9379222453202303
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6236979166666666,
+        "source_cy": 0.7652777777777777,
+        "source_height": 0.4361111111111111,
+        "source_observed_span_ms": 3133.1151214740457
+      },
+      "height_m": 1.7301493669199064,
+      "pair_index": 0,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9379222453202303
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.6192708333333333,
+        "destination_cy": 0.7523148148148148,
+        "destination_height": 0.25833333333333336,
+        "source_cx": 0.5348958333333333,
+        "source_cy": 0.7851851851851852,
+        "source_height": 0.31296296296296294,
+        "source_observed_span_ms": 3136.054792619434
+      },
+      "height_m": 1.6009472409985022,
+      "matched": false,
+      "max_threshold_margin": -0.24465453624725342,
+      "observable": true,
+      "overflow_max_probability": 0.06278396397829056,
+      "pair_index": 1,
+      "primary_max_probability": 0.20534545183181763,
+      "role": "positive",
+      "x_m": 2.9426823268655284
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6255208333333333,
+        "source_cy": 0.7935185185185185,
+        "source_height": 0.3888888888888889,
+        "source_observed_span_ms": 3136.940420698199
+      },
+      "height_m": 1.6009472409985022,
+      "pair_index": 1,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9426823268655284
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6177083333333333,
+        "destination_cy": 0.549537037037037,
+        "destination_height": 0.8712962962962963,
+        "source_cx": 0.5966145833333333,
+        "source_cy": 0.5273148148148148,
+        "source_height": 0.9268518518518518,
+        "source_observed_span_ms": 3141.4935418828427
+      },
+      "height_m": 1.9329362357552191,
+      "matched": true,
+      "max_threshold_margin": 0.2875966429710388,
+      "observable": true,
+      "overflow_max_probability": 0.3184921145439148,
+      "pair_index": 2,
+      "primary_max_probability": 0.7375966310501099,
+      "role": "positive",
+      "x_m": 2.9512578805970575
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6221354166666667,
+        "source_cy": 0.7152777777777778,
+        "source_height": 0.4824074074074074,
+        "source_observed_span_ms": 3126.6855100561434
+      },
+      "height_m": 1.9329362357552191,
+      "pair_index": 2,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9512578805970575
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6442708333333333,
+        "destination_cy": 0.674074074074074,
+        "destination_height": 0.5907407407407408,
+        "source_cx": 0.45651041666666664,
+        "source_cy": 0.7106481481481481,
+        "source_height": 0.5657407407407408,
+        "source_observed_span_ms": 3125.6880221177826
+      },
+      "height_m": 1.7220682380897858,
+      "matched": true,
+      "max_threshold_margin": 0.2684922218322754,
+      "observable": true,
+      "overflow_max_probability": 0.21345293521881104,
+      "pair_index": 3,
+      "primary_max_probability": 0.7184922099113464,
+      "role": "positive",
+      "x_m": 2.97017637778984
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.634375,
+        "source_cy": 0.7722222222222223,
+        "source_height": 0.4444444444444444,
+        "source_observed_span_ms": 3131.154655646328
+      },
+      "height_m": 1.7220682380897858,
+      "pair_index": 3,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.97017637778984
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.64296875,
+        "destination_cy": 0.5666666666666667,
+        "destination_height": 0.8537037037037037,
+        "source_cx": 0.525,
+        "source_cy": 0.6226851851851852,
+        "source_height": 0.7490740740740741,
+        "source_observed_span_ms": 3134.4938909421576
+      },
+      "height_m": 1.8494754724578355,
+      "matched": true,
+      "max_threshold_margin": 0.28432536125183105,
+      "observable": true,
+      "overflow_max_probability": 0.26483744382858276,
+      "pair_index": 4,
+      "primary_max_probability": 0.7343253493309021,
+      "role": "positive",
+      "x_m": 2.9680586688977204
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6255208333333333,
+        "source_cy": 0.7467592592592592,
+        "source_height": 0.487962962962963,
+        "source_observed_span_ms": 3130.6253188925402
+      },
+      "height_m": 1.8494754724578355,
+      "pair_index": 4,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9680586688977204
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7302083333333333,
+        "destination_cy": 0.624537037037037,
+        "destination_height": 0.7305555555555555,
+        "source_cx": 0.4356770833333333,
+        "source_cy": 0.6680555555555555,
+        "source_height": 0.6194444444444445,
+        "source_observed_span_ms": 3134.9602339042813
+      },
+      "height_m": 1.78033830116881,
+      "matched": true,
+      "max_threshold_margin": 0.26650989055633545,
+      "observable": true,
+      "overflow_max_probability": 0.216345876455307,
+      "pair_index": 5,
+      "primary_max_probability": 0.7165098786354065,
+      "role": "positive",
+      "x_m": 2.9468927362168014
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6263020833333334,
+        "source_cy": 0.7527777777777778,
+        "source_height": 0.44814814814814813,
+        "source_observed_span_ms": 3136.526782812858
+      },
+      "height_m": 1.78033830116881,
+      "pair_index": 5,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9468927362168014
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7268229166666667,
+        "destination_cy": 0.5305555555555556,
+        "destination_height": 0.9333333333333333,
+        "source_cx": 0.42265625,
+        "source_cy": 0.6069444444444444,
+        "source_height": 0.7842592592592592,
+        "source_observed_span_ms": 3133.232266074806
+      },
+      "height_m": 1.9040909727115807,
+      "matched": true,
+      "max_threshold_margin": 0.28889191150665283,
+      "observable": true,
+      "overflow_max_probability": 0.25852373242378235,
+      "pair_index": 6,
+      "primary_max_probability": 0.7388918995857239,
+      "role": "positive",
+      "x_m": 2.924538327244851
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.61953125,
+        "source_cy": 0.7384259259259259,
+        "source_height": 0.5064814814814815,
+        "source_observed_span_ms": 3128.903832863344
+      },
+      "height_m": 1.9040909727115807,
+      "pair_index": 6,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.924538327244851
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.59296875,
+        "destination_cy": 0.6611111111111111,
+        "destination_height": 0.6277777777777778,
+        "source_cx": 0.5213541666666667,
+        "source_cy": 0.6907407407407408,
+        "source_height": 0.55,
+        "source_observed_span_ms": 3128.761336677288
+      },
+      "height_m": 1.7305624497911176,
+      "matched": true,
+      "max_threshold_margin": 0.25802552700042725,
+      "observable": true,
+      "overflow_max_probability": 0.3547307252883911,
+      "pair_index": 7,
+      "primary_max_probability": 0.7080255150794983,
+      "role": "positive",
+      "x_m": 2.9767306332019188
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6278645833333333,
+        "source_cy": 0.7717592592592593,
+        "source_height": 0.45092592592592595,
+        "source_observed_span_ms": 3124.841663696382
+      },
+      "height_m": 1.7305624497911176,
+      "pair_index": 7,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9767306332019188
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.640625,
+        "destination_cy": 0.712037037037037,
+        "destination_height": 0.5592592592592592,
+        "source_cx": 0.46328125,
+        "source_cy": 0.7314814814814815,
+        "source_height": 0.5148148148148148,
+        "source_observed_span_ms": 3131.788129522185
+      },
+      "height_m": 1.6925941573047087,
+      "matched": true,
+      "max_threshold_margin": 0.29847806692123413,
+      "observable": true,
+      "overflow_max_probability": 0.2441038191318512,
+      "pair_index": 8,
+      "primary_max_probability": 0.7484780550003052,
+      "role": "positive",
+      "x_m": 2.979841812268365
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6354166666666666,
+        "source_cy": 0.7759259259259259,
+        "source_height": 0.42962962962962964,
+        "source_observed_span_ms": 3139.7056148425663
+      },
+      "height_m": 1.6925941573047087,
+      "pair_index": 8,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.979841812268365
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.59375,
+        "destination_cy": 0.7685185185185185,
+        "destination_height": 0.387037037037037,
+        "source_cx": 0.55078125,
+        "source_cy": 0.7569444444444444,
+        "source_height": 0.3435185185185185,
+        "source_observed_span_ms": 3130.154897699508
+      },
+      "height_m": 1.6237215719089269,
+      "matched": false,
+      "max_threshold_margin": -0.2662848234176636,
+      "observable": true,
+      "overflow_max_probability": 0.07687745988368988,
+      "pair_index": 9,
+      "primary_max_probability": 0.18371514976024628,
+      "role": "positive",
+      "x_m": 2.947400557591787
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.62109375,
+        "source_cy": 0.7930555555555555,
+        "source_height": 0.4064814814814815,
+        "source_observed_span_ms": 3131.1091546578
+      },
+      "height_m": 1.6237215719089269,
+      "pair_index": 9,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.947400557591787
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.615625,
+        "destination_cy": 0.7384259259259259,
+        "destination_height": 0.5138888888888888,
+        "source_cx": 0.53359375,
+        "source_cy": 0.75,
+        "source_height": 0.4759259259259259,
+        "source_observed_span_ms": 3120.0991755714963
+      },
+      "height_m": 1.6691865834132023,
+      "matched": true,
+      "max_threshold_margin": 0.30404436588287354,
+      "observable": true,
+      "overflow_max_probability": 0.32163944840431213,
+      "pair_index": 10,
+      "primary_max_probability": 0.7540443539619446,
+      "role": "positive",
+      "x_m": 2.961360543525471
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6244791666666667,
+        "source_cy": 0.7828703703703703,
+        "source_height": 0.42314814814814816,
+        "source_observed_span_ms": 3142.3086097186588
+      },
+      "height_m": 1.6691865834132023,
+      "pair_index": 10,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.961360543525471
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.6265625,
+        "destination_cy": 0.7708333333333334,
+        "destination_height": 0.25277777777777777,
+        "source_cx": 0.5229166666666667,
+        "source_cy": 0.8069444444444445,
+        "source_height": 0.3175925925925926,
+        "source_observed_span_ms": 3133.2901773060235
+      },
+      "height_m": 1.5902477717805357,
+      "matched": false,
+      "max_threshold_margin": -0.2232292890548706,
+      "observable": true,
+      "overflow_max_probability": 0.06982787698507309,
+      "pair_index": 11,
+      "primary_max_probability": 0.22677069902420044,
+      "role": "positive",
+      "x_m": 2.9200730397399477
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.61328125,
+        "source_cy": 0.799537037037037,
+        "source_height": 0.39351851851851855,
+        "source_observed_span_ms": 3132.204957958221
+      },
+      "height_m": 1.5902477717805357,
+      "pair_index": 11,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9200730397399477
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6739583333333333,
+        "destination_cy": 0.5518518518518518,
+        "destination_height": 0.8888888888888888,
+        "source_cx": 0.5388020833333333,
+        "source_cy": 0.5898148148148148,
+        "source_height": 0.7722222222222223,
+        "source_observed_span_ms": 3111.1779280169667
+      },
+      "height_m": 1.873894798335384,
+      "matched": true,
+      "max_threshold_margin": 0.25959765911102295,
+      "observable": true,
+      "overflow_max_probability": 0.22720153629779816,
+      "pair_index": 12,
+      "primary_max_probability": 0.709597647190094,
+      "role": "positive",
+      "x_m": 2.924640991557825
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6125,
+        "source_cy": 0.7472222222222222,
+        "source_height": 0.5037037037037037,
+        "source_observed_span_ms": 3135.471969244765
+      },
+      "height_m": 1.873894798335384,
+      "pair_index": 12,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.924640991557825
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.7184895833333333,
+        "destination_cy": 0.8305555555555556,
+        "destination_height": 0.22962962962962963,
+        "source_cx": 0.44817708333333334,
+        "source_cy": 0.8296296296296296,
+        "source_height": 0.25555555555555554,
+        "source_observed_span_ms": 3138.054292485248
+      },
+      "height_m": 1.5540628287778053,
+      "matched": false,
+      "max_threshold_margin": -0.1792604923248291,
+      "observable": true,
+      "overflow_max_probability": 0.07656789571046829,
+      "pair_index": 13,
+      "primary_max_probability": 0.27073949575424194,
+      "role": "positive",
+      "x_m": 2.944010575055638
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.62734375,
+        "source_cy": 0.8064814814814815,
+        "source_height": 0.37777777777777777,
+        "source_observed_span_ms": 3125.154576396759
+      },
+      "height_m": 1.5540628287778053,
+      "pair_index": 13,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.944010575055638
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6216145833333333,
+        "destination_cy": 0.6050925925925926,
+        "destination_height": 0.7546296296296297,
+        "source_cx": 0.5828125,
+        "source_cy": 0.6148148148148148,
+        "source_height": 0.6444444444444445,
+        "source_observed_span_ms": 3125.691216578739
+      },
+      "height_m": 1.7913109191599448,
+      "matched": true,
+      "max_threshold_margin": 0.2749878764152527,
+      "observable": true,
+      "overflow_max_probability": 0.24660144746303558,
+      "pair_index": 14,
+      "primary_max_probability": 0.7249878644943237,
+      "role": "positive",
+      "x_m": 2.9781231818725815
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6278645833333333,
+        "source_cy": 0.7606481481481482,
+        "source_height": 0.47314814814814815,
+        "source_observed_span_ms": 3129.7348597163345
+      },
+      "height_m": 1.7913109191599448,
+      "pair_index": 14,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9781231818725815
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.6895833333333333,
+        "destination_cy": 0.8472222222222222,
+        "destination_height": 0.23703703703703705,
+        "source_cx": 0.4734375,
+        "source_cy": 0.8546296296296296,
+        "source_height": 0.2796296296296296,
+        "source_observed_span_ms": 3135.5832350504284
+      },
+      "height_m": 1.5503684182180408,
+      "matched": false,
+      "max_threshold_margin": -0.22473247349262238,
+      "observable": true,
+      "overflow_max_probability": 0.06303353607654572,
+      "pair_index": 15,
+      "primary_max_probability": 0.22526751458644867,
+      "role": "positive",
+      "x_m": 2.9753098629397656
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6348958333333333,
+        "source_cy": 0.8069444444444445,
+        "source_height": 0.3731481481481482,
+        "source_observed_span_ms": 3130.5431345043025
+      },
+      "height_m": 1.5503684182180408,
+      "pair_index": 15,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9753098629397656
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6419270833333334,
+        "destination_cy": 0.537962962962963,
+        "destination_height": 0.9074074074074074,
+        "source_cx": 0.5510416666666667,
+        "source_cy": 0.5606481481481481,
+        "source_height": 0.8657407407407407,
+        "source_observed_span_ms": 3134.5309883528844
+      },
+      "height_m": 1.8893003316571706,
+      "matched": true,
+      "max_threshold_margin": 0.2850874662399292,
+      "observable": true,
+      "overflow_max_probability": 0.3064751923084259,
+      "pair_index": 16,
+      "primary_max_probability": 0.7350874543190002,
+      "role": "positive",
+      "x_m": 2.953341097006194
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6203125,
+        "source_cy": 0.7226851851851852,
+        "source_height": 0.4675925925925926,
+        "source_observed_span_ms": 3142.032636354994
+      },
+      "height_m": 1.8893003316571706,
+      "pair_index": 16,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.953341097006194
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5921875,
+        "destination_cy": 0.5388888888888889,
+        "destination_height": 0.9148148148148149,
+        "source_cx": 0.5768229166666666,
+        "source_cy": 0.5745370370370371,
+        "source_height": 0.799074074074074,
+        "source_observed_span_ms": 3142.9768477466614
+      },
+      "height_m": 1.870201566236675,
+      "matched": true,
+      "max_threshold_margin": 0.2839183807373047,
+      "observable": true,
+      "overflow_max_probability": 0.30246248841285706,
+      "pair_index": 17,
+      "primary_max_probability": 0.7339183688163757,
+      "role": "positive",
+      "x_m": 2.97917784607805
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6307291666666667,
+        "source_cy": 0.7356481481481482,
+        "source_height": 0.48055555555555557,
+        "source_observed_span_ms": 3136.1417516310075
+      },
+      "height_m": 1.870201566236675,
+      "pair_index": 17,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.97917784607805
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6841145833333333,
+        "destination_cy": 0.5518518518518518,
+        "destination_height": 0.7648148148148148,
+        "source_cx": 0.4479166666666667,
+        "source_cy": 0.6231481481481481,
+        "source_height": 0.7074074074074074,
+        "source_observed_span_ms": 3132.9684087111777
+      },
+      "height_m": 1.8430946408243392,
+      "matched": true,
+      "max_threshold_margin": 0.27356624603271484,
+      "observable": true,
+      "overflow_max_probability": 0.251861035823822,
+      "pair_index": 18,
+      "primary_max_probability": 0.7235662341117859,
+      "role": "positive",
+      "x_m": 2.9672035779333137
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6302083333333334,
+        "source_cy": 0.7444444444444445,
+        "source_height": 0.4777777777777778,
+        "source_observed_span_ms": 3131.314675788568
+      },
+      "height_m": 1.8430946408243392,
+      "pair_index": 18,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9672035779333137
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6856770833333333,
+        "destination_cy": 0.5935185185185186,
+        "destination_height": 0.7814814814814814,
+        "source_cx": 0.4861979166666667,
+        "source_cy": 0.6564814814814814,
+        "source_height": 0.6703703703703704,
+        "source_observed_span_ms": 3128.6781301689275
+      },
+      "height_m": 1.8133883998962403,
+      "matched": true,
+      "max_threshold_margin": 0.29292911291122437,
+      "observable": true,
+      "overflow_max_probability": 0.20668108761310577,
+      "pair_index": 19,
+      "primary_max_probability": 0.7429291009902954,
+      "role": "positive",
+      "x_m": 2.9293755320374415
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.615625,
+        "source_cy": 0.7569444444444444,
+        "source_height": 0.4787037037037037,
+        "source_observed_span_ms": 3140.4882545855644
+      },
+      "height_m": 1.8133883998962403,
+      "pair_index": 19,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9293755320374415
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6348958333333333,
+        "destination_cy": 0.5222222222222223,
+        "destination_height": 0.9407407407407408,
+        "source_cx": 0.6182291666666667,
+        "source_cy": 0.5805555555555556,
+        "source_height": 0.8333333333333334,
+        "source_observed_span_ms": 3140.1573276717622
+      },
+      "height_m": 1.8873582194957423,
+      "matched": true,
+      "max_threshold_margin": 0.28389430046081543,
+      "observable": true,
+      "overflow_max_probability": 0.2895236611366272,
+      "pair_index": 20,
+      "primary_max_probability": 0.7338942885398865,
+      "role": "positive",
+      "x_m": 2.9390282664670293
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6145833333333334,
+        "source_cy": 0.7379629629629629,
+        "source_height": 0.49444444444444446,
+        "source_observed_span_ms": 3136.6697907240123
+      },
+      "height_m": 1.8873582194957423,
+      "pair_index": 20,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9390282664670293
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.7494791666666667,
+        "destination_cy": 0.8291666666666667,
+        "destination_height": 0.2564814814814815,
+        "source_cx": 0.44505208333333335,
+        "source_cy": 0.8097222222222222,
+        "source_height": 0.262037037037037,
+        "source_observed_span_ms": 3133.4246320771813
+      },
+      "height_m": 1.5679640240548198,
+      "matched": false,
+      "max_threshold_margin": -0.22136197984218597,
+      "observable": true,
+      "overflow_max_probability": 0.061804573982954025,
+      "pair_index": 21,
+      "primary_max_probability": 0.22863800823688507,
+      "role": "positive",
+      "x_m": 2.9437696509857987
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6265625,
+        "source_cy": 0.8032407407407407,
+        "source_height": 0.3824074074074074,
+        "source_observed_span_ms": 3128.2602878790867
+      },
+      "height_m": 1.5679640240548198,
+      "pair_index": 21,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9437696509857987
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.7296875,
+        "destination_cy": 0.524074074074074,
+        "destination_height": 0.9444444444444444,
+        "source_cx": 0.43072916666666666,
+        "source_cy": 0.6087962962962963,
+        "source_height": 0.775,
+        "source_observed_span_ms": 3132.130259343935
+      },
+      "height_m": 1.8984394451712725,
+      "matched": true,
+      "max_threshold_margin": 0.2808607816696167,
+      "observable": true,
+      "overflow_max_probability": 0.27707651257514954,
+      "pair_index": 22,
+      "primary_max_probability": 0.7308607697486877,
+      "role": "positive",
+      "x_m": 2.9296577923368776
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6223958333333334,
+        "source_cy": 0.7402777777777778,
+        "source_height": 0.5064814814814815,
+        "source_observed_span_ms": 3136.959522494386
+      },
+      "height_m": 1.8984394451712725,
+      "pair_index": 22,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.9296577923368776
+    },
+    {
+      "arm": "near_camera_mid",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6765625,
+        "destination_cy": 0.7055555555555556,
+        "destination_height": 0.5574074074074075,
+        "source_cx": 0.4388020833333333,
+        "source_cy": 0.7324074074074074,
+        "source_height": 0.5111111111111111,
+        "source_observed_span_ms": 3120.878022554317
+      },
+      "height_m": 1.6949797579375014,
+      "matched": true,
+      "max_threshold_margin": 0.2929922342300415,
+      "observable": true,
+      "overflow_max_probability": 0.2383906990289688,
+      "pair_index": 23,
+      "primary_max_probability": 0.7429922223091125,
+      "role": "positive",
+      "x_m": 2.948887322541376
+    },
+    {
+      "arm": "near_camera_mid",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6268229166666667,
+        "source_cy": 0.7759259259259259,
+        "source_height": 0.42962962962962964,
+        "source_observed_span_ms": 3126.9104206751163
+      },
+      "height_m": 1.6949797579375014,
+      "pair_index": 23,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 2.948887322541376
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5606770833333333,
+        "destination_cy": 0.6606481481481481,
+        "destination_height": 0.5990740740740741,
+        "source_cx": 0.5403645833333334,
+        "source_cy": 0.6856481481481481,
+        "source_height": 0.5861111111111111,
+        "source_observed_span_ms": 3130.6920411594842
+      },
+      "height_m": 1.7301493669199064,
+      "matched": true,
+      "max_threshold_margin": 0.28662794828414917,
+      "observable": true,
+      "overflow_max_probability": 0.22435182332992554,
+      "pair_index": 0,
+      "primary_max_probability": 0.7366279363632202,
+      "role": "positive",
+      "x_m": 3.0579222453202304
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.65703125,
+        "source_cy": 0.7717592592592593,
+        "source_height": 0.4527777777777778,
+        "source_observed_span_ms": 3133.1151214740457
+      },
+      "height_m": 1.7301493669199064,
+      "pair_index": 0,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0579222453202304
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.4703125,
+        "destination_cy": 0.7569444444444444,
+        "destination_height": 0.2657407407407407,
+        "source_cx": 0.6752604166666667,
+        "source_cy": 0.8106481481481481,
+        "source_height": 0.3435185185185185,
+        "source_observed_span_ms": 3136.054792619434
+      },
+      "height_m": 1.6009472409985022,
+      "matched": false,
+      "max_threshold_margin": -0.2335892617702484,
+      "observable": true,
+      "overflow_max_probability": 0.06958870589733124,
+      "pair_index": 1,
+      "primary_max_probability": 0.21641072630882263,
+      "role": "positive",
+      "x_m": 3.0626823268655285
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6625,
+        "source_cy": 0.7925925925925926,
+        "source_height": 0.387037037037037,
+        "source_observed_span_ms": 3136.940420698199
+      },
+      "height_m": 1.6009472409985022,
+      "pair_index": 1,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0626823268655285
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.42994791666666665,
+        "destination_cy": 0.549074074074074,
+        "destination_height": 0.8907407407407407,
+        "source_cx": 0.6302083333333334,
+        "source_cy": 0.49398148148148147,
+        "source_height": 0.9731481481481481,
+        "source_observed_span_ms": 3141.4935418828427
+      },
+      "height_m": 1.9329362357552191,
+      "matched": true,
+      "max_threshold_margin": 0.2810095548629761,
+      "observable": true,
+      "overflow_max_probability": 0.3342663049697876,
+      "pair_index": 2,
+      "primary_max_probability": 0.7310095429420471,
+      "role": "positive",
+      "x_m": 3.0712578805970576
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6549479166666666,
+        "source_cy": 0.7236111111111111,
+        "source_height": 0.5101851851851852,
+        "source_observed_span_ms": 3126.6855100561434
+      },
+      "height_m": 1.9329362357552191,
+      "pair_index": 2,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0712578805970576
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5283854166666667,
+        "destination_cy": 0.6759259259259259,
+        "destination_height": 0.6037037037037037,
+        "source_cx": 0.515625,
+        "source_cy": 0.6912037037037037,
+        "source_height": 0.600925925925926,
+        "source_observed_span_ms": 3125.6880221177826
+      },
+      "height_m": 1.7220682380897858,
+      "matched": true,
+      "max_threshold_margin": 0.28104424476623535,
+      "observable": true,
+      "overflow_max_probability": 0.2832109332084656,
+      "pair_index": 3,
+      "primary_max_probability": 0.7310442328453064,
+      "role": "positive",
+      "x_m": 3.09017637778984
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.66875,
+        "source_cy": 0.7722222222222223,
+        "source_height": 0.45,
+        "source_observed_span_ms": 3131.154655646328
+      },
+      "height_m": 1.7220682380897858,
+      "pair_index": 3,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.09017637778984
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5346354166666667,
+        "destination_cy": 0.5560185185185185,
+        "destination_height": 0.8527777777777777,
+        "source_cx": 0.62734375,
+        "source_cy": 0.5509259259259259,
+        "source_height": 0.8888888888888888,
+        "source_observed_span_ms": 3134.4938909421576
+      },
+      "height_m": 1.8494754724578355,
+      "matched": true,
+      "max_threshold_margin": 0.2728806138038635,
+      "observable": true,
+      "overflow_max_probability": 0.30972063541412354,
+      "pair_index": 4,
+      "primary_max_probability": 0.7228806018829346,
+      "role": "positive",
+      "x_m": 3.0880586688977205
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6604166666666667,
+        "source_cy": 0.7462962962962963,
+        "source_height": 0.49444444444444446,
+        "source_observed_span_ms": 3130.6253188925402
+      },
+      "height_m": 1.8494754724578355,
+      "pair_index": 4,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0880586688977205
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6263020833333334,
+        "destination_cy": 0.6259259259259259,
+        "destination_height": 0.7481481481481481,
+        "source_cx": 0.546875,
+        "source_cy": 0.6361111111111111,
+        "source_height": 0.6537037037037037,
+        "source_observed_span_ms": 3134.9602339042813
+      },
+      "height_m": 1.78033830116881,
+      "matched": true,
+      "max_threshold_margin": 0.2696691155433655,
+      "observable": true,
+      "overflow_max_probability": 0.22346410155296326,
+      "pair_index": 5,
+      "primary_max_probability": 0.7196691036224365,
+      "role": "positive",
+      "x_m": 3.0668927362168015
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6630208333333333,
+        "source_cy": 0.7597222222222222,
+        "source_height": 0.4675925925925926,
+        "source_observed_span_ms": 3136.526782812858
+      },
+      "height_m": 1.78033830116881,
+      "pair_index": 5,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0668927362168015
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.65234375,
+        "destination_cy": 0.524537037037037,
+        "destination_height": 0.9453703703703704,
+        "source_cx": 0.5768229166666666,
+        "source_cy": 0.5518518518518518,
+        "source_height": 0.8407407407407408,
+        "source_observed_span_ms": 3133.232266074806
+      },
+      "height_m": 1.9040909727115807,
+      "matched": true,
+      "max_threshold_margin": 0.27975958585739136,
+      "observable": true,
+      "overflow_max_probability": 0.2915055751800537,
+      "pair_index": 6,
+      "primary_max_probability": 0.7297595739364624,
+      "role": "positive",
+      "x_m": 3.044538327244851
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.653125,
+        "source_cy": 0.7305555555555555,
+        "source_height": 0.5,
+        "source_observed_span_ms": 3128.903832863344
+      },
+      "height_m": 1.9040909727115807,
+      "pair_index": 6,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.044538327244851
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.44765625,
+        "destination_cy": 0.663425925925926,
+        "destination_height": 0.6435185185185185,
+        "source_cx": 0.5848958333333333,
+        "source_cy": 0.6837962962962963,
+        "source_height": 0.6138888888888889,
+        "source_observed_span_ms": 3128.761336677288
+      },
+      "height_m": 1.7305624497911176,
+      "matched": true,
+      "max_threshold_margin": 0.29566627740859985,
+      "observable": true,
+      "overflow_max_probability": 0.31258922815322876,
+      "pair_index": 7,
+      "primary_max_probability": 0.7456662654876709,
+      "role": "positive",
+      "x_m": 3.096730633201919
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6640625,
+        "source_cy": 0.7694444444444445,
+        "source_height": 0.45,
+        "source_observed_span_ms": 3124.841663696382
+      },
+      "height_m": 1.7305624497911176,
+      "pair_index": 7,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.096730633201919
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.5208333333333334,
+        "destination_cy": 0.7111111111111111,
+        "destination_height": 0.5648148148148148,
+        "source_cx": 0.6119791666666666,
+        "source_cy": 0.7097222222222223,
+        "source_height": 0.5231481481481481,
+        "source_observed_span_ms": 3131.788129522185
+      },
+      "height_m": 1.6925941573047087,
+      "matched": false,
+      "max_threshold_margin": -0.20692645013332367,
+      "observable": true,
+      "overflow_max_probability": 0.10862065106630325,
+      "pair_index": 8,
+      "primary_max_probability": 0.24307353794574738,
+      "role": "positive",
+      "x_m": 3.099841812268365
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6731770833333334,
+        "source_cy": 0.774537037037037,
+        "source_height": 0.4287037037037037,
+        "source_observed_span_ms": 3139.7056148425663
+      },
+      "height_m": 1.6925941573047087,
+      "pair_index": 8,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.099841812268365
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.4627604166666667,
+        "destination_cy": 0.7722222222222223,
+        "destination_height": 0.39444444444444443,
+        "source_cx": 0.6989583333333333,
+        "source_cy": 0.774074074074074,
+        "source_height": 0.37962962962962965,
+        "source_observed_span_ms": 3130.154897699508
+      },
+      "height_m": 1.6237215719089269,
+      "matched": false,
+      "max_threshold_margin": -0.15034285187721252,
+      "observable": true,
+      "overflow_max_probability": 0.10122855752706528,
+      "pair_index": 9,
+      "primary_max_probability": 0.2996571362018585,
+      "role": "positive",
+      "x_m": 3.067400557591787
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6552083333333333,
+        "source_cy": 0.7930555555555555,
+        "source_height": 0.4064814814814815,
+        "source_observed_span_ms": 3131.1091546578
+      },
+      "height_m": 1.6237215719089269,
+      "pair_index": 9,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.067400557591787
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.48671875,
+        "destination_cy": 0.7310185185185185,
+        "destination_height": 0.5027777777777778,
+        "source_cx": 0.5885416666666666,
+        "source_cy": 0.7069444444444445,
+        "source_height": 0.425,
+        "source_observed_span_ms": 3120.0991755714963
+      },
+      "height_m": 1.6691865834132023,
+      "matched": true,
+      "max_threshold_margin": 0.22061944007873535,
+      "observable": true,
+      "overflow_max_probability": 0.22830885648727417,
+      "pair_index": 10,
+      "primary_max_probability": 0.6706194281578064,
+      "role": "positive",
+      "x_m": 3.081360543525471
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6567708333333333,
+        "source_cy": 0.7782407407407408,
+        "source_height": 0.41574074074074074,
+        "source_observed_span_ms": 3142.3086097186588
+      },
+      "height_m": 1.6691865834132023,
+      "pair_index": 10,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.081360543525471
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.4817708333333333,
+        "destination_cy": 0.7754629629629629,
+        "destination_height": 0.2601851851851852,
+        "source_cx": 0.6578125,
+        "source_cy": 0.8263888888888888,
+        "source_height": 0.32314814814814813,
+        "source_observed_span_ms": 3133.2901773060235
+      },
+      "height_m": 1.5902477717805357,
+      "matched": false,
+      "max_threshold_margin": -0.1749453842639923,
+      "observable": true,
+      "overflow_max_probability": 0.09503636509180069,
+      "pair_index": 11,
+      "primary_max_probability": 0.27505460381507874,
+      "role": "positive",
+      "x_m": 3.040073039739948
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6466145833333333,
+        "source_cy": 0.8013888888888889,
+        "source_height": 0.39537037037037037,
+        "source_observed_span_ms": 3132.204957958221
+      },
+      "height_m": 1.5902477717805357,
+      "pair_index": 11,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.040073039739948
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.4986979166666667,
+        "destination_cy": 0.5407407407407407,
+        "destination_height": 0.8888888888888888,
+        "source_cx": 0.5846354166666666,
+        "source_cy": 0.5430555555555555,
+        "source_height": 0.899074074074074,
+        "source_observed_span_ms": 3111.1779280169667
+      },
+      "height_m": 1.873894798335384,
+      "matched": true,
+      "max_threshold_margin": 0.22782039642333984,
+      "observable": true,
+      "overflow_max_probability": 0.3462025225162506,
+      "pair_index": 12,
+      "primary_max_probability": 0.6778203845024109,
+      "role": "positive",
+      "x_m": 3.044640991557825
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6450520833333333,
+        "source_cy": 0.7430555555555556,
+        "source_height": 0.5027777777777778,
+        "source_observed_span_ms": 3135.471969244765
+      },
+      "height_m": 1.873894798335384,
+      "pair_index": 12,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.044640991557825
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.58046875,
+        "destination_cy": 0.8379629629629629,
+        "destination_height": 0.2351851851851852,
+        "source_cx": 0.5484375,
+        "source_cy": 0.8555555555555555,
+        "source_height": 0.25555555555555554,
+        "source_observed_span_ms": 3138.054292485248
+      },
+      "height_m": 1.5540628287778053,
+      "matched": false,
+      "max_threshold_margin": -0.22718718647956848,
+      "observable": true,
+      "overflow_max_probability": 0.06789548695087433,
+      "pair_index": 13,
+      "primary_max_probability": 0.22281280159950256,
+      "role": "positive",
+      "x_m": 3.064010575055638
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6619791666666667,
+        "source_cy": 0.8050925925925926,
+        "source_height": 0.3712962962962963,
+        "source_observed_span_ms": 3125.154576396759
+      },
+      "height_m": 1.5540628287778053,
+      "pair_index": 13,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.064010575055638
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.4671875,
+        "destination_cy": 0.6023148148148149,
+        "destination_height": 0.7657407407407407,
+        "source_cx": 0.696875,
+        "source_cy": 0.6,
+        "source_height": 0.7703703703703704,
+        "source_observed_span_ms": 3125.691216578739
+      },
+      "height_m": 1.7913109191599448,
+      "matched": true,
+      "max_threshold_margin": 0.2846851348876953,
+      "observable": true,
+      "overflow_max_probability": 0.3142217695713043,
+      "pair_index": 14,
+      "primary_max_probability": 0.7346851229667664,
+      "role": "positive",
+      "x_m": 3.0981231818725816
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6622395833333333,
+        "source_cy": 0.7592592592592593,
+        "source_height": 0.4777777777777778,
+        "source_observed_span_ms": 3129.7348597163345
+      },
+      "height_m": 1.7913109191599448,
+      "pair_index": 14,
+      "role": "negative",
+      "settled_exit_events": 1,
+      "x_m": 3.0981231818725816
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.5481770833333334,
+        "destination_cy": 0.8523148148148149,
+        "destination_height": 0.23981481481481481,
+        "source_cx": 0.5450520833333333,
+        "source_cy": 0.8518518518518519,
+        "source_height": 0.2111111111111111,
+        "source_observed_span_ms": 3135.5832350504284
+      },
+      "height_m": 1.5503684182180408,
+      "matched": false,
+      "max_threshold_margin": -0.102163165807724,
+      "observable": true,
+      "overflow_max_probability": 0.08201178163290024,
+      "pair_index": 15,
+      "primary_max_probability": 0.34783682227134705,
+      "role": "positive",
+      "x_m": 3.0953098629397657
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.67265625,
+        "source_cy": 0.8087962962962963,
+        "source_height": 0.375,
+        "source_observed_span_ms": 3130.5431345043025
+      },
+      "height_m": 1.5503684182180408,
+      "pair_index": 15,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0953098629397657
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5416666666666666,
+        "destination_cy": 0.5319444444444444,
+        "destination_height": 0.9175925925925926,
+        "source_cx": 0.6286458333333333,
+        "source_cy": 0.5615740740740741,
+        "source_height": 0.8527777777777777,
+        "source_observed_span_ms": 3134.5309883528844
+      },
+      "height_m": 1.8893003316571706,
+      "matched": true,
+      "max_threshold_margin": 0.2916116714477539,
+      "observable": true,
+      "overflow_max_probability": 0.30000290274620056,
+      "pair_index": 16,
+      "primary_max_probability": 0.741611659526825,
+      "role": "positive",
+      "x_m": 3.0733410970061943
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6513020833333333,
+        "source_cy": 0.7296296296296296,
+        "source_height": 0.49074074074074076,
+        "source_observed_span_ms": 3142.032636354994
+      },
+      "height_m": 1.8893003316571706,
+      "pair_index": 16,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0733410970061943
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.39557291666666666,
+        "destination_cy": 0.5111111111111111,
+        "destination_height": 0.8833333333333333,
+        "source_cx": 0.7,
+        "source_cy": 0.5125,
+        "source_height": 0.9546296296296296,
+        "source_observed_span_ms": 3142.9768477466614
+      },
+      "height_m": 1.870201566236675,
+      "matched": true,
+      "max_threshold_margin": 0.30017244815826416,
+      "observable": true,
+      "overflow_max_probability": 0.32354268431663513,
+      "pair_index": 17,
+      "primary_max_probability": 0.7501724362373352,
+      "role": "positive",
+      "x_m": 3.09917784607805
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6645833333333333,
+        "source_cy": 0.7439814814814815,
+        "source_height": 0.5064814814814815,
+        "source_observed_span_ms": 3136.1417516310075
+      },
+      "height_m": 1.870201566236675,
+      "pair_index": 17,
+      "role": "negative",
+      "settled_exit_events": 1,
+      "x_m": 3.09917784607805
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.5703125,
+        "destination_cy": 0.5509259259259259,
+        "destination_height": 0.7814814814814814,
+        "source_cx": 0.5705729166666667,
+        "source_cy": 0.5819444444444445,
+        "source_height": 0.7601851851851852,
+        "source_observed_span_ms": 3132.9684087111777
+      },
+      "height_m": 1.8430946408243392,
+      "matched": true,
+      "max_threshold_margin": 0.27415597438812256,
+      "observable": true,
+      "overflow_max_probability": 0.2817831337451935,
+      "pair_index": 18,
+      "primary_max_probability": 0.7241559624671936,
+      "role": "positive",
+      "x_m": 3.087203577933314
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6640625,
+        "source_cy": 0.7430555555555556,
+        "source_height": 0.4842592592592593,
+        "source_observed_span_ms": 3131.314675788568
+      },
+      "height_m": 1.8430946408243392,
+      "pair_index": 18,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.087203577933314
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.59296875,
+        "destination_cy": 0.5925925925925926,
+        "destination_height": 0.7981481481481482,
+        "source_cx": 0.6377604166666667,
+        "source_cy": 0.6050925925925926,
+        "source_height": 0.7435185185185185,
+        "source_observed_span_ms": 3128.6781301689275
+      },
+      "height_m": 1.8133883998962403,
+      "matched": true,
+      "max_threshold_margin": 0.2746318578720093,
+      "observable": true,
+      "overflow_max_probability": 0.28655993938446045,
+      "pair_index": 19,
+      "primary_max_probability": 0.7246318459510803,
+      "role": "positive",
+      "x_m": 3.0493755320374416
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6484375,
+        "source_cy": 0.7513888888888889,
+        "source_height": 0.475,
+        "source_observed_span_ms": 3140.4882545855644
+      },
+      "height_m": 1.8133883998962403,
+      "pair_index": 19,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0493755320374416
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.44244791666666666,
+        "destination_cy": 0.5203703703703704,
+        "destination_height": 0.9277777777777778,
+        "source_cx": 0.6049479166666667,
+        "source_cy": 0.5037037037037037,
+        "source_height": 0.9481481481481482,
+        "source_observed_span_ms": 3140.1573276717622
+      },
+      "height_m": 1.8873582194957423,
+      "matched": true,
+      "max_threshold_margin": 0.29339534044265747,
+      "observable": true,
+      "overflow_max_probability": 0.32362398505210876,
+      "pair_index": 20,
+      "primary_max_probability": 0.7433953285217285,
+      "role": "positive",
+      "x_m": 3.0590282664670294
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.64765625,
+        "source_cy": 0.7402777777777778,
+        "source_height": 0.5083333333333333,
+        "source_observed_span_ms": 3136.6697907240123
+      },
+      "height_m": 1.8873582194957423,
+      "pair_index": 20,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0590282664670294
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": true,
+      "endpoint": {
+        "destination_cx": 0.5953125,
+        "destination_cy": 0.8361111111111111,
+        "destination_height": 0.26481481481481484,
+        "source_cx": 0.5463541666666667,
+        "source_cy": 0.8486111111111111,
+        "source_height": 0.2972222222222222,
+        "source_observed_span_ms": 3133.4246320771813
+      },
+      "height_m": 1.5679640240548198,
+      "matched": false,
+      "max_threshold_margin": -0.2043830007314682,
+      "observable": true,
+      "overflow_max_probability": 0.07046236097812653,
+      "pair_index": 21,
+      "primary_max_probability": 0.24561698734760284,
+      "role": "positive",
+      "x_m": 3.063769650985799
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6635416666666667,
+        "source_cy": 0.8050925925925926,
+        "source_height": 0.38425925925925924,
+        "source_observed_span_ms": 3128.2602878790867
+      },
+      "height_m": 1.5679640240548198,
+      "pair_index": 21,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.063769650985799
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.6270833333333333,
+        "destination_cy": 0.5157407407407407,
+        "destination_height": 0.9537037037037037,
+        "source_cx": 0.59453125,
+        "source_cy": 0.5611111111111111,
+        "source_height": 0.8407407407407408,
+        "source_observed_span_ms": 3132.130259343935
+      },
+      "height_m": 1.8984394451712725,
+      "matched": true,
+      "max_threshold_margin": 0.276469886302948,
+      "observable": true,
+      "overflow_max_probability": 0.28793489933013916,
+      "pair_index": 22,
+      "primary_max_probability": 0.726469874382019,
+      "role": "positive",
+      "x_m": 3.0496577923368777
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6583333333333333,
+        "source_cy": 0.7398148148148148,
+        "source_height": 0.5148148148148148,
+        "source_observed_span_ms": 3136.959522494386
+      },
+      "height_m": 1.8984394451712725,
+      "pair_index": 22,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.0496577923368777
+    },
+    {
+      "arm": "near_camera_close",
+      "below_all_exit_lane_thresholds": false,
+      "endpoint": {
+        "destination_cx": 0.55234375,
+        "destination_cy": 0.7087962962962963,
+        "destination_height": 0.5712962962962963,
+        "source_cx": 0.54609375,
+        "source_cy": 0.725462962962963,
+        "source_height": 0.5453703703703704,
+        "source_observed_span_ms": 3120.878022554317
+      },
+      "height_m": 1.6949797579375014,
+      "matched": true,
+      "max_threshold_margin": 0.264196515083313,
+      "observable": true,
+      "overflow_max_probability": 0.15558145940303802,
+      "pair_index": 23,
+      "primary_max_probability": 0.714196503162384,
+      "role": "positive",
+      "x_m": 3.068887322541376
+    },
+    {
+      "arm": "near_camera_close",
+      "endpoint": {
+        "destination_cx": null,
+        "destination_cy": null,
+        "destination_height": null,
+        "source_cx": 0.6609375,
+        "source_cy": 0.7782407407407408,
+        "source_height": 0.43796296296296294,
+        "source_observed_span_ms": 3126.9104206751163
+      },
+      "height_m": 1.6949797579375014,
+      "pair_index": 23,
+      "role": "negative",
+      "settled_exit_events": 0,
+      "x_m": 3.068887322541376
+    }
+  ],
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/near-camera-handoff-scale-reproduction-v1-freeze-20261108.json",
+    "sha256": "547341172d1eecf49409660ca168bf28f87b57f8316d133271ed3a1558b8cb8a"
+  },
+  "helper_sha256": "b01c2a4ebe594427d34d6e22fa02ecf10c5aea29e30b216521a5f35ea8ebf2ab",
+  "kind": "passage_near_camera_handoff_scale_reproduction_v1_result",
+  "model_selection": false,
+  "next_action": "Do not tune route x, optics, threshold, or model on this consumed diagnostic.",
+  "population": {
+    "arms": [
+      "near_jamb_control",
+      "near_camera_mid",
+      "near_camera_close"
+    ],
+    "examples": 144,
+    "pair_count": 24
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true
+}
