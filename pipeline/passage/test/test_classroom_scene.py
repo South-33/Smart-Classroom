@@ -10,11 +10,11 @@ from pipeline.passage.training.geometry import (
     point_visible_to_camera,
     project_visible_body,
 )
-from pipeline.passage.test.geometry_helpers import (
+from pipeline.passage.training.classroom_scene import (
     CLASSROOM_REFERENCE,
-    dense_detector_surface,
     reference_classroom,
 )
+from pipeline.passage.test.geometry_helpers import dense_detector_surface
 from pipeline.passage.training.crowd_motion import (
     GoalWalker,
     _wall_clear,

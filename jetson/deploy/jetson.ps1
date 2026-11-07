@@ -535,7 +535,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy-status  Read the last durable deploy result without touching the Jetson"
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
-    Write-Host "  .\dev.ps1 jetson passage-review status|pull|save ...  Check coverage, pull review batches, and save labels"
+    Write-Host "  .\dev.ps1 jetson passage-review status|catalog|pull|save ...  Find footage, review, and save labels"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned runtime source and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
@@ -791,9 +791,11 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "Workflow and save examples: pipeline/passage/passage.md#recording-review"
             Write-Host "  .\dev.ps1 jetson passage-review status [--date YYYY-MM-DD]"
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
-            Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
+            Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"
+            Write-Host "      List all retained sessions for one day using blind metadata, including off-filter footage. Redirect JSON to a local file."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch] [--inspection-fps 1|4|8]"
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
+            Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
             Write-Host "  .\dev.ps1 jetson passage-review pull --session SESSION_ID  Fetch full source footage for context or re-review"
             Write-Host '  .\dev.ps1 jetson passage-review save --decisions-json $json  Save labels directly; no decision file needed'
             Write-Host "      JSON contains sessions with exact media filenames and decisions."
@@ -815,9 +817,18 @@ python jetson/deploy/check_deployment_alignment.py --summary
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
+        if ($reviewAction -eq "catalog") {
+            if ($ForwardArgs.Count -ne 3 -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
+                throw "Usage: .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"
+            }
+            Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @(
+                "catalog", "--root", $recordingArchiveRelative, "--mode", "blind", "--date", $ForwardArgs[2], "--full"
+            ) -CaptureOutput
+            break
+        }
         $inventoryOnly = $reviewAction -eq "status"
         if ($reviewAction -notin @("status", "pull", "next", "save", "refine", "inspect")) {
-            throw "passage-review supports status, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
+            throw "passage-review supports status, catalog, pull, save, refine and inspect. See --help and pipeline/passage/passage.md#recording-review."
         }
         $reviewArgs = [System.Collections.Generic.List[string]]::new()
         foreach ($value in @($ForwardArgs | Select-Object -Skip 1)) {

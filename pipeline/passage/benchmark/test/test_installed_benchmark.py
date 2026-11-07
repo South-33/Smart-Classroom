@@ -7,9 +7,10 @@ from unittest.mock import patch
 
 import pytest
 
-from pipeline.passage.training.installed_benchmark import (
+from pipeline.passage.benchmark.installed_benchmark import (
     audit_installed_suite,
     benchmark_installed_scene_crossing_suite,
+    main,
 )
 
 
@@ -43,6 +44,16 @@ def test_empty_benchmark_audits_without_claiming_model_accuracy(tmp_path: Path) 
         )
 
 
+def test_audit_report_keeps_session_details_off_stdout(tmp_path: Path, capsys) -> None:
+    manifest = _write_manifest(tmp_path, [])
+    report = tmp_path / "audit.json"
+    main(["--audit", "--manifest", str(manifest), "--report", str(report)])
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["valid"] and summary["report"] == str(report)
+    assert "sessions" not in summary
+    assert json.loads(report.read_text(encoding="utf-8"))["sessions"] == []
+
+
 def test_benchmark_session_filter_selects_only_requested_reviews(tmp_path: Path) -> None:
     model = tmp_path / "scene.pt"
     model.write_bytes(b"scene")
@@ -53,7 +64,7 @@ def test_benchmark_session_filter_selects_only_requested_reviews(tmp_path: Path)
         {"session_id": "second-review", "split": "diagnostic", "trace_dir": str(second_traces), "ground_truth": str(second_truth)},
     ])
     with patch(
-        "pipeline.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        "pipeline.passage.benchmark.installed_benchmark.evaluate_installed_scene_crossing",
         return_value={"metrics": {}, "timing": {}, "observation_diagnostics": {}, "score_diagnostics": {}},
     ) as evaluate:
         result = benchmark_installed_scene_crossing_suite(
@@ -87,10 +98,10 @@ def test_installed_report_binds_manifest_read_before_new_reviews(
         return True
 
     with patch(
-        "pipeline.passage.training.installed_benchmark._aggregate_session_metrics",
+        "pipeline.passage.benchmark.installed_benchmark._aggregate_session_metrics",
         side_effect=reviews_change_while_processing,
     ), patch(
-        "pipeline.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        "pipeline.passage.benchmark.installed_benchmark.evaluate_installed_scene_crossing",
         return_value={"metrics": {}},
     ):
         result = (
@@ -184,7 +195,7 @@ def test_installed_benchmark_aggregates_scene_crossing_events(tmp_path: Path) ->
     ])
 
     with patch(
-        "pipeline.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        "pipeline.passage.benchmark.installed_benchmark.evaluate_installed_scene_crossing",
         side_effect=lambda **_: next(reports),
     ):
         result = benchmark_installed_scene_crossing_suite(
@@ -278,7 +289,7 @@ def test_scene_crossing_benchmark_keeps_nonaggregated_diagnostic_visible(
         ]
     )
     with patch(
-        "pipeline.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        "pipeline.passage.benchmark.installed_benchmark.evaluate_installed_scene_crossing",
         side_effect=lambda **_: next(reports),
     ):
         result = benchmark_installed_scene_crossing_suite(

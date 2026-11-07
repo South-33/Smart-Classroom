@@ -7712,6 +7712,7 @@ def main() -> None:
     p.add_argument("--owner", required=True)
     p = sub.add_parser("catalog")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--mode", choices=("discovery","blind"), default="discovery"); p.add_argument("--interesting-only", action="store_true"); p.add_argument("--date", help="limit to one recording day, YYYY-MM-DD"); p.add_argument("--top", type=int); p.add_argument("--output", type=Path)
+    p.add_argument("--full", action="store_true", help="print all selected catalog rows")
     p = sub.add_parser("queue")
     p.add_argument("--root", type=Path, required=True); p.add_argument("--benchmark-manifest", type=Path); p.add_argument("--min-fps", type=float, default=10.0); p.add_argument("--per-day", type=int, default=4); p.add_argument("--limit", type=int, default=40); p.add_argument("--output", type=Path)
     p = sub.add_parser("triage-queue")
@@ -7939,6 +7940,8 @@ def main() -> None:
         )
     elif args.command == "catalog":
         result = catalog(args.root, mode=args.mode, interesting_only=args.interesting_only, limit=args.top, date=args.date)
+        if args.output:
+            _write(args.output, result)
     elif args.command == "queue":
         result = review_queue(
             args.root,

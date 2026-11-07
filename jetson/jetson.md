@@ -18,6 +18,7 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 ```
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
+Passage training and accuracy research run on the laptop. Use the Jetson archive for field evidence and defer Passage device qualification until an accuracy winner is ready for deployment. See [Passage](../pipeline/passage/passage.md).
 Every full deploy also writes ignored `.codex/jetson-deploy-result.json`
 atomically at stage transitions and on final success/failure. The path is
 resolved from Git's shared/common directory, so deploys started from temporary

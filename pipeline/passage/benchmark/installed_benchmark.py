@@ -16,8 +16,8 @@ import sys
 import time
 from typing import Any, Mapping, Sequence
 
-from pipeline.passage.training.installed_evaluation import evaluate_installed_scene_crossing
-from pipeline.passage.training.installed_replay import (
+from pipeline.passage.benchmark.installed_evaluation import evaluate_installed_scene_crossing
+from pipeline.passage.benchmark.installed_replay import (
     _recording_session_media,
     replay_installed_session,
 )
@@ -704,7 +704,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--report",
         type=Path,
-        help="output report; defaults under pipeline/passage/benchmark/output",
+        help="save the full report and print a summary; scoring defaults under pipeline/passage/benchmark/output",
     )
     args = parser.parse_args(argv)
 
@@ -717,6 +717,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.report is not None:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            result = {key: value for key, value in result.items() if key != "sessions"}
+            result["report"] = str(args.report.resolve())
         print(json.dumps(result, indent=2, sort_keys=True))
         return
 

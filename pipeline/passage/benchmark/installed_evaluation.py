@@ -18,7 +18,7 @@ from pipeline.passage.scene_crossing import (
     SceneCrossingDirectionalModel,
     SceneCrossingRuntime,
 )
-from pipeline.passage.training.installed_replay import (
+from pipeline.passage.benchmark.installed_replay import (
     _master_seconds_to_role_seconds,
     _timing_report,
 )

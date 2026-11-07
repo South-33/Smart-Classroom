@@ -8,6 +8,17 @@ import pytest
 from pipeline.passage.training import resource_policy
 
 
+def test_training_cli_refuses_jetson_before_building_examples(tmp_path, monkeypatch, capsys) -> None:
+    from pipeline.passage.training import scene_crossing
+
+    monkeypatch.setattr(scene_crossing, "is_jetson", lambda: True)
+    monkeypatch.setattr(scene_crossing, "build_examples", lambda **_: pytest.fail("started training"))
+    with pytest.raises(SystemExit) as error:
+        scene_crossing.main(["--checkpoint", str(tmp_path / "candidate.pt")])
+    assert error.value.code == 2
+    assert "development laptop" in capsys.readouterr().err
+
+
 def test_heavy_job_lock_rejects_concurrent_passage_job(tmp_path) -> None:
     with resource_policy.exclusive_heavy_job(tmp_path, action="train"):
         lock_path = tmp_path / ".codex" / "passage-heavy-job.lock"

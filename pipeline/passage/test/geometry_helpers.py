@@ -2,10 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from pipeline.passage.training.classroom_scene import (
-    CLASSROOM_REFERENCE,
-    reference_classroom,
-)
 from pipeline.passage.training.geometry import (
     SURFACE_INTERIOR_SUBDIVISIONS,
 )

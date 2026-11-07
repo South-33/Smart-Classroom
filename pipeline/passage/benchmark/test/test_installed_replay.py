@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-from pipeline.passage.training.installed_replay import (
+from pipeline.passage.benchmark.installed_replay import (
     REPLAY_DETECTOR_SHAPE,
     _camera_sample,
     _event_lifecycle_diagnostics,

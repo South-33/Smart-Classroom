@@ -588,7 +588,8 @@ function Invoke-PassageJobStatus {
     }
 
     $lockPath = Join-Path $repoRoot ".codex\passage-heavy-job.lock"
-    $receipts = Join-Path $repoRoot "pipeline\passage\benchmark\receipts"
+    $receiptRoot = "pipeline/passage/benchmark/receipts"
+    $receipts = Join-Path $repoRoot $receiptRoot
     $lock = $null
     if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
         try {
@@ -612,18 +613,20 @@ function Invoke-PassageJobStatus {
         $escapedAction = [regex]::Escape($jobAction)
         $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction*.json" |
             Where-Object { $_.Name -match "^$escapedAction(?:-result)?-\d{8}\.json$" } |
-            Sort-Object LastWriteTime -Descending |
+            Sort-Object { $_.BaseName.Substring($_.BaseName.Length - 8) }, Name -Descending |
             Select-Object -First 1
     }
     elseif (Test-Path -LiteralPath $receipts -PathType Container) {
-        $recentReceipts = Get-ChildItem -LiteralPath $receipts -File -Filter "*.json" |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 40
-        foreach ($candidate in $recentReceipts) {
+        # File times describe a checkout or copy, not when the research happened.
+        $recentReceipts = & git -C $repoRoot log -n 30 --format= --name-only --diff-filter=AM -- $receiptRoot |
+            Where-Object { $_ -like '*.json' } | Select-Object -Unique
+        foreach ($path in $recentReceipts) {
+            $candidatePath = Join-Path $repoRoot $path
+            if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { continue }
             try {
-                $candidateJson = Get-Content -LiteralPath $candidate.FullName -Raw | ConvertFrom-Json
-                if ($candidateJson.PSObject.Properties.Name -contains "decision") {
-                    $resultFile = $candidate
+                $candidateJson = Get-Content -LiteralPath $candidatePath -Raw | ConvertFrom-Json
+                if ($candidateJson.decision) {
+                    $resultFile = Get-Item -LiteralPath $candidatePath
                     break
                 }
             }
@@ -645,10 +648,13 @@ function Invoke-PassageJobStatus {
             $dense = if ($result.by_family) { $result.by_family.dense_crowd } else { $null }
             $acceptance = $result.acceptance
             $population = if ($result.population) { $result.population } elseif ($result.dev_population) { $result.dev_population } elseif ($result.train_population) { $result.train_population } else { $null }
+            $reason = @($result.reason, $result.scientific_conclusion, $result.interpretation) |
+                Where-Object { $_ -is [string] -and $_ } | Select-Object -First 1
             $resultSummary = [ordered]@{
                 path = $resultFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
                 decision = $result.decision
                 failure_stage = $result.failure_stage
+                reason = $reason
                 population = if ($population) { [ordered]@{ supervised = $population.supervised; positive = $population.positive; negative = $population.negative } } else { $null }
                 validation = if ($validation) { [ordered]@{ auroc = $validation.auroc; strict_zero_fp_tp = $validation.max_zero_fp_true_positives_strict } } else { $null }
                 dense_validation_auroc = if ($dense) { $dense.auroc } else { $null }

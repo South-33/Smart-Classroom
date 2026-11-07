@@ -886,8 +886,8 @@ def test_wire_passage_benchmark_truth_keeps_low_rate_review_diagnostic(tmp_path:
 
 
 def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path: Path) -> None:
-    from pipeline.passage.training.installed_benchmark import audit_installed_suite
-    from pipeline.passage.training.installed_evaluation import evaluate_installed_scene_crossing
+    from pipeline.passage.benchmark.installed_benchmark import audit_installed_suite
+    from pipeline.passage.benchmark.installed_evaluation import evaluate_installed_scene_crossing
     session = tmp_path / "20261001_120000_observations"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=10, frames=20)

@@ -630,7 +630,7 @@ def replay_installed_session(
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="python -m pipeline.passage.training.installed_replay",
+        prog="python -m pipeline.passage.benchmark.installed_replay",
         description=(
             "Replay hash-bound installed-camera video through the production person stack "
             "and preserve anonymous TrackTrack lifecycle evidence."

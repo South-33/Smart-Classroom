@@ -33,7 +33,7 @@ def _identity_summary(result: dict) -> dict | None:
 def score_reviewed_crossings(window: dict, result: dict) -> dict | None:
     """Reuse existing review truth and scoring, limited to complete window intervals."""
     from pipeline.recording.timing import load_timing_rows
-    from pipeline.passage.training.installed_evaluation import (
+    from pipeline.passage.benchmark.installed_evaluation import (
         map_reviewed_intervals_to_capture_time, _score_settled_events,
     )
     from pipeline.passage.training.runtime_replay import settled_events_from_snapshot

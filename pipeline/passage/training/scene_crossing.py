@@ -69,6 +69,7 @@ from pipeline.passage.scene_crossing import (
     _model_for_checkpoint,
 )
 from pipeline.passage.settlement import SettledEvent
+from pipeline.runtime.jetson_performance import is_jetson
 
 from pipeline.passage.training.curriculum import DEFAULT_COUNTS, CurriculumCounts, build_curriculum
 from pipeline.passage.training.failure_reconstruction import load_family_specs
@@ -1878,6 +1879,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="training report; defaults to <checkpoint-stem>-train.json",
     )
     args = parser.parse_args(argv)
+    if is_jetson():
+        parser.error("Run Passage training and calibration on the development laptop.")
     if args.report is None:
         args.report = args.checkpoint.with_name(f"{args.checkpoint.stem}-train.json")
     if args.load_model is not None and args.init_model is not None:

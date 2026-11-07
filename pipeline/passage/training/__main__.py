@@ -22,10 +22,10 @@ _CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / 
 
 COMMANDS = {
     "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
-    "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
-    "render": ("rendered_observation", "Render one synthetic route through production perception"),
-    "render-busy": ("rendered_busy_observation", "Render a source-bound busy world or observer-only window"),
-    "train": ("scene_crossing", "Train the current model from synthetic data only"),
+    "bench": ("benchmark.installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
+    "render": ("training.rendered_observation", "Render one synthetic route through production perception"),
+    "render-busy": ("training.rendered_busy_observation", "Render a source-bound busy world or observer-only window"),
+    "train": ("training.scene_crossing", "Train and calibrate on synthetic data on the laptop"),
 }
 
 def _status() -> None:
@@ -48,7 +48,7 @@ def _status() -> None:
             "session_count": len(sessions),
             "aggregate_session_count": len(aggregate),
         },
-        "workflow": ["jetson passage-review", "bench", "render", "render-busy", "train", "jetson deploy"],
+        "research_guide": "pipeline/passage/passage.md",
     }, indent=2))
 
 
@@ -56,7 +56,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(
         prog="dev.ps1 validate passage",
-        description="Passage model and benchmark tools.",
+        description="Passage model and benchmark tools. Start at pipeline/passage/passage.md.",
     )
     actions = parser.add_subparsers(dest="action")
     for name, (_, description) in COMMANDS.items():
@@ -77,7 +77,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if module_name is None:
         raise RuntimeError(f"no dispatch target for {args.action}")
     if remaining in (["--help"], ["-h"]) or (args.action == "bench" and "--audit" in remaining):
-        import_module(f".{module_name}", package=__package__).main(remaining)
+        import_module(f"pipeline.passage.{module_name}").main(remaining)
         return
     configure_development_environment()
     lower_current_process_priority()
@@ -85,7 +85,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.action == "train":
         remaining = with_default_dataset_workers(remaining)
     with exclusive_heavy_job(_REPO_ROOT, action=args.action):
-        import_module(f".{module_name}", package=__package__).main(remaining)
+        import_module(f"pipeline.passage.{module_name}").main(remaining)
 
 
 if __name__ == "__main__":

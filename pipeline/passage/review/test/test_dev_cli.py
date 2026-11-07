@@ -3,6 +3,7 @@
 from pathlib import Path
 import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -47,10 +48,55 @@ def _review_checkout(tmp_path: Path, stubs: str) -> Path:
     checkout = tmp_path / "checkout with spaces"
     deploy = checkout / "jetson" / "deploy"
     deploy.mkdir(parents=True)
+    subprocess.run(["git", "init", "--quiet", str(checkout)], check=True)
     shutil.copyfile(root / "dev.ps1", checkout / "dev.ps1")
     source = (root / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8-sig")
     (deploy / "jetson.ps1").write_text(source.replace("switch ($Action) {", stubs + "\nswitch ($Action) {"), encoding="utf-8")
     return checkout
+
+
+def test_passage_job_reports_latest_committed_decision_after_file_times_change(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    older = receipts / "first-trial-20261106.json"
+    newer = receipts / "second-trial-20261107.json"
+    for path, decision in ((older, "rejected"), (newer, "interrupted")):
+        path.write_text(json.dumps({"decision": decision, "reason": path.stem}), encoding="utf-8")
+        subprocess.run(["git", "add", str(path)], cwd=checkout, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "commit", "-qm", path.stem],
+            cwd=checkout, check=True,
+        )
+    os.utime(newer, (1_600_000_000, 1_600_000_000))
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"), "passage-job"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    receipt = json.loads(result.stdout)["result"]
+    assert receipt["path"].endswith(newer.name)
+    assert receipt["decision"] == "interrupted" and receipt["reason"] == newer.stem
+
+
+def test_review_catalog_returns_the_full_blind_day(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-CurrentRemotePython {
+    param([string]$Script, [string[]]$Arguments, [switch]$CaptureOutput)
+    if (-not $CaptureOutput -or ($Arguments -join ' ') -ne 'catalog --root pipeline/recording/data --mode blind --date 2026-11-06 --full') {
+        throw 'Expected the full blind catalog'
+    }
+    '{"sessions":[{"session_id":"20261106_151810_abcd1234","review_windows":[]}]}'
+}
+''')
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "jetson", "passage-review", "catalog", "--date", "2026-11-06"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["sessions"][0]["review_windows"] == []
 
 
 def test_inline_review_save_preserves_watched_media_and_revision(tmp_path):

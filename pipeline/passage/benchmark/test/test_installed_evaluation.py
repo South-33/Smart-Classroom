@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 from pipeline.passage.scene_crossing import DECISION_DELAY_MS
-from pipeline.passage.training.installed_evaluation import (
+from pipeline.passage.benchmark.installed_evaluation import (
     _extend_bounded_history,
     _legacy_master_aligned_rows,
     _require_complete_source_trace,
@@ -37,7 +37,7 @@ def _truth() -> dict:
 def test_batched_replay_preserves_causal_scores_lifecycle_and_flush(monkeypatch, advance_period_ms) -> None:
     import torch
     from pipeline.passage import scene_crossing as live
-    from pipeline.passage.training.installed_evaluation import _replay_batched_scene
+    from pipeline.passage.benchmark.installed_evaluation import _replay_batched_scene
     from pipeline.passage.training.runtime_replay import replay_runtime_tape
     from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape, TrackBoundary
 
