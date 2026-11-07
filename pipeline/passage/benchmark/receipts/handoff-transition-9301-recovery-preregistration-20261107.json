@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_9301_recovery_preregistration",
+  "date": "2026-11-07",
+  "experiment": "handoff-transition-compact-guaranteed-negative-r1-v1",
+  "source_interruption": "pipeline/passage/benchmark/receipts/handoff-transition-9301-interruption-20261107.json",
+  "frozen_protocol": "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-r1-v1-freeze-20261107.json",
+  "early_stop_policy": "pipeline/passage/benchmark/receipts/handoff-transition-9301-early-stop-policy-20261107.json",
+  "purpose": "Recover the infrastructure-interrupted 9301 pass without changing model selection, seeds, data, source weights, supervision, optimizer settings, thresholds, decoder behavior or acceptance gates.",
+  "recovery_stage": {
+    "end_epoch": 7,
+    "train_seed": 2026129301,
+    "validation_seed": 2026129302,
+    "model_seed": 2026129304,
+    "independent_dev_seed": 2026129303,
+    "independent_dev_allowed_during_this_stage": false,
+    "reviewed_real_allowed": false,
+    "replay_verification": "Epochs 1-5 train loss and validation loss must each reproduce the interrupted run within absolute tolerance 1e-12. Any mismatch invalidates the recovery and stops before treating epochs 6-7 as evidence.",
+    "selection": "Use the already-recorded frozen selector keys for epochs 0-5 and the frozen selector implementation for epochs 6-7. Recorded keys do not affect gradient updates; they preserve the exact prior selection decisions while avoiding redundant protected validation evaluation during replay.",
+    "artifact_policy": "Recovery outputs stay temporary until deterministic replay is verified and the committed epoch-7 policy is applied. No challenger or production artifact is promoted by this recovery stage."
+  },
+  "epoch_7_decision": {
+    "stop_if": "No zero-safety-debt state improves beyond handoff TP gain 1 by epoch 7 and learned epochs after the safe epoch-4 state only add protected safety debt, exactly as committed before learned metrics.",
+    "continue_if": "The committed early-stop rule does not authorize stopping. In that case, complete the original frozen 10-epoch training before any validation decision.",
+    "never_stop_if": "A zero-safety-debt state reaches the full frozen validation recall gate; complete the frozen run and allow independent dev only through the existing gate path."
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false
+}
