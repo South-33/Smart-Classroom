@@ -1,0 +1,47 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_handoff_transition_guaranteed_negative_supervision_preregister",
+    "date":  "2026-11-07",
+    "decision":  "preregister_fallback_only_if_8801_fails",
+    "reviewed_real_used":  false,
+    "fresh_validation_evidence":  false,
+    "production_action":  "none_P065_retained",
+    "active_candidate":  "8801 pair-relation challenger remains unchanged and active",
+    "rationale":  "Consumed historical training evidence shows that the residual is allowed to activate on many transition ticks that are guaranteed negatives under the event association window but are not directly event-supervised. The gap is concentrated in dense crowd, the protected family that regressed when 8501 first gained handoff recall.",
+    "parent_evidence":  {
+                            "supervision_gap":  "pipeline/passage/benchmark/receipts/handoff-transition-supervision-gap-diagnostic-v1-result-20261107.json",
+                            "pair_relation_freeze":  "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-v1-freeze-20261107.json",
+                            "pair_relation_launch":  "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-launch-provenance-20261107.json"
+                        },
+    "intervention":  {
+                         "runtime_change":  "none",
+                         "architecture_change":  "none",
+                         "feature_change":  "none",
+                         "parameter_change":  0,
+                         "threshold_change":  "none",
+                         "decoder_change":  "none",
+                         "fifo_change":  "none",
+                         "identity_change":  "none",
+                         "training_change":  "For exit direction only, add event supervision at active anonymous transition ticks whose timestamp is more than 3000 ms from every physical exit truth in that synthetic world. Keep existing positive/free supervision and source-preservation policy unchanged.",
+                         "negative_distance_ms":  3000,
+                         "truth_scope":  "all physical exit truth, not only observable truth",
+                         "active_tick_definition":  "matched newest-first anonymous inside-loss capacity consumed by an outside birth",
+                         "weighting":  "same focal-loss weighting as existing event supervision; no new scalar weight"
+                     },
+    "consumed_historical_scope":  {
+                                      "active_transitions":  384,
+                                      "guaranteed_negative_transitions":  150,
+                                      "guaranteed_negative_unsupervised":  100,
+                                      "dense_crowd_guaranteed_negative_unsupervised":  87,
+                                      "source":  "consumed historical 7201 synthetic train only; mechanism diagnosis, never validation"
+                                  },
+    "fresh_seed_family":  {
+                              "train":  2026128901,
+                              "validation":  2026128902,
+                              "independent_dev":  2026128903,
+                              "model":  2026128904
+                          },
+    "gate_policy":  "Use the exact 8801 validation and independent-dev gates and safety-budget-first selection. Do not open 8903 unless 8902 passes. Do not inspect or reuse 8802 metrics to alter this intervention.",
+    "launch_condition":  "Only if frozen 8801 fails validation and is retired before independent dev. If 8801 passes, retire this preregistration unused.",
+    "prohibition":  "Do not tune the 3000 ms rule, add a new weight, change the relation set, alter the 3 s FIFO horizon, or change decoder/thresholds based on 8802."
+}
