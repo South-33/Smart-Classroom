@@ -15,6 +15,7 @@ from pipeline.passage.training.resource_policy import (
     lower_current_process_priority,
     print_resource_summary,
     with_default_dataset_workers,
+    with_default_training_batch_size,
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -84,6 +85,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     print_resource_summary()
     if args.action == "train":
         remaining = with_default_dataset_workers(remaining)
+        remaining = with_default_training_batch_size(
+            remaining, root=_REPO_ROOT
+        )
     with exclusive_heavy_job(_REPO_ROOT, action=args.action):
         import_module(f"pipeline.passage.{module_name}").main(remaining)
 

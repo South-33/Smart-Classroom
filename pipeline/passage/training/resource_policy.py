@@ -24,6 +24,9 @@ _THREAD_ENV = (
     "BLIS_NUM_THREADS",
 )
 
+_DEFAULT_TRAINING_BATCH_SIZE = 16
+_LOCAL_RESOURCE_PROFILE = Path(".codex/passage-resource-profile.json")
+
 
 def _total_memory_bytes() -> int | None:
     if os.name == "nt":
@@ -74,6 +77,42 @@ def recommended_dataset_workers() -> int:
         # selecting the empirically fastest two-worker profile on that host.
         memory_bound = max(1, int(memory_gib // 7.0))
     return max(1, min(4, cpu_bound, memory_bound))
+
+
+def recommended_training_batch_size(root: Path | None = None) -> int:
+    """Return the local measured training batch when one is configured.
+
+    Batch size is part of a scientific training protocol, so explicit CLI values
+    always win.  The machine-local profile is only a default for new work and is
+    intentionally ignored by Git under ``.codex/``.
+    """
+
+    override = os.environ.get("SMARTCAMPUS_PASSAGE_BATCH_SIZE")
+    if override is not None:
+        try:
+            value = int(override)
+        except ValueError as exc:
+            raise ValueError(
+                "SMARTCAMPUS_PASSAGE_BATCH_SIZE must be a positive integer"
+            ) from exc
+        if value < 1:
+            raise ValueError(
+                "SMARTCAMPUS_PASSAGE_BATCH_SIZE must be a positive integer"
+            )
+        return value
+
+    if root is None:
+        root = Path(__file__).resolve().parents[3]
+    profile_path = root / _LOCAL_RESOURCE_PROFILE
+    if profile_path.is_file():
+        try:
+            profile = json.loads(profile_path.read_text(encoding="utf-8-sig"))
+            value = int(profile.get("training_batch_size", 0))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            value = 0
+        if value > 0:
+            return value
+    return _DEFAULT_TRAINING_BATCH_SIZE
 
 
 def configure_development_environment() -> None:
@@ -138,12 +177,26 @@ def with_default_dataset_workers(args: Sequence[str]) -> list[str]:
     return resolved
 
 
+def with_default_training_batch_size(
+    args: Sequence[str], *, root: Path | None = None
+) -> list[str]:
+    """Inject the measured local batch unless the caller froze one explicitly."""
+
+    resolved = list(args)
+    if "--batch-size" not in resolved:
+        resolved.extend(
+            ("--batch-size", str(recommended_training_batch_size(root)))
+        )
+    return resolved
+
+
 def resource_summary() -> dict[str, object]:
     memory = _total_memory_bytes()
     return {
         "logical_cpu_count": int(os.cpu_count() or 1),
         "total_memory_gib": None if memory is None else round(memory / float(1 << 30), 2),
         "recommended_dataset_workers": recommended_dataset_workers(),
+        "recommended_training_batch_size": recommended_training_batch_size(),
         "thread_env": {name: os.environ.get(name) for name in _THREAD_ENV},
     }
 
