@@ -1,0 +1,35 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_handoff_transition_guaranteed_negative_supervision_invariant",
+    "date":  "2026-11-07",
+    "reviewed_real_used":  false,
+    "fresh_validation_evidence":  false,
+    "production_action":  "none_P065_retained",
+    "source":  {
+                   "split":  "handoff-transition-geometry-v2-train-broad",
+                   "seed":  2026127201,
+                   "disposition":  "consumed historical synthetic train only; implementation invariant check, not model selection"
+               },
+    "rule":  {
+                 "direction":  "exit",
+                 "active_transition_only":  true,
+                 "minimum_distance_from_every_physical_exit_truth_ms":  3000,
+                 "uses_all_physical_exit_truth":  true
+             },
+    "result":  {
+                   "selected_worlds":  262,
+                   "active_transition_ticks":  384,
+                   "guaranteed_negative_active_ticks":  150,
+                   "already_explicitly_supervised":  50,
+                   "new_negative_supervision_ticks":  100,
+                   "positive_exit_label_conflicts":  0,
+                   "new_by_family":  {
+                                         "archive_failure":  1,
+                                         "multi_crossing":  4,
+                                         "continuous_stream":  8,
+                                         "dense_crowd":  87
+                                     }
+               },
+    "interpretation":  "The preregistered training-only fallback adds supervision only at active residual locations that are guaranteed negative under the frozen 3 s event association rule. No added tick overlaps a positive exit heatmap label on the consumed historical split.",
+    "next_action":  "Keep active 8801 unchanged. If 8801 fails its frozen validation gate, implement exactly this rule with fresh 8901/8902/8903/8904 seeds and the unchanged 8801 runtime/model/gates."
+}
