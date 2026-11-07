@@ -45,7 +45,7 @@ RESULT = ROOT / "pipeline/passage/benchmark/receipts/tangential-geometry-only-re
 RUN_STATE = ROOT / "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v2-run-state-20261108.json"
 SELECTED_STATE = ROOT / "pipeline/passage/output/tmp/tangential-geometry-only-residual-v2-selected-20261108.pt"
 BRANCH = ROOT / "pipeline/passage/output/tmp/tangential-geometry-only-residual-v2-20261108.pt"
-V1_INVALIDATION = ROOT / "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v1-provenance-invalidation-20261108.json"
+V1_INVALIDATION = ROOT / "pipeline/passage/benchmark/receipts/tangential-geometry-only-residual-v1-source-race-invalidation-20261108.json"
 ABLATION_EVIDENCE = ROOT / "pipeline/passage/benchmark/receipts/active-input-residual-group-ablation-20261106.json"
 TANGENTIAL_EVIDENCE = ROOT / "pipeline/passage/benchmark/receipts/tangential-edge-independent-family-20261103.json"
 FRESH_FIELD_EVIDENCE = ROOT / "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json"
@@ -404,6 +404,8 @@ def _require_freeze():
     for name, path in (("group_ablation", ABLATION_EVIDENCE), ("tangential_family", TANGENTIAL_EVIDENCE), ("fresh_field_census", FRESH_FIELD_EVIDENCE)):
         if frozen.get("evidence", {}).get(name, {}).get("sha256") != sha256_file(path):
             raise RuntimeError(f"geometry-only evidence changed: {name}")
+    if frozen.get("antecedent", {}).get("v1_invalidation", {}).get("sha256") != sha256_file(V1_INVALIDATION):
+        raise RuntimeError("geometry-only v1 invalidation changed")
     return frozen
 
 
