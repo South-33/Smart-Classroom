@@ -1,0 +1,50 @@
+{
+  "kind": "passage_research_capture_change",
+  "decision": "accepted",
+  "evaluation_stage": "acquisition",
+  "reason": "The preselected 2026-11-04 through 2026-11-06 clock cohort contained no prediction-independent recordings at or above the 10 FPS evaluation floor. Re-enable the existing bounded recorder audit so fresh blind Passage accuracy can be measured rather than inferred from trigger-selected clips or 2 FPS DVR footage.",
+  "evidence": {
+    "selection_receipt": "pipeline/passage/benchmark/receipts/fresh-clock-cohort-20261108-selection.json",
+    "selected_clock_hours": 9,
+    "retained_sessions": 528,
+    "prediction_independent_high_rate_sessions": 0,
+    "trigger_selected_high_rate_sessions": 14,
+    "selected_retained_minutes_by_day": {
+      "2026-11-04": 182.2,
+      "2026-11-05": 181.5,
+      "2026-11-06": 131.7
+    },
+    "selected_high_rate_minutes_by_day": {
+      "2026-11-04": 0.3,
+      "2026-11-05": 1.3,
+      "2026-11-06": 0.6
+    },
+    "high_rate_sessions_were_all_event_triggered": true
+  },
+  "source_binding": {
+    "prechange_revision": "5da4482276e51411440eeadd7a25de656748a3d2",
+    "recorder_source": "pipeline/recording/recorder.py",
+    "recorder_sha256": "92e000b80b9e51cb1dfef28e6b2ff2c0dee6a286db637bff6bf03b944277f5fa",
+    "prechange_runtime_config_sha256": "03e6bb218431cf667ed4bfb4fd8429fe55757aaa30c56d74ad2033c4672c216d"
+  },
+  "selected_policy": {
+    "event_fps": 15,
+    "validation_audit_duration_seconds": 300,
+    "validation_audit_interval_seconds": 900,
+    "validation_audit_jitter_seconds": 300,
+    "validation_audit_require_passage_input_usable": true,
+    "validation_audit_output_width": 480,
+    "validation_audit_output_height": 270,
+    "validation_audit_local_utc_offset_minutes": 420,
+    "validation_audit_weekdays": [1, 2, 3, 4, 5],
+    "validation_audit_local_windows": ["08:00-11:00", "14:00-17:00"]
+  },
+  "production_contract": {
+    "passage_model_unchanged": "scene_crossing_p065_frozen_direction_heads.pt",
+    "serving_device": "Jetson",
+    "training_device": "development laptop",
+    "audit_selection_independent_of_passage_predictions": true
+  },
+  "collection_acceptance": "Recorder status must show the selected audit policy and a healthy persisted schedule after deployment. New validation-audit sessions must retain at least 10 source FPS and remain marked independently of event-triggered recording.",
+  "next_decision": "Use three fresh school days of these audit windows for a new candidate-blind clock cohort. Until then, real model results are diagnosis/regression evidence rather than a final headline score."
+}
