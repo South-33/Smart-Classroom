@@ -106,6 +106,8 @@ def _source_hashes() -> dict[str, str]:
 
 
 def _write_state(stage: str, **extra: Any) -> None:
+    if FREEZE.is_file():
+        _require_freeze()
     _write_json(RUN_STATE, {
         "schema_version": 1,
         "kind": "passage_tangential_geometry_only_residual_v2_run_state",
