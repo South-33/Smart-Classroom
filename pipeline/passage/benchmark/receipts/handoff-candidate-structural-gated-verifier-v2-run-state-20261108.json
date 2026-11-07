@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_before_independent_dev",
+  "helper_sha256": "9d48858d381dcc6e810e17764acae9cd08008f03a8ae1128035ec77f76437b99",
+  "independent_dev_seed": 2026132003,
+  "kind": "passage_handoff_candidate_structural_gated_verifier_v2_run_state",
+  "model_seed": 2026132004,
+  "schema_version": 1,
+  "stage": "completed",
+  "train_seed": 2026132001,
+  "validation_seed": 2026132002
+}
