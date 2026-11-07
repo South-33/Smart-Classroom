@@ -1,0 +1,47 @@
+{
+  "kind": "passage_real_review_cohort_selection",
+  "selected_at_local": "2026-11-08T00:13:00+07:00",
+  "source_revision": "34dc7b21ba8f346e5a4ab008d205461ca8590096",
+  "purpose": "Fresh candidate-blind real evaluation and P065 failure census before the next Passage intervention.",
+  "selection_integrity": {
+    "predictions_opened_before_selection": false,
+    "daily_catalogs_opened_before_selection": false,
+    "known_before_selection": [
+      "aggregate retained-session counts from passage-review status",
+      "the research checkpoint and historical reviewed results"
+    ],
+    "selection_basis": "recording-local clock only"
+  },
+  "headline": {
+    "days": [
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06"
+    ],
+    "clock_windows": [
+      {
+        "start": "07:30:00",
+        "end": "08:30:00"
+      },
+      {
+        "start": "11:30:00",
+        "end": "12:30:00"
+      },
+      {
+        "start": "15:30:00",
+        "end": "16:30:00"
+      }
+    ],
+    "review_contract": "Review the complete retained usable span inside each selected clock window, including gaps between crossings. Keep unusable or sub-10-FPS acquisition out of the headline and report it separately. Do not open P065 or challenger predictions until truth for the cohort is saved.",
+    "minimum_truth_crossings": 200,
+    "minimum_school_days": 3
+  },
+  "hard_negatives": {
+    "target_intervals": 102,
+    "per_day": 34,
+    "population": "retained off-filter sessions outside headline windows",
+    "selection_rule": "For each selected day, sort eligible session IDs by SHA-256(session_id) ascending and review the first 34. This rule is independent of activity and predictions.",
+    "report_separately_from_headline": true
+  },
+  "decision_after_truth": "After truth is frozen, score P065 on exactly this cohort and rank acquisition, detection/tracking, feature packing, score, proposal/support, decoder and settlement failures by observed event count. The first intervention must target the largest removable mechanism."
+}
