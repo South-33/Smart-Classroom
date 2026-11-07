@@ -41,32 +41,36 @@ INFORMATION = ROOT / (
 FRESH_FIELD = ROOT / (
     "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json"
 )
+INVALIDATION = ROOT / (
+    "pipeline/passage/benchmark/receipts/"
+    "handoff-candidate-hidden-verifier-v1-stream-alias-invalidation-20261108.json"
+)
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "handoff-candidate-hidden-verifier-v1-freeze-20261108.json"
+    "handoff-candidate-hidden-verifier-v2-freeze-20261108.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "handoff-candidate-hidden-verifier-v1-result-20261108.json"
+    "handoff-candidate-hidden-verifier-v2-result-20261108.json"
 )
 RUN_STATE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "handoff-candidate-hidden-verifier-v1-run-state-20261108.json"
+    "handoff-candidate-hidden-verifier-v2-run-state-20261108.json"
 )
 SELECTED_STATE = ROOT / (
     "pipeline/passage/output/tmp/"
-    "handoff-candidate-hidden-verifier-v1-selected-20261108.pt"
+    "handoff-candidate-hidden-verifier-v2-selected-20261108.pt"
 )
 BRANCH = ROOT / (
     "pipeline/passage/output/tmp/"
-    "handoff-candidate-hidden-verifier-v1-20261108.pt"
+    "handoff-candidate-hidden-verifier-v2-20261108.pt"
 )
 
 PROTOCOL = {
-    "train_seed": 2026131401,
-    "validation_seed": 2026131402,
-    "independent_dev_seed": 2026131403,
-    "model_seed": 2026131404,
+    "train_seed": 2026131501,
+    "validation_seed": 2026131502,
+    "independent_dev_seed": 2026131503,
+    "model_seed": 2026131504,
     "candidate_max_age_ms": 3000.0,
     "classifier_steps": 500,
     "classifier_learning_rate": 0.01,
@@ -144,6 +148,7 @@ INDEPENDENT_DEV_GATE = {
 LOCAL_SOURCE_PATHS = (
     "pipeline/passage/experiment/handoff_candidate_hidden_verifier_trial/run.py",
     "pipeline/passage/experiment/handoff_candidate_hidden_verifier/diagnose.py",
+    "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py",
     "pipeline/passage/experiment/handoff_transition_confidence_mismatch/run.py",
     "pipeline/passage/experiment/handoff_transition_confidence_mismatch/model.py",
     "pipeline/passage/experiment/handoff_transition_pair_relation/run.py",
@@ -183,7 +188,7 @@ def _write_state(stage: str, **extra: Any) -> None:
         RUN_STATE,
         {
             "schema_version": 1,
-            "kind": "passage_handoff_candidate_hidden_verifier_v1_run_state",
+            "kind": "passage_handoff_candidate_hidden_verifier_v2_run_state",
             "date": "2026-11-08",
             "stage": stage,
             "helper_sha256": _portable_sha256(Path(__file__)),
@@ -653,10 +658,13 @@ def freeze() -> dict[str, Any]:
     information = json.loads(INFORMATION.read_text(encoding="utf-8"))
     if information.get("decision") != "supports_fresh_candidate_hidden_verifier_trial":
         raise RuntimeError("hidden verifier information result no longer authorizes trial")
+    invalidation = json.loads(INVALIDATION.read_text(encoding="utf-8"))
+    if invalidation.get("decision") != "invalid_before_independent_dev":
+        raise RuntimeError("hidden verifier v1 was not invalidated as required for v2")
     source, metadata, digest = _source_model()
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_candidate_hidden_verifier_v1_freeze",
+        "kind": "passage_handoff_candidate_hidden_verifier_v2_freeze",
         "date": "2026-11-08",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": (
@@ -704,6 +712,11 @@ def freeze() -> dict[str, Any]:
                 "sha256": sha256_file(FRESH_FIELD),
                 "role": "trial selection only; no threshold, model or gate parameter selected from real data",
             },
+            "v1_stream_alias_invalidation": {
+                "path": str(INVALIDATION.relative_to(ROOT)).replace("\\", "/"),
+                "sha256": sha256_file(INVALIDATION),
+                "role": "authorizes only the stream-identity fix and fresh-seed rerun; no v1 validation tuning",
+            },
         },
         "runtime_owner_sources": source_bindings(scored_runtime_only=True),
         "local_source_hashes": _local_source_hashes(),
@@ -731,7 +744,11 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("hidden verifier local sources changed")
     if frozen.get("source_p065", {}).get("sha256") != sha256_file(SOURCE):
         raise RuntimeError("hidden verifier P065 changed")
-    for name, path in (("information_probe", INFORMATION), ("fresh_field_census", FRESH_FIELD)):
+    for name, path in (
+        ("information_probe", INFORMATION),
+        ("fresh_field_census", FRESH_FIELD),
+        ("v1_stream_alias_invalidation", INVALIDATION),
+    ):
         if frozen.get("evidence", {}).get(name, {}).get("sha256") != sha256_file(path):
             raise RuntimeError(f"hidden verifier evidence changed: {name}")
     return frozen
@@ -745,7 +762,7 @@ def _save_state(
     SELECTED_STATE.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
-            "kind": "passage_handoff_candidate_hidden_verifier_v1_selected_state",
+            "kind": "passage_handoff_candidate_hidden_verifier_v2_selected_state",
             "source_p065_sha256": source_digest,
             "protocol": PROTOCOL,
             "state": {key: value.detach().cpu().clone() for key, value in state.items()},
@@ -813,10 +830,10 @@ def run() -> dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("hidden verifier trial requires CUDA")
     device = torch.device("cuda")
-    with exclusive_heavy_job(ROOT, action="handoff-candidate-hidden-verifier-v1"):
+    with exclusive_heavy_job(ROOT, action="handoff-candidate-hidden-verifier-v2"):
         _write_state("building_train")
         broad, gap, decoy, _patterns, _gap_by_arm = population._build_split(
-            "hidden-verifier-v1-train",
+            "hidden-verifier-v2-train",
             int(PROTOCOL["train_seed"]),
             PROTOCOL["train"],
         )
@@ -849,7 +866,7 @@ def run() -> dict[str, Any]:
             selected_state_sha256=selected_sha,
         )
         validation_baseline, validation_candidate, validation_candidate_stats = _evaluate_split(
-            "hidden-verifier-v1-validation",
+            "hidden-verifier-v2-validation",
             int(PROTOCOL["validation_seed"]),
             PROTOCOL["validation"],
             state,
@@ -867,7 +884,7 @@ def run() -> dict[str, Any]:
         )
         common = {
             "schema_version": 1,
-            "kind": "passage_handoff_candidate_hidden_verifier_v1_result",
+            "kind": "passage_handoff_candidate_hidden_verifier_v2_result",
             "date": "2026-11-08",
             "train_candidate_population": _population(train_records),
             "train_metrics": train_metrics,
@@ -904,7 +921,7 @@ def run() -> dict[str, Any]:
             validation_gate=validation_gate,
         )
         independent_baseline, independent_candidate, independent_candidate_stats = _evaluate_split(
-            "hidden-verifier-v1-independent-dev",
+            "hidden-verifier-v2-independent-dev",
             int(PROTOCOL["independent_dev_seed"]),
             PROTOCOL["independent_dev"],
             state,
@@ -924,7 +941,7 @@ def run() -> dict[str, Any]:
         if acceptance["pass"]:
             torch.save(
                 {
-                    "kind": "passage_handoff_candidate_hidden_verifier_v1_branch",
+                    "kind": "passage_handoff_candidate_hidden_verifier_v2_branch",
                     "source_p065_sha256": source_digest,
                     "protocol": PROTOCOL,
                     "selected_state_sha256": selected_sha,
