@@ -1,0 +1,2044 @@
+{
+  "data_policy": {
+    "actor_identity_in_model_inputs": false,
+    "population_disposition": "consumed 9401 train/validation splits used for diagnosis only; never candidate selection",
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "does_not_support_fresh_owned_endpoint_trial",
+  "history": [
+    {
+      "epoch": 0,
+      "train_loss": null,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 4,
+            "tn": 0,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 69,
+            "tn": 8,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 14,
+            "tn": 5,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 92,
+        "precision": 0.12380952380952381,
+        "recall": 0.7222222222222222,
+        "tn": 15,
+        "tp": 13
+      },
+      "validation_key": [
+        92,
+        14,
+        5
+      ]
+    },
+    {
+      "epoch": 1,
+      "train_loss": 1.1406916379928589,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 67,
+            "tn": 10,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 14,
+            "tn": 5,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 88,
+        "precision": 0.12871287128712872,
+        "recall": 0.7222222222222222,
+        "tn": 19,
+        "tp": 13
+      },
+      "validation_key": [
+        88,
+        14,
+        5
+      ]
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.1359810829162598,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 66,
+            "tn": 11,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 14,
+            "tn": 5,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 87,
+        "precision": 0.13,
+        "recall": 0.7222222222222222,
+        "tn": 20,
+        "tp": 13
+      },
+      "validation_key": [
+        87,
+        14,
+        5
+      ]
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.1313157081604004,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 66,
+            "tn": 11,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 13,
+            "tn": 6,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 86,
+        "precision": 0.13131313131313133,
+        "recall": 0.7222222222222222,
+        "tn": 21,
+        "tp": 13
+      },
+      "validation_key": [
+        86,
+        13,
+        5
+      ]
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.1267009973526,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 65,
+            "tn": 12,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 84,
+        "precision": 0.13402061855670103,
+        "recall": 0.7222222222222222,
+        "tn": 23,
+        "tp": 13
+      },
+      "validation_key": [
+        84,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.122122883796692,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 64,
+            "tn": 13,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 83,
+        "precision": 0.13541666666666666,
+        "recall": 0.7222222222222222,
+        "tn": 24,
+        "tp": 13
+      },
+      "validation_key": [
+        83,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.117569088935852,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 81,
+        "precision": 0.13829787234042554,
+        "recall": 0.7222222222222222,
+        "tn": 26,
+        "tp": 13
+      },
+      "validation_key": [
+        81,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 7,
+      "train_loss": 1.113039493560791,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 81,
+        "precision": 0.13829787234042554,
+        "recall": 0.7222222222222222,
+        "tn": 26,
+        "tp": 13
+      },
+      "validation_key": [
+        81,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 8,
+      "train_loss": 1.1085789203643799,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 81,
+        "precision": 0.13829787234042554,
+        "recall": 0.7222222222222222,
+        "tn": 26,
+        "tp": 13
+      },
+      "validation_key": [
+        81,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 9,
+      "train_loss": 1.10420560836792,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 81,
+        "precision": 0.13829787234042554,
+        "recall": 0.7222222222222222,
+        "tn": 26,
+        "tp": 13
+      },
+      "validation_key": [
+        81,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 10,
+      "train_loss": 1.0998669862747192,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 12,
+            "tn": 7,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 81,
+        "precision": 0.13829787234042554,
+        "recall": 0.7222222222222222,
+        "tn": 26,
+        "tp": 13
+      },
+      "validation_key": [
+        81,
+        12,
+        5
+      ]
+    },
+    {
+      "epoch": 11,
+      "train_loss": 1.0955637693405151,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 62,
+            "tn": 15,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 80,
+        "precision": 0.13978494623655913,
+        "recall": 0.7222222222222222,
+        "tn": 27,
+        "tp": 13
+      },
+      "validation_key": [
+        80,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 12,
+      "train_loss": 1.091289758682251,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 61,
+            "tn": 16,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 79,
+        "precision": 0.14130434782608695,
+        "recall": 0.7222222222222222,
+        "tn": 28,
+        "tp": 13
+      },
+      "validation_key": [
+        79,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 13,
+      "train_loss": 1.087057113647461,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 61,
+            "tn": 16,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 79,
+        "precision": 0.14130434782608695,
+        "recall": 0.7222222222222222,
+        "tn": 28,
+        "tp": 13
+      },
+      "validation_key": [
+        79,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 14,
+      "train_loss": 1.0828689336776733,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 60,
+            "tn": 17,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 2,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 78,
+        "precision": 0.14285714285714285,
+        "recall": 0.7222222222222222,
+        "tn": 29,
+        "tp": 13
+      },
+      "validation_key": [
+        78,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 15,
+      "train_loss": 1.078712821006775,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 3,
+            "tn": 1,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 58,
+            "tn": 19,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 75,
+        "precision": 0.14772727272727273,
+        "recall": 0.7222222222222222,
+        "tn": 32,
+        "tp": 13
+      },
+      "validation_key": [
+        75,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 16,
+      "train_loss": 1.0745810270309448,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 56,
+            "tn": 21,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 72,
+        "precision": 0.15294117647058825,
+        "recall": 0.7222222222222222,
+        "tn": 35,
+        "tp": 13
+      },
+      "validation_key": [
+        72,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 17,
+      "train_loss": 1.0704755783081055,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 55,
+            "tn": 22,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 71,
+        "precision": 0.15476190476190477,
+        "recall": 0.7222222222222222,
+        "tn": 36,
+        "tp": 13
+      },
+      "validation_key": [
+        71,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 18,
+      "train_loss": 1.0664209127426147,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 54,
+            "tn": 23,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 11,
+            "tn": 8,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 70,
+        "precision": 0.1566265060240964,
+        "recall": 0.7222222222222222,
+        "tn": 37,
+        "tp": 13
+      },
+      "validation_key": [
+        70,
+        11,
+        5
+      ]
+    },
+    {
+      "epoch": 19,
+      "train_loss": 1.0624088048934937,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 53,
+            "tn": 24,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 68,
+        "precision": 0.16049382716049382,
+        "recall": 0.7222222222222222,
+        "tn": 39,
+        "tp": 13
+      },
+      "validation_key": [
+        68,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 20,
+      "train_loss": 1.058423638343811,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 53,
+            "tn": 24,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 68,
+        "precision": 0.16049382716049382,
+        "recall": 0.7222222222222222,
+        "tn": 39,
+        "tp": 13
+      },
+      "validation_key": [
+        68,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 21,
+      "train_loss": 1.0545086860656738,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 52,
+            "tn": 25,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 67,
+        "precision": 0.1625,
+        "recall": 0.7222222222222222,
+        "tn": 40,
+        "tp": 13
+      },
+      "validation_key": [
+        67,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 22,
+      "train_loss": 1.0506328344345093,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 49,
+            "tn": 28,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 64,
+        "precision": 0.16883116883116883,
+        "recall": 0.7222222222222222,
+        "tn": 43,
+        "tp": 13
+      },
+      "validation_key": [
+        64,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 23,
+      "train_loss": 1.0467900037765503,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 48,
+            "tn": 29,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 63,
+        "precision": 0.17105263157894737,
+        "recall": 0.7222222222222222,
+        "tn": 44,
+        "tp": 13
+      },
+      "validation_key": [
+        63,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 24,
+      "train_loss": 1.0429977178573608,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 2,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 46,
+            "tn": 31,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 2,
+            "tn": 3,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 61,
+        "precision": 0.17567567567567569,
+        "recall": 0.7222222222222222,
+        "tn": 46,
+        "tp": 13
+      },
+      "validation_key": [
+        61,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 25,
+      "train_loss": 1.0392394065856934,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 46,
+            "tn": 31,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 0,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 59,
+        "precision": 0.18055555555555555,
+        "recall": 0.7222222222222222,
+        "tn": 48,
+        "tp": 13
+      },
+      "validation_key": [
+        59,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 26,
+      "train_loss": 1.0355263948440552,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 44,
+            "tn": 33,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 56,
+        "precision": 0.18840579710144928,
+        "recall": 0.7222222222222222,
+        "tn": 51,
+        "tp": 13
+      },
+      "validation_key": [
+        56,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 27,
+      "train_loss": 1.0318468809127808,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 42,
+            "tn": 35,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 10,
+            "tn": 9,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 54,
+        "precision": 0.19402985074626866,
+        "recall": 0.7222222222222222,
+        "tn": 53,
+        "tp": 13
+      },
+      "validation_key": [
+        54,
+        10,
+        5
+      ]
+    },
+    {
+      "epoch": 28,
+      "train_loss": 1.0281929969787598,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 41,
+            "tn": 36,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 9,
+            "tn": 10,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 52,
+        "precision": 0.2,
+        "recall": 0.7222222222222222,
+        "tn": 55,
+        "tp": 13
+      },
+      "validation_key": [
+        52,
+        9,
+        5
+      ]
+    },
+    {
+      "epoch": 29,
+      "train_loss": 1.024559497833252,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 39,
+            "tn": 38,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 9,
+            "tn": 10,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 50,
+        "precision": 0.20634920634920634,
+        "recall": 0.7222222222222222,
+        "tn": 57,
+        "tp": 13
+      },
+      "validation_key": [
+        50,
+        9,
+        5
+      ]
+    },
+    {
+      "epoch": 30,
+      "train_loss": 1.0209742784500122,
+      "validation": {
+        "by_family": {
+          "archive_failure": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "continuous_stream": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 3,
+            "tp": 0
+          },
+          "dense_crowd": {
+            "fn": 0,
+            "fp": 38,
+            "tn": 39,
+            "tp": 0
+          },
+          "handoff_decoy": {
+            "fn": 0,
+            "fp": 9,
+            "tn": 10,
+            "tp": 0
+          },
+          "local_multiplicity": {
+            "fn": 0,
+            "fp": 1,
+            "tn": 4,
+            "tp": 0
+          },
+          "multi_crossing": {
+            "fn": 0,
+            "fp": 0,
+            "tn": 1,
+            "tp": 0
+          },
+          "subject_handoff_gap": {
+            "fn": 5,
+            "fp": 0,
+            "tn": 0,
+            "tp": 13
+          }
+        },
+        "fn": 5,
+        "fp": 49,
+        "precision": 0.20967741935483872,
+        "recall": 0.7222222222222222,
+        "tn": 58,
+        "tp": 13
+      },
+      "validation_key": [
+        49,
+        9,
+        5
+      ]
+    }
+  ],
+  "interpretation": "This is an information/training diagnostic only. A pass justifies a fresh-seed candidate that preserves individual endpoint slots and trains pair-or-null ownership jointly with event safety. A failure closes this ownership revisit before fresh candidate seeds are consumed.",
+  "kind": "passage_handoff_owned_endpoint_null_information_v1_result",
+  "parent_9401_freeze": "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-freeze-20261108.json",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "decision_threshold": "pair_max_logit > learned_null_logit; fixed at zero margin",
+    "epochs": 30,
+    "learning_rate": 0.0003,
+    "model_seed": 2026129490,
+    "negative_population": "handoff decoys plus broad groups outside every physical exit association window",
+    "null_loss_multiplier": 1.5,
+    "pair_window_ms": 3000.0,
+    "positive_population": "single-subject handoff-gap worlds only",
+    "weight_decay": 0.001
+  },
+  "question": "Can individual anonymous endpoint pairs reject null handoffs with zero validation false accepts while retaining useful handoff recall?",
+  "schema_version": 1,
+  "selected_epoch": 30,
+  "selected_validation": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tn": 1,
+        "tp": 0
+      },
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 1,
+        "tn": 3,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "fn": 0,
+        "fp": 38,
+        "tn": 39,
+        "tp": 0
+      },
+      "handoff_decoy": {
+        "fn": 0,
+        "fp": 9,
+        "tn": 10,
+        "tp": 0
+      },
+      "local_multiplicity": {
+        "fn": 0,
+        "fp": 1,
+        "tn": 4,
+        "tp": 0
+      },
+      "multi_crossing": {
+        "fn": 0,
+        "fp": 0,
+        "tn": 1,
+        "tp": 0
+      },
+      "subject_handoff_gap": {
+        "fn": 5,
+        "fp": 0,
+        "tn": 0,
+        "tp": 13
+      }
+    },
+    "fn": 5,
+    "fp": 49,
+    "precision": 0.20967741935483872,
+    "recall": 0.7222222222222222,
+    "tn": 58,
+    "tp": 13
+  },
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_population": {
+    "families": {
+      "archive_failure": {
+        "negative": 1,
+        "positive": 0
+      },
+      "continuous_stream": {
+        "negative": 10,
+        "positive": 0
+      },
+      "dense_crowd": {
+        "negative": 138,
+        "positive": 0
+      },
+      "handoff_decoy": {
+        "negative": 51,
+        "positive": 0
+      },
+      "local_multiplicity": {
+        "negative": 5,
+        "positive": 0
+      },
+      "multi_crossing": {
+        "negative": 5,
+        "positive": 0
+      },
+      "subject_handoff_gap": {
+        "negative": 0,
+        "positive": 18
+      }
+    },
+    "groups": 228,
+    "negative": 210,
+    "positive": 18
+  },
+  "validation_population": {
+    "families": {
+      "archive_failure": {
+        "negative": 1,
+        "positive": 0
+      },
+      "continuous_stream": {
+        "negative": 4,
+        "positive": 0
+      },
+      "dense_crowd": {
+        "negative": 77,
+        "positive": 0
+      },
+      "handoff_decoy": {
+        "negative": 19,
+        "positive": 0
+      },
+      "local_multiplicity": {
+        "negative": 5,
+        "positive": 0
+      },
+      "multi_crossing": {
+        "negative": 1,
+        "positive": 0
+      },
+      "subject_handoff_gap": {
+        "negative": 0,
+        "positive": 18
+      }
+    },
+    "groups": 125,
+    "negative": 107,
+    "positive": 18
+  }
+}
