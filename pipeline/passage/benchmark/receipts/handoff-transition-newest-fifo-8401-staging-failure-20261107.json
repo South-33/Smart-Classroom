@@ -1,31 +1,42 @@
 {
   "date": "2026-11-07",
-  "kind": "passage_handoff_transition_newest_fifo_8401_staging_failure",
-  "schema_version": 1,
   "decision": "retire_entire_8401_family_conservatively",
-  "source_commit": "0be5c0b6",
-  "seed_family": {
-    "train": 2026128401,
-    "validation": 2026128402,
-    "independent_dev": 2026128403,
-    "model": 2026128404
-  },
-  "seed_disposition": "entire 8401 family retired; failure occurred before the first generated world, but no seed in the family may be reused",
   "failure": {
-    "stage": "building_train",
-    "first_build_progress_emitted": false,
-    "new_dataset_cache_written": false,
-    "validation_generated": false,
-    "training_started": false,
-    "independent_dev_generated": false,
-    "reviewed_real_used": false,
+    "cause": "A dataset worker could not resolve the relative default tracker-config path even though the main-process freeze preflight had already read and hashed that source file. The exact worker cwd transition was not established; the actionable defect is that the trainer default depended on process cwd.",
     "exception": "FileNotFoundError: pipeline/tracking/tracktrack.yaml",
-    "cause": "A dataset worker could not resolve the relative default tracker-config path even though the main-process freeze preflight had already read and hashed that source file. The exact worker cwd transition was not established; the actionable defect is that the trainer default depended on process cwd."
+    "first_build_progress_emitted": false,
+    "independent_dev_generated": false,
+    "new_dataset_cache_written": false,
+    "reviewed_real_used": false,
+    "stage": "building_train",
+    "training_started": false,
+    "validation_generated": false
   },
-  "runtime_after_failure": {
-    "experiment_service": "failed",
-    "smartcampus_engine_service": "active"
+  "kind": "passage_handoff_transition_newest_fifo_8401_staging_failure",
+  "next_action": "Keep the newest-first model candidate unchanged, bind it to fresh 8501-family seeds, make the shared trainer default resolve tracktrack.yaml from the repository root, and launch only after a complete isolated tree plus all frozen source hashes verify.",
+  "post_failure_reuse_abort": {
+    "build_progress_emitted": false,
+    "independent_dev_generated": false,
+    "new_dataset_cache_written": false,
+    "production_restored": true,
+    "reason": "The restart passed environment/freeze preflight, but was stopped immediately after the prior 8401 environment failure was recognized as seed-family-consuming under the project hygiene precedent.",
+    "started_at": "2026-11-07T08:50:07+07:00",
+    "stopped_at": "2026-11-07T08:50:37+07:00",
+    "training_started": false,
+    "validation_generated": false
   },
   "production_action": "none_P065_retained",
-  "next_action": "Keep the newest-first model candidate unchanged, bind it to fresh 8501-family seeds, and make the shared trainer default resolve tracktrack.yaml from the repository root before re-freezing. Launch only after the complete isolated tree and frozen source hashes verify."
+  "runtime_after_failure": {
+    "experiment_service": "failed/inactive after intentional stop",
+    "smartcampus_engine_service": "active"
+  },
+  "schema_version": 1,
+  "seed_disposition": "entire 8401 family retired; first launch failed before world 1 and a later accidental restart was aborted before any build-progress row or dataset cache; do not reuse any seed in this family",
+  "seed_family": {
+    "independent_dev": 2026128403,
+    "model": 2026128404,
+    "train": 2026128401,
+    "validation": 2026128402
+  },
+  "source_commit": "0be5c0b6"
 }

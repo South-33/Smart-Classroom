@@ -551,7 +551,7 @@
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json": "9d0e04f542caad9bec6d312d79da0fbac52a36892b378ab1e74dd8fa8cdc2761",
     "pipeline/passage/benchmark/receipts/handoff-transition-dispersion-fifo-8201-early-stop-20261107.json": "5b2a67f463d8c09c67b0d0c6a7056e482f53d37355a4fa5ea9d4db8ea4255d0a",
     "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-8301-superseded-20261107.json": "4506b43bafa9d36018a378ed5bb7bab8a547f03d6dd6d298308185834545fb57",
-    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-8401-staging-failure-20261107.json": "ee7f9f35bea8847bae608206c84ec3830fd9ecae24f8a795042fa16ec14a4aa5",
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-8401-staging-failure-20261107.json": "81decc1eaaf3bee5880e55a47b410004a855f4a6c0aab83b5c795940b15d9e97",
     "pipeline/passage/benchmark/receipts/handoff-within-tick-dispersion-diagnostic-v1-result-20261107.json": "19acde6330bfc640633f0c3785b8980ac784ef10096a15af3bc0ec1cd1571ee3",
     "pipeline/passage/experiment/handoff_transition_ambiguity_gate/run.py": "74292600e7e5c914a4dd89e828d11deea2dd5371cc413a7ffa70315e93f1756d",
     "pipeline/passage/experiment/handoff_transition_decoy_fifo/run.py": "ec17416e7a19d6102af9752ad48120aae28ae2f7a95b1b6978d325de6e7c63a4",
@@ -587,7 +587,7 @@
   ],
   "staging_failure_evidence": {
     "decision": "retire_entire_8401_family_conservatively",
-    "next_action": "Keep the newest-first model candidate unchanged, bind it to fresh 8501-family seeds, and make the shared trainer default resolve tracktrack.yaml from the repository root before re-freezing. Launch only after the complete isolated tree and frozen source hashes verify.",
+    "next_action": "Keep the newest-first model candidate unchanged, bind it to fresh 8501-family seeds, make the shared trainer default resolve tracktrack.yaml from the repository root, and launch only after a complete isolated tree plus all frozen source hashes verify.",
     "path": "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-8401-staging-failure-20261107.json",
     "retired_seed_family": {
       "independent_dev": 2026128403,
@@ -595,7 +595,7 @@
       "train": 2026128401,
       "validation": 2026128402
     },
-    "sha256": "ee7f9f35bea8847bae608206c84ec3830fd9ecae24f8a795042fa16ec14a4aa5"
+    "sha256": "81decc1eaaf3bee5880e55a47b410004a855f4a6c0aab83b5c795940b15d9e97"
   },
   "status": "frozen_before_fresh_synthetic_generation",
   "technical_smoke": {
