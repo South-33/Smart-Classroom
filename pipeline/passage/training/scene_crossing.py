@@ -828,6 +828,26 @@ class _SequenceDataset(Dataset):
         return self.examples[index]
 
 
+class _TeacherLogitDataset(Dataset):
+    """Pair immutable examples with frozen-source logits computed once per run."""
+
+    def __init__(
+        self,
+        examples: Sequence[SceneCrossingExample],
+        teacher_logits_rows: Sequence[torch.Tensor],
+    ) -> None:
+        if len(examples) != len(teacher_logits_rows):
+            raise ValueError("scene crossing example/teacher-logit counts differ")
+        self.examples = list(examples)
+        self.teacher_logits_rows = list(teacher_logits_rows)
+
+    def __len__(self) -> int:
+        return len(self.examples)
+
+    def __getitem__(self, index: int) -> tuple[SceneCrossingExample, torch.Tensor]:
+        return self.examples[index], self.teacher_logits_rows[index]
+
+
 SOURCE_PRESERVATION_NONE = 0
 SOURCE_PRESERVATION_FULL = 1
 SOURCE_PRESERVATION_NOINCREASE = 2
@@ -908,6 +928,34 @@ def _collate(batch: Sequence[SceneCrossingExample]):
         train_weights,
         source_preservation_mode,
     )
+
+
+def _collate_with_teacher(
+    batch: Sequence[tuple[SceneCrossingExample, torch.Tensor]],
+):
+    examples = [example for example, _teacher_logits in batch]
+    collated = _collate(examples)
+    max_steps = int(collated[0].shape[1])
+    teacher_logits = torch.zeros(
+        (
+            len(batch),
+            max_steps,
+            len(DIRECTIONS),
+            len(EVENT_LANES),
+        ),
+        dtype=torch.float32,
+    )
+    for batch_index, (example, logits) in enumerate(batch):
+        length = len(example.timestamps_ms)
+        expected = (length, len(DIRECTIONS), len(EVENT_LANES))
+        if tuple(logits.shape) != expected:
+            raise ValueError(
+                "cached teacher logits must match scene crossing sequence shape"
+            )
+        teacher_logits[batch_index, :length] = logits.to(
+            dtype=torch.float32, device="cpu"
+        )
+    return (*collated, teacher_logits)
 
 
 def _event_positive_weights(
@@ -1078,30 +1126,41 @@ def _dataset_source_preservation_kl(
     *,
     batch_size: int,
     device: torch.device,
+    teacher_logits_rows: Sequence[torch.Tensor] | None = None,
 ) -> float:
     model.eval()
     teacher.eval()
+    dataset: Dataset
+    collate_fn: Callable[..., Any]
+    if teacher_logits_rows is None:
+        dataset = _SequenceDataset(examples)
+        collate_fn = _collate
+    else:
+        dataset = _TeacherLogitDataset(examples, teacher_logits_rows)
+        collate_fn = _collate_with_teacher
     loader = DataLoader(
-        _SequenceDataset(examples),
+        dataset,
         batch_size=batch_size,
         shuffle=False,
-        collate_fn=_collate,
+        collate_fn=collate_fn,
         pin_memory=device.type == "cuda",
     )
     non_blocking = device.type == "cuda"
     loss_sum = 0.0
     preserved_steps = 0
-    for (
-        people,
-        people_mask,
-        camera_meta,
-        lifecycle_events,
-        _event_labels,
-        _event_supervision_mask,
-        _valid,
-        _train_weights,
-        source_preservation_mode,
-    ) in loader:
+    for batch in loader:
+        (
+            people,
+            people_mask,
+            camera_meta,
+            lifecycle_events,
+            _event_labels,
+            _event_supervision_mask,
+            _valid,
+            _train_weights,
+            source_preservation_mode,
+            *cached_teacher,
+        ) = batch
         people = people.to(device, non_blocking=non_blocking)
         people_mask = people_mask.to(device, non_blocking=non_blocking)
         camera_meta = camera_meta.to(device, non_blocking=non_blocking)
@@ -1110,7 +1169,10 @@ def _dataset_source_preservation_kl(
             device, non_blocking=non_blocking
         )
         student_logits = model(people, people_mask, camera_meta, lifecycle_events)
-        teacher_logits = teacher(people, people_mask, camera_meta, lifecycle_events)
+        if cached_teacher:
+            teacher_logits = cached_teacher[0].to(device, non_blocking=non_blocking)
+        else:
+            teacher_logits = teacher(people, people_mask, camera_meta, lifecycle_events)
         loss = _source_preservation_kl(
             student_logits,
             teacher_logits,
@@ -1150,15 +1212,31 @@ def train_model(
     model = SceneCrossingModel() if initial_model is None else initial_model
     model = model.to(device)
     source_teacher = None
+    train_teacher_logits: list[torch.Tensor] | None = None
+    dev_teacher_logits: list[torch.Tensor] | None = None
     if source_preservation_weight > 0.0:
         source_teacher = deepcopy(initial_model if initial_model is not None else model).to(device).eval()
         source_teacher.requires_grad_(False)
+        train_teacher_logits = _logits_for_examples(
+            source_teacher, examples, device=device
+        )
+        dev_teacher_logits = _logits_for_examples(
+            source_teacher, dev_examples, device=device
+        )
     positive_weights = _event_positive_weights(examples).to(device)
+    train_dataset: Dataset
+    train_collate_fn: Callable[..., Any]
+    if train_teacher_logits is None:
+        train_dataset = _SequenceDataset(examples)
+        train_collate_fn = _collate
+    else:
+        train_dataset = _TeacherLogitDataset(examples, train_teacher_logits)
+        train_collate_fn = _collate_with_teacher
     loader = DataLoader(
-        _SequenceDataset(examples),
+        train_dataset,
         batch_size=batch_size,
         shuffle=True,
-        collate_fn=_collate,
+        collate_fn=train_collate_fn,
         generator=torch.Generator().manual_seed(model_seed),
         pin_memory=device.type == "cuda",
     )
@@ -1177,6 +1255,7 @@ def train_model(
                 "positive_weights": positive_weights.cpu().tolist(),
                 "model_seed": model_seed,
                 "source_preservation_weight": source_preservation_weight,
+                "source_teacher_logits_cached": train_teacher_logits is not None,
             }
         ),
         flush=True,
@@ -1212,6 +1291,7 @@ def train_model(
                 dev_examples,
                 batch_size=batch_size,
                 device=device,
+                teacher_logits_rows=dev_teacher_logits,
             )
         )
         initial_dev_loss = (
@@ -1245,17 +1325,19 @@ def train_model(
         model.train()
         loss_sum = 0.0
         valid_sum = 0
-        for (
-            people,
-            people_mask,
-            camera_meta,
-            lifecycle_events,
-            event_labels,
-            event_supervision_mask,
-            valid,
-            train_weights,
-            source_preservation_mode,
-        ) in loader:
+        for batch in loader:
+            (
+                people,
+                people_mask,
+                camera_meta,
+                lifecycle_events,
+                event_labels,
+                event_supervision_mask,
+                valid,
+                train_weights,
+                source_preservation_mode,
+                *cached_teacher,
+            ) = batch
             people = people.to(device, non_blocking=non_blocking)
             people_mask = people_mask.to(device, non_blocking=non_blocking)
             camera_meta = camera_meta.to(device, non_blocking=non_blocking)
@@ -1279,10 +1361,15 @@ def train_model(
             )
             preservation_kl = event_logits.sum() * 0.0
             if source_teacher is not None:
-                with torch.inference_mode():
-                    teacher_logits = source_teacher(
-                        people, people_mask, camera_meta, lifecycle_events
+                if cached_teacher:
+                    teacher_logits = cached_teacher[0].to(
+                        device, non_blocking=non_blocking
                     )
+                else:
+                    with torch.inference_mode():
+                        teacher_logits = source_teacher(
+                            people, people_mask, camera_meta, lifecycle_events
+                        )
                 preservation_kl = _source_preservation_kl(
                     event_logits,
                     teacher_logits,
@@ -1313,6 +1400,7 @@ def train_model(
                 dev_examples,
                 batch_size=batch_size,
                 device=device,
+                teacher_logits_rows=dev_teacher_logits,
             )
         )
         dev_loss = dev_focal_loss + source_preservation_weight * dev_preservation_kl

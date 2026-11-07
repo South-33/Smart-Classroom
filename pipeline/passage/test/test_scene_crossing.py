@@ -76,6 +76,7 @@ from pipeline.passage.training.scene_crossing import (
     _atomic_torch_save,
     _example_cache_binding,
     _collate,
+    _collate_with_teacher,
     _event_focal_loss,
     _event_positive_weights,
     _event_targets_for,
@@ -2798,6 +2799,75 @@ def test_scene_crossing_source_preservation_kl_is_zero_at_teacher_and_positive_a
 
     assert identical.item() == pytest.approx(0.0, abs=1e-6)
     assert drifted.item() > 0.0
+
+
+def test_scene_crossing_cached_teacher_logits_match_live_batched_teacher() -> None:
+    generator = torch.Generator().manual_seed(8127)
+    examples = []
+    for index, steps in enumerate((3, 7)):
+        labels = torch.zeros((steps, len(DIRECTIONS), len(EVENT_LANES)))
+        examples.append(
+            SceneCrossingExample(
+                world_id=f"teacher-cache-{index}",
+                family="ordinary",
+                timestamps_ms=torch.arange(steps, dtype=torch.float64) * 50.0,
+                people=torch.randn(
+                    steps,
+                    len(CAMERA_ROLES),
+                    MAX_PEOPLE,
+                    PERSON_DIM,
+                    generator=generator,
+                ),
+                people_mask=torch.rand(
+                    steps,
+                    len(CAMERA_ROLES),
+                    MAX_PEOPLE,
+                    generator=generator,
+                )
+                > 0.4,
+                camera_meta=torch.randn(
+                    steps,
+                    len(CAMERA_ROLES),
+                    CAMERA_META_DIM,
+                    generator=generator,
+                ),
+                event_labels=labels,
+                event_supervision_mask=torch.ones_like(labels),
+                truth_events=(),
+                observable_event_keys=frozenset(),
+            )
+        )
+
+    teacher = SceneCrossingModel().eval()
+    with torch.inference_mode():
+        cached_rows = [
+            teacher(
+                example.people.unsqueeze(0),
+                example.people_mask.unsqueeze(0),
+                example.camera_meta.unsqueeze(0),
+            )[0]
+            for example in examples
+        ]
+        (
+            people,
+            people_mask,
+            camera_meta,
+            lifecycle_events,
+            _labels,
+            _supervision,
+            valid,
+            _weights,
+            _preservation,
+            cached_teacher,
+        ) = _collate_with_teacher(tuple(zip(examples, cached_rows, strict=True)))
+        live_teacher = teacher(people, people_mask, camera_meta, lifecycle_events)
+
+    torch.testing.assert_close(
+        cached_teacher[valid],
+        live_teacher[valid],
+        rtol=0.0,
+        atol=1e-6,
+    )
 
 
 def test_scene_crossing_noincrease_preservation_allows_lower_logits_only() -> None:
