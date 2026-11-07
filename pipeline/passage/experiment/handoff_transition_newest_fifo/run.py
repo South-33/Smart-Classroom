@@ -1,12 +1,13 @@
-"""Fresh-seed full-source-batch handoff challenger for frozen P065.
+"""Fresh-seed newest-first anonymous handoff challenger for frozen P065.
 
 The 8201 dispersion FIFO still moved broad dense decisions before it recovered any
-sparse-handoff truth. This challenger keeps its 3 s age-separated FIFO, anonymous
-dispersion representation, supervision, decoder, thresholds, selector, and
-400-parameter residual. The only behavioral change is stricter ambiguity handling:
-the learned exit residual is allowed only when a destination birth consumes the
-entire original source-loss batch. Partial source-batch consumption produces zero
-learned residual instead of a fractional residual.
+sparse-handoff truth. Historical consumed-train diagnostics show that oldest-first
+consumption is itself a lossy choice: when several anonymous inside-loss batches are
+pending, selecting the newest capacity produces a materially more exit-relevant
+transition token. This challenger keeps the 8201 representation, bounded 3 s state,
+one-shot consumption, partial-source-batch gate, supervision, decoder, thresholds,
+selector, and 400-parameter residual unchanged. Only birth consumption order changes
+from oldest pending capacity first to newest pending capacity first.
 
 No tracker-ID value, cross-camera correspondence, recognition identity, route
 identity or ReID enters the learned representation.
@@ -51,6 +52,12 @@ AMBIGUITY_REJECTION = ROOT / (
 DISPERSION_REJECTION = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-dispersion-fifo-8201-early-stop-20261107.json"
 )
+NEWEST_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-newest-first-fifo-diagnostic-v1-result-20261107.json"
+)
+FULL_BATCH_RETIREMENT = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-8301-superseded-20261107.json"
+)
 SELECTOR_EVIDENCE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json"
 )
@@ -67,32 +74,32 @@ ENV_FAILURE_EVIDENCE = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-7801-env-failure-20261107.json"
 )
 FREEZE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-v1-freeze-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-freeze-20261107.json"
 )
 RESULT = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-v1-result-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-result-20261107.json"
 )
 RUN_STATE = ROOT / (
-    "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-v1-run-state-20261107.json"
+    "pipeline/passage/benchmark/receipts/handoff-transition-newest-fifo-v1-run-state-20261107.json"
 )
 SELECTED_STATE = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-full-batch-fifo-v1-selected-20261107.pt"
+    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-v1-selected-20261107.pt"
 )
 BRANCH = ROOT / (
-    "pipeline/passage/output/tmp/handoff-transition-full-batch-fifo-v1-branch-20261107.pt"
+    "pipeline/passage/output/tmp/handoff-transition-newest-fifo-v1-branch-20261107.pt"
 )
 
-DEBUG_SEED = 2026128390
-EXPERIMENT_PREFIX = "handoff-transition-full-batch-fifo-v1"
+DEBUG_SEED = 2026128590
+EXPERIMENT_PREFIX = "handoff-transition-newest-fifo-v1"
 PROTOCOL = deepcopy(parent.PROTOCOL)
 PROTOCOL.update({
-    "train_seed": 2026128301,
-    "validation_seed": 2026128302,
-    "independent_dev_seed": 2026128303,
-    "model_seed": 2026128304,
+    "train_seed": 2026128401,
+    "validation_seed": 2026128402,
+    "independent_dev_seed": 2026128403,
+    "model_seed": 2026128404,
     "split_namespace": EXPERIMENT_PREFIX,
-    "ambiguity_gate_policy": "full_source_batch_consumption_only_v1",
-    "full_consumption_gate_tolerance": 1e-6,
+    "ambiguity_gate_policy": "partial_consumption_original_source_batch_fraction_v1",
+    "consumption_policy": "newest_pending_capacity_first_v1",
     "selection_policy": "safety_budget_excess_then_required_recall_v1",
     "dispersion_policy": "source_batch_mean_mad_nvx_vh_cx_height_span_v1",
 })
@@ -109,6 +116,8 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-within-tick-dispersion-diagnostic-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-8101-early-stop-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-dispersion-fifo-8201-early-stop-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-newest-first-fifo-diagnostic-v1-result-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-8301-superseded-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-selection-gate-consistency-audit-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-decoy-fifo-v1-early-stop-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-ambiguity-gate-seed-retirement-20261107.json",
@@ -243,10 +252,10 @@ def _selective_training_examples(source, examples, *, thresholds, prominence, de
     ], stats
 
 
-class HandoffFullBatchFifoDirectionalModel(
+class HandoffNewestFifoDirectionalModel(
     parent.HandoffAgeFifoTransitionResidualDirectionalModel
 ):
-    """8101 FIFO plus one anonymous same-tick motion/geometry spread scalar."""
+    """8201 representation with newest-first anonymous loss consumption."""
 
     TRANSITION_DIM = 21
 
@@ -304,6 +313,10 @@ class HandoffFullBatchFifoDirectionalModel(
             take = torch.minimum(oldest, (amount[:, None] - before).clamp(min=0.0))
             return take.flip(dims=(1,))
 
+        def newest_first_amount(counts: torch.Tensor, amount: torch.Tensor) -> torch.Tensor:
+            before = counts.cumsum(dim=1) - counts
+            return torch.minimum(counts, (amount[:, None] - before).clamp(min=0.0))
+
         for index in range(steps):
             pending_count = torch.cat(
                 (pending_count.new_zeros(batch, 1), pending_count[:, :-1]), dim=1
@@ -341,7 +354,7 @@ class HandoffFullBatchFifoDirectionalModel(
 
             current_birth = outside_birth[:, index]
             birth_count = current_birth[:, 0].clamp(min=0.0)
-            consumed = oldest_first_amount(pending_count, birth_count)
+            consumed = newest_first_amount(pending_count, birth_count)
             matched_count = consumed.sum(dim=1)
             active = matched_count > 1e-9
             safe = matched_count.clamp(min=1e-9)
@@ -350,13 +363,9 @@ class HandoffFullBatchFifoDirectionalModel(
             source_batch_count = (
                 pending_source_batch_count * consumed
             ).sum(dim=1) / safe
-            consumption_fraction = (
+            ambiguity_gate = (
                 matched_count / source_batch_count.clamp(min=1e-9)
             ).clamp(min=0.0, max=1.0)
-            ambiguity_gate = (
-                consumption_fraction
-                >= 1.0 - float(PROTOCOL["full_consumption_gate_tolerance"])
-            ).to(consumption_fraction.dtype)
             ambiguity_gate = ambiguity_gate * active.to(ambiguity_gate.dtype)
             token = torch.cat((
                 matched_count[:, None],
@@ -416,11 +425,11 @@ def _candidate_model(source: live.SceneCrossingDirectionalModel, seed: int):
     torch.manual_seed(int(seed))
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(int(seed))
-    model = HandoffFullBatchFifoDirectionalModel()
+    model = HandoffNewestFifoDirectionalModel()
     loaded = model.load_state_dict(source.state_dict(), strict=False)
     expected = {"transition_input.weight", "transition_head.weight"}
     if set(loaded.missing_keys) != expected or loaded.unexpected_keys:
-        raise RuntimeError(f"unexpected full-batch FIFO load result: {loaded}")
+        raise RuntimeError(f"unexpected newest-first FIFO load result: {loaded}")
     for name, parameter in model.named_parameters():
         parameter.requires_grad_(name in expected)
     return model
@@ -574,7 +583,7 @@ def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
 def _write_state(stage: str, **extra: Any) -> None:
     _write_json(RUN_STATE, {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_full_batch_fifo_v1_run_state",
+        "kind": "passage_handoff_transition_newest_fifo_v1_run_state",
         "date": "2026-11-07",
         "stage": stage,
         "helper_sha256": sha256_file(Path(__file__)),
@@ -691,8 +700,7 @@ def _technical_smoke() -> dict[str, Any]:
             f"token_delta={transition_alias_break}"
         )
 
-    # Clean singleton and full-batch transitions remain enabled, while a partial
-    # source-batch match gets no learned residual.
+    # Preserve the 8101 partial-consumption gate exactly when dispersion is equal.
     steps = 4
     people = torch.zeros(
         1, steps, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_DIM
@@ -750,19 +758,52 @@ def _technical_smoke() -> dict[str, Any]:
     nonzero = single_delta.abs() > 1e-8
     ratios = (multi_delta[nonzero] / single_delta[nonzero]).abs()
     residual_ratio = float(ratios.mean().item()) if bool(nonzero.any()) else 0.0
+
+    # Prove that only consumption order changed. Two singleton source batches are
+    # pending when one destination birth arrives; newest-first must consume the
+    # second source batch while keeping the same one-shot count and gate semantics.
+    ordered = torch.zeros(1, 4, DISPERSION_LIFECYCLE_DIM)
+    ordered_shaped = ordered.reshape(
+        1, 4, len(live.CAMERA_ROLES), len(live.LIFECYCLE_EVENT_KINDS),
+        DISPERSION_FEATURES_PER_BUCKET,
+    )
+    older_descriptor = descriptor.clone()
+    newer_descriptor = descriptor.clone()
+    older_descriptor[5] = 0.2
+    newer_descriptor[5] = 0.8
+    ordered_shaped[0, 0, inside, loss, 0] = 0.125
+    ordered_shaped[0, 0, inside, loss, 1:] = older_descriptor
+    ordered_shaped[0, 1, inside, loss, 0] = 0.125
+    ordered_shaped[0, 1, inside, loss, 1:] = newer_descriptor
+    ordered_shaped[0, 2, outside, birth, 0] = 0.125
+    ordered_shaped[0, 2, outside, birth, 1:] = destination
+    ordered_token, ordered_gate = model._transition_features_and_ambiguity(
+        ordered, torch.zeros(1, 4, 1)
+    )
+    selected_source_cx = float(ordered_token[0, 2, 6].item())
+    selected_source_age = float(ordered_token[0, 2, -1].item())
+    expected_newest_age = float(live.SAMPLE_PERIOD_MS) / float(
+        PROTOCOL["transition_max_age_ms"]
+    )
+    ordered_gate_value = float(ordered_gate[0, 2].item())
     if (
         gate_token_delta > 0.0
         or abs(one_gate - 1.0) > 1e-6
-        or abs(four_gate) > 1e-6
+        or abs(four_gate - 0.25) > 1e-6
         or abs(full_four_gate - 1.0) > 1e-6
         or epoch0_error > 0.0
         or not bool(nonzero.any())
-        or abs(residual_ratio) > 1e-5
+        or abs(residual_ratio - 0.25) > 1e-5
+        or abs(selected_source_cx - 0.8) > 1e-6
+        or abs(selected_source_age - expected_newest_age) > 1e-6
+        or abs(ordered_gate_value - 1.0) > 1e-6
     ):
         raise RuntimeError(
-            "dispersion FIFO invariant smoke failed "
+            "newest-first FIFO invariant smoke failed "
             f"token={gate_token_delta} one={one_gate} partial={four_gate} "
-            f"full={full_four_gate} epoch0={epoch0_error} ratio={residual_ratio}"
+            f"full={full_four_gate} epoch0={epoch0_error} ratio={residual_ratio} "
+            f"source_cx={selected_source_cx} source_age={selected_source_age} "
+            f"order_gate={ordered_gate_value}"
         )
     trainable_parameters = sum(
         parameter.numel() for parameter in model.parameters() if parameter.requires_grad
@@ -781,6 +822,10 @@ def _technical_smoke() -> dict[str, Any]:
         "partial_one_of_four_gate": four_gate,
         "full_four_source_gate": full_four_gate,
         "partial_residual_delta_ratio": residual_ratio,
+        "newest_first_selected_source_cx": selected_source_cx,
+        "newest_first_selected_source_age": selected_source_age,
+        "newest_first_expected_source_age": expected_newest_age,
+        "newest_first_selected_gate": ordered_gate_value,
         "epoch0_max_abs_error_vs_P065": epoch0_error,
         "dispersion_lifecycle_dim": DISPERSION_LIFECYCLE_DIM,
         "transition_dim": model.TRANSITION_DIM,
@@ -937,13 +982,15 @@ def _source_hashes() -> dict[str, str]:
 
 def freeze() -> dict[str, Any]:
     if any(path.exists() for path in (FREEZE, RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
-        raise RuntimeError("full-batch handoff artifacts already exist")
+        raise RuntimeError("newest-first handoff artifacts already exist")
     ambiguity = json.loads(AMBIGUITY_EVIDENCE.read_text(encoding="utf-8"))
     pooling_alias = json.loads(POOLING_ALIAS_EVIDENCE.read_text(encoding="utf-8"))
     pooling_prevalence = json.loads(POOLING_PREVALENCE_EVIDENCE.read_text(encoding="utf-8"))
     dispersion_evidence = json.loads(DISPERSION_EVIDENCE.read_text(encoding="utf-8"))
     ambiguity_rejection = json.loads(AMBIGUITY_REJECTION.read_text(encoding="utf-8"))
     dispersion_rejection = json.loads(DISPERSION_REJECTION.read_text(encoding="utf-8"))
+    newest_evidence = json.loads(NEWEST_EVIDENCE.read_text(encoding="utf-8"))
+    full_batch_retirement = json.loads(FULL_BATCH_RETIREMENT.read_text(encoding="utf-8"))
     selector = json.loads(SELECTOR_EVIDENCE.read_text(encoding="utf-8"))
     rejection = json.loads(DECOY_REJECTION.read_text(encoding="utf-8"))
     seed_retirement = json.loads(SEED_RETIREMENT.read_text(encoding="utf-8"))
@@ -965,6 +1012,12 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("8201 rejection evidence changed")
     if dispersion_rejection.get("reviewed_real_used") is not False:
         raise RuntimeError("8201 rejection unexpectedly used reviewed real")
+    if newest_evidence.get("reviewed_real_used") is not False:
+        raise RuntimeError("newest-first diagnostic unexpectedly used reviewed real")
+    if full_batch_retirement.get("decision") != "retire_after_partial_train_generation":
+        raise RuntimeError("8301 retirement evidence changed")
+    if full_batch_retirement.get("reviewed_real_used") is not False:
+        raise RuntimeError("8301 retirement unexpectedly used reviewed real")
     if selector.get("reviewed_real_used") is not False:
         raise RuntimeError("selector evidence unexpectedly used reviewed real")
     if rejection.get("decision") != "intentional_early_reject_before_independent_dev":
@@ -980,21 +1033,21 @@ def freeze() -> dict[str, Any]:
     smoke = _technical_smoke()
     payload = {
         "schema_version": 1,
-        "kind": "passage_handoff_transition_full_batch_fifo_v1_freeze",
+        "kind": "passage_handoff_transition_newest_fifo_v1_freeze",
         "date": "2026-11-07",
         "status": "frozen_before_fresh_synthetic_generation",
         "question": (
-            "Can requiring complete consumption of the original anonymous source-loss batch "
-            "remove the dense false-event shortcut while preserving clean singleton sparse-handoff "
-            "transitions?"
+            "Can newest-first anonymous one-shot consumption preserve the exit-relevant pending "
+            "loss evidence that oldest-first FIFO obscures, while keeping the zero-regression "
+            "safety budget and sparse-handoff recall target?"
         ),
         "architecture": (
-            "Keep the 8201 3 s age-separated anonymous FIFO, count + nine descriptor means + "
-            "one five-component mean-MAD dispersion scalar, P065 decoder/thresholds, 16-unit "
-            "residual, supervision, and safety-budget-first selector. Keep the 21D transition "
-            "token and 400 trainable parameters unchanged. Replace fractional ambiguity scaling "
-            "with a binary full-consumption gate: the learned residual is enabled only when the "
-            "matched destination capacity consumes the complete original source-loss batch."
+            "Keep the exact 8201 21D anonymous transition token, five-component source-batch "
+            "dispersion scalar, 3 s age-separated bounded state, source-batch partial-consumption "
+            "attenuation, P065 decoder/thresholds, supervision, 16-unit residual and 400 trainable "
+            "parameters. Overflow still drops oldest pending capacity. The only behavioral change "
+            "is that each destination birth consumes newest pending anonymous loss capacity first "
+            "instead of oldest pending capacity first."
         ),
         "protocol": PROTOCOL,
         "validation_gate": VALIDATION_GATE,
@@ -1040,6 +1093,20 @@ def freeze() -> dict[str, Any]:
             "decision": dispersion_rejection["decision"],
             "epoch_5": dispersion_rejection["epoch_observations"]["epoch_5"],
         },
+        "newest_first_diagnostic_evidence": {
+            "path": str(NEWEST_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(NEWEST_EVIDENCE),
+            "historical_transition_population": newest_evidence["historical_transition_population"],
+            "event_window_probe": newest_evidence["group_held_out_event_window_probe"],
+            "causal_probe": newest_evidence["group_held_out_causal_probe"],
+            "independent_recheck": newest_evidence.get("independent_recheck"),
+        },
+        "full_batch_retirement_evidence": {
+            "path": str(FULL_BATCH_RETIREMENT.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(FULL_BATCH_RETIREMENT),
+            "decision": full_batch_retirement["decision"],
+            "seed_family": full_batch_retirement["seed_family"],
+        },
         "selector_evidence": {
             "path": str(SELECTOR_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
             "sha256": _portable_text_sha256(SELECTOR_EVIDENCE),
@@ -1080,8 +1147,8 @@ def freeze() -> dict[str, Any]:
             "their values are never learned, compared across cameras or exposed to this model."
         ),
         "if_validation_fails": (
-            "Reject before independent dev and retire the 8301 family. Do not tune the full-consumption "
-            "tolerance, dispersion components, thresholds, horizon, decoy volume or capacity on consumed "
+            "Reject before independent dev and retire the 8401 family. Do not tune consumption "
+            "order, dispersion components, thresholds, horizon, decoy volume or capacity on consumed "
             "metrics. A next candidate must introduce genuinely new anonymous information or mechanism."
         ),
         "if_validation_passes": (
@@ -1099,11 +1166,11 @@ def freeze() -> dict[str, Any]:
 def _require_freeze() -> dict[str, Any]:
     frozen = json.loads(FREEZE.read_text(encoding="utf-8"))
     if frozen["helper_sha256"] != sha256_file(Path(__file__)):
-        raise RuntimeError("full-batch helper changed after freeze")
+        raise RuntimeError("newest-first helper changed after freeze")
     if frozen["protocol"] != PROTOCOL:
-        raise RuntimeError("full-batch protocol changed after freeze")
+        raise RuntimeError("newest-first protocol changed after freeze")
     if frozen["source_hashes"] != _source_hashes():
-        raise RuntimeError("full-batch source binding changed after freeze")
+        raise RuntimeError("newest-first source binding changed after freeze")
     if frozen["ambiguity_evidence"]["sha256"] != _portable_text_sha256(AMBIGUITY_EVIDENCE):
         raise RuntimeError("ambiguity evidence changed after freeze")
     if frozen["pooling_alias_evidence"]["sha256"] != _portable_text_sha256(POOLING_ALIAS_EVIDENCE):
@@ -1116,6 +1183,10 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("8101 rejection evidence changed after freeze")
     if frozen["dispersion_rejection_evidence"]["sha256"] != _portable_text_sha256(DISPERSION_REJECTION):
         raise RuntimeError("8201 rejection evidence changed after freeze")
+    if frozen["newest_first_diagnostic_evidence"]["sha256"] != _portable_text_sha256(NEWEST_EVIDENCE):
+        raise RuntimeError("newest-first diagnostic evidence changed after freeze")
+    if frozen["full_batch_retirement_evidence"]["sha256"] != _portable_text_sha256(FULL_BATCH_RETIREMENT):
+        raise RuntimeError("8301 retirement evidence changed after freeze")
     if frozen["selector_evidence"]["sha256"] != _portable_text_sha256(SELECTOR_EVIDENCE):
         raise RuntimeError("selector evidence changed after freeze")
     if frozen["decoy_rejection_evidence"]["sha256"] != _portable_text_sha256(DECOY_REJECTION):
@@ -1128,18 +1199,18 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("7801 environment-failure evidence changed after freeze")
     _model, _metadata, digest = parent._source_model()
     if frozen["source_p065"]["sha256"] != digest:
-        raise RuntimeError("P065 changed after full-batch freeze")
+        raise RuntimeError("P065 changed after newest-first freeze")
     return frozen
 
 
 def run() -> dict[str, Any]:
     _require_freeze()
     if any(path.exists() for path in (RESULT, RUN_STATE, SELECTED_STATE, BRANCH)):
-        raise RuntimeError("full-batch handoff fresh artifacts already exist")
+        raise RuntimeError("newest-first handoff fresh artifacts already exist")
     if not torch.cuda.is_available():
-        raise RuntimeError("full-batch handoff selection requires CUDA")
+        raise RuntimeError("newest-first handoff selection requires CUDA")
     device = torch.device("cuda")
-    with parent.exclusive_heavy_job(ROOT, action="handoff-transition-full-batch-fifo-v1"):
+    with parent.exclusive_heavy_job(ROOT, action="handoff-transition-newest-fifo-v1"):
         _write_state("building_train")
         train_broad, train_gap, train_decoy, _train_patterns, train_gap_by_arm = _build_split(
             "train",
@@ -1299,7 +1370,7 @@ def run() -> dict[str, Any]:
         )
         common = {
             "schema_version": 1,
-            "kind": "passage_handoff_transition_full_batch_fifo_v1_result",
+            "kind": "passage_handoff_transition_newest_fifo_v1_result",
             "date": "2026-11-07",
             "adaptation_stats": stats,
             "train_handoff_positive_outside_birth_fraction": handoff_positive_fraction,
@@ -1320,6 +1391,7 @@ def run() -> dict[str, Any]:
                 "handoff_decoy": "negative event supervision plus source-preservation no-increase",
             },
             "ambiguity_gate_policy": str(PROTOCOL["ambiguity_gate_policy"]),
+            "consumption_policy": str(PROTOCOL["consumption_policy"]),
             "dispersion_policy": str(PROTOCOL["dispersion_policy"]),
             "selection_policy": str(PROTOCOL["selection_policy"]),
             "reviewed_real_used": False,
@@ -1346,7 +1418,7 @@ def run() -> dict[str, Any]:
             if name.startswith("transition_")
         }
         torch.save({
-            "kind": "handoff_transition_full_batch_fifo_v1_selected_state",
+            "kind": "handoff_transition_newest_fifo_v1_selected_state",
             "source_p065_sha256": digest,
             "protocol": PROTOCOL,
             "selected_epoch": int(selected_epoch),
@@ -1417,7 +1489,7 @@ def run() -> dict[str, Any]:
         )
         if acceptance["pass"]:
             torch.save({
-                "kind": "handoff_transition_full_batch_fifo_v1_branch",
+                "kind": "handoff_transition_newest_fifo_v1_branch",
                 "source_p065_sha256": digest,
                 "protocol": PROTOCOL,
                 "selected_epoch": int(selected_epoch),

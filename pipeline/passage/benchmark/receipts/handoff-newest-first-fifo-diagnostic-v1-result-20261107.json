@@ -1,0 +1,111 @@
+{
+  "date": "2026-11-07",
+  "kind": "passage_handoff_newest_first_fifo_diagnostic_v1_result",
+  "schema_version": 1,
+  "question": "Does anonymous newest-first consumption preserve more exit-relevant source evidence than oldest-first FIFO consumption without adding identity or learned capacity?",
+  "model_selection": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "source": {
+    "split": "handoff-transition-geometry-v2-train-broad",
+    "seed": 2026127201,
+    "path": "pipeline/passage/training/output/scene-crossing-datasets/45141b088dbaeb288457f07442637599eb2390bd01e35fba862ce062676a39ce.pt",
+    "disposition": "consumed historical synthetic train split used only for representation diagnosis; no fresh validation, independent-dev or reviewed-real evidence used"
+  },
+  "mechanism": {
+    "pending_horizon_ms": 3000.0,
+    "sample_period_ms": 50.0,
+    "queue_steps": 61,
+    "overflow_policy": "drop_oldest_capacity_unchanged",
+    "current_consumption_policy": "oldest_pending_capacity_first",
+    "proposed_consumption_policy": "newest_pending_capacity_first",
+    "one_shot_consumption": true,
+    "partial_source_batch_gate": "matched_count/source_batch_count_unchanged",
+    "additional_trainable_parameters": 0,
+    "identity_policy": "No tracker-ID value, route identity, recognition identity, ReID or cross-camera correspondence is used. Ordering depends only on anonymous lifecycle age."
+  },
+  "historical_transition_population": {
+    "transitions": 384,
+    "tokens_changed_by_newest_first": 336,
+    "changed_fraction": 0.875,
+    "changed_by_family": {
+      "archive_failure": 2,
+      "continuous_stream": 10,
+      "crowded": 1,
+      "dense_crowd": 197,
+      "handoff_robustness": 5,
+      "local_multiplicity": 39,
+      "mirrored_crowded": 4,
+      "multi_crossing": 73,
+      "ordinary": 1,
+      "slow_out_and_back": 2,
+      "tangential_edge_transfer": 2
+    }
+  },
+  "group_held_out_event_window_probe": {
+    "target": "transition timestep overlaps a physical-truth exit heatmap window",
+    "positive_transitions": 109,
+    "fold_policy": "five deterministic world-group folds; five independent hash salts; balanced ridge logistic readout",
+    "oldest_first_auc": [
+      0.79266,
+      0.81214,
+      0.79336,
+      0.81745,
+      0.80654
+    ],
+    "oldest_first_auc_mean": 0.80443,
+    "oldest_first_auc_sd": 0.00994,
+    "newest_first_auc": [
+      0.80911,
+      0.83243,
+      0.81691,
+      0.83226,
+      0.82962
+    ],
+    "newest_first_auc_mean": 0.82407,
+    "newest_first_auc_sd": 0.00941
+  },
+  "group_held_out_causal_probe": {
+    "target": "an observable exit truth occurs within the following 3000 ms",
+    "positive_transitions": 86,
+    "fold_policy": "five deterministic world-group folds; five independent hash salts; balanced ridge logistic readout",
+    "oldest_first_auc": [
+      0.53652,
+      0.55498,
+      0.55997,
+      0.59369,
+      0.59821
+    ],
+    "oldest_first_auc_mean": 0.56867,
+    "oldest_first_auc_sd": 0.02364,
+    "newest_first_auc": [
+      0.61398,
+      0.59798,
+      0.60699,
+      0.6066,
+      0.60329
+    ],
+    "newest_first_auc_mean": 0.60577,
+    "newest_first_auc_sd": 0.00522
+  },
+  "independent_recheck": {
+    "method": "Independent reconstruction from the same consumed 7201 cache using the frozen 8201 dispersion pack and 3 s age-separated state. Only destination-birth consumption order changed. Three new deterministic world-group fold salts used a balanced ridge logistic readout.",
+    "transition_population": 384,
+    "tokens_changed_by_newest_first": 336,
+    "causal_positive_transitions": 85,
+    "oldest_first_auc": [
+      0.58391,
+      0.61058,
+      0.56947
+    ],
+    "newest_first_auc": [
+      0.59347,
+      0.62546,
+      0.60818
+    ],
+    "newest_first_better_on_all_salts": true,
+    "note": "Exact observable-event-key reconstruction produced one fewer positive transition than the original diagnostic, but reproduced all 336 changed tokens and the held-out direction on every added salt."
+  },
+  "interpretation": "Oldest-first consumption is not a neutral bookkeeping choice: in dense anonymous churn it usually selects a different source descriptor than newest-first. Newest-first materially improves both contemporaneous exit-window discrimination and the stricter causal future-exit probe across repeated world-group splits, while adding no parameters or identity. This is stronger representation evidence than further dispersion width or a stricter source-batch gate and is sufficient to justify one fresh synthetic challenger.",
+  "next_action": "With a fresh seed family, keep frozen P065, the 8201 21D dispersion token, 3 s age-separated bounded state, one-shot consumption, fractional partial-source-batch gate, supervision, decoder, thresholds, residual capacity and safety-budget-first selector unchanged. Change only birth consumption from oldest-first to newest-first."
+}

@@ -1,0 +1,53 @@
+{
+  "aggregate_gate_counterexample": {
+    "aggregate_consumption_fraction": 1.0,
+    "aggregate_source_batch_count": 0.375,
+    "consumed_from_newer": 0.25,
+    "consumed_from_older": 0.125,
+    "destination_birth_count": 0.375,
+    "exact_per_slot_gate": 0.0,
+    "frozen_8301_gate": 1.0,
+    "newer_batch_fully_consumed": false,
+    "newer_source_batch_count": 0.5,
+    "older_source_batch_count": 0.125
+  },
+  "date": "2026-11-07",
+  "decision": "retire_after_partial_train_generation",
+  "freeze_commit": "e133eaf3",
+  "historical_contract_probe": {
+    "active_fifo_transitions": 384,
+    "aggregate_false_enables_observed": 0,
+    "aggregate_gate_enabled_transitions": 335,
+    "disposition": "consumed historical synthetic split; representation/contract diagnosis only",
+    "exact_per_slot_gate_enabled_transitions": 335,
+    "interpretation": "The defect is latent on the consumed historical split, but the frozen semantic claim is still not exact and fresh 8301 data must not be used to repair it.",
+    "seed": 2026127201,
+    "split": "handoff-transition-geometry-v2-train-broad"
+  },
+  "jetson_observation_before_retirement": {
+    "independent_dev_generated": false,
+    "result_present": false,
+    "selected_state_present": false,
+    "service_stop": "SIGTERM at 2026-11-07T08:42:47+07:00 after intentional retirement",
+    "smartcampus_engine_service_after_stop": "active",
+    "stage": "building_train",
+    "train_broad_completed_worlds": 64,
+    "train_broad_total_worlds": 262,
+    "training_started": false,
+    "validation_generated": false
+  },
+  "kind": "passage_handoff_transition_full_batch_fifo_8301_retired_after_partial_train_generation",
+  "newest_first_evidence": "pipeline/passage/benchmark/receipts/handoff-newest-first-fifo-diagnostic-v1-result-20261107.json",
+  "next_action": "Use fresh 8401-family seeds for the already-identified newest-first anonymous consumption challenger; do not inspect or reuse partially generated 8301 data for selection.",
+  "production_action": "none_P065_retained",
+  "reason": "8301 was frozen and launched, but it was stopped during train-broad generation before validation or model training. The frozen binary full-consumption gate uses an aggregate matched_count/source_batch_count ratio; that ratio is not logically equivalent to consuming every touched original FIFO batch completely. A deterministic counterexample is an older one-person batch (0.125), a newer four-person batch (0.5), and a 0.375 destination birth: oldest-first consumption takes 0.125 + 0.25, so the newer batch is only half consumed, yet the aggregate source_batch_count is 0.375 and the frozen gate incorrectly evaluates to 1.0. The already-consumed 7201 historical broad split contains no occurrence of this aggregate/exact mismatch, so this is a contract defect rather than a post-hoc validation result. The same bounded historical diagnostics also identify newest-first anonymous consumption as a materially stronger zero-capacity mechanism, changing 336/384 transitions and improving repeated world-group-held-out causal future-exit AUC from 0.56867 to 0.60577. Retiring the whole 8301 family before validation preserves experiment hygiene.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": "entire 8301 family retired; train seed partially consumed during generation; validation/independent-dev/model remained unopened; do not reuse any seed in this family",
+  "seed_family": {
+    "independent_dev": 2026128303,
+    "model": 2026128304,
+    "train": 2026128301,
+    "validation": 2026128302
+  }
+}
