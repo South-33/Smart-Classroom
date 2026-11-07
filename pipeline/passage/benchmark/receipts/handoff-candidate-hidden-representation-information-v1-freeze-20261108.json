@@ -1,0 +1,58 @@
+{
+  "acceptance": "A representation supports a fresh trial only if every seeded fit has validation AUROC 1.0 and every useful validation candidate scores strictly above the highest non-useful validation candidate. Otherwise close that representation.",
+  "antecedents": {
+    "threshold_diagnosis": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-threshold-diagnosis-20261108.json",
+      "sha256": "2894fada7f46364b0161b86e1076f359a790f6df23624ad1c6e2a47e78674b70"
+    },
+    "utility_linear_result": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-utility-information-v1-result-20261108.json",
+      "sha256": "5013b0853b3658533a022e87b82f7c0d21006aee02337d6cb244d5407fca11e9"
+    },
+    "v2_result": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-result-20261108.json",
+      "sha256": "646a4a96daa83b3fa099d74423b616380c48b1c669211b6c837197a29edee009"
+    }
+  },
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "kind": "passage_handoff_candidate_hidden_representation_information_v1_freeze",
+  "model_seeds": [
+    2026131701,
+    2026131702,
+    2026131703,
+    2026131704,
+    2026131705
+  ],
+  "production_action": "none_P065_retained",
+  "question": "Does candidate utility become perfectly separable using either a tiny nonlinear readout of current P065 hidden state or a simple causal temporal hidden-state representation?",
+  "representations": {
+    "current_mlp32": {
+      "classifier": "Linear(96,32)+GELU+Linear(32,1)",
+      "features": "current frozen P065 96-D exit hidden state",
+      "learning_rate": 0.001,
+      "steps": 750,
+      "weight_decay": 0.02
+    },
+    "temporal_linear_1s_3s": {
+      "classifier": "Linear(288,1)",
+      "features": "concat current, latest causal hidden at or before t-1000ms, latest causal hidden at or before t-3000ms (288-D)",
+      "learning_rate": 0.01,
+      "steps": 750,
+      "weight_decay": 0.02
+    }
+  },
+  "schema_version": 1,
+  "status": "frozen_before_consumed_validation_representation_diagnosis",
+  "utility_label": {
+    "negative": "harmful or no-op",
+    "positive": "one-candidate intervention adds TP with no FP, duplicate, or wrong-direction increase",
+    "probe_primary_exit_logit": 60.0
+  }
+}
