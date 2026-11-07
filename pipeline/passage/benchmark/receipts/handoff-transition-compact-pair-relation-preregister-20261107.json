@@ -1,0 +1,36 @@
+﻿{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_compact_pair_relation_preregister",
+  "date": "2026-11-07",
+  "reviewed_real_used": false,
+  "fresh_validation_evidence": false,
+  "model_selection": false,
+  "production_action": "none_P065_retained",
+  "timing": "fixed while 8801 was still generating its fresh validation split, before any 8801 train_initial or trained-epoch metric was observed",
+  "decision": "preregister_recall_focused_fallback_if_8801_fails_without_recall_plus_safety_tradeoff",
+  "parent_evidence": "pipeline/passage/benchmark/receipts/handoff-pair-relation-compact-ablation-v1-result-20261107.json",
+  "intervention": {
+    "base": "exact frozen 8801 newest-first pair-relation challenger",
+    "keep_relation_features": ["abs_destination_minus_source_cx", "abs_destination_minus_source_height", "abs_destination_minus_source_vh_750"],
+    "remove_relation_features": ["abs_destination_minus_source_cy", "abs_destination_minus_source_normalized_vx_750", "abs_destination_minus_source_observed_span"],
+    "transition_dim": 24,
+    "trainable_parameters": 448,
+    "runtime_state_change": "none",
+    "fifo_change": "none",
+    "ambiguity_gate_change": "none",
+    "training_supervision_change": "none relative to 8801",
+    "decoder_change": "none",
+    "threshold_change": "none",
+    "identity_change": "none"
+  },
+  "fresh_seed_family": {
+    "train": 2026129001,
+    "validation": 2026129002,
+    "independent_dev": 2026129003,
+    "model": 2026129004
+  },
+  "eligibility": "Use only if 8801 is scientifically valid but fails validation without any epoch that simultaneously has handoff TP gain >=1 and safety-budget excess >=1. This includes recall-flat failure or safety-clean but insufficient recall. In that case 8901 negative supervision is ineligible because it does not address the observed failure.",
+  "ineligible": "If 8801 shows handoff recall movement with simultaneous safety debt, use preregistered supervision-only 8901 instead. If 8801 passes validation, retire both fallbacks unused.",
+  "gate_policy": "Use the exact 8801 validation and independent-dev gates and safety-budget-first selection. Do not open 9003 unless 9002 passes.",
+  "prohibition": "Do not alter the three-feature set, residual width, supervision, horizon, FIFO order, thresholds, decoder, seed family or gates after inspecting 8802."
+}
