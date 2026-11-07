@@ -1,0 +1,133 @@
+{
+  "classifier": "Linear(96,1) on frozen P065 exit hidden state",
+  "classifier_fit": "fresh synthetic training only; same optimizer and fit as verifier v2",
+  "data_policy": {
+    "fresh_validation_generated_only_after_classifier_and_cutoff_frozen": true,
+    "independent_dev_generated_only_if_validation_passes": true,
+    "reviewed_real_used": false,
+    "synthetic_training_selection_only": true
+  },
+  "date": "2026-11-08",
+  "evidence": {
+    "consumed_validation_handoff_tp_gain": 7,
+    "consumed_validation_overall_error_reduction": 7,
+    "path": "pipeline/passage/benchmark/receipts/handoff-candidate-structural-gate-information-v1-result-20261108.json",
+    "selected_consumed_validation_gate": "single_recent_loss",
+    "sha256": "c4be662e2150cd85be83452449daa68ceb0690c638a913718609da14de022954"
+  },
+  "gate_id": "single_recent_loss",
+  "gate_rule": "recent_inside_losses == 1",
+  "helper_sha256": "65ce2e2a4375d2c124fb46b50dc523a9a532b1f2091170ca979d6be4489937c5",
+  "independent_dev_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "candidate_false_accepts_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "duplicate_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 2,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 6,
+    "handoff_wrong_direction_increase_max": 0,
+    "overall_error_reduction_min": 6,
+    "overall_fp_increase_max": 0,
+    "overall_tp_regression_max": 0,
+    "wrong_direction_increase_max": 0
+  },
+  "kind": "passage_handoff_candidate_structural_gated_verifier_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "candidate_max_age_ms": 3000.0,
+    "classifier_learning_rate": 0.01,
+    "classifier_steps": 500,
+    "classifier_weight_decay": 0.02,
+    "independent_dev": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_decoy": 32,
+      "handoff_gap_pairs": 16,
+      "handoff_robustness": 16,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 16
+    },
+    "independent_dev_seed": 2026131903,
+    "model_seed": 2026131904,
+    "train": {
+      "continuous_stream": 16,
+      "dense_crowd": 80,
+      "handoff_decoy": 48,
+      "handoff_gap_pairs": 24,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 64,
+      "scale": 0.005,
+      "tangential_edge_transfer": 8
+    },
+    "train_seed": 2026131901,
+    "validation": {
+      "continuous_stream": 8,
+      "dense_crowd": 40,
+      "handoff_decoy": 16,
+      "handoff_gap_pairs": 8,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 32,
+      "scale": 0.0025,
+      "tangential_edge_transfer": 8
+    },
+    "validation_seed": 2026131902
+  },
+  "question": "Can the consumed-validation winning single-recent-loss gate make the fresh hidden-state rescue improve recall with zero settled-event safety debt?",
+  "rescue_policy": "For a structurally eligible accepted candidate only, raise the P065 primary-exit logit to at least the verifier logit; entry, overflow, thresholds, prominence, support and settlement remain unchanged.",
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_fresh_synthetic_generation",
+  "threshold_rule": "replace the fit midpoint cutoff with the fresh-training minimum positive classifier logit; runtime accepts only score strictly greater than cutoff",
+  "train_population_gate": {
+    "negative_candidates_min": 100,
+    "positive_candidates_min": 12,
+    "strict_linear_separation_required": true
+  },
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "candidate_false_accepts_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "duplicate_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0,
+    "overall_error_reduction_min": 2,
+    "overall_fp_increase_max": 0,
+    "overall_tp_regression_max": 0,
+    "wrong_direction_increase_max": 0
+  }
+}
