@@ -1,11 +1,18 @@
 {
+  "amendment": {
+    "before_fresh_synthetic_generation": true,
+    "decision_rule_changed": false,
+    "protocol_changed": false,
+    "reason": "nonsemantic unused import cleanup only",
+    "seed_changed": false
+  },
   "date": "2026-11-08",
   "decision_rule": {
     "interpretation": "A pass authorizes a fresh synthetic safety intervention targeting short exit-source fragments. It does not select a gate, threshold, model, or runtime value.",
     "matched_negative_guard": "short-fragment retreat controls add at most one false event versus clean",
     "mechanism_present": "short-fragment arm has at least two more duplicate exits than the clean arm and at least two positive worlds contain a new post-blackout inside track whose departure observed span is <=500 ms"
   },
-  "helper_sha256": "fa5879e60f9c8fd44c1628db5aa565393596fb71bf2da8ad88ab57cc5ec1c523",
+  "helper_sha256": "d722f99580f3e77fa742a7977933c7a0b93d7b8efaca28f96958d50dd18eaa95",
   "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_freeze",
   "models": {
     "p065": {
@@ -101,4 +108,4 @@
   "reviewed_real_used_for_parameter_selection": false,
   "schema_version": 1,
   "status": "frozen_before_fresh_synthetic_generation"
-}
+}\n
