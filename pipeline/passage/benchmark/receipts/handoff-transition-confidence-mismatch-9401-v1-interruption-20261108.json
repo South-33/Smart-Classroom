@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_confidence_mismatch_9401_v1_interruption",
+  "date": "2026-11-08",
+  "experiment": "handoff-transition-confidence-mismatch-9401-v1",
+  "freeze_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-freeze-20261108.json",
+  "source_revision": "f9e1ba0e83dd8d47db171ff9d08f7b16c7ecc7bb",
+  "frozen_seeds": {
+    "train": 2026129401,
+    "validation": 2026129402,
+    "independent_dev": 2026129403,
+    "model": 2026129404
+  },
+  "last_persisted_stage": "training",
+  "interrupted_run_state_sha256": "941ea130daa46e293b41199f7d9e06b194bbb7faa7ba81d18b8b3c6c2306c4bd",
+  "last_persisted_population": {
+    "train_worlds": 406,
+    "validation_worlds": 187,
+    "free_observable_exit_misses": 55,
+    "handoff_gap_free_observable_exit_misses": 16,
+    "guaranteed_negative_transition_ticks_newly_supervised": 105,
+    "train_decoy_transition_world_fraction": 1.0,
+    "validation_decoy_transition_world_fraction": 1.0
+  },
+  "interruption": {
+    "pid": 35560,
+    "last_observed_cpu_seconds": 2305.8,
+    "process_alive_after_exit": false,
+    "result_receipt_generated": false,
+    "selected_state_generated": false,
+    "branch_artifact_generated": false,
+    "windows_application_error_event_found": false,
+    "cause": "unknown_process_exit_during_training"
+  },
+  "scientific_evidence": {
+    "validation_gate_finally_evaluated": false,
+    "independent_dev_opened": false,
+    "reviewed_real_opened": false,
+    "decision": "operational_interruption_no_scientific_result"
+  },
+  "recovery": {
+    "authorized_action": "Replay the exact frozen 9401 protocol from epoch 0 with the same seeds and source bindings because no final selector result or protected split was opened.",
+    "changes_allowed": "logging and interruption capture only",
+    "candidate_selection_change": false,
+    "parameter_change": false,
+    "gate_change": false,
+    "seed_change": false,
+    "capture_stdout_stderr": true
+  },
+  "production_action": "none_P065_retained"
+}
