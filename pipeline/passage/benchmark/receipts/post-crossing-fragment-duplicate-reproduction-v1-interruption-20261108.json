@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-08",
+  "failure": "clean retreat control was tagged inside_fragmentation_negative, whose historical assertion requires fragmentation; clean arm correctly did not fragment",
+  "generated_examples_persisted": false,
+  "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_interruption",
+  "p065_logits_generated": false,
+  "production_action": "none_P065_retained",
+  "recovery": {
+    "action": "exact replay with same seed/protocol after changing only the neutral diagnostic pattern tag for the retreat control to dense_no_crossing",
+    "authorized": true,
+    "decision_rule_changed": false,
+    "observation_corruption_changed": false,
+    "physical_world_changed": false,
+    "seed_changed": false
+  },
+  "result_generated": false,
+  "schema_version": 1,
+  "scientific_disposition": "operational_helper_tag_error_no_scientific_result",
+  "scored_metrics_opened": false,
+  "source_revision": "153bd56d448c7550e0ded6f9fb7ca822de96426d",
+  "stage": "synthetic_example_generation"
+}

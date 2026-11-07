@@ -23,7 +23,7 @@
     "reason": "freeze was generated before the final committed helper edit; committed helper and all scored runtime owner bindings were verified before generation",
     "status": "rebound_before_any_synthetic_generation"
   },
-  "helper_sha256": "fa5879e60f9c8fd44c1628db5aa565393596fb71bf2da8ad88ab57cc5ec1c523",
+  "helper_sha256": "6e966e1149846ffb9487506871d0285c0ae3d090c8a11fa7520b97f6de3988fc",
   "kind": "passage_post_crossing_fragment_duplicate_reproduction_v1_freeze",
   "models": {
     "p065": {
@@ -116,6 +116,16 @@
   },
   "question": "Can production TrackTrack plus a label-independent pre-handoff source blackout recreate the fresh P065 failure: one correct exit followed by a duplicate whose inside source is a newly spawned, very short local fragment?",
   "real_evidence_role": "mechanism class only: fresh diagnosis showed a ~67 ms inside churn fragment supporting a duplicate exit; synthetic blackout ranges are deliberately broad",
+  "recovery": {
+    "after_partial_unscored_generation": true,
+    "change": "retreat control neutral diagnostic pattern tag only: inside_fragmentation_negative -> dense_no_crossing",
+    "decision_rule_changed": false,
+    "interruption_receipt": "pipeline/passage/benchmark/receipts/post-crossing-fragment-duplicate-reproduction-v1-interruption-20261108.json",
+    "observation_corruption_changed": false,
+    "p065_logits_opened_before_recovery": false,
+    "physical_world_changed": false,
+    "seed_changed": false
+  },
   "reviewed_real_used_for_parameter_selection": false,
   "schema_version": 1,
   "status": "frozen_before_fresh_synthetic_generation"

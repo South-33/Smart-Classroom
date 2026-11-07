@@ -196,7 +196,7 @@ def _item_for(world, *, arm: str) -> tuple[CurriculumWorld, dict[str, float | st
     neutral_pattern = (
         "sparse_exit_handoff"
         if world.pattern == "fragmented_exit_handoff"
-        else "inside_fragmentation_negative"
+        else "dense_no_crossing"
     )
     observed_world = replace(
         world,
