@@ -1,0 +1,189 @@
+{
+  "candidate_definition": {
+    "features": "frozen P065 exit_expert final 96-D causal hidden state at candidate tick",
+    "identity_features": false,
+    "outside_birth_tick": true,
+    "recent_inside_loss_max_age_ms": 3000.0,
+    "requires_no_recent_P065_exit_threshold_crossing": true
+  },
+  "classifier": {
+    "architecture": "Linear(96,1)",
+    "learning_rate": 0.01,
+    "model_seeds": [
+      2026131001,
+      2026131002,
+      2026131003,
+      2026131004,
+      2026131005
+    ],
+    "optimizer": "AdamW",
+    "positive_weight": "train negative/positive ratio",
+    "steps": 500,
+    "train_standardization": true,
+    "weight_decay": 0.02
+  },
+  "consumed_9401": {
+    "freeze": "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-freeze-20261108.json",
+    "train_seed": 2026129401,
+    "validation_seed": 2026129402
+  },
+  "data_policy": {
+    "candidate_selection": false,
+    "independent_dev_opened": false,
+    "population_disposition": "already-consumed 9401 train/validation splits; information diagnosis only",
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "supports_fresh_candidate_hidden_verifier_trial",
+  "helper_sha256": "b1815452ed1395a8da9899fa7495812fd489768310c60d40361cd3794812a934",
+  "interpretation": "Perfect separation on consumed validation is an information result, not a deployable win. It justifies a fresh-seed trial whose threshold is selected on fresh synthetic training only and whose fresh validation/independent-dev gates require zero candidate false accepts and zero settled-event safety regression.",
+  "kind": "passage_handoff_candidate_hidden_verifier_information_v1_result",
+  "label_policy": {
+    "ambiguous_broad_candidate_near_exit_truth": "excluded",
+    "negative": "handoff decoy or broad candidate farther than 3 s from every physical exit truth",
+    "positive": "single-subject handoff-gap candidate within 3 s of physical exit truth"
+  },
+  "production_action": "none_P065_retained",
+  "question": "At causal subthreshold inside-loss -> outside-birth candidate ticks, can a linear readout of frozen P065's 96-D exit hidden state separate single-subject handoff exits from dense/decoy null candidates?",
+  "runs": [
+    {
+      "auc": 1.0,
+      "max_negative_score": 0.99594646692276,
+      "min_positive_score": 0.9999585151672363,
+      "negative": 112,
+      "positive": 18,
+      "seed": 2026131001,
+      "strict_zero_fp_true_positives": 18,
+      "top_negative_scores": [
+        0.99594646692276,
+        0.9422921538352966,
+        0.9361386895179749,
+        0.7735575437545776,
+        0.6148226261138916,
+        0.559100866317749,
+        0.5588250756263733,
+        0.5466951727867126,
+        0.5115962028503418,
+        0.4946633577346802
+      ]
+    },
+    {
+      "auc": 1.0,
+      "max_negative_score": 0.9864163398742676,
+      "min_positive_score": 0.9998196959495544,
+      "negative": 112,
+      "positive": 18,
+      "seed": 2026131002,
+      "strict_zero_fp_true_positives": 18,
+      "top_negative_scores": [
+        0.9864163398742676,
+        0.9320932626724243,
+        0.9302658438682556,
+        0.8356220722198486,
+        0.6991068124771118,
+        0.5421666502952576,
+        0.4055982530117035,
+        0.4054792523384094,
+        0.3930361270904541,
+        0.3902180790901184
+      ]
+    },
+    {
+      "auc": 1.0,
+      "max_negative_score": 0.9936508536338806,
+      "min_positive_score": 0.9999759197235107,
+      "negative": 112,
+      "positive": 18,
+      "seed": 2026131003,
+      "strict_zero_fp_true_positives": 18,
+      "top_negative_scores": [
+        0.9936508536338806,
+        0.9932674169540405,
+        0.9625976085662842,
+        0.8809104561805725,
+        0.6691219806671143,
+        0.6548081040382385,
+        0.6346172094345093,
+        0.6235952973365784,
+        0.607505202293396,
+        0.5951531529426575
+      ]
+    },
+    {
+      "auc": 1.0,
+      "max_negative_score": 0.9915145635604858,
+      "min_positive_score": 0.9997873902320862,
+      "negative": 112,
+      "positive": 18,
+      "seed": 2026131004,
+      "strict_zero_fp_true_positives": 18,
+      "top_negative_scores": [
+        0.9915145635604858,
+        0.9880020618438721,
+        0.9573812484741211,
+        0.8605890274047852,
+        0.7182519435882568,
+        0.5717811584472656,
+        0.5658875107765198,
+        0.3756257891654968,
+        0.3734230399131775,
+        0.33377015590667725
+      ]
+    },
+    {
+      "auc": 1.0,
+      "max_negative_score": 0.9922154545783997,
+      "min_positive_score": 0.9998611211776733,
+      "negative": 112,
+      "positive": 18,
+      "seed": 2026131005,
+      "strict_zero_fp_true_positives": 18,
+      "top_negative_scores": [
+        0.9922154545783997,
+        0.9838535785675049,
+        0.9516652822494507,
+        0.8736725449562073,
+        0.6984286308288574,
+        0.6501843333244324,
+        0.5136731863021851,
+        0.5016958117485046,
+        0.4723672866821289,
+        0.4376039206981659
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "train_population": {
+    "families": {
+      "archive_failure": 1,
+      "continuous_stream": 10,
+      "dense_crowd": 145,
+      "handoff_decoy": 51,
+      "local_multiplicity": 5,
+      "multi_crossing": 5,
+      "subject_handoff_gap": 18
+    },
+    "negative": 217,
+    "positive": 18,
+    "rows": 235
+  },
+  "validation_population": {
+    "families": {
+      "archive_failure": 1,
+      "continuous_stream": 4,
+      "dense_crowd": 82,
+      "handoff_decoy": 19,
+      "local_multiplicity": 5,
+      "multi_crossing": 1,
+      "subject_handoff_gap": 18
+    },
+    "negative": 112,
+    "positive": 18,
+    "rows": 130
+  }
+}
