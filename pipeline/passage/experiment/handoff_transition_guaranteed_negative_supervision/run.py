@@ -66,6 +66,9 @@ SUPERVISION_GAP_EVIDENCE = ROOT / (
 SUPERVISION_PREREGISTRATION = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-preregister-20261107.json"
 )
+MODEL_PARITY_EVIDENCE = ROOT / (
+    "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-model-parity-20261107.json"
+)
 PAIR_RELATION_REJECTION = ROOT / (
     "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-early-stop-20261107.json"
 )
@@ -142,6 +145,7 @@ SOURCE_PATHS = tuple(dict.fromkeys((
     "pipeline/passage/benchmark/receipts/handoff-newest-first-pair-relation-diagnostic-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-supervision-gap-diagnostic-v1-result-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-preregister-20261107.json",
+    "pipeline/passage/benchmark/receipts/handoff-transition-guaranteed-negative-supervision-model-parity-20261107.json",
     "pipeline/passage/benchmark/receipts/handoff-transition-pair-relation-8801-early-stop-20261107.json",
     "pipeline/passage/experiment/handoff_transition_pair_relation/run.py",
     "pipeline/passage/benchmark/receipts/handoff-transition-full-batch-fifo-8301-superseded-20261107.json",
@@ -1145,6 +1149,7 @@ def freeze() -> dict[str, Any]:
     supervision_preregistration = json.loads(
         SUPERVISION_PREREGISTRATION.read_text(encoding="utf-8")
     )
+    model_parity = json.loads(MODEL_PARITY_EVIDENCE.read_text(encoding="utf-8"))
     pair_relation_rejection = json.loads(PAIR_RELATION_REJECTION.read_text(encoding="utf-8"))
     full_batch_retirement = json.loads(FULL_BATCH_RETIREMENT.read_text(encoding="utf-8"))
     selector = json.loads(SELECTOR_EVIDENCE.read_text(encoding="utf-8"))
@@ -1189,6 +1194,10 @@ def freeze() -> dict[str, Any]:
         raise RuntimeError("guaranteed-negative supervision preregistration changed")
     if supervision_preregistration.get("reviewed_real_used") is not False:
         raise RuntimeError("supervision preregistration unexpectedly used reviewed real")
+    if model_parity.get("reviewed_real_used") is not False or model_parity.get("fresh_validation_evidence") is not False:
+        raise RuntimeError("model-parity invariant used protected evidence")
+    if any(float(value) != 0.0 for value in model_parity.get("result", {}).values()):
+        raise RuntimeError("8901 no longer has exact 8801 runtime/model parity")
     if pair_relation_rejection.get("decision") != "intentional_early_reject_before_independent_dev":
         raise RuntimeError("8801 must fail validation before 8901 can freeze")
     if pair_relation_rejection.get("reviewed_real_used") is not False:
@@ -1310,6 +1319,11 @@ def freeze() -> dict[str, Any]:
             "intervention": supervision_preregistration["intervention"],
             "fresh_seed_family": supervision_preregistration["fresh_seed_family"],
         },
+        "model_parity_evidence": {
+            "path": str(MODEL_PARITY_EVIDENCE.relative_to(ROOT)).replace("\\", "/"),
+            "sha256": _portable_text_sha256(MODEL_PARITY_EVIDENCE),
+            "result": model_parity["result"],
+        },
         "pair_relation_rejection_evidence": {
             "path": str(PAIR_RELATION_REJECTION.relative_to(ROOT)).replace("\\", "/"),
             "sha256": _portable_text_sha256(PAIR_RELATION_REJECTION),
@@ -1415,6 +1429,8 @@ def _require_freeze() -> dict[str, Any]:
         raise RuntimeError("supervision-gap evidence changed after freeze")
     if frozen["supervision_preregistration"]["sha256"] != _portable_text_sha256(SUPERVISION_PREREGISTRATION):
         raise RuntimeError("supervision preregistration changed after freeze")
+    if frozen["model_parity_evidence"]["sha256"] != _portable_text_sha256(MODEL_PARITY_EVIDENCE):
+        raise RuntimeError("model-parity invariant changed after freeze")
     if frozen["pair_relation_rejection_evidence"]["sha256"] != _portable_text_sha256(PAIR_RELATION_REJECTION):
         raise RuntimeError("8801 rejection evidence changed after freeze")
     if frozen["full_batch_retirement_evidence"]["sha256"] != _portable_text_sha256(FULL_BATCH_RETIREMENT):
