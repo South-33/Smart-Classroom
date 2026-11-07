@@ -1,0 +1,93 @@
+{
+  "acceptance": "Supports a fresh-seed trial only if auxiliary dev AUC >= 0.80, selected event epoch > 0, overall FP+FN drops by at least 2, TP does not fall, FP/duplicates/wrong-direction do not increase, and protected-family FP+FN do not increase.",
+  "antecedents": {
+    "pair_result": {
+      "path": "pipeline/passage/benchmark/receipts/transfer-pair-confidence-information-result-20261104.json",
+      "sha256": "47241a336bdf0e0abcf3509f84e139637c917d3b3de8e1eb94c557552f17c680"
+    },
+    "relation_rejection": {
+      "path": "pipeline/passage/benchmark/receipts/relation-temporal-smoke-rejection-20261103.json",
+      "sha256": "c3faf3b54756ee5cf52295d6ea967029978d71e44a47850275fe34e9a490fc9c"
+    },
+    "settlement_closeout": {
+      "path": "pipeline/passage/benchmark/receipts/overflow-episode-ownership-indistinguishability-v1-result-20261108.json",
+      "sha256": "db3751591f4f59e41dd9455e4475aaf4976d6dbc25e0664054643405af4accbc"
+    }
+  },
+  "architecture": {
+    "entry_decoder_thresholds_support_settlement": "unchanged P065",
+    "event_adapter": "zero-initialized Linear(64,96,bias=False) added to frozen P065 exit frame before frozen causal temporal stack",
+    "pair_encoder": "Linear(128,64)+ReLU+Linear(64,32)+ReLU",
+    "pair_features": "inside, outside, abs(inside-outside), inside*out outside P065 person embeddings",
+    "pool": "masked mean + max over all current inside/outside pairs",
+    "trainable_during_event_fit": "event adapter only"
+  },
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "reuse_consumed_transfer_pair_train_dev_seeds": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "helper_sha256": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+  "kind": "passage_auxiliary_relation_event_path_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protected_families": [
+    "dense_crowd",
+    "handoff_robustness",
+    "local_multiplicity",
+    "multi_crossing",
+    "tangential_edge_transfer"
+  ],
+  "protocol": {
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026113802,
+    "event_batch_size": 16,
+    "event_epochs": 10,
+    "event_error_reduction_min": 2,
+    "event_learning_rate": 0.0003,
+    "event_source_preservation_weight": 2.0,
+    "model_seed": 2026132301,
+    "pair_batch_size": 1024,
+    "pair_dev_auc_min": 0.8,
+    "pair_epochs": 8,
+    "pair_hidden": 64,
+    "pair_learning_rate": 0.0003,
+    "pair_negative_min": 100,
+    "pair_positive_min": 100,
+    "pair_weight_decay": 0.0001,
+    "relation_dim": 32,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026113801
+  },
+  "question": "Does synthetic same-actor auxiliary supervision make an anonymous current-frame pair representation useful inside the normal P065 exit temporal path without the false-accept debt of a hard post-hoc matcher?",
+  "route_labels_sha256": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+  "runtime_inputs": "P065 anonymous 93-D person tokens only; no actor identity, face, embedding, numeric tracker ID value, or cross-camera ID correspondence",
+  "schema_version": 1,
+  "selection": "Consumed dev only. Safety-first lexicographic selection retains epoch 0 unless FP, duplicates, wrong-direction, TP, and protected-family errors are no worse; then prefer lower FP+FN.",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "status": "frozen_before_consumed_synthetic_information_probe",
+  "training_only_identity": "synthetic actor IDs label simultaneous inside/outside token pairs for the auxiliary pair encoder; labels are absent from event training inputs and runtime"
+}
