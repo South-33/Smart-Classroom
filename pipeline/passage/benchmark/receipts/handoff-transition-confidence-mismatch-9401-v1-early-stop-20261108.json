@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_confidence_mismatch_9401_v1_early_stop",
+  "date": "2026-11-08",
+  "decision": "intentional_early_reject_before_independent_dev",
+  "evaluation_stage": "synthetic_validation_early_stop",
+  "candidate": "P065 plus exact 9301 guaranteed-negative supervision and one abs(destination_confidence - source_confidence) transition feature",
+  "freeze_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-freeze-20261108.json",
+  "prior_interruption_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-confidence-mismatch-9401-v1-interruption-20261108.json",
+  "recovery_integrity": {
+    "replayed_from_epoch_zero": true,
+    "same_frozen_train_seed": 2026129401,
+    "same_frozen_validation_seed": 2026129402,
+    "same_frozen_model_seed": 2026129404,
+    "candidate_or_gate_change": false,
+    "independent_dev_opened": false,
+    "reviewed_real_opened": false
+  },
+  "population": {
+    "train_worlds": 406,
+    "validation_worlds": 187,
+    "free_observable_exit_misses": 55,
+    "handoff_gap_free_observable_exit_misses": 16,
+    "guaranteed_negative_transition_ticks_newly_supervised": 105,
+    "train_decoy_transition_world_fraction": 1.0,
+    "validation_decoy_transition_world_fraction": 1.0
+  },
+  "epoch_observations": {
+    "epoch_0": {
+      "selection_key": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 2, 1, 1, 0, 0, 0, 24, 7, 4, 0, 0, 0],
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_1": {
+      "train_loss": 0.007347553700708142,
+      "dev_loss": 0.008983376668532042,
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_2": {
+      "train_loss": 0.007266936343448327,
+      "dev_loss": 0.008899752859877178,
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_3": {
+      "train_loss": 0.007164577362215119,
+      "dev_loss": 0.008850777620723452,
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_4": {
+      "train_loss": 0.007082922350975211,
+      "dev_loss": 0.008767491890746323,
+      "handoff_tp_gain": 0,
+      "minimum_timing_arm_tp_gain": 0,
+      "safety_budget_excess_max": 0,
+      "safety_budget_excess_sum": 0
+    },
+    "epoch_5": {
+      "train_loss": 0.006846133970634339,
+      "dev_loss": 0.008583941677064222,
+      "selection_key": [2, 6, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 3, 1, 1, 1, 0, -1, -3, 26, 9, 4, 0, 0, 0],
+      "handoff_tp_gain": 1,
+      "minimum_timing_arm_tp_gain": 0,
+      "broad_tp_gain": 3,
+      "broad_fp_increase": 2,
+      "broad_duplicate_increase": 2,
+      "dense_crowd_error_increase": 2,
+      "safety_budget_excess_max": 2,
+      "safety_budget_excess_sum": 6
+    }
+  },
+  "comparison_to_9301": {
+    "receipt": "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-9301-early-stop-20261107.json",
+    "epoch_4": "9301 already had +1 handoff TP with zero safety-budget excess; 9401 still had zero recall movement.",
+    "epoch_5": "9301 had +1 handoff TP with +1 broad FP, +1 duplicate and +1 dense-crowd error; 9401 had the same +1 handoff TP but +2 broad FP, +2 duplicates and +2 dense-crowd errors.",
+    "conclusion": "The confidence-mismatch feature is dominated by the simpler 9301 frontier on the consumed validation split."
+  },
+  "reason": "Epochs 1-4 improved loss without changing any settled event. The first recall movement at epoch 5 gained only one handoff TP and arrived with material safety debt that was worse than the simpler 9301 candidate at the comparable epoch. Continuing the same consumed validation trajectory was not justified.",
+  "selected_epoch": 0,
+  "validation_gate_passed": false,
+  "independent_dev_generated": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "stdout_capture": {
+    "path": "pipeline/passage/output/tmp/9401-replay-20261108.out.log",
+    "sha256": "7ed9b613afca1754b3963cdfd2cfc9d40a6527e938f66f6ba6cdab978ec00610",
+    "disposition": "disposable local run log; decisive epoch metrics copied into this receipt"
+  },
+  "seed_disposition": "train/validation/model seeds consumed; independent-dev seed 2026129403 remains unopened and must not be reused for a different candidate",
+  "lesson": "A weak grouped-AUC improvement from source/destination confidence mismatch did not translate into a better settled-event frontier. Do not add cost/margin mismatch or more scalar compatibility features from the same diagnostic family without new evidence.",
+  "next_action": "Retire 9401 and move to a distinct mechanism that changes event ownership/support or reconstructs the fresh low-score exit without repeating the handoff scalar-feature family."
+}
