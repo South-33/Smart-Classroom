@@ -1,0 +1,107 @@
+{
+  "architecture": "P065 entry exact and frozen. P065 exit person/set/frame encoder frozen. Add a 24->32 causal lifecycle sequence branch with dilations 1/2/4/8 and zero-init 32->96 frame injection. Relearn the exit temporal stack and exit head together with the lifecycle branch. Decoder, thresholds, support and settlement unchanged.",
+  "data_policy": {
+    "fresh_candidate_selection": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_hidden_verifier_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "helper_sha256": "72fec214a280917c555c90c2c5401aac754728a94fd17a2a06b67ef1c7a1b049",
+  "kind": "passage_lifecycle_exit_relearn_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "epochs": 6,
+    "learning_rate": 0.0002,
+    "lifecycle_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "lifecycle_hidden_dim": 32,
+    "model_seed": 2026132001,
+    "source_preservation_weight": 1.0,
+    "train_seed": 2026131501,
+    "validation_seed": 2026131502
+  },
+  "question": "Can relearning P065's normal exit temporal representation with causal anonymous lifecycle context move the settled-event frontier safely where frozen adapters and post-hoc hidden-state rescue failed?",
+  "schema_version": 1,
+  "selection": "Epoch zero is eligible. Use the existing safety-first normal-model selection key including broad and handoff-decoy FP/duplicate/wrong-direction debt, then recall.",
+  "smoke": {
+    "epoch0_max_abs_error_vs_P065": 0.0,
+    "future_causality_max_abs_error": 0.0,
+    "identity_values_used": false,
+    "trainable_parameter_names": [
+      "exit_expert.temporal.0.conv.weight",
+      "exit_expert.temporal.0.conv.bias",
+      "exit_expert.temporal.0.norm.weight",
+      "exit_expert.temporal.0.norm.bias",
+      "exit_expert.temporal.1.conv.weight",
+      "exit_expert.temporal.1.conv.bias",
+      "exit_expert.temporal.1.norm.weight",
+      "exit_expert.temporal.1.norm.bias",
+      "exit_expert.temporal.2.conv.weight",
+      "exit_expert.temporal.2.conv.bias",
+      "exit_expert.temporal.2.norm.weight",
+      "exit_expert.temporal.2.norm.bias",
+      "exit_expert.temporal.3.conv.weight",
+      "exit_expert.temporal.3.conv.bias",
+      "exit_expert.temporal.3.norm.weight",
+      "exit_expert.temporal.3.norm.bias",
+      "exit_expert.temporal.4.conv.weight",
+      "exit_expert.temporal.4.conv.bias",
+      "exit_expert.temporal.4.norm.weight",
+      "exit_expert.temporal.4.norm.bias",
+      "exit_expert.temporal.5.conv.weight",
+      "exit_expert.temporal.5.conv.bias",
+      "exit_expert.temporal.5.norm.weight",
+      "exit_expert.temporal.5.norm.bias",
+      "exit_expert.head.0.weight",
+      "exit_expert.head.0.bias",
+      "exit_expert.head.2.weight",
+      "exit_expert.head.2.bias",
+      "lifecycle_input.weight",
+      "lifecycle_temporal.0.weight",
+      "lifecycle_temporal.1.weight",
+      "lifecycle_temporal.2.weight",
+      "lifecycle_temporal.3.weight",
+      "lifecycle_output.weight"
+    ],
+    "trainable_parameters": 190212
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_peak_prominence": 0.25,
+  "source_thresholds": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "status": "frozen_before_consumed_validation_architecture_probe",
+  "stop_rule": "If selected epoch is zero or the unchanged 9401 validation gate fails, close this architecture before any fresh seed. A passing consumed probe only authorizes a separately frozen fresh-seed trial.",
+  "validation_gate": {
+    "broad_duplicate_increase_max": 0,
+    "broad_family_error_increase_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0,
+    "handoff_duplicate_increase_max": 0,
+    "handoff_each_arm_tp_gain_min": 1,
+    "handoff_fp_increase_max": 0,
+    "handoff_tp_gain_min": 2,
+    "handoff_wrong_direction_increase_max": 0
+  }
+}
