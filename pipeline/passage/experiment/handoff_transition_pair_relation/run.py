@@ -613,7 +613,7 @@ def _write_state(stage: str, **extra: Any) -> None:
         "kind": "passage_handoff_transition_pair_relation_v1_run_state",
         "date": "2026-11-07",
         "stage": stage,
-        "helper_sha256": sha256_file(Path(__file__)),
+        "helper_sha256": _portable_text_sha256(Path(__file__)),
         "train_seed": int(PROTOCOL["train_seed"]),
         "validation_seed": int(PROTOCOL["validation_seed"]),
         "independent_dev_seed": int(PROTOCOL["independent_dev_seed"]),
@@ -1229,7 +1229,7 @@ def freeze() -> dict[str, Any]:
         ),
         "reviewed_real_used": False,
         "production_action": "none_P065_retained",
-        "helper_sha256": sha256_file(Path(__file__)),
+        "helper_sha256": _portable_text_sha256(Path(__file__)),
     }
     _write_json(FREEZE, payload)
     return payload
@@ -1237,7 +1237,7 @@ def freeze() -> dict[str, Any]:
 
 def _require_freeze() -> dict[str, Any]:
     frozen = json.loads(FREEZE.read_text(encoding="utf-8"))
-    if frozen["helper_sha256"] != sha256_file(Path(__file__)):
+    if frozen["helper_sha256"] != _portable_text_sha256(Path(__file__)):
         raise RuntimeError("pair-relation helper changed after freeze")
     if frozen["protocol"] != PROTOCOL:
         raise RuntimeError("pair-relation protocol changed after freeze")
@@ -1475,7 +1475,7 @@ def run() -> dict[str, Any]:
             "selection_policy": str(PROTOCOL["selection_policy"]),
             "reviewed_real_used": False,
             "production_action": "none_P065_retained",
-            "helper_sha256": sha256_file(Path(__file__)),
+            "helper_sha256": _portable_text_sha256(Path(__file__)),
         }
         if not validation_gate["pass"]:
             result = {
@@ -1503,7 +1503,7 @@ def run() -> dict[str, Any]:
             "selected_epoch": int(selected_epoch),
             "selected_validation_runtime_key": selected_key,
             "state_dict": state,
-            "helper_sha256": sha256_file(Path(__file__)),
+            "helper_sha256": _portable_text_sha256(Path(__file__)),
         }, SELECTED_STATE)
         selected_sha = sha256_file(SELECTED_STATE)
 

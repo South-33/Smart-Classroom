@@ -196,7 +196,7 @@
     },
     "sha256": "4506b43bafa9d36018a378ed5bb7bab8a547f03d6dd6d298308185834545fb57"
   },
-  "helper_sha256": "f7c707f14a83cbd72beaf2e85ed57c95616ae540cce7de24e4dab0f6204ba1ef",
+  "helper_sha256": "266a39299634eacfb67b186ebf047a094137d95004bccc84cf51565a1fff598b",
   "identity_policy": "Numeric camera-local tracker IDs may route upstream lifecycle bookkeeping but their values are never learned, compared across cameras or exposed to this model.",
   "if_validation_fails": "Reject before independent dev and retire the 8801 family. Do not tune the relation set, thresholds, horizon, decoy volume, residual width or capacity on consumed metrics.",
   "if_validation_passes": "Freeze the exact selected state before generating the untouched independent-dev split. If dev passes, freeze a fresh candidate-blind synthetic holdout before real replay.",
