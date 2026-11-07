@@ -1,0 +1,41 @@
+{
+  "acceptance": "Evaluate the three nested runtime-visible gates in the declared order at a cutoff derived only from consumed v2 training. Select the first gate that passes the unchanged v2 validation contract. If none passes, close this structural-gating mechanism.",
+  "candidate_score_rule": {
+    "classifier": "exact deterministic hidden-verifier v2 Linear(96,1) reconstructed from consumed v2 training and model seed",
+    "cutoff": "strictly greater than the minimum useful/positive classifier logit on consumed v2 training",
+    "reason": "conservative training-only cutoff; no validation-derived numeric threshold"
+  },
+  "data_policy": {
+    "fresh_seed_opened": false,
+    "independent_dev_opened": false,
+    "reuse_consumed_v2_train_validation": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "gates": [
+    {
+      "id": "single_recent_loss",
+      "rule": "recent_inside_losses == 1"
+    },
+    {
+      "id": "single_recent_loss_single_outside_person",
+      "rule": "recent_inside_losses == 1 and outside_people_at_candidate == 1"
+    },
+    {
+      "id": "single_recent_loss_sparse_pair",
+      "rule": "recent_inside_losses == 1 and outside_people_at_candidate == 1 and inside_people_at_candidate <= 1"
+    }
+  ],
+  "kind": "passage_handoff_candidate_structural_gate_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Can a simple causal ambiguity gate remove the hidden-verifier safety debt while retaining a material handoff recall gain, without adding a new learned representation?",
+  "schema_version": 1,
+  "selection_order": [
+    "single_recent_loss",
+    "single_recent_loss_single_outside_person",
+    "single_recent_loss_sparse_pair"
+  ],
+  "status": "frozen_before_consumed_validation_diagnosis",
+  "validation_contract": "unchanged handoff-candidate-hidden-verifier-v2 validation gate"
+}
