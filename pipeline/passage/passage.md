@@ -40,7 +40,7 @@ Passage is a continuously improved model, not a sequence of isolated research pr
 
 **reviewed real failure -> synthetic reproduction -> synthetic training/selection -> frozen challenger -> reviewed real comparison -> keep or reject.**
 
-Training, epoch selection, loss weighting, thresholds and calibration use **synthetic data only**. Reviewed real recordings are the external scoreboard and the source of failure mechanisms to reproduce. Real labels, saved real feature tapes and candidate predictions never enter an optimizer or tune a candidate after its real score is known.
+Training, epoch selection, loss weighting, thresholds and calibration use **synthetic data only**. Run ordinary synthetic fitting and candidate selection on the development laptop by default; do not take the Jetson production runtime down just to train. Use the Jetson after an accuracy candidate survives for hardware-specific runtime, latency, memory and deployment evidence. Reviewed real recordings are the external scoreboard and the source of failure mechanisms to reproduce. Real labels, saved real feature tapes and candidate predictions never enter an optimizer or tune a candidate after its real score is known.
 
 **P065 is the current production baseline.** On the currently retained 267-session reviewed suite, the accepted runtime around P065 has 229 matched crossings, 33 misses and 23 false events across 262 truth events: **90.87% precision / 87.40% recall**. The [birth-backed timing receipt](benchmark/receipts/birth-backed-role-quantization-20261103.json) owns that comparison. The long-term production goal remains at least **99% precision / 95% recall** across several candidate-blind reviewed real days, including crowded/close crossings and hard negatives.
 
