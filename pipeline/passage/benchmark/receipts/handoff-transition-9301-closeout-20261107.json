@@ -1,21 +1,23 @@
 {
   "date": "2026-11-07",
-  "decision": "close_interrupted_inconclusive_no_followon",
+  "decision": "scientific_early_rejection_at_epoch_7_after_verified_recovery",
   "early_stop_policy": "pipeline/passage/benchmark/receipts/handoff-transition-9301-early-stop-policy-20261107.json",
   "experiment": "handoff-transition-compact-guaranteed-negative-r1-v1",
   "followon": {
     "9401_launched": false,
-    "action": "none_current_session; retain P065. Any future frontier work must begin from a new explicit experiment decision rather than treating 9301 as a completed validation result."
+    "action": "Do not launch 9401 in this session; user requested housekeeping and stop after 9301. The preregistered post-9301 fallback remains a future option, not current work."
   },
   "freeze_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-r1-v1-freeze-20261107.json",
   "frozen_baseline": "P065",
   "interruption_and_recovery": {
-    "final_recovery_service_stopped_at_local": "2026-11-07T20:11:05+07:00",
-    "interpretation": "Do not infer epoch 6/7 outcomes or convert the interruption into a completed validation rejection.",
+    "final_recovery_service_completed_at_local": "2026-11-07T22:23:05+07:00",
+    "interpretation": "A preregistered deterministic replay reproduced epochs 1-5 exactly and then generated valid frozen-selector evidence for epochs 6-7. Apply the already-committed epoch-7 stop rule.",
     "original_service_exit_status": 143,
     "original_training_interrupted_after_epoch": 5,
-    "recovery_attempts_produced_new_epoch_6_or_7_evidence": false,
-    "recovery_result_artifact_generated": false
+    "recovery_attempts_produced_new_epoch_6_or_7_evidence": true,
+    "recovery_result_artifact_generated": true,
+    "recovery_replay_verified_exact_through_epoch_5": true,
+    "recovery_result_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-9301-recovery-stage1-result-20261107.json"
   },
   "interruption_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-9301-interruption-20261107.json",
   "kind": "passage_handoff_transition_9301_closeout",
@@ -53,6 +55,28 @@
       "minimum_timing_arm_tp_gain": 0,
       "safety_budget_excess_max": 1,
       "safety_budget_excess_sum": 3
+    },
+    "epoch_6": {
+      "broad_tp_gain": 3,
+      "candidate_broad_duplicates": 12,
+      "candidate_broad_fp": 34,
+      "candidate_broad_wrong_direction": 3,
+      "disposition": "full_recall_gate_but_protected_safety_debt",
+      "handoff_tp_gain": 3,
+      "minimum_timing_arm_tp_gain": 1,
+      "safety_budget_excess_max": 2,
+      "safety_budget_excess_sum": 6
+    },
+    "epoch_7": {
+      "broad_tp_gain": 4,
+      "candidate_broad_duplicates": 14,
+      "candidate_broad_fp": 36,
+      "candidate_broad_wrong_direction": 3,
+      "disposition": "recall_gain_preserved_but_protected_safety_debt_worsened",
+      "handoff_tp_gain": 3,
+      "minimum_timing_arm_tp_gain": 1,
+      "safety_budget_excess_max": 4,
+      "safety_budget_excess_sum": 10
     }
   },
   "population": {
@@ -66,19 +90,23 @@
     "validation_worlds": 187
   },
   "production": {
+    "health_checked_at_local": "2026-11-07T22:25:57+07:00",
+    "health_status": "PASS",
     "model": "P065",
     "restored": true,
-    "verification": "smartcampus-engine active after cleanup; health reported about 60.5 combined FPS, pairing ratio 1.0, normal memory pressure and both cameras healthy"
+    "verification": "smartcampus-engine and core services active after cleanup; camera A 30.0 FPS and camera B 30.0 FPS; telemetry and recorder current; health PASS. Inside vision was reported unavailable because the inside exposure endpoint was dark (gain 100/100, shutter 170, luma 19.1/98.0); this is recorded as a live hardware/scene condition rather than a 9301 model result."
   },
   "protected_evidence": {
     "independent_dev_opened": false,
     "reviewed_real_opened": false
   },
   "schema_version": 1,
-  "scientific_disposition": "not_promotable_and_not_a_completed_validation_rejection",
+  "scientific_disposition": "validation_rejected_by_precommitted_epoch_7_early_stop_before_independent_dev",
   "validation_gate": {
     "best_observed_safe_state_passed": false,
     "final_runner_gate_evaluated": false,
+    "precommitted_early_stop_gate_evaluated": true,
+    "precommitted_early_stop_condition_met": true,
     "required_each_timing_arm_tp_gain": 1,
     "required_handoff_tp_gain": 2,
     "required_protected_safety_regressions": 0

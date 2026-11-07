@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_9301_recovery_stage1_result",
+  "date": "2026-11-07",
+  "experiment": "handoff-transition-compact-guaranteed-negative-r1-v1",
+  "source_interruption": "pipeline/passage/benchmark/receipts/handoff-transition-9301-interruption-20261107.json",
+  "recovery_preregistration": "pipeline/passage/benchmark/receipts/handoff-transition-9301-recovery-preregistration-20261107.json",
+  "recovery_protocol": "pipeline/passage/benchmark/receipts/handoff-transition-9301-recovery-protocol-20261107.json",
+  "early_stop_policy": "pipeline/passage/benchmark/receipts/handoff-transition-9301-early-stop-policy-20261107.json",
+  "service": "passage-handoff9301-recovery7-2755d562.service",
+  "service_result": "success",
+  "completed_at_local": "2026-11-07T22:23:05+07:00",
+  "verified_replay": true,
+  "replay_verification": {
+    "absolute_tolerance": 1e-12,
+    "epoch_1_train_abs_error": 0.0,
+    "epoch_1_dev_abs_error": 0.0,
+    "epoch_2_train_abs_error": 0.0,
+    "epoch_2_dev_abs_error": 0.0,
+    "epoch_3_train_abs_error": 0.0,
+    "epoch_3_dev_abs_error": 0.0,
+    "epoch_4_train_abs_error": 0.0,
+    "epoch_4_dev_abs_error": 0.0,
+    "epoch_5_train_abs_error": 0.0,
+    "epoch_5_dev_abs_error": 0.0
+  },
+  "selected_epoch": 4,
+  "selected_dev_loss": 0.009218520664071505,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "epoch_4": {
+    "safety_excess_max": 0,
+    "safety_excess_sum": 0,
+    "handoff_tp_gain": 1,
+    "minimum_timing_arm_tp_gain": 0,
+    "broad_tp_gain": 0,
+    "disposition": "best_zero_safety_state_but_below_frozen_recall_gate"
+  },
+  "epoch_5": {
+    "safety_excess_max": 1,
+    "safety_excess_sum": 3,
+    "handoff_tp_gain": 1,
+    "minimum_timing_arm_tp_gain": 0,
+    "broad_tp_gain": 1
+  },
+  "epoch_6": {
+    "train_loss": 0.006977828484262502,
+    "dev_loss": 0.009080930270165431,
+    "safety_excess_max": 2,
+    "safety_excess_sum": 6,
+    "handoff_tp_gain": 3,
+    "minimum_timing_arm_tp_gain": 1,
+    "broad_tp_gain": 3,
+    "candidate_broad_fp": 34,
+    "candidate_broad_duplicates": 12,
+    "candidate_broad_wrong_direction": 3,
+    "selection_key": [2.0, 6.0, 0.0, 0.0, 0.0, 0.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -3.0, -3.0, 34.0, 12.0, 3.0, 0.0, 0.0, 0.0]
+  },
+  "epoch_7": {
+    "train_loss": 0.006862020899129367,
+    "dev_loss": 0.009031650943701185,
+    "safety_excess_max": 4,
+    "safety_excess_sum": 10,
+    "handoff_tp_gain": 3,
+    "minimum_timing_arm_tp_gain": 1,
+    "broad_tp_gain": 4,
+    "candidate_broad_fp": 36,
+    "candidate_broad_duplicates": 14,
+    "candidate_broad_wrong_direction": 3,
+    "selection_key": [4.0, 10.0, 0.0, 0.0, 0.0, 0.0, 4.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -3.0, -4.0, 36.0, 14.0, 3.0, 0.0, 0.0, 0.0]
+  },
+  "early_stop_decision": {
+    "authorized": true,
+    "condition_met": "No zero-safety-debt state improved beyond handoff TP gain 1 by epoch 7, and every learned epoch after the safe epoch-4 state added protected safety debt.",
+    "scientific_disposition": "validation_rejected_before_independent_dev"
+  },
+  "protected_evidence": {
+    "independent_dev_opened": false,
+    "reviewed_real_opened": false
+  },
+  "production_action": "retain_P065",
+  "followon_9401_launched": false
+}
