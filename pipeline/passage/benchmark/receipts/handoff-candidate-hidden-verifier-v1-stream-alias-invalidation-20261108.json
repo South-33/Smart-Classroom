@@ -1,0 +1,53 @@
+{
+  "alias_reproduction": {
+    "broad_examples": 139,
+    "candidate_count_symptom": {
+      "accepted_positive_candidates": 22,
+      "accepted_rows_repeat": "the accepted subject_handoff_gap rows appear twice in the result",
+      "applied_positive_candidates": 22,
+      "population_positive_candidates": 11
+    },
+    "decoy_examples": 16,
+    "duplicate_scope": "all 8 positive and 8 negative handoff pair IDs occur once in gap_600ms and once in gap_1200ms",
+    "duplicate_world_ids": 16,
+    "gap_1200ms_examples": 16,
+    "gap_1200ms_unique_world_ids": 16,
+    "gap_600ms_examples": 16,
+    "gap_600ms_unique_world_ids": 16,
+    "handoff_gap_examples": 32,
+    "seed": 2026131402,
+    "split": "hidden-verifier-v1-validation",
+    "total_examples": 187,
+    "unique_world_ids": 171
+  },
+  "date": "2026-11-08",
+  "decision": "invalid_before_independent_dev",
+  "evaluation_stage": "validation",
+  "fix": {
+    "behavior": "append the gap duration arm to each generated world_id before building observations and truth, preserving paired actor/seed/geometry while isolating event streams",
+    "regression_test": "pipeline/passage/test/test_handoff_gap_reproduction.py::test_handoff_gap_arm_variants_have_unique_world_ids"
+  },
+  "invalidated_result": {
+    "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v1-result-20261108.json",
+    "reported_handoff_tp_gain": 12,
+    "reported_overall_error_reduction": 11,
+    "reported_validation_pass": false,
+    "sha256": "5f667b80b00982bdbc1a2c78a74bd19dd48120affee49b8ac494c689abc34a2e"
+  },
+  "kind": "passage_handoff_candidate_hidden_verifier_v1_stream_alias_invalidation",
+  "production_action": "none_P065_retained",
+  "protected_evidence": {
+    "independent_dev_generated": false,
+    "independent_dev_seed": 2026131403,
+    "reviewed_real_used": false
+  },
+  "reason": "The two handoff-gap duration arms reused the same world_id for each positive/negative pair. Downstream verifier evaluation keyed frozen logits and candidates by world_id and also combined both arms into one event stream namespace, so 600 ms and 1200 ms variants aliased. Validation handoff gains, arm gains, and overall event counts are not scientifically valid.",
+  "root_cause": {
+    "affected_downstream_pattern": "evaluators that aggregate multiple gap arms or build dictionaries keyed by example.world_id",
+    "behavior": "_item_with_gap changed visibility by duration arm but preserved the base world_id",
+    "historical_helper_sha256": "b197cda3ebff59d6990607cd79a2f8911be32a7387c658e144657521c6572ca0",
+    "path": "pipeline/passage/experiment/subject_handoff_gap_reproduction/run.py"
+  },
+  "schema_version": 1,
+  "scientific_disposition": "Do not tune from the consumed v1 validation. Rerun the same verifier architecture, training-only cutoff rule, rescue policy, and gates on fresh seeds after the stream-identity fix. Any later model change requires evidence from that corrected run."
+}

@@ -159,7 +159,10 @@ def _pairing_proof() -> dict[str, Any]:
 
 
 def _item_with_gap(item, total_gap_ms: float):
-    world = item.world
+    world = replace(
+        item.world,
+        world_id=f"{item.world.world_id}-gap-{int(total_gap_ms)}ms",
+    )
     actor = world.actors[0]
     duration_ms = float(actor.end_ms - actor.start_ms)
     anchor_ms = float(actor.start_ms) + 0.5 * duration_ms
@@ -198,7 +201,7 @@ def _item_with_gap(item, total_gap_ms: float):
         "detector": dict(curriculum._ISOLATED_FRAGMENTATION_DETECTOR),
         "visibility": {"forced_actor_blackout_progress": tuple(blackouts)},
     }
-    return replace(item, observation_options=options)
+    return replace(item, world=world, observation_options=options)
 
 
 def _tagged_items():
