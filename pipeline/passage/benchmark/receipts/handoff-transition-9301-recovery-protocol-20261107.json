@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_transition_9301_deterministic_recovery_protocol",
+  "date": "2026-11-07",
+  "experiment": "handoff-transition-compact-guaranteed-negative-r1-v1",
+  "reason": "The original Jetson service was externally terminated after epoch 5 before the committed epoch-7 decision point.",
+  "source_interruption_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-9301-interruption-20261107.json",
+  "freeze_receipt": "pipeline/passage/benchmark/receipts/handoff-transition-compact-guaranteed-negative-r1-v1-freeze-20261107.json",
+  "early_stop_policy": "pipeline/passage/benchmark/receipts/handoff-transition-9301-early-stop-policy-20261107.json",
+  "frozen_helper_sha256": "73029968e79e083d088ce39c1e46db2c8741be96db3e522d3c1f37dfcc643067",
+  "seeds": {
+    "train": 2026129301,
+    "validation": 2026129302,
+    "independent_dev": 2026129303,
+    "model": 2026129304
+  },
+  "recovery_stage_1": {
+    "epochs": 7,
+    "policy": "Replay the frozen train and validation populations from epoch 0. Use the already-observed frozen selector keys for epochs 0-5, evaluate the unchanged frozen selector live for epochs 6-7, and require exact deterministic agreement with the recorded epoch 1-5 train/dev losses before accepting any new epoch evidence.",
+    "loss_absolute_tolerance": 1e-12,
+    "recorded_epoch_losses": {
+      "1": [0.007640687761553665, 0.009498520316278016],
+      "2": [0.007581419670362864, 0.009428379541222246],
+      "3": [0.007404381150327523, 0.00930180217106453],
+      "4": [0.007233553583946165, 0.009218520664071505],
+      "5": [0.007111387197159786, 0.009131844575812982]
+    }
+  },
+  "epoch_7_decision": "Apply the precommitted early-stop policy exactly. Stop and reject only if no zero-safety-debt state exceeds handoff TP gain 1 and every learned epoch after the best zero-safety +1 state adds protected safety debt. If any state reaches the full validation gate, do not early-stop. Otherwise, if the stop condition is not met, continue the exact frozen replay through epoch 10.",
+  "protected_evidence": {
+    "independent_dev": "closed unless the completed frozen validation selector reaches the full validation gate",
+    "reviewed_real": "closed",
+    "identity_or_reid": "not used"
+  },
+  "candidate_selection_change": false,
+  "production_action": "none_P065_retained",
+  "post_9301_action": "Do not launch 9401; user requested housekeeping and stop after 9301."
+}
