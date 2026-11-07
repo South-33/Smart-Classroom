@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_geometry_only_residual_v1_provenance_invalidation",
+  "date": "2026-11-08",
+  "decision": "invalid_before_scoring",
+  "failure_stage": "building_validation",
+  "reason": "The frozen receipt bound helper sha256 3432cc2920d1c159fb0f411480ca942a2d90b57345e229a6bfd65b6ac4056064, but the committed helper bytes are 57d22fef570a076739841baa44231153a493072e7cea90362da22a0c3daef021. The run-state changed from the frozen hash during train construction to the committed hash before validation construction. The frozen helper draft could not be recovered, so semantic equivalence cannot be proven.",
+  "last_stage": "building_validation",
+  "train_worlds_built": 434,
+  "validation_worlds_completed_before_stop_at_least": 96,
+  "validation_metrics_opened": false,
+  "selected_epoch_opened": false,
+  "model_artifact_written": false,
+  "independent_dev_opened": false,
+  "reviewed_real_opened": false,
+  "frozen_helper_sha256": "3432cc2920d1c159fb0f411480ca942a2d90b57345e229a6bfd65b6ac4056064",
+  "committed_helper_sha256": "57d22fef570a076739841baa44231153a493072e7cea90362da22a0c3daef021",
+  "seed_disposition": "v1 train/validation/model seeds retired; independent-dev seed was unopened",
+  "production_action": "none_P065_retained",
+  "next_action": "Refreeze the unchanged geometry-only hypothesis from committed helper bytes with fresh train, validation, independent-dev and model seeds before any generation."
+}
