@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "kind": "passage_handoff_candidate_delayed_ownership_information_v1_freeze",
+  "date": "2026-11-08",
+  "status": "frozen_before_consumed_validation_diagnosis",
+  "question": "Does giving normal P065 settlement 500 ms of first ownership remove the entire remaining cutoff-6 verifier safety debt without losing any of its seven handoff true-positive gains?",
+  "data_policy": {
+    "synthetic_only": true,
+    "reuse_consumed_v2_validation": true,
+    "fresh_seed_opened": false,
+    "independent_dev_opened": false,
+    "reviewed_real_used": false
+  },
+  "antecedents": {
+    "verifier_v2": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-result-20261108.json",
+      "sha256": "646a4a96daa83b3fa099d74423b616380c48b1c669211b6c837197a29edee009"
+    },
+    "threshold_diagnosis": {
+      "path": "pipeline/passage/benchmark/receipts/handoff-candidate-hidden-verifier-v2-threshold-diagnosis-20261108.json",
+      "sha256": "2894fada7f46364b0161b86e1076f359a790f6df23624ad1c6e2a47e78674b70"
+    },
+    "prior_deferred_ownership": {
+      "path": "pipeline/passage/benchmark/receipts/deferred-endpoint-rescue-rejection-20261103.json",
+      "sha256": "5d75b9086158db1e68062b647edd785aa7fefb1b023e30706506790abdc000ff",
+      "role": "supplies the pre-existing 500 ms ownership delay; its endpoint-geometry rescue remains rejected"
+    }
+  },
+  "candidate_source": {
+    "source": "accepted_rows from corrected hidden-verifier v2 consumed validation",
+    "verifier_logit_cutoff_strict_gt": 6.0,
+    "expected_candidates": 16,
+    "expected_positive_handoff_candidates": 8,
+    "expected_ambiguous_broad_candidates": 8,
+    "expected_labeled_negative_candidates": 0,
+    "expected_duplicate_world_ids": 0
+  },
+  "integrity_reproduction": {
+    "intervention": "apply each accepted verifier score as the primary-exit logit floor at its original candidate tick",
+    "expected_handoff_tp_gain": 7,
+    "expected_overall_fp_delta": 1,
+    "expected_duplicate_delta": 1,
+    "expected_wrong_direction_delta": 0
+  },
+  "delayed_ownership": {
+    "delay_ms": 500.0,
+    "schedule": "first model tick at or after candidate_timestamp_ms + 500 ms",
+    "normal_owner": "before the scheduled rescue tick, skip rescue if baseline P065 has already emitted an exit whose evidence timestamp is within 3000 ms of the candidate timestamp",
+    "owner_window_ms": 3000.0,
+    "rescue_score": "carry the original verifier logit and use it only as the primary-exit logit floor",
+    "other_logits_thresholds_prominence_support_and_settlement": "unchanged P065"
+  },
+  "acceptance": {
+    "handoff_tp_gain_min": 7,
+    "gap_600ms_tp_gain_min": 1,
+    "gap_1200ms_tp_gain_min": 6,
+    "overall_error_reduction_min": 7,
+    "overall_fp_increase_max": 0,
+    "duplicate_increase_max": 0,
+    "wrong_direction_increase_max": 0,
+    "broad_tp_regression_max": 0,
+    "broad_fp_increase_max": 0,
+    "broad_duplicate_increase_max": 0,
+    "broad_wrong_direction_increase_max": 0,
+    "decoy_fp_increase_max": 0,
+    "decoy_duplicate_increase_max": 0,
+    "decoy_wrong_direction_increase_max": 0
+  },
+  "decision_rule": "Only an exact integrity reproduction followed by a full delayed-ownership gate pass can justify a fresh-seed candidate. Do not sweep delay, cutoff, owner window, or rescue amplitude on this consumed validation split.",
+  "production_action": "none_P065_retained"
+}
