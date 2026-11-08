@@ -1,0 +1,1314 @@
+{
+  "arm_scores": {
+    "clean": {
+      "delta_vs_clean": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 7
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 3,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 21,
+        "wrong_direction": 0
+      }
+    },
+    "long_source_echo": {
+      "delta_vs_clean": {
+        "duplicates": 2,
+        "fn": -1,
+        "fp": 3,
+        "tp": 1,
+        "wrong_direction": 1
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 2,
+        "f1": 0.8979591836734694,
+        "fn": 2,
+        "fp": 3,
+        "precision": 0.88,
+        "recall": 0.9166666666666666,
+        "tp": 22,
+        "wrong_direction": 1
+      }
+    },
+    "short_echo_and_outside_rebirth": {
+      "delta_vs_clean": {
+        "duplicates": 4,
+        "fn": -1,
+        "fp": 5,
+        "tp": 1,
+        "wrong_direction": 1
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 8
+          }
+        },
+        "duplicates": 4,
+        "f1": 0.8627450980392156,
+        "fn": 2,
+        "fp": 5,
+        "precision": 0.8148148148148148,
+        "recall": 0.9166666666666666,
+        "tp": 22,
+        "wrong_direction": 1
+      }
+    },
+    "short_source_echo": {
+      "delta_vs_clean": {
+        "duplicates": 4,
+        "fn": -1,
+        "fp": 4,
+        "tp": 1,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 8
+          }
+        },
+        "duplicates": 4,
+        "f1": 0.8799999999999999,
+        "fn": 2,
+        "fp": 4,
+        "precision": 0.8461538461538461,
+        "recall": 0.9166666666666666,
+        "tp": 22,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0001"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3362.8598618762203,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3737.1594060350585,
+          "ghost_start_ms": 3571.5094562051054,
+          "retired": true,
+          "source_last_ms": 2367.184124289923
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3362.8598618762203,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3604.8765076439254,
+          "ghost_start_ms": 3571.5094562051054,
+          "retired": true,
+          "source_last_ms": 2367.184124289923
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3362.8598618762203,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3604.8765076439254,
+          "ghost_start_ms": 3571.5094562051054,
+          "retired": true,
+          "source_last_ms": 2367.184124289923
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0003"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2168.5134099496854,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4766.666666666667,
+          "ghost_start_ms": 4600.0,
+          "retired": false,
+          "source_last_ms": 4437.544041903853
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2168.5134099496854,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4633.333333333334,
+          "ghost_start_ms": 4600.0,
+          "retired": false,
+          "source_last_ms": 4437.544041903853
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2168.5134099496854,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4633.333333333334,
+          "ghost_start_ms": 4600.0,
+          "retired": false,
+          "source_last_ms": 4437.544041903853
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0005"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3495.4904464633046,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3870.0317472148636,
+          "ghost_start_ms": 3702.1123816388413,
+          "retired": false,
+          "source_last_ms": 2368.027396868222
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3495.4904464633046,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3735.586488244196,
+          "ghost_start_ms": 3702.1123816388413,
+          "retired": false,
+          "source_last_ms": 2368.027396868222
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3495.4904464633046,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3735.586488244196,
+          "ghost_start_ms": 3702.1123816388413,
+          "retired": false,
+          "source_last_ms": 2368.027396868222
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0007"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4269.4641054338335,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4634.290955222572,
+          "ghost_start_ms": 4463.841050716341,
+          "retired": true,
+          "source_last_ms": 3133.905423917332
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4269.4641054338335,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4497.131988986944,
+          "ghost_start_ms": 4463.841050716341,
+          "retired": true,
+          "source_last_ms": 3133.905423917332
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4269.4641054338335,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4497.131988986944,
+          "ghost_start_ms": 4463.841050716341,
+          "retired": true,
+          "source_last_ms": 3133.905423917332
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0009"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0011"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3464.1327614849824,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3836.385567953786,
+          "ghost_start_ms": 3669.6013220385607,
+          "retired": false,
+          "source_last_ms": 2497.2818713736438
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3464.1327614849824,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3703.0410904580335,
+          "ghost_start_ms": 3669.6013220385607,
+          "retired": false,
+          "source_last_ms": 2497.2818713736438
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3464.1327614849824,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3703.0410904580335,
+          "ghost_start_ms": 3669.6013220385607,
+          "retired": false,
+          "source_last_ms": 2497.2818713736438
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0013"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4567.287046514555,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4931.467589097178,
+          "ghost_start_ms": 4765.264061730283,
+          "retired": true,
+          "source_last_ms": 3535.3238162795064
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4567.287046514555,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4799.641129892027,
+          "ghost_start_ms": 4765.264061730283,
+          "retired": true,
+          "source_last_ms": 3535.3238162795064
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4567.287046514555,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4799.641129892027,
+          "ghost_start_ms": 4765.264061730283,
+          "retired": true,
+          "source_last_ms": 3535.3238162795064
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0015"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3492.411885452467,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 5800.0,
+          "ghost_start_ms": 5634.66808829124,
+          "retired": false,
+          "source_last_ms": 5466.9984774889535
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3492.411885452467,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5668.178737987825,
+          "ghost_start_ms": 5634.66808829124,
+          "retired": false,
+          "source_last_ms": 5466.9984774889535
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3492.411885452467,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5668.178737987825,
+          "ghost_start_ms": 5634.66808829124,
+          "retired": false,
+          "source_last_ms": 5466.9984774889535
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0017"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3870.6859772863204,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4224.845735606498,
+          "ghost_start_ms": 4059.1883128115614,
+          "retired": false,
+          "source_last_ms": 2465.9237674664982
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3870.6859772863204,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4091.577579133915,
+          "ghost_start_ms": 4059.1883128115614,
+          "retired": false,
+          "source_last_ms": 2465.9237674664982
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3870.6859772863204,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4091.577579133915,
+          "ghost_start_ms": 4059.1883128115614,
+          "retired": false,
+          "source_last_ms": 2465.9237674664982
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0019"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3097.4482180817627,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3468.6798729192114,
+          "ghost_start_ms": 3302.6186476641246,
+          "retired": true,
+          "source_last_ms": 2307.5037509154185
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3097.4482180817627,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3333.2750297861894,
+          "ghost_start_ms": 3302.6186476641246,
+          "retired": true,
+          "source_last_ms": 2307.5037509154185
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3097.4482180817627,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3333.2750297861894,
+          "ghost_start_ms": 3302.6186476641246,
+          "retired": true,
+          "source_last_ms": 2307.5037509154185
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0021"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0023"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4028.449768718513,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4401.235679812006,
+          "ghost_start_ms": 4236.432061143098,
+          "retired": false,
+          "source_last_ms": 2833.158450238968
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4028.449768718513,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4269.00610792093,
+          "ghost_start_ms": 4236.432061143098,
+          "retired": false,
+          "source_last_ms": 2833.158450238968
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4028.449768718513,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4269.00610792093,
+          "ghost_start_ms": 4236.432061143098,
+          "retired": false,
+          "source_last_ms": 2833.158450238968
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0025"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3567.163148800412,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3929.9530983173404,
+          "ghost_start_ms": 3764.4448007603874,
+          "retired": true,
+          "source_last_ms": 2633.1329452941122
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3567.163148800412,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3797.9824675589985,
+          "ghost_start_ms": 3764.4448007603874,
+          "retired": true,
+          "source_last_ms": 2633.1329452941122
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3567.163148800412,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3797.9824675589985,
+          "ghost_start_ms": 3764.4448007603874,
+          "retired": true,
+          "source_last_ms": 2633.1329452941122
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0027"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3043.0809941048383,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 5329.967554622135,
+          "ghost_start_ms": 5161.612071394401,
+          "retired": false,
+          "source_last_ms": 4995.871593134412
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3043.0809941048383,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5194.06976837918,
+          "ghost_start_ms": 5161.612071394401,
+          "retired": false,
+          "source_last_ms": 4995.871593134412
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3043.0809941048383,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5194.06976837918,
+          "ghost_start_ms": 5161.612071394401,
+          "retired": false,
+          "source_last_ms": 4995.871593134412
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0029"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3793.3809848957108,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4172.924797164434,
+          "ghost_start_ms": 4005.371868908997,
+          "retired": false,
+          "source_last_ms": 2405.1331540989404
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3793.3809848957108,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4037.998337534659,
+          "ghost_start_ms": 4005.371868908997,
+          "retired": false,
+          "source_last_ms": 2405.1331540989404
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3793.3809848957108,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4037.998337534659,
+          "ghost_start_ms": 4005.371868908997,
+          "retired": false,
+          "source_last_ms": 2405.1331540989404
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0031"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4462.436686291568,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4835.646179545886,
+          "ghost_start_ms": 4670.661364622862,
+          "retired": true,
+          "source_last_ms": 3200.3960367919894
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4462.436686291568,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4703.445127804529,
+          "ghost_start_ms": 4670.661364622862,
+          "retired": true,
+          "source_last_ms": 3200.3960367919894
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4462.436686291568,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4703.445127804529,
+          "ghost_start_ms": 4670.661364622862,
+          "retired": true,
+          "source_last_ms": 3200.3960367919894
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0033"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3657.312994097159,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 5533.497545616413,
+          "ghost_start_ms": 5368.802793888581,
+          "retired": false,
+          "source_last_ms": 5200.228108394673
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3657.312994097159,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5400.42340320585,
+          "ghost_start_ms": 5368.802793888581,
+          "retired": false,
+          "source_last_ms": 5200.228108394673
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3657.312994097159,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5400.42340320585,
+          "ghost_start_ms": 5368.802793888581,
+          "retired": false,
+          "source_last_ms": 5200.228108394673
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0035"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4771.763968316753,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 5131.136777876227,
+          "ghost_start_ms": 4962.86328127268,
+          "retired": false,
+          "source_last_ms": 3594.8347883780166
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4771.763968316753,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4996.25545855681,
+          "ghost_start_ms": 4962.86328127268,
+          "retired": false,
+          "source_last_ms": 3594.8347883780166
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4771.763968316753,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4996.25545855681,
+          "ghost_start_ms": 4962.86328127268,
+          "retired": false,
+          "source_last_ms": 3594.8347883780166
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0037"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4070.073442498628,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4430.516584923748,
+          "ghost_start_ms": 4261.908182846569,
+          "retired": false,
+          "source_last_ms": 2704.0894253084343
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 4070.073442498628,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4295.240385070345,
+          "ghost_start_ms": 4261.908182846569,
+          "retired": false,
+          "source_last_ms": 2704.0894253084343
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 4070.073442498628,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 4295.240385070345,
+          "ghost_start_ms": 4261.908182846569,
+          "retired": false,
+          "source_last_ms": 2704.0894253084343
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0039"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2854.439503729478,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 5466.666666666667,
+          "ghost_start_ms": 5300.0,
+          "retired": false,
+          "source_last_ms": 5139.747260554679
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2854.439503729478,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5333.333333333334,
+          "ghost_start_ms": 5300.0,
+          "retired": false,
+          "source_last_ms": 5139.747260554679
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 2854.439503729478,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 5333.333333333334,
+          "ghost_start_ms": 5300.0,
+          "retired": false,
+          "source_last_ms": 5139.747260554679
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0041"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3165.226225431041,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 3532.8577444156617,
+          "ghost_start_ms": 3367.10243017584,
+          "retired": false,
+          "source_last_ms": 2202.843270276619
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3165.226225431041,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3401.371725992031,
+          "ghost_start_ms": 3367.10243017584,
+          "retired": false,
+          "source_last_ms": 2202.843270276619
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3165.226225431041,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3401.371725992031,
+          "ghost_start_ms": 3367.10243017584,
+          "retired": false,
+          "source_last_ms": 2202.843270276619
+        }
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-information-v1-0043"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3664.829484320995,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 6,
+          "ghost_last_ms": 4036.80400302919,
+          "ghost_start_ms": 3870.395954481218,
+          "retired": true,
+          "source_last_ms": 2768.8320193491186
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 1,
+          "destination_first_ms": 3664.829484320995,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3904.0107538333705,
+          "ghost_start_ms": 3870.395954481218,
+          "retired": true,
+          "source_last_ms": 2768.8320193491186
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "destination_first_ms": 3664.829484320995,
+          "ghost_confidence": 0.7,
+          "ghost_frames": 2,
+          "ghost_last_ms": 3904.0107538333705,
+          "ghost_start_ms": 3870.395954481218,
+          "retired": true,
+          "source_last_ms": 2768.8320193491186
+        }
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-information-v1-0045"
+    },
+    {
+      "arms": {
+        "clean": {
+          "destination_cuts": 0,
+          "ghost_frames": 0
+        },
+        "long_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_echo_and_outside_rebirth": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        },
+        "short_source_echo": {
+          "destination_cuts": 0,
+          "ghost_frames": 0,
+          "missing_role": true
+        }
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-information-v1-0047"
+    }
+  ],
+  "data_policy": "synthetic-only information; no reviewed-real scoring or model tuning",
+  "date": "2026-11-08",
+  "decision": "close_detector_echo_as_reproduction_mechanism",
+  "freeze_sha256": "9b6cf263193b4d6071e961cd0f53cc2bb2bd00db09e07e52b4ee52c58b04a126",
+  "kind": "passage_post_crossing_detector_echo_information_v1_result",
+  "mechanism_gate": {
+    "checks": {
+      "double_exit_tp": true,
+      "eligible_single_exit": true,
+      "no_exit_fp": true,
+      "single_exit_duplicates": false
+    },
+    "eligible_single_exit": 8,
+    "pass": false,
+    "single_exit_duplicate_delta_by_arm": {
+      "long_source_echo": 0,
+      "short_echo_and_outside_rebirth": 1,
+      "short_source_echo": 1
+    },
+    "worst_genuine_double_exit_tp_delta": 0,
+    "worst_no_exit_fp_delta": 0
+  },
+  "next_action": "If supported, freeze fresh seeded supervision and direct event-ownership architecture; if rejected, do not tune echo duration or timing on this consumed cohort.",
+  "pattern_scores": {
+    "clean": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 7
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 1,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 7,
+        "wrong_direction": 0
+      }
+    },
+    "long_source_echo": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          }
+        },
+        "duplicates": 2,
+        "f1": 0.8484848484848485,
+        "fn": 2,
+        "fp": 3,
+        "precision": 0.8235294117647058,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 1
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    },
+    "short_echo_and_outside_rebirth": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          }
+        },
+        "duplicates": 3,
+        "f1": 0.8484848484848485,
+        "fn": 2,
+        "fp": 3,
+        "precision": 0.8235294117647058,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 8
+          }
+        },
+        "duplicates": 1,
+        "f1": 0.888888888888889,
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.8,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 1
+      }
+    },
+    "short_source_echo": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 3,
+            "tp": 14
+          }
+        },
+        "duplicates": 3,
+        "f1": 0.8484848484848485,
+        "fn": 2,
+        "fp": 3,
+        "precision": 0.8235294117647058,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 8
+          }
+        },
+        "duplicates": 1,
+        "f1": 0.9411764705882353,
+        "fn": 0,
+        "fp": 1,
+        "precision": 0.8888888888888888,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
