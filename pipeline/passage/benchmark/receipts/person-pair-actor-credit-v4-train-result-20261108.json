@@ -1,0 +1,57 @@
+{
+  "cases_by_arm": {
+    "echo_local_double_exit_clean": 145,
+    "echo_local_double_exit_ghost": 145,
+    "multi_crossing": 256
+  },
+  "date": "2026-11-08",
+  "decision": "qualified_new_training_population_no_model_yet",
+  "distinct_physical_worlds": 401,
+  "freeze_sha256": "f9f9ff4accc7953d6cfbb4f7c547204f1b26530d0533c9ba5d6d20136b59a416",
+  "gate": {
+    "checks": {
+      "all_positive_event_credit_resolved": true,
+      "multi_person_negative_physical_worlds": true,
+      "verified_close_double_physical_worlds": true,
+      "verified_correct_actor_pairs": true,
+      "verified_correct_physical_worlds": true
+    },
+    "counts": {
+      "all_training_pairs": 3373,
+      "multi_person_negative_physical_worlds": 169,
+      "original_strict_positive_pairs": 166,
+      "unresolved_credit_pairs": 0,
+      "verified_close_double_physical_worlds": 15,
+      "verified_correct_actor_pairs": 69,
+      "verified_correct_physical_worlds": 37,
+      "wrong_event_actor_pairs": 97,
+      "wrong_source_destination_actor_pairs": 0
+    },
+    "decision": "train_with_actor_corrected_targets_only",
+    "independent_opened": false,
+    "kind": "passage_person_pair_actor_credit_pretraining_gate",
+    "population": "frozen_training_only",
+    "production_action": "none_P065_retained",
+    "qualified_for_training": true,
+    "required": {
+      "multi_person_negative_physical_worlds": 20,
+      "verified_close_double_physical_worlds": 4,
+      "verified_correct_actor_pairs": 25,
+      "verified_correct_physical_worlds": 20
+    },
+    "schema_version": 1,
+    "validation_opened": false
+  },
+  "independent_generated": false,
+  "kind": "passage_person_pair_actor_credit_v4_train_result",
+  "offline_credit_sha256": "e620b6b8980291606bc8c71dbb4dbae23dffa0be7df62a321717664fc214507a",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_data_sha256": "a2a5b4f783a5bb1eb43da588e6d7b4317fd16b4bbf02eb9995699186ea59c622",
+  "validation_generated": false,
+  "worlds_by_family": {
+    "local_double_exit": 145,
+    "multi_crossing": 256
+  }
+}
