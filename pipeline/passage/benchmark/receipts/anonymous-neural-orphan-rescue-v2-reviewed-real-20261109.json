@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_neural_orphan_rescue_v2_reviewed_real_result",
+  "date": "2026-11-09",
+  "decision": "rejected_for_deployment_real_diagnostic_false_positive",
+  "reason": "The frozen synthetic-selected rescue recovered four reviewed true crossings, but also created one reviewed false entry. Precision decreased and the predeclared zero-new-FP requirement failed. Five-second delayed events also cannot improve the three-second deadline target. Keep P065 deployed; do not tune on this consumed diagnostic suite.",
+  "evidence_scope": "source-bound previously reviewed real diagnostic only, not independent prospective headline validation",
+  "data_origin": "recorded_person_metadata",
+  "selection_history": "v2 frozen on independent synthetic seeds before any reviewed-real replay; 69-world smoke and 191-world larger synthetic holdouts both passed the zero-new-FP gate",
+  "replay": {
+    "output": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v2-reviewed-real-full.json",
+    "output_sha256": "8be104b65d2a71dc39873de119a177878a34a3fc4eb0116b59ba0f5553cdd1d4",
+    "manifest": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+    "manifest_sha256": "352aa988599be734dede9ccba534652775d6d6a87d40ce60c45cc893b21a8598",
+    "frozen_control": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "frozen_control_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "candidate_source_sha256": "c56f09f4ec2344ef1d84f0635994d5886d5df749c496dcc4d02d63983d5698fc",
+    "real_replay_adapter_sha256": "9df59d5f1276c035a72ebd4e7f3bda43f3e73711ad5bbacb73f72e1cfaac62cd",
+    "baseline_events_parity": true,
+    "sessions_replayed": 275,
+    "aggregate_eligible_sessions": 245,
+    "reviewed_truth_crossings": 267,
+    "hard_negative_intervals": 164,
+    "unlabelled_events_not_counted_as_tp_or_fp": true
+  },
+  "baseline_P065": {"tp": 232, "fp": 24, "fn": 35, "precision": 0.90625, "recall": 0.8689138576779026, "unlabelled_emitted_events": 67},
+  "frozen_challenger": {"tp": 236, "fp": 25, "fn": 31, "precision": 0.9042145593869731, "recall": 0.8838951310861424, "unlabelled_emitted_events": 67},
+  "new_events": {
+    "matched_truth": 4,
+    "reviewed_false_positive": 1,
+    "unlabelled": 0,
+    "true_positive_sessions": ["20260926_100059_24f86057", "20260928_152835_778c690d", "20261005_152424_5f99520e", "20261105_073819_8e1d2510"],
+    "false_positive_session": "20261001_101035_209a4a3d",
+    "false_positive_direction": "entry",
+    "false_positive_evidence_timestamp_ms": 19245.021
+  },
+  "timing": {"orphan_extra_delay_ms": 5000, "within_3000ms_recall_gain": 0},
+  "production_action": "none_P065_retained",
+  "next_step": "Diagnose the one reviewed false entry as a mechanism probe only. Explore independent evidence that distinguishes real crossing neural peaks from dense no-crossing artifacts without physical ownership; freeze a new rule and fresh synthetic folds before any subsequent real diagnostic. Prioritize prospective prediction-blind Nov 10-13 source capture/review and latency parity; no 99/95 claim exists."
+}
