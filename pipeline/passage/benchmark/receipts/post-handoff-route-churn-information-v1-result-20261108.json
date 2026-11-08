@@ -1,0 +1,1103 @@
+{
+  "arm_scores": {
+    "clean": {
+      "compared_with_clean": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 12
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9090909090909091,
+        "fn": 4,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "tp": 20,
+        "wrong_direction": 0
+      }
+    },
+    "destination_rebirth": {
+      "compared_with_clean": {
+        "duplicates": 0,
+        "fn": 0,
+        "fp": 0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 12
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9090909090909091,
+        "fn": 4,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "tp": 20,
+        "wrong_direction": 0
+      }
+    },
+    "dual_churn": {
+      "compared_with_clean": {
+        "duplicates": 0,
+        "fn": -2,
+        "fp": 0,
+        "tp": 2,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9565217391304348,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "tp": 22,
+        "wrong_direction": 0
+      }
+    },
+    "source_tail_fragment": {
+      "compared_with_clean": {
+        "duplicates": 0,
+        "fn": -2,
+        "fp": 0,
+        "tp": 2,
+        "wrong_direction": 0
+      },
+      "metrics": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          },
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          },
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9565217391304348,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "tp": 22,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 12,
+            "cut_frame": 154,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 101,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 12,
+            "cut_frame": 154,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 101,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0001"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 68,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 68,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0003"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 122,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 122,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0005"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 57,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 57,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0007"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 10,
+            "cut_frame": 106,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 56,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 10,
+            "cut_frame": 106,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 56,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0009"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 141,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 141,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0011"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 14,
+            "cut_frame": 146,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 85,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 14,
+            "cut_frame": 146,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 85,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0013"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 4,
+            "cut_frame": 162,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 98,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 4,
+            "cut_frame": 162,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 98,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0015"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 111,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 111,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0017"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 16,
+            "cut_frame": 141,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 93,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 16,
+            "cut_frame": 141,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 93,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0019"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 22,
+            "cut_frame": 98,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 60,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 22,
+            "cut_frame": 98,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 60,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0021"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 117,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 117,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0023"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 58,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 58,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0025"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 14,
+            "cut_frame": 131,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 79,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 14,
+            "cut_frame": 131,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 79,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0027"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 143,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 143,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0029"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 26,
+            "cut_frame": 126,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 85,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 26,
+            "cut_frame": 126,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 85,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0031"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 20,
+            "cut_frame": 138,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 100,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 20,
+            "cut_frame": 138,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 100,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0033"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 138,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 138,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0035"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 10,
+            "cut_frame": 134,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 75,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 10,
+            "cut_frame": 134,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 75,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0037"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 19,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 80,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 19,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 80,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0039"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 130,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 130,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0041"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 15,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 78,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 15,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 78,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-handoff-route-churn-information-v1-0043"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [
+          {
+            "changed_rows": 24,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 75,
+            "role": "inside"
+          },
+          {
+            "changed_rows": 24,
+            "cut_frame": 119,
+            "role": "outside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 75,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-handoff-route-churn-information-v1-0045"
+    },
+    {
+      "cuts": {
+        "clean": [],
+        "destination_rebirth": [],
+        "dual_churn": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 160,
+            "role": "inside"
+          }
+        ],
+        "source_tail_fragment": [
+          {
+            "changed_rows": 6,
+            "cut_frame": 160,
+            "role": "inside"
+          }
+        ]
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-handoff-route-churn-information-v1-0047"
+    }
+  ],
+  "cut_population": {
+    "clean": {
+      "route_splits": 0,
+      "rows_changed": 0,
+      "worlds_changed": 0
+    },
+    "destination_rebirth": {
+      "route_splits": 13,
+      "rows_changed": 206,
+      "worlds_changed": 13
+    },
+    "dual_churn": {
+      "route_splits": 37,
+      "rows_changed": 350,
+      "worlds_changed": 24
+    },
+    "source_tail_fragment": {
+      "route_splits": 24,
+      "rows_changed": 144,
+      "worlds_changed": 24
+    }
+  },
+  "data_policy": "synthetic information only; no reviewed real, no model tuning",
+  "date": "2026-11-08",
+  "decision": "churn_counterfactual_did_not_reproduce_owned_duplicate_signature",
+  "freeze_sha256": "b433b773e0484a74e7962252dbfee6f749717208ea44bfb2f526dfa8d197d818",
+  "kind": "passage_post_handoff_route_churn_information_v1_result",
+  "mechanism_gate": {
+    "checks": {
+      "double_exit_tp": true,
+      "extra_duplicates": false,
+      "negative_fp": true,
+      "single_exit_population": true
+    },
+    "double_exit_tp_delta": 2,
+    "eligible_single_exit_worlds": 7,
+    "negative_added_fp": 0,
+    "pass": false,
+    "single_exit_dual_churn_extra_duplicates": 0
+  },
+  "next_action": "If accepted, freeze separate independently seeded train/dev and test a direct event-ownership representation; otherwise do not use this synthetic mutation as a training mechanism.",
+  "pattern_scores": {
+    "clean": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 12
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 4,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 12,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    },
+    "destination_rebirth": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 12
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.8571428571428571,
+        "fn": 4,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "tp": 12,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    },
+    "dual_churn": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    },
+    "source_tail_fragment": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 14
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9333333333333333,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "tp": 14,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 8
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 8,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
