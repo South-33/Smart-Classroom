@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "kind": "passage_orphan_mechanism_coverage_and_destination_arrival_v5_freeze",
+  "date": "2026-11-09",
+  "decision": "frozen_destination_arrival_challenger_before_independent_synthetic_holdout",
+  "scope": "synthetic_only_research_no_deployment",
+  "background": "Previously reviewed real diagnostic exposed one confident no-edge false orphan and four true orphans with destination arrivals. These facts motivated the type of scene evidence only; no thresholds, weights, parameter choices or current result are selected from reviewed-real outcomes.",
+  "mechanism": "Frozen P065 neural orphan at confidence >=0.70 with no same-direction settled peer within 2000ms. Rescue only if a P065 camera-local destination count arrival appears within +/-3000ms of peak evidence. Do not pair source/destination edges or identify people. Keep 5000ms causal rescue delay.",
+  "reconstruction_preflight": {
+    "seed": 2026111091,
+    "worlds": 47,
+    "truths": 25,
+    "baseline_tp": 19,
+    "baseline_fp": 11,
+    "high_confidence_orphans": 0,
+    "important_control": "8 P034 positive entries all detected; 8 P034 no-crossing matched controls produce 7 settled false crossings; high confidence orphan proposals absent",
+    "result_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/coverage-reconstruction-2026111091.json",
+    "result_sha256": "e1dd534965de6e3c1103f854de0aa878cd5f00b63dd906be9c75dfb226d81587"
+  },
+  "selection_population": {
+    "seed": 2026111092,
+    "worlds": 197,
+    "truths": 335,
+    "baseline_tp": 275,
+    "baseline_fp": 49,
+    "confidence_only_extra_tp": 6,
+    "confidence_only_extra_fp": 0,
+    "direction_consistent_destination_arrivals": 6,
+    "source_departures": 1,
+    "new_false_orphan_samples": 0,
+    "result_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/coverage-mixed-2026111092.json",
+    "result_sha256": "6a17a8ab44e4af571506bd00faf664e226c0b02ac0d0d29583fa13324dd69942"
+  },
+  "candidate_source": {
+    "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/destination_trial.py",
+    "sha256": "838511eb213c5cc40b1d40675e13c08dd3259c3766be7521bc1858d3d1f77874",
+    "coverage_probe_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/coverage_probe.py",
+    "coverage_probe_sha256": "09a4e6b1fac2a6ae3f50399d4593477e83a93870698cdff8feca7e0635133baa",
+    "p065_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "untouched_holdout": {
+    "seed": 2026111093,
+    "mixed_structural_world_counts": {
+      "multi_crossing": 36,
+      "continuous_stream": 36,
+      "local_multiplicity": 36,
+      "dense_crowd": 72,
+      "base_scale": 0.004
+    },
+    "source_fps_values": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "min_extra_tp": 1,
+    "max_added_fp": 0,
+    "max_lost_previously_matched_truths": 0,
+    "command": "python -m pipeline.passage.experiment.anonymous_neural_orphan_rescue.destination_trial --workers 4",
+    "output": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v5-destination-holdout-2026111093.json",
+    "stage": "unopened_before_this_freeze"
+  },
+  "limits": "This selection population contains no orphan false examples, so a holdout without negative orphan proposals cannot prove high precision. An independent physically plausible no-crossing orphan population and prospective blind real footage remain prerequisites. A five-second emission delay also cannot improve 3s deadline recall.",
+  "production_action": "none_P065_retained"
+}
