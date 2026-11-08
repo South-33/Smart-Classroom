@@ -137,3 +137,14 @@ IDs and all other splits. The paired full-versus-selected replay benchmark
 must verify exact tape, neural feature, and P065 logit equality before claiming
 a speedup. These helpers do not replace real prediction-blind validation or
 independent tests and do not change Jetson production code.
+
+**Measured replay trial:** The
+[2026-11-08 benchmark receipt](../../benchmark/receipts/passage-harness-selected-replay-v1-20261108.json)
+compared three already-consumed cases (clean and ghost close-double-exit,
+plus multi-person crossing). The selected-only build took **3.419 s** versus
+**330.886 s** for the original 298-case census (**96.77×** for this targeted
+case). Runtime tapes, synthetic labels, neural feature tensors, P065 inputs,
+and actual P065 logits were identical. This speedup applies to focused
+replays; full-population generation and training are not accelerated by the
+same factor. Recheck source bindings when investigating a new model or
+synthetic population.

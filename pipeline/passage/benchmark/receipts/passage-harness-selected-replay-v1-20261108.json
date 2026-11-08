@@ -1,0 +1,44 @@
+{
+  "binding": {
+    "benchmark_sha256": "90f115b96ab71364b1578de311cfac510d37959e7ed6117c8adf24e951414ad2",
+    "original_census_sha256": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "p065_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "selector_sha256": "f9aefbcd9cc475759389f2bcb30e4f02a6f24fec32e268f21949c02148e3be72",
+    "training_input_sha256": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368"
+  },
+  "build_speedup": 96.77,
+  "date": "2026-11-08",
+  "decision": "accept_harness_replay_speedup_identical_p065_evidence",
+  "full_reference_build_seconds": 330.886,
+  "independent_generated": false,
+  "kind": "passage_selected_replay_harness_benchmark",
+  "minimum_acceptable_speedup": 3.0,
+  "neural_features_identical": true,
+  "p065_teacher_logits_identical": true,
+  "population": "previously_consumed_person_pair_census_v1_training_only",
+  "production_action": "none_P065_retained",
+  "reference_case_count": 298,
+  "reference_population": {
+    "continuous_stream": 32,
+    "dense_crowd": 32,
+    "local_double_exit": 26,
+    "local_dual_passby": 30,
+    "local_exit_single_confuser": 29,
+    "multi_crossing": 64
+  },
+  "runtime_tapes_and_hidden_labels_identical": true,
+  "schema_version": 1,
+  "selected_build_seconds": 3.419,
+  "selected_case_count": 3,
+  "selected_tape_sha256": {
+    "person-pair-census-v1-train-0013:echo_clean": "c0e62f48e366f37f4f216b4250fdd1da51332d246fa795d60b9e097746f3e7fc",
+    "person-pair-census-v1-train-0013:echo_ghost": "305c4025b4ae2168d4b5794ba7f2cdfb30233287988ffbd9a74e79f9ca33a47b",
+    "person-pair-census-v1-train-multi_crossing-0009": "e4886cbc2c3e47eee5361db32885e4faf6f46ea23cce4dcee8902ea3d574c128"
+  },
+  "selected_world_ids": [
+    "person-pair-census-v1-train-0013:echo_clean",
+    "person-pair-census-v1-train-0013:echo_ghost",
+    "person-pair-census-v1-train-multi_crossing-0009"
+  ],
+  "validation_generated": false
+}
