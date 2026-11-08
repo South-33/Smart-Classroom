@@ -1,0 +1,80 @@
+{
+  "architecture": "P065 frozen, 98D hidden-and-logit input, four 48D causal blocks, two residual exit scores initialized at zero. No event veto or support modifications.",
+  "date": "2026-11-08",
+  "gate": "Keep overall and each protected family TP/FP/FN nonregressing, duplicates and wrong-direction nonincreasing; remove >=2 ghost FP before independent test.",
+  "independent_policy": "Unopened until a frozen validation-selected adapter passes all event gates. No reselection or training on independent or reviewed real.",
+  "kind": "passage_echo_invariance_student_v1_freeze",
+  "objective": "Distill clean P065 scores to matched ghost streams, emphasize teacher changes and preserve unmodified clean and broad streams.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "adapter_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "adapter_input": "frozen_exit_hidden_96_plus_original_exit_logits_2",
+    "adapter_width": 48,
+    "batch_pairs": 6,
+    "broad_preservation_weight": 2.0,
+    "clean_preservation_weight": 2.0,
+    "dev_broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "dev_broad_seed": 2026134602,
+    "dev_echo_seed": 2026134612,
+    "dev_echo_worlds": 192,
+    "epochs": 18,
+    "independent_broad_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 32,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 12
+    },
+    "independent_broad_seed": 2026134603,
+    "independent_echo_seed": 2026134613,
+    "independent_echo_worlds": 192,
+    "learning_rate": 0.0008,
+    "min_ghosts_per_pattern": 20,
+    "minimum_dev_ghost_baseline_fp": 3,
+    "minimum_dev_ghost_fp_reduction": 2,
+    "minimum_independent_ghost_fp_reduction": 2,
+    "model_seed": 2026134621,
+    "teacher_ghost_discrepancy_weight": 16.0,
+    "train_broad_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 32,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 12
+    },
+    "train_broad_seed": 2026134601,
+    "train_echo_seed": 2026134611,
+    "train_echo_worlds": 288
+  },
+  "question": "Can a causal anonymous neural residual erase detector-echo event pulses without erasing genuine close crossings?",
+  "schema_version": 1,
+  "sources": {
+    "echo_generator": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "generator": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "previous_echo_trainer": "50ed5fb3b59876ec91eda5e163f69e1ce018fb90084a62f54db0758ce60ccc1f",
+    "reproduced_failure": "02bbdc5e5a85d66e5060096a69e93e1e8141d127a37c9ebc20ca2fcfd698751d",
+    "runner": "fdd63e4be9c5ccf2ee792c54961d514033a6caadd27284f605ce67c3a1bbf1ef",
+    "scene": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "scorer": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48"
+  },
+  "status": "frozen_before_synthetic_train_and_validation_generation",
+  "technical_smoke": {
+    "initial_residual_max_abs": 0.0,
+    "trainable_parameters": 33074
+  }
+}
