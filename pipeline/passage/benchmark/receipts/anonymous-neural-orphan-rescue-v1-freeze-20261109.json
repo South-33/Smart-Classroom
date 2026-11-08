@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_neural_orphan_rescue_v1_freeze",
+  "date": "2026-11-09",
+  "status": "frozen_before_fresh_synthetic_validation",
+  "question": "Can a high-confidence P065 neural event rejected by anonymous support settlement be rescued only after waiting for potential same-direction settled peers, without adding false crossings?",
+  "motivation": {
+    "consumed_synthetic_diagnostic": "On 48 prior development worlds, nine P065 truths were missed, six had aligned neural peaks. With a 2000 ms same-direction settled-peer exclusion, three of four orphan proposals associated with previously missed truths had neural confidence >=0.60, while none of three unrelated orphans met that condition. These are mechanism discovery observations, not the new acceptance split.",
+    "negative_guard": "Raw anonymous source/destination count edges are not an owner: 1064 unrelated loose pair combinations and five unrelated exclusive pairs appeared in the consumed diagnostic. Do not use pair presence as a new positive label."
+  },
+  "source": {
+    "base_revision": "169936f4",
+    "trial_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/run.py",
+    "trial_sha256": "b0e3ebbb2dd0282a9389932a59bc1aaeb58b3627e9d1092b5bee15001c797f07",
+    "tests_sha256": "82509ce241c64730c8cee6a84b743e6ae560a6ca53d6ae3f812167be791bd233",
+    "baseline_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "rule": {
+    "minimum_neural_confidence": 0.60,
+    "settled_peer_exclusion_ms": 2000.0,
+    "orphan_peak_suppression_ms": 2000.0,
+    "extra_settlement_delay_ms": 5000.0,
+    "physical_person_owner": "none",
+    "candidate_action": "append an anonymous entry/exit event or abstain; preserve all original P065 events"
+  },
+  "frozen_populations": {
+    "smoke_validation": {"seed": 2026111011, "scale": 0.001, "multi_crossing": 8, "continuous_stream": 7, "local_multiplicity": 7, "dense_crowd": 28},
+    "smoke_holdout": {"seed": 2026111012, "scale": 0.001, "multi_crossing": 8, "continuous_stream": 7, "local_multiplicity": 7, "dense_crowd": 28},
+    "full_validation": {"seed": 2026111021, "scale": 0.003, "multi_crossing": 24, "continuous_stream": 18, "local_multiplicity": 18, "dense_crowd": 64},
+    "full_holdout": {"seed": 2026111022, "scale": 0.003, "multi_crossing": 24, "continuous_stream": 18, "local_multiplicity": 18, "dense_crowd": 64}
+  },
+  "acceptance": {
+    "development_gate": "At least one newly matched truth, zero new false events, zero previously matched truths lost",
+    "independent_holdout_gate": "Same criterion on the untouched separate population",
+    "timing_warning": "Final event-count accuracy cannot stand in for deadline recall: rescued outputs require a full 5-second deadline. Live streaming parity and acceptable latency remain unverified."
+  },
+  "data_policy": "Synthetic-only validation and untouched holdout. No use of reviewed real truth for model selection. The preselected November 10-13 real school clock cohort remains prediction-blind.",
+  "production_action": "none_P065_retained"
+}
