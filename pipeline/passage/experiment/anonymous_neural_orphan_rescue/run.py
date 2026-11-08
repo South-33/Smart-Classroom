@@ -1,4 +1,4 @@
-"""Synthetic-only information gate for P065 neural crossings denied by settlement.
+"""Synthetic-only high-confidence gate for P065 crossings denied by settlement.
 
 Conservatively rescue a strong, unmatched decoded P065 peak only after both the
 normal support deadline and a same-direction settled-peer window expire.
@@ -38,7 +38,7 @@ from pipeline.passage.training.train import (
 
 TEACHER = Path("pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt")
 OUT = Path("pipeline/passage/experiment/anonymous_neural_orphan_rescue/output")
-MIN_CONFIDENCE = 0.60
+MIN_CONFIDENCE = 0.70
 PEER_WINDOW_MS = 2000.0
 RESCUE_DELAY_MS = EVENT_SUPPORT_MAX_DELAY_MS + PEER_WINDOW_MS
 
@@ -57,12 +57,12 @@ class Population:
 def populations(smoke: bool) -> tuple[Population, Population]:
     if smoke:
         return (
-            Population("orphan-v1-smoke-validation", 2026111011, .001, 8, 7, 7, 28),
-            Population("orphan-v1-smoke-holdout", 2026111012, .001, 8, 7, 7, 28),
+            Population("orphan-v2-smoke-validation", 2026111051, .001, 10, 8, 8, 36),
+            Population("orphan-v2-smoke-holdout", 2026111052, .001, 10, 8, 8, 36),
         )
     return (
-        Population("orphan-v1-validation", 2026111021, .003, 24, 18, 18, 64),
-        Population("orphan-v1-holdout", 2026111022, .003, 24, 18, 18, 64),
+        Population("orphan-v2-validation", 2026111061, .004, 30, 24, 24, 96),
+        Population("orphan-v2-holdout", 2026111062, .004, 30, 24, 24, 96),
     )
 
 
@@ -231,7 +231,7 @@ def main():
               and first["candidate"]["tp"] > first["baseline"]["tp"])
     report = {
         "schema_version": 1,
-        "kind": "passage_anonymous_neural_orphan_rescue_v1",
+        "kind": "passage_anonymous_neural_orphan_rescue_v2",
         "p065_sha256": teacher_sha,
         "synthetic_only": True,
         "real_data_used": False,
@@ -261,7 +261,7 @@ def main():
             else "holdout_safety_rejection"
         )
     OUT.mkdir(parents=True, exist_ok=True)
-    name = "smoke.json" if args.smoke else "result.json"
+    name = "v2-smoke.json" if args.smoke else "v2-result.json"
     (OUT / name).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"phase": "result", "decision": report["decision"],
                       "holdout": report["holdout"], "path": str(OUT / name)}), flush=True)

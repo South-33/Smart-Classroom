@@ -19,15 +19,15 @@ def _settled(direction, evidence):
                         ("baseline",), (evidence,), "single")
 
 
-def test_only_strong_orphan_can_be_rescued_and_delays_until_support_expiry():
-    decoded = ((0, _peak("exit", 2000, .65)),
+def test_only_very_strong_orphan_can_be_rescued_and_delays_until_support_expiry():
+    decoded = ((0, _peak("exit", 2000, .75)),
                (1, _peak("entry", 4000, .52)))
     rows = orphan_rescues((), decoded, stream_id="scene")
     assert len(rows) == 1
     assert rows[0].direction == "exit"
     assert rows[0].evidence_timestamps_ms == (2000,)
     assert rows[0].emitted_at_ms == 2000 + RESCUE_DELAY_MS
-    assert MIN_CONFIDENCE > .52
+    assert MIN_CONFIDENCE > .65
 
 
 def test_confirmed_direction_peer_prevents_false_duplicate_orphan():

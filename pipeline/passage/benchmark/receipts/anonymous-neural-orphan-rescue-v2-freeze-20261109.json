@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_neural_orphan_rescue_v2_freeze",
+  "date": "2026-11-09",
+  "status": "frozen_before_v2_synthetic_splits",
+  "hypothesis": "Raise the neural orphan rescue floor to a qualitatively very-high score (0.70), preserving the bounded 2000 ms same-direction peer veto, to retain some otherwise missed crossings while rejecting high-confidence crowded no-crossing artifacts.",
+  "source": {
+    "parent_revision": "4be44b43",
+    "trial_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/run.py",
+    "trial_sha256": "c56f09f4ec2344ef1d84f0635994d5886d5df749c496dcc4d02d63983d5698fc",
+    "tests_sha256": "a27f0a43611920fe518e722d7a0aa017f476c638dd349e848c043fb3b33342ca",
+    "baseline_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "rule": {
+    "minimum_neural_confidence": 0.70,
+    "settled_peer_exclusion_ms": 2000.0,
+    "orphan_peer_suppression_ms": 2000.0,
+    "output_delay_from_evidence_ms": 5000.0,
+    "candidate_events": "P065 neural peaks without same-direction settled peers; no invented person ownership"
+  },
+  "data": {
+    "origin": "synthetic_only",
+    "smoke_validation": {"seed": 2026111051, "scale": 0.001, "multi_crossing": 10, "continuous_stream": 8, "local_multiplicity": 8, "dense_crowd": 36},
+    "smoke_holdout": {"seed": 2026111052, "scale": 0.001, "multi_crossing": 10, "continuous_stream": 8, "local_multiplicity": 8, "dense_crowd": 36},
+    "full_validation": {"seed": 2026111061, "scale": 0.004, "multi_crossing": 30, "continuous_stream": 24, "local_multiplicity": 24, "dense_crowd": 96},
+    "full_holdout": {"seed": 2026111062, "scale": 0.004, "multi_crossing": 30, "continuous_stream": 24, "local_multiplicity": 24, "dense_crowd": 96}
+  },
+  "selection": "No thresholds, settle time, or decision policies may be changed after opening these v2 populations; use independent fresh worlds for any revision.",
+  "gates": {
+    "development": "Gain at least one true crossing, add zero false events, lose zero previously matched crossings. If this fails, do not open its holdout.",
+    "holdout": "Same conditions on the independently seeded unopened population.",
+    "production": "Even a synthetic win does not qualify deployment. Require reviewed real comparison, blind next cohort, source-timing coverage, and a causal streaming parity + latency decision."
+  },
+  "prior_diagnosis": "The v1 trial failed on one no-truth dense-crowd synthetic entry with neural confidence 0.6498, despite gaining fifteen true synthetic events. This is a mechanism hypothesis only; do not reuse v1 seeds to select v2 parameters.",
+  "production_action": "none_P065_retained"
+}
