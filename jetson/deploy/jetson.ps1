@@ -222,7 +222,7 @@ function Invoke-CurrentRemotePython {
     # the streamed review script imports the older deployed timing.py and can
     # fail (or silently use a different audit-rate contract).
     $timingSeparator = "__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__"
-    if ($normalizedScript -eq "pipeline/passage/review/recordings.py") {
+    if ($normalizedScript -in @("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py")) {
         $timingPath = Join-Path $repoRoot "pipeline\recording\timing.py"
         $timingSource = Get-Content -LiteralPath $timingPath -Raw -Encoding UTF8
         if ($source.Contains($timingSeparator) -or $timingSource.Contains($timingSeparator)) {
@@ -236,7 +236,7 @@ script = sys.argv[1]
 sys.argv = sys.argv[1:]
 source = sys.stdin.read()
 separator = "\n__SMARTCAMPUS_CURRENT_RECORDING_TIMING_SPLIT__\n"
-if script == "pipeline/passage/review/recordings.py":
+if script in ("pipeline/passage/review/recordings.py", "pipeline/passage/review/package.py"):
     if separator not in source:
         raise RuntimeError("Passage review is missing its bound recording-timing helpers")
     source, timing_source = source.split(separator, 1)
