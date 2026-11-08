@@ -1,0 +1,81 @@
+﻿{
+    "baseline":  {
+                     "by_family":  {
+                                       "archive_failure":  {
+                                                               "fn":  0,
+                                                               "fp":  0,
+                                                               "tp":  2
+                                                           },
+                                       "continuous_stream":  {
+                                                                 "fn":  2,
+                                                                 "fp":  1,
+                                                                 "tp":  14
+                                                             },
+                                       "crowded":  {
+                                                       "fn":  0,
+                                                       "fp":  0,
+                                                       "tp":  2
+                                                   },
+                                       "dense_crowd":  {
+                                                           "fn":  11,
+                                                           "fp":  16,
+                                                           "tp":  24
+                                                       },
+                                       "handoff_robustness":  {
+                                                                  "fn":  1,
+                                                                  "fp":  1,
+                                                                  "tp":  2
+                                                              },
+                                       "local_multiplicity":  {
+                                                                  "fn":  4,
+                                                                  "fp":  2,
+                                                                  "tp":  40
+                                                              },
+                                       "mirrored_crowded":  {
+                                                                "fn":  0,
+                                                                "fp":  0,
+                                                                "tp":  2
+                                                            },
+                                       "multi_crossing":  {
+                                                              "fn":  3,
+                                                              "fp":  3,
+                                                              "tp":  45
+                                                          },
+                                       "ordinary":  {
+                                                        "fn":  0,
+                                                        "fp":  0,
+                                                        "tp":  1
+                                                    },
+                                       "reverse_edge_negative":  {
+                                                                     "fn":  0,
+                                                                     "fp":  0,
+                                                                     "tp":  0
+                                                                 },
+                                       "slow_out_and_back":  {
+                                                                 "fn":  2,
+                                                                 "fp":  0,
+                                                                 "tp":  0
+                                                             },
+                                       "tangential_edge_transfer":  {
+                                                                        "fn":  1,
+                                                                        "fp":  0,
+                                                                        "tp":  5
+                                                                    }
+                                   },
+                     "duplicates":  11,
+                     "f1":  0.853582554517134,
+                     "fn":  24,
+                     "fp":  23,
+                     "precision":  0.85625,
+                     "recall":  0.8509316770186336,
+                     "tp":  137,
+                     "wrong_direction":  6
+                 },
+    "date":  "2026-11-08",
+    "kind":  "passage_raw_temporal_relation_information_v1_run_state",
+    "other_route_auc":  0.8334819833318523,
+    "pair_auc":  0.9146257404639454,
+    "parity":  0.0,
+    "stage":  "failed_resource_allocation",
+    "decision":  "invalid_resource_before_first_event_epoch"
+}

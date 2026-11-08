@@ -1,0 +1,91 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_raw_temporal_relation_information_v1_result",
+    "date":  "2026-11-08",
+    "decision":  "invalid_resource_before_first_event_epoch",
+    "reason":  "GPU memory exhaustion during initial event dev focal-loss evaluation before any event epoch; CUDA allocator OOM and cuMemHostAlloc failure",
+    "source_p065_sha256":  "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "original_freeze_sha256":  "3fc4ee0065e5ec4f1915dab516d1b2b5de4894906ebd0fff6b7ff443446ac09a",
+    "launcher_sha256":  "90303c8ab9323badde7b93e904b1054f00c9c0a4e9e9b9c2434119e0e4457907",
+    "run_stderr_sha256":  "7479153adad84b89295798e7d9a55d945ca01354b4bb6c2741d4401ac1766b58",
+    "pair_dev_auc":  0.9146257404639454,
+    "different_route_dev_auc":  0.83348198333185231,
+    "source_logit_parity":  0,
+    "baseline_dev":  {
+                         "by_family":  {
+                                           "archive_failure":  {
+                                                                   "fn":  0,
+                                                                   "fp":  0,
+                                                                   "tp":  2
+                                                               },
+                                           "continuous_stream":  {
+                                                                     "fn":  2,
+                                                                     "fp":  1,
+                                                                     "tp":  14
+                                                                 },
+                                           "crowded":  {
+                                                           "fn":  0,
+                                                           "fp":  0,
+                                                           "tp":  2
+                                                       },
+                                           "dense_crowd":  {
+                                                               "fn":  11,
+                                                               "fp":  16,
+                                                               "tp":  24
+                                                           },
+                                           "handoff_robustness":  {
+                                                                      "fn":  1,
+                                                                      "fp":  1,
+                                                                      "tp":  2
+                                                                  },
+                                           "local_multiplicity":  {
+                                                                      "fn":  4,
+                                                                      "fp":  2,
+                                                                      "tp":  40
+                                                                  },
+                                           "mirrored_crowded":  {
+                                                                    "fn":  0,
+                                                                    "fp":  0,
+                                                                    "tp":  2
+                                                                },
+                                           "multi_crossing":  {
+                                                                  "fn":  3,
+                                                                  "fp":  3,
+                                                                  "tp":  45
+                                                              },
+                                           "ordinary":  {
+                                                            "fn":  0,
+                                                            "fp":  0,
+                                                            "tp":  1
+                                                        },
+                                           "reverse_edge_negative":  {
+                                                                         "fn":  0,
+                                                                         "fp":  0,
+                                                                         "tp":  0
+                                                                     },
+                                           "slow_out_and_back":  {
+                                                                     "fn":  2,
+                                                                     "fp":  0,
+                                                                     "tp":  0
+                                                                 },
+                                           "tangential_edge_transfer":  {
+                                                                            "fn":  1,
+                                                                            "fp":  0,
+                                                                            "tp":  5
+                                                                        }
+                                       },
+                         "duplicates":  11,
+                         "f1":  0.853582554517134,
+                         "fn":  24,
+                         "fp":  23,
+                         "precision":  0.85625,
+                         "recall":  0.8509316770186336,
+                         "tp":  137,
+                         "wrong_direction":  6
+                     },
+    "event_epoch_zero_only":  true,
+    "event_candidate_metrics":  "unmeasured",
+    "production_action":  "none_P065_retained",
+    "data_policy":  "consumed synthetic only; no independent/fresh/real opened",
+    "next_action":  "Retry exact fixed model/protocol with equivalent bounded temporal inference, separately frozen before any rerun"
+}
