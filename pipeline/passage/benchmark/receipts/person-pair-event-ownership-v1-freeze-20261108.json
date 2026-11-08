@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-08",
+  "kind": "passage_person_pair_event_ownership_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "decision_delay_ms": 1500.0,
+    "deployment": "none_keep_P065",
+    "edge_ownership": "same_source_or_destination_edge_id_in_emitted_P065_support",
+    "event_availability": "actual_P065_emitted_at_ms_at_or_before_pair_decision",
+    "first_available": "frozen_all_pairs_original_observation",
+    "independent_generated": false,
+    "ownership_event_direction": "exit_only",
+    "ownership_lookback_ms": 1800.0,
+    "population": "all_719_previously_consumed_training_candidate_pairs",
+    "posthoc": "classify_all_candidate_and_fixed_rejected_dual_task_selected_rows_by_strict_physical_truth",
+    "reject_on_positive_ownership_conflict": true,
+    "replay": "unchanged_P065_logits_and_all_pairs_runtime_settlement",
+    "timestamp_alone_not_ownership": true,
+    "track_ownership": "same_camera_slot_and_local_track_id_on_same_side_and_close_event_time",
+    "validation_generated": false
+  },
+  "question": "When P065 has actually emitted a supported exit at the proposed rescue decision time, does same-edge or same-track event ownership reject duplicate pair proposals without hiding distinct close-double exits?",
+  "schema_version": 1,
+  "sources": {
+    "all_pairs_source": "0ed8ef8631be55811b809fb185deee0f05f539eaef44192f9a6cd88698ed3bcf",
+    "all_pairs_training": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0",
+    "dual_task_freeze": "317b61823bc7c2070ad4721786873833a35ff70b675e50474712a302dca6e5c8",
+    "dual_task_result": "f336419ecca994a21fa2f6759ce679bb686949284f583f87571828f397aec2a8",
+    "dual_task_source": "b416da6784b291e19a312ceeca741377e25237bd300e8ddba6acb0cb59368c43",
+    "p065_scene_runtime": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "runner": "5ccdc6a1e819232a0ffb3175c2933fe551587d3c25d8c4d6a2db92c9d37d8ba4",
+    "source_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "trajectory_training": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368",
+    "world_generator": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a"
+  },
+  "training_only": true
+}
