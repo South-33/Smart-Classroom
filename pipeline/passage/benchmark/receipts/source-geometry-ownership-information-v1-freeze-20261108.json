@@ -1,0 +1,52 @@
+{
+  "data_policy": "Synthetic information only; no independent/fresh candidate or reviewed real selection",
+  "date": "2026-11-08",
+  "decision_rule": "Veto an exit proposal only if it is a repeat within 2 seconds; has a <=150ms unique source loss; lacks an unambiguous destination birth; and its source cx/cy/height nearly match an earlier exit proposal source that DID have unique destination birth. No source/destination or tracker ID values are features.",
+  "kind": "passage_source_geometry_ownership_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "broad_scale": 0.001,
+    "broad_seed": 2026134002,
+    "dataset_workers": 2,
+    "echo_frames": 2,
+    "echo_seed": 2026134001,
+    "echo_worlds": 192,
+    "fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "max_true_positive_loss": 0,
+    "min_duplicate_reduction": 2,
+    "min_false_positive_reduction": 2,
+    "min_ghost_extra_duplicates": 3,
+    "must_lack_unique_destination_birth": true,
+    "prior_exit_ms_max": 2000.0,
+    "prior_exit_must_have_unique_destination_birth": true,
+    "source_cx_max_difference": 0.05,
+    "source_cy_max_difference": 0.06,
+    "source_height_max_relative_difference": 0.1,
+    "source_observed_span_ms_max": 150.0
+  },
+  "question": "Can a causal same-camera source footprint comparison avoid the genuine second-crossing loss of source/destination-support-only vetoes?",
+  "safety": "Require >=2 fewer false events and duplicates with zero TP loss and no family regression, otherwise close. No change to P065 event support, decoder or settlement accounting.",
+  "schema_version": 1,
+  "sources": {
+    "evaluator": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "feature_stream": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "launcher": "7ddbd131bf707db4ca9dd4b71753914bc9e7931a7b9e2242ca6facfb3f5bb849",
+    "owner_source": "002255be77c0802b60d2df97b5e60d58ad8f823b02896f15f8751d0c064033ac",
+    "prior_paired_result": "fa5163c6ad5ed558329e652a8ae957f5d64f472fbf5a1e9ed8d760400879269e",
+    "source_model": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "synthetic_generator": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  },
+  "status": "frozen_before_new_synthetic_generation"
+}
