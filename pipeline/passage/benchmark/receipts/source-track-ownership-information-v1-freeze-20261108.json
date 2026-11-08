@@ -1,0 +1,46 @@
+{
+  "data_policy": "Synthetic-only identity-free runtime observations. Synthetic actor labels only select a fixed injection target; no actor identity, numeric tracker ID, face or cross-camera identity is a numeric feature.",
+  "date": "2026-11-08",
+  "decision_rule": "Accept only if >=3 new ghost duplicate events are present, >=75% of their supporting source tracks are observable, >=2 are suppressed by the fixed veto, with zero loss of matched truth crossings and no additional false events in any arm.",
+  "kind": "passage_source_track_ownership_information_v1_freeze",
+  "limitation": "This information-only result cannot substitute for blind real review; a passing result requires independently seeded synthetic requalification and production incremental-parity proof before reviewed-real comparison.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "arms": [
+      "clean",
+      "ghost"
+    ],
+    "ghost_frames": 2,
+    "local_multiplicity_worlds": 192,
+    "max_control_added_false_events": 0,
+    "max_lost_true_crossings": 0,
+    "min_echo_added_duplicates": 3,
+    "min_source_provenance_rate": 0.75,
+    "min_suppressed_extra_duplicates": 2,
+    "patterns": [
+      "local_exit_single_confuser",
+      "local_double_exit",
+      "local_dual_passby"
+    ],
+    "previous_same_direction_event_ms": 2000.0,
+    "seed": 2026133601,
+    "source_observation_count_max": 3,
+    "source_observed_span_ms_max": 150.0,
+    "split": "source-track-ownership-information-v1"
+  },
+  "question": "Does a confirmed event's causal camera-local source-track lifetime distinguish a second ghost crossing from genuine close crossings?",
+  "readout": "P065 frozen logits and the existing ordinary decoder/settlement. After support settlement, a hypothetical output-only veto uses source track lifetime and prior confirmed same-direction emissions, without changing any neural or production code.",
+  "schema_version": 1,
+  "sources": {
+    "echo_helper": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "echo_validation": "ba9299cdae0072edaf127b7977b73a54de5c749db69cfc95d81ca812e66d708a",
+    "launcher": "c8bfe5bfd50d7f5227a086486a1a32d7d2e18a614ed193c01ed0a474ee85dfaa",
+    "model_evaluation": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "route_helper": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "scene": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "scorer": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "synthetic": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3"
+  },
+  "status": "frozen_before_new_synthetic_generation"
+}
