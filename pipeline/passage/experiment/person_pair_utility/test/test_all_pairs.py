@@ -3,6 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from pipeline.passage.experiment.person_pair_utility import all_pairs
+from pipeline.passage.experiment.person_pair_utility import all_pairs_audit
 from pipeline.passage.settlement import SettledEvent
 from pipeline.passage.training.train import TruthEvent
 
@@ -51,3 +52,18 @@ def test_summarize_requires_distinct_event_utility_worlds_not_identity_only():
     assert report['checks']['multi_person_negative_worlds']
     assert not report['checks']['additional_tp_worlds']
     assert not report['sufficient_for_event_utility_trial']
+
+
+def test_strict_audit_rejects_temporally_matched_wrong_person_and_consumed_pair():
+    def row(world, physical, consumed):
+        return {'world_id': world, 'event_utility_positive': True,
+                'physical_exit': physical, 'already_p065_supported_pair': False,
+                'p065_source_consumed': consumed, 'p065_destination_consumed': False}
+    report = all_pairs_audit.strict_coverage([
+        row('wrong-actor', False, False), row('p065-owned', True, True),
+        row('fresh:echo_clean', True, False), row('fresh:echo_ghost', True, False),
+    ])
+    assert report['event_matcher_positive_without_physical_same_person_exit'] == 1
+    assert report['strict_unconsumed_physically_valid_positive_pairs'] == 2
+    assert report['strict_positive_physical_worlds'] == 1
+    assert not report['strict_additional_event_utility_sufficient']
