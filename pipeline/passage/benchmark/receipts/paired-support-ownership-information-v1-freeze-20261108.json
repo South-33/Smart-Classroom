@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-08",
+  "evidence_boundaries": "Synthetic information only; never train on synthetic actor IDs; independent fresh seeds and reviewed real remain unopened until a separately frozen candidate passes.",
+  "kind": "passage_paired_support_ownership_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "broad_scale": 0.001,
+    "broad_seed": 2026133902,
+    "dataset_workers": 2,
+    "echo_frames": 2,
+    "echo_seed": 2026133901,
+    "echo_worlds": 192,
+    "fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "max_tp_loss": 0,
+    "min_all_duplicate_reduction": 2,
+    "min_all_fp_reduction": 2,
+    "min_ghost_extra_duplicate_baseline": 3,
+    "recent_same_direction_proposal_ms": 2000.0,
+    "require_destination_without_unique_birth": true,
+    "require_source_with_unique_loss": true,
+    "source_max_observed_span_ms": 150.0
+  },
+  "question": "Does missing unique destination birth protect true close exits from the false suppression caused by a short-source-only veto?",
+  "rule": "Suppress only later same-direction settled exit proposals within 2 seconds of any preceding proposal whose source has a causal unique lifecycle snapshot with <=150 ms observed lifespan, but whose destination count-arrival support has no unique lifecycle birth snapshot.",
+  "safety": "Any genuine TP loss closes the rule. Also require >=2 fewer false positives and duplicates, no protected-family FP+FN increase and no added wrong-direction events. No decoder, threshold, tracker or model changes.",
+  "schema_version": 1,
+  "sources": {
+    "evaluation": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "event_feature_capture": "002255be77c0802b60d2df97b5e60d58ad8f823b02896f15f8751d0c064033ac",
+    "launcher": "e4477d820d9878ecb8233a02974b151308d9dce1a0599378e1f2e9d9fde3878a",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "previous_calibration_rejection": "edd1cbbc7cb482389b1f2fa9b48d25a8530bd583d4393c782b62f2e646f821cc",
+    "previous_source_veto_rejection": "ab229c4bcf7c61d9a45147fdd267fa67123fedbde73f64c3b44d3622c52ea445",
+    "synthetic_generator": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  },
+  "status": "frozen_before_consumed_synthetic_generation",
+  "technical_smoke": "satisfies fixed positive/negative feature controls"
+}
