@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import time
 from typing import Any, Mapping, Sequence
@@ -11,6 +12,98 @@ from typing import Any, Mapping, Sequence
 TIMING_INDEX_VERSION = 1
 TIMING_INDEX_FILENAME = "timing.jsonl"
 WALL_CLOCK_STEP_THRESHOLD_MS = 250.0
+
+
+def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Measure unique camera frames per elapsed recorder time, not MP4 header FPS.
+
+    A constant-frame-rate MP4 can contain repeated/stale source frames. Keep
+    missing timing or camera provenance unknown rather than declaring it high-rate.
+    """
+    result: dict[str, Any] = {"basis": "distinct_frame_keys_per_recorder_elapsed_time", "cameras": {}}
+    recorded = [row.get("recorded_monotonic_offset_ms") for row in rows]
+    if len(rows) < 2 or any(
+        not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
+        for value in recorded
+    ) or any(right <= left for left, right in zip(recorded, recorded[1:])):
+        result["verified"] = False
+        result["reason"] = "missing_or_nonmonotonic_recorder_clock"
+        return result
+    elapsed_ms = float(recorded[-1]) - float(recorded[0])
+    for side in ("A", "B"):
+        samples: list[tuple[float, str]] = []
+        for row in rows:
+            cameras = row.get("cameras")
+            camera = cameras.get(side) if isinstance(cameras, Mapping) else None
+            offset = camera.get("source_offset_ms") if isinstance(camera, Mapping) else None
+            key = camera.get("frame_key") if isinstance(camera, Mapping) else None
+            if (
+                not isinstance(offset, (int, float)) or isinstance(offset, bool)
+                or not math.isfinite(offset) or not isinstance(key, str) or not key
+            ):
+                samples = []
+                break
+            samples.append((float(offset), key))
+        distinct = [samples[0]] if samples else []
+        seen = {samples[0][1]} if samples else set()
+        valid = bool(samples)
+        for offset, key in samples[1:]:
+            if offset < distinct[-1][0]:
+                valid = False
+                break
+            if key == distinct[-1][1]:
+                if offset != distinct[-1][0]:
+                    valid = False
+                    break
+                continue
+            if key in seen or offset <= distinct[-1][0]:
+                valid = False
+                break
+            seen.add(key)
+            distinct.append((offset, key))
+        gaps = [b[0] - a[0] for a, b in zip(distinct, distinct[1:])]
+        result["cameras"][side] = {
+            # Preserve full precision across the 10 FPS qualification boundary.
+            "measured_fps": 1000.0 * (len(distinct) - 1) / elapsed_ms if valid else None,
+            "distinct_source_frames": len(distinct) if valid else None,
+            "repeated_samples": len(samples) - len(distinct) if valid else None,
+            "max_source_gap_ms": round(max(gaps), 3) if gaps and valid else None,
+            "verified": valid,
+        }
+    result["elapsed_seconds"] = round(elapsed_ms / 1000.0, 6)
+    result["verified"] = all(camera["verified"] for camera in result["cameras"].values())
+    return result
+
+
+def verified_audit_source_fps(capture: Mapping[str, Any]) -> float | None:
+    """Return the slower measured camera rate only for complete audit provenance."""
+    digest = capture.get("timing_index_sha256")
+    if (
+        capture.get("marker_present") is not True
+        or capture.get("manifest_declared") is not True
+        or not isinstance(digest, str) or len(digest) != 64
+        or any(char not in "0123456789abcdefABCDEF" for char in digest)
+    ):
+        return None
+    cadence = capture.get("source_cadence")
+    if not isinstance(cadence, Mapping) or cadence.get("verified") is not True:
+        return None
+    cameras = cadence.get("cameras")
+    if not isinstance(cameras, Mapping):
+        return None
+    rates = []
+    for side in ("A", "B"):
+        camera = cameras.get(side)
+        if not isinstance(camera, Mapping) or camera.get("verified") is not True:
+            return None
+        rate = camera.get("measured_fps")
+        if (
+            isinstance(rate, bool) or not isinstance(rate, (int, float))
+            or not math.isfinite(rate) or rate <= 0
+        ):
+            return None
+        rates.append(float(rate))
+    return min(rates)
 
 
 @dataclass(frozen=True, slots=True)

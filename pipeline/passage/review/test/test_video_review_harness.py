@@ -66,6 +66,71 @@ def _write_timing(path: Path, *, frames: int = 20, fps: float = 10.0) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("outside_repeat", "marked", "claimed", "expected_rate", "expected_audit_eligible"),
+    [
+        (1, True, True, True, True),
+        (3, True, True, False, False),
+        (1, False, True, True, False),
+        (1, True, False, True, False),
+    ],
+)
+def test_independent_audit_rate_uses_unique_source_frames_not_encoded_fps(
+    tmp_path: Path, outside_repeat: int, marked: bool, claimed: bool,
+    expected_rate: bool, expected_audit_eligible: bool,
+) -> None:
+    session = tmp_path / "audit"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=15.0, frames=40)
+    rows = []
+    for index in range(40):
+        outside_frame = index // outside_repeat
+        rows.append({
+            "sample_index": index,
+            "video_index": index,
+            "encoded_at_seconds": round(index / 15, 6),
+            "pair_source_offset_ms": round(index * 1000 / 15, 3),
+            "pair_skew_ms": 0,
+            "recorded_monotonic_offset_ms": round(index * 1000 / 15, 3),
+            "cameras": {
+                "A": {"source_offset_ms": round(index * 1000 / 15, 3), "frame_key": f"a:{index}"},
+                "B": {"source_offset_ms": round(outside_frame * outside_repeat * 1000 / 15, 3),
+                      "frame_key": f"b:{outside_frame}"},
+            },
+        })
+    (session / "timing.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    (session / "manifest.json").write_text(json.dumps({"metadata": {"validation_audit": claimed}}))
+    if marked:
+        (session / "validation_audit.marker").touch()
+    package = prepare_review_video(session, tmp_path / "review", full_source=True, encoder="libx264")
+    item = review_item(tmp_path / "review")
+    assert item["source_fps"] == {"inside": 15.0, "outside": 15.0}
+    assert item["aggregate_rate_eligible"] is expected_rate
+    assert item["independent_audit_eligible"] is expected_audit_eligible
+    assert item["source_rate_basis"] == "distinct_frame_keys_per_recorder_elapsed_time"
+    assert item["measured_source_fps"]["inside"] == pytest.approx(15, abs=0.01)
+    if outside_repeat == 3:
+        assert item["measured_source_fps"]["outside"] < 6
+        assert package["timing"]["source_cadence"]["cameras"]["B"]["repeated_samples"] > 0
+
+
+def test_audit_without_camera_timestamps_cannot_pass_high_rate_gate(tmp_path: Path) -> None:
+    session = tmp_path / "audit"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=15.0, frames=20)
+    _write_timing(session / "timing.jsonl", fps=15.0)
+    (session / "manifest.json").write_text(json.dumps({"metadata": {"validation_audit": True}}))
+    (session / "validation_audit.marker").touch()
+    prepare_review_video(session, tmp_path / "review", full_source=True, encoder="libx264")
+    item = review_item(tmp_path / "review")
+    assert item["source_fps"] == {"inside": 15.0, "outside": 15.0}
+    assert item["minimum_measured_source_fps"] is None
+    assert item["aggregate_rate_eligible"] is False
+    assert item["independent_audit_eligible"] is False
+
+
 @pytest.mark.parametrize("timing_filename", ["timing.jsonl", "capture-times.jsonl"])
 def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path, timing_filename: str) -> None:
     session = tmp_path / "20261002_010203_abcd1234"

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "passage_independent_audit_source_cadence_qualification",
+  "date": "2026-11-08",
+  "decision": "accepted_evaluation_integrity_change",
+  "evaluation_stage": "precohort_recording_and_review_infrastructure",
+  "question": "Can an independently scheduled 15 FPS audit really supply at least 10 distinct source frames per second from both cameras, and does the Passage review/benchmark contract reject nominal high-FPS files with repeated camera frames?",
+  "failure_addressed": "Review and benchmark admission previously used MP4 container FPS. A 15 FPS constant-frame-rate file could be accepted despite repeated, stale or unavailable camera source frames.",
+  "intervention": {
+    "measure": "Count distinct source frame keys on each camera against actual monotonic recorder elapsed time. Require valid monotonic camera capture timestamps and independent audit marker, manifest claim and a retained timing-index SHA-256.",
+    "review": "Expose per-camera measured FPS and maximum source frame gap; do not mark an audit recording high-rate when capture timing is unverified.",
+    "freeze": "Bind audit source-cadence evidence to reviewed truth and frozen observation provenance, not to a later Passage model score. Reject an attempt to silently change an already frozen audit capture binding.",
+    "scoring": "Recheck audit provenance and measured per-camera floor in the installed real benchmark audit; preserve historical non-audit regression score semantics.",
+    "no_change": "No model, decoder, synthetic threshold, Jetson runtime, deployed recorder policy or blind cohort selection was changed."
+  },
+  "observational_smoke": {
+    "selection": "One existing source-marked, independently scheduled audit recording, selected for acquisition verification without consulting Passage predictions. Historical recording, not prospective blind headline evaluation.",
+    "session": "20261001_103435_eea4e230",
+    "source_timing_sha256": "bb3fa3c53a82839700ab24f529917dcdcdbfac4cca5bc2af38e55af4fc30b138",
+    "target_encoded_fps": 15.0,
+    "paired_samples": 4467,
+    "recording_duration_seconds": 299.993,
+    "actual_elapsed_seconds": 299.939489,
+    "inside": {
+      "unique_source_frames": 4467,
+      "source_fps_rounded": 14.89,
+      "max_source_gap_ms_rounded": 166.902,
+      "repeated_samples": 0
+    },
+    "outside": {
+      "unique_source_frames": 4467,
+      "source_fps_rounded": 14.89,
+      "max_source_gap_ms_rounded": 161.885,
+      "repeated_samples": 0
+    },
+    "interpretation": "The recorder can produce a real high-rate paired independent sample. This one October 1 sample does not establish November 10-13 coverage, attendance, representative truth, or deployed model accuracy."
+  },
+  "test_cases": [
+    "Header 15 FPS with real source frames ~15 FPS on both cameras passes the audit rate gate.",
+    "Header 15 FPS with one camera repeating frames at ~5 FPS fails the gate.",
+    "Missing source timestamps or camera frame-key continuity fails closed.",
+    "Audit marker or manifest claim absent cannot qualify as an independently recorded audit.",
+    "Installed benchmark rechecks frozen audit source FPS, rather than trusting a nominal video header.",
+    "Legacy non-audit reviewed regression sessions keep their existing aggregate semantics."
+  ],
+  "reproduction": [
+    ".\\dev.ps1 test pipeline/recording/test/test_recording_timing.py pipeline/passage/review/test/test_video_review_harness.py pipeline/passage/review/test/test_video_agent_harness.py pipeline/passage/benchmark/test/test_installed_benchmark.py -q",
+    ".\\.venv\\Scripts\\python.exe -m pipeline.passage.benchmark.fresh_clock_cohort --verify",
+    ".\\dev.ps1 passage-job"
+  ],
+  "model_outcome": {
+    "trained_new_model": false,
+    "real_accuracy_benchmark_repeated": false,
+    "candidate_promotion": false,
+    "production_model": "P065 unchanged"
+  },
+  "limits": "Per-camera mean recorded source rate is necessary but not sufficient for whole-window truth. Review the complete usable time, including video gaps, both cameras and clock-selected missed opportunities. Actual school attendance and the frozen future cohort remain unverified.",
+  "next_action": "After November 10-13 has recorded, account for every selected clock opportunity, freeze blind pixel truth and hard negatives before scoring P065 or a future challenger. Pursue a representation-level event ownership model against independently seeded synthetic two-person/fragmentation controls, not another single-track veto."
+}

@@ -45,11 +45,15 @@ if str(_PIPELINE_SRC) not in sys.path:
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
 from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.timing import (
+    load_timing_rows, measured_source_cadence, verified_audit_source_fps,
+)
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.writer import (
     PASSAGE_CONTACT_PAIR_SECONDS,
     REVIEW_LEASE_MARKER,
     REVIEW_SUMMARY_VERSION,
+    VALIDATION_AUDIT_MARKER,
     passage_review_windows,
     build_recording_review_summary,
 )
@@ -5346,6 +5350,25 @@ def promote_passage_review(
     if abs(float(probes["inside"]["fps"]) - float(probes["outside"]["fps"])) > 1e-6:
         raise ValueError("Passage promotion requires paired videos with equal FPS")
 
+    # An audit marker and the recorder's manifest must both be retained.
+    # Bind actual, distinct source-frame cadence before the media can expire.
+    manifest_path = session / "manifest.json"
+    recording = _json(manifest_path) if manifest_path.is_file() else {}
+    audit_marked = (session / VALIDATION_AUDIT_MARKER).is_file()
+    audit_claimed = (recording.get("metadata") or {}).get("validation_audit") is True
+    audit_capture = None
+    if audit_marked or audit_claimed:
+        timing = recording.get("timing") or {}
+        timing_name = str(timing.get("index_file") or "timing.jsonl")
+        timing_path = session / timing_name
+        cadence = measured_source_cadence(load_timing_rows(session, recording))
+        audit_capture = {
+            "marker_present": audit_marked,
+            "manifest_declared": audit_claimed,
+            "timing_index_sha256": _sha256(timing_path) if timing_path.is_file() else None,
+            "source_cadence": cadence,
+        }
+
     reviewed_intervals = review.get("reviewed_intervals") or []
     if not isinstance(reviewed_intervals, list):
         raise ValueError("reviewed_intervals must be a list")
@@ -5442,11 +5465,15 @@ def promote_passage_review(
         "events": events,
         "hard_negative_intervals": hard_negatives,
     }
+    if audit_capture is not None:
+        truth["audit_capture"] = audit_capture
     if output_path.exists():
         existing = _json(output_path)
         for key in ("session_id", "source_videos", "timebase"):
             if existing.get(key) != truth.get(key):
                 raise ValueError(f"cannot revise Passage truth bound to different {key}: {output_path}")
+        if existing.get("audit_capture") != truth.get("audit_capture"):
+            raise ValueError(f"cannot revise Passage truth bound to different audit_capture: {output_path}")
         if existing == truth:
             return truth
     _write(output_path, truth)
@@ -5512,6 +5539,8 @@ def freeze_recording_observations(session: Path, truth_path: Path, output_dir: P
               "recording_sidecar_sha256": _sha256(samples_path),
               "capture_origin_ns": origin, "frame_count": count,
               "timing": {"truth_timebase": "paired_media_time", "observation_timebase": "relative_capture_time"}}
+    if "audit_capture" in truth:
+        report["audit_capture"] = truth["audit_capture"]
     _write(output_dir / "report.json", report)
     return report
 
@@ -5585,7 +5614,13 @@ def wire_passage_benchmark_truth(
     selection = str(review.get("selection_integrity") or "")
     candidate_blind = selection.startswith("candidate_blind")
     min_fps = min(float((source_contract[role] or {}).get("fps") or 0.0) for role in ("inside", "outside"))
-    aggregate = bool(candidate_hidden and candidate_blind and min_fps >= 10.0)
+    audit_capture = truth.get("audit_capture") if isinstance(truth.get("audit_capture"), Mapping) else None
+    measured_min_fps = verified_audit_source_fps(audit_capture) if audit_capture is not None else None
+    audit_eligible = (
+        measured_min_fps >= 10.0 if measured_min_fps is not None
+        else audit_capture is None and min_fps >= 10.0  # historical non-audit regression suite
+    )
+    aggregate = bool(candidate_hidden and candidate_blind and audit_eligible)
 
     suffix = "blind" if candidate_hidden and candidate_blind else "reviewed"
     truth_root = (
@@ -5623,7 +5658,9 @@ def wire_passage_benchmark_truth(
                 tags.append(direction)
     if truth.get("hard_negative_intervals"):
         tags.append("hard_negative")
-    tags.append("native_rate_source" if min_fps >= 10.0 else "low_rate_source")
+    tags.append("native_rate_source" if audit_eligible else "low_rate_source")
+    if audit_capture is not None:
+        tags.append("independent_audit" if audit_eligible else "unqualified_audit")
 
     source_rel = f"{REVIEW_OUTPUT_RELATIVE}/benchmark_sources/{session_id}"
     trace_rel = (trace_dir.relative_to(_REPO_ROOT).as_posix() if trace_dir is not None and trace_dir.is_relative_to(_REPO_ROOT)
@@ -5649,6 +5686,8 @@ def wire_passage_benchmark_truth(
             reasons.append("selection provenance was not candidate-blind")
         if min_fps < 10.0:
             reasons.append(f"source rate {min_fps:g} FPS is below the 10 FPS aggregate floor")
+        if audit_capture is not None and not audit_eligible:
+            reasons.append("audit marker, manifest and measured per-camera source rate did not qualify")
         if existing is not None and not existing.get("aggregate_metrics", True):
             reasons.append("existing source retains its diagnostic selection provenance")
         row["aggregation_note"] = "; ".join(reasons) or "diagnostic-only reviewed truth"

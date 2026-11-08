@@ -9,7 +9,55 @@ from pipeline.recording.timing import (
     capture_clock_anchor,
     TimingIndex,
     timing_row,
+    measured_source_cadence,
+    verified_audit_source_fps,
 )
+
+
+def test_measured_audit_cadence_counts_distinct_camera_frames() -> None:
+    rows = [
+        {
+            "recorded_monotonic_offset_ms": index * 100,
+            "cameras": {
+                "A": {"source_offset_ms": index * 100, "frame_key": f"a:{index}"},
+                "B": {"source_offset_ms": (index // 2) * 200, "frame_key": f"b:{index // 2}"},
+            },
+        }
+        for index in range(21)
+    ]
+    cadence = measured_source_cadence(rows)
+    assert cadence["verified"] is True
+    assert cadence["cameras"]["A"]["measured_fps"] == pytest.approx(10)
+    assert cadence["cameras"]["B"]["measured_fps"] == pytest.approx(5)
+    assert cadence["cameras"]["B"]["repeated_samples"] == 10
+
+    capture = {
+        "marker_present": True, "manifest_declared": True,
+        "timing_index_sha256": "a" * 64, "source_cadence": cadence,
+    }
+    assert verified_audit_source_fps(capture) == pytest.approx(5)
+    assert verified_audit_source_fps({**capture, "marker_present": False}) is None
+    assert verified_audit_source_fps({**capture, "timing_index_sha256": "bad"}) is None
+    assert verified_audit_source_fps({**capture, "source_cadence": {"verified": True}}) is None
+
+
+def test_audit_source_cadence_rejects_missing_or_reused_clock_keys() -> None:
+    rows = [
+        {
+            "recorded_monotonic_offset_ms": index * 100,
+            "cameras": {
+                side: {"source_offset_ms": index * 100, "frame_key": f"{side}:{index}"}
+                for side in ("A", "B")
+            },
+        }
+        for index in range(3)
+    ]
+    assert measured_source_cadence(rows)["verified"] is True
+    rows[1]["cameras"]["B"]["frame_key"] = "B:0"
+    assert measured_source_cadence(rows)["verified"] is False
+    rows[1]["cameras"]["B"]["frame_key"] = "B:1"
+    rows[1].pop("recorded_monotonic_offset_ms")
+    assert measured_source_cadence(rows)["verified"] is False
 
 
 def _frame(

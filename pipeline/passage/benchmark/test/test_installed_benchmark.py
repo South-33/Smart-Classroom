@@ -488,6 +488,76 @@ def test_benchmark_audit_rejects_candidate_seen_or_low_rate_from_aggregate(tmp_p
     ]
 
 
+@pytest.mark.parametrize(
+    ("outside_fps", "provenance_verified", "expected_issues"),
+    [
+        (14.8, True, []),
+        (5.0, True, ["source_rate_below_10_fps"]),
+        (14.8, False, [
+            "independent_audit_source_provenance_unverified",
+            "measured_source_rate_unavailable",
+        ]),
+    ],
+)
+def test_benchmark_audit_uses_recorded_camera_rate_for_independent_audits(
+    tmp_path: Path,
+    outside_fps: float,
+    provenance_verified: bool,
+    expected_issues: list[str],
+) -> None:
+    source = {
+        "inside": {"sha256": "a" * 64, "fps": 15.0, "frames": 45},
+        "outside": {"sha256": "b" * 64, "fps": 15.0, "frames": 45},
+    }
+    capture = {
+        "marker_present": True,
+        "manifest_declared": True,
+        "timing_index_sha256": "c" * 64,
+        "source_cadence": {
+            "verified": provenance_verified,
+            "cameras": {
+                "A": {"verified": True, "measured_fps": 14.9},
+                "B": {"verified": True, "measured_fps": outside_fps},
+            },
+        },
+    }
+    truth = tmp_path / "truth.json"
+    truth.write_text(json.dumps({
+        "session_id": "source-cadence",
+        "events": [],
+        "hard_negative_intervals": [{"start_seconds": 0.0, "end_seconds": 1.0}],
+        "review": {
+            "kind": "video_agent_review",
+            "candidate_output_opened_before_truth": False,
+            "selection_integrity": "candidate_blind_navigation",
+        },
+        "source_videos": source,
+        "audit_capture": capture,
+    }))
+    trace = tmp_path / "trace"
+    trace.mkdir()
+    (trace / "report.json").write_text(json.dumps({
+        "session_id": "source-cadence",
+        "sources": source,
+        "audit_capture": capture,
+    }))
+    manifest = _write_manifest(tmp_path, [{
+        "session_id": "source-cadence",
+        "split": "diagnostic",
+        "ground_truth": str(truth),
+        "trace_dir": str(trace),
+    }])
+
+    result = audit_installed_suite(manifest_path=manifest)
+
+    assert result["valid"] is (not expected_issues)
+    row = result["sessions"][0]
+    assert row["aggregate_quality_issues"] == expected_issues
+    assert row["minimum_encoded_source_fps"] == 15.0
+    assert row["minimum_source_fps"] == (min(14.9, outside_fps) if provenance_verified else None)
+    assert row["source_rate_basis"] == "distinct_frame_keys_per_recorder_elapsed_time"
+
+
 def test_benchmark_audit_allows_same_quality_limits_when_diagnostic_only(tmp_path: Path) -> None:
     trace = tmp_path / "trace"
     trace.mkdir()

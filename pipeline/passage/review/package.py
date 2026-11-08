@@ -32,11 +32,12 @@ if str(_PIPELINE_SRC) not in sys.path:
 from pipeline.recording.writer import (
     PASSAGE_BOTTOM_CONTACT_RATIO,
     REVIEW_SUMMARY_VERSION,
+    VALIDATION_AUDIT_MARKER,
     build_recording_review_summary,
     passage_review_windows,
 )
 from pipeline.recording.sidecars import open_jsonl_text, samples_path
-from pipeline.recording.timing import load_timing_rows
+from pipeline.recording.timing import load_timing_rows, measured_source_cadence
 from pipeline.recording.library import SITE_TIME_ZONE
 
 
@@ -170,6 +171,7 @@ def _timing_summary(raw_rows: list[dict[str, Any]]) -> dict[str, Any]:
         "player_seconds_are_truth_seconds": True,
         "source_timing_index_present": bool(raw_rows),
         "source_timing_row_count": len(raw_rows),
+        "source_cadence": measured_source_cadence(raw_rows),
         "max_pair_skew_ms": None if not skews else round(max(skews), 6),
         "p95_pair_skew_ms": None if p95 is None else round(p95, 6),
         "last_encoded_at_seconds": None if not encoded else round(max(encoded), 6),
@@ -407,6 +409,8 @@ def prepare_review_video(
     target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
     manifest_path = session / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    audit_marked = (session / VALIDATION_AUDIT_MARKER).is_file()
+    audit_claimed = (manifest.get("metadata") or {}).get("validation_audit") is True
     raw_timing = _timing_rows(session, manifest)
     timing = _timing_summary(raw_timing)
     timing_rows = int(timing.get("source_timing_row_count") or 0)
@@ -479,6 +483,9 @@ def prepare_review_video(
                 and (prior.get("timing") or {}).get("slowdown_factor") == slowdown
                 and (prior.get("timing") or {}).get("source_clock_sha256") == timing["source_clock_sha256"]
                 and (prior.get("timing") or {}).get("observations_sha256") == timing["observations_sha256"]
+                and (prior.get("timing") or {}).get("source_cadence") == timing["source_cadence"]
+                and (prior.get("review_contract") or {}).get("audit_marked") is audit_marked
+                and (prior.get("review_contract") or {}).get("audit_claimed") is audit_claimed
                 and (output_dir / "source-clock.json").is_file()
                 and _sha256(output_dir / "source-clock.json") == timing["source_clock_sha256"]
                 and prior.get("track_fragments") == fragments
@@ -597,6 +604,8 @@ def prepare_review_video(
         "review_contract": {
             "pixels_decide_truth": True,
             "candidate_output_included": False,
+            "audit_marked": audit_marked,
+            "audit_claimed": audit_claimed,
             "label_timebase": "burned-in source frames; recorded timestamps and player seconds also map automatically",
             "boundary_context_required": bool((manifest.get("review_summary") or {}).get("boundary_context_required")),
         },
@@ -1108,6 +1117,23 @@ def review_item(package_path: Path) -> dict[str, Any]:
         and float(source["fps"]) > 0
     }
     minimum_source_fps = min(source_fps.values()) if source_fps else None
+    cadence = (package.get("timing") or {}).get("source_cadence") or {}
+    measured = {
+        role: camera["measured_fps"]
+        for side, role in (("A", "inside"), ("B", "outside"))
+        for camera in [((cadence.get("cameras") or {}).get(side) or {})]
+        if camera.get("verified") and isinstance(camera.get("measured_fps"), (int, float))
+    }
+    measured_complete = bool(cadence.get("verified")) and set(measured) == {"inside", "outside"}
+    minimum_measured_fps = min(measured.values()) if measured_complete else None
+    contract = package.get("review_contract") or {}
+    audit_claimed = contract.get("audit_claimed") is True
+    audit_marked = contract.get("audit_marked") is True
+    is_audit = audit_claimed or audit_marked
+    rate_eligible = (
+        minimum_measured_fps >= 10.0 if measured_complete
+        else bool(not is_audit and minimum_source_fps is not None and minimum_source_fps >= 10.0)
+    )
     clips = [{"media": clip["path"], "video": str(package_file.parent / clip["path"]),
               "duration_seconds": clip["duration_seconds"],
               "bounds": {"start_frame": clip.get("source_start_frame"),
@@ -1119,7 +1145,12 @@ def review_item(package_path: Path) -> dict[str, Any]:
         "inspect_all_clips": True, "reviewed_media": [clip["media"] for clip in clips],
         "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
         "source_fps": source_fps, "minimum_source_fps": minimum_source_fps,
-        "aggregate_rate_eligible": minimum_source_fps is not None and minimum_source_fps >= 10.0,
+        "measured_source_fps": measured if measured_complete else None,
+        "minimum_measured_source_fps": minimum_measured_fps,
+        "source_rate_basis": cadence.get("basis") if measured_complete else "encoded_video_header_only",
+        "source_cadence": cadence,
+        "aggregate_rate_eligible": rate_eligible,
+        "independent_audit_eligible": bool(audit_claimed and audit_marked and measured_complete and rate_eligible),
         "neighbor_sessions": package.get("neighbor_sessions", []), "label_hint": REVIEW_HINT,
         "image_command": f".\\dev.ps1 jetson passage-review inspect --session {package['session_id']} --format image",
     }

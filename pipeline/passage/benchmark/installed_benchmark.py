@@ -26,6 +26,7 @@ from pipeline.passage.training.source_binding import (
     require_stable_artifact_bindings,
     sha256_file,
 )
+from pipeline.recording.timing import verified_audit_source_fps
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -524,7 +525,13 @@ def audit_installed_suite(
                         f"{session_id}: hard-negative interval {neg_index} overlaps crossing {event_id}"
                     )
 
-        minimum_source_fps = min(source_fps_values) if source_fps_values else None
+        minimum_encoded_source_fps = min(source_fps_values) if source_fps_values else None
+        minimum_source_fps = minimum_encoded_source_fps
+        audit_capture = truth.get("audit_capture") if isinstance(truth.get("audit_capture"), Mapping) else None
+        audit_provenance_valid = True
+        if audit_capture is not None:
+            minimum_source_fps = verified_audit_source_fps(audit_capture)
+            audit_provenance_valid = minimum_source_fps is not None
         tags = {str(tag) for tag in (raw.get("source_tags") or [])}
         if candidate_output_opened is False and selection_integrity:
             quality_tier = "explicit_candidate_hidden"
@@ -546,6 +553,10 @@ def audit_installed_suite(
                 aggregate_quality_issues.append("candidate_output_not_confirmed_hidden")
             if quality_tier == "candidate_hidden_legacy_selection":
                 aggregate_quality_issues.append("selection_not_confirmed_candidate_blind")
+            if audit_capture is not None and not audit_provenance_valid:
+                aggregate_quality_issues.append("independent_audit_source_provenance_unverified")
+            if audit_capture is not None and minimum_source_fps is None:
+                aggregate_quality_issues.append("measured_source_rate_unavailable")
             if minimum_source_fps is not None and minimum_source_fps < 10.0:
                 aggregate_quality_issues.append("source_rate_below_10_fps")
             if aggregate_quality_issues:
@@ -585,6 +596,8 @@ def audit_installed_suite(
             report = json.loads(report_path.read_text(encoding="utf-8-sig"))
             if report.get("origin") == "recorded_person_metadata":
                 source_status = "recorded_metadata"
+                if audit_capture is not None and report.get("audit_capture") != audit_capture:
+                    errors.append(f"{session_id}: frozen audit capture differs from recorded observation binding")
                 for slot in ("A", "B"):
                     camera = report["cameras"][slot]
                     observation_path = trace_dir / camera["trace_file"]
@@ -623,6 +636,11 @@ def audit_installed_suite(
             "aggregate_quality_eligible": not aggregate_quality_issues,
             "aggregate_quality_issues": aggregate_quality_issues,
             "minimum_source_fps": minimum_source_fps,
+            "minimum_encoded_source_fps": minimum_encoded_source_fps,
+            "source_rate_basis": (
+                "distinct_frame_keys_per_recorder_elapsed_time"
+                if audit_capture is not None else "encoded_video_header_legacy"
+            ),
             "ground_truth": str(ground_truth),
             "ground_truth_sha256": sha256_file(ground_truth),
             "source_hashes_present": len(expected_hashes) == 2,

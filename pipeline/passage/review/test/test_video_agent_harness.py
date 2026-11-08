@@ -885,6 +885,48 @@ def test_wire_passage_benchmark_truth_keeps_low_rate_review_diagnostic(tmp_path:
     assert "below the 10 FPS aggregate floor" in row["aggregation_note"]
 
 
+@pytest.mark.parametrize("outside_repeat", [1, 3])
+def test_audit_truth_and_wiring_require_measured_camera_cadence(tmp_path: Path, outside_repeat: int) -> None:
+    session = tmp_path / "20261110_080000_a1b2c3d4"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=15.0, frames=45)
+    rows = []
+    for index in range(45):
+        outside = index // outside_repeat
+        rows.append({
+            "sample_index": index, "video_index": index,
+            "recorded_monotonic_offset_ms": round(index * 1000 / 15, 3),
+            "cameras": {
+                "A": {"frame_key": f"a:{index}", "source_offset_ms": round(index * 1000 / 15, 3)},
+                "B": {"frame_key": f"b:{outside}", "source_offset_ms": round(outside * outside_repeat * 1000 / 15, 3)},
+            },
+        })
+    (session / "timing.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    (session / "manifest.json").write_text(json.dumps({
+        "metadata": {"validation_audit": True}, "timing": {"index_file": "timing.jsonl"},
+    }))
+    (session / "validation_audit.marker").touch()
+    state = init_review_state(session, review_root=tmp_path / "reviews")
+    review = Path(state["review_path"])
+    label_review(review, truth="no_crossing", start_seconds=0.2, end_seconds=1.0, camera_role="both")
+    truth_path = tmp_path / "truth.json"
+    truth = promote_passage_review(review, truth_path, require_provenance=True)
+    capture = truth["audit_capture"]
+    assert capture["marker_present"] and capture["manifest_declared"]
+    assert len(capture["timing_index_sha256"]) == 64
+    assert capture["source_cadence"]["cameras"]["B"]["repeated_samples"] == 45 - len(range(0, 45, outside_repeat))
+
+    manifest = tmp_path / "benchmark.json"
+    manifest.write_text(json.dumps({"sessions": []}))
+    result = wire_passage_benchmark_truth(
+        truth_path, source_dir=session, manifest_path=manifest, ground_truth_dir=tmp_path / "truths",
+    )
+    assert result["aggregate_metrics"] is (outside_repeat == 1)
+    row = json.loads(manifest.read_text())["sessions"][0]
+    assert ("independent_audit" in row["source_tags"]) is (outside_repeat == 1)
+
+
 def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path: Path) -> None:
     from pipeline.passage.benchmark.installed_benchmark import audit_installed_suite
     from pipeline.passage.benchmark.installed_evaluation import evaluate_installed_scene_crossing
