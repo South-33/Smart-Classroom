@@ -127,6 +127,23 @@ available observations. Every candidate must still prove strict zero-FP,
 zero-duplicate event-level improvements on newly frozen validation and then
 independent real, prediction-blind review before deployment.
 
+**World-grouped utility fit (2026-11-08):** The frozen
+[`fit.py`](person_pair_utility/fit.py) then tested a linear model and an 8-unit
+MLP on **719** first-available, unconsumed, person-backed pairs (23 strict
+additional-true-exit labels), using three grouped internal training folds
+and three fixed seeds per model. Thresholds were set *only* above the maximum
+negative score in each training fold, with no fresh validation used. In all
+three seeds, linear recovered **0** additional exits and selected **1** false
+positive. The MLP recovered **8–9** strict extra exits, but selected **5–6**
+false positives and **7–12** near-time competing-pair conflicts; neither
+model recovered a protected local close-double exit. Both are **rejected
+before fresh validation**. This confirms the causal pair *proposal* bottleneck
+can be widened without losing P065, but simple source/destination endpoint
+geometry does not yet generalize to safe person-level additional exits.
+Do not tune thresholds on these consumed internal heldouts; next work needs
+more informative person/trajectory observations, rich close-double-exit
+physical supervision, and event-level joint assignment/ledger constraints.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall

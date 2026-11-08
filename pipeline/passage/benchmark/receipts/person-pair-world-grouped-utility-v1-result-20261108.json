@@ -1,0 +1,366 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_learned_pair_utility_before_fresh_validation",
+  "freeze_sha256": "55cca87a57a9bc4726957dd7e796882531d0ba60dddb3cc43d2bab7e261ac8b0",
+  "independent_generated": false,
+  "kind": "passage_person_pair_world_grouped_utility_v1_result",
+  "models": {
+    "linear": {
+      "evaluations": [
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9747227893600464,
+              "train_max_negative_score": 0.9747217893600464,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 1,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9879785047302246,
+              "train_max_negative_score": 0.9879775047302246,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9791082607040406,
+              "train_max_negative_score": 0.9791072607040405,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 0
+            }
+          ],
+          "seed": 2026141201,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 0,
+            "false_positive_pair_selections": 1,
+            "near_duplicate_pair_conflicts": 0,
+            "pass": false,
+            "true_additional_exit_pairs": 0
+          }
+        },
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9790658221969605,
+              "train_max_negative_score": 0.9790648221969604,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 1,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9881253109703064,
+              "train_max_negative_score": 0.9881243109703064,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9774167404899597,
+              "train_max_negative_score": 0.9774157404899597,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 0
+            }
+          ],
+          "seed": 2026141202,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 0,
+            "false_positive_pair_selections": 1,
+            "near_duplicate_pair_conflicts": 0,
+            "pass": false,
+            "true_additional_exit_pairs": 0
+          }
+        },
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.977658437324524,
+              "train_max_negative_score": 0.9776574373245239,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 1,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.987839625907898,
+              "train_max_negative_score": 0.987838625907898,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 0
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 0,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 0,
+              "threshold": 0.9778588281402588,
+              "train_max_negative_score": 0.9778578281402588,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 0
+            }
+          ],
+          "seed": 2026141203,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 0,
+            "false_positive_pair_selections": 1,
+            "near_duplicate_pair_conflicts": 0,
+            "pass": false,
+            "true_additional_exit_pairs": 0
+          }
+        }
+      ],
+      "passing_seeds": 0
+    },
+    "mlp8": {
+      "evaluations": [
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 6,
+              "selected_physical_worlds": 2,
+              "threshold": 0.937519835067749,
+              "train_max_negative_score": 0.937518835067749,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 5
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 1,
+              "selected_physical_worlds": 1,
+              "threshold": 0.9292420016059876,
+              "train_max_negative_score": 0.9292410016059875,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 2
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 1,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 1,
+              "threshold": 0.9288086758384705,
+              "train_max_negative_score": 0.9288076758384705,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 1
+            }
+          ],
+          "seed": 2026141201,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 4,
+            "false_positive_pair_selections": 5,
+            "near_duplicate_pair_conflicts": 7,
+            "pass": false,
+            "true_additional_exit_pairs": 8
+          }
+        },
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 10,
+              "selected_physical_worlds": 3,
+              "threshold": 0.9139884577522278,
+              "train_max_negative_score": 0.9139874577522278,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 6
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 1,
+              "selected_physical_worlds": 1,
+              "threshold": 0.932699667049408,
+              "train_max_negative_score": 0.932698667049408,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 2
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 1,
+              "selected_physical_worlds": 1,
+              "threshold": 0.9370552168617249,
+              "train_max_negative_score": 0.9370542168617249,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 1
+            }
+          ],
+          "seed": 2026141202,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 5,
+            "false_positive_pair_selections": 6,
+            "near_duplicate_pair_conflicts": 12,
+            "pass": false,
+            "true_additional_exit_pairs": 9
+          }
+        },
+        {
+          "folds": [
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 0,
+              "heldout_positive": 8,
+              "heldout_rows": 195,
+              "near_duplicate_pair_conflicts": 6,
+              "selected_physical_worlds": 2,
+              "threshold": 0.9363544450531006,
+              "train_max_negative_score": 0.9363534450531006,
+              "train_positive": 15,
+              "training_rows": 524,
+              "true_additional_exit_pairs": 5
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 2,
+              "fold": 1,
+              "heldout_positive": 5,
+              "heldout_rows": 256,
+              "near_duplicate_pair_conflicts": 1,
+              "selected_physical_worlds": 1,
+              "threshold": 0.9610780344734192,
+              "train_max_negative_score": 0.9610770344734192,
+              "train_positive": 18,
+              "training_rows": 463,
+              "true_additional_exit_pairs": 2
+            },
+            {
+              "close_double_exit_pairs": 0,
+              "false_positive_pair_selections": 1,
+              "fold": 2,
+              "heldout_positive": 10,
+              "heldout_rows": 268,
+              "near_duplicate_pair_conflicts": 0,
+              "selected_physical_worlds": 1,
+              "threshold": 0.9204786287078858,
+              "train_max_negative_score": 0.9204776287078857,
+              "train_positive": 13,
+              "training_rows": 451,
+              "true_additional_exit_pairs": 1
+            }
+          ],
+          "seed": 2026141203,
+          "summary": {
+            "close_double_exit_pairs": 0,
+            "distinct_true_exit_physical_worlds": 4,
+            "false_positive_pair_selections": 5,
+            "near_duplicate_pair_conflicts": 7,
+            "pass": false,
+            "true_additional_exit_pairs": 8
+          }
+        }
+      ],
+      "passing_seeds": 0
+    }
+  },
+  "next_action": "Do not open new validation. Improve multi-person person-matching evidence and genuine second-exit utility, rather than tuning the heldout train thresholds.",
+  "passing_models": [],
+  "population": {
+    "distinct_physical_worlds": 108,
+    "eligible_training_rows": 719,
+    "fold_positive_worlds": {
+      "0": 4,
+      "1": 3,
+      "2": 3
+    },
+    "strict_additional_event_positives": 23
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "training_data_sha256": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0",
+  "validation_generated": false
+}
