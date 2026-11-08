@@ -1,0 +1,45 @@
+{
+  "data_policy": "synthetic-only information, no model fitting, no reviewed real data",
+  "date": "2026-11-08",
+  "kind": "passage_post_crossing_detector_echo_replication_v1_freeze",
+  "method": "Reuse the untouched original echo injection with new split and seed. Evaluate 32 one-exit, 32 genuine two-exit and 32 no-exit worlds, and count distinct worlds with added duplicates.",
+  "no_tuning_policy": "Do not adjust ghost timing, confidence, fraction or gating after independent results; open no real labels.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "arms": [
+      "clean",
+      "short_source_echo"
+    ],
+    "destination_rebirth": false,
+    "echo_frames": 2,
+    "local_worlds": 192,
+    "max_no_exit_extra_fp": 2,
+    "min_double_exit_extra_duplicates": 3,
+    "min_double_exit_tp_delta": 0,
+    "min_eligible_worlds_per_pattern": 28,
+    "min_single_exit_affected_worlds": 3,
+    "min_single_exit_extra_duplicates": 3,
+    "patterns": [
+      "local_exit_single_confuser",
+      "local_double_exit",
+      "local_dual_passby"
+    ],
+    "seed": 2026133301,
+    "split": "post-crossing-detector-echo-replication-v1"
+  },
+  "question": "Does the same two-frame source echo reliably produce duplicate P065 crossing events without adding no-crossing false positives on new synthetic worlds?",
+  "schema_version": 1,
+  "sources": {
+    "launcher": "35d56df9c11a90cbebcdf12cf478489e26e6a403660f900d5d672c698523398a",
+    "original_echo_freeze": "9b6cf263193b4d6071e961cd0f53cc2bb2bd00db09e07e52b4ee52c58b04a126",
+    "original_echo_helper": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "original_echo_result": "f4cc6fc57b3d65084b2b7697c4ad93845496aa5edf0f3d10e318bd55ec939190",
+    "route_helper": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "source_p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "training_evaluator": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "training_generator": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "world_generator": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  },
+  "statistical_limit": "This is a small independent synthetic replication, not a proof of real-world prevalence, precision or calibration.",
+  "status": "frozen_before_independent_synthetic_generation"
+}
