@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-08",
+  "hypothesis": "A missing true double exit has an unconsumed person-backed source departure and distinct person-backed destination arrival; the two support endpoints may supply a safe delayed exit without more P065 neural pulses.",
+  "kind": "person_backed_exit_rescue_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "ambiguity": "exactly_one_unconsumed_eligible_source_departure_per_destination",
+    "birth_evidence": "require_backed_source_departure_and_birth_backed_destination_arrival",
+    "delays_ms": [
+      800.0,
+      1500.0
+    ],
+    "false_positive_increase_allowance": 0,
+    "hard_neural_invariance": "P065 original logits and normal event settlement unchanged; sidecar only adds independent supported exits",
+    "independent_broad_each": 12,
+    "independent_broad_seed": 2026135313,
+    "independent_seed": 2026135303,
+    "independent_worlds": 192,
+    "max_handoff_gap_ms": [
+      1600.0,
+      2500.0
+    ],
+    "minimum_independent_tp_gain": 2,
+    "minimum_train_tp_gain": 2,
+    "minimum_validation_double_exit_misses": 2,
+    "minimum_validation_echo_worlds_per_pattern": 20,
+    "minimum_validation_tp_gain": 2,
+    "never_deploy_from_synthetic_only": true,
+    "rescue_direction": "exit_only",
+    "reuse_train_worlds": "first_128_of_helpful_echo_guard_v2_train_seed_2026135101",
+    "source_min_span_ms": [
+      0.0,
+      500.0
+    ],
+    "train_broad_each": 12,
+    "train_broad_seed": 2026135111,
+    "train_seed": 2026135101,
+    "train_worlds": 128,
+    "validation_broad_each": 12,
+    "validation_broad_seed": 2026135312,
+    "validation_seed": 2026135302,
+    "validation_worlds": 192
+  },
+  "schema_version": 1,
+  "selection": "All 8 prespecified policies run on already consumed train worlds. Select the candidate with largest TP gain subject to zero FP and no family regression, tie break smaller delay, longer source lifespan and shorter handoff gap.",
+  "sources": {
+    "P065_evaluator": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "P065_event_settlement": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "P065_truth_matching": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "births": "254c11cd580b8dd0c11367aca31fcc3e9e507714bcc462b32eecbfc0736b1028",
+    "echo": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "route_replay": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "runner": "071e5a15ebfb634e33cca95d0bc3e5fbedca60ff936c5ac4a1911dfbb04caf46",
+    "source_generator": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "test": "83b687e2506fa83da8f9b922078f1d1daa6d885af852ded1e9dcb2977fbc7b37",
+    "worlds": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  },
+  "status": "frozen_before_new_validation_generation",
+  "validation": "One selected policy, frozen before new validation. Require no FP/duplicate/wrong-direction regression, every family TP and FN nonregression, minimum 2 additional true exits. Independent remains closed unless validation passes."
+}
