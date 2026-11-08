@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "passage_person_backed_training_geometry_finding",
+  "date": "2026-11-08",
+  "source_experiment": "person-backed-exit-rescue-v1",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "source_data": "person-backed-rescue-train-geometry-diagnostic-20261108.json",
+  "source_data_sha256": "49ec702136c8ebf39dfdd356196513aad284d6563b45b3956f88296459251886",
+  "population_policy": "Previously consumed first 128 v2 synthetic training worlds plus 36 v2 broad controls, 146 usable cases. This is not validation, independent, human-reviewed or school video evidence.",
+  "rescue_policy": {
+    "delay_ms": 1500,
+    "source_min_span_ms": 500,
+    "max_handoff_gap_ms": 1600,
+    "requires_person_backed_source": true,
+    "requires_birth_backed_destination": true
+  },
+  "train_event_potential_outcome": {
+    "rescue_proposals": 24,
+    "additional_true_crossings": 3,
+    "additional_false_events": 21,
+    "useful_train_source_cx_min_max": [0.038, 0.134],
+    "nonuseful_train_source_cx_min_max": [0.243, 0.515],
+    "useful_train_source_vx_750_min_max": [-0.466, -0.435],
+    "nonuseful_train_source_vx_750_min_max": [-0.245, 0.327]
+  },
+  "frozen_moving_edge_test": "moving-edge-second-exit-v1-result-20261108.json",
+  "fresh_synthetic_validation": {
+    "baseline_tp": 359,
+    "baseline_fp": 43,
+    "baseline_fn": 36,
+    "candidate_tp": 360,
+    "candidate_fp": 45,
+    "candidate_fn": 35,
+    "additional_duplicate_events": 2,
+    "additional_true_events_family": "echo_local_double_exit_clean",
+    "additional_false_events_family": "multi_crossing",
+    "hardcase_coverage_pass": true,
+    "decision": "reject_before_independent"
+  },
+  "conclusion": "Fast outward motion from a camera edge is useful but not sufficient for anonymous cross-camera identity in multi-person scenes. The training-only geometric separation did not generalize. Do not reuse the consumed validation seed to tune another edge threshold. A learned person-level pairing model must include multi-person hard negatives and new disjoint validation, or wait for prediction-independent real supervision.",
+  "production_action": "none_P065_retained"
+}

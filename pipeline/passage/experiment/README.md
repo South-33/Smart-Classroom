@@ -77,6 +77,21 @@ exit. Another uniform attenuation or hard tracklet veto is unlikely to solve
 the bottleneck. Develop person-level causal crossing evidence that can recover
 real close exits before suppressing duplicate pulses.
 
+**New physical exit-rescue experiments (2026-11-08):**
+[`person-backed-exit-rescue-v1`](support_pair_rescue/run.py) tried adding
+delayed exits from unused TrackTrack-backed departures and destination births,
+without touching P065's neural predictions. The train-only grid recovered
+3 true exits but added 21 false events, so fresh validation was not opened.
+An explicit [consumed-train geometry diagnostic](../benchmark/receipts/person-backed-rescue-geometry-finding-20261108.json)
+showed all three recoveries moved outward quickly near the image edge, while
+the 21 false pairings had slower and less peripheral source motion. A single
+frozen [moving-edge second-exit rule](moving_edge_second_exit/run.py) then
+recovered three train TPs with zero train FP gain. On its qualified **new
+synthetic validation**, however, P065's **359 TP / 43 FP** became **360 TP /
+45 FP**, with two extra duplicates in multi-person crossings. It was
+[rejected before independent](../benchmark/receipts/moving-edge-second-exit-v1-result-20261108.json).
+This closes fast-edge geometry as a general-purpose safe rescue rule.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall
