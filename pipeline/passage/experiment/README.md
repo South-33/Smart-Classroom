@@ -48,7 +48,7 @@ delete them merely because two runners have similar code: doing so can break
 historical reproduction. New shared utilities belong in `harness/` or the
 relevant `training/` module, not in another copied runner.
 
-## Last two independent synthetic challengers
+## Recent echo challengers and causal test
 
 The following totals are **from different frozen synthetic cohorts**; never
 combine them or compare one cohort's TP count with another's:
@@ -57,6 +57,25 @@ combine them or compare one cohort's TP count with another's:
 | --- | --- | --- | --- |
 | [Event-impact birth v1](../benchmark/receipts/event-impact-birth-v1-result-20261108.json) | 295 / 35 | 294 / 15 | Rejected: lost 1 true crossing |
 | [Helpful-echo guard v2](../benchmark/receipts/helpful-echo-guard-v2-result-20261108.json) | 301 / 35 | 297 / 14 | Rejected: lost 4 true crossings |
+
+**New score-only mediation test (2026-11-08):**
+[`source-preserving-mediation`](source_preserving_mediation/run.py) held the
+original P065 count-support stream unchanged while blending the causal neural
+scores with a second echo-filtered stream. On already consumed training worlds,
+the fixed `alpha=0.4` reduced FP from 31 to 13 at 382 TP unchanged. It was
+frozen before fresh validation and evaluated on a **hard-case-qualified** new
+population, including one helpful double-exit source echo in each of the
+exact and jittered arms. Validation changed from 521 TP / 35 FP to **519 TP /
+26 FP**. It lost two genuinely detected exits and failed recall safeguards;
+**independent remained unopened**. Full evidence:
+[`result`](../benchmark/receipts/source-preserving-neural-mediation-v1-result-20261108.json)
+and [selection artifact](../benchmark/receipts/source-preserving-neural-mediation-v1-selection-20261108.json).
+
+This rules out losing count support as the *only* recall failure. The network
+actually needs some of the suspect fragment's neural evidence to find a true
+exit. Another uniform attenuation or hard tracklet veto is unlikely to solve
+the bottleneck. Develop person-level causal crossing evidence that can recover
+real close exits before suppressing duplicate pulses.
 
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
