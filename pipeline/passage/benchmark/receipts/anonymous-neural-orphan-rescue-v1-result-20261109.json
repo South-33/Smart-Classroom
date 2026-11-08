@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_neural_orphan_rescue_v1_result",
+  "date": "2026-11-09",
+  "decision": "rejected_at_larger_synthetic_development_safety_gate",
+  "reason": "The frozen 0.60 neural orphan confidence gate recovered fifteen additional synthetic truths but introduced one false entry in a no-crossing dense-crowd world; the predeclared zero-new-FP gate failed. Do not open the full independent holdout or deploy.",
+  "source": {
+    "freeze": "pipeline/passage/benchmark/receipts/anonymous-neural-orphan-rescue-v1-freeze-20261109.json",
+    "runner": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/run.py",
+    "sha256": "b0e3ebbb2dd0282a9389932a59bc1aaeb58b3627e9d1092b5bee15001c797f07",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.anonymous_neural_orphan_rescue.run --workers 4",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "population": {
+    "smoke_validation": {"seed": 2026111011, "worlds": 57},
+    "smoke_holdout": {"seed": 2026111012, "worlds": 57},
+    "larger_validation": {"seed": 2026111021, "worlds": 138},
+    "larger_holdout": {"seed": 2026111022, "status": "unopened"},
+    "origin": "synthetic_only",
+    "reviewed_real_used": false
+  },
+  "smoke_validation": {
+    "baseline": {"tp": 85, "fp": 17, "fn": 12},
+    "candidate": {"tp": 87, "fp": 17, "fn": 10},
+    "additional_proposals": 2,
+    "safety_gate_pass": true
+  },
+  "smoke_holdout": {
+    "baseline": {"tp": 67, "fp": 10, "fn": 30, "precision": 0.8701298701298701, "recall": 0.6907216494845361},
+    "candidate": {"tp": 75, "fp": 10, "fn": 22, "precision": 0.8823529411764706, "recall": 0.7731958762886598},
+    "additional_proposals": 8,
+    "safety_gate_pass": true
+  },
+  "larger_validation": {
+    "baseline": {"tp": 176, "fp": 28, "fn": 50, "duplicates": 17, "precision": 0.8627450980392157, "recall": 0.7787610619469026},
+    "candidate": {"tp": 191, "fp": 29, "fn": 35, "duplicates": 17, "precision": 0.8681818181818182, "recall": 0.8451327433628318},
+    "additional_proposals": 16,
+    "previously_matched_truths_lost": 0,
+    "safety_gate_pass": false,
+    "false_rescue_diagnosis": "A no-truth dense_crowd world emitted a strong false neural entry peak with confidence 0.6498 and unrelated anonymous camera count transitions. Raw count-edge support did not uniquely distinguish it from genuine orphans.",
+    "deadline_3_seconds": {"baseline_tp": 176, "candidate_tp": 176, "truth_events": 226},
+    "latency_warning": "A rescued event is emitted at least 5000 ms after evidence; total-event recall gains do not meet a 3000 ms settlement deadline."
+  },
+  "production_action": "none_P065_retained",
+  "next_action": "Test a predeclared very-high-confidence neural orphan rule on fresh synthetic seeds and denser hard negatives. Preserve the causal 5000 ms window until streaming confirmation and peer suppression parity is established. Do not select confidence on the consumed v1 validation cohort."
+}
