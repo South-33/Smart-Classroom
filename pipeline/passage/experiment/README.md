@@ -193,6 +193,25 @@ predictions before scoring. Jetson health was last reported PASS, but camera A
 exposure was degraded. Do not claim real accuracy until the qualifying review
 and independent gates pass.
 
+The read-only
+[`fresh_clock_opportunities.py`](../benchmark/fresh_clock_opportunities.py)
+can audit a **local copy** of the recorder's durable
+`validation_audit_opportunities.jsonl` against *all 1,440 already frozen clock
+minutes*. For example:
+
+```powershell
+.\.venv\Scripts\python.exe -m pipeline.passage.benchmark.fresh_clock_opportunities --opportunities <local-jsonl-path> --output <local-report-path>
+```
+
+It combines the initial opportunity and later `recording_started` outcome by
+immutable opportunity ID and derives the scheduled local time from the first
+UTC observation and saved lateness. A missing outcome, failed start, unavailable
+source, future time, and absent opportunity stay distinct. Even a reported
+`recording_started` **does not certify** paired media, minimum 10 FPS, visual
+quality, school attendance, blind truth, or a no-crossing interval. Those
+requirements remain separate hard gates before any model scoring; the audit
+never reads model predictions or changes Jetson services.
+
 ## End-of-work checkpoint
 
 Run relevant scoped tests
