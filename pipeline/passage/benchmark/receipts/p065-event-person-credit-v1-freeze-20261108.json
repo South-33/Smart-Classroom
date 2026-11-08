@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-08",
+  "kind": "passage_p065_event_person_credit_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "actor_label_method": "nearest_unambiguous_offline_175ms_scorer_tracks",
+    "arms": [
+      "clean",
+      "ghost"
+    ],
+    "canonical_match": "unchanged_P065_direction_time_3000ms",
+    "data": "only_unchanged_v4_frozen_synthetic_training_worlds",
+    "event_source": "P065_original_source_and_arrival_track_evidence",
+    "independent_generated": false,
+    "local_generator_prefix_count": 72,
+    "local_predata_pattern": "local_double_exit",
+    "multi_generator_prefix_count": 18,
+    "parity": "require_exact_v4_training_pair_ids_and_first_available_ms",
+    "production_action": "none_P065_retained",
+    "read_only": true,
+    "selection": "fixed_generator_prefix_not_selected_by_any_model_result",
+    "validation_generated": false
+  },
+  "question": "Does existing P065 source/arrival event evidence identify the actual person whose crossing its anonymous time scorer credits?",
+  "schema_version": 1,
+  "sources": {
+    "all_pair_replay": "0ed8ef8631be55811b809fb185deee0f05f539eaef44192f9a6cd88698ed3bcf",
+    "echo_injector": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "original_scorer": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "p065_model": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "p065_settler": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "runner": "f81845886bfc4aae075a6bfc5a6839b1687f8ea5b9ae753b5f48149c2289f328",
+    "synthetic_labels": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "v4_data": "a2a5b4f783a5bb1eb43da588e6d7b4317fd16b4bbf02eb9995699186ea59c622",
+    "v4_freeze": "f9f9ff4accc7953d6cfbb4f7c547204f1b26530d0533c9ba5d6d20136b59a416",
+    "v4_generator": "35e70b6d0a34ce62bf2e66354a981fe5a0c1d3767b7dc8815137fdb2ddcc7a84"
+  }
+}
