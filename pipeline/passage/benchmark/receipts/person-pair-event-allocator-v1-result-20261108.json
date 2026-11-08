@@ -1,0 +1,201 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_event_allocator_before_any_fresh_validation",
+  "evaluations": [
+    {
+      "folds": [
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 490,
+          "false_or_duplicate_selections": 1,
+          "fold": 0,
+          "heldout_pairs": 1130,
+          "matched_close_double_events": 2,
+          "matched_distinct_physical_worlds": 3,
+          "matched_unique_person_events": 4,
+          "selected_proposals": 5,
+          "threshold_train_only": 0.9757194386253357,
+          "train_event_bags": 30,
+          "train_pairs": 2243
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 403,
+          "false_or_duplicate_selections": 2,
+          "fold": 1,
+          "heldout_pairs": 1072,
+          "matched_close_double_events": 0,
+          "matched_distinct_physical_worlds": 0,
+          "matched_unique_person_events": 0,
+          "selected_proposals": 2,
+          "threshold_train_only": 0.9761856661567688,
+          "train_event_bags": 33,
+          "train_pairs": 2301
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 494,
+          "false_or_duplicate_selections": 2,
+          "fold": 2,
+          "heldout_pairs": 1171,
+          "matched_close_double_events": 2,
+          "matched_distinct_physical_worlds": 3,
+          "matched_unique_person_events": 4,
+          "selected_proposals": 6,
+          "threshold_train_only": 0.9728214011917115,
+          "train_event_bags": 35,
+          "train_pairs": 2202
+        }
+      ],
+      "seed": 2026141901,
+      "summary": {
+        "duplicate_same_person_events": 0,
+        "false_or_duplicate_selections": 5,
+        "matched_close_double_events": 4,
+        "matched_distinct_physical_worlds": 6,
+        "matched_unique_person_events": 8,
+        "pass": false
+      }
+    },
+    {
+      "folds": [
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 490,
+          "false_or_duplicate_selections": 2,
+          "fold": 0,
+          "heldout_pairs": 1130,
+          "matched_close_double_events": 2,
+          "matched_distinct_physical_worlds": 1,
+          "matched_unique_person_events": 2,
+          "selected_proposals": 4,
+          "threshold_train_only": 0.9809318052062989,
+          "train_event_bags": 30,
+          "train_pairs": 2243
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 403,
+          "false_or_duplicate_selections": 3,
+          "fold": 1,
+          "heldout_pairs": 1072,
+          "matched_close_double_events": 0,
+          "matched_distinct_physical_worlds": 0,
+          "matched_unique_person_events": 0,
+          "selected_proposals": 3,
+          "threshold_train_only": 0.9790174232254029,
+          "train_event_bags": 33,
+          "train_pairs": 2301
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 494,
+          "false_or_duplicate_selections": 6,
+          "fold": 2,
+          "heldout_pairs": 1171,
+          "matched_close_double_events": 0,
+          "matched_distinct_physical_worlds": 1,
+          "matched_unique_person_events": 1,
+          "selected_proposals": 7,
+          "threshold_train_only": 0.9731371269950867,
+          "train_event_bags": 35,
+          "train_pairs": 2202
+        }
+      ],
+      "seed": 2026141902,
+      "summary": {
+        "duplicate_same_person_events": 0,
+        "false_or_duplicate_selections": 11,
+        "matched_close_double_events": 2,
+        "matched_distinct_physical_worlds": 2,
+        "matched_unique_person_events": 3,
+        "pass": false
+      }
+    },
+    {
+      "folds": [
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 490,
+          "false_or_duplicate_selections": 2,
+          "fold": 0,
+          "heldout_pairs": 1130,
+          "matched_close_double_events": 0,
+          "matched_distinct_physical_worlds": 1,
+          "matched_unique_person_events": 1,
+          "selected_proposals": 3,
+          "threshold_train_only": 0.9711534248123169,
+          "train_event_bags": 30,
+          "train_pairs": 2243
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 403,
+          "false_or_duplicate_selections": 4,
+          "fold": 1,
+          "heldout_pairs": 1072,
+          "matched_close_double_events": 0,
+          "matched_distinct_physical_worlds": 0,
+          "matched_unique_person_events": 0,
+          "selected_proposals": 4,
+          "threshold_train_only": 0.976728306842804,
+          "train_event_bags": 33,
+          "train_pairs": 2301
+        },
+        {
+          "duplicate_same_person_events": 0,
+          "eligible_heldout_rows": 494,
+          "false_or_duplicate_selections": 6,
+          "fold": 2,
+          "heldout_pairs": 1171,
+          "matched_close_double_events": 2,
+          "matched_distinct_physical_worlds": 3,
+          "matched_unique_person_events": 4,
+          "selected_proposals": 10,
+          "threshold_train_only": 0.9795191751251221,
+          "train_event_bags": 35,
+          "train_pairs": 2202
+        }
+      ],
+      "seed": 2026141903,
+      "summary": {
+        "duplicate_same_person_events": 0,
+        "false_or_duplicate_selections": 12,
+        "matched_close_double_events": 2,
+        "matched_distinct_physical_worlds": 4,
+        "matched_unique_person_events": 5,
+        "pass": false
+      }
+    }
+  ],
+  "event_level_training_truth": {
+    "cases_with_event_credit": 47,
+    "distinct_physical_actor_events": 39,
+    "distinct_scene_actor_events": 49,
+    "event_bags_with_alternative_positive_pairs": 17,
+    "max_alternatives_per_event": 4,
+    "verified_pair_alternatives": 69
+  },
+  "freeze_sha256": "596e87e9e40b763a6dc5409d57b4568e50cc2f9852c448345a4f97f090659b60",
+  "independent_generated": false,
+  "kind": "passage_person_pair_event_allocator_v1_result",
+  "limitation": "Frozen consumed TRAIN folds; optimistic whole-scene assignment is NOT real-time causal. No checkpoint, independent, validation or blind real footage used.",
+  "offline_credit_sha256": "e620b6b8980291606bc8c71dbb4dbae23dffa0be7df62a321717664fc214507a",
+  "passing_seeds": 0,
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "training_data_sha256": "a2a5b4f783a5bb1eb43da588e6d7b4317fd16b4bbf02eb9995699186ea59c622",
+  "training_device": "cuda",
+  "v4_actor_credit_qualification": {
+    "all_training_pairs": 3373,
+    "multi_person_negative_physical_worlds": 169,
+    "original_strict_positive_pairs": 166,
+    "unresolved_credit_pairs": 0,
+    "verified_close_double_physical_worlds": 15,
+    "verified_correct_actor_pairs": 69,
+    "verified_correct_physical_worlds": 37,
+    "wrong_event_actor_pairs": 97,
+    "wrong_source_destination_actor_pairs": 0
+  },
+  "validation_generated": false
+}
