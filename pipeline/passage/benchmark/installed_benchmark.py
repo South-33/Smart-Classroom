@@ -26,7 +26,7 @@ from pipeline.passage.training.source_binding import (
     require_stable_artifact_bindings,
     sha256_file,
 )
-from pipeline.recording.timing import verified_audit_source_fps
+from pipeline.recording.timing import audit_source_gap_eligible, verified_audit_source_fps
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -557,6 +557,13 @@ def audit_installed_suite(
                 aggregate_quality_issues.append("independent_audit_source_provenance_unverified")
             if audit_capture is not None and minimum_source_fps is None:
                 aggregate_quality_issues.append("measured_source_rate_unavailable")
+            if (
+                audit_capture is not None
+                and isinstance(audit_capture.get("source_cadence"), Mapping)
+                and audit_capture["source_cadence"].get("verified") is True
+                and not audit_source_gap_eligible(audit_capture["source_cadence"])
+            ):
+                aggregate_quality_issues.append("audit_source_gap_unqualified")
             if minimum_source_fps is not None and minimum_source_fps < 10.0:
                 aggregate_quality_issues.append("source_rate_below_10_fps")
             if aggregate_quality_issues:

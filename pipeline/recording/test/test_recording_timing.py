@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from pipeline.recording.timing import (
+    MAX_AUDIT_SOURCE_GAP_MS,
+    audit_source_gap_eligible,
     build_timing_summary,
     capture_clock_anchor,
     TimingIndex,
@@ -55,6 +57,56 @@ def test_audit_source_cadence_rejects_missing_or_reused_clock_keys() -> None:
     assert measured_source_cadence(rows)["verified"] is True
     rows[1]["cameras"]["B"]["frame_key"] = "B:0"
     assert measured_source_cadence(rows)["verified"] is False
+
+
+def test_audit_rejects_long_camera_gap_even_if_average_rate_is_high() -> None:
+    rows = []
+    for index in range(120):
+        outside = 19 if 20 <= index < 40 else index
+        rows.append({
+            "recorded_monotonic_offset_ms": index * 1000 / 15,
+            "cameras": {
+                "A": {"source_offset_ms": index * 1000 / 15, "frame_key": f"A:{index}"},
+                "B": {"source_offset_ms": outside * 1000 / 15, "frame_key": f"B:{outside}"},
+            },
+        })
+    cadence = measured_source_cadence(rows)
+    assert cadence["verified"] is True
+    assert cadence["cameras"]["A"]["measured_fps"] == pytest.approx(15)
+    assert cadence["cameras"]["B"]["measured_fps"] > 10
+    assert cadence["cameras"]["B"]["max_source_gap_ms"] > 1_000
+    assert audit_source_gap_eligible(cadence) is False
+    capture = {
+        "marker_present": True, "manifest_declared": True,
+        "timing_index_sha256": "f" * 64, "source_cadence": cadence,
+    }
+    assert verified_audit_source_fps(capture) is None
+    accepted = {"verified": True, "cameras": {
+        side: {"verified": True, "measured_fps": 15.0,
+               "max_source_gap_ms": MAX_AUDIT_SOURCE_GAP_MS}
+        for side in ("A", "B")
+    }}
+    assert audit_source_gap_eligible(accepted) is True
+    assert verified_audit_source_fps({**capture, "source_cadence": accepted}) == 15.0
+
+
+def test_audit_rejects_frozen_final_camera_frame_without_recovery() -> None:
+    rows = []
+    for index in range(120):
+        outside = min(index, 99)
+        rows.append({
+            "recorded_monotonic_offset_ms": index * 1000 / 15,
+            "cameras": {
+                "A": {"source_offset_ms": index * 1000 / 15, "frame_key": f"A:{index}"},
+                "B": {"source_offset_ms": outside * 1000 / 15, "frame_key": f"B:{outside}"},
+            },
+        })
+    cadence = measured_source_cadence(rows)
+    assert cadence["verified"] is True
+    assert cadence["cameras"]["B"]["measured_fps"] > 10
+    assert cadence["cameras"]["B"]["trailing_source_gap_ms"] > 1000
+    assert cadence["cameras"]["B"]["max_source_gap_ms"] > 1000
+    assert audit_source_gap_eligible(cadence) is False
     rows[1]["cameras"]["B"]["frame_key"] = "B:1"
     rows[1].pop("recorded_monotonic_offset_ms")
     assert measured_source_cadence(rows)["verified"] is False

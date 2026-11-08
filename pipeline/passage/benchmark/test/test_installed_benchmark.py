@@ -489,13 +489,18 @@ def test_benchmark_audit_rejects_candidate_seen_or_low_rate_from_aggregate(tmp_p
 
 
 @pytest.mark.parametrize(
-    ("outside_fps", "provenance_verified", "expected_issues"),
+    ("outside_fps", "provenance_verified", "outside_gap_ms", "expected_issues"),
     [
-        (14.8, True, []),
-        (5.0, True, ["source_rate_below_10_fps"]),
-        (14.8, False, [
+        (14.8, True, 100.0, []),
+        (5.0, True, 100.0, ["source_rate_below_10_fps"]),
+        (14.8, False, 100.0, [
             "independent_audit_source_provenance_unverified",
             "measured_source_rate_unavailable",
+        ]),
+        (14.8, True, 720.0, [
+            "independent_audit_source_provenance_unverified",
+            "measured_source_rate_unavailable",
+            "audit_source_gap_unqualified",
         ]),
     ],
 )
@@ -503,6 +508,7 @@ def test_benchmark_audit_uses_recorded_camera_rate_for_independent_audits(
     tmp_path: Path,
     outside_fps: float,
     provenance_verified: bool,
+    outside_gap_ms: float,
     expected_issues: list[str],
 ) -> None:
     source = {
@@ -516,8 +522,8 @@ def test_benchmark_audit_uses_recorded_camera_rate_for_independent_audits(
         "source_cadence": {
             "verified": provenance_verified,
             "cameras": {
-                "A": {"verified": True, "measured_fps": 14.9},
-                "B": {"verified": True, "measured_fps": outside_fps},
+                "A": {"verified": True, "measured_fps": 14.9, "max_source_gap_ms": 130.0},
+                "B": {"verified": True, "measured_fps": outside_fps, "max_source_gap_ms": outside_gap_ms},
             },
         },
     }
@@ -554,7 +560,9 @@ def test_benchmark_audit_uses_recorded_camera_rate_for_independent_audits(
     row = result["sessions"][0]
     assert row["aggregate_quality_issues"] == expected_issues
     assert row["minimum_encoded_source_fps"] == 15.0
-    assert row["minimum_source_fps"] == (min(14.9, outside_fps) if provenance_verified else None)
+    assert row["minimum_source_fps"] == (
+        min(14.9, outside_fps) if provenance_verified and outside_gap_ms <= 500 else None
+    )
     assert row["source_rate_basis"] == "distinct_frame_keys_per_recorder_elapsed_time"
 
 

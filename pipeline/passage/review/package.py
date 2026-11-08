@@ -37,7 +37,10 @@ from pipeline.recording.writer import (
     passage_review_windows,
 )
 from pipeline.recording.sidecars import open_jsonl_text, samples_path
-from pipeline.recording.timing import load_timing_rows, measured_source_cadence
+from pipeline.recording.timing import (
+    MAX_AUDIT_SOURCE_GAP_MS, audit_source_gap_eligible,
+    load_timing_rows, measured_source_cadence,
+)
 from pipeline.recording.library import SITE_TIME_ZONE
 
 
@@ -1126,12 +1129,13 @@ def review_item(package_path: Path) -> dict[str, Any]:
     }
     measured_complete = bool(cadence.get("verified")) and set(measured) == {"inside", "outside"}
     minimum_measured_fps = min(measured.values()) if measured_complete else None
+    gap_eligible = measured_complete and audit_source_gap_eligible(cadence)
     contract = package.get("review_contract") or {}
     audit_claimed = contract.get("audit_claimed") is True
     audit_marked = contract.get("audit_marked") is True
     is_audit = audit_claimed or audit_marked
     rate_eligible = (
-        minimum_measured_fps >= 10.0 if measured_complete
+        minimum_measured_fps >= 10.0 and gap_eligible if measured_complete
         else bool(not is_audit and minimum_source_fps is not None and minimum_source_fps >= 10.0)
     )
     clips = [{"media": clip["path"], "video": str(package_file.parent / clip["path"]),
@@ -1149,6 +1153,8 @@ def review_item(package_path: Path) -> dict[str, Any]:
         "minimum_measured_source_fps": minimum_measured_fps,
         "source_rate_basis": cadence.get("basis") if measured_complete else "encoded_video_header_only",
         "source_cadence": cadence,
+        "source_gap_eligible": gap_eligible,
+        "maximum_qualified_source_gap_ms": MAX_AUDIT_SOURCE_GAP_MS,
         "aggregate_rate_eligible": rate_eligible,
         "independent_audit_eligible": bool(audit_claimed and audit_marked and measured_complete and rate_eligible),
         "neighbor_sessions": package.get("neighbor_sessions", []), "label_hint": REVIEW_HINT,

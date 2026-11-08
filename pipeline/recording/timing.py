@@ -12,6 +12,10 @@ from typing import Any, Mapping, Sequence
 TIMING_INDEX_VERSION = 1
 TIMING_INDEX_FILENAME = "timing.jsonl"
 WALL_CLOCK_STEP_THRESHOLD_MS = 250.0
+# A long camera dropout can hide an entire doorway crossing even when the
+# whole-file mean source rate stays above 10 FPS. Freeze this continuity floor
+# before the prospective independently scheduled school footage is collected.
+MAX_AUDIT_SOURCE_GAP_MS = 500.0
 
 
 def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -46,8 +50,9 @@ def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]
             samples.append((float(offset), key))
         distinct = [samples[0]] if samples else []
         seen = {samples[0][1]} if samples else set()
+        last_unique_index = 0
         valid = bool(samples)
-        for offset, key in samples[1:]:
+        for sample_index, (offset, key) in enumerate(samples[1:], start=1):
             if offset < distinct[-1][0]:
                 valid = False
                 break
@@ -61,18 +66,42 @@ def measured_source_cadence(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]
                 break
             seen.add(key)
             distinct.append((offset, key))
+            last_unique_index = sample_index
         gaps = [b[0] - a[0] for a, b in zip(distinct, distinct[1:])]
+        # A frozen final source frame has no following distinct source timestamp
+        # to expose its stall. Compare the final unique sample to the recorder
+        # clock as well, so a long stale tail cannot qualify by whole-file FPS.
+        trailing_gap_ms = float(recorded[-1]) - float(recorded[last_unique_index]) if valid else None
         result["cameras"][side] = {
             # Preserve full precision across the 10 FPS qualification boundary.
             "measured_fps": 1000.0 * (len(distinct) - 1) / elapsed_ms if valid else None,
             "distinct_source_frames": len(distinct) if valid else None,
             "repeated_samples": len(samples) - len(distinct) if valid else None,
-            "max_source_gap_ms": round(max(gaps), 3) if gaps and valid else None,
+            "max_source_gap_ms": max([*gaps, trailing_gap_ms]) if gaps and valid else None,
+            "trailing_source_gap_ms": trailing_gap_ms,
             "verified": valid,
         }
     result["elapsed_seconds"] = round(elapsed_ms / 1000.0, 6)
     result["verified"] = all(camera["verified"] for camera in result["cameras"].values())
     return result
+
+
+def audit_source_gap_eligible(cadence: Mapping[str, Any]) -> bool:
+    """Require each source camera to have no unreviewable half-second dropout."""
+    cameras = cadence.get("cameras")
+    if not isinstance(cameras, Mapping):
+        return False
+    for side in ("A", "B"):
+        camera = cameras.get(side)
+        if not isinstance(camera, Mapping) or camera.get("verified") is not True:
+            return False
+        gap = camera.get("max_source_gap_ms")
+        if (
+            isinstance(gap, bool) or not isinstance(gap, (int, float))
+            or not math.isfinite(gap) or gap <= 0 or gap > MAX_AUDIT_SOURCE_GAP_MS
+        ):
+            return False
+    return True
 
 
 def verified_audit_source_fps(capture: Mapping[str, Any]) -> float | None:
@@ -86,7 +115,10 @@ def verified_audit_source_fps(capture: Mapping[str, Any]) -> float | None:
     ):
         return None
     cadence = capture.get("source_cadence")
-    if not isinstance(cadence, Mapping) or cadence.get("verified") is not True:
+    if (
+        not isinstance(cadence, Mapping) or cadence.get("verified") is not True
+        or not audit_source_gap_eligible(cadence)
+    ):
         return None
     cameras = cadence.get("cameras")
     if not isinstance(cameras, Mapping):

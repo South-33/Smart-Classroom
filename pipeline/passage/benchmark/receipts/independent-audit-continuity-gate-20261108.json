@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "kind": "passage_independent_audit_source_continuity_gate",
+  "date": "2026-11-08",
+  "decision": "accept_precohort_fail_closed_source_gap_gate",
+  "question": "Can a nominal 15 FPS recording average above 10 distinct source frames per second while concealing a missed crossing during a long camera freeze?",
+  "evidence": "Yes. A synthetic 120-sample 15 FPS recording with a 20-sample outside-camera freeze still has average distinct source FPS above 10; prior headline admission did not reject the long gap.",
+  "new_rule": {
+    "mean_source_fps_per_camera_minimum": 10,
+    "max_source_gap_ms_per_camera": 500,
+    "detect_tail_gap": true,
+    "timing_basis": "distinct source-frame keys and monotonic recorder elapsed time",
+    "no_complete_provenance": "ineligible",
+    "disposition": "classify the full audit opportunity as unqualified for aggregate precision/recall; retain missed/unusable opportunity in the frozen cohort ledger"
+  },
+  "frozen_future_selection_unchanged": {
+    "dates": ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"],
+    "clock_minute_cells": 1440,
+    "clock_sha256": "47d8425b3098f1f85c29875a34d6cb0c1b23f9c99957d2cf7f24726edd648008",
+    "confirmed_school_days": null,
+    "blind_reviewed_truth_available": false
+  },
+  "historical_independent_audit_smoke": {
+    "purpose": "operational sanity check only, not model qualification or threshold selection",
+    "session": "20261001_103435_eea4e230",
+    "measured_source_fps_A": 14.88967,
+    "measured_source_fps_B": 14.88967,
+    "max_source_gap_ms_A": 166.902,
+    "max_source_gap_ms_B": 161.885,
+    "continuity_eligible": true
+  },
+  "verification": {
+    "affected_tests_passed": 150,
+    "test_command": ".\\dev.ps1 test pipeline/recording/test/test_recording_timing.py pipeline/passage/review/test/test_video_review_harness.py pipeline/passage/review/test/test_video_agent_harness.py pipeline/passage/benchmark/test/test_installed_benchmark.py -q",
+    "clock_freeze_verify": "passed"
+  },
+  "production_action": "none; P065 and Jetson recorder are unchanged",
+  "next_action": "Account for every scheduled November 10-13 clock opportunity, including missing or unusable segments, then freeze blinded physical truth before model scoring."
+}
