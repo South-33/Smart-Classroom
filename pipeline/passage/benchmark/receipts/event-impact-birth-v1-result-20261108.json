@@ -1,0 +1,1301 @@
+{
+  "baseline": {
+    "families": {
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 3,
+        "tp": 21
+      },
+      "dense_crowd": {
+        "fn": 2,
+        "fp": 4,
+        "tp": 11
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 50
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 2,
+        "fp": 11,
+        "tp": 50
+      },
+      "echo_local_double_exit_jitter": {
+        "fn": 2,
+        "fp": 10,
+        "tp": 50
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_jitter": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 30
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 30
+      },
+      "echo_local_exit_single_confuser_jitter": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 30
+      },
+      "multi_crossing": {
+        "fn": 8,
+        "fp": 2,
+        "tp": 28
+      }
+    },
+    "total": {
+      "by_family": {
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 3,
+          "tp": 21
+        },
+        "dense_crowd": {
+          "fn": 2,
+          "fp": 4,
+          "tp": 11
+        },
+        "echo_local_double_exit_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 11,
+          "tp": 0
+        },
+        "echo_local_double_exit_jitter": {
+          "fn": 0,
+          "fp": 10,
+          "tp": 0
+        },
+        "echo_local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_jitter": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        },
+        "local_double_exit": {
+          "fn": 6,
+          "fp": 0,
+          "tp": 150
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 90
+        },
+        "multi_crossing": {
+          "fn": 8,
+          "fp": 2,
+          "tp": 28
+        }
+      },
+      "duplicates": 35,
+      "f1": 0.91324200913242,
+      "fn": 19,
+      "fp": 38,
+      "precision": 0.8875739644970414,
+      "recall": 0.9404388714733543,
+      "tp": 300,
+      "wrong_direction": 0
+    }
+  },
+  "birth_classification": {
+    "any_injected_above": 103,
+    "causal_positive_births": 29,
+    "genuine_births": 609,
+    "genuine_removed": 0,
+    "max_genuine_score": 0.9129056930541992,
+    "selected_causal_positive_births": 29,
+    "threshold": 0.9129056930541993
+  },
+  "candidate": {
+    "families": {
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 3,
+        "tp": 21
+      },
+      "dense_crowd": {
+        "fn": 2,
+        "fp": 4,
+        "tp": 11
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 50
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 50
+      },
+      "echo_local_double_exit_jitter": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 50
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_jitter": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 30
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 30
+      },
+      "echo_local_exit_single_confuser_jitter": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 30
+      },
+      "multi_crossing": {
+        "fn": 8,
+        "fp": 2,
+        "tp": 28
+      }
+    },
+    "total": {
+      "by_family": {
+        "continuous_stream": {
+          "fn": 3,
+          "fp": 3,
+          "tp": 21
+        },
+        "dense_crowd": {
+          "fn": 2,
+          "fp": 4,
+          "tp": 11
+        },
+        "echo_local_double_exit_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_double_exit_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_double_exit": {
+          "fn": 6,
+          "fp": 0,
+          "tp": 150
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 90
+        },
+        "multi_crossing": {
+          "fn": 8,
+          "fp": 2,
+          "tp": 28
+        }
+      },
+      "duplicates": 6,
+      "f1": 0.9554140127388535,
+      "fn": 19,
+      "fp": 9,
+      "precision": 0.970873786407767,
+      "recall": 0.9404388714733543,
+      "tp": 300,
+      "wrong_direction": 0
+    }
+  },
+  "date": "2026-11-08",
+  "decision": "reject_event_impact_birth_model_on_independent",
+  "freeze_sha256": "a6baed4b215547332031d07d0592d407be2b3628941a6e948e9a939bf62bcf6c",
+  "independent_baseline": {
+    "families": {
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 3,
+        "tp": 24
+      },
+      "dense_crowd": {
+        "fn": 6,
+        "fp": 5,
+        "tp": 9
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 6,
+        "fp": 1,
+        "tp": 52
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 5,
+        "fp": 7,
+        "tp": 53
+      },
+      "echo_local_double_exit_jitter": {
+        "fn": 6,
+        "fp": 7,
+        "tp": 52
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_jitter": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 26
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 1,
+        "fp": 4,
+        "tp": 26
+      },
+      "echo_local_exit_single_confuser_jitter": {
+        "fn": 1,
+        "fp": 4,
+        "tp": 26
+      },
+      "multi_crossing": {
+        "fn": 9,
+        "fp": 4,
+        "tp": 27
+      }
+    },
+    "total": {
+      "by_family": {
+        "continuous_stream": {
+          "fn": 0,
+          "fp": 3,
+          "tp": 24
+        },
+        "dense_crowd": {
+          "fn": 6,
+          "fp": 5,
+          "tp": 9
+        },
+        "echo_local_double_exit_clean": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        },
+        "echo_local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 7,
+          "tp": 0
+        },
+        "echo_local_double_exit_jitter": {
+          "fn": 0,
+          "fp": 7,
+          "tp": 0
+        },
+        "echo_local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_jitter": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        },
+        "local_double_exit": {
+          "fn": 17,
+          "fp": 0,
+          "tp": 157
+        },
+        "local_exit_single_confuser": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 78
+        },
+        "multi_crossing": {
+          "fn": 9,
+          "fp": 4,
+          "tp": 27
+        }
+      },
+      "duplicates": 30,
+      "f1": 0.8939393939393939,
+      "fn": 35,
+      "fp": 35,
+      "precision": 0.8939393939393939,
+      "recall": 0.8939393939393939,
+      "tp": 295,
+      "wrong_direction": 4
+    }
+  },
+  "independent_candidate": {
+    "families": {
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 3,
+        "tp": 24
+      },
+      "dense_crowd": {
+        "fn": 6,
+        "fp": 5,
+        "tp": 9
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 6,
+        "fp": 1,
+        "tp": 52
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 6,
+        "fp": 1,
+        "tp": 52
+      },
+      "echo_local_double_exit_jitter": {
+        "fn": 6,
+        "fp": 1,
+        "tp": 52
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_jitter": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 26
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 26
+      },
+      "echo_local_exit_single_confuser_jitter": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 26
+      },
+      "multi_crossing": {
+        "fn": 9,
+        "fp": 4,
+        "tp": 27
+      }
+    },
+    "total": {
+      "by_family": {
+        "continuous_stream": {
+          "fn": 0,
+          "fp": 3,
+          "tp": 24
+        },
+        "dense_crowd": {
+          "fn": 6,
+          "fp": 5,
+          "tp": 9
+        },
+        "echo_local_double_exit_clean": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        },
+        "echo_local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        },
+        "echo_local_double_exit_jitter": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        },
+        "echo_local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_dual_passby_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "echo_local_exit_single_confuser_jitter": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_double_exit": {
+          "fn": 18,
+          "fp": 0,
+          "tp": 156
+        },
+        "local_exit_single_confuser": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 78
+        },
+        "multi_crossing": {
+          "fn": 9,
+          "fp": 4,
+          "tp": 27
+        }
+      },
+      "duplicates": 12,
+      "f1": 0.9201877934272301,
+      "fn": 36,
+      "fp": 15,
+      "precision": 0.9514563106796117,
+      "recall": 0.8909090909090909,
+      "tp": 294,
+      "wrong_direction": 2
+    }
+  },
+  "independent_event_effects": {
+    "births": {
+      "continuous_stream_caused_fp": 0,
+      "dense_crowd_caused_fp": 0,
+      "echo_local_double_exit_clean_caused_fp": 0,
+      "echo_local_double_exit_ghost_caused_fp": 6,
+      "echo_local_double_exit_jitter_caused_fp": 6,
+      "echo_local_dual_passby_clean_caused_fp": 0,
+      "echo_local_dual_passby_ghost_caused_fp": 0,
+      "echo_local_dual_passby_jitter_caused_fp": 0,
+      "echo_local_exit_single_confuser_clean_caused_fp": 0,
+      "echo_local_exit_single_confuser_ghost_caused_fp": 4,
+      "echo_local_exit_single_confuser_jitter_caused_fp": 4,
+      "multi_crossing_caused_fp": 0
+    },
+    "candidate_births": 827,
+    "causal_cases": 20,
+    "causal_positive_routes": 20
+  },
+  "independent_gate": {
+    "checks": {
+      "family_continuous_stream_fn": true,
+      "family_continuous_stream_fp": true,
+      "family_continuous_stream_tp": true,
+      "family_dense_crowd_fn": true,
+      "family_dense_crowd_fp": true,
+      "family_dense_crowd_tp": true,
+      "family_echo_local_double_exit_clean_fn": true,
+      "family_echo_local_double_exit_clean_fp": true,
+      "family_echo_local_double_exit_clean_tp": true,
+      "family_echo_local_double_exit_ghost_fn": false,
+      "family_echo_local_double_exit_ghost_fp": true,
+      "family_echo_local_double_exit_ghost_tp": false,
+      "family_echo_local_double_exit_jitter_fn": true,
+      "family_echo_local_double_exit_jitter_fp": true,
+      "family_echo_local_double_exit_jitter_tp": true,
+      "family_echo_local_dual_passby_clean_fn": true,
+      "family_echo_local_dual_passby_clean_fp": true,
+      "family_echo_local_dual_passby_clean_tp": true,
+      "family_echo_local_dual_passby_ghost_fn": true,
+      "family_echo_local_dual_passby_ghost_fp": true,
+      "family_echo_local_dual_passby_ghost_tp": true,
+      "family_echo_local_dual_passby_jitter_fn": true,
+      "family_echo_local_dual_passby_jitter_fp": true,
+      "family_echo_local_dual_passby_jitter_tp": true,
+      "family_echo_local_exit_single_confuser_clean_fn": true,
+      "family_echo_local_exit_single_confuser_clean_fp": true,
+      "family_echo_local_exit_single_confuser_clean_tp": true,
+      "family_echo_local_exit_single_confuser_ghost_fn": true,
+      "family_echo_local_exit_single_confuser_ghost_fp": true,
+      "family_echo_local_exit_single_confuser_ghost_tp": true,
+      "family_echo_local_exit_single_confuser_jitter_fn": true,
+      "family_echo_local_exit_single_confuser_jitter_fp": true,
+      "family_echo_local_exit_single_confuser_jitter_tp": true,
+      "family_multi_crossing_fn": true,
+      "family_multi_crossing_fp": true,
+      "family_multi_crossing_tp": true,
+      "never_remove_genuine_birth": true,
+      "overall_duplicates_not_increased": true,
+      "overall_fn_not_increased": false,
+      "overall_fp_reduced": true,
+      "overall_tp_preserved": false,
+      "overall_wrong_directions_not_increased": true,
+      "remove_causal_ghost_in_exact_arm": true,
+      "remove_causal_ghost_in_jitter_arm": true
+    },
+    "duplicates_delta": -18,
+    "fp_delta": -20,
+    "pass": false,
+    "tp_delta": -1
+  },
+  "independent_generated": true,
+  "independent_population": {
+    "broad_cases": 36,
+    "cases": 297,
+    "eligible_echo_worlds": {
+      "local_double_exit": 29,
+      "local_dual_passby": 31,
+      "local_exit_single_confuser": 27
+    }
+  },
+  "independent_removals": {
+    "continuous_stream": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "dense_crowd": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_double_exit_clean": {
+      "cases": 29,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_double_exit_ghost": {
+      "cases": 29,
+      "genuine": 0,
+      "harmful_injected": 6,
+      "injected": 27,
+      "total": 27
+    },
+    "echo_local_double_exit_jitter": {
+      "cases": 29,
+      "genuine": 0,
+      "harmful_injected": 6,
+      "injected": 26,
+      "total": 26
+    },
+    "echo_local_dual_passby_clean": {
+      "cases": 31,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_dual_passby_ghost": {
+      "cases": 31,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_dual_passby_jitter": {
+      "cases": 31,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_exit_single_confuser_clean": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_exit_single_confuser_ghost": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 4,
+      "injected": 23,
+      "total": 23
+    },
+    "echo_local_exit_single_confuser_jitter": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 4,
+      "injected": 22,
+      "total": 22
+    },
+    "multi_crossing": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    }
+  },
+  "kind": "passage_event_impact_birth_v1_result",
+  "next_action": "Runtime equivalence and independent reviewed-real footage are mandatory before promoting a candidate.",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "production_action": "none_P065_retained",
+  "removals": {
+    "continuous_stream": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "dense_crowd": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_double_exit_clean": {
+      "cases": 26,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_double_exit_ghost": {
+      "cases": 26,
+      "genuine": 0,
+      "harmful_injected": 11,
+      "injected": 24,
+      "total": 24
+    },
+    "echo_local_double_exit_jitter": {
+      "cases": 26,
+      "genuine": 0,
+      "harmful_injected": 10,
+      "injected": 24,
+      "total": 24
+    },
+    "echo_local_dual_passby_clean": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_dual_passby_ghost": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_dual_passby_jitter": {
+      "cases": 27,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_exit_single_confuser_clean": {
+      "cases": 30,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    },
+    "echo_local_exit_single_confuser_ghost": {
+      "cases": 30,
+      "genuine": 0,
+      "harmful_injected": 4,
+      "injected": 28,
+      "total": 28
+    },
+    "echo_local_exit_single_confuser_jitter": {
+      "cases": 30,
+      "genuine": 0,
+      "harmful_injected": 4,
+      "injected": 27,
+      "total": 27
+    },
+    "multi_crossing": {
+      "cases": 12,
+      "genuine": 0,
+      "harmful_injected": 0,
+      "injected": 0,
+      "total": 0
+    }
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "train_event_effects": {
+    "births": {
+      "continuous_stream_caused_fp": 0,
+      "dense_crowd_caused_fp": 0,
+      "echo_local_double_exit_clean_caused_fp": 0,
+      "echo_local_double_exit_ghost_caused_fp": 6,
+      "echo_local_dual_passby_clean_caused_fp": 0,
+      "echo_local_dual_passby_ghost_caused_fp": 0,
+      "echo_local_exit_single_confuser_clean_caused_fp": 0,
+      "echo_local_exit_single_confuser_ghost_caused_fp": 7,
+      "multi_crossing_caused_fp": 0
+    },
+    "candidate_births": 1047,
+    "causal_cases": 13,
+    "causal_positive_routes": 13
+  },
+  "train_population": {
+    "broad_cases": 72,
+    "echo_population": {
+      "local_double_exit": {
+        "injected": 44,
+        "worlds": 48
+      },
+      "local_dual_passby": {
+        "injected": 42,
+        "worlds": 48
+      },
+      "local_exit_single_confuser": {
+        "injected": 47,
+        "worlds": 48
+      }
+    },
+    "ghost_births": 133,
+    "total_cases": 338
+  },
+  "training": {
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 1.3031474881701999
+      },
+      {
+        "epoch": 2,
+        "loss": 1.2594469918145075
+      },
+      {
+        "epoch": 3,
+        "loss": 1.185282329718272
+      },
+      {
+        "epoch": 4,
+        "loss": 0.9921847581863403
+      },
+      {
+        "epoch": 5,
+        "loss": 1.147352072927687
+      },
+      {
+        "epoch": 6,
+        "loss": 0.8048327498965793
+      },
+      {
+        "epoch": 7,
+        "loss": 0.7080448667208353
+      },
+      {
+        "epoch": 8,
+        "loss": 0.6056207981374528
+      },
+      {
+        "epoch": 9,
+        "loss": 0.6128093037340376
+      },
+      {
+        "epoch": 10,
+        "loss": 0.445989277627733
+      },
+      {
+        "epoch": 11,
+        "loss": 0.4223203592830234
+      },
+      {
+        "epoch": 12,
+        "loss": 0.4636688480774562
+      },
+      {
+        "epoch": 13,
+        "loss": 0.3252711113956239
+      },
+      {
+        "epoch": 14,
+        "loss": 0.30214281876881915
+      },
+      {
+        "epoch": 15,
+        "loss": 0.29191843503051335
+      },
+      {
+        "epoch": 16,
+        "loss": 0.30217087599966264
+      },
+      {
+        "epoch": 17,
+        "loss": 0.3300609737634659
+      },
+      {
+        "epoch": 18,
+        "loss": 0.2636059183213446
+      },
+      {
+        "epoch": 19,
+        "loss": 0.3098170393043094
+      },
+      {
+        "epoch": 20,
+        "loss": 0.3634090589152442
+      },
+      {
+        "epoch": 21,
+        "loss": 0.2857326004240248
+      },
+      {
+        "epoch": 22,
+        "loss": 0.27364349365234375
+      },
+      {
+        "epoch": 23,
+        "loss": 0.2484871208564275
+      },
+      {
+        "epoch": 24,
+        "loss": 0.28083143134911853
+      },
+      {
+        "epoch": 25,
+        "loss": 0.2519589414199193
+      },
+      {
+        "epoch": 26,
+        "loss": 0.2421624846239057
+      },
+      {
+        "epoch": 27,
+        "loss": 0.2405645600002673
+      },
+      {
+        "epoch": 28,
+        "loss": 0.23897319183581406
+      },
+      {
+        "epoch": 29,
+        "loss": 0.2665600569711791
+      },
+      {
+        "epoch": 30,
+        "loss": 0.2464496534731653
+      },
+      {
+        "epoch": 31,
+        "loss": 0.2759523524178399
+      },
+      {
+        "epoch": 32,
+        "loss": 0.2547331965631909
+      },
+      {
+        "epoch": 33,
+        "loss": 0.2704976730876499
+      },
+      {
+        "epoch": 34,
+        "loss": 0.23996503030260405
+      },
+      {
+        "epoch": 35,
+        "loss": 0.2529202500979106
+      },
+      {
+        "epoch": 36,
+        "loss": 0.2912904967864354
+      },
+      {
+        "epoch": 37,
+        "loss": 0.33246124784151715
+      },
+      {
+        "epoch": 38,
+        "loss": 0.24254619081815085
+      },
+      {
+        "epoch": 39,
+        "loss": 0.27402518524063957
+      },
+      {
+        "epoch": 40,
+        "loss": 0.26836376388867694
+      },
+      {
+        "epoch": 41,
+        "loss": 0.24337588747342428
+      },
+      {
+        "epoch": 42,
+        "loss": 0.25136422614256543
+      },
+      {
+        "epoch": 43,
+        "loss": 0.23978693783283234
+      },
+      {
+        "epoch": 44,
+        "loss": 0.24241498940520817
+      },
+      {
+        "epoch": 45,
+        "loss": 0.22343121850604397
+      },
+      {
+        "epoch": 46,
+        "loss": 0.23667474049660894
+      },
+      {
+        "epoch": 47,
+        "loss": 0.23950695660379198
+      },
+      {
+        "epoch": 48,
+        "loss": 0.23969886865880755
+      },
+      {
+        "epoch": 49,
+        "loss": 0.2235165817870034
+      },
+      {
+        "epoch": 50,
+        "loss": 0.24307795696788365
+      },
+      {
+        "epoch": 51,
+        "loss": 0.2364362014664544
+      },
+      {
+        "epoch": 52,
+        "loss": 0.2327246301703983
+      },
+      {
+        "epoch": 53,
+        "loss": 0.21847561829619938
+      },
+      {
+        "epoch": 54,
+        "loss": 0.2295080605480406
+      },
+      {
+        "epoch": 55,
+        "loss": 0.22163451462984085
+      },
+      {
+        "epoch": 56,
+        "loss": 0.2313905664616161
+      },
+      {
+        "epoch": 57,
+        "loss": 0.23728765712844002
+      },
+      {
+        "epoch": 58,
+        "loss": 0.23171960645251805
+      },
+      {
+        "epoch": 59,
+        "loss": 0.21171614455589507
+      },
+      {
+        "epoch": 60,
+        "loss": 0.21577999575270546
+      },
+      {
+        "epoch": 61,
+        "loss": 0.22647810810142094
+      },
+      {
+        "epoch": 62,
+        "loss": 0.20522519180344212
+      },
+      {
+        "epoch": 63,
+        "loss": 0.20685623462001482
+      },
+      {
+        "epoch": 64,
+        "loss": 0.20238132850499824
+      },
+      {
+        "epoch": 65,
+        "loss": 0.2118537575006485
+      },
+      {
+        "epoch": 66,
+        "loss": 0.2045367972718345
+      },
+      {
+        "epoch": 67,
+        "loss": 0.24362322522534263
+      },
+      {
+        "epoch": 68,
+        "loss": 0.20503337101803887
+      },
+      {
+        "epoch": 69,
+        "loss": 0.24618423812919193
+      },
+      {
+        "epoch": 70,
+        "loss": 0.24349553717507255
+      },
+      {
+        "epoch": 71,
+        "loss": 0.2594215191072888
+      },
+      {
+        "epoch": 72,
+        "loss": 0.23265955514378017
+      },
+      {
+        "epoch": 73,
+        "loss": 0.2242006609837214
+      },
+      {
+        "epoch": 74,
+        "loss": 0.20352865194015773
+      },
+      {
+        "epoch": 75,
+        "loss": 0.24487165775563982
+      },
+      {
+        "epoch": 76,
+        "loss": 0.22307907872729832
+      },
+      {
+        "epoch": 77,
+        "loss": 0.2035740679453334
+      },
+      {
+        "epoch": 78,
+        "loss": 0.20142797008156776
+      },
+      {
+        "epoch": 79,
+        "loss": 0.2396402574247784
+      },
+      {
+        "epoch": 80,
+        "loss": 0.22103778686788347
+      }
+    ],
+    "negative_births": 1034,
+    "parameters": 2977,
+    "positive_births": 13
+  },
+  "validation_event_effects": {
+    "births": {
+      "continuous_stream_caused_fp": 0,
+      "dense_crowd_caused_fp": 0,
+      "echo_local_double_exit_clean_caused_fp": 0,
+      "echo_local_double_exit_ghost_caused_fp": 11,
+      "echo_local_double_exit_jitter_caused_fp": 10,
+      "echo_local_dual_passby_clean_caused_fp": 0,
+      "echo_local_dual_passby_ghost_caused_fp": 0,
+      "echo_local_dual_passby_jitter_caused_fp": 0,
+      "echo_local_exit_single_confuser_clean_caused_fp": 0,
+      "echo_local_exit_single_confuser_ghost_caused_fp": 4,
+      "echo_local_exit_single_confuser_jitter_caused_fp": 4,
+      "multi_crossing_caused_fp": 0
+    },
+    "candidate_births": 775,
+    "causal_cases": 29,
+    "causal_positive_routes": 29
+  },
+  "validation_gate": {
+    "checks": {
+      "family_continuous_stream_fn": true,
+      "family_continuous_stream_fp": true,
+      "family_continuous_stream_tp": true,
+      "family_dense_crowd_fn": true,
+      "family_dense_crowd_fp": true,
+      "family_dense_crowd_tp": true,
+      "family_echo_local_double_exit_clean_fn": true,
+      "family_echo_local_double_exit_clean_fp": true,
+      "family_echo_local_double_exit_clean_tp": true,
+      "family_echo_local_double_exit_ghost_fn": true,
+      "family_echo_local_double_exit_ghost_fp": true,
+      "family_echo_local_double_exit_ghost_tp": true,
+      "family_echo_local_double_exit_jitter_fn": true,
+      "family_echo_local_double_exit_jitter_fp": true,
+      "family_echo_local_double_exit_jitter_tp": true,
+      "family_echo_local_dual_passby_clean_fn": true,
+      "family_echo_local_dual_passby_clean_fp": true,
+      "family_echo_local_dual_passby_clean_tp": true,
+      "family_echo_local_dual_passby_ghost_fn": true,
+      "family_echo_local_dual_passby_ghost_fp": true,
+      "family_echo_local_dual_passby_ghost_tp": true,
+      "family_echo_local_dual_passby_jitter_fn": true,
+      "family_echo_local_dual_passby_jitter_fp": true,
+      "family_echo_local_dual_passby_jitter_tp": true,
+      "family_echo_local_exit_single_confuser_clean_fn": true,
+      "family_echo_local_exit_single_confuser_clean_fp": true,
+      "family_echo_local_exit_single_confuser_clean_tp": true,
+      "family_echo_local_exit_single_confuser_ghost_fn": true,
+      "family_echo_local_exit_single_confuser_ghost_fp": true,
+      "family_echo_local_exit_single_confuser_ghost_tp": true,
+      "family_echo_local_exit_single_confuser_jitter_fn": true,
+      "family_echo_local_exit_single_confuser_jitter_fp": true,
+      "family_echo_local_exit_single_confuser_jitter_tp": true,
+      "family_multi_crossing_fn": true,
+      "family_multi_crossing_fp": true,
+      "family_multi_crossing_tp": true,
+      "never_remove_genuine_birth": true,
+      "overall_duplicates_not_increased": true,
+      "overall_fn_not_increased": true,
+      "overall_fp_reduced": true,
+      "overall_tp_preserved": true,
+      "overall_wrong_directions_not_increased": true,
+      "remove_causal_ghost_in_exact_arm": true,
+      "remove_causal_ghost_in_jitter_arm": true
+    },
+    "duplicates_delta": -29,
+    "fp_delta": -29,
+    "pass": true,
+    "tp_delta": 0
+  },
+  "validation_population": {
+    "broad_cases": 36,
+    "cases": 285,
+    "eligible_echo_worlds": {
+      "local_double_exit": 26,
+      "local_dual_passby": 27,
+      "local_exit_single_confuser": 30
+    }
+  },
+  "validation_population_gate": true,
+  "winner_sha256": "fda5136fc5ab176d68f89d9bb8352ac74d2834e7b9a50ec7c6f188180aa5e3be"
+}
