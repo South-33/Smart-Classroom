@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "persistent-outside-inside-emergence",
+  "notes": "Synthetic-only no-crossing mechanism: one person persists outside while an independent person becomes visible inside. It is not a reconstruction of recorded boxes, poses, identities, or timing; the false orphan must reproduce on independent simulator seeds before use as a training control.",
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "Synthetic no-passage unilateral arrival with opposite-camera persistent occupant; camera-local count edges are not physical identity evidence",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "outside_edge_linger",
+          "x": [
+            2.08,
+            2.58
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            100,
+            240
+          ],
+          "speed_m_s": [
+            0.045,
+            0.07
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ]
+        },
+        {
+          "scenario": "inside_entry_suffix",
+          "x": [
+            2.05,
+            2.6
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            450,
+            850
+          ],
+          "speed_m_s": [
+            0.85,
+            1.4
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          [
+            "inside",
+            "actor-0",
+            0,
+            1
+          ],
+          [
+            "outside",
+            "actor-1",
+            0,
+            1
+          ],
+          [
+            "inside",
+            "actor-1",
+            0,
+            0.5625
+          ]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "person start timing",
+      "bbox geometry",
+      "height",
+      "speed",
+      "independent 15 FPS observations",
+      "detector stress"
+    ]
+  },
+  "next_steps": [
+    "Preserve both true-crossing orphans and ordinary P065 true entries when training against this negative",
+    "Test independent native-rate synthetic splits and do not count this as prospective real evidence"
+  ],
+  "real_evidence": {
+    "source": "synthetic mechanism hypothesis, not copied frames or event labels",
+    "truth": "no_crossing",
+    "camera_role": "both",
+    "failure_type": "false_positive",
+    "interval_ms": {
+      "start": null,
+      "end": null
+    }
+  }
+}

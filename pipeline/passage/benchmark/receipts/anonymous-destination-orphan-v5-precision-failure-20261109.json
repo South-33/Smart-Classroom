@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "kind": "passage_destination_orphan_v5_synthetic_rejection_and_reproducible_false_orphan_family",
+  "date": "2026-11-09",
+  "decision": "rejected_before_reviewed_real_and_deployment",
+  "reason": "The destination-count-arrival gate recovered four new true synthetic crossings with zero false events on an independent mixed 197-world holdout, but was falsified by independent physically valid no-crossing scenes. In a 64-world fresh negative population it would add 25 false entry orphans to the 36 P065 false events. All 25 had destination arrivals, so destination support is not independent proof of traversal. Causal five-second delay also left three-second deadline recall unchanged. No reviewed-real replay or production change was made.",
+  "data_origin": "synthetic_only",
+  "frozen_before_holdout": {
+    "revision": "cad6dc1a",
+    "freeze_receipt": "pipeline/passage/benchmark/receipts/anonymous-orphan-destination-arrival-v5-freeze-20261109.json",
+    "candidate_source_at_freeze": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/destination_trial.py",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "min_additional_tp": 1,
+    "max_new_fp": 0,
+    "max_lost_matched_truth": 0,
+    "no_real_label_based_selection": true
+  },
+  "selection": {
+    "population_seed": 2026111092,
+    "worlds": 197,
+    "baseline_tp": 275,
+    "baseline_fp": 49,
+    "new_true_orphans": 6,
+    "new_false_orphans": 0,
+    "destination_arrival_true_orphans": 6,
+    "limit": "No false orphan proposals, so precision safety was not tested"
+  },
+  "independent_mixed_holdout": {
+    "seed": 2026111093,
+    "worlds": 197,
+    "source_fps_values": [
+      10.0,
+      15.0,
+      20.0,
+      30.0
+    ],
+    "baseline": {
+      "tp": 269,
+      "fp": 39,
+      "fn": 63
+    },
+    "challenger": {
+      "tp": 273,
+      "fp": 39,
+      "fn": 59
+    },
+    "added_true_events": 4,
+    "added_false_events": 0,
+    "deadline_3000ms_tp_before": 269,
+    "deadline_3000ms_tp_after": 269,
+    "limit": "no_confirmed_false_orphans_observed_cannot_prove_precision_safety"
+  },
+  "adversarial_no_crossing_validation": {
+    "seed": 2026111095,
+    "worlds_total": 151,
+    "physical_negative_worlds": 144,
+    "truths_in_negative_worlds": 0,
+    "confidence_only_false_orphans": 13,
+    "destination_arrival_false_orphans": 12,
+    "additional_orphans_in_persistent_outside_inside": 12,
+    "purpose": "Mechanism discovery and development, not independent holdout",
+    "input_retention": "Exploratory same-side prototypes were generated under ignored output and retired after discovering the mechanism. The decisive exact-generator independent 64-world confirmation is repeatable from the tracked reconstruction file."
+  },
+  "independent_no_crossing_confirmation": {
+    "seed": 2026111096,
+    "tracked_family_worlds": 64,
+    "family_truth_events": 0,
+    "baseline_fp_on_family": 33,
+    "additional_false_orphans": 25,
+    "additional_false_orphans_with_destination_arrival": 25,
+    "physical_check": "For 64 independent seeded worlds, the outside actor y stayed between -0.945 and -0.855 m and the inside actor y stayed between +0.025 and +1.6 m throughout 129 sampled positions; no crossing truths or sign changes. CI also samples two seeds and 17 points per actor."
+  },
+  "source_occupancy_mechanism_diagnostic": {
+    "selection_true_orphans": 6,
+    "selection_true_with_available_empty_source_at_evidence": 6,
+    "independent_negative_false_orphans": 25,
+    "independent_negative_false_with_available_empty_source_at_evidence": 6,
+    "interpretation": "Even exact source-camera emptiness fails to reject all true-lookalike false orphans; no additional threshold or occupancy gate was selected against consumed diagnostics"
+  },
+  "reusable_negative_family": {
+    "path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json",
+    "sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+    "generator_kind": "physically separate outside lingerer and inside-only emergence at 15 FPS",
+    "mechanism_boundary": "A direction-consistent destination arrival may belong to a separate same-side person, not a crossing",
+    "limits": "Synthetic actors are procedural and not a substitute for independent field footage"
+  },
+  "result_bindings": {
+    "positive_selection": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/coverage-mixed-2026111092.json",
+      "sha256": "6a17a8ab44e4af571506bd00faf664e226c0b02ac0d0d29583fa13324dd69942"
+    },
+    "mixed_holdout": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v5-destination-holdout-2026111093.json",
+      "sha256": "0d5a90d5c0dba08bc58e9177dbb37839d95bfe3d6e0c9664c46370f701af53ee"
+    },
+    "adversarial_validation": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/coverage-unilateral-negatives-2026111095.json",
+      "sha256": "b69dabe6a06e7d79e440cec108cb0aa9f421d48f87869ecae183aedb4b0e8cba"
+    },
+    "independent_reproduction": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/coverage-tracked-family-2026111096.json",
+      "sha256": "26785b8919168aa0974288d3715b4d0a43e32a5ec8a04b388ed3f039b6a3cb5b"
+    },
+    "occupancy_diagnosis": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/source-occupancy-orphan-diagnosis-20261109.json",
+      "sha256": "fe5888985a807f315a1cb44526039414163e56bd4c8823d15d0a9be14bff4ce5"
+    }
+  },
+  "reproducibility": {
+    "command": "python -m pipeline.passage.experiment.anonymous_neural_orphan_rescue.coverage_probe --seed 2026111096 --family-count 64 --workers 4 --spec pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json --output pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/ANOTHER-OUTPUT.json",
+    "note": "The independent reproduction re-scored the tracked family with corrected provenance text and identical synthetic generator parameters and exactly reproduced the earlier 25 false proposals. The failed candidate trial source remains available at frozen Git revision cad6dc1a."
+  },
+  "next_step": "Prioritize a causal, identity-free motion/scene representation that can distinguish persistent outside activity plus independent inside emergence from genuine transit; test on both true-orphan and physically validated false-orphan families before any candidate scoring. The Nov10-13 prediction-blind native-rate school cohort is still required for headline 99%/95%.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_replay": "not_run",
+  "retired_trial_sources": {
+    "destination_arrival_v5": "cad6dc1a: pipeline/passage/experiment/anonymous_neural_orphan_rescue/destination_trial.py",
+    "dual_role_v3": "c56c3d42: pipeline/passage/experiment/anonymous_neural_orphan_rescue/role_edge_trial.py",
+    "active_owner": "Keep only the reusable synthetic coverage probe and physical negative family; old trial sources are in Git history."
+  }
+}

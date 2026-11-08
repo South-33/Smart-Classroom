@@ -84,6 +84,29 @@ def test_real_labels_and_rows_never_supply_synthetic_observations():
         build(changed)
 
 
+def test_persistent_outside_and_independent_inside_emergence_never_cross_partition():
+    """Protect the physical truth of the synthetic false-orphan control."""
+    from pipeline.passage.training.curriculum import _truth
+    from pipeline.passage.training.worlds import actor_state
+
+    path = (Path(__file__).resolve().parents[1] / "training/reconstructions"
+            / "persistent_outside_inside_emergence_negative.json")
+    spec = load_family_specs([path])[0]
+    for seed in (2026111095, 2026111096):
+        worlds = list(generate_family(spec, count=8, split="mechanism-contract", base_seed=seed))
+        assert len(worlds) == 8
+        for item in worlds:
+            assert not _truth(item.world)
+            assert item.observation_options["fps"] == 15.0
+            outside, inside = item.world.actors
+            for actor, expected_sign in ((outside, -1), (inside, 1)):
+                for fraction in range(17):
+                    timestamp = actor.start_ms + (actor.end_ms - actor.start_ms) * fraction / 16
+                    state = actor_state(actor, timestamp)
+                    assert state is not None
+                    assert state[0][1] * expected_sign > 0
+
+
 def test_speed_changes_traversal_and_truth_consistently():
     from pipeline.passage.training.curriculum import _truth
 

@@ -131,6 +131,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=2026111091)
     parser.add_argument("--family-count", type=int, default=8)
+    parser.add_argument("--spec", action="append", type=Path,
+                        help="Override the built-in reconstruction families with an authored synthetic spec")
     parser.add_argument("--mixed", action="store_true",
                         help="Use broad independent synthetic activity and crowds instead of reconstructions")
     parser.add_argument("--workers", type=int, default=4)
@@ -138,9 +140,11 @@ def main() -> None:
     args = parser.parse_args()
     if args.family_count < 1 or args.workers < 1 or not torch.cuda.is_available():
         parser.error("Require positive counts and laptop CUDA")
+    if args.mixed and args.spec:
+        parser.error("--mixed cannot be combined with reconstruction --spec")
     if args.output.exists():
         parser.error("Refusing to overwrite a completed diagnostic")
-    paths = [] if args.mixed else [SPEC_DIR / name for name in FAMILIES]
+    paths = [] if args.mixed else (args.spec or [SPEC_DIR / name for name in FAMILIES])
     specs = load_family_specs(paths) if paths else []
     model, metadata, checkpoint_sha = load_scene_crossing_checkpoint(TEACHER)
     model = model.cuda().eval()
