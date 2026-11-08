@@ -1,0 +1,7 @@
+{
+  "date": "2026-11-08",
+  "decision": "close_auxiliary_temporal_pair_quality",
+  "helper_sha256": "316a55f8897d7f7f08f7f621948c6bd3c5bdd0f48e793bb576ec44545d4dfca2",
+  "kind": "passage_temporal_relation_event_path_information_v1_run_state",
+  "stage": "completed"
+}
