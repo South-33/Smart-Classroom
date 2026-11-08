@@ -1,0 +1,365 @@
+{
+  "causal_hypothesis": "neural_score_sufficient",
+  "counterfactual_grid": {
+    "clean_scores_clean_support": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 5,
+          "fp": 1,
+          "tp": 49
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 26
+        }
+      },
+      "duplicates": 1,
+      "f1": 0.9615384615384615,
+      "fn": 5,
+      "fp": 1,
+      "precision": 0.9868421052631579,
+      "recall": 0.9375,
+      "tp": 75,
+      "wrong_direction": 0
+    },
+    "clean_scores_ghost_support": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 5,
+          "fp": 1,
+          "tp": 49
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 26
+        }
+      },
+      "duplicates": 1,
+      "f1": 0.9615384615384615,
+      "fn": 5,
+      "fp": 1,
+      "precision": 0.9868421052631579,
+      "recall": 0.9375,
+      "tp": 75,
+      "wrong_direction": 0
+    },
+    "ghost_scores_clean_support": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 4,
+          "fp": 4,
+          "tp": 50
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 6,
+          "tp": 26
+        }
+      },
+      "duplicates": 9,
+      "f1": 0.9156626506024096,
+      "fn": 4,
+      "fp": 10,
+      "precision": 0.8837209302325582,
+      "recall": 0.95,
+      "tp": 76,
+      "wrong_direction": 1
+    },
+    "ghost_scores_ghost_support": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 4,
+          "fp": 5,
+          "tp": 50
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 0,
+          "fp": 6,
+          "tp": 26
+        }
+      },
+      "duplicates": 10,
+      "f1": 0.9101796407185629,
+      "fn": 4,
+      "fp": 11,
+      "precision": 0.8735632183908046,
+      "recall": 0.95,
+      "tp": 76,
+      "wrong_direction": 1
+    }
+  },
+  "data_policy": "independent frozen synthetic information; no reviewed real or model training",
+  "date": "2026-11-08",
+  "decision": "inform_architecture_with_causal_owner",
+  "freeze_sha256": "1d4a99fdcc0cfcd00ba7de3439328b6307f50deb11a48b4cd4ac40bb74a26182",
+  "kind": "passage_causal_logit_support_counterfactual_v1_result",
+  "next_action": "If neural-only creates duplicates, focus representation at the model scorer. If support-only creates duplicates, model explicit event-support ownership. If the interaction dominates, design a joint event/support model with separate true-double controls.",
+  "pattern_grid": {
+    "clean_scores_clean_support": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 5,
+            "fp": 1,
+            "tp": 49
+          }
+        },
+        "duplicates": 1,
+        "f1": 0.9423076923076924,
+        "fn": 5,
+        "fp": 1,
+        "precision": 0.98,
+        "recall": 0.9074074074074074,
+        "tp": 49,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 26
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 26,
+        "wrong_direction": 0
+      }
+    },
+    "clean_scores_ghost_support": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 5,
+            "fp": 1,
+            "tp": 49
+          }
+        },
+        "duplicates": 1,
+        "f1": 0.9423076923076924,
+        "fn": 5,
+        "fp": 1,
+        "precision": 0.98,
+        "recall": 0.9074074074074074,
+        "tp": 49,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 26
+          }
+        },
+        "duplicates": 0,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 26,
+        "wrong_direction": 0
+      }
+    },
+    "ghost_scores_clean_support": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 4,
+            "tp": 50
+          }
+        },
+        "duplicates": 4,
+        "f1": 0.9259259259259259,
+        "fn": 4,
+        "fp": 4,
+        "precision": 0.9259259259259259,
+        "recall": 0.9259259259259259,
+        "tp": 50,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 26
+          }
+        },
+        "duplicates": 5,
+        "f1": 0.896551724137931,
+        "fn": 0,
+        "fp": 6,
+        "precision": 0.8125,
+        "recall": 1.0,
+        "tp": 26,
+        "wrong_direction": 1
+      }
+    },
+    "ghost_scores_ghost_support": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 5,
+            "tp": 50
+          }
+        },
+        "duplicates": 5,
+        "f1": 0.9174311926605504,
+        "fn": 4,
+        "fp": 5,
+        "precision": 0.9090909090909091,
+        "recall": 0.9259259259259259,
+        "tp": 50,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 26
+          }
+        },
+        "duplicates": 5,
+        "f1": 0.896551724137931,
+        "fn": 0,
+        "fp": 6,
+        "precision": 0.8125,
+        "recall": 1.0,
+        "tp": 26,
+        "wrong_direction": 1
+      }
+    }
+  },
+  "population": {
+    "local_double_exit": {
+      "eligible": 32,
+      "injected": 27,
+      "unavailable": 5
+    },
+    "local_dual_passby": {
+      "eligible": 32,
+      "injected": 24,
+      "unavailable": 8
+    },
+    "local_exit_single_confuser": {
+      "eligible": 32,
+      "injected": 26,
+      "unavailable": 6
+    }
+  },
+  "population_gate": true,
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "shifts": {
+    "matched_added_duplicates": 9,
+    "matched_added_fp": 10,
+    "matched_added_tp": 1,
+    "neural_only_added_duplicates": 8,
+    "neural_only_added_fp": 9,
+    "neural_only_added_tp": 1,
+    "support_only_added_duplicates": 0,
+    "support_only_added_fp": 0,
+    "support_only_added_tp": 0
+  },
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
