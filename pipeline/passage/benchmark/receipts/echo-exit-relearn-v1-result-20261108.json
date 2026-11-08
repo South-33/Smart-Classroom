@@ -1,0 +1,561 @@
+{
+  "baseline": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 14
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 3,
+        "fp": 11,
+        "tp": 25
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 0
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 0,
+        "fp": 6,
+        "tp": 0
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 0
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "local_double_exit": {
+        "fn": 16,
+        "fp": 0,
+        "tp": 48
+      },
+      "local_exit_single_confuser": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 30
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 1,
+        "tp": 27
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 6,
+        "fp": 3,
+        "tp": 30
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "duplicates": 19,
+    "f1": 0.8545454545454545,
+    "fn": 35,
+    "fp": 29,
+    "precision": 0.8663594470046083,
+    "recall": 0.8430493273542601,
+    "tp": 188,
+    "wrong_direction": 4
+  },
+  "baseline_ghost": {
+    "by_family": {
+      "echo_local_double_exit_ghost": {
+        "fn": 0,
+        "fp": 6,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 0
+      },
+      "local_double_exit": {
+        "fn": 8,
+        "fp": 0,
+        "tp": 24
+      },
+      "local_exit_single_confuser": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 15
+      }
+    },
+    "duplicates": 10,
+    "f1": 0.8041237113402061,
+    "fn": 9,
+    "fp": 10,
+    "precision": 0.7959183673469388,
+    "recall": 0.8125,
+    "tp": 39,
+    "wrong_direction": 0
+  },
+  "data_policy": "synthetic-only; independent unopened until validation acceptance; no reviewed-real used",
+  "date": "2026-11-08",
+  "decision": "reject_echo_exit_relearn_before_independent",
+  "freeze_sha256": "6a558ce26d26cdfd5cb69824ba05532749e7d012a58d22b50cc5bfc5a5b71dae",
+  "history": [
+    {
+      "dev_focal_loss": 0.008088821049910933,
+      "dev_loss": 0.008292298793920166,
+      "dev_source_preservation_kl": 0.00040695548801846507,
+      "epoch": 1,
+      "selection_key": [
+        0.0,
+        0.0,
+        4.0,
+        6.0,
+        13.0,
+        61.0,
+        -191.0,
+        19.0,
+        4.0
+      ],
+      "train_loss": 0.00888764330741996
+    },
+    {
+      "dev_focal_loss": 0.00802053038653893,
+      "dev_loss": 0.008203747885907981,
+      "dev_source_preservation_kl": 0.0003664349987381016,
+      "epoch": 2,
+      "selection_key": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        14.0,
+        61.0,
+        -192.0,
+        20.0,
+        4.0
+      ],
+      "train_loss": 0.008460341995749134
+    },
+    {
+      "dev_focal_loss": 0.00794163062820993,
+      "dev_loss": 0.008234041067582621,
+      "dev_source_preservation_kl": 0.0005848208787453804,
+      "epoch": 3,
+      "selection_key": [
+        0.0,
+        0.0,
+        3.0,
+        4.0,
+        12.0,
+        59.0,
+        -191.0,
+        17.0,
+        4.0
+      ],
+      "train_loss": 0.008274504950500151
+    },
+    {
+      "dev_focal_loss": 0.007835133487422007,
+      "dev_loss": 0.008049309219750505,
+      "dev_source_preservation_kl": 0.0004283514646569966,
+      "epoch": 4,
+      "selection_key": [
+        4.0,
+        8.0,
+        3.0,
+        6.0,
+        15.0,
+        64.0,
+        -192.0,
+        23.0,
+        4.0
+      ],
+      "train_loss": 0.008167024156894919
+    },
+    {
+      "dev_focal_loss": 0.00780406824438777,
+      "dev_loss": 0.008003103668592818,
+      "dev_source_preservation_kl": 0.00039807084841009336,
+      "epoch": 5,
+      "selection_key": [
+        4.0,
+        8.0,
+        3.0,
+        6.0,
+        15.0,
+        64.0,
+        -192.0,
+        23.0,
+        4.0
+      ],
+      "train_loss": 0.008043395884624471
+    },
+    {
+      "dev_focal_loss": 0.0077419330375117675,
+      "dev_loss": 0.008048415164687512,
+      "dev_source_preservation_kl": 0.0006129642543514876,
+      "epoch": 6,
+      "selection_key": [
+        0.0,
+        0.0,
+        3.0,
+        5.0,
+        12.0,
+        60.0,
+        -191.0,
+        18.0,
+        4.0
+      ],
+      "train_loss": 0.008035233117814206
+    },
+    {
+      "dev_focal_loss": 0.00772454949825138,
+      "dev_loss": 0.007989949398875484,
+      "dev_source_preservation_kl": 0.0005307998012482097,
+      "epoch": 7,
+      "selection_key": [
+        2.0,
+        4.0,
+        3.0,
+        5.0,
+        14.0,
+        62.0,
+        -192.0,
+        21.0,
+        4.0
+      ],
+      "train_loss": 0.007935165416865068
+    },
+    {
+      "dev_focal_loss": 0.007717131648933617,
+      "dev_loss": 0.007944913119694468,
+      "dev_source_preservation_kl": 0.0004555629415217016,
+      "epoch": 8,
+      "selection_key": [
+        2.0,
+        4.0,
+        3.0,
+        5.0,
+        14.0,
+        62.0,
+        -192.0,
+        21.0,
+        4.0
+      ],
+      "train_loss": 0.007891479023664588
+    },
+    {
+      "dev_focal_loss": 0.007646134387387086,
+      "dev_loss": 0.007907863978211999,
+      "dev_source_preservation_kl": 0.0005234591816498241,
+      "epoch": 9,
+      "selection_key": [
+        4.0,
+        8.0,
+        3.0,
+        6.0,
+        15.0,
+        64.0,
+        -192.0,
+        23.0,
+        4.0
+      ],
+      "train_loss": 0.007822044706127228
+    },
+    {
+      "dev_focal_loss": 0.007736176082901842,
+      "dev_loss": 0.007998469456420527,
+      "dev_source_preservation_kl": 0.000524586747037372,
+      "epoch": 10,
+      "selection_key": [
+        0.0,
+        0.0,
+        2.0,
+        2.0,
+        13.0,
+        58.0,
+        -191.0,
+        16.0,
+        4.0
+      ],
+      "train_loss": 0.0077773084954658464
+    }
+  ],
+  "independent_generated": false,
+  "kind": "passage_echo_exit_relearn_v1_result",
+  "next_action": "Close this head/last-temporal architecture without tuning on consumed validation; consider explicit per-tracklet ownership learning.",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "selected_dev_loss": 0.008698515721116731,
+  "selected_epoch": 0,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_info": {
+    "broad_worlds": 159,
+    "echo_examples": 192,
+    "echo_patterns": {
+      "local_double_exit": {
+        "ghosts": 26,
+        "worlds": 32
+      },
+      "local_dual_passby": {
+        "ghosts": 29,
+        "worlds": 32
+      },
+      "local_exit_single_confuser": {
+        "ghosts": 28,
+        "worlds": 32
+      }
+    },
+    "total_examples": 351
+  },
+  "validation": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 14
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 3,
+        "fp": 11,
+        "tp": 25
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 0
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 0,
+        "fp": 6,
+        "tp": 0
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 0
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "local_double_exit": {
+        "fn": 16,
+        "fp": 0,
+        "tp": 48
+      },
+      "local_exit_single_confuser": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 30
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 1,
+        "tp": 27
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 6,
+        "fp": 3,
+        "tp": 30
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      }
+    },
+    "duplicates": 19,
+    "f1": 0.8545454545454545,
+    "fn": 35,
+    "fp": 29,
+    "precision": 0.8663594470046083,
+    "recall": 0.8430493273542601,
+    "tp": 188,
+    "wrong_direction": 4
+  },
+  "validation_gate": {
+    "checks": {
+      "family_dense_crowd": true,
+      "family_echo_local_double_exit_clean": true,
+      "family_echo_local_double_exit_ghost": true,
+      "family_echo_local_dual_passby_clean": true,
+      "family_echo_local_dual_passby_ghost": true,
+      "family_echo_local_exit_single_confuser_clean": true,
+      "family_echo_local_exit_single_confuser_ghost": true,
+      "family_handoff_robustness": true,
+      "family_local_multiplicity": true,
+      "family_multi_crossing": true,
+      "family_tangential_edge_transfer": true,
+      "ghost_duplicates": true,
+      "ghost_fp_reduction": false,
+      "ghost_tp": true,
+      "ghost_wrong_direction": true,
+      "overall_duplicates": true,
+      "overall_error_reduction": false,
+      "overall_fp": true,
+      "overall_tp": true,
+      "overall_wrong_direction": true
+    },
+    "ghost_fp_reduction": 0,
+    "overall_duplicate_delta": 0,
+    "overall_fp_delta": 0,
+    "overall_tp_delta": 0,
+    "pass": false
+  },
+  "validation_ghost": {
+    "by_family": {
+      "echo_local_double_exit_ghost": {
+        "fn": 0,
+        "fp": 6,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 4,
+        "tp": 0
+      },
+      "local_double_exit": {
+        "fn": 8,
+        "fp": 0,
+        "tp": 24
+      },
+      "local_exit_single_confuser": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 15
+      }
+    },
+    "duplicates": 10,
+    "f1": 0.8041237113402061,
+    "fn": 9,
+    "fp": 10,
+    "precision": 0.7959183673469388,
+    "recall": 0.8125,
+    "tp": 39,
+    "wrong_direction": 0
+  },
+  "validation_info": {
+    "broad_worlds": 87,
+    "echo_examples": 96,
+    "echo_patterns": {
+      "local_double_exit": {
+        "ghosts": 13,
+        "worlds": 16
+      },
+      "local_dual_passby": {
+        "ghosts": 13,
+        "worlds": 16
+      },
+      "local_exit_single_confuser": {
+        "ghosts": 15,
+        "worlds": 16
+      }
+    },
+    "total_examples": 183
+  }
+}
