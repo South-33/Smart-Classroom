@@ -1,0 +1,63 @@
+{
+  "all_frozen_training_pairs": {
+    "counts": {
+      "different_person_pair:count": 584,
+      "different_person_pair:owned_same_edge": 117,
+      "different_person_pair:owned_same_edge_or_track": 154,
+      "different_person_pair:owned_same_track": 154,
+      "same_person_exit_not_additional:count": 112,
+      "same_person_exit_not_additional:owned_same_edge": 86,
+      "same_person_exit_not_additional:owned_same_edge_or_track": 108,
+      "same_person_exit_not_additional:owned_same_track": 108,
+      "strict_extra_exit:count": 23,
+      "strict_extra_exit:owned_same_edge": 5,
+      "strict_extra_exit:owned_same_edge_or_track": 11,
+      "strict_extra_exit:owned_same_track": 11
+    },
+    "protected_true_exit_family": {
+      "echo_local_double_exit_clean:total": 2,
+      "echo_local_double_exit_clean:wrongly_owned_by_track": 2,
+      "echo_local_double_exit_ghost:total": 1,
+      "echo_local_double_exit_ghost:wrongly_owned_by_track": 1,
+      "multi_crossing:total": 20,
+      "multi_crossing:wrongly_owned_by_track": 8
+    }
+  },
+  "date": "2026-11-08",
+  "decision": "training_only_ownership_diagnostic_not_model_promotion",
+  "event_sources": "P065_neural_runtime_unmodified_support_events",
+  "freeze_sha256": "73f2d54ff797f73dc886f5d7a9d3e9ba7ed4d4b7b8a7f74801f53129a1e714a6",
+  "independent_generated": false,
+  "interpretation_limit": "Only exact edge or camera-local track-ID ownership with P065 events published by the candidate decision can be detected. No synthetic actor labels used in ownership.",
+  "kind": "passage_person_pair_event_ownership_v1_result",
+  "original_rejected_dual_task_selected_pairs": {
+    "counts": {
+      "different_person_pair:count": 10,
+      "different_person_pair:owned_same_edge": 8,
+      "different_person_pair:owned_same_edge_or_track": 9,
+      "different_person_pair:owned_same_track": 9,
+      "same_person_exit_not_additional:count": 26,
+      "same_person_exit_not_additional:owned_same_edge": 9,
+      "same_person_exit_not_additional:owned_same_edge_or_track": 24,
+      "same_person_exit_not_additional:owned_same_track": 24,
+      "strict_extra_exit:count": 24,
+      "strict_extra_exit:owned_same_edge": 3,
+      "strict_extra_exit:owned_same_edge_or_track": 11,
+      "strict_extra_exit:owned_same_track": 11
+    },
+    "protected_true_exit_family": {
+      "echo_local_double_exit_clean:total": 4,
+      "echo_local_double_exit_clean:wrongly_owned_by_track": 4,
+      "echo_local_double_exit_ghost:total": 1,
+      "echo_local_double_exit_ghost:wrongly_owned_by_track": 1,
+      "multi_crossing:total": 19,
+      "multi_crossing:wrongly_owned_by_track": 6
+    }
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "selected_count": 60,
+  "training_data_sha256": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368",
+  "validation_generated": false,
+  "worlds_replayed": 146
+}

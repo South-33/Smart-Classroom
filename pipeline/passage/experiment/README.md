@@ -170,11 +170,24 @@ exits, across three grouped seeds, but selected 11–13 false event pairs and
 reproduced all nine original heldout folds: of 36 selected false proposals,
 10 linked different people, while **26 represented already matched/owned or
 otherwise non-additional same-person evidence**. The main obstacle is now
-explicit **event ownership**, not just cross-camera person correspondence.
-The next credible design should allocate existing P065 events to physical
-source/destination observations *before* considering extra events, protect
-separate close exits, and learn its decision from independent-world physical
-truth. Do not retune these consumed training-fold predictions.
+explicit **person-aware event ownership**, not just cross-camera correspondence.
+
+**Causal P065 ownership falsification (2026-11-08):** Frozen
+[`event_owner_probe.py`](person_pair_utility/event_owner_probe.py) replayed all
+146 consumed training worlds with 719 candidate pairs and the unchanged P065
+event ledger. Only emitted P065 exits at the actual candidate decision time
+can own a candidate. In the 60 fixed, repeated dual-task selections, rejecting
+matching **support edges** removed 17/36 false proposals but also **3/24
+genuine extra exits**; rejecting matching **camera-local tracks** removed
+33/36 false proposals but also **11/24 genuine exits, including all five
+protected close-double-exit selections**. The separate
+[rejection audit](../benchmark/receipts/person-pair-event-ownership-v1-gate-audit-20261108.json)
+records the exact recall-versus-FP tradeoff. Some genuine extra crossings
+share P065 support/track IDs; P065 event ownership by edge or track is **not
+physical person ownership**. Do not add either veto or tune these consumed
+training-fold predictions. The next useful architecture must assign *distinct
+person instances* and existing event credit jointly, with supervised close
+crossings, before trying any extra event emission.
 
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all

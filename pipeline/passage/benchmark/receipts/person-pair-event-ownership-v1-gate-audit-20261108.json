@@ -1,0 +1,39 @@
+{
+  "close_double_exit_selected_positive_lost_by_track_gate": 5,
+  "date": "2026-11-08",
+  "decision": "reject_p065_event_support_edge_and_track_veto_no_fresh_validation",
+  "gates": [
+    {
+      "false_pair_selections_before": 36,
+      "false_pair_selections_suppressed": 17,
+      "gate": "owned_same_edge",
+      "no_false_event_debt": false,
+      "no_true_crossing_regression": false,
+      "remaining_false_pair_selections": 19,
+      "remaining_true_extra_exit_pairs": 21,
+      "safe_to_promote": false,
+      "true_extra_exit_pairs_before": 24,
+      "true_extra_exit_pairs_suppressed": 3
+    },
+    {
+      "false_pair_selections_before": 36,
+      "false_pair_selections_suppressed": 33,
+      "gate": "owned_same_edge_or_track",
+      "no_false_event_debt": false,
+      "no_true_crossing_regression": false,
+      "remaining_false_pair_selections": 3,
+      "remaining_true_extra_exit_pairs": 13,
+      "safe_to_promote": false,
+      "true_extra_exit_pairs_before": 24,
+      "true_extra_exit_pairs_suppressed": 11
+    }
+  ],
+  "independent_generated": false,
+  "kind": "passage_person_pair_event_ownership_v1_gate_audit",
+  "production_action": "none_P065_retained",
+  "reason": "Exact P065 support ownership and camera-local track ownership each suppress genuine additional exits on consumed synthetic training. Track ownership removes every selected protected close-double-exit positive. A reliable event owner needs real person separation.",
+  "repeated_internal_fold_selections": 60,
+  "replay_result_sha256": "d17a1b91e63eb018e1d07d639d65f1e6324ff4153caf1f15df74312a2822f9ee",
+  "schema_version": 1,
+  "validation_generated": false
+}
