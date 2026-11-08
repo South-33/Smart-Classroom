@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "passage_single_role_edge_neural_orphan_v4_synthetic_noncoverage",
+  "date": "2026-11-09",
+  "decision": "closed_no_qualifying_cases_before_holdout",
+  "reason": "Both 69-world smoke validation and fresh 191-world full validation produced zero additional neural orphan proposals. The frozen high-confidence P065 proposer also produced zero on full validation; this population cannot test one-sided edge corroboration. Independent holdout was not opened and no real replay was authorized by the gate.",
+  "data_origin": "synthetic_only",
+  "motivation": "The v3 independent synthetic diagnostic had 11 true confidence-only orphans, all with a camera-local direction-compatible count edge, but requiring two ordered role edges filtered out all four holdout gains. Test whether any one camera could corroborate without cross-camera identity.",
+  "rule": {
+    "neural": "unchanged v2 confidence >= 0.70, same-direction settled peer exclusion +/-2000ms, delayed 5000ms",
+    "corroboration": "at least one non-masked count source-departure OR destination-arrival within +/-3000ms of neural evidence, consistent with predicted crossing direction; no physical ownership",
+    "weights": "unchanged P065",
+    "base_replay": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/role_edge_trial.py at c56c3d42; v4 offline disposable trial"
+  },
+  "trial_source_sha256": "ae92b4f5c0af5e0853525c81b98fe2aa3667f945470377ff9743db52a91121d2",
+  "historical_run": "python -m pipeline.passage.experiment.anonymous_neural_orphan_rescue.single_role_trial --smoke --workers 4; then --workers 4",
+  "trial_source_retention": "Rejected, uncommitted prototype removed after recording results. The hash identifies the tested local source but its bytes are no longer in the repository; this command is historical and is not directly runnable without reconstructing the specified rule. Retained frozen P065 proposer and v3 synthetic replay remain available.",
+  "smoke": {
+    "seed": 2026111081,
+    "worlds": 69,
+    "baseline": {
+      "tp": 83,
+      "fp": 21,
+      "fn": 20
+    },
+    "candidate": {
+      "tp": 83,
+      "fp": 21,
+      "fn": 20
+    },
+    "proposals": 0
+  },
+  "full": {
+    "seed": 2026111081,
+    "worlds": 191,
+    "baseline": {
+      "tp": 254,
+      "fp": 55,
+      "fn": 51
+    },
+    "candidate": {
+      "tp": 254,
+      "fp": 55,
+      "fn": 51
+    },
+    "proposals": 0,
+    "independent_holdout": "unopened"
+  },
+  "unconditional_v2_ablation_on_consumed_full_validation": {
+    "proposals": 0,
+    "tp_delta": 0,
+    "fp_delta": 0,
+    "purpose": "post-rejection mechanism diagnostic only, not a selection result"
+  },
+  "result_bindings": {
+    "smoke": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v4-single-role-smoke.json",
+      "sha256": "d695d290d6d87e9a5a4972d0b255024be409c1dd289891fba1df1759523053ed"
+    },
+    "full": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v4-single-role-full.json",
+      "sha256": "add1753686752e81212a350ee77828e2d87555fcd850e45e4c58563475e488a7"
+    }
+  },
+  "next_step": "Before another rescue gate, generate an independent synthetic cohort with demonstrable P065 high-confidence neural orphan peaks that settlement rejects despite relevant camera-local edges; include matched persistent-occupancy no-crossing controls and realistic camera cadence. Validate that the model-visible failure exists before tuning. Preserve Nov10-13 blind footage, truth first.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_scoring": "not_performed"
+}
