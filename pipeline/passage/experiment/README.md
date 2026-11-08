@@ -24,32 +24,47 @@ preserve them.
 
 ## Current decision and next useful work
 
-**The bottleneck is person-correct crossing evidence, not a better threshold.**
-The last training set included 719 candidate pairs and 23 supposedly strict
-positive event labels. An unchanged P065 replay proved that **7 of those 23
-positive events credited the wrong physical person**. Only 16 were correctly
-credited, across **8 distinct physical worlds**. See the
-[actor-credit audit](../benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json).
-Three close-double-exit positives were correctly credited. Do not fit another
-classifier to the consumed 719 rows or tune against their internal folds.
+**The remaining model bottleneck is jointly assigning people and events, not
+simply classifying source/destination pairs.** The original 719-row training
+set had 23 apparent positive event labels, but seven credited the wrong person.
+Do not reuse or retune that consumed population.
 
-The next model trial should:
+**New, qualified training supervision (November 8):** The separately frozen
+[actor-credit v4](../benchmark/receipts/person-pair-actor-credit-v4-train-result-20261108.json)
+cohort has **3,373 causal pairs in 401 independent synthetic training worlds**.
+Only **69 of 166** canonical positives credited the correct physical actor;
+97 wrong-person credits were excluded. The verified positives span **37 worlds,
+including 15 close-double-exit worlds**, with 169 multi-person hard-negative
+worlds. All preregistered person-credit coverage gates passed. The preceding
+[v3 attempt](../benchmark/receipts/person-pair-actor-credit-v3-train-result-20261108.json)
+was rejected because a misnamed physical scenario selected no close doubles;
+its frozen receipt is retained. This is qualified *training evidence only*;
+there is no newly approved model or real accuracy claim.
 
-1. **Freeze a new synthetic *training* population** with sufficient independent,
-   actor-correct close exits, multi-person crossings, negative passages, and
-   harmful as well as TP-helping fragments. Freeze source hashes, seeds,
-   label method, minimum coverage, and model selection rules **before generating
-   data**. Do not mix new training with consumed validation or independent data.
-2. **Qualify labels before training** using
-   [`harness/person_credit_gate.py`](harness/person_credit_gate.py). It checks
-   the credited truth actor, deduplicates physical worlds across clean/ghost
-   arms, and rejects missing credit or inadequate positive/negative coverage.
-   Synthetic actor IDs are offline labels only; **never model inputs**.
-3. Test a **person-instance-aware event allocator**, not track-ID ownership or
-   timestamp-only suppression. P065 may reuse a track/edge across two genuine
-   crossings. Protect both close-double exits and strict zero-new-FP behavior.
-   Test only on newly frozen validation after passing training feasibility;
-   reserve independent and real reviews until their respective gates.
+**Model screening result:** On the same qualified v4 training worlds, the
+[two-head endpoint model](../benchmark/receipts/person-pair-actor-credit-ranker-v1-result-20261108.json)
+recovered 3–6 actor-correct exits per grouped seed but selected **9–14 false or
+unresolved pairs**. A separately frozen
+[causal-history/pose model](../benchmark/receipts/person-pair-actor-credit-trajectory-v1-result-20261108.json)
+used the *same folds, seeds, optimizer and zero-FP gate*; it recovered 1–3
+correct exits and selected **5–7 false or unresolved pairs**. Both failed
+**all three seeds**, so no checkpoint, fresh validation or independent set was
+opened. Neither should be promoted or tuned on these consumed internal folds.
+
+**Next research bet:** Build an explicit **multi-person instance and event
+allocator** from synchronized causal observations. It must assign distinct
+physical people and P065 event credit together, preserve close exits even
+when support edges or track IDs overlap, and allow an unmatched/no-event
+option. Do not retry the rejected per-pair MLP thresholds. Freeze new training
+and mechanism-specific validation before testing a changed architecture. Keep
+the 99% precision/95% recall requirements and independent blind real review
+as deployment gates. Simulator actor IDs are labels only, never runtime inputs.
+
+The v4 actor-credit dataset and trajectory vectors are **locally archived**
+under `person_pair_utility/data/` (ignored, checksums in receipts) as well as
+their original `output/` paths. Restore missing output files from `data/` after
+verifying the recorded SHA-256 before any reproducibility work. Do not delete
+the actor-credit manifest or run cleanup over those durable inputs.
 
 The detailed gate contract, CLI, and targeted replay workflow are in
 [`harness/README.md`](harness/README.md). On the **existing consumed training
@@ -73,6 +88,8 @@ were from one evaluation set.
 | Edge-motion rescue | Added a true exit on new validation but also two false/duplicate events | [Moving-edge rescue](../benchmark/receipts/moving-edge-second-exit-v1-result-20261108.json) |
 | Endpoint or 750 ms trajectory classifiers | Selected false exits and missed protected close-double exits | [Trajectory test](../benchmark/receipts/person-pair-trajectory-v1-result-20261108.json) |
 | Person match + conditional utility | Recovered some close exits, but also 11-13 false pairs per grouped seed | [Dual task](../benchmark/receipts/person-pair-dual-task-v1-result-20261108.json) |
+| Corrected-label endpoint model | 3–6 correct exits but 9–14 false/unresolved pairs per seed | [v4 endpoint](../benchmark/receipts/person-pair-actor-credit-ranker-v1-result-20261108.json) |
+| Corrected-label causal history model | 1–3 correct exits but 5–7 false/unresolved pairs per seed | [v4 trajectory](../benchmark/receipts/person-pair-actor-credit-trajectory-v1-result-20261108.json) |
 | P065 edge/track ownership veto | Suppressed genuine second exits: 3/24 (edge), 11/24 (track), on repeated fold selections | [Ownership rejection](../benchmark/receipts/person-pair-event-ownership-v1-gate-audit-20261108.json) |
 | Anonymous event-utility credit | 7/23 positive training labels matched another person's crossing | [Actor-credit result](../benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json) |
 
