@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "kind": "passage_entry_only_relearn_v1_synthetic_freeze",
+  "date": "2026-11-09",
+  "evaluation_stage": "pre_full_synthetic_train_and_selection",
+  "question": "Can native P065 entry-model finetuning learn the physically validated outside-linger/inside-emergence false-orphan class without losing independent genuine crossings or adding unrelated settled events?",
+  "model_control": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source": {
+    "path": "pipeline/passage/experiment/orphan_negative_relearn/run.py",
+    "sha256": "490ce3e4b1c968135ff0f00db0aa74924eb9c6fe211115158eb8994b5f70a8e1"
+  },
+  "negative_spec": {
+    "path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json",
+    "sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+    "physical_truth": "outside actor never crosses partition; independently appearing inside actor never crosses partition; tested 64 independent seeds"
+  },
+  "train": {
+    "seed": 2026111101,
+    "mix": "0.002 scale, 24 multi, 24 continuous, 24 local, 48 dense, plus 80 negative reconstructions",
+    "source_fps": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "teacher_source_preservation_weight": 0.75,
+    "learning_rate": 5e-05,
+    "trainable": "P065 entry expert only; exit expert frozen",
+    "batch_size": 16,
+    "epochs": 10,
+    "model_seed": 2026111103
+  },
+  "independent_development": {
+    "seed": 2026111102,
+    "mix": "0.001 scale, 16 multi, 16 continuous, 16 local, 32 dense, plus 48 negative reconstructions",
+    "source_fps": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "selection": "Require at least max(2, baseline negative FP // 10) fewer false events in the negative family; no loss of any previously matched truth, no lost broad TP and no added broad false event. Compare full settled anonymous event outcomes; initial P065 always retained if no epoch qualifies."
+  },
+  "holdout": "unopened. Only freeze a new independent mixed-plus-negative holdout after a development pass.",
+  "smoke": {
+    "worlds_train": 31,
+    "worlds_dev": 31,
+    "baseline": {
+      "broad_tp": 28,
+      "broad_fp": 0,
+      "negative_fp": 5
+    },
+    "one_epoch_result": {
+      "broad_tp": 28,
+      "broad_fp": 0,
+      "negative_fp": 5
+    },
+    "outcome": "smoke_train_evaluate_parity_passed_no_event_gain",
+    "binding": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/smoke.json",
+      "sha256": "09f9567a602fcc5b9579451c8de85a39cfe5327105002eb3c0d2cb30bf138e75"
+    }
+  },
+  "constraints": "Synthetic-only parameter selection. No real footage or reviewed labels enter optimization. New true-orphan recall, streaming parity, incremental latency, independent field evidence remain required for promotion. No threshold adjustment or event-layer change.",
+  "rejection": "Reject if no epoch passes the strict synthetic event gate. Do not open holdout or real replay on rejection.",
+  "production_action": "none_P065_retained"
+}
