@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-08",
+  "decision": "close_soft_ownership_relation_direction",
+  "helper_sha256": "a799c2790fe98d3dbcddf3db6a23baac784170c024b673bcb112bb5cf97a8bbd",
+  "kind": "passage_auxiliary_relation_soft_ownership_information_v1_run_state",
+  "schema_version": 1,
+  "stage": "completed"
+}

@@ -1,0 +1,562 @@
+{
+  "baseline": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 1
+      },
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 24
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 14,
+        "fp": 26,
+        "tp": 46
+      },
+      "handoff_robustness": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      },
+      "local_multiplicity": {
+        "fn": 20,
+        "fp": 2,
+        "tp": 66
+      },
+      "mirrored_crowded": {
+        "fn": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "multi_crossing": {
+        "fn": 17,
+        "fp": 5,
+        "tp": 79
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 11
+      }
+    },
+    "duplicates": 13,
+    "f1": 0.8398576512455516,
+    "fn": 55,
+    "fp": 35,
+    "precision": 0.8708487084870848,
+    "recall": 0.8109965635738832,
+    "tp": 236,
+    "wrong_direction": 7
+  },
+  "candidate": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 1
+      },
+      "continuous_stream": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 24
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 14,
+        "fp": 26,
+        "tp": 46
+      },
+      "handoff_robustness": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 3
+      },
+      "local_multiplicity": {
+        "fn": 20,
+        "fp": 2,
+        "tp": 66
+      },
+      "mirrored_crowded": {
+        "fn": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "multi_crossing": {
+        "fn": 17,
+        "fp": 5,
+        "tp": 79
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 11
+      }
+    },
+    "duplicates": 13,
+    "f1": 0.8398576512455516,
+    "fn": 55,
+    "fp": 35,
+    "precision": 0.8708487084870848,
+    "recall": 0.8109965635738832,
+    "tp": 236,
+    "wrong_direction": 7
+  },
+  "data_policy": {
+    "consumed_train_dev_seeds": [
+      2026113801,
+      2026113802
+    ],
+    "fresh_seed_opened": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "decision": "close_soft_ownership_relation_direction",
+  "dev_pair_population": {
+    "by_family": {
+      "archive_failure": {
+        "negative": 0,
+        "pairs": 11,
+        "positive": 11
+      },
+      "continuous_stream": {
+        "negative": 1264,
+        "pairs": 1437,
+        "positive": 173
+      },
+      "crowded": {
+        "negative": 67,
+        "pairs": 95,
+        "positive": 28
+      },
+      "dense_crowd": {
+        "negative": 137336,
+        "pairs": 137484,
+        "positive": 148
+      },
+      "handoff_robustness": {
+        "negative": 183,
+        "pairs": 217,
+        "positive": 34
+      },
+      "local_multiplicity": {
+        "negative": 2319,
+        "pairs": 2886,
+        "positive": 567
+      },
+      "mirrored_crowded": {
+        "negative": 0,
+        "pairs": 16,
+        "positive": 16
+      },
+      "multi_crossing": {
+        "negative": 2449,
+        "pairs": 3146,
+        "positive": 697
+      },
+      "ordinary": {
+        "negative": 0,
+        "pairs": 20,
+        "positive": 20
+      },
+      "reverse_edge_negative": {
+        "negative": 0,
+        "pairs": 0,
+        "positive": 0
+      },
+      "slow_out_and_back": {
+        "negative": 0,
+        "pairs": 0,
+        "positive": 0
+      },
+      "tangential_edge_transfer": {
+        "negative": 0,
+        "pairs": 103,
+        "positive": 103
+      }
+    },
+    "negative": 143618,
+    "pairs": 145415,
+    "positive": 1797
+  },
+  "dev_worlds": 195,
+  "event_gate": {
+    "checks": {
+      "duplicates": true,
+      "error_reduction": false,
+      "family_dense_crowd": true,
+      "family_handoff_robustness": true,
+      "family_local_multiplicity": true,
+      "family_multi_crossing": true,
+      "family_tangential_edge_transfer": true,
+      "fp": true,
+      "fp_reduction": false,
+      "tp": true,
+      "wrong_direction": true
+    },
+    "duplicate_delta": 0,
+    "error_reduction": 0,
+    "fp_delta": 0,
+    "fp_reduction": 0,
+    "pass": false,
+    "tp_gain": 0,
+    "wrong_direction_delta": 0
+  },
+  "event_history": [
+    {
+      "dev_focal_loss": 0.008659490411231097,
+      "dev_loss": 0.008762289323024528,
+      "dev_source_preservation_kl": 5.139945589671603e-05,
+      "epoch": 1,
+      "selection_key": [
+        3.0,
+        6.0,
+        2.0,
+        4.0,
+        93.0,
+        38.0,
+        -236.0,
+        16.0,
+        7.0
+      ],
+      "train_loss": 0.009094160970251947
+    },
+    {
+      "dev_focal_loss": 0.008652365410731184,
+      "dev_loss": 0.008713386400734113,
+      "dev_source_preservation_kl": 3.0510495001464095e-05,
+      "epoch": 2,
+      "selection_key": [
+        1.0,
+        3.0,
+        1.0,
+        2.0,
+        92.0,
+        36.0,
+        -235.0,
+        14.0,
+        7.0
+      ],
+      "train_loss": 0.009046918695467273
+    },
+    {
+      "dev_focal_loss": 0.008641090579194504,
+      "dev_loss": 0.008727585869311726,
+      "dev_source_preservation_kl": 4.3247645058610965e-05,
+      "epoch": 3,
+      "selection_key": [
+        2.0,
+        4.0,
+        1.0,
+        2.0,
+        92.0,
+        37.0,
+        -236.0,
+        15.0,
+        7.0
+      ],
+      "train_loss": 0.008975331149977369
+    },
+    {
+      "dev_focal_loss": 0.008667040924526097,
+      "dev_loss": 0.008878183297483438,
+      "dev_source_preservation_kl": 0.00010557118647867073,
+      "epoch": 4,
+      "selection_key": [
+        1.0,
+        2.0,
+        1.0,
+        1.0,
+        90.0,
+        36.0,
+        -237.0,
+        14.0,
+        7.0
+      ],
+      "train_loss": 0.009018082031240751
+    },
+    {
+      "dev_focal_loss": 0.008654515309796844,
+      "dev_loss": 0.008799230121362071,
+      "dev_source_preservation_kl": 7.235740578261313e-05,
+      "epoch": 5,
+      "selection_key": [
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        90.0,
+        35.0,
+        -236.0,
+        13.0,
+        7.0
+      ],
+      "train_loss": 0.00903127705040239
+    },
+    {
+      "dev_focal_loss": 0.00865484396009469,
+      "dev_loss": 0.00873758708526429,
+      "dev_source_preservation_kl": 4.137156258479995e-05,
+      "epoch": 6,
+      "selection_key": [
+        2.0,
+        4.0,
+        1.0,
+        2.0,
+        92.0,
+        37.0,
+        -236.0,
+        15.0,
+        7.0
+      ],
+      "train_loss": 0.008989493032015428
+    },
+    {
+      "dev_focal_loss": 0.008644105239660789,
+      "dev_loss": 0.00877213139103308,
+      "dev_source_preservation_kl": 6.401307568614593e-05,
+      "epoch": 7,
+      "selection_key": [
+        7.0,
+        14.0,
+        4.0,
+        5.0,
+        94.0,
+        42.0,
+        -239.0,
+        20.0,
+        7.0
+      ],
+      "train_loss": 0.008969291471650032
+    },
+    {
+      "dev_focal_loss": 0.008624704804792143,
+      "dev_loss": 0.008705962008430145,
+      "dev_source_preservation_kl": 4.062860181900053e-05,
+      "epoch": 8,
+      "selection_key": [
+        5.0,
+        10.0,
+        1.0,
+        2.0,
+        90.0,
+        40.0,
+        -241.0,
+        18.0,
+        7.0
+      ],
+      "train_loss": 0.008989057934207106
+    },
+    {
+      "dev_focal_loss": 0.008637177725162084,
+      "dev_loss": 0.008764625337610051,
+      "dev_source_preservation_kl": 6.372380622398349e-05,
+      "epoch": 9,
+      "selection_key": [
+        5.0,
+        10.0,
+        1.0,
+        2.0,
+        91.0,
+        40.0,
+        -240.0,
+        18.0,
+        7.0
+      ],
+      "train_loss": 0.008979415047773897
+    },
+    {
+      "dev_focal_loss": 0.008665163208958805,
+      "dev_loss": 0.00880668879864709,
+      "dev_source_preservation_kl": 7.076279484414226e-05,
+      "epoch": 10,
+      "selection_key": [
+        2.0,
+        2.0,
+        4.0,
+        4.0,
+        90.0,
+        33.0,
+        -234.0,
+        11.0,
+        7.0
+      ],
+      "train_loss": 0.008935339941871632
+    }
+  ],
+  "helper_sha256": "a799c2790fe98d3dbcddf3db6a23baac784170c024b673bcb112bb5cf97a8bbd",
+  "initial_parity_max_abs_logit_error": 0.0,
+  "kind": "passage_auxiliary_relation_soft_ownership_information_v1_result",
+  "next_action": "Close this soft ownership pool; choose a distinct relation/ownership representation.",
+  "pair_metrics": {
+    "dev_auc": 0.9971546493293247,
+    "history": [
+      {
+        "dev_auc": 0.9878408257055311,
+        "dev_loss": 0.39048025012016296,
+        "epoch": 1,
+        "train_loss": 0.9395409124330396
+      },
+      {
+        "dev_auc": 0.9931290747925077,
+        "dev_loss": 0.23832783102989197,
+        "epoch": 2,
+        "train_loss": 0.4728344442900353
+      },
+      {
+        "dev_auc": 0.996112639529833,
+        "dev_loss": 0.20227162539958954,
+        "epoch": 3,
+        "train_loss": 0.4238953655616564
+      },
+      {
+        "dev_auc": 0.9966878085115005,
+        "dev_loss": 0.18619941174983978,
+        "epoch": 4,
+        "train_loss": 0.3918609574498341
+      },
+      {
+        "dev_auc": 0.9969862936267438,
+        "dev_loss": 0.16839203238487244,
+        "epoch": 5,
+        "train_loss": 0.3707370085736977
+      },
+      {
+        "dev_auc": 0.9971019586189243,
+        "dev_loss": 0.16441163420677185,
+        "epoch": 6,
+        "train_loss": 0.3526494392575791
+      },
+      {
+        "dev_auc": 0.9971284521830941,
+        "dev_loss": 0.15773719549179077,
+        "epoch": 7,
+        "train_loss": 0.3351256880003271
+      },
+      {
+        "dev_auc": 0.9971546493293247,
+        "dev_loss": 0.15717528760433197,
+        "epoch": 8,
+        "train_loss": 0.31690002612340856
+      }
+    ],
+    "selected_dev_loss": 0.15717528760433197,
+    "selected_epoch": 8
+  },
+  "production_action": "none_P065_retained",
+  "route_labels_sha256": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+  "schema_version": 1,
+  "selected_event_dev_loss": 0.008717597069041436,
+  "selected_event_epoch": 0,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_pair_population": {
+    "by_family": {
+      "archive_failure": {
+        "negative": 37,
+        "pairs": 73,
+        "positive": 36
+      },
+      "continuous_stream": {
+        "negative": 2340,
+        "pairs": 2759,
+        "positive": 419
+      },
+      "crowded": {
+        "negative": 78,
+        "pairs": 102,
+        "positive": 24
+      },
+      "dense_crowd": {
+        "negative": 304027,
+        "pairs": 304972,
+        "positive": 945
+      },
+      "handoff_robustness": {
+        "negative": 306,
+        "pairs": 352,
+        "positive": 46
+      },
+      "local_multiplicity": {
+        "negative": 4848,
+        "pairs": 6026,
+        "positive": 1178
+      },
+      "mirrored_crowded": {
+        "negative": 99,
+        "pairs": 138,
+        "positive": 39
+      },
+      "multi_crossing": {
+        "negative": 6227,
+        "pairs": 8019,
+        "positive": 1792
+      },
+      "ordinary": {
+        "negative": 0,
+        "pairs": 23,
+        "positive": 23
+      },
+      "reverse_edge_negative": {
+        "negative": 38,
+        "pairs": 38,
+        "positive": 0
+      },
+      "slow_out_and_back": {
+        "negative": 0,
+        "pairs": 0,
+        "positive": 0
+      },
+      "tangential_edge_transfer": {
+        "negative": 0,
+        "pairs": 113,
+        "positive": 113
+      }
+    },
+    "negative": 318000,
+    "pairs": 322615,
+    "positive": 4615
+  },
+  "train_worlds": 367
+}
