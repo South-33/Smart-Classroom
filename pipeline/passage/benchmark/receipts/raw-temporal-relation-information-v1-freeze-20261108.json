@@ -1,0 +1,118 @@
+{
+  "antecedent": "Frozen P065 32-D person embedding achieved only 0.7107 consumed temporal pair AUC; earlier 93-D endpoint correspondence achieved 0.9597, but hard matching was unsafe.",
+  "architecture": {
+    "event_adapter": "zero-initialized Linear(30,96,bias=False) into frozen P065 exit frame; only this projection trainable for event fit",
+    "no_identity_input": "runtime never reads actor IDs, face IDs, numeric tracker IDs or cross-camera identity; actor/route labels are training-only",
+    "pair_encoder": "Linear(376,64)+ReLU+Linear(64,32)+ReLU and scalar sigmoid same-actor head",
+    "pair_input": "ordered full 93-D anonymous current/past tokens, absolute difference, product, one-hot camera pair group and normalized causal tick lag",
+    "temporal_pool": "for each frozen role/lag group, supervised confidence mean/max and valid-pair density",
+    "unchanged": "P065 entry/exit person+temporal+head, settlement, support, thresholds, decoder"
+  },
+  "date": "2026-11-08",
+  "gates": {
+    "event": "selected epoch >0, overall FP+FN reduction >=2, TP nondecreasing, FP/duplicates/wrong-direction nonincreasing, protected-family FP+FN nonincreasing",
+    "pair": "at least 100 positives/negatives and 30 different-route positives per split; dev AUC >=0.85 and different-route positive vs negative dev AUC >=0.80"
+  },
+  "kind": "passage_raw_temporal_relation_information_v1_freeze",
+  "policy": "Consumed synthetic seeds are information-only. Freeze fresh train/validation/independent seeds before opening fresh worlds if all gates pass. Never select parameters on reviewed real or independent dev.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 6,
+      "local_multiplicity": 32,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 12
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026113802,
+    "event_batch_size": 16,
+    "event_epochs": 8,
+    "event_error_reduction_min": 2,
+    "event_learning_rate": 0.0003,
+    "event_source_preservation_weight": 2.0,
+    "lags": [
+      [
+        "cross_handoff",
+        "outside",
+        "inside",
+        [
+          0,
+          4,
+          12,
+          24
+        ]
+      ],
+      [
+        "inside_continuity",
+        "inside",
+        "inside",
+        [
+          4,
+          12,
+          24
+        ]
+      ],
+      [
+        "outside_continuity",
+        "outside",
+        "outside",
+        [
+          4,
+          12,
+          24
+        ]
+      ]
+    ],
+    "model_seed": 2026132601,
+    "pair_auc_min": 0.85,
+    "pair_batch_size": 1024,
+    "pair_epochs": 8,
+    "pair_learning_rate": 0.0003,
+    "pair_negative_cap_per_world": 256,
+    "pair_negative_min": 100,
+    "pair_other_route_auc_min": 0.8,
+    "pair_other_route_positive_min": 30,
+    "pair_positive_min": 100,
+    "pair_positive_other_route_cap_per_world": 128,
+    "pair_positive_same_route_cap_per_world": 64,
+    "pair_tick_stride": 4,
+    "pair_weight_decay": 0.0001,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026113801
+  },
+  "question": "Does preserving full anonymous 93-D geometry, pose and motion plus causal lag and camera-role context make temporal same-actor evidence useful in P065's existing exit event path?",
+  "schema_version": 1,
+  "sources": {
+    "launcher": "90303c8ab9323badde7b93e904b1054f00c9c0a4e9e9b9c2434119e0e4457907",
+    "prior_rejection": "6b72bb936ec2933146554273436263c394748b42a55cabc37a4d5965350828a4",
+    "prior_temporal": "316a55f8897d7f7f08f7f621948c6bd3c5bdd0f48e793bb576ec44545d4dfca2",
+    "route_labels": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+    "source_p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_consumed_synthetic_generation",
+  "technical_smoke": {
+    "pair_input_dim": 376,
+    "relation_feature_dim": 30,
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "trainable_parameter_names": [
+      "relation_projection.weight"
+    ],
+    "zero_adapter_max_abs_logit_error": 0.0
+  }
+}
