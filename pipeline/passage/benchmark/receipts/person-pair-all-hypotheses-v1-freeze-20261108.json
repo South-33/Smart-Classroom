@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-08",
+  "kind": "passage_person_pair_all_hypotheses_v1_freeze",
+  "population_policy": "Reuse only already consumed v1 synthetic train worlds; no fresh validation or independent opened.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "candidate_event_delay_ms": 1500.0,
+    "destination_requires_birth_backed_arrival": true,
+    "event_utility": "single_candidate_added_to_unchanged_P065_events_and_canonical_matcher",
+    "include_already_p065_consumed_and_competing_pairs": true,
+    "independent_generated": false,
+    "max_handoff_gap_ms": 2500.0,
+    "require_distinct_additional_tp_worlds": 10,
+    "require_distinct_identity_positive_worlds": 20,
+    "require_distinct_multi_person_negative_worlds": 20,
+    "source_identity": "nearest_unambiguous_synthetic_label_offline_only",
+    "source_min_observed_span_ms": 0.0,
+    "training_source": "reuse_person_pair_utility_census_v1_frozen_train_worlds_only",
+    "validation_generated": false
+  },
+  "question": "Does P065 uniqueness/consumption remove the person-pair hard examples needed for safe learned physical event utility?",
+  "schema_version": 1,
+  "sources": {
+    "p065_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "runner": "0ed8ef8631be55811b809fb185deee0f05f539eaef44192f9a6cd88698ed3bcf",
+    "scorer": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "settlement": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "v1_probe": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "v1_training_freeze": "52aae3477d1768451accdbf957d8e4ac9b3811e0f09cb2dc85d17cb34735c769"
+  },
+  "training_gate": "Stop without classifier unless identity-positive worlds, hard-negative worlds, and missed-true-exit worlds independently satisfy the frozen minima."
+}
