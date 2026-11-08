@@ -1,0 +1,214 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_dual_task_before_fresh_validation",
+  "evaluations": [
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "false_event_pairs": 5,
+          "fold": 0,
+          "holdout_extra_events": 8,
+          "holdout_rows": 195,
+          "holdout_same_person": 29,
+          "near_duplicate_conflicts": 3,
+          "proposed_before_assignment": 14,
+          "selected_after_assignment": 10,
+          "threshold": 0.6012126074562073,
+          "train_extra_events": 15,
+          "train_rows": 524,
+          "train_same_person": 106,
+          "true_exit_worlds": 4,
+          "true_extra_exit_pairs": 5
+        },
+        {
+          "close_double_exit_pairs": 1,
+          "false_event_pairs": 6,
+          "fold": 1,
+          "holdout_extra_events": 5,
+          "holdout_rows": 256,
+          "holdout_same_person": 50,
+          "near_duplicate_conflicts": 1,
+          "proposed_before_assignment": 11,
+          "selected_after_assignment": 9,
+          "threshold": 0.2582660780677795,
+          "train_extra_events": 18,
+          "train_rows": 463,
+          "train_same_person": 85,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 3
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "false_event_pairs": 1,
+          "fold": 2,
+          "holdout_extra_events": 10,
+          "holdout_rows": 268,
+          "holdout_same_person": 56,
+          "near_duplicate_conflicts": 0,
+          "proposed_before_assignment": 6,
+          "selected_after_assignment": 2,
+          "threshold": 0.574594722820282,
+          "train_extra_events": 13,
+          "train_rows": 451,
+          "train_same_person": 79,
+          "true_exit_worlds": 1,
+          "true_extra_exit_pairs": 1
+        }
+      ],
+      "seed": 2026141401,
+      "summary": {
+        "close_double_exit_pairs": 1,
+        "false_event_pairs": 12,
+        "near_duplicate_conflicts": 4,
+        "pass": false,
+        "true_exit_worlds": 7,
+        "true_extra_exit_pairs": 9
+      }
+    },
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "false_event_pairs": 5,
+          "fold": 0,
+          "holdout_extra_events": 8,
+          "holdout_rows": 195,
+          "holdout_same_person": 29,
+          "near_duplicate_conflicts": 1,
+          "proposed_before_assignment": 13,
+          "selected_after_assignment": 7,
+          "threshold": 0.6030219064483643,
+          "train_extra_events": 15,
+          "train_rows": 524,
+          "train_same_person": 106,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 2
+        },
+        {
+          "close_double_exit_pairs": 1,
+          "false_event_pairs": 5,
+          "fold": 1,
+          "holdout_extra_events": 5,
+          "holdout_rows": 256,
+          "holdout_same_person": 50,
+          "near_duplicate_conflicts": 1,
+          "proposed_before_assignment": 9,
+          "selected_after_assignment": 8,
+          "threshold": 0.25297145707702634,
+          "train_extra_events": 18,
+          "train_rows": 463,
+          "train_same_person": 85,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 3
+        },
+        {
+          "close_double_exit_pairs": 2,
+          "false_event_pairs": 1,
+          "fold": 2,
+          "holdout_extra_events": 10,
+          "holdout_rows": 268,
+          "holdout_same_person": 56,
+          "near_duplicate_conflicts": 0,
+          "proposed_before_assignment": 7,
+          "selected_after_assignment": 4,
+          "threshold": 0.5773843394050598,
+          "train_extra_events": 13,
+          "train_rows": 451,
+          "train_same_person": 79,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 3
+        }
+      ],
+      "seed": 2026141402,
+      "summary": {
+        "close_double_exit_pairs": 3,
+        "false_event_pairs": 11,
+        "near_duplicate_conflicts": 2,
+        "pass": false,
+        "true_exit_worlds": 6,
+        "true_extra_exit_pairs": 8
+      }
+    },
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "false_event_pairs": 6,
+          "fold": 0,
+          "holdout_extra_events": 8,
+          "holdout_rows": 195,
+          "holdout_same_person": 29,
+          "near_duplicate_conflicts": 3,
+          "proposed_before_assignment": 15,
+          "selected_after_assignment": 9,
+          "threshold": 0.5827735529670716,
+          "train_extra_events": 15,
+          "train_rows": 524,
+          "train_same_person": 106,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 3
+        },
+        {
+          "close_double_exit_pairs": 1,
+          "false_event_pairs": 6,
+          "fold": 1,
+          "holdout_extra_events": 5,
+          "holdout_rows": 256,
+          "holdout_same_person": 50,
+          "near_duplicate_conflicts": 1,
+          "proposed_before_assignment": 12,
+          "selected_after_assignment": 9,
+          "threshold": 0.24836775822734833,
+          "train_extra_events": 18,
+          "train_rows": 463,
+          "train_same_person": 85,
+          "true_exit_worlds": 2,
+          "true_extra_exit_pairs": 3
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "false_event_pairs": 1,
+          "fold": 2,
+          "holdout_extra_events": 10,
+          "holdout_rows": 268,
+          "holdout_same_person": 56,
+          "near_duplicate_conflicts": 0,
+          "proposed_before_assignment": 5,
+          "selected_after_assignment": 2,
+          "threshold": 0.5871197448501587,
+          "train_extra_events": 13,
+          "train_rows": 451,
+          "train_same_person": 79,
+          "true_exit_worlds": 1,
+          "true_extra_exit_pairs": 1
+        }
+      ],
+      "seed": 2026141403,
+      "summary": {
+        "close_double_exit_pairs": 1,
+        "false_event_pairs": 13,
+        "near_duplicate_conflicts": 4,
+        "pass": false,
+        "true_exit_worlds": 5,
+        "true_extra_exit_pairs": 7
+      }
+    }
+  ],
+  "freeze_sha256": "317b61823bc7c2070ad4721786873833a35ff70b675e50474712a302dca6e5c8",
+  "independent_generated": false,
+  "kind": "passage_person_pair_dual_task_v1_result",
+  "limitation": "Only previously consumed synthetic training worlds were screened. Even passing would require frozen new validation, event-level joint replay, and real blind review before deployment.",
+  "passing_seeds": 0,
+  "population": {
+    "different_person_pairs": 584,
+    "distinct_physical_worlds": 108,
+    "pairs": 719,
+    "same_person_pairs": 135,
+    "strict_extra_event_positives": 23
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "train_data_sha256": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368",
+  "validation_generated": false
+}

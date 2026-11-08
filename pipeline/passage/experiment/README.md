@@ -159,6 +159,23 @@ the 750 ms window or model thresholds based on these consumed internal folds.
 The next credible advance requires more independently identified close-exit
 persons, not another small endpoint/trajectory classifier on these worlds.
 
+**Person correspondence versus event ownership (2026-11-08):** A frozen
+[`dual_task.py`](person_pair_utility/dual_task.py) test used the same 719
+consumed training-only trajectory pairs. The shared 32/16-unit model learned
+135 positive same-person pairs separately from 23 strict additional-exit
+events. It recovered 7–9 genuine extra exits, including 1–3 local double
+exits, across three grouped seeds, but selected 11–13 false event pairs and
+2–4 near-time conflicts; **rejected before fresh validation**. A fixed-seed
+[posthoc error audit](../benchmark/receipts/person-pair-dual-task-v1-false-pair-audit-20261108.json)
+reproduced all nine original heldout folds: of 36 selected false proposals,
+10 linked different people, while **26 represented already matched/owned or
+otherwise non-additional same-person evidence**. The main obstacle is now
+explicit **event ownership**, not just cross-camera person correspondence.
+The next credible design should allocate existing P065 events to physical
+source/destination observations *before* considering extra events, protect
+separate close exits, and learn its decision from independent-world physical
+truth. Do not retune these consumed training-fold predictions.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall
