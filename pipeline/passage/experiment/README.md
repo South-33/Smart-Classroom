@@ -92,6 +92,24 @@ synthetic validation**, however, P065's **359 TP / 43 FP** became **360 TP /
 [rejected before independent](../benchmark/receipts/moving-edge-second-exit-v1-result-20261108.json).
 This closes fast-edge geometry as a general-purpose safe rescue rule.
 
+**Training-only physical pair supervision audit (2026-11-08):** A frozen
+[`person-pair-utility` census](person_pair_utility/probe.py) observed the actual
+add-only source/destination pair path on a new training-only population with
+close double exits, pass-bys, 64 multi-crossing controls, dense crowds and
+continuous activity. Only **37** proposals survived existing support rules:
+**6** had the same synthetic physical actor and a matching exit, while **31**
+paired unrelated actors. Only **8** multi-person negative proposals were
+collected, across **6 distinct worlds**. A separate
+[arm-deduplication audit](../benchmark/receipts/person-pair-utility-census-v1-coverage-audit-20261108.json)
+confirmed **6 distinct positive physical worlds**, far below the preregistered
+20-positive and 20-hard-negative minimums. No classifier was trained, and no
+validation or independent set was generated. Physical correspondence is also
+not event utility: a same-person pair can still duplicate an earlier P065
+crossing. The next useful source is *all* causal, person-backed pair hypotheses
+including P065-owned and ambiguous pairs, labelled offline by synthetic actor
+and event utility, rather than training from sparse rescue emissions or trying
+another fixed geometry rule.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall

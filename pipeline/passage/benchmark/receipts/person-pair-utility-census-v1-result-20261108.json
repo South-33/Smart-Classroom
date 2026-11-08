@@ -1,0 +1,42 @@
+{
+  "census": {
+    "by_family_and_ownership": {
+      "continuous_stream:different_actors": 6,
+      "dense_crowd:different_actors": 2,
+      "echo_local_double_exit_clean:same_actor": 2,
+      "echo_local_dual_passby_clean:different_actors": 8,
+      "echo_local_dual_passby_ghost:different_actors": 7,
+      "multi_crossing:different_actors": 8,
+      "multi_crossing:same_actor": 4
+    },
+    "different_actor_pairs": 31,
+    "distinct_physical_exit_worlds": 6,
+    "emitted_pair_proposals": 37,
+    "known_multi_person_negative_pairs": 8,
+    "known_ownership_proposals": 37,
+    "physical_exit_pairs": 6,
+    "same_actor_pairs": 6,
+    "sufficient_for_model_training": false,
+    "unknown_ownership_proposals": 0
+  },
+  "date": "2026-11-08",
+  "decision": "insufficient_supervision_do_not_train",
+  "freeze_sha256": "52aae3477d1768451accdbf957d8e4ac9b3811e0f09cb2dc85d17cb34735c769",
+  "independent_generated": false,
+  "kind": "passage_person_pair_utility_census_v1_result",
+  "next_action": "Improve source/destination identity supervision and confusable physical-exit coverage, not fixed geometry thresholds.",
+  "population": {
+    "continuous_stream": 32,
+    "dense_crowd": 32,
+    "local_double_exit": 26,
+    "local_dual_passby": 30,
+    "local_exit_single_confuser": 29,
+    "multi_crossing": 64
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_data_sha256": "ba0044deb41b8f3a8465387dff124717690b41bde5a5fe4341b01cf659ef35f2",
+  "validation_generated": false
+}

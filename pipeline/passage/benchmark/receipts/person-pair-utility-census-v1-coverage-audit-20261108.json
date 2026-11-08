@@ -1,0 +1,30 @@
+{
+  "coverage": {
+    "checks": {
+      "multi_person_negative_pair_count": false,
+      "multi_person_negative_world_diversity": false,
+      "unique_positive_physical_worlds": false
+    },
+    "duplicated_positive_worlds_across_arms": 0,
+    "multi_person_negative_physical_worlds": 6,
+    "physical_exit_pairs_by_arm": {
+      "echo_local_double_exit_clean": 2,
+      "multi_crossing": 4
+    },
+    "physical_exit_positive_worlds": 6,
+    "sufficient_for_identity_pretraining_only": false
+  },
+  "date": "2026-11-08",
+  "decision": "insufficient_unique_supervision_do_not_train",
+  "freeze_sha256": "52aae3477d1768451accdbf957d8e4ac9b3811e0f09cb2dc85d17cb34735c769",
+  "independent_generated": false,
+  "kind": "passage_person_pair_utility_census_v1_coverage_audit",
+  "limitation": "Physical same-actor and crossing labels are not event-level utility labels; a physically correct pair can still duplicate P065. Do not train a rescue event emitter without counterfactual event-level labels and fresh frozen validation.",
+  "production_action": "none_P065_retained",
+  "replay": "python -m pipeline.passage.experiment.person_pair_utility.audit",
+  "result_sha256": "cdaeb64014a1c0b393977416b62c06b6b482a9024e98840775790af9b31a1f44",
+  "schema_version": 1,
+  "source_split": "train_only",
+  "train_data_sha256": "ba0044deb41b8f3a8465387dff124717690b41bde5a5fe4341b01cf659ef35f2",
+  "validation_generated": false
+}

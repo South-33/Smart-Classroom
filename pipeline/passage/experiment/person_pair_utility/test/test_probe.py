@@ -3,6 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from pipeline.passage.experiment.person_pair_utility import probe
+from pipeline.passage.experiment.person_pair_utility import audit
 
 
 def _label(track, frame, actor, *, slot='inside'):
@@ -55,3 +56,20 @@ def test_census_counts_independent_worlds_and_multi_person_negatives():
     assert outcome['known_multi_person_negative_pairs'] == 10
     assert outcome['unknown_ownership_proposals'] == 1
     assert not outcome['sufficient_for_model_training']
+
+
+def test_coverage_does_not_double_count_clean_and_ghost_arms():
+    def row(world, arm, family, positive):
+        return {'world_id': world + ':echo_' + arm, 'family': family,
+                'emitted': True, 'physical_exit': positive}
+    records = [row('w1', arm, f'echo_local_double_exit_{arm}', True)
+               for arm in ('clean', 'ghost')]
+    records += [row('w2', arm, f'echo_local_double_exit_{arm}', True)
+                for arm in ('clean', 'ghost')]
+    records += [{'world_id': 'hard-one', 'family': 'multi_crossing',
+                 'emitted': True, 'physical_exit': False} for _ in range(30)]
+    report = audit.coverage(records)
+    assert report['physical_exit_positive_worlds'] == 2
+    assert report['duplicated_positive_worlds_across_arms'] == 2
+    assert report['multi_person_negative_physical_worlds'] == 1
+    assert not report['sufficient_for_identity_pretraining_only']
