@@ -1,0 +1,2168 @@
+{
+  "cases": [
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4441.1410540233455,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4660.073340976366,
+        "ghost_start_ms": 4626.473962994649,
+        "retired": false,
+        "source_last_ms": 2998.8605621819347
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0001"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4333.23189519052,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4566.736164229123,
+        "ghost_start_ms": 4534.363288983011,
+        "retired": true,
+        "source_last_ms": 3434.9146103829526
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0003"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2906.883625271341,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4663.278880224392,
+        "ghost_start_ms": 4630.408855400374,
+        "retired": false,
+        "source_last_ms": 4463.421111080961
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0005"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0007"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3667.278514086984,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3902.896748420479,
+        "ghost_start_ms": 3869.290386829162,
+        "retired": true,
+        "source_last_ms": 2525.484773911433
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0009"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 1768.8467251064053,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4366.666666666667,
+        "ghost_start_ms": 4333.333333333334,
+        "retired": false,
+        "source_last_ms": 4167.307197700529
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0011"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4433.932579700218,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4665.82603839141,
+        "ghost_start_ms": 4632.544533628835,
+        "retired": false,
+        "source_last_ms": 3438.1214118664993
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0013"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4828.666179265266,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5072.245049067512,
+        "ghost_start_ms": 5038.234873003919,
+        "retired": true,
+        "source_last_ms": 3636.6713603437274
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0015"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2537.9071780526515,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4464.122035265347,
+        "ghost_start_ms": 4431.1699575900475,
+        "retired": false,
+        "source_last_ms": 4266.536358824286
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0017"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4236.707774745734,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4463.075163600538,
+        "ghost_start_ms": 4429.540812114014,
+        "retired": false,
+        "source_last_ms": 2524.383662166747
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0019"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3707.2189505532774,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3925.931865755902,
+        "ghost_start_ms": 3893.9602948346787,
+        "retired": false,
+        "source_last_ms": 2128.2977047376653
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0021"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3441.2690080447096,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5760.340086488512,
+        "ghost_start_ms": 5723.147824557219,
+        "retired": false,
+        "source_last_ms": 5554.630673207977
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0023"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4632.866769429902,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4868.922564047222,
+        "ghost_start_ms": 4834.553636856044,
+        "retired": false,
+        "source_last_ms": 3431.751822163744
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0025"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0027"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3561.8797208708156,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5329.032220714857,
+        "ghost_start_ms": 5295.315179370502,
+        "retired": false,
+        "source_last_ms": 5130.86317133338
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0029"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4435.364246205145,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4665.331806344772,
+        "ghost_start_ms": 4634.241343046481,
+        "retired": false,
+        "source_last_ms": 2869.061253111609
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0031"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3757.5536006476077,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3974.561746672041,
+        "ghost_start_ms": 3941.950421154642,
+        "retired": true,
+        "source_last_ms": 2976.6416418737276
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0033"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0035"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3730.9454964146717,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3970.466960184014,
+        "ghost_start_ms": 3936.850116222421,
+        "retired": false,
+        "source_last_ms": 2562.738317907515
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0037"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4192.667269276404,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4437.969093930893,
+        "ghost_start_ms": 4404.16903127853,
+        "retired": true,
+        "source_last_ms": 2986.9077311359442
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0039"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3321.8469026976013,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5195.052829316407,
+        "ghost_start_ms": 5163.462114686786,
+        "retired": false,
+        "source_last_ms": 4998.348941569308
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0041"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "insufficient_camera_ticks": true
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0043"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3365.4381380368372,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3603.3085940442015,
+        "ghost_start_ms": 3570.4348396970036,
+        "retired": true,
+        "source_last_ms": 2364.5184131382503
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0045"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0047"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4034.6429105200523,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4267.875004697885,
+        "ghost_start_ms": 4235.4491727313225,
+        "retired": false,
+        "source_last_ms": 2939.824645143698
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0049"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0051"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2803.193183915772,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4501.483077517837,
+        "ghost_start_ms": 4468.916832987504,
+        "retired": false,
+        "source_last_ms": 4303.702433487497
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0053"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4327.481708672365,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4572.9308528776455,
+        "ghost_start_ms": 4539.693292747897,
+        "retired": false,
+        "source_last_ms": 3347.305939649537
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0055"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4898.070415306333,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5136.237740852322,
+        "ghost_start_ms": 5102.815099100862,
+        "retired": false,
+        "source_last_ms": 3832.9568073045943
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0057"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0059"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4538.717331820988,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4765.156232812033,
+        "ghost_start_ms": 4730.954977986332,
+        "retired": false,
+        "source_last_ms": 3198.744687856244
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0061"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3668.7901542074583,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3901.557651355144,
+        "ghost_start_ms": 3868.3526095641746,
+        "retired": true,
+        "source_last_ms": 2564.466827918146
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0063"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3858.084096782701,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 6030.963100223755,
+        "ghost_start_ms": 5998.866614665193,
+        "retired": false,
+        "source_last_ms": 5834.2759697180345
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0065"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 5039.795247317083,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5257.39064955094,
+        "ghost_start_ms": 5225.158228965626,
+        "retired": false,
+        "source_last_ms": 3744.8485913424756
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0067"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0069"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2662.4511783206644,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5533.333333333334,
+        "ghost_start_ms": 5500.0,
+        "retired": false,
+        "source_last_ms": 5337.2910981273
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0071"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4125.9457253891815,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4341.299033769473,
+        "ghost_start_ms": 4307.850795685924,
+        "retired": false,
+        "source_last_ms": 2501.2127455978084
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0073"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4323.7813310276915,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4542.5265397961875,
+        "ghost_start_ms": 4508.701380153139,
+        "retired": true,
+        "source_last_ms": 3281.453555887566
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0075"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3373.65777869332,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4558.409700480446,
+        "ghost_start_ms": 4526.216292184191,
+        "retired": false,
+        "source_last_ms": 4360.061318513051
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0077"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3440.812325245603,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3661.577037776682,
+        "ghost_start_ms": 3628.6223267864884,
+        "retired": false,
+        "source_last_ms": 2461.565816933975
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0079"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3273.155651442641,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3492.2440096906826,
+        "ghost_start_ms": 3459.486260507607,
+        "retired": false,
+        "source_last_ms": 2131.850214318784
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0081"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2400.38620638152,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4735.505873577194,
+        "ghost_start_ms": 4702.918545973835,
+        "retired": false,
+        "source_last_ms": 4536.386148056193
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0083"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4830.23258399636,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5071.008954749527,
+        "ghost_start_ms": 5037.281547971534,
+        "retired": false,
+        "source_last_ms": 3908.0147598559674
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0085"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 5265.714674562641,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5501.223145618398,
+        "ghost_start_ms": 5468.089201938627,
+        "retired": false,
+        "source_last_ms": 3734.3031558805546
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0087"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3064.642392737622,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5437.458425127628,
+        "ghost_start_ms": 5405.130220154353,
+        "retired": false,
+        "source_last_ms": 5239.251339287888
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0089"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4683.1374169584205,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4918.997112026669,
+        "ghost_start_ms": 4886.20693492768,
+        "retired": false,
+        "source_last_ms": 3487.3190879867557
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0091"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4130.828355625863,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4372.775152667259,
+        "ghost_start_ms": 4338.561057706938,
+        "retired": false,
+        "source_last_ms": 2737.8936210461084
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0093"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2364.726604676106,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4293.897475311952,
+        "ghost_start_ms": 4261.294471733657,
+        "retired": false,
+        "source_last_ms": 4095.7203133084404
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0095"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4364.413060647361,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4604.577360757821,
+        "ghost_start_ms": 4571.355145089604,
+        "retired": false,
+        "source_last_ms": 3436.4459140952263
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0097"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3124.7557219140945,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3339.760631559586,
+        "ghost_start_ms": 3305.352986676799,
+        "retired": true,
+        "source_last_ms": 2107.5343428251877
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0099"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0101"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0103"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3833.9485897993054,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4067.672871790005,
+        "ghost_start_ms": 4033.2833871026432,
+        "retired": true,
+        "source_last_ms": 2964.3729630412195
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0105"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2762.7422608650472,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5166.666666666667,
+        "ghost_start_ms": 5133.333333333334,
+        "retired": false,
+        "source_last_ms": 4969.764614094364
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0107"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4031.573931834081,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4271.642735466485,
+        "ghost_start_ms": 4237.700517326852,
+        "retired": false,
+        "source_last_ms": 2594.249011671415
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0109"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4292.227436921402,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4509.2592843664315,
+        "ghost_start_ms": 4475.688389384257,
+        "retired": true,
+        "source_last_ms": 3403.4817256023225
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0111"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2506.7276500242738,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4260.874584762496,
+        "ghost_start_ms": 4226.520809830408,
+        "retired": false,
+        "source_last_ms": 4055.8291005986603
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0113"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4299.110296804992,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4534.024181766149,
+        "ghost_start_ms": 4501.28519899457,
+        "retired": false,
+        "source_last_ms": 2738.6696370581617
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0115"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4015.5753909757977,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4235.226939254946,
+        "ghost_start_ms": 4201.783080049553,
+        "retired": true,
+        "source_last_ms": 2935.4661962876753
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0117"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 1803.6357792519511,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3672.5989312434117,
+        "ghost_start_ms": 3638.590596421869,
+        "retired": false,
+        "source_last_ms": 3472.8727975139414
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0119"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3731.428808595366,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3968.9213044524276,
+        "ghost_start_ms": 3935.5139869097566,
+        "retired": false,
+        "source_last_ms": 2768.246420088381
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0121"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3961.28687171788,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4175.555218015094,
+        "ghost_start_ms": 4142.290365439417,
+        "retired": true,
+        "source_last_ms": 2973.8871263857745
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0123"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3228.380712845154,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5271.398536228566,
+        "ghost_start_ms": 5236.704342704123,
+        "retired": false,
+        "source_last_ms": 5072.673181644434
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0125"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4594.0389888447135,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4839.035229424391,
+        "ghost_start_ms": 4804.172180768102,
+        "retired": false,
+        "source_last_ms": 3167.985125511534
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0127"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 5194.929127540538,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5436.365662454854,
+        "ghost_start_ms": 5403.777358956243,
+        "retired": false,
+        "source_last_ms": 3539.251142987849
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0129"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2442.8658092407595,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3763.4547378594825,
+        "ghost_start_ms": 3730.0966116037043,
+        "retired": false,
+        "source_last_ms": 3564.3118244455777
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0131"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4434.411179855939,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4663.354767431285,
+        "ghost_start_ms": 4630.220058916353,
+        "retired": false,
+        "source_last_ms": 3188.3568006597025
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0133"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4634.844502685093,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4867.40629322463,
+        "ghost_start_ms": 4833.009957662402,
+        "retired": true,
+        "source_last_ms": 3457.8704307409935
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0135"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2195.8833798649703,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4966.666666666667,
+        "ghost_start_ms": 4933.333333333334,
+        "retired": false,
+        "source_last_ms": 4765.74986224623
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0137"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3295.9794126756415,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3539.4105411540027,
+        "ghost_start_ms": 3505.99319903742,
+        "retired": false,
+        "source_last_ms": 2300.6946702311448
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0139"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3609.7115288311074,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3855.6791141983826,
+        "ghost_start_ms": 3822.7190660419055,
+        "retired": true,
+        "source_last_ms": 2461.826978152415
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0141"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2695.5266327049785,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4699.816781100809,
+        "ghost_start_ms": 4666.26161090556,
+        "retired": false,
+        "source_last_ms": 4499.23767694059
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0143"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3607.9663744555187,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3826.4863108347345,
+        "ghost_start_ms": 3792.722768648391,
+        "retired": false,
+        "source_last_ms": 2226.7721873517144
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0145"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3669.1266123046553,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3898.918399940445,
+        "ghost_start_ms": 3864.8635650858146,
+        "retired": true,
+        "source_last_ms": 2271.1782869524045
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0147"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0149"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4876.153263921001,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5092.013321650854,
+        "ghost_start_ms": 5058.765343204638,
+        "retired": false,
+        "source_last_ms": 3163.677162316424
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0151"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4509.7295594690795,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4756.993984881332,
+        "ghost_start_ms": 4722.360623683867,
+        "retired": true,
+        "source_last_ms": 3698.1140252287505
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0153"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3172.8563536024685,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 6030.776797418945,
+        "ghost_start_ms": 5998.226299211244,
+        "retired": false,
+        "source_last_ms": 5830.502962038306
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0155"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3301.6024859758636,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3533.46236524402,
+        "ghost_start_ms": 3500.0226551737574,
+        "retired": false,
+        "source_last_ms": 2429.49767967416
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0157"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4967.933832360316,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5199.192083460647,
+        "ghost_start_ms": 5164.987825343879,
+        "retired": true,
+        "source_last_ms": 3829.2351629253367
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0159"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2708.5391754579837,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4534.661096722825,
+        "ghost_start_ms": 4500.85305549836,
+        "retired": false,
+        "source_last_ms": 4331.621253452111
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0161"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4362.823210432581,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4603.989339873502,
+        "ghost_start_ms": 4571.15963518354,
+        "retired": false,
+        "source_last_ms": 2800.3432928685256
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0163"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2901.991940053817,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3128.553334477039,
+        "ghost_start_ms": 3095.994727733229,
+        "retired": true,
+        "source_last_ms": 2260.0864632558723
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0165"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0167"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3311.790140907234,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3551.821146231809,
+        "ghost_start_ms": 3519.136434004786,
+        "retired": false,
+        "source_last_ms": 2494.6342057510146
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0169"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4934.5562619292605,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5171.975463276335,
+        "ghost_start_ms": 5138.215239799086,
+        "retired": false,
+        "source_last_ms": 3829.6465323449393
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0171"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3138.99706285544,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 5260.71374650122,
+        "ghost_start_ms": 5226.615311027005,
+        "retired": false,
+        "source_last_ms": 5059.504755062301
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0173"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3533.2389946007947,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3765.5055687201625,
+        "ghost_start_ms": 3729.889640346247,
+        "retired": false,
+        "source_last_ms": 2308.2810994034735
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0175"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4105.576559837382,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4330.122158435123,
+        "ghost_start_ms": 4296.9266717091305,
+        "retired": true,
+        "source_last_ms": 3098.337724910447
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0177"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "ghost_frames": 0,
+        "missing_role": true
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0179"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4133.701998923681,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4366.234125705534,
+        "ghost_start_ms": 4333.697090665837,
+        "retired": false,
+        "source_last_ms": 2863.3418006951706
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0181"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4745.275830003502,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4989.318338726991,
+        "ghost_start_ms": 4954.297403599108,
+        "retired": true,
+        "source_last_ms": 3420.0291627116567
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0183"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3051.1764911458804,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4939.342344220743,
+        "ghost_start_ms": 4905.854483712299,
+        "retired": false,
+        "source_last_ms": 4740.36632125674
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0185"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 4572.367770819288,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4796.4526423119505,
+        "ghost_start_ms": 4762.68367670578,
+        "retired": false,
+        "source_last_ms": 3301.639741218637
+      },
+      "pattern": "local_double_exit",
+      "truth_exits": 2,
+      "world_id": "post-crossing-detector-echo-replication-v1-0187"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 3524.474207474937,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 3743.7668701975635,
+        "ghost_start_ms": 3710.795516073707,
+        "retired": true,
+        "source_last_ms": 2208.8566485005845
+      },
+      "pattern": "local_exit_single_confuser",
+      "truth_exits": 1,
+      "world_id": "post-crossing-detector-echo-replication-v1-0189"
+    },
+    {
+      "clean": {
+        "destination_cuts": 0,
+        "ghost_frames": 0
+      },
+      "echo": {
+        "destination_cuts": 0,
+        "destination_first_ms": 2328.799357121343,
+        "ghost_confidence": 0.7,
+        "ghost_frames": 2,
+        "ghost_last_ms": 4443.819144078916,
+        "ghost_start_ms": 4410.808501155213,
+        "retired": false,
+        "source_last_ms": 4243.529488423813
+      },
+      "pattern": "local_dual_passby",
+      "truth_exits": 0,
+      "world_id": "post-crossing-detector-echo-replication-v1-0191"
+    }
+  ],
+  "data_policy": "independently seeded synthetic information only; no trained or selected candidate, no reviewed real",
+  "date": "2026-11-08",
+  "decision": "close_detector_echo_as_reliable_independent_training_family",
+  "freeze_sha256": "6e2a067f213bc6ecbf8f7d98468d1de0792c121548dc83f03e1dfe9a03dc6b26",
+  "gate": {
+    "checks": {
+      "double_duplicate_count": true,
+      "double_population": true,
+      "double_tp": true,
+      "negative_fp": true,
+      "negative_population": false,
+      "single_distinct_worlds": true,
+      "single_duplicate_count": true,
+      "single_population": true
+    },
+    "double_extra_duplicates": 9,
+    "double_tp_delta": 1,
+    "negative_fp_delta": 0,
+    "pass": false,
+    "single_extra_duplicates": 4,
+    "single_worlds_with_extra_duplicates": 4
+  },
+  "kind": "passage_post_crossing_detector_echo_replication_v1_result",
+  "next_action": "If supported, add this mechanism as a controlled, independently seeded training family with matched real double-crossing/no-crossing controls; otherwise close it without tuning the consumed timing/score.",
+  "pattern_scores": {
+    "clean": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 5,
+            "fp": 0,
+            "tp": 59
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.959349593495935,
+        "fn": 5,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.921875,
+        "tp": 59,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 3,
+            "fp": 0,
+            "tp": 29
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.9508196721311475,
+        "fn": 3,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.90625,
+        "tp": 29,
+        "wrong_direction": 0
+      }
+    },
+    "short_source_echo": {
+      "local_double_exit": {
+        "by_family": {
+          "local_double_exit": {
+            "fn": 4,
+            "fp": 9,
+            "tp": 60
+          }
+        },
+        "duplicates": 9,
+        "f1": 0.9022556390977444,
+        "fn": 4,
+        "fp": 9,
+        "precision": 0.8695652173913043,
+        "recall": 0.9375,
+        "tp": 60,
+        "wrong_direction": 0
+      },
+      "local_dual_passby": {
+        "by_family": {
+          "local_dual_passby": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "duplicates": 0,
+        "f1": 0.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0,
+        "wrong_direction": 0
+      },
+      "local_exit_single_confuser": {
+        "by_family": {
+          "local_exit_single_confuser": {
+            "fn": 3,
+            "fp": 4,
+            "tp": 29
+          }
+        },
+        "duplicates": 4,
+        "f1": 0.8923076923076922,
+        "fn": 3,
+        "fp": 4,
+        "precision": 0.8787878787878788,
+        "recall": 0.90625,
+        "tp": 29,
+        "wrong_direction": 0
+      }
+    }
+  },
+  "population": {
+    "local_double_exit": {
+      "ghost_worlds": 29,
+      "worlds": 32,
+      "worlds_with_new_duplicates": 9
+    },
+    "local_dual_passby": {
+      "ghost_worlds": 25,
+      "worlds": 32,
+      "worlds_with_new_duplicates": 0
+    },
+    "local_exit_single_confuser": {
+      "ghost_worlds": 29,
+      "worlds": 32,
+      "worlds_with_new_duplicates": 4
+    }
+  },
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scores": {
+    "clean": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 5,
+          "fp": 0,
+          "tp": 59
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 3,
+          "fp": 0,
+          "tp": 29
+        }
+      },
+      "duplicates": 0,
+      "f1": 0.9565217391304348,
+      "fn": 8,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.9166666666666666,
+      "tp": 88,
+      "wrong_direction": 0
+    },
+    "short_source_echo": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 4,
+          "fp": 9,
+          "tp": 60
+        },
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 3,
+          "fp": 4,
+          "tp": 29
+        }
+      },
+      "duplicates": 13,
+      "f1": 0.898989898989899,
+      "fn": 7,
+      "fp": 13,
+      "precision": 0.8725490196078431,
+      "recall": 0.9270833333333334,
+      "tp": 89,
+      "wrong_direction": 0
+    }
+  },
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "worlds_with_extra_duplicates": [
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_exit_single_confuser",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0003"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0013"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_exit_single_confuser",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0075"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0079"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0085"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0091"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0121"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0139"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0145"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_exit_single_confuser",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0153"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_exit_single_confuser",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 1
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0165"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0169"
+    },
+    {
+      "clean": {
+        "duplicates": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "extra_duplicates": 1,
+      "pattern": "local_double_exit",
+      "short_source_echo": {
+        "duplicates": 1,
+        "fp": 1,
+        "tp": 2
+      },
+      "world_id": "post-crossing-detector-echo-replication-v1-0181"
+    }
+  ]
+}
