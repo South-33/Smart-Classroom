@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-08",
+  "identity_policy": "Offline synthetic actor labels only; no actor identity or truth passed into runtime settlement, model features, or P065.",
+  "kind": "passage_person_pair_utility_census_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "broad_seed": 2026141111,
+    "continuous_stream_worlds": 32,
+    "dense_crowd_worlds": 32,
+    "independent_generated": false,
+    "label_tolerance_ms": 175.0,
+    "local_arms": [
+      "clean",
+      "ghost"
+    ],
+    "max_gap_ms": 1600.0,
+    "min_source_span_ms": 500.0,
+    "minimum_distinct_positive_worlds_for_training": 20,
+    "minimum_known_multi_person_negatives_for_training": 20,
+    "multi_crossing_worlds": 64,
+    "rescue_delay_ms": 1500.0,
+    "train_seed": 2026141101,
+    "train_worlds": 192,
+    "validation_generated": false
+  },
+  "question": "Do real causal physical-pair proposals include diverse actor-backed true exits and multi-person hard negatives sufficient to train a person-level model?",
+  "schema_version": 1,
+  "scope": "synthetic training-only feasibility; no classifier selection, validation, independent or Jetson change",
+  "sources": {
+    "crowded_worlds": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "echo_injector": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "p065_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "physical_pair": "071e5a15ebfb634e33cca95d0bc3e5fbedca60ff936c5ac4a1911dfbb04caf46",
+    "probe": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "settlement": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "source_model": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+    "synthetic_generation": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095"
+  },
+  "stop_rule": "Do not train a candidate if fewer than 20 distinct physical-exit-positive worlds or fewer than 20 known multi-person negative pairs exist."
+}
