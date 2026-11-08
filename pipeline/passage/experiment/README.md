@@ -189,6 +189,25 @@ training-fold predictions. The next useful architecture must assign *distinct
 person instances* and existing event credit jointly, with supervised close
 crossings, before trying any extra event emission.
 
+**Actor-credit label integrity (2026-11-08):** The original canonical scorer
+matches events by direction and time, not by the *person who crossed*. A
+physically valid source/destination pair can therefore be labeled useful by
+accidentally matching a missed crossing by someone else. The [frozen v2 actor
+audit](../benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json)
+replayed the 23 formerly "strict" training-positive pairs and checked the
+actual person matched to each newly added event using simulator IDs **only
+after** scoring. **Seven of 23 positive labels credited the wrong person**;
+16 credited the correct person across just **eight independent physical
+worlds**. All three local double-exit positives survived. This fails the
+earlier ten-distinct-world positive-supervision gate, independently of the
+rejected model's false events. The original actor-audit v1 freeze is an
+invalid, no-result attempt (matcher import error); v2 corrected it before
+replay without changing P065 or the original data. Do not retrain on the
+719-row consumed set, alter historical labels, or promote any of its models.
+Build a new, separately frozen synthetic training population with enough
+*actor-credited* extra crossings, and make this person-credit check a
+pre-training gate. Synthetic actor IDs must never become runtime features.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall

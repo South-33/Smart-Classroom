@@ -1,0 +1,24 @@
+{
+  "actor_credit_classification": {
+    "different_person_wrong_event_credit": 7,
+    "same_person_correct_event_credit": 16
+  },
+  "by_family": {
+    "echo_local_double_exit_clean:same_person_correct_event_credit": 2,
+    "echo_local_double_exit_ghost:same_person_correct_event_credit": 1,
+    "multi_crossing:different_person_wrong_event_credit": 7,
+    "multi_crossing:same_person_correct_event_credit": 13
+  },
+  "date": "2026-11-08",
+  "decision": "diagnose_training_label_integrity_only_no_model_promotion",
+  "freeze_sha256": "97bbcea649718cd4c03d9e2c21c8776dc4bb7b36ebbd757988eae84d6fcbf314",
+  "independent_generated": false,
+  "interpretation": "Canonical event time matching is not proof of physical person ownership; this offline actor-credit audit must not feed hidden actor IDs to runtime or P065.",
+  "kind": "passage_person_pair_actor_credit_v2_result",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "strict_pairs_audited": 23,
+  "true_actor_credited_physical_worlds": 8,
+  "validation_generated": false,
+  "worlds_replayed": 11
+}
