@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "kind": "passage_experiment_harness_improvement",
+  "date": "2026-11-08",
+  "decision": "accept_fail_closed_pre_independent_evidence_coverage_check",
+  "problem": "An actual candidate passed synthetic validation with zero cases of the rare helpful-echo failure, then lost four true exits in independent testing. The model's no-regression-on-helpful-echo check was vacuously true.",
+  "historical_frozen_trial": "helpful-echo-guard-v2-result-20261108.json",
+  "historical_validation": {
+    "old_candidate_gate_pass": true,
+    "double_exit_eligible_worlds": 29,
+    "tp_helping_ghost_cases": 0,
+    "tp_helping_jitter_cases": 0,
+    "fp_causing_ghost_cases": 10,
+    "fp_causing_jitter_cases": 6,
+    "new_evidence_gate_pass": false
+  },
+  "historical_independent_diagnosis_only": {
+    "tp_helping_ghost_cases": 2,
+    "tp_helping_jitter_cases": 2,
+    "helpful_routes_removed": 4,
+    "baseline_tp": 301,
+    "candidate_tp": 297,
+    "baseline_fp": 35,
+    "candidate_fp": 14
+  },
+  "training_only_planning_evidence": {
+    "helpful_cases": 1,
+    "eligible_double_exit_worlds": 57,
+    "illustrative_probability_of_at_least_one_in_29_worlds": 0.4014754501627732,
+    "limits": "Binomial train-only approximation; synthetic worlds may be correlated; source incidence is uncertain and must not select or extend consumed validation cohorts."
+  },
+  "change": {
+    "module": "pipeline/passage/experiment/harness/evidence_coverage.py",
+    "entrypoint": ".\\dev.ps1 validate passage-evidence --receipt <frozen-experiment-result.json>",
+    "pre_independent_runtime_barrier": "require_pre_independent_qualification(receipt)",
+    "policy": "Require at least one TP-helping close-double-exit case in each exact and jitter arm, at least two FP-causing cases in each arm, at least 20 eligible double-exit worlds, internally consistent source counts and a passing event gate. Missing or empty controls fail closed.",
+    "independent_input_used_for_qualification": false,
+    "deploy_changes": false
+  },
+  "verification": {
+    "harness_tests_passed": 14,
+    "end_to_end_historical_exit_code": 2,
+    "end_to_end_controlled_passing_exit_code": 0,
+    "historical_cli_elapsed_ms": 101,
+    "frozen_future_cohort_integrity": "passed",
+    "historical_qualification_changed_in_place": false
+  },
+  "next_use": "Before freezing a new experiment, design enough helpful double-exit examples in its new independent-source validation cohort; after P065-only causal label generation, run this gate before candidate model selection and independent evaluation. Do not retune or append a consumed validation cohort.",
+  "production_action": "none_P065_retained"
+}
