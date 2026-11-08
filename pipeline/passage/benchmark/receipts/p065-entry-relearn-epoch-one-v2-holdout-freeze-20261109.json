@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_entry_one_epoch_v2_pre_independent_synthetic_holdout_freeze",
+  "date": "2026-11-09",
+  "stage": "checkpoint_frozen_before_new_independent_synthetic_holdout",
+  "question": "Does a single epoch of native P065 entry-only synthetic adaptation give safely transferable false-entry reduction without losing any previously matched crossing?",
+  "origin": "The v1 preregistered full-run gate rejected all epochs because negative-family FP reduction of only one at early epochs was below its required two. Post-v1 diagnosis showed epoch 1 did preserve all 112 broad matches, reduce broad FP from 16 to 6 and negative FP from 25 to 24. Rather than change the consumed development gate or promote v1, freeze one epoch and test on new independent seeds with a new explicit gate.",
+  "frozen_teacher_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "candidate_sha256": "be56cfe45491d2ac3de59d535d67269a52fd054032c146857215b1113ade2ab8",
+  "candidate_path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-entry-candidate.pt",
+  "candidate_code": {
+    "path": "pipeline/passage/experiment/orphan_negative_relearn/epoch_one.py",
+    "sha256": "25a41baad9aa995d822f08cfb8d145494eae23972b13e4183f2fe524c1e175f1",
+    "training_source_sha256": "490ce3e4b1c968135ff0f00db0aa74924eb9c6fe211115158eb8994b5f70a8e1"
+  },
+  "negative_spec": {
+    "path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json",
+    "sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6"
+  },
+  "training": {
+    "train_seed": 2026111101,
+    "consumed_dev_seed": 2026111102,
+    "epoch": 1,
+    "optimizer": "existing train_model; AdamW, 5e-5, seed 2026111103, batch16",
+    "weights": "P065 entry trainable, exit expert bit-identical",
+    "source_preservation_weight": 0.75,
+    "train_worlds": 210
+  },
+  "reproduction": {
+    "receipt_path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-fitting.json",
+    "sha256": "7c6675241c2e0849aae105e3cee69f4bfca03dc1d75408bf38334452f405b4a3",
+    "consumed_dev_p065": {
+      "total": {
+        "tp": 112,
+        "fp": 41,
+        "fn": 42,
+        "worlds": 135
+      },
+      "broad": {
+        "tp": 112,
+        "fp": 16,
+        "fn": 42,
+        "worlds": 87
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 25,
+        "fn": 0,
+        "worlds": 48
+      }
+    },
+    "consumed_dev_fixed_epoch_one": {
+      "total": {
+        "tp": 112,
+        "fp": 30,
+        "fn": 42,
+        "worlds": 135
+      },
+      "broad": {
+        "tp": 112,
+        "fp": 6,
+        "fn": 42,
+        "worlds": 87
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 24,
+        "fn": 0,
+        "worlds": 48
+      }
+    },
+    "note": "Exact epoch-one event parity with previously consumed v1 development; not a new independent validation"
+  },
+  "independent_holdout": {
+    "status": "unopened",
+    "seed": 2026111104,
+    "recipe": "0.003 scale, 32 multi,32 continuous,32 local,64 dense,64 tracked physical false-orphan negatives; 10,15,20,30 FPS source randomization",
+    "candidate_action": "score same frozen P065 settlement and thresholds, no new event layer",
+    "strict_gate": "zero previously matched truths lost, broad TP >= P065, broad FP <= P065, negative FP <= P065, at least 3 fewer total FP",
+    "next_action_if_pass": "Only further synthetic physical safety / streaming parity; do not deploy until same frozen real diagnostic and prospective blind cohort qualify",
+    "next_action_if_fail": "Reject this fixed epoch with no real replay"
+  },
+  "policy": "Synthetic-only parameter selection, no real input. All reviewed-real diagnostics remain consumed; November 10?13 fresh blind cohort remains prediction-blind.",
+  "production_action": "none_P065_retained"
+}
