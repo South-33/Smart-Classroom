@@ -1,0 +1,192 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_trajectory_pair_model_before_fresh_validation",
+  "evaluations": [
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 1,
+          "false_positive_pair_selections": 2,
+          "fold": 0,
+          "heldout_positive": 8,
+          "heldout_rows": 195,
+          "proposed_before_assignment": 8,
+          "selected_after_assignment": 4,
+          "threshold": 0.9316390620002747,
+          "train_positive": 15,
+          "train_rows": 524,
+          "true_extra_exit_pairs": 2
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 1,
+          "false_positive_pair_selections": 1,
+          "fold": 1,
+          "heldout_positive": 5,
+          "heldout_rows": 256,
+          "proposed_before_assignment": 5,
+          "selected_after_assignment": 3,
+          "threshold": 0.5855907068977356,
+          "train_positive": 18,
+          "train_rows": 463,
+          "true_extra_exit_pairs": 2
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 0,
+          "false_positive_pair_selections": 0,
+          "fold": 2,
+          "heldout_positive": 10,
+          "heldout_rows": 268,
+          "proposed_before_assignment": 0,
+          "selected_after_assignment": 0,
+          "threshold": 0.9401844011077881,
+          "train_positive": 13,
+          "train_rows": 451,
+          "true_extra_exit_pairs": 0
+        }
+      ],
+      "seed": 2026141301,
+      "summary": {
+        "close_double_exit_pairs": 0,
+        "distinct_true_physical_worlds": 2,
+        "false_positive_pair_selections": 3,
+        "pass": false,
+        "true_extra_exit_pairs": 4
+      }
+    },
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 1,
+          "false_positive_pair_selections": 2,
+          "fold": 0,
+          "heldout_positive": 8,
+          "heldout_rows": 195,
+          "proposed_before_assignment": 8,
+          "selected_after_assignment": 3,
+          "threshold": 0.9305807815322876,
+          "train_positive": 15,
+          "train_rows": 524,
+          "true_extra_exit_pairs": 1
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 1,
+          "false_positive_pair_selections": 2,
+          "fold": 1,
+          "heldout_positive": 5,
+          "heldout_rows": 256,
+          "proposed_before_assignment": 6,
+          "selected_after_assignment": 4,
+          "threshold": 0.6101279721984864,
+          "train_positive": 18,
+          "train_rows": 463,
+          "true_extra_exit_pairs": 2
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 0,
+          "false_positive_pair_selections": 0,
+          "fold": 2,
+          "heldout_positive": 10,
+          "heldout_rows": 268,
+          "proposed_before_assignment": 0,
+          "selected_after_assignment": 0,
+          "threshold": 0.9402209983596802,
+          "train_positive": 13,
+          "train_rows": 451,
+          "true_extra_exit_pairs": 0
+        }
+      ],
+      "seed": 2026141302,
+      "summary": {
+        "close_double_exit_pairs": 0,
+        "distinct_true_physical_worlds": 2,
+        "false_positive_pair_selections": 4,
+        "pass": false,
+        "true_extra_exit_pairs": 3
+      }
+    },
+    {
+      "folds": [
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 0,
+          "false_positive_pair_selections": 4,
+          "fold": 0,
+          "heldout_positive": 8,
+          "heldout_rows": 195,
+          "proposed_before_assignment": 9,
+          "selected_after_assignment": 4,
+          "threshold": 0.930881069732666,
+          "train_positive": 15,
+          "train_rows": 524,
+          "true_extra_exit_pairs": 0
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 1,
+          "false_positive_pair_selections": 1,
+          "fold": 1,
+          "heldout_positive": 5,
+          "heldout_rows": 256,
+          "proposed_before_assignment": 5,
+          "selected_after_assignment": 3,
+          "threshold": 0.6036782727966309,
+          "train_positive": 18,
+          "train_rows": 463,
+          "true_extra_exit_pairs": 2
+        },
+        {
+          "close_double_exit_pairs": 0,
+          "distinct_true_physical_worlds": 0,
+          "false_positive_pair_selections": 0,
+          "fold": 2,
+          "heldout_positive": 10,
+          "heldout_rows": 268,
+          "proposed_before_assignment": 0,
+          "selected_after_assignment": 0,
+          "threshold": 0.9420584307441712,
+          "train_positive": 13,
+          "train_rows": 451,
+          "true_extra_exit_pairs": 0
+        }
+      ],
+      "seed": 2026141303,
+      "summary": {
+        "close_double_exit_pairs": 0,
+        "distinct_true_physical_worlds": 1,
+        "false_positive_pair_selections": 5,
+        "pass": false,
+        "true_extra_exit_pairs": 2
+      }
+    }
+  ],
+  "freeze_sha256": "5eb81d9b73b547b80a63b34c2fd733ed4a11f41b11ac518b79acc89497fd8889",
+  "independent_generated": false,
+  "kind": "passage_person_pair_trajectory_v1_result",
+  "next_action": "Causal 750 ms destination history is insufficient to establish safe person-level event utility; do not tune on these consumed folds.",
+  "passing_seeds": 0,
+  "population": {
+    "cases": {
+      "continuous_stream": 32,
+      "dense_crowd": 32,
+      "local_double_exit": 26,
+      "local_dual_passby": 30,
+      "local_exit_single_confuser": 29,
+      "multi_crossing": 64
+    },
+    "destination_continuation_observed_rows": 678,
+    "distinct_physical_worlds": 108,
+    "pair_rows": 719,
+    "strict_positive_pairs": 23
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "training_data_sha256": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368",
+  "validation_generated": false
+}

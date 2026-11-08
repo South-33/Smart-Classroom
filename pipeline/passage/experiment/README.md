@@ -144,6 +144,21 @@ Do not tune thresholds on these consumed internal heldouts; next work needs
 more informative person/trajectory observations, rich close-double-exit
 physical supervision, and event-level joint assignment/ledger constraints.
 
+**Causal 750 ms trajectory continuation (2026-11-08):** A frozen
+[`trajectory.py`](person_pair_utility/trajectory.py) trial replayed the same
+719 eligible consumed-training pairs. It included 1.5 seconds of source-track
+history, up to 750 ms of destination-track continuation, anonymous pose
+proportions, and a one-to-one source/destination selection. History became
+available for **678/719** destination tracks. In three fixed world-grouped
+training-fold seeds, the 16-unit model selected **2–4** strict extra exits
+but also **3–5** false person pairings, and **zero** protected close-double
+exit recoveries. All three seeds **failed** the preregistered zero-FP and
+close-double-exit gates. No fresh validation or independent set was opened,
+no model was saved for deployment, and P065 was not changed. Do not adjust
+the 750 ms window or model thresholds based on these consumed internal folds.
+The next credible advance requires more independently identified close-exit
+persons, not another small endpoint/trajectory classifier on these worlds.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall
