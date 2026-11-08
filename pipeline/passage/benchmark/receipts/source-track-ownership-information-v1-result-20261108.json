@@ -1,0 +1,847 @@
+{
+  "baseline": {
+    "clean": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 54
+        },
+        "local_double_exit_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 5,
+          "fp": 0,
+          "tp": 27
+        },
+        "local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      "duplicates": 1,
+      "f1": 0.9101123595505618,
+      "fn": 15,
+      "fp": 1,
+      "precision": 0.9878048780487805,
+      "recall": 0.84375,
+      "tp": 81,
+      "wrong_direction": 0
+    },
+    "ghost": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 8,
+          "fp": 0,
+          "tp": 56
+        },
+        "local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 6,
+          "tp": 0
+        },
+        "local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 5,
+          "fp": 0,
+          "tp": 27
+        },
+        "local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        }
+      },
+      "duplicates": 10,
+      "f1": 0.8783068783068784,
+      "fn": 13,
+      "fp": 10,
+      "precision": 0.8924731182795699,
+      "recall": 0.8645833333333334,
+      "tp": 83,
+      "wrong_direction": 0
+    }
+  },
+  "case_details": [
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3233.438,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 53,
+          "source_provenance": true,
+          "source_span_ms": 1760.404,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3351.237,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 53,
+          "source_provenance": true,
+          "source_span_ms": 1757.895,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4335.319,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 2,
+          "source_provenance": true,
+          "source_span_ms": 32.079,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        2
+      ],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0013:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4071.067,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 51,
+          "source_provenance": true,
+          "source_span_ms": 1665.103,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4871.59,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 2,
+          "source_provenance": true,
+          "source_span_ms": 33.482,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        1
+      ],
+      "duplicate_indices": [],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0019:ghost"
+    },
+    {
+      "arm": "clean",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4402.585,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 18,
+          "source_provenance": true,
+          "source_span_ms": 561.195,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 5070.008,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 30,
+          "source_provenance": true,
+          "source_span_ms": 975.662,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        1
+      ],
+      "event_count": 2,
+      "injected_frames": 0,
+      "matched_indices": [
+        0
+      ],
+      "pattern": "local_exit_single_confuser",
+      "truth_count": 1,
+      "world_id": "source-track-ownership-information-v1-0027:clean"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4402.585,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 18,
+          "source_provenance": true,
+          "source_span_ms": 561.195,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 5070.008,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 30,
+          "source_provenance": true,
+          "source_span_ms": 975.662,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        1
+      ],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0
+      ],
+      "pattern": "local_exit_single_confuser",
+      "truth_count": 1,
+      "world_id": "source-track-ownership-information-v1-0027:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4375.57,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 51,
+          "source_provenance": true,
+          "source_span_ms": 1764.531,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4542.063,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 45,
+          "source_provenance": true,
+          "source_span_ms": 1586.38,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 5374.142,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 45,
+          "source_provenance": true,
+          "source_span_ms": 1586.38,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0031:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4069.765,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 73,
+          "source_provenance": true,
+          "source_span_ms": 2697.172,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4901.219,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 2,
+          "source_provenance": true,
+          "source_span_ms": 32.494,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        1
+      ],
+      "duplicate_indices": [
+        1
+      ],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0
+      ],
+      "pattern": "local_exit_single_confuser",
+      "truth_count": 1,
+      "world_id": "source-track-ownership-information-v1-0045:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3305.639,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 62,
+          "source_provenance": true,
+          "source_span_ms": 2138.421,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3574.3,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 52,
+          "source_provenance": true,
+          "source_span_ms": 1802.803,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4378.038,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": null,
+          "source_provenance": false,
+          "source_span_ms": null,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0055:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 2933.426,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 49,
+          "source_provenance": true,
+          "source_span_ms": 1728.346,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3805.895,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 2,
+          "source_provenance": true,
+          "source_span_ms": 33.092,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        1
+      ],
+      "duplicate_indices": [
+        1
+      ],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0
+      ],
+      "pattern": "local_exit_single_confuser",
+      "truth_count": 1,
+      "world_id": "source-track-ownership-information-v1-0081:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3175.378,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 55,
+          "source_provenance": true,
+          "source_span_ms": 2071.109,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3407.172,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 55,
+          "source_provenance": true,
+          "source_span_ms": 2071.109,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4334.898,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 2,
+          "source_provenance": true,
+          "source_span_ms": 33.381,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        2
+      ],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0091:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3435.145,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 47,
+          "source_provenance": true,
+          "source_span_ms": 1630.354,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3637.371,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 51,
+          "source_provenance": true,
+          "source_span_ms": 1670.454,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4508.503,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 47,
+          "source_provenance": true,
+          "source_span_ms": 1630.354,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0127:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4372.765,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 62,
+          "source_provenance": true,
+          "source_span_ms": 2460.433,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 5306.286,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 83,
+          "source_provenance": true,
+          "source_span_ms": 3293.811,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        1
+      ],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0
+      ],
+      "pattern": "local_exit_single_confuser",
+      "truth_count": 1,
+      "world_id": "source-track-ownership-information-v1-0129:ghost"
+    },
+    {
+      "arm": "clean",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4136.836,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 50,
+          "source_provenance": true,
+          "source_span_ms": 1694.94,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4136.836,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 3,
+          "source_provenance": true,
+          "source_span_ms": 68.385,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        1
+      ],
+      "duplicate_indices": [],
+      "event_count": 2,
+      "injected_frames": 0,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0157:clean"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4136.836,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 50,
+          "source_provenance": true,
+          "source_span_ms": 1694.94,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4136.836,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": true,
+          "source_count": 3,
+          "source_provenance": true,
+          "source_span_ms": 68.385,
+          "suppressed": true
+        }
+      ],
+      "dropped_indices": [
+        1
+      ],
+      "duplicate_indices": [],
+      "event_count": 2,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0157:ghost"
+    },
+    {
+      "arm": "ghost",
+      "details": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 2979.434,
+          "event_index": 0,
+          "prior_same_direction_event": false,
+          "short_source": false,
+          "source_count": 47,
+          "source_provenance": true,
+          "source_span_ms": 1667.051,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3111.236,
+          "event_index": 1,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 50,
+          "source_provenance": true,
+          "source_span_ms": 1700.184,
+          "suppressed": false
+        },
+        {
+          "direction": "exit",
+          "emitted_at_ms": 4073.791,
+          "event_index": 2,
+          "prior_same_direction_event": true,
+          "short_source": false,
+          "source_count": 47,
+          "source_provenance": true,
+          "source_span_ms": 1667.051,
+          "suppressed": false
+        }
+      ],
+      "dropped_indices": [],
+      "duplicate_indices": [
+        2
+      ],
+      "event_count": 3,
+      "injected_frames": 2,
+      "matched_indices": [
+        0,
+        1
+      ],
+      "pattern": "local_double_exit",
+      "truth_count": 2,
+      "world_id": "source-track-ownership-information-v1-0187:ghost"
+    }
+  ],
+  "counterfactual": {
+    "clean": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 11,
+          "fp": 0,
+          "tp": 53
+        },
+        "local_double_exit_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_dual_passby_clean": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 5,
+          "fp": 0,
+          "tp": 27
+        },
+        "local_exit_single_confuser_clean": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      "duplicates": 1,
+      "f1": 0.903954802259887,
+      "fn": 16,
+      "fp": 1,
+      "precision": 0.9876543209876543,
+      "recall": 0.8333333333333334,
+      "tp": 80,
+      "wrong_direction": 0
+    },
+    "ghost": {
+      "by_family": {
+        "local_double_exit": {
+          "fn": 10,
+          "fp": 0,
+          "tp": 54
+        },
+        "local_double_exit_ghost": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 0
+        },
+        "local_dual_passby_ghost": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "local_exit_single_confuser": {
+          "fn": 5,
+          "fp": 0,
+          "tp": 27
+        },
+        "local_exit_single_confuser_ghost": {
+          "fn": 0,
+          "fp": 2,
+          "tp": 0
+        }
+      },
+      "duplicates": 6,
+      "f1": 0.8852459016393444,
+      "fn": 15,
+      "fp": 6,
+      "precision": 0.9310344827586207,
+      "recall": 0.84375,
+      "tp": 81,
+      "wrong_direction": 0
+    }
+  },
+  "counts": {
+    "local_double_exit_clean_duplicate_provenance": 0,
+    "local_double_exit_clean_duplicate_suppressed": 0,
+    "local_double_exit_clean_duplicates": 0,
+    "local_double_exit_clean_events": 54,
+    "local_double_exit_clean_other_suppressed": 0,
+    "local_double_exit_clean_truth_suppressed": 1,
+    "local_double_exit_ghost_duplicate_provenance": 5,
+    "local_double_exit_ghost_duplicate_suppressed": 2,
+    "local_double_exit_ghost_duplicates": 6,
+    "local_double_exit_ghost_events": 62,
+    "local_double_exit_ghost_other_suppressed": 0,
+    "local_double_exit_ghost_truth_suppressed": 2,
+    "local_dual_passby_clean_duplicate_provenance": 0,
+    "local_dual_passby_clean_duplicate_suppressed": 0,
+    "local_dual_passby_clean_duplicates": 0,
+    "local_dual_passby_clean_events": 0,
+    "local_dual_passby_clean_other_suppressed": 0,
+    "local_dual_passby_clean_truth_suppressed": 0,
+    "local_dual_passby_ghost_duplicate_provenance": 0,
+    "local_dual_passby_ghost_duplicate_suppressed": 0,
+    "local_dual_passby_ghost_duplicates": 0,
+    "local_dual_passby_ghost_events": 0,
+    "local_dual_passby_ghost_other_suppressed": 0,
+    "local_dual_passby_ghost_truth_suppressed": 0,
+    "local_exit_single_confuser_clean_duplicate_provenance": 1,
+    "local_exit_single_confuser_clean_duplicate_suppressed": 0,
+    "local_exit_single_confuser_clean_duplicates": 1,
+    "local_exit_single_confuser_clean_events": 28,
+    "local_exit_single_confuser_clean_other_suppressed": 0,
+    "local_exit_single_confuser_clean_truth_suppressed": 0,
+    "local_exit_single_confuser_ghost_duplicate_provenance": 4,
+    "local_exit_single_confuser_ghost_duplicate_suppressed": 2,
+    "local_exit_single_confuser_ghost_duplicates": 4,
+    "local_exit_single_confuser_ghost_events": 31,
+    "local_exit_single_confuser_ghost_other_suppressed": 0,
+    "local_exit_single_confuser_ghost_truth_suppressed": 0
+  },
+  "data_policy": "synthetic information only; no training or real-footage use",
+  "date": "2026-11-08",
+  "decision": "close_short_source_age_ownership_rule",
+  "freeze_sha256": "5c496a735c5e0116e42e1256ac0f20a12ef26c3c920d75406e084ae08ba18458",
+  "gate": {
+    "added_fp": 0,
+    "checks": {
+      "duplicate_suppression": true,
+      "ghost_duplicate_population": true,
+      "no_new_fp": true,
+      "no_truth_loss": false,
+      "source_provenance": true
+    },
+    "ghost_duplicate_provenance_rate": 0.9,
+    "ghost_duplicates_suppressed": 4,
+    "ghost_extra_duplicate_baseline": 9,
+    "pass": false,
+    "true_crossings_lost": 3
+  },
+  "kind": "passage_source_track_ownership_information_v1_result",
+  "next_action": "If supported, freeze genuinely new train/validation/independent seeds and design a causal production-safe source-provenance decision; otherwise reject the rule without tuning on these examples.",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
