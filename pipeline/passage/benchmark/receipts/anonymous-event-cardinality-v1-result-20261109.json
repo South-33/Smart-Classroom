@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_event_cardinality_v1_result",
+  "date": "2026-11-09",
+  "decision": "rejected_at_synthetic_development_safety_gate",
+  "evaluation_stage": "independent_synthetic_development_after_positive_smoke",
+  "production_action": "none_P065_retained",
+  "source_revision": "b4a248b1",
+  "trial": {
+    "path": "pipeline/passage/experiment/anonymous_event_cardinality/run.py",
+    "sha256": "6e7a9a26309a1531d3f40ae9e4de1cf17271da6b2bda18c82a3766815806350e",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.anonymous_event_cardinality.run --workers 4 --epochs 30",
+    "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "selected_epoch": 29,
+    "selection": "minimum development false positives among thresholds without any loss of matched true crossings; otherwise abstain"
+  },
+  "data": {
+    "origin": "synthetic_only",
+    "train_seed": 2026110932,
+    "train_worlds": 209,
+    "development_seed": 2026110933,
+    "development_worlds": 114,
+    "holdout_seed": 2026110934,
+    "holdout_status": "aborted_during_generation_after_development_failure_not_scored",
+    "holdout_opened_for_model_selection": false,
+    "reviewed_real_used": false,
+    "contaminated_person_pair_folds_used": false
+  },
+  "development": {
+    "baseline": {"tp": 157, "fp": 24, "fn": 36, "duplicates": 12, "wrong_direction": 4, "precision": 0.8674033149171271, "recall": 0.8134715025906736},
+    "candidates": [
+      {"confidence": 0.7, "tp": 137, "fp": 6, "fn": 56, "duplicates": 2},
+      {"confidence": 0.8, "tp": 140, "fp": 7, "fn": 53, "duplicates": 3},
+      {"confidence": 0.9, "tp": 149, "fp": 10, "fn": 44, "duplicates": 4},
+      {"confidence": 0.95, "tp": 152, "fp": 13, "fn": 41, "duplicates": 5},
+      {"confidence": 0.98, "tp": 153, "fp": 16, "fn": 40, "duplicates": 6}
+    ],
+    "selected_confidence": 1.0,
+    "selected_action": "abstain_no_change"
+  },
+  "information_oracle": {
+    "stage": "post_rejection_diagnosis_on_consumed_development_worlds_only",
+    "method": "Use the anonymous truth matcher to give each event group its correct count and direction, but retain the earliest P065 emissions of each direction. This is not a deployable model.",
+    "groups_with_excess_events": 23,
+    "excess_events": 24,
+    "oracle": {"tp": 153, "fp": 4, "fn": 40, "duplicates": 4, "precision": 0.9745222929936306, "recall": 0.7927461139896373},
+    "previously_matched_truths_lost": 4,
+    "loss_families": {"dense_crowd": 4},
+    "interpretation": "Even perfect group cardinality followed by keeping the earliest matching-direction emissions loses four genuine crossing truths. Count accuracy is insufficient when a false early P065 event competes with a later true one. The next mechanism needs event-level selection, not a larger count head."
+  },
+  "reason": "Small-smoke recall-safe precision gain failed to transfer to a larger independently generated development population. All nontrivial thresholds sacrificed true crossings. A consumed-development oracle proves a structural selection defect: which competing event is retained matters independently of the group count.",
+  "next_action": "Test a new anonymous event-level quality/selection representation with a null option and group-level cardinality constraints on fresh synthetic world seeds. Do not tune thresholds on these consumed development worlds; keep the model out of production and the Nov 10-13 clock cohort prediction-blind."
+}
