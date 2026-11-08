@@ -1,0 +1,101 @@
+{
+  "architecture": "Exactly P065, with its final exit causal convolutional block and exit head trainable; all other network parameters, decoder, support, settlement, thresholds and entry behavior fixed.",
+  "data_policy": "synthetic-only train/validation/independent selection; independent generated only after validation gate; reviewed real held until frozen candidate passes",
+  "date": "2026-11-08",
+  "independent_gate": "Candidate frozen on validation; newly generated independent worlds must meet the same non-regression checks plus >=2 ghost FP reduction; no re-selection on independent.",
+  "kind": "passage_echo_exit_relearn_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 16,
+    "broad_independent_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "broad_scale": 0.001,
+    "broad_source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "broad_train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 12
+    },
+    "broad_validation_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "dataset_workers": 2,
+    "echo_arms": [
+      "clean",
+      "ghost"
+    ],
+    "echo_frames": 2,
+    "echo_independent_worlds": 96,
+    "echo_train_worlds": 192,
+    "echo_validation_worlds": 96,
+    "epochs": 10,
+    "independent_broad_seed": 2026133503,
+    "independent_echo_seed": 2026133513,
+    "learning_rate": 0.0003,
+    "min_independent_echo_fp_reduction": 2,
+    "min_overall_error_reduction": 2,
+    "min_validation_echo_baseline_duplicates": 2,
+    "min_validation_echo_baseline_fp": 2,
+    "min_validation_echo_fp_reduction": 2,
+    "model_seed": 2026133521,
+    "source_preservation_weight": 0.5,
+    "train_broad_seed": 2026133501,
+    "train_echo_seed": 2026133511,
+    "trainable": [
+      "exit_expert.temporal.final",
+      "exit_expert.head"
+    ],
+    "validation_broad_seed": 2026133502,
+    "validation_echo_seed": 2026133512
+  },
+  "question": "Can P065's own final exit causal block and head learn to suppress independently reproduced false second crossing peaks under a fixed brief source echo without losing true same-direction multiplicity?",
+  "schema_version": 1,
+  "sources": {
+    "curriculum": "c8462be6b705cf2901b0c931fb1076bf32f89b5c27f875ea36b2c83ed4a44498",
+    "echo_helper": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "echo_replication": "fdc389d02ec976c332a89173e4560ccabfa833735b03ba62b212661ab33fb83c",
+    "launcher": "50ed5fb3b59876ec91eda5e163f69e1ce018fb90084a62f54db0758ce60ccc1f",
+    "negative_control": "349affb8f6fc60f1e20a369ec3d41d0eb6469ccc2a139ddd1b33b35479b47f26",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "route_helper": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "source_tapes": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "training": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "worlds": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  },
+  "status": "frozen_before_training_synthetic_generation",
+  "technical_smoke": {
+    "initial_p065_parity_max_abs": 0.0,
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "trainable_names": [
+      "exit_expert.temporal.5.conv.weight",
+      "exit_expert.temporal.5.conv.bias",
+      "exit_expert.temporal.5.norm.weight",
+      "exit_expert.temporal.5.norm.bias",
+      "exit_expert.head.0.weight",
+      "exit_expert.head.0.bias",
+      "exit_expert.head.2.weight",
+      "exit_expert.head.2.bias"
+    ],
+    "trainable_parameters": 34404
+  },
+  "training_data": "Prediction-independent synthetic broad worlds plus paired clean/2-frame-source-ghost local worlds; each pair gets separate stream/truth keys to prevent cross-arm matching.",
+  "validation_gate": "Epoch >0, baseline ghost FP and duplicates each >=2, selected ghost FP reduction >=2, full FP+FN reduction >=2, overall TP nondecreasing, FP/duplicates/wrong-direction nonincreasing, protected broad and clean/ghost family FP+FN nonincreasing."
+}
