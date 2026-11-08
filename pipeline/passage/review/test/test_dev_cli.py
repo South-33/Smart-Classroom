@@ -59,9 +59,10 @@ def test_passage_job_reports_latest_committed_decision_after_file_times_change(t
     checkout = _review_checkout(tmp_path, "")
     receipts = checkout / "pipeline/passage/benchmark/receipts"
     receipts.mkdir(parents=True)
-    older = receipts / "first-trial-20261106.json"
-    newer = receipts / "second-trial-20261107.json"
-    for path, decision in ((older, "rejected"), (newer, "interrupted")):
+    older = receipts / "first-trial-result-20261106.json"
+    newer = receipts / "second-trial-result-20261107.json"
+    audit = receipts / "later-tooling-audit-20261108.json"
+    for path, decision in ((older, "rejected"), (newer, "interrupted"), (audit, "accepted")):
         path.write_text(json.dumps({"decision": decision, "reason": path.stem}), encoding="utf-8")
         subprocess.run(["git", "add", str(path)], cwd=checkout, check=True)
         subprocess.run(

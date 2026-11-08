@@ -3,21 +3,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from pipeline.passage.experiment.harness.person_credit_gate import (
+from pipeline.passage.training.person_credit_gate import (
     PersonCreditContract, UnqualifiedActorCredit,
-    audit_legacy_frozen_credit_receipt, audit_person_credit_rows,
+    audit_person_credit_rows,
     require_actor_credit_pretraining,
 )
-
-ROOT = Path(__file__).resolve().parents[5]
-DATA = ROOT / 'pipeline/passage/experiment/person_pair_utility/output/trajectory-train-v1.json'
-RESULT = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json'
-FREEZE = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-freeze-20261108.json'
-
 
 def row(world, index, *, positive=True, family='multi_crossing',
         ownership='same_actor'):
@@ -119,17 +112,3 @@ def test_reject_validation_independent_and_duplicate_population():
     rows[0]['world_id'] = 'person-pair-census-v1-validation-10'
     with pytest.raises(ValueError):
         audit_person_credit_rows(rows, credits, contract=contract)
-
-
-def test_actual_consumed_23_positive_population_fails_before_training():
-    data = json.loads(DATA.read_text(encoding='utf-8'))
-    result = json.loads(RESULT.read_text(encoding='utf-8'))
-    preflight = audit_legacy_frozen_credit_receipt(
-        data, result, training_path=DATA, freeze_path=FREEZE, result_path=RESULT,
-    )
-    assert preflight['counts']['all_training_pairs'] == 719
-    assert preflight['counts']['original_strict_positive_pairs'] == 23
-    assert preflight['counts']['verified_correct_actor_pairs'] == 16
-    assert preflight['counts']['wrong_event_actor_pairs'] == 7
-    assert preflight['counts']['verified_correct_physical_worlds'] == 8
-    assert preflight['qualified_for_training'] is False

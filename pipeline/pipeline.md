@@ -762,7 +762,7 @@ One bounded durability worker handles blocking `fsync` after the writer flushes
 its one-second checkpoint. Only one checkpoint may be pending; failures fail
 the session, and stop waits for completion. See the [durability measurement](../jetson/receipts/recorder-durability-overlap-accepted-20261014.json).
 
-Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
+Low-rate background helps diagnose missed triggers. Paired bottom contact saves candidate interactions at higher rate. Scheduled audit windows sample independently of Passage predictions and provide coverage beyond the contact trigger. Use the selected config for the audit schedule. Account for unavailable input and cadence gaps before using the audit as accuracy evidence. See [Passage recording review](passage/passage.md#recording-review).
 
 A candidate face that queues into the native gallery also keeps one bounded
 high-rate **background** window for that tracker epoch, using the same

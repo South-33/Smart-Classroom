@@ -1,1 +1,0 @@
-"""Rescue-protection regression tests."""

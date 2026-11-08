@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from pipeline.passage.experiment.harness.evidence_coverage import (
+from pipeline.passage.training.evidence_coverage import (
     CoverageContract,
     audit_helpful_echo_population,
     audit_pre_independent_receipt,
@@ -18,7 +18,7 @@ from pipeline.passage.experiment.harness.evidence_coverage import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[3]
 HISTORICAL = (
     ROOT / "pipeline/passage/benchmark/receipts/helpful-echo-guard-v2-result-20261108.json"
 )
@@ -165,7 +165,7 @@ def test_future_runner_barrier_raises_before_independent_on_empty_helpful_class(
 def test_cli_end_to_end_returns_useful_success_and_failure_exit_codes(tmp_path: Path):
     passing = tmp_path / "passing.json"
     passing.write_text(json.dumps(_powered()), encoding="utf-8")
-    command = [sys.executable, "-m", "pipeline.passage.experiment.harness.evidence_coverage", "--receipt"]
+    command = [sys.executable, "-m", "pipeline.passage.training.evidence_coverage", "--receipt"]
     good = subprocess.run([*command, str(passing)], cwd=ROOT, text=True, capture_output=True, check=False)
     assert good.returncode == 0, good.stderr
     assert json.loads(good.stdout)["safe_to_open_independent"] is True

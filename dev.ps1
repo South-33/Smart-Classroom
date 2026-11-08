@@ -30,7 +30,7 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 # their subcommands, so adding a Passage action does not require editing here.
 $validationCommands = [ordered]@{
     "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
-    "passage-evidence" = @{ Args = @("-m", "pipeline.passage.experiment.harness.evidence_coverage"); Summary = "Reject Passage validation cohorts missing causal recall-risk cases before independent testing" }
+    "passage-evidence" = @{ Args = @("-m", "pipeline.passage.training.evidence_coverage"); Summary = "Reject Passage validation cohorts missing causal recall-risk cases before independent testing" }
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
