@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "passage_directional_role_edge_neural_orphan_v3_synthetic_result",
+  "date": "2026-11-09",
+  "decision": "rejected_independent_synthetic_holdout_no_recall_gain",
+  "reason": "Ordered two-camera count edges rescued one previously missed crossing in 191 validation worlds but zero in the independently seeded 191-world holdout. Do not escalate this rule to real replay or production.",
+  "hypothesis": "Require independent source-camera departure and destination-camera arrival near a frozen high-confidence neural peak; do not assign the two changes to one physical person.",
+  "motivation_only": "Previously reviewed real diagnostic exposed a high-confidence orphan false entry with no nearby count edges; used to choose a causal evidence family, not calibrate the gate.",
+  "data_origin": "synthetic_only",
+  "source": {
+    "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/role_edge_trial.py",
+    "sha256": "85a89ac986db6333b55312cfdb77cd2b62222be613072b9dd89237aad34d375e",
+    "frozen_teacher_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "rule": {
+    "neural_gate": "unchanged frozen v2 confidence >= 0.70, 2000ms same-direction peer exclusion, 5000ms emission delay",
+    "role_edges": "require source-role departure followed within 3000ms by destination-role arrival; both edges within +/-3000ms of neural evidence; no masked replacement edges; no identity pairing"
+  },
+  "run": "python -m pipeline.passage.experiment.anonymous_neural_orphan_rescue.role_edge_trial --smoke --workers 4; then --workers 4",
+  "smoke": {
+    "validation_seed": 2026111071,
+    "worlds": 69,
+    "baseline_tp": 91,
+    "candidate_tp": 91,
+    "additional_fp": 0,
+    "holdout": "unopened_after_validation_rejection"
+  },
+  "full": {
+    "validation_seed": 2026111071,
+    "holdout_seed": 2026111072,
+    "validation": {
+      "worlds": 191,
+      "baseline": {
+        "tp": 246,
+        "fp": 60,
+        "fn": 73
+      },
+      "challenger": {
+        "tp": 247,
+        "fp": 60,
+        "fn": 72
+      },
+      "new_proposals": 1
+    },
+    "holdout": {
+      "worlds": 191,
+      "baseline": {
+        "tp": 262,
+        "fp": 56,
+        "fn": 59
+      },
+      "challenger": {
+        "tp": 262,
+        "fp": 56,
+        "fn": 59
+      },
+      "new_proposals": 0
+    }
+  },
+  "source_bound_results": {
+    "smoke": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v3-role-edges-smoke.json",
+      "sha256": "37eb6b688452e1de164bad0dbfffad8e5d170a7861e80d6b1b0d49679552311c"
+    },
+    "full": {
+      "path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/output/v3-role-edges-full.json",
+      "sha256": "71f7f043c7de314a6c8fdf3c4e51f48c9954724c18f9cb12f73424d03c512bdc"
+    }
+  },
+  "diagnostic_after_rejection": {
+    "method": "reapply original frozen v2 orphan rule to the same consumed synthetic v3 populations; these are diagnostics, not new selection/holdout",
+    "v2_extra_true_crossings": {
+      "validation": 7,
+      "holdout": 4
+    },
+    "v2_new_false_events": {
+      "validation": 0,
+      "holdout": 0
+    },
+    "directional_edge_presence": "11/11 recovered synthetic orphans had at least one correctly directed role count edge; only 1/7 validation and 0/4 holdout had a usable ordered two-role pair",
+    "edge_presence_by_population": {
+      "validation": {
+        "source_and_destination": 2,
+        "source_only": 1,
+        "destination_only": 4
+      },
+      "holdout": {
+        "source_and_destination": 1,
+        "source_only": 1,
+        "destination_only": 2
+      }
+    }
+  },
+  "next_bet": "Freeze a one-sided direction-consistent role-edge gate, without threshold tuning, and test on new independent synthetic seeds. Do not open another reviewed-real comparison before an independent synthetic safety gate. Prioritize prospective Nov 10-13 blind native footage.",
+  "production_action": "none_P065_retained",
+  "fresh_blind_cohort": "Nov 10-13 1440 cells verified intact; no predictions opened or labels claimed"
+}
