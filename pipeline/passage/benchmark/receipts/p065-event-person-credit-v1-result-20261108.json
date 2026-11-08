@@ -1,0 +1,525 @@
+{
+  "by_family": {
+    "echo_local_double_exit_clean": {
+      "baseline_canonical_truth_matches": 21,
+      "baseline_events": 21,
+      "cross_person_support_tracks": 3,
+      "events_with_both_support_actors_resolved": 18,
+      "missing_or_ambiguous_support_actor": 3,
+      "supported_same_person_true_event": 4,
+      "truth_crossings": 22,
+      "wrong_person_canonical_credit": 11
+    },
+    "echo_local_double_exit_ghost": {
+      "anonymous_unmatched_event": 3,
+      "baseline_canonical_truth_matches": 21,
+      "baseline_events": 24,
+      "cross_person_support_tracks": 3,
+      "events_with_both_support_actors_resolved": 18,
+      "missing_or_ambiguous_support_actor": 3,
+      "supported_same_person_true_event": 4,
+      "truth_crossings": 22,
+      "wrong_person_canonical_credit": 11
+    },
+    "multi_crossing": {
+      "anonymous_unmatched_event": 3,
+      "baseline_canonical_truth_matches": 43,
+      "baseline_events": 46,
+      "cross_person_support_tracks": 14,
+      "events_with_both_support_actors_resolved": 31,
+      "missing_or_ambiguous_support_actor": 13,
+      "supported_same_person_true_event": 14,
+      "truth_crossings": 54,
+      "wrong_person_canonical_credit": 2
+    }
+  },
+  "cases": [
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0001:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0001:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0007:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0007:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0013:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0013:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0025:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "anonymous_unmatched_event": 1,
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-local-0025:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0031:echo_clean",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0031:echo_ghost",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0037:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "anonymous_unmatched_event": 1,
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-local-0037:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1
+      },
+      "baseline_canonical_truth_matches": 1,
+      "baseline_events": 1,
+      "case_id": "person-pair-credit-v4-train-local-0043:echo_clean",
+      "events_with_both_support_actors_resolved": 0,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1
+      },
+      "baseline_canonical_truth_matches": 1,
+      "baseline_events": 1,
+      "case_id": "person-pair-credit-v4-train-local-0043:echo_ghost",
+      "events_with_both_support_actors_resolved": 0,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0049:echo_clean",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0049:echo_ghost",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0055:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0055:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0061:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0061:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-local-0067:echo_clean",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_clean",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "anonymous_unmatched_event": 1,
+        "wrong_person_canonical_credit": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-local-0067:echo_ghost",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "echo_local_double_exit_ghost",
+      "truth_crossings": 2
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0000",
+      "events_with_both_support_actors_resolved": 3,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "supported_same_person_true_event": 2
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0001",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0002",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0003",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {},
+      "baseline_canonical_truth_matches": 0,
+      "baseline_events": 0,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0004",
+      "events_with_both_support_actors_resolved": 0,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0005",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "supported_same_person_true_event": 3
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0006",
+      "events_with_both_support_actors_resolved": 3,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0007",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 2
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0008",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "wrong_person_canonical_credit": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0009",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "anonymous_unmatched_event": 2,
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 5,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0010",
+      "events_with_both_support_actors_resolved": 3,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0011",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "anonymous_unmatched_event": 1,
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 4,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0012",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0013",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 3
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0014",
+      "events_with_both_support_actors_resolved": 3,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0015",
+      "events_with_both_support_actors_resolved": 2,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "missing_or_ambiguous_support_actor": 2,
+        "supported_same_person_true_event": 1
+      },
+      "baseline_canonical_truth_matches": 3,
+      "baseline_events": 3,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0016",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    },
+    {
+      "actor_credit_outcomes": {
+        "cross_person_support_tracks": 1,
+        "missing_or_ambiguous_support_actor": 1
+      },
+      "baseline_canonical_truth_matches": 2,
+      "baseline_events": 2,
+      "case_id": "person-pair-credit-v4-train-multi_crossing-0017",
+      "events_with_both_support_actors_resolved": 1,
+      "family": "multi_crossing",
+      "truth_crossings": 3
+    }
+  ],
+  "date": "2026-11-08",
+  "freeze_sha256": "b7098658a9a1dced1f94fc540be12500051fcaf1be20c2aef326f4321c51c47c",
+  "interpretation": "Existing P065 event source/arrival payload is a runtime-causal candidate for explicit event ownership. Anonymous canonical time matches must not be treated as identity proof.",
+  "kind": "passage_p065_event_person_credit_v1_result",
+  "no_new_validation_or_independent": true,
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "anonymous_unmatched_event": 6,
+    "baseline_canonical_truth_matches": 85,
+    "baseline_events": 91,
+    "cross_person_support_tracks": 20,
+    "events_with_both_support_actors_resolved": 67,
+    "missing_or_ambiguous_support_actor": 19,
+    "supported_same_person_true_event": 22,
+    "truth_crossings": 98,
+    "wrong_person_canonical_credit": 24
+  },
+  "worlds_replayed": 40
+}

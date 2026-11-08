@@ -51,14 +51,40 @@ correct exits and selected **5–7 false or unresolved pairs**. Both failed
 **all three seeds**, so no checkpoint, fresh validation or independent set was
 opened. Neither should be promoted or tuned on these consumed internal folds.
 
-**Next research bet:** Build an explicit **multi-person instance and event
-allocator** from synchronized causal observations. It must assign distinct
-physical people and P065 event credit together, preserve close exits even
-when support edges or track IDs overlap, and allow an unmatched/no-event
-option. Do not retry the rejected per-pair MLP thresholds. Freeze new training
-and mechanism-specific validation before testing a changed architecture. Keep
-the 99% precision/95% recall requirements and independent blind real review
-as deployment gates. Simulator actor IDs are labels only, never runtime inputs.
+**Event-level assignment has also failed the safety gate.** A frozen
+[causal graph and exact-one-person-event trial](../benchmark/receipts/person-pair-event-allocator-v1-result-20261108.json)
+found that the 69 verified pairs represented only **49 unique person-events
+across individual synthetic scene arms** (39 after pairing clean/ghost physical
+worlds). Seventeen event groups had multiple alternative positive pairs.
+Exact bipartite matching avoided selecting any duplicate person-events, but
+the model still selected **5, 11 and 12 false pairs** while recovering **8,
+3 and 5** distinct person-events across three fixed grouped training seeds.
+All seeds failed. The matching result used the whole scene, which is not yet a
+deployable causal online algorithm. No fresh validation or checkpoint exists.
+
+**P065 event support does not prove the event's physical actor.** A separately
+frozen [source/arrival event audit](../benchmark/receipts/p065-event-person-credit-v1-result-20261108.json)
+replayed 40 preselected v4 synthetic training scenes. P065 emitted 91 events;
+the canonical *anonymous direction/time* matcher called 85 true. Among those
+91 events, **22** had both supporting tracks physically consistent with the
+canonically credited actor, **24** credited a different person despite
+same-person supports, **20** contained tracks from different people, **19**
+lacked unambiguous support attribution, and **6** were unmatched by the
+anonymous scorer. These categories are exclusive. **This is not a new
+real-world precision result or 69 counting errors**: P065 counts anonymous
+crossings, and support tracks can provide scene corroboration without proving
+identity. It does invalidate treating the support pair or anonymous time
+match as a ground-truth person-instance event owner.
+
+**Next research bet:** Reframe the remaining Passage problem as **scene-level
+crossing cardinality and direction** with explicit competing physical tracks
+and an unmatched/no-event option. Avoid training a rescue head against
+supposed P065 person ownership from anonymous time matches. First establish
+which independently reviewed *real* missed crossings and duplicates are
+visible in paired native-rate footage, then freeze a mechanism and new
+validation; protect close doubles and hard negatives. Independent blind real
+review and the 99%/95% bar remain required for any production change.
+Synthetic actor IDs are offline labels only, never runtime inputs.
 
 The v4 actor-credit dataset and trajectory vectors are **locally archived**
 under `person_pair_utility/data/` (ignored, checksums in receipts) as well as
@@ -90,6 +116,8 @@ were from one evaluation set.
 | Person match + conditional utility | Recovered some close exits, but also 11-13 false pairs per grouped seed | [Dual task](../benchmark/receipts/person-pair-dual-task-v1-result-20261108.json) |
 | Corrected-label endpoint model | 3–6 correct exits but 9–14 false/unresolved pairs per seed | [v4 endpoint](../benchmark/receipts/person-pair-actor-credit-ranker-v1-result-20261108.json) |
 | Corrected-label causal history model | 1–3 correct exits but 5–7 false/unresolved pairs per seed | [v4 trajectory](../benchmark/receipts/person-pair-actor-credit-trajectory-v1-result-20261108.json) |
+| Exactly-one scene graph | 3–8 distinct events but 5–12 false selections, zero passing seeds | [Event allocator](../benchmark/receipts/person-pair-event-allocator-v1-result-20261108.json) |
+| P065 event support as person-owner label | Only 22/91 emitted events had supports matching the canonically credited person on a fixed synthetic sample | [P065 ownership audit](../benchmark/receipts/p065-event-person-credit-v1-result-20261108.json) |
 | P065 edge/track ownership veto | Suppressed genuine second exits: 3/24 (edge), 11/24 (track), on repeated fold selections | [Ownership rejection](../benchmark/receipts/person-pair-event-ownership-v1-gate-audit-20261108.json) |
 | Anonymous event-utility credit | 7/23 positive training labels matched another person's crossing | [Actor-credit result](../benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json) |
 
