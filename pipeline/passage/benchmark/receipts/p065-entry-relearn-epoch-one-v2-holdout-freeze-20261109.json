@@ -10,7 +10,7 @@
   "candidate_path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-entry-candidate.pt",
   "candidate_code": {
     "path": "pipeline/passage/experiment/orphan_negative_relearn/epoch_one.py",
-    "sha256": "25a41baad9aa995d822f08cfb8d145494eae23972b13e4183f2fe524c1e175f1",
+    "sha256": "e844c46f9b6442f1f893f7cee03c82ac21d3548ae30c1af8e44fdff274c56a45",
     "training_source_sha256": "490ce3e4b1c968135ff0f00db0aa74924eb9c6fe211115158eb8994b5f70a8e1"
   },
   "negative_spec": {
@@ -81,5 +81,13 @@
     "next_action_if_fail": "Reject this fixed epoch with no real replay"
   },
   "policy": "Synthetic-only parameter selection, no real input. All reviewed-real diagnostics remain consumed; November 10?13 fresh blind cohort remains prediction-blind.",
-  "production_action": "none_P065_retained"
+  "production_action": "none_P065_retained",
+  "pre_holdout_launch_correction": {
+    "status": "repaired_before_any_holdout_data_was_opened",
+    "error": "KeyError: teacher_sha256 in freeze-binding verification, because freeze names the same key frozen_teacher_sha256. No example build or scoring started.",
+    "prior_source_sha256": "25a41baad9aa995d822f08cfb8d145494eae23972b13e4183f2fe524c1e175f1",
+    "revised_source_sha256": "e844c46f9b6442f1f893f7cee03c82ac21d3548ae30c1af8e44fdff274c56a45",
+    "training_and_frozen_candidate_sha256_unchanged": true,
+    "holdout_seed_unchanged": true
+  }
 }

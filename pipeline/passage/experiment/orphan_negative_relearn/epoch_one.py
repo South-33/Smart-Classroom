@@ -118,7 +118,7 @@ def holdout_candidate(workers):
     device = torch.device("cuda")
     teacher, meta, original_sha = load_scene_crossing_checkpoint(TEACHER)
     candidate, candidate_meta, candidate_sha = load_scene_crossing_checkpoint(CANDIDATE)
-    if original_sha != binding["teacher_sha256"] or candidate_sha != binding["candidate_sha256"]:
+    if original_sha != binding["frozen_teacher_sha256"] or candidate_sha != binding["candidate_sha256"]:
         raise ValueError("Original model or candidate changed")
     teacher, candidate = teacher.cuda().eval(), candidate.cuda().eval()
     # New physical worlds and new observation FPS, never used in optimization.
