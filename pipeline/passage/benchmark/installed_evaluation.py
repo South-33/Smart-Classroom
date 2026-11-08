@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 import time
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 import torch
 from pipeline.passage.scene_crossing import (
     DECISION_DELAY_MS,
@@ -575,6 +575,10 @@ def evaluate_installed_scene_crossing(
     ground_truth_path: Path,
     model_path: Path,
     fixed_feature_hz: float | None = None,
+    event_transform: Callable[
+        [Sequence[SettledEvent], Sequence[Mapping[str, Any]], SceneCrossingRuntime],
+        Sequence[SettledEvent],
+    ] | None = None,
 ) -> dict[str, Any]:
     runtime_source_sha256 = source_bindings(scored_runtime_only=True)
     truth = json.loads(ground_truth_path.read_text(encoding="utf-8"))
@@ -666,13 +670,22 @@ def evaluate_installed_scene_crossing(
         stream_id=str(truth.get("session_id", "installed-scene-crossing")),
     )
     require_stable_source_binding(runtime_source_sha256, scored_runtime_only=True)
-    metrics = _score_settled_events(events, truth)
+    baseline_metrics = _score_settled_events(events, truth)
+    if event_transform is not None:
+        # The callback receives neural scores and settled outputs, never truth.
+        # Both candidates are scored once against the same bound review scope.
+        events = tuple(event_transform(events, tuple(score_trace), runtime))
+        if any(not isinstance(event, SettledEvent) for event in events):
+            raise TypeError("offline event_transform must return settled events")
+        metrics = _score_settled_events(events, truth)
+    else:
+        metrics = baseline_metrics
     score_diagnostics = _scene_crossing_score_diagnostics(
         score_trace,
         truth=truth,
         thresholds=runtime.thresholds,
     )
-    return {
+    result = {
         "schema_version": 1,
         "purpose": "Evaluate complete anonymous joint-scene Passage runtime on reviewed installed traces",
         "session_id": str(truth.get("session_id", "")),
@@ -736,6 +749,9 @@ def evaluate_installed_scene_crossing(
             "Events outside reviewed positive or hard-negative intervals remain explicitly unlabelled.",
         ],
     }
+    if event_transform is not None:
+        result["baseline_metrics"] = baseline_metrics
+    return result
 
 
 def _extend_bounded_history(

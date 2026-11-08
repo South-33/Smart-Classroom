@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_neural_orphan_rescue_v2_synthetic_gate",
+  "date": "2026-11-09",
+  "decision": "promising_synthetic_only_real_diagnostic_pending",
+  "reason": "The precommitted very-high-confidence orphan rescue preserved all existing matched crossings and added no false events on independent 69-world smoke validation/holdout and 191-world full validation/holdout. The full independent holdout gained five additional matched crossings; five-second delayed rescue does not improve three-second deadline recall.",
+  "candidate": {
+    "source_revision": "024d2f4f",
+    "rule_path": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/run.py",
+    "rule_sha256": "c56f09f4ec2344ef1d84f0635994d5886d5df749c496dcc4d02d63983d5698fc",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "minimum_neural_confidence": 0.70,
+    "settled_peer_exclusion_ms": 2000,
+    "output_delay_ms": 5000,
+    "new_weights": false,
+    "person_identification": false
+  },
+  "data_origin": "synthetic_only",
+  "real_labels_used_for_selection": false,
+  "smoke": {
+    "validation": {"seed": 2026111051, "worlds": 69, "baseline": {"tp": 80, "fp": 26, "fn": 36}, "candidate": {"tp": 82, "fp": 26, "fn": 34}},
+    "holdout": {"seed": 2026111052, "worlds": 69, "baseline": {"tp": 93, "fp": 9, "fn": 25}, "candidate": {"tp": 94, "fp": 9, "fn": 24}}
+  },
+  "full": {
+    "validation": {
+      "seed": 2026111061,
+      "worlds": 191,
+      "truths": 312,
+      "baseline": {"tp": 263, "fp": 65, "fn": 49, "precision": 0.801829268292683, "recall": 0.842948717948718},
+      "candidate": {"tp": 265, "fp": 65, "fn": 47, "precision": 0.803030303030303, "recall": 0.8493589743589743},
+      "new_true_events": 2,
+      "new_false_events": 0
+    },
+    "holdout": {
+      "seed": 2026111062,
+      "worlds": 191,
+      "truths": 315,
+      "baseline": {"tp": 250, "fp": 52, "fn": 65, "precision": 0.8278145695364238, "recall": 0.7936507936507936},
+      "candidate": {"tp": 255, "fp": 52, "fn": 60, "precision": 0.8306188925081434, "recall": 0.8095238095238095},
+      "new_true_events": 5,
+      "new_false_events": 0,
+      "previously_matched_truths_lost": 0,
+      "within_3000_ms": {"baseline_tp": 249, "candidate_tp": 249}
+    }
+  },
+  "reviewed_real_comparison_freeze": {
+    "purpose": "Previously reviewed diagnostic only; not independent prospective headline evidence",
+    "manifest": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+    "manifest_sha256": "352aa988599be734dede9ccba534652775d6d6a87d40ce60c45cc893b21a8598",
+    "p065_control_report": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "p065_control_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "replay_adapter": "pipeline/passage/experiment/anonymous_neural_orphan_rescue/real_replay.py",
+    "replay_adapter_sha256": "9df59d5f1276c035a72ebd4e7f3bda43f3e73711ad5bbacb73f72e1cfaac62cd",
+    "replay_owner_sha256": "8a2e7934ea3efe5e57d3f6a4bf70674e8c0246844dc2ace46a458381f50de567",
+    "scope": "275 manifest sessions, including 245 aggregate-eligible diagnostic sessions and 30 non-aggregate sessions; exact P065 per-session events must match the frozen control",
+    "minimum_meaningful_real_gain": "At least one recovered reviewed truth and no additional reviewed false event; unlabelled events are reported separately and never assumed correct",
+    "production_gate": "Even a favorable reviewed-real diagnostic is not enough for deployment: verify causal streaming parity, five-second delay acceptability, source coverage, and preselected Nov 10-13 prediction-blind school cohort."
+  },
+  "production_action": "none_P065_retained"
+}
