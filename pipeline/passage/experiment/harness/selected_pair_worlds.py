@@ -51,7 +51,10 @@ def select_consumed_training_cases(requested: Collection[str]) -> list[tuple[Any
     for name in remaining:
         world, sep, arm = name.partition(':echo_')
         if sep:
-            if arm not in ('clean', 'ghost') or world.startswith('person-pair-census-v1-train-'):
+            if arm not in ('clean', 'ghost') or any(
+                world.startswith(f'person-pair-census-v1-train-{family}-')
+                for family in ('multi_crossing', 'dense_crowd', 'continuous_stream')
+            ):
                 raise ValueError(f'unsupported local intervention arm: {name}')
             local.setdefault(world, set()).add(arm)
         else:
