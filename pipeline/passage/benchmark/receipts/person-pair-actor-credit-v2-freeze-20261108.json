@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-08",
+  "kind": "passage_person_pair_actor_credit_v2_freeze",
+  "protocol": {
+    "actor_labels_runtime_available": false,
+    "counterfactual_event": "frozen_all_pairs_event_utility_add_one_exit_at_first_available_plus_1500ms",
+    "event_matcher": "unchanged_canonical_3000ms_anonymous_direction_time_matcher",
+    "independent_generated": false,
+    "model": "unchanged_P065",
+    "offline_label_nearest_tolerance_ms": 175.0,
+    "production_action": "none_P065_retained",
+    "reconstruction": "generate_selected_worlds_only_from_original_fixed_world_seed_streams",
+    "require_replay_reproduce_original_strict_utility": true,
+    "selection": "only_original_strict_positives_in_consumed_train_v1_no_new_data",
+    "test": "actual_canonical_new_event_assigned_truth_actor_equals_source_and_destination_actor",
+    "v1_invalid_without_results": "matcher_was_imported_from_scene_crossing_instead_of_train",
+    "validation_generated": false,
+    "world_grouping": "clean_and_ghost_arms_share_same_physical_world"
+  },
+  "question": "Do all 23 supposedly useful physical person pairs actually add a TP for that *same* physical person, or are anonymous event matches leaking another person into the utility label?",
+  "schema_version": 1,
+  "sources": {
+    "all_pairs_training": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0",
+    "crowd_worlds": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "echo_injector": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "original_census": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "original_pairs": "0ed8ef8631be55811b809fb185deee0f05f539eaef44192f9a6cd88698ed3bcf",
+    "p065_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "runner": "6befd052bdef77920527cbc77244bc3b54b4a113c21c6975a39b2ad94a5dc3fa",
+    "scorer": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "trajectory_training": "04dba77503faa37cb3ecadb86ead1c360bdd27ea824592553f6f6bc38efe2368"
+  }
+}

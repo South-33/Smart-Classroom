@@ -19,24 +19,32 @@ import torch
 
 from pipeline.passage.experiment.auxiliary_relation_event_path import run as source
 from pipeline.passage.experiment.causal_token_echo import run as births
+from pipeline.passage.experiment.post_crossing_detector_echo import run as echo
 from pipeline.passage.experiment.person_pair_utility import (
     all_pairs, audit, fit, probe, trajectory,
 )
 from pipeline.passage.experiment.support_pair_rescue import run as prior
 from pipeline.passage.settlement import SettledEvent
 from pipeline.passage.training import scene_crossing as scoring
+from pipeline.passage.training.crowded_worlds import (
+    generate_local_multiplicity_worlds, generate_multi_crossing_worlds,
+)
+from pipeline.passage.training.curriculum import CurriculumWorld
 from pipeline.passage.training.resource_policy import (
     configure_development_environment, exclusive_heavy_job, lower_current_process_priority,
 )
 from pipeline.passage.training.runtime_replay import settled_events_from_snapshot
 from pipeline.passage.training.source_binding import sha256_file
+from pipeline.passage.training.train import _match_events_to_truth, _truth_events, samples_for_world
 
 
 ROOT = probe.ROOT
-FREEZE = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v1-freeze-20261108.json'
-RESULT = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v1-result-20261108.json'
+FREEZE = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-freeze-20261108.json'
+RESULT = ROOT / 'pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json'
 PROTOCOL = {
+    'v1_invalid_without_results': 'matcher_was_imported_from_scene_crossing_instead_of_train',
     'selection': 'only_original_strict_positives_in_consumed_train_v1_no_new_data',
+    'reconstruction': 'generate_selected_worlds_only_from_original_fixed_world_seed_streams',
     'model': 'unchanged_P065',
     'counterfactual_event': 'frozen_all_pairs_event_utility_add_one_exit_at_first_available_plus_1500ms',
     'test': 'actual_canonical_new_event_assigned_truth_actor_equals_source_and_destination_actor',
@@ -59,6 +67,8 @@ def _sources():
         'p065_checkpoint': source.SOURCE,
         'original_census': Path(probe.__file__),
         'original_pairs': Path(all_pairs.__file__),
+        'echo_injector': Path(echo.__file__),
+        'crowd_worlds': ROOT / 'pipeline/passage/training/crowded_worlds.py',
     }
 
 
@@ -67,7 +77,7 @@ def freeze():
         raise RuntimeError('actor-credit audit already frozen or run')
     trajectory._verify()
     receipt = {
-        'schema_version': 1, 'kind': 'passage_person_pair_actor_credit_v1_freeze',
+        'schema_version': 1, 'kind': 'passage_person_pair_actor_credit_v2_freeze',
         'date': '2026-11-08', 'protocol': PROTOCOL,
         'question': ('Do all 23 supposedly useful physical person pairs actually '
                      'add a TP for that *same* physical person, or are anonymous '
@@ -105,6 +115,67 @@ def _case_key(case) -> str:
             if case.family.startswith('echo_') else base)
 
 
+def _selected_cases(by_world: Mapping[str, list[dict]]):
+    """Build only requested pre-existing worlds; never resample their seeds."""
+    selected = []
+    selected_local = {name.partition(':echo_')[0] for name in by_world if ':echo_' in name}
+    selected_multi = {name for name in by_world if ':echo_' not in name}
+    if any(not name.startswith('person-pair-census-v1-train-multi_crossing-')
+           for name in selected_multi):
+        raise RuntimeError('unexpected family in strict actor credit population')
+    for world in generate_local_multiplicity_worlds(
+        probe.PROTOCOL['train_worlds'], split='person-pair-census-v1-train',
+        base_seed=probe.PROTOCOL['train_seed'],
+    ):
+        if world.world_id not in selected_local:
+            continue
+        if world.pattern not in births.PATTERNS:
+            raise RuntimeError('selected local world is not a census pattern')
+        item = CurriculumWorld(family=world.pattern, world=world)
+        built = samples_for_world(item, retain_scorer_labels=True, start_observe_seconds=1.0)
+        if built.tape is None:
+            raise RuntimeError('missing selected local source tape')
+        actor = next((event.actor_id for event in _truth_events(item) if event.direction == 'exit'), None)
+        if actor is None:
+            actor = next((person.actor_id for person in world.actors
+                          if person.scenario == 'inside_passby'), None)
+        if actor is None:
+            raise RuntimeError('local census source actor missing')
+        destination = actor
+        if not any(row.get('actor_id') == actor and row.get('camera_role') == 'outside'
+                   for row in built.scorer_labels):
+            destination = next((person.actor_id for person in world.actors
+                                if person.scenario == 'hall_passby'), '')
+        injected, metadata = echo._inject(
+            built.tape, built.scorer_labels, actor=actor,
+            destination_actor=destination, echo_frames=2, destination_rebirth=False,
+        )
+        if int(metadata.get('ghost_frames', 0)) != 2:
+            raise RuntimeError('original local injected echo cannot be rebuilt')
+        observable = frozenset(built.observable_event_keys)
+        for arm, tape in (('clean', built.tape), ('ghost', injected)):
+            if f'{world.world_id}:echo_{arm}' in by_world:
+                selected.append((births.Case(item, tape, observable,
+                                             f'echo_{world.pattern}_{arm}'), built.scorer_labels))
+    for world in generate_multi_crossing_worlds(
+        probe.PROTOCOL['multi_crossing_worlds'],
+        split='person-pair-census-v1-train-multi_crossing',
+        base_seed=probe.PROTOCOL['broad_seed'],
+    ):
+        if world.world_id not in selected_multi:
+            continue
+        item = CurriculumWorld(family='multi_crossing', world=world)
+        built = samples_for_world(item, retain_scorer_labels=True, start_observe_seconds=1.0)
+        if built.tape is None:
+            raise RuntimeError('missing selected multi-crossing source tape')
+        selected.append((births.Case(item, built.tape,
+                                    frozenset(built.observable_event_keys),
+                                    'multi_crossing'), built.scorer_labels))
+    if len(selected) != len(by_world) or { _case_key(case) for case, _ in selected } != set(by_world):
+        raise RuntimeError('cannot reproduce exact frozen strict-positive world selection')
+    return selected
+
+
 def _added_event(row: Mapping[str, Any], world_id: str) -> SettledEvent:
     return SettledEvent(
         stream_id=world_id, direction='exit',
@@ -132,10 +203,7 @@ def run():
         by_world: dict[str, list[dict]] = defaultdict(list)
         for row in positive:
             by_world[row['world_id']].append(row)
-        cases, _ = probe._cases()
-        selected = [(case, labels) for case, labels in cases if _case_key(case) in by_world]
-        if len(selected) != len(by_world):
-            raise RuntimeError('not all strict-positive worlds could be reconstructed')
+        selected = _selected_cases(by_world)
         examples = [prior._arm_truth(births._model_example(case, case.tape))
                     for case, _ in selected]
         model, meta, _digest = source._source_model()
@@ -171,7 +239,7 @@ def run():
                 if (metric['confusion']['tp'] - baseline['confusion']['tp'] != 1
                     or metric['confusion']['fp'] - baseline['confusion']['fp'] != 0):
                     raise RuntimeError('counterfactual event scoring changed')
-                matched, _a, _b = scoring._match_events_to_truth(
+                matched, _a, _b = _match_events_to_truth(
                     (*events, candidate), example.truth_events,
                     event_association_ms=scoring.DEFAULT_EVENT_ASSOCIATION_MS,
                 )
@@ -195,7 +263,7 @@ def run():
                 if label == 'same_person_correct_event_credit':
                     credited_worlds.add(audit.physical_world_id(example.world_id))
         payload = {
-            'schema_version': 1, 'kind': 'passage_person_pair_actor_credit_v1_result',
+            'schema_version': 1, 'kind': 'passage_person_pair_actor_credit_v2_result',
             'date': '2026-11-08', 'freeze_sha256': sha256_file(FREEZE),
             'worlds_replayed': len(selected), 'strict_pairs_audited': len(positive),
             'actor_credit_classification': dict(sorted(tallies.items())),
