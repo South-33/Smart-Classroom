@@ -1,0 +1,54 @@
+{
+  "aggregate_session_count": 245,
+  "date": "2026-11-08",
+  "false_event_decomposition": {
+    "duplicate_or_wrong_direction_fraction": 0.7083333333333334,
+    "duplicate_same_truth_tp_peer": 11,
+    "duplicates": 11,
+    "fp_total": 24,
+    "reviewed_negative_only": 7,
+    "same_truth_tp_peer_total": 15,
+    "wrong_direction": 6,
+    "wrong_direction_same_truth_tp_peer": 4
+  },
+  "interpretation": "Most P065 precision debt is event ownership/direction accounting, not unsupported hallucination. All 11 duplicates and 4 of 6 wrong-direction events coexist with a correct TP for the same reviewed truth episode. All wrong-direction events and 9 of 11 duplicates are primary-lane events. Settlement-only vetoes are insufficient because one churned crossing and two genuine close crossings can share the same anonymous support trace; the next useful distinction must come from upstream anonymous relation/ownership representation.",
+  "kind": "passage_p065_current_real_error_decomposition",
+  "lane_direction_counts": {
+    "duplicate:overflow:exit": 2,
+    "duplicate:primary:entry": 4,
+    "duplicate:primary:exit": 5,
+    "fp:primary:entry": 4,
+    "fp:primary:exit": 3,
+    "wrong_direction:primary:entry": 5,
+    "wrong_direction:primary:exit": 1
+  },
+  "overall": {
+    "ambiguous_emitted_events": 0,
+    "duplicates": 11,
+    "emitted_events": 323,
+    "f1": 0.887189,
+    "fn": 35,
+    "fp": 24,
+    "precision_on_reviewed_event_coverage": 0.90625,
+    "recall": 0.868914,
+    "tp": 232,
+    "truth_events": 267,
+    "unlabelled_emitted_events": 67,
+    "wrong_direction": 6
+  },
+  "production_action": "none_P065_retained",
+  "purpose": "Mechanism triage only. No thresholds or parameters selected from reviewed real data.",
+  "schema_version": 1,
+  "source_manifest": {
+    "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+    "sha256": "352aa988599be734dede9ccba534652775d6d6a87d40ce60c45cc893b21a8598"
+  },
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_report": {
+    "path": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076"
+  }
+}
