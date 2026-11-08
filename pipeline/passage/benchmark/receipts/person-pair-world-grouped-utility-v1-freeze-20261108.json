@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-08",
+  "gate": "At least two of three model seeds must select three or more strict physical new TPs including a close-double-exit TP, with zero unseen negative selections and zero near-time competing proposals; only then consider a new frozen fresh trial.",
+  "kind": "passage_person_pair_world_grouped_utility_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "causal_feature_names": [
+      "gap_ms",
+      "source_cx",
+      "source_cy",
+      "source_height",
+      "source_vx",
+      "source_vh",
+      "source_confidence",
+      "source_observed_span_ms",
+      "destination_cx",
+      "destination_cy",
+      "destination_height",
+      "destination_confidence",
+      "destination_observed_span_ms",
+      "competing_source_count",
+      "competing_destination_count",
+      "prior_p065_exit_count_3s",
+      "nearest_p065_exit_age_ms",
+      "inside_count",
+      "outside_count"
+    ],
+    "fit_scope": "only_first_available_unconsumed_source_and_destination_pairs_with_known_offline_ownership",
+    "fold_assignment": "train_only_stratified_positive_worlds_and_negative_worlds_sha256_sorted_round_robin",
+    "folds": 3,
+    "grouping": "physical_world_including_both_clean_and_echo_arms",
+    "holdout_fp_allowance": 0,
+    "holdout_near_duplicate_window_ms": 1800.0,
+    "independent_generated": false,
+    "learning_rates": {
+      "linear": 0.015,
+      "mlp8": 0.005
+    },
+    "minimum_crossfit_close_double_exit_pairs": 1,
+    "minimum_crossfit_distinct_physical_worlds": 3,
+    "minimum_crossfit_true_exit_pairs": 3,
+    "minimum_passing_seeds": 2,
+    "missing_prior_exit_age_sentinel_ms": 4000.0,
+    "model_seeds": [
+      2026141201,
+      2026141202,
+      2026141203
+    ],
+    "model_types": [
+      "linear",
+      "mlp8"
+    ],
+    "no_model_promotion_without_fresh_validation_and_independent_real_review": true,
+    "population": "already_consumed_all_pairs_training_data_only",
+    "positive_weight": "train_fold_n_negative_div_train_fold_n_positive",
+    "standardization": "train_fold_mean_std_clip_6",
+    "steps": 400,
+    "strict_label": "canonical_additional_TP_no_FP_no_duplicate_and_same_physical_actor_exit_no_endpoint_reuse",
+    "threshold": "strictly_above_largest_train_fold_negative_probability",
+    "validation_generated": false,
+    "weight_decay": 0.01
+  },
+  "purpose": "A tiny supervised ranking feasibility screen; no P065 events are suppressed.",
+  "schema_version": 1,
+  "sources": {
+    "all_pairs_result": "012a137b685ab253cbb748ed99b86501f65b48d4ce371b26e3e74f6fcf8b518c",
+    "all_pairs_strict_audit": "e5c9ac16540b75ce145d900df5ce66e93e05edbad6f1c63a9a13ae9537819d20",
+    "p065_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "runner": "8d49a1d4f458cd7af5cd0c1ee19076ee748770083601f5430f518d1298484635",
+    "training_data": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0"
+  }
+}
