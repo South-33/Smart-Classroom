@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-08",
+  "decision": "supports_fresh_auxiliary_relation_event_path_trial",
+  "helper_sha256": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+  "kind": "passage_auxiliary_relation_event_path_information_v1_run_state",
+  "schema_version": 1,
+  "stage": "completed"
+}
