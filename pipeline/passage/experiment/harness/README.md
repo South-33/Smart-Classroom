@@ -71,3 +71,69 @@ Freeze a new trial with planned sample sizes and new seeds.
 This gate is specific to echo-recovery research. Other experiments should
 declare their own mechanism-specific hard controls. Fresh prediction-independent,
 blind-reviewed school footage is still required for any deployment claim.
+
+## Person-credit pretraining gate and selective replay
+
+The 2026-11-08 person-pair trials repeatedly rebuilt all census worlds and
+trained against a supposedly strict set of 23 positive rescue pairs. A later
+actor-ID audit found **7 of the 23 credited a different person's crossing**.
+There were only 16 correct pair credits in 8 independent physical worlds.
+
+Use [`person_credit_gate.py`](person_credit_gate.py) **before** fitting new
+person-level rescue models. Freeze the new train population, its code/source
+hashes, and gate thresholds first. Generate complete offline actor-credit
+evidence for every canonical positive. The gate requires correct source,
+destination, and credited event person; groups clean/ghost intervention arms
+as one physical world; counts multi-person negative worlds; and rejects a
+missing or contradictory credit. It returns only corrected Boolean training
+targets, not synthetic actor IDs. Default minimums are 25 actor-correct
+positive pairs in 20 distinct worlds, four distinct close-double-exit worlds,
+and 20 multi-person negative worlds. A new experiment must freeze any revised
+minimums *before* creating its data.
+
+```python
+from pipeline.passage.experiment.harness.person_credit_gate import (
+    require_actor_credit_pretraining, PersonCreditContract,
+)
+
+report, labels = require_actor_credit_pretraining(
+    frozen_train_pair_rows, complete_offline_actor_credit_rows,
+    contract=PersonCreditContract(training_world_prefix="my-frozen-train"),
+)
+# Train only after successful qualification, using `labels` as corrected
+# targets and runtime-causal features (never the actor-credit identity rows).
+```
+
+For the previously consumed 719-row trial, the archived actor-credit receipt
+does **not** contain per-row actor labels. It can be checked retrospectively,
+but must never be used to build a newly approved model:
+
+```powershell
+.\.venv\Scripts\python.exe -m pipeline.passage.experiment.harness.person_credit_gate `
+  --training-data pipeline/passage/experiment/person_pair_utility/output/trajectory-train-v1.json `
+  --legacy-credit-result pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-result-20261108.json `
+  --legacy-credit-freeze pipeline/passage/benchmark/receipts/person-pair-actor-credit-v2-freeze-20261108.json
+```
+
+Exit `2` is the expected failure: 16 actor-correct positives and eight
+physical worlds do not qualify for training. Exit `0` requires a new,
+fully verified training population.
+
+To investigate already-consumed worlds without rebuilding every census case,
+use [`selected_pair_worlds.py`](selected_pair_worlds.py):
+
+```python
+from pipeline.passage.experiment.harness.selected_pair_worlds import (
+    select_consumed_training_cases,
+)
+
+selected_cases = select_consumed_training_cases(frozen_train_world_ids)
+```
+
+The selector preserves the original seed streams, P065-visible runtime tape,
+source labels, and clean/ghost intervention semantics. It refuses unknown
+IDs and all other splits. The paired full-versus-selected replay benchmark
+(`python -m pipeline.passage.experiment.harness.benchmark_selected_pair_worlds`)
+must verify exact tape, neural feature, and P065 logit equality before claiming
+a speedup. These helpers do not replace real prediction-blind validation or
+independent tests and do not change Jetson production code.
