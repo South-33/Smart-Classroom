@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_scene_cardinality_v1_result",
+  "date": "2026-11-09",
+  "decision": "rejected_before_full_training_or_real_evaluation",
+  "evaluation_stage": "synthetic_smoke_independent_train_dev_holdout",
+  "production_action": "none_P065_retained",
+  "purpose": "Test whether a causal anonymous 4x4 scene envelope and P065 scores can veto excess settled events using rolling physical crossing-count supervision without person ownership labels.",
+  "source": {
+    "trial": "pipeline/passage/experiment/anonymous_scene_cardinality/run.py",
+    "trial_sha256": "851ec517254d63f5ea97a7ae8551675ad3f6f4ef636ea88ca4013f9fd070bcee",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.anonymous_scene_cardinality.run --smoke --workers 4 --epochs 6",
+    "p065_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "population": {
+    "data_origin": "synthetic_only",
+    "train_worlds": 39,
+    "dev_worlds": 32,
+    "holdout_worlds": 32,
+    "train_seed": 2026110902,
+    "dev_seed": 2026110903,
+    "holdout_seed": 2026110904,
+    "seeds_consumed": true,
+    "v4_person_pair_folds_used": false,
+    "reviewed_real_used": false
+  },
+  "selection": {
+    "selected_epoch": 6,
+    "selected_confidence": 0.98,
+    "rule": "dev gate must not lose true events; of passing gates prefer fewer false events",
+    "dev_baseline": { "tp": 37, "fp": 3, "fn": 17, "duplicates": 1 },
+    "dev_trials": [
+      {"confidence": 0.8, "tp": 13, "fp": 1, "fn": 41},
+      {"confidence": 0.9, "tp": 27, "fp": 1, "fn": 27},
+      {"confidence": 0.95, "tp": 35, "fp": 2, "fn": 19},
+      {"confidence": 0.98, "tp": 37, "fp": 3, "fn": 17}
+    ]
+  },
+  "untouched_synthetic_holdout": {
+    "truth_events": 58,
+    "baseline": {"tp": 42, "fp": 10, "fn": 16, "duplicates": 5, "wrong_direction": 5, "precision": 0.8076923076923077, "recall": 0.7241379310344828},
+    "candidate": {"tp": 42, "fp": 10, "fn": 16, "duplicates": 5, "wrong_direction": 5, "precision": 0.8076923076923077, "recall": 0.7241379310344828},
+    "vetoed_events": 0
+  },
+  "reason": "A rolling framewise count target is not aligned tightly enough to settled-event evidence. The student learned the time-window count target, but vetoes with enough confidence to remove false events also discarded correct crossings. The only recall-safe dev setting was an unchanged baseline, so the untouched holdout confirmed no improvement.",
+  "next_action": "Replace framewise rolling-count supervision with event-group cardinality at the actual P065 settlement boundary. Label the total anonymous number and direction of matched events in the group, not support-track person ownership or independently credited support pairs. Preselect fresh group-level training, development and holdout worlds."
+}
