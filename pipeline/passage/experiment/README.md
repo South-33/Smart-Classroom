@@ -110,6 +110,23 @@ including P065-owned and ambiguous pairs, labelled offline by synthetic actor
 and event utility, rather than training from sparse rescue emissions or trying
 another fixed geometry rule.
 
+**All-pair hypothesis census (2026-11-08):** The separately frozen
+[`all_pairs.py`](person_pair_utility/all_pairs.py) reuses only the above consumed
+training worlds, observes **1,420** person-backed hypotheses before singleton
+and consumption vetoes, and labels them offline: **475** physically valid
+same-actor exits (108 distinct worlds), **942** unrelated pairs, and **196**
+P065-supported pairs. The event matcher alone calls 163 proposals useful across
+16 worlds, but a [strict person-ownership audit](../benchmark/receipts/person-pair-all-hypotheses-v1-strict-audit-20261108.json)
+shows **108 of those 163 would be credited to the wrong physical person**.
+Requiring actual matching synthetic actor, a real exit, and no consumed P065
+endpoint leaves **23 conservative extra-exit proposals in 10 independent
+physical worlds**. That meets the *minimal training-only feasibility threshold*,
+not any precision/recall or promotion gate. The next justified effort is a
+small, physically world-grouped utility classifier trained on these causally
+available observations. Every candidate must still prove strict zero-FP,
+zero-duplicate event-level improvements on newly frozen validation and then
+independent real, prediction-blind review before deployment.
+
 The v2 model passed synthetic validation while **zero helpful echoes** were
 present. Its frozen independent cohort contained four, and it suppressed all
 four. This was a validation **coverage defect** as well as a model recall

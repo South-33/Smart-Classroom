@@ -1,0 +1,22 @@
+{
+  "coverage": {
+    "event_matcher_positive_with_physical_same_person_exit": 55,
+    "event_matcher_positive_without_physical_same_person_exit": 108,
+    "minimum_distinct_true_extra_exit_worlds": 10,
+    "strict_additional_event_utility_sufficient": true,
+    "strict_positive_physical_worlds": 10,
+    "strict_unconsumed_physically_valid_positive_pairs": 23
+  },
+  "date": "2026-11-08",
+  "decision": "strict_positive_coverage_only_no_model_selection",
+  "freeze_sha256": "f9a72c3a8cff763db3c32cde0fe94d835b6415e9caedec2c7db04953b0dc473f",
+  "independent_generated": false,
+  "interpretation": "An event-matcher improvement does not prove a correct person pair. Only proposals with same-actor physical crossing, unconsumed source and destination, and no P065-supported pair can count toward the conservative positive training feasibility gate.",
+  "kind": "passage_person_pair_all_hypotheses_v1_strict_audit",
+  "population": "previously_consumed_training_only",
+  "production_action": "none_P065_retained",
+  "result_sha256": "012a137b685ab253cbb748ed99b86501f65b48d4ce371b26e3e74f6fcf8b518c",
+  "schema_version": 1,
+  "train_data_sha256": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0",
+  "validation_generated": false
+}

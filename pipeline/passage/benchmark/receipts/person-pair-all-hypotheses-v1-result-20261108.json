@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-08",
+  "decision": "supports_training_only_event_utility_trial",
+  "freeze_sha256": "f9a72c3a8cff763db3c32cde0fe94d835b6415e9caedec2c7db04953b0dc473f",
+  "independent_generated": false,
+  "kind": "passage_person_pair_all_hypotheses_v1_result",
+  "next_action": "No model or deployment from synthetic-only information; collect diverse counterfactual event-utility positives before freezing a learned candidate.",
+  "population": {
+    "continuous_stream": 32,
+    "dense_crowd": 32,
+    "local_double_exit": 26,
+    "local_dual_passby": 30,
+    "local_exit_single_confuser": 29,
+    "multi_crossing": 64
+  },
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "already_p065_supported_pairs": 196,
+    "by_family": {
+      "continuous_stream": 84,
+      "dense_crowd": 342,
+      "echo_local_double_exit_clean": 166,
+      "echo_local_double_exit_ghost": 168,
+      "echo_local_dual_passby_clean": 46,
+      "echo_local_dual_passby_ghost": 47,
+      "echo_local_exit_single_confuser_clean": 112,
+      "echo_local_exit_single_confuser_ghost": 112,
+      "multi_crossing": 343
+    },
+    "candidate_pairs": 1420,
+    "checks": {
+      "additional_tp_worlds": true,
+      "identity_positive_worlds": true,
+      "multi_person_negative_worlds": true
+    },
+    "different_actor_pairs": 942,
+    "distinct_multi_person_negative_worlds": 41,
+    "distinct_same_actor_exit_worlds": 108,
+    "event_useful_additional_tp_pairs": 163,
+    "event_useful_distinct_worlds": 16,
+    "known_ownership": 1417,
+    "same_actor_exit_pairs": 475,
+    "sufficient_for_event_utility_trial": true
+  },
+  "train_data_sha256": "ee2051df3610d20b34465a2a9887a666707ebcc78fd7a909c9e631e3d14568e0",
+  "validation_generated": false
+}
