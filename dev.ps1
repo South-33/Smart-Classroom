@@ -654,12 +654,16 @@ function Invoke-PassageJobStatus {
             $validation = $result.validation
             $dense = if ($result.by_family) { $result.by_family.dense_crowd } else { $null }
             $acceptance = $result.acceptance
-            $validationGate = if ($result.validation_gate) { $result.validation_gate } elseif ($validation -and $validation.gate) { $validation.gate } else { $null }
-            $independentGate = if ($result.independent_gate) { $result.independent_gate } elseif ($result.independent -and $result.independent.gate) { $result.independent.gate } else { $null }
+            $validationGate = if ($result.validation_gate) { $result.validation_gate } elseif ($validation -and $validation.gate) { $validation.gate } elseif ($validation -and $validation.event_scores) { $validation.event_scores.gate } else { $null }
+            $independentGate = if ($result.independent_gate) { $result.independent_gate } elseif ($result.independent -and $result.independent.gate) { $result.independent.gate } elseif ($result.independent -and $result.independent.event_scores) { $result.independent.event_scores.gate } else { $null }
+            $validationBaseline = if ($result.baseline) { $result.baseline } elseif ($validation -and $validation.baseline) { $validation.baseline } elseif ($validation -and $validation.event_scores) { $validation.event_scores.baseline } else { $null }
+            $validationCandidate = if ($result.candidate) { $result.candidate } elseif ($validation -and $validation.candidate) { $validation.candidate } elseif ($validation -and $validation.event_scores) { $validation.event_scores.candidate } else { $null }
             $independentBaseline = if ($result.independent_baseline) { $result.independent_baseline } elseif ($result.independent -and $result.independent.baseline) { $result.independent.baseline } else { $null }
             $independentCandidate = if ($result.independent_candidate) { $result.independent_candidate } elseif ($result.independent -and $result.independent.candidate) { $result.independent.candidate } else { $null }
             if ($independentBaseline -and $independentBaseline.total) { $independentBaseline = $independentBaseline.total }
             if ($independentCandidate -and $independentCandidate.total) { $independentCandidate = $independentCandidate.total }
+            if ($validationBaseline -and $validationBaseline.total) { $validationBaseline = $validationBaseline.total }
+            if ($validationCandidate -and $validationCandidate.total) { $validationCandidate = $validationCandidate.total }
             $population = if ($result.population) { $result.population } elseif ($result.dev_population) { $result.dev_population } elseif ($result.train_population) { $result.train_population } else { $null }
             $reason = $null
             foreach ($candidateReason in @($result.reason, $result.scientific_conclusion, $result.interpretation)) {
@@ -683,6 +687,12 @@ function Invoke-PassageJobStatus {
                 dense_validation_auroc = if ($dense) { $dense.auroc } else { $null }
                 acceptance_pass = if ($acceptance) { $acceptance.pass } else { $null }
                 validation_pass = if ($validationGate) { $validationGate.pass } else { $null }
+                validation_baseline = if ($validationBaseline -and $null -ne $validationBaseline.tp) {
+                    [ordered]@{ tp = $validationBaseline.tp; fp = $validationBaseline.fp; fn = $validationBaseline.fn; duplicates = $validationBaseline.duplicates }
+                } else { $null }
+                validation_candidate = if ($validationCandidate -and $null -ne $validationCandidate.tp) {
+                    [ordered]@{ tp = $validationCandidate.tp; fp = $validationCandidate.fp; fn = $validationCandidate.fn; duplicates = $validationCandidate.duplicates }
+                } else { $null }
                 independent_pass = if ($independentGate) { $independentGate.pass } else { $null }
                 independent_generated = $result.independent_generated
                 independent_baseline = if ($independentBaseline -and $null -ne $independentBaseline.tp) {

@@ -45,3 +45,17 @@ def test_named_historical_result_reports_the_actual_failed_gate():
     assert result["independent_pass"] is False
     assert result["independent_baseline"] == {"tp": 301, "fp": 35, "fn": 20, "duplicates": 29}
     assert result["independent_candidate"] == {"tp": 297, "fp": 14, "fn": 24, "duplicates": 10}
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="Windows PowerShell is required for dev.ps1")
+def test_neural_mediation_failure_shows_real_validation_count_delta():
+    output = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "dev.ps1", "passage-job", "source-preserving-neural-mediation-v1"],
+        cwd=ROOT, capture_output=True, text=True, check=True, timeout=30,
+    )
+    status = json.loads(output.stdout)["result"]
+    assert status["decision"] == "reject_mediation_before_independent"
+    assert status["validation_pass"] is False
+    assert status["independent_generated"] is False
+    assert status["validation_baseline"] == {"tp": 521, "fp": 35, "fn": 40, "duplicates": 28}
+    assert status["validation_candidate"] == {"tp": 519, "fp": 26, "fn": 42, "duplicates": 19}
