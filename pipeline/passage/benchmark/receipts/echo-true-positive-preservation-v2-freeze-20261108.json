@@ -1,0 +1,61 @@
+{
+  "architecture": "Exactly v1 zero-initialized 33k parameter causal exit residual on frozen P065 hidden features; no runtime veto.",
+  "change": "Add supervised exit-center preservation on paired ghost streams and broad controls; all other v1 data paths remain frozen.",
+  "date": "2026-11-08",
+  "independent_gate": "Only open after selecting and freezing a validation winner; never tune or choose an epoch on independent or real.",
+  "kind": "passage_echo_true_positive_preservation_v2_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_pairs": 6,
+    "broad_preservation_weight": 2.0,
+    "broad_supported_positive_weight": 0.1,
+    "clean_preservation_weight": 2.0,
+    "dev_broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "dev_broad_seed": 2026134702,
+    "dev_echo_seed": 2026134712,
+    "dev_echo_worlds": 192,
+    "epochs": 18,
+    "ghost_supported_positive_weight": 0.2,
+    "ghost_teacher_discrepancy_weight": 16.0,
+    "independent_broad_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 32,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 12
+    },
+    "independent_broad_seed": 2026134703,
+    "independent_echo_seed": 2026134713,
+    "independent_echo_worlds": 192,
+    "learning_rate": 0.0006,
+    "min_dev_ghost_baseline_fp": 3,
+    "min_dev_ghost_fp_reduction": 2,
+    "min_ghosts_per_pattern": 20,
+    "min_independent_ghost_fp_reduction": 2,
+    "model_seed": 2026134721,
+    "positive_definition": "event_labels >=1.0 - 1e-6 AND anonymous event_supervision_mask >0.5",
+    "reuse_train_population": "echo-invariance-v1-train-only"
+  },
+  "question": "Can physical source-supported crossing supervision protect v1's lost genuine events while maintaining its large ghost-FP reduction?",
+  "schema_version": 1,
+  "sources": {
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "runner": "ba70cc09203d107deffae9671ce2056851f64b673392ba68acb7cf709c344660",
+    "scoring": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "source_tapes": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "train_generator": "50ed5fb3b59876ec91eda5e163f69e1ce018fb90084a62f54db0758ce60ccc1f",
+    "v1_adapter_and_scorer": "fdd63e4be9c5ccf2ee792c54961d514033a6caadd27284f605ce67c3a1bbf1ef",
+    "v1_negative_result": "da705ae7f75efd5c1d0ed56f0d4eaab72a6b22fd684aad39d7378e933cff927e"
+  },
+  "status": "frozen_before_new_validation_synthetic_generation",
+  "training_overlap_policy": "v1 consumed train data may be reused for fitting, but v1 validation is forbidden for model selection; new validation/independent seeds are disjoint.",
+  "validation_gate": "Keep overall TP, FP, duplicates, wrong directions and each protected family nonregressing; remove at least 2 ghost FP without losing ghost TP."
+}
