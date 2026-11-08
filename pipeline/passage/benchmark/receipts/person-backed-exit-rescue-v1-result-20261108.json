@@ -1,0 +1,999 @@
+{
+  "date": "2026-11-08",
+  "decision": "reject_person_backed_rescue_on_prior_train",
+  "freeze_sha256": "e4db7b8fccd8317bfd94de9faf05904088dafe80799286657c48133e0535d521",
+  "independent_generated": false,
+  "kind": "passage_person_backed_exit_rescue_v1_result",
+  "next_action": "Do not open fresh validation. Person-backed unused count pairs are not a safe replacement for learned exit evidence on consumed train worlds.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "train_baseline": {
+    "by_family": {
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 4,
+        "tp": 21
+      },
+      "dense_crowd": {
+        "fn": 3,
+        "fp": 7,
+        "tp": 13
+      },
+      "echo_local_double_exit_clean": {
+        "fn": 5,
+        "fp": 0,
+        "tp": 31
+      },
+      "echo_local_double_exit_ghost": {
+        "fn": 4,
+        "fp": 3,
+        "tp": 32
+      },
+      "echo_local_dual_passby_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_dual_passby_ghost": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "echo_local_exit_single_confuser_clean": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 19
+      },
+      "echo_local_exit_single_confuser_ghost": {
+        "fn": 0,
+        "fp": 2,
+        "tp": 19
+      },
+      "multi_crossing": {
+        "fn": 7,
+        "fp": 0,
+        "tp": 29
+      }
+    },
+    "duplicates": 10,
+    "fn": 22,
+    "fp": 16,
+    "precision": 0.9111111111111111,
+    "recall": 0.8817204301075269,
+    "tp": 164,
+    "wrong_direction": 1
+  },
+  "train_grid": [
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 7,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 12,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 3,
+            "tp": 29
+          }
+        },
+        "duplicates": 16,
+        "fn": 19,
+        "fp": 40,
+        "precision": 0.8067632850241546,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 6
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 6,
+        "fn_delta": -3,
+        "fp_delta": 24,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 800.0,
+        "max_handoff_gap_ms": 1600.0,
+        "source_min_span_ms": 0.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 3,
+        "dense_crowd": 5,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 3,
+        "echo_local_dual_passby_clean": 5,
+        "echo_local_dual_passby_ghost": 5,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 3
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 6,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 13,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 4,
+            "tp": 29
+          }
+        },
+        "duplicates": 17,
+        "fn": 19,
+        "fp": 41,
+        "precision": 0.8028846153846154,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 5
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 7,
+        "fn_delta": -3,
+        "fp_delta": 25,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 800.0,
+        "max_handoff_gap_ms": 2500.0,
+        "source_min_span_ms": 0.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 2,
+        "dense_crowd": 6,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 3,
+        "echo_local_dual_passby_clean": 5,
+        "echo_local_dual_passby_ghost": 5,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 4
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 6,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 8,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 4,
+            "tp": 29
+          }
+        },
+        "duplicates": 16,
+        "fn": 19,
+        "fp": 38,
+        "precision": 0.8146341463414634,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 5
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 6,
+        "fn_delta": -3,
+        "fp_delta": 22,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 800.0,
+        "max_handoff_gap_ms": 1600.0,
+        "source_min_span_ms": 500.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 2,
+        "dense_crowd": 1,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 3,
+        "echo_local_dual_passby_clean": 6,
+        "echo_local_dual_passby_ghost": 6,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 4
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 9,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 5,
+            "tp": 29
+          }
+        },
+        "duplicates": 17,
+        "fn": 19,
+        "fp": 39,
+        "precision": 0.8106796116504854,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 4
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 7,
+        "fn_delta": -3,
+        "fp_delta": 23,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 800.0,
+        "max_handoff_gap_ms": 2500.0,
+        "source_min_span_ms": 500.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 1,
+        "dense_crowd": 2,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 3,
+        "echo_local_dual_passby_clean": 6,
+        "echo_local_dual_passby_ghost": 6,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 5
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 7,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 12,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 4,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 3,
+            "tp": 29
+          }
+        },
+        "duplicates": 15,
+        "fn": 19,
+        "fp": 39,
+        "precision": 0.8106796116504854,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 6
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 5,
+        "fn_delta": -3,
+        "fp_delta": 23,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 1500.0,
+        "max_handoff_gap_ms": 1600.0,
+        "source_min_span_ms": 0.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 3,
+        "dense_crowd": 5,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 2,
+        "echo_local_dual_passby_clean": 5,
+        "echo_local_dual_passby_ghost": 5,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 3
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 6,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 13,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 4,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 4,
+            "tp": 29
+          }
+        },
+        "duplicates": 16,
+        "fn": 19,
+        "fp": 40,
+        "precision": 0.8067632850241546,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 5
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 6,
+        "fn_delta": -3,
+        "fp_delta": 24,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 1500.0,
+        "max_handoff_gap_ms": 2500.0,
+        "source_min_span_ms": 0.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 2,
+        "dense_crowd": 6,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 2,
+        "echo_local_dual_passby_clean": 5,
+        "echo_local_dual_passby_ghost": 5,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 4
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 6,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 8,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 4,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 4,
+            "tp": 29
+          }
+        },
+        "duplicates": 15,
+        "fn": 19,
+        "fp": 37,
+        "precision": 0.8186274509803921,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 5
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 5,
+        "fn_delta": -3,
+        "fp_delta": 21,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 1500.0,
+        "max_handoff_gap_ms": 1600.0,
+        "source_min_span_ms": 500.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 2,
+        "dense_crowd": 1,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 2,
+        "echo_local_dual_passby_clean": 6,
+        "echo_local_dual_passby_ghost": 6,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 4
+      }
+    },
+    {
+      "candidate": {
+        "by_family": {
+          "continuous_stream": {
+            "fn": 3,
+            "fp": 5,
+            "tp": 21
+          },
+          "dense_crowd": {
+            "fn": 3,
+            "fp": 9,
+            "tp": 13
+          },
+          "echo_local_double_exit_clean": {
+            "fn": 3,
+            "fp": 1,
+            "tp": 33
+          },
+          "echo_local_double_exit_ghost": {
+            "fn": 3,
+            "fp": 4,
+            "tp": 33
+          },
+          "echo_local_dual_passby_clean": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_dual_passby_ghost": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "echo_local_exit_single_confuser_clean": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 19
+          },
+          "echo_local_exit_single_confuser_ghost": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 19
+          },
+          "multi_crossing": {
+            "fn": 7,
+            "fp": 5,
+            "tp": 29
+          }
+        },
+        "duplicates": 16,
+        "fn": 19,
+        "fp": 38,
+        "precision": 0.8146341463414634,
+        "recall": 0.8978494623655914,
+        "tp": 167,
+        "wrong_direction": 4
+      },
+      "gate": {
+        "checks": {
+          "continuous_stream:fn": true,
+          "continuous_stream:fp": false,
+          "continuous_stream:tp": true,
+          "dense_crowd:fn": true,
+          "dense_crowd:fp": false,
+          "dense_crowd:tp": true,
+          "duplicates_not_increased": false,
+          "echo_local_double_exit_clean:fn": true,
+          "echo_local_double_exit_clean:fp": false,
+          "echo_local_double_exit_clean:tp": true,
+          "echo_local_double_exit_ghost:fn": true,
+          "echo_local_double_exit_ghost:fp": false,
+          "echo_local_double_exit_ghost:tp": true,
+          "echo_local_dual_passby_clean:fn": true,
+          "echo_local_dual_passby_clean:fp": false,
+          "echo_local_dual_passby_clean:tp": true,
+          "echo_local_dual_passby_ghost:fn": true,
+          "echo_local_dual_passby_ghost:fp": false,
+          "echo_local_dual_passby_ghost:tp": true,
+          "echo_local_exit_single_confuser_clean:fn": true,
+          "echo_local_exit_single_confuser_clean:fp": true,
+          "echo_local_exit_single_confuser_clean:tp": true,
+          "echo_local_exit_single_confuser_ghost:fn": true,
+          "echo_local_exit_single_confuser_ghost:fp": true,
+          "echo_local_exit_single_confuser_ghost:tp": true,
+          "multi_crossing:fn": true,
+          "multi_crossing:fp": false,
+          "multi_crossing:tp": true,
+          "no_false_negatives_added": true,
+          "no_false_positives_added": false,
+          "tp_gain": true,
+          "wrong_directions_not_increased": false
+        },
+        "duplicate_delta": 6,
+        "fn_delta": -3,
+        "fp_delta": 22,
+        "pass": false,
+        "tp_delta": 3
+      },
+      "policy": {
+        "delay_ms": 1500.0,
+        "max_handoff_gap_ms": 2500.0,
+        "source_min_span_ms": 500.0
+      },
+      "rescues_by_family": {
+        "continuous_stream": 1,
+        "dense_crowd": 2,
+        "echo_local_double_exit_clean": 3,
+        "echo_local_double_exit_ghost": 2,
+        "echo_local_dual_passby_clean": 6,
+        "echo_local_dual_passby_ghost": 6,
+        "echo_local_exit_single_confuser_clean": 0,
+        "echo_local_exit_single_confuser_ghost": 0,
+        "multi_crossing": 5
+      }
+    }
+  ],
+  "train_population": {
+    "broad_cases": 36,
+    "cases": 146,
+    "eligible_echo_worlds": {
+      "local_double_exit": 18,
+      "local_dual_passby": 18,
+      "local_exit_single_confuser": 19
+    }
+  }
+}
