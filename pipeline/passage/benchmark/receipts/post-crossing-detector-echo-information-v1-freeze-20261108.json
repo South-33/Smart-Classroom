@@ -1,0 +1,51 @@
+{
+  "acceptance": "At least two new single-exit duplicate events with >=4 eligible single-exit worlds, at most one additional no-exit FP, and no genuine double-exit TP loss. Do not tune on the consumed samples if this fails.",
+  "data_policy": "synthetic-only information; scorer actor IDs select injection targets but are absent from all runtime model features; no training or real footage",
+  "date": "2026-11-08",
+  "kind": "passage_post_crossing_detector_echo_information_v1_freeze",
+  "method": "Copy a real synthetic person's last inside box and pose into 2- or 6-frame post-departure false detections on real camera ticks under a unique local track ID. Preserve original observations and physical truth; optional independent destination ID split uses the previously verified intervention.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "arms": [
+      "clean",
+      "short_source_echo",
+      "long_source_echo",
+      "short_echo_and_outside_rebirth"
+    ],
+    "echo_detection_confidence": 0.7,
+    "ghost_retire_after_last_observation_ms": 1500.0,
+    "local_worlds": 48,
+    "max_genuine_double_exit_tp_loss": 0,
+    "max_negative_added_fp": 1,
+    "min_added_single_exit_duplicates": 2,
+    "min_eligible_single_exit_worlds": 4,
+    "min_gap_after_source_last_ms": 150.0,
+    "patterns": [
+      "local_exit_single_confuser",
+      "local_double_exit",
+      "local_dual_passby"
+    ],
+    "seed": 2026133201,
+    "source_echo_long_frames": 6,
+    "source_echo_short_frames": 2,
+    "split": "post-crossing-detector-echo-information-v1",
+    "start_after_first_destination_ms": 180.0
+  },
+  "question": "Does a brief false detector/tracker source fragment after an actual exit re-trigger P065 when the destination is active, without inventing a second physical crossing?",
+  "reason": "Simple route-ID fragmentation increased neither single-exit FP nor duplicates; real-error diagnosis includes a very short late inside source fragment and duplicate exit support.",
+  "schema_version": 1,
+  "sources": {
+    "generator": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "helper": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "observation": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "replay": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "route_churn_helper": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "route_churn_rejection": "b134c9faa527087960e707f6936be1807d7f20ccabea92930f1c55faacca4069",
+    "scene": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "scorer": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "tracker": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+    "train": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095"
+  },
+  "status": "frozen_before_synthetic_generation"
+}
