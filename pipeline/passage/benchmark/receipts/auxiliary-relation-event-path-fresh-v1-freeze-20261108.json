@@ -1,0 +1,57 @@
+{
+  "architecture_and_training": "Unchanged consumed auxiliary relation v1 architecture and training protocol, including model initialization, pair-loss epoch selection and safety-first event selection",
+  "date": "2026-11-08",
+  "independent_dev_gate": "Without selecting or tuning on independent dev: FP+FN gain >= 2; TP nondecreasing; FP, duplicates and wrong-direction nonincreasing; each protected-family FP+FN nonincreasing",
+  "independent_policy": "Generate independent dev only after fresh validation passes. Do not retrain, tune or reselect after opening it.",
+  "kind": "passage_auxiliary_relation_event_path_fresh_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "independent_dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "independent_dev_seed": 2026113903,
+    "model_seed": 2026132301,
+    "scale": 0.001,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_seed": 2026113901,
+    "validation_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "validation_seed": 2026113902,
+    "workers": 2
+  },
+  "question": "Does the same auxiliary-supervised anonymous relation path improve settled crossings on untouched synthetic worlds?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "sources": {
+    "consumed_probe": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+    "consumed_result": "cf46ca784b94a5303fce3da50948107578d7b4d0f6931270d149540b3d76b72f",
+    "launcher": "68cda5b25a7c4bcb9517e3e931609ff89a34e18ffb5f3b2f9ee939737f949c02",
+    "route_labels": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+    "source_p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_fresh_synthetic_generation",
+  "validation_gate": "Pair AUC >= 0.80; selected event epoch > 0; event FP+FN gain >= 2; TP nondecreasing; FP, duplicates and wrong-direction nonincreasing; each protected-family FP+FN nonincreasing"
+}
