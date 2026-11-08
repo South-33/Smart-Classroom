@@ -1,0 +1,79 @@
+{
+  "all_clock_opportunities_in_scope": true,
+  "clock_minute_cell_count": 1440,
+  "collection_contract": {
+    "freeze_truth_before_opening_baseline_or_candidate_predictions": true,
+    "hard_negative_candidate_selection": "All 1-minute local clock cells overlapping an actual paired high-rate audit recording; a cell becomes a hard negative only after full blind review proves no crossing",
+    "include_every_scheduled_opportunity": true,
+    "keep_all_four_preselected_days_regardless_of_observed_crossing_count": true,
+    "min_confirmed_attended_school_days_for_headline": 3,
+    "min_frozen_hard_negative_intervals_for_headline": 102,
+    "min_independent_blind_reviewed_crossings_for_headline": 200,
+    "minimum_measured_source_fps_per_camera": 10.0,
+    "must_be_validation_audit_not_event_triggered": true,
+    "never_treat_unreviewed_or_missing_time_as_no_crossing": true,
+    "report_unusable_and_missed_opportunity_counts_separately": true
+  },
+  "date": "2026-11-08",
+  "decision": "Withhold headline metrics until enough confirmed attended school days, frozen high-rate blind truth crossings, and frozen hard negatives exist. If insufficient, freeze another future period before opening its recordings.",
+  "excluded_public_holidays": [
+    {
+      "calendar_source": "https://lrc.gov.kh/en/annual-holiday-calendar-2026/",
+      "date": "2026-11-09",
+      "reason": "Cambodia National Independence Day"
+    }
+  ],
+  "kind": "passage_fresh_real_clock_cohort_predata_freeze",
+  "local_clock_windows_per_day": [
+    "08:00-11:00",
+    "14:00-17:00"
+  ],
+  "minute_cell_generation": "all local one-minute starts in the selected windows, ascending ISO 8601 +07:00, newline-terminated ASCII",
+  "minute_cell_sha256": "47d8425b3098f1f85c29875a34d6cb0c1b23f9c99957d2cf7f24726edd648008",
+  "preselected_provisional_school_days": [
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13"
+  ],
+  "production_action": "none_P065_retained",
+  "recorder_policy": {
+    "event_fps": 15,
+    "validation_audit_duration_seconds": 300,
+    "validation_audit_interval_seconds": 900,
+    "validation_audit_jitter_seconds": 300,
+    "validation_audit_local_utc_offset_minutes": 420,
+    "validation_audit_local_windows": [
+      "08:00-11:00",
+      "14:00-17:00"
+    ],
+    "validation_audit_output_height": 270,
+    "validation_audit_output_width": 480,
+    "validation_audit_require_passage_input_usable": true,
+    "validation_audit_weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "schema_version": 1,
+  "selection_integrity": {
+    "basis": "local calendar and already deployed audit schedule, not Passage outputs or observed motion",
+    "do_not_cherry_pick_recorded_or_active_intervals": true,
+    "future_recording_catalogs_opened_before_selection": false,
+    "include_both_cameras_and_full_available_clock_spans": true,
+    "include_missing_unusable_opportunities": true,
+    "predictions_opened_before_selection": false,
+    "school_day_confirmation": "Verify actual school attendance/operation independently; never assume public weekdays are attended school days"
+  },
+  "sources": {
+    "frozen_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "predeployment_audit_change_receipt_sha256": "8fb2b5439eccbd3e853046873dedfc8fecae9afdb9e6983d8c484484c6583459",
+    "recorder_source_sha256": "92e000b80b9e51cb1dfef28e6b2ff2c0dee6a286db637bff6bf03b944277f5fa",
+    "runtime_config_sha256": "ee47ac266ac03526828a375e9a8e673ef8c56a28fbfd6f99f245b782fb1d3725"
+  },
+  "status": "frozen_before_first_selected_recording",
+  "timezone": "Asia/Phnom_Penh"
+}
