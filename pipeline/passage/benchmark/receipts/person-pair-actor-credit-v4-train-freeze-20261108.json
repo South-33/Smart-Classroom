@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-08",
+  "kind": "passage_person_pair_actor_credit_v4_train_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "causal_proposals_and_event_utility": "unchanged_v3_all_pairs_and_P065_replay",
+    "destination_rebirth": false,
+    "ghost_frames": 2,
+    "independent_generated": false,
+    "local_arms": [
+      "clean",
+      "ghost"
+    ],
+    "local_generator_world_count": 960,
+    "local_seed": 2026141601,
+    "local_select_predata_pattern": "local_double_exit",
+    "local_split": "person-pair-credit-v4-train-local",
+    "model_training_if_gate_fails": "forbidden",
+    "multi_generator_world_count": 256,
+    "multi_seed": 2026141602,
+    "multi_split": "person-pair-credit-v4-train-multi_crossing",
+    "offline_actor_credit": "unchanged_v3_canonical_actor_identity_match",
+    "p065": "unchanged_frozen_P065",
+    "pretraining_gate": {
+      "min_actor_correct_close_double_worlds": 4,
+      "min_actor_correct_pairs": 25,
+      "min_actor_correct_physical_worlds": 20,
+      "min_multi_person_negative_worlds": 20,
+      "no_unresolved_credit": true
+    },
+    "production_action": "none_P065_retained",
+    "training_only": true,
+    "v3_failure": "v3_frozen_local_pattern_local_double_exit_only_does_not_exist",
+    "validation_generated": false,
+    "world_prefix": "person-pair-credit-v4-train"
+  },
+  "question": "Does a NEW correctly selected local-double-exit and multi-person training population pass the immutable physical actor-credit coverage gate?",
+  "schema_version": 1,
+  "sources": {
+    "all_pairs": "0ed8ef8631be55811b809fb185deee0f05f539eaef44192f9a6cd88698ed3bcf",
+    "arm_truth": "071e5a15ebfb634e33cca95d0bc3e5fbedca60ff936c5ac4a1911dfbb04caf46",
+    "case_conversion": "254c11cd580b8dd0c11367aca31fcc3e9e507714bcc462b32eecbfc0736b1028",
+    "echo_injection": "2b9a503bde15ea7bb0d98477b365d696bbbfff2e798bfabd81a65cc89ac6456e",
+    "offline_actor_labeler": "4b1c43988c98e36007bc0d2248d445ace19743a742f261dcdb4ebce319fd7a0a",
+    "p065_checkpoint": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "p065_inputs": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "p065_runtime": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "pretraining_gate": "1f867796eeb465deed4cc634ee72f487dedb94cac3860886a9211bb27b2469ba",
+    "runner": "35e70b6d0a34ce62bf2e66354a981fe5a0c1d3767b7dc8815137fdb2ddcc7a84",
+    "runtime_tape": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "strict_label": "8d49a1d4f458cd7af5cd0c1ee19076ee748770083601f5430f518d1298484635",
+    "synthetic_features": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "unchanged_v3_pair_scorer": "611a31dfdccf7dc3456fa79c19087d34dd36bbc9950b3651d5c16f73ac3f32f8",
+    "v3_frozen_source": "a28ab00255cbb42e736e4b0c56d7e79ceaa4df67c9f037a7498fbeb36c2ee248",
+    "world_generator": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893"
+  }
+}
