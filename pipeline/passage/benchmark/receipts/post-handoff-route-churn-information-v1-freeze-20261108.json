@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-08",
+  "interpretation_gate": "The churned one-exit arm must add >=2 duplicate false events across >=4 eligible cases relative to clean; no-exit controls may add <=1 FP; two-exit TP may not fall. A failure is diagnostic only, not a reason to tune the same seeds.",
+  "kind": "passage_post_handoff_route_churn_information_v1_freeze",
+  "mechanism": "Matched copy of each physical synthetic tape; only route IDs and terminal boundaries are modified to simulate tracker resets. Original boxes/pose/confidence/timestamps/truth remain unchanged.",
+  "no_model_change": true,
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "arms": [
+      "clean",
+      "source_tail_fragment",
+      "destination_rebirth",
+      "dual_churn"
+    ],
+    "destination_original_frames": 8,
+    "eligible_patterns": [
+      "local_exit_single_confuser",
+      "local_double_exit",
+      "local_dual_passby"
+    ],
+    "local_multiplicity_worlds": 48,
+    "max_added_negative_fp": 1,
+    "max_lost_double_exit_tp": 0,
+    "min_churned_single_exit_worlds": 4,
+    "min_extra_duplicates_vs_clean": 2,
+    "model": "P065",
+    "retire_after_lost_ms": 1500.0,
+    "route_min_frames": 12,
+    "source_seed": 2026133101,
+    "source_tail_frames": 6,
+    "split": "post-handoff-route-churn-information-v1"
+  },
+  "question": "Can fragmenting only camera-local synthetic tracker IDs near one real exit induce a duplicate settled P065 event while leaving true two-exit and no-exit controls distinct?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "sources": {
+    "curriculum": "e1f6bae496b9f88e14e6017a164d608ef79eff0a75626f87451d5aff1e624893",
+    "feature_stream": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "helper": "f22a02adc344383ede659f0dc4318c9826784489cc88efa6a6c68543e8adf297",
+    "p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "runtime_replay": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+    "runtime_tape": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "scorer": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "synthetic_observation": "5384122c8dd75d35fc668438fe9781a61844ae541e71f90646dff17efd3bd5b3",
+    "synthetic_world_builder": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+    "tracker_config": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  },
+  "status": "frozen_before_generating_synthetic_tapes"
+}
