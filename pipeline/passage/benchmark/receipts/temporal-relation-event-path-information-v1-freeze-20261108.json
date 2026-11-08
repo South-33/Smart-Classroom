@@ -1,0 +1,108 @@
+{
+  "architecture": {
+    "event_path": "zero-initialized Linear(30,96) residual into frozen exit frame; frozen entry/exit temporal paths, head, decoder, thresholds, support, settlement",
+    "pair_encoder": "P065 exit person features, Linear(128,64)+ReLU+Linear(64,32)+ReLU plus binary match head",
+    "runtime_inputs": "anonymous P065 93-D person tokens at current and past causal ticks; no synthetic actor IDs, numeric tracker IDs, faces, or cross-camera identity",
+    "temporal_features": "per lag: soft pair-match mean/max and valid-pair density for current-outside/past-inside, current-inside/past-inside and current-outside/past-outside",
+    "trainable_during_event_fit": "event projection only"
+  },
+  "data_policy": "already-consumed synthetic seeds for information only; fresh train/validation/independent dev if this passes; no reviewed real used",
+  "date": "2026-11-08",
+  "gates": {
+    "event": "selected epoch >0, FP+FN reduction >=2, TP nondecreasing, FP/duplicates/wrong-direction nonincreasing, protected family FP+FN nonincreasing",
+    "pair": "positive >=100, negative >=100, different-route positive >=30, auxiliary consumed dev AUC >=0.80"
+  },
+  "kind": "passage_temporal_relation_event_path_information_v1_freeze",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 6,
+      "local_multiplicity": 32,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 12
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026113802,
+    "event_batch_size": 16,
+    "event_epochs": 8,
+    "event_error_reduction_min": 2,
+    "event_learning_rate": 0.0003,
+    "event_source_preservation_weight": 2.0,
+    "lags": [
+      [
+        "cross_handoff",
+        "outside",
+        "inside",
+        [
+          0,
+          4,
+          12,
+          24
+        ]
+      ],
+      [
+        "inside_continuity",
+        "inside",
+        "inside",
+        [
+          4,
+          12,
+          24
+        ]
+      ],
+      [
+        "outside_continuity",
+        "outside",
+        "outside",
+        [
+          4,
+          12,
+          24
+        ]
+      ]
+    ],
+    "model_seed": 2026132401,
+    "pair_auc_min": 0.8,
+    "pair_batch_size": 1024,
+    "pair_epochs": 6,
+    "pair_hidden": 64,
+    "pair_learning_rate": 0.0003,
+    "pair_negative_cap_per_world": 256,
+    "pair_negative_min": 100,
+    "pair_other_route_positive_min": 30,
+    "pair_positive_min": 100,
+    "pair_positive_other_route_cap_per_world": 128,
+    "pair_positive_same_route_cap_per_world": 64,
+    "pair_tick_stride": 4,
+    "pair_weight_decay": 0.0001,
+    "relation_dim": 32,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026113801
+  },
+  "question": "Can synthetic same-actor supervision across causal time offsets provide confidence-bearing anonymous continuity/handoff evidence inside the frozen P065 exit event path, without the current-frame relation model's duplicate debt?",
+  "schema_version": 1,
+  "sources": {
+    "independent_rejection": "6f202ce7fcfbca773777cf22d24d1e4a98f4c961ddb4e0a07454ac22327da3e8",
+    "launcher": "316a55f8897d7f7f08f7f621948c6bd3c5bdd0f48e793bb576ec44545d4dfca2",
+    "previous_probe": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+    "route_labels": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+    "source_p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "status": "frozen_before_consumed_synthetic_information_probe"
+}
