@@ -1,0 +1,70 @@
+{
+  "architecture": "Identical v1 32->48->24->1 event ownership MLP with unchanged causal inputs, loss, epoch selection, and model seed; only the threshold selection policy changes.",
+  "date": "2026-11-08",
+  "eligible_feature_name": "prior_same_direction_count_3s",
+  "kind": "passage_causal_event_owner_calibrated_v1_freeze",
+  "new_decision_mechanism": "Only repeat exit proposals with an earlier same-direction proposal in the previous 3 seconds are veto eligible. Fit the exact frozen v1 MLP on wholly new train worlds. On the new validation set choose one strict threshold above its maximum matched eligible exit false-event probability. Open independent worlds only if all event gates pass.",
+  "no_retuning_policy": "No v1 train/dev world is reused, no v1 probability or threshold is read, and independent remains unopened until a single frozen validation rule succeeds.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "calibration": "strictly_greater_than_maximum_validation_matched_eligible_exit_reject_probability",
+    "dev_auc_min": 0.75,
+    "echo_independent_worlds": 96,
+    "echo_train_worlds": 192,
+    "echo_validation_worlds": 96,
+    "eligibility": "later_same_direction_proposal_within_3000ms",
+    "independent_broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "independent_broad_seed": 2026133803,
+    "independent_echo_seed": 2026133813,
+    "min_train_negative_proposals": 8,
+    "min_validation_negative_proposals": 4,
+    "minimum_eligible_true_validation_proposals": 5,
+    "model_seed": 2026133721,
+    "required_dev_duplicates_reduction": 2,
+    "required_dev_echo_ghost_fp_reduction": 1,
+    "required_dev_fp_reduction": 2,
+    "required_independent_duplicates_reduction": 1,
+    "required_independent_echo_ghost_fp_reduction": 1,
+    "required_independent_fp_reduction": 2,
+    "required_tp_loss": 0,
+    "train_broad_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 12
+    },
+    "train_broad_seed": 2026133801,
+    "train_echo_seed": 2026133811,
+    "validation_broad_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 24,
+      "multi_crossing": 12,
+      "tangential_edge_transfer": 8
+    },
+    "validation_broad_seed": 2026133802,
+    "validation_echo_seed": 2026133812
+  },
+  "question": "Does recall-protected fresh-split calibration permit the same causal event owner to reject actual false duplicate exits, without introducing true-crossing loss?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "sources": {
+    "launcher": "a90e7cd0eab830a45e3a3549c87cfdab00c802d99de2bfab95a1984c50f0f265",
+    "source_p065": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "training_evaluator": "e086c65f6ecef4eea57f407b0507cba82ca25770b288c83fcdda01bc31383c48",
+    "v1_freeze": "2141dd0326324484c161b403aa98bdf03611b2bfac8185f79390f9ea54bf2966",
+    "v1_helper": "002255be77c0802b60d2df97b5e60d58ad8f823b02896f15f8751d0c064033ac",
+    "v1_rejection": "b751b10a9d53d5ef2be08b50929c8df4ec51a47ca809fe662f7edbe8e7e41b73"
+  },
+  "status": "frozen_before_new_synthetic_generation"
+}
