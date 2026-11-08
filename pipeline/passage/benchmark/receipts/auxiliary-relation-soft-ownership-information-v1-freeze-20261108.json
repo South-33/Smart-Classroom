@@ -1,0 +1,92 @@
+{
+  "acceptance": "Pair dev AUC >= 0.95; selected event epoch > 0; FP+FN drops by >=2; FP drops by >=1; TP nondecreasing; duplicates and wrong-direction nonincreasing; protected-family FP+FN nonincreasing.",
+  "architecture": {
+    "event_adapter": "zero-initialized Linear(34,96,bias=False); only event-trainable parameters",
+    "p065": "entry, person encoder, temporal stack, heads, decoder, thresholds, support and settlement frozen",
+    "pair_encoder": "same 128->64->32 auxiliary-supervised encoder",
+    "pair_head": "same scalar auxiliary same-actor head, retained at runtime but frozen",
+    "pool": "32-D soft-weighted relation mean + scalar mutual matched mass + scalar peak pair confidence",
+    "soft_weight": "sigmoid(pair_logit) * row_softmax(pair_logit) * column_softmax(pair_logit); invalid pairs masked; no threshold or hard assignment"
+  },
+  "data_policy": {
+    "fresh_seed_opened": false,
+    "independent_dev_used_for_parameter_selection": false,
+    "reuse_consumed_relation_train_dev_worlds": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-08",
+  "failure_motivation": "The exact current-frame mean/max relation branch passed fresh validation but added one FP and two duplicates on independent dev, with local multiplicity regression. Independent dev motivates the distinct multiplicity-preserving representation only; it is not used to select any numeric parameter.",
+  "fresh_rejection_sha256": "6f202ce7fcfbca773777cf22d24d1e4a98f4c961ddb4e0a07454ac22327da3e8",
+  "helper_sha256": "a799c2790fe98d3dbcddf3db6a23baac784170c024b673bcb112bb5cf97a8bbd",
+  "information_result_sha256": "cf46ca784b94a5303fce3da50948107578d7b4d0f6931270d149540b3d76b72f",
+  "kind": "passage_auxiliary_relation_soft_ownership_information_v1_freeze",
+  "parent_helper_sha256": "cdd95adeddb5b1f65e73435cde8accfd0fc681b49eda3c853a6102a46258372e",
+  "production_action": "none_P065_retained",
+  "protected_families": [
+    "dense_crowd",
+    "handoff_robustness",
+    "local_multiplicity",
+    "multi_crossing",
+    "tangential_edge_transfer"
+  ],
+  "protocol": {
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026113802,
+    "event_batch_size": 16,
+    "event_epochs": 10,
+    "event_error_reduction_min": 2,
+    "event_fp_reduction_min": 1,
+    "event_learning_rate": 0.0003,
+    "event_source_preservation_weight": 2.0,
+    "model_seed": 2026132501,
+    "pair_auc_min": 0.95,
+    "pair_batch_size": 1024,
+    "pair_epochs": 8,
+    "pair_learning_rate": 0.0003,
+    "pair_negative_min": 100,
+    "pair_positive_min": 100,
+    "pair_weight_decay": 0.0001,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026113801
+  },
+  "question": "Can the already-learnable anonymous relation become event-safe when pooling preserves soft one-to-one preference and matched multiplicity instead of global mean/max?",
+  "route_labels_sha256": "64c0b76983aa0ce9bdec012be32008af4b5af516c4bdefd96a148645b972ab54",
+  "schema_version": 1,
+  "selection": "Consumed dev only. Epoch zero eligible. Safety-first lexicographic event selection; among safe epochs prefer lower FP+FN, then lower FP. No threshold, temperature, top-k, or assignment tuning.",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "status": "frozen_before_consumed_synthetic_information_probe",
+  "technical_smoke": {
+    "identity_values_used": false,
+    "no_pair_pool_max_abs": 0.0,
+    "pool_dim": 34,
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "trainable_parameter_names": [
+      "relation_projection.weight"
+    ],
+    "trainable_parameters": 3264,
+    "zero_adapter_max_abs_logit_error": 0.0
+  }
+}
