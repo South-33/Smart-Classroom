@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "passage_remote_review_tooling_compatibility_fix",
+  "date": "2026-11-08",
+  "decision": "restore_read_only_review_transport_without_production_deploy",
+  "failure": "Current development Passage review script failed over Jetson transport because the running Jetson checkout had an older pipeline.recording.timing lacking measured_source_cadence and verified_audit_source_fps.",
+  "change": "For Passage review script transport only, send the current timing helper source in the same in-memory diagnostic subprocess. Preserve the review script's own future imports; replace the remote timing module in that subprocess before executing the current review script. No remote file writes, service restart, production model change, or recorder change.",
+  "verified_commands": [
+    ".\\dev.ps1 jetson passage-review status --date 2026-11-08",
+    ".\\dev.ps1 jetson passage-review catalog --date 2026-11-06"
+  ],
+  "verification": {
+    "status_success": true,
+    "catalog_success": true,
+    "status_date": "2026-11-08",
+    "status_retained_sessions": 649,
+    "catalog_date": "2026-11-06",
+    "catalog_sessions": 981,
+    "powershell_parser": "passed"
+  },
+  "limits": "Status and catalog are nonmutating smoke checks. Save/review actions were not exercised against unreviewed footage; prospective November 10-13 school attendance and complete high-rate capture are not yet proven.",
+  "production": "P065 unchanged; no Jetson deploy or restart"
+}
