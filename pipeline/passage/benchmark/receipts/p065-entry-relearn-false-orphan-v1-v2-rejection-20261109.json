@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "kind": "passage_entry_only_false_orphan_retraining_v1_v2_result",
+  "date": "2026-11-09",
+  "decision": "rejected_independent_synthetic_holdout_no_real_replay",
+  "baseline": "deployed_P065_unchanged",
+  "purpose": "Use physically validated false-orphan no-crossing scenes to teach P065 existing entry expert to reject unrelated outside occupancy plus inside emergence without reducing genuine crossings. Train, select on synthetic only; preserve exit weights and preserve source model using KL.",
+  "precommitted_freezes": [
+    "pipeline/passage/benchmark/receipts/p065-entry-relearn-false-orphan-v1-freeze-20261109.json",
+    "pipeline/passage/benchmark/receipts/p065-entry-relearn-epoch-one-v2-holdout-freeze-20261109.json"
+  ],
+  "source_revisions": {
+    "v1_train": "a8fa5fc4",
+    "v2_fixed_one_epoch": "0546d3d0",
+    "v2_launch_binding_correction": "b6a657cb"
+  },
+  "candidate_sha256": "be56cfe45491d2ac3de59d535d67269a52fd054032c146857215b1113ade2ab8",
+  "source_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "negative_spec_sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+  "training": {
+    "synthetic_training_worlds": 210,
+    "source_fps_values": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "entry_trainable_parameters": 209348,
+    "exit_expert_frozen": true,
+    "epochs_v1": 10,
+    "epochs_v2": 1,
+    "model_seed": 2026111103,
+    "learning_rate": 5e-05,
+    "source_preservation_weight": 0.75
+  },
+  "v1_dev": {
+    "seed": 2026111102,
+    "worlds": 135,
+    "baseline": {
+      "total": {
+        "tp": 112,
+        "fp": 41,
+        "fn": 42,
+        "worlds": 135
+      },
+      "broad": {
+        "tp": 112,
+        "fp": 16,
+        "fn": 42,
+        "worlds": 87
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 25,
+        "fn": 0,
+        "worlds": 48
+      }
+    },
+    "strict_gate": "min(negative FP reduction 2), no added broad FP and zero lost matched crossing",
+    "selected_epoch": 0,
+    "decision": "development_safety_rejection",
+    "epoch_1": {
+      "epoch_eval": 1,
+      "metrics": {
+        "total": {
+          "tp": 112,
+          "fp": 30,
+          "fn": 42,
+          "worlds": 135
+        },
+        "broad": {
+          "tp": 112,
+          "fp": 6,
+          "fn": 42,
+          "worlds": 87
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 24,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_truths": 0,
+      "negative_fp_reduction": 1,
+      "eligible": false
+    },
+    "epoch_7": {
+      "epoch_eval": 7,
+      "metrics": {
+        "total": {
+          "tp": 112,
+          "fp": 16,
+          "fn": 42,
+          "worlds": 135
+        },
+        "broad": {
+          "tp": 112,
+          "fp": 3,
+          "fn": 42,
+          "worlds": 87
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 13,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_truths": 1,
+      "negative_fp_reduction": 12,
+      "eligible": false
+    },
+    "epoch_10": {
+      "epoch_eval": 10,
+      "metrics": {
+        "total": {
+          "tp": 111,
+          "fp": 11,
+          "fn": 43,
+          "worlds": 135
+        },
+        "broad": {
+          "tp": 111,
+          "fp": 4,
+          "fn": 43,
+          "worlds": 87
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 7,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_truths": 2,
+      "negative_fp_reduction": 18,
+      "eligible": false
+    },
+    "interpretation": "False events decrease as epochs increase, but some correct crossing matches disappear; no epoch met the originally frozen target-negative safety gate."
+  },
+  "v2_consumed_dev_reproduction": {
+    "total": {
+      "tp": 112,
+      "fp": 30,
+      "fn": 42,
+      "worlds": 135
+    },
+    "broad": {
+      "tp": 112,
+      "fp": 6,
+      "fn": 42,
+      "worlds": 87
+    },
+    "negative": {
+      "tp": 0,
+      "fp": 24,
+      "fn": 0,
+      "worlds": 48
+    }
+  },
+  "v2_independent_synthetic_holdout": {
+    "seed": 2026111104,
+    "worlds": 238,
+    "baseline": {
+      "total": {
+        "tp": 219,
+        "fp": 52,
+        "fn": 72,
+        "worlds": 238
+      },
+      "broad": {
+        "tp": 219,
+        "fp": 25,
+        "fn": 72,
+        "worlds": 174
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 27,
+        "fn": 0,
+        "worlds": 64
+      }
+    },
+    "candidate": {
+      "total": {
+        "tp": 211,
+        "fp": 45,
+        "fn": 80,
+        "worlds": 238
+      },
+      "broad": {
+        "tp": 211,
+        "fp": 18,
+        "fn": 80,
+        "worlds": 174
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 27,
+        "fn": 0,
+        "worlds": 64
+      }
+    },
+    "previously_matched_truths_lost": 8,
+    "gate_passed": false,
+    "decision": "independent_synthetic_safety_rejection"
+  },
+  "v2_diagnostic_after_rejection": {
+    "lost_truth_by_family_direction": {
+      "('multi_crossing', 'entry')": 2,
+      "('continuous_stream', 'entry')": 4,
+      "('local_multiplicity', 'entry')": 1,
+      "('dense_crowd', 'entry')": 1
+    },
+    "false_event_delta_by_family": {
+      "multi_crossing": 1,
+      "continuous_stream": 1,
+      "dense_crowd": 5
+    },
+    "interpretation": "All eight lost truths were entries. False-event reduction occurred in broad synthetic worlds; no false-event reduction occurred in the targeted persistent-outside/inside-emergence family. The adapter learned generic entry suppression, not discriminating independent movement."
+  },
+  "source_bound_outputs": {
+    "v1_dev": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/full.json",
+      "sha256": "2749add6e5d073dd858e6600247ac7c23e22fb96effbab40178bb649a55d0b70"
+    },
+    "v2_fit": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-fitting.json",
+      "sha256": "7c6675241c2e0849aae105e3cee69f4bfca03dc1d75408bf38334452f405b4a3"
+    },
+    "v2_holdout": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-independent-holdout.json",
+      "sha256": "a5977001de03d2595669973127819dd87565cdc2bb8cfea0cc11495df3d574d0"
+    },
+    "post_rejection_diagnostic": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/epoch-one-holdout-diagnosis.json",
+      "sha256": "8600fb0427c0a353ebd4dba5a52806f770408347810c928f7586d2d96f088aca"
+    }
+  },
+  "safety": "Synthetic-only model selection and holdout; no real footprint modified, no prediction-blind truth opened, no unqualified candidate deployed. Do not choose a different LR/epoch against these consumed seeds.",
+  "next_bet": "A new causally informative representation or matched true-crossing/no-crossing families exposing source/destination trajectory continuity rather than generic score suppression, combined with explicit preservation of multiple close entries. Obtain new independent synthetic seeds for any new candidate; collect November 10?13 fresh attended-day blind clips for headline 99%/95%.",
+  "production_action": "none_P065_retained",
+  "real_replay": "not_authorized_by_synthetic_gate"
+}

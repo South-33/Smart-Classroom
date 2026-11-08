@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_paired_entry_relearn_v3_development_rejection",
+  "date": "2026-11-09",
+  "stage": "independent_synthetic_development",
+  "decision": "rejected_no_independent_holdout_or_real_replay",
+  "why": "Pairing true outside-to-inside entries with false independent inside-only emergence around the same persistent outside bystander did not prevent loss of genuine crossings. Uniform framewise focal optimization continued to reduce event probabilities broadly. The strict zero-lost-true event gate rejected every epoch.",
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/p065-entry-paired-matched-cases-v3-freeze-20261109.json",
+    "source_revision": "18b1e683",
+    "source_path": "pipeline/passage/experiment/orphan_negative_relearn/paired_train.py"
+  },
+  "checkpoint_control_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "physical_families": {
+    "positive": {
+      "path": "pipeline/passage/training/reconstructions/persistent_outside_real_entry_positive.json",
+      "sha256": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9",
+      "worlds_in_development": 48,
+      "expected_truths_per_world": 1
+    },
+    "negative": {
+      "path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json",
+      "sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+      "worlds_in_development": 48,
+      "expected_truths_per_world": 0
+    }
+  },
+  "training": {
+    "seed": 2026111131,
+    "worlds": 290,
+    "positive_reconstructions": 80,
+    "negative_reconstructions": 80,
+    "trainable": "entry expert only (209348 params)",
+    "exit_expert": "frozen",
+    "source_fps": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "epochs": 10,
+    "learning_rate": 5e-05,
+    "source_preservation_weight": 0.75
+  },
+  "development": {
+    "seed": 2026111132,
+    "worlds": 183,
+    "baseline": {
+      "total": {
+        "tp": 129,
+        "fp": 44,
+        "fn": 67,
+        "worlds": 183
+      },
+      "broad": {
+        "tp": 129,
+        "fp": 21,
+        "fn": 67,
+        "worlds": 135
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 23,
+        "fn": 0,
+        "worlds": 48
+      }
+    },
+    "epoch1": {
+      "epoch": 1,
+      "metrics": {
+        "total": {
+          "tp": 125,
+          "fp": 34,
+          "fn": 71,
+          "worlds": 183
+        },
+        "broad": {
+          "tp": 125,
+          "fp": 11,
+          "fn": 71,
+          "worlds": 135
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 23,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_baseline_truths": 5,
+      "total_fp_reduction": 10,
+      "eligible": false
+    },
+    "epoch7": {
+      "epoch": 7,
+      "metrics": {
+        "total": {
+          "tp": 121,
+          "fp": 24,
+          "fn": 75,
+          "worlds": 183
+        },
+        "broad": {
+          "tp": 121,
+          "fp": 6,
+          "fn": 75,
+          "worlds": 135
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 18,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_baseline_truths": 8,
+      "total_fp_reduction": 20,
+      "eligible": false
+    },
+    "epoch9": {
+      "epoch": 9,
+      "metrics": {
+        "total": {
+          "tp": 115,
+          "fp": 6,
+          "fn": 81,
+          "worlds": 183
+        },
+        "broad": {
+          "tp": 115,
+          "fp": 6,
+          "fn": 81,
+          "worlds": 135
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_baseline_truths": 14,
+      "total_fp_reduction": 38,
+      "eligible": false
+    },
+    "epoch10": {
+      "epoch": 10,
+      "metrics": {
+        "total": {
+          "tp": 115,
+          "fp": 6,
+          "fn": 81,
+          "worlds": 183
+        },
+        "broad": {
+          "tp": 115,
+          "fp": 6,
+          "fn": 81,
+          "worlds": 135
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "worlds": 48
+        }
+      },
+      "lost_baseline_truths": 14,
+      "total_fp_reduction": 38,
+      "eligible": false
+    },
+    "selected_epoch": 0,
+    "gate": "negative family FP reduced by >=2, total FP reduced by >=4, broad FP nonincreasing, no loss of any P065 matched truth",
+    "holdout": "unopened"
+  },
+  "smoke": {
+    "baseline": {
+      "total": {
+        "tp": 30,
+        "fp": 3,
+        "fn": 14,
+        "worlds": 31
+      },
+      "broad": {
+        "tp": 30,
+        "fp": 1,
+        "fn": 14,
+        "worlds": 27
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "worlds": 4
+      }
+    },
+    "epoch1": {
+      "epoch": 1,
+      "metrics": {
+        "total": {
+          "tp": 31,
+          "fp": 3,
+          "fn": 13,
+          "worlds": 31
+        },
+        "broad": {
+          "tp": 31,
+          "fp": 1,
+          "fn": 13,
+          "worlds": 27
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "worlds": 4
+        }
+      },
+      "lost_baseline_truths": 0,
+      "total_fp_reduction": 0,
+      "eligible": false
+    },
+    "decision": "synthetic_development_safety_rejection"
+  },
+  "evidence": {
+    "paired_result": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/paired-full.json",
+      "sha256": "e9ad8224f82bceb1401cfe210ead02a5ec201f86524e28c19a45a663958116ed"
+    },
+    "smoke_result": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/paired-smoke.json",
+      "sha256": "3c88522a807cf9efd3017db89b10defe3165f5af0db85f28ebc8b7fb5287caa2"
+    },
+    "preflight_physical_positive": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/matched-positive-preflight.json",
+      "sha256": "b2830bf7181782ff1cba2571b82da4468e62da57b2da95264eccd5dd53a5b0f9"
+    }
+  },
+  "comparison_to_v1_v2": "The earlier negative-only v2 lost 8 true entries on an independent synthetic holdout and reduced zero target-negative false events; v3 balanced data achieved large target-negative precision improvements on development but still lost 14 true crossings. Data balance alone does not fix the event-level objective.",
+  "next_bet": "Change the causal training target: use event-level supervision/teacher true-event survival constraints or a representation exposing source/destination trajectory continuity, instead of frame-averaged negative pressure. Verify model-visible true/false ambiguity and fresh synthetic transfer; avoid retuning epoch or loss weight on these consumed seeds. Keep new positive/negative physical families as hard preservation controls.",
+  "real_scoring": "not_started",
+  "production_action": "none_P065_retained"
+}
