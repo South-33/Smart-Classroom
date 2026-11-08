@@ -9,6 +9,7 @@ from pipeline.passage.experiment.anonymous_event_selector.run import (
     criterion,
     event_descriptors,
     frozen_scene_hidden,
+    select_competing_group,
 )
 from pipeline.passage.scene_crossing import load_scene_crossing_checkpoint
 from pipeline.passage.settlement import SettledEvent
@@ -81,3 +82,28 @@ def test_set_attention_can_select_none_and_is_permutation_equivariant():
     assert torch.isfinite(loss)
     loss.backward()
     assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in model.parameters())
+
+
+def test_isolated_true_event_is_never_vetoed_even_with_zero_score():
+    entry = _event("entry", 2000)
+    assert select_competing_group((entry,), torch.tensor([0.0]),
+                                  confidence=.8, margin=.1) == (entry,)
+
+
+def test_competing_events_need_clear_direction_specific_score_gap():
+    first, second = _event("exit", 2000), _event("exit", 2200, lane="overflow")
+    pair = (first, second)
+    assert select_competing_group(pair, torch.tensor([.90, .20]),
+                                  confidence=.65, margin=.3) == (first,)
+    assert select_competing_group(pair, torch.tensor([.52, .48]),
+                                  confidence=.65, margin=.3) == pair
+    # Different directions cannot suppress one another even in the same group.
+    mixed = (first, _event("entry", 2200))
+    assert select_competing_group(mixed, torch.tensor([.90, .02]),
+                                  confidence=.65, margin=.3) == mixed
+
+
+def test_very_long_groups_abstain_instead_of_waiting_indefinitely():
+    group = (_event("exit", 1000), _event("exit", 7500))
+    assert select_competing_group(group, torch.tensor([.90, .01]),
+                                  confidence=.8, margin=.1) == group

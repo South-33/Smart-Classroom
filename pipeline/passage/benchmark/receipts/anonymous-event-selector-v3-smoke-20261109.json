@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_event_selector_v3_smoke",
+  "date": "2026-11-09",
+  "decision": "rejected_at_synthetic_development_safety_gate",
+  "question": "Can preserving all singleton events and vetoing only clearly weaker same-direction competitors prevent the v2 genuine-crossing loss?",
+  "source": {
+    "path": "pipeline/passage/experiment/anonymous_event_selector/run.py",
+    "sha256": "6f94b2e7671e1bbb02f84c372098c934e7bf0f2be05b20a32cabdc9a750d5ca2",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.anonymous_event_selector.run --smoke --workers 4 --epochs 18",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "populations": {
+    "train": {"seed": 2026110982, "worlds": 66, "groups": 60},
+    "development": {"seed": 2026110983, "worlds": 48, "groups": 47},
+    "holdout": {"seed": 2026110984, "status": "unopened"},
+    "synthetic_only": true,
+    "real_data_used": false
+  },
+  "selected_epoch": 7,
+  "development": {
+    "baseline": {"tp": 68, "fp": 12, "fn": 9, "duplicates": 5, "wrong_direction": 2, "precision": 0.85, "recall": 0.8831168831168831},
+    "low_aggression": {"confidence": 0.35, "margin": 0.3, "tp": 66, "fp": 9, "fn": 11, "duplicates": 2, "previously_matched_truths_lost": 2},
+    "lowest_fp": 7,
+    "minimum_lost_truths_among_all_twelve_grid_options": 2,
+    "recall_safe_option_exists": false
+  },
+  "reason": "All twelve frozen threshold/margin choices lost two or more matched synthetic truths. Protecting isolated events prevented the known v2 singleton failure but could not distinguish genuine nearby same-direction crossings from duplicate proposals, even with frozen P065 causal hidden features.",
+  "interpretation": "The event-veto family has no safe transfer result. Further threshold searches on these consumed splits are not justified. A selector that cannot create missing events also cannot close the 95% recall gap.",
+  "production_action": "none_P065_retained",
+  "next_action": "Switch to an information test for anonymous cross-camera count-edge candidates that P065 did not emit. Measure recoverable misses versus matched same-side negative transitions before another training run. Do not infer physical person ownership from P065 support IDs."
+}

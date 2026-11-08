@@ -10,7 +10,6 @@ not a drop-in low-latency replacement for the streaming production runtime.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from dataclasses import asdict
 import json
 from pathlib import Path
@@ -35,20 +34,21 @@ from pipeline.passage.training.train import (
 HIDDEN_DIM = 96
 SCALAR_DIM = 22
 FEATURE_DIM = 3 * HIDDEN_DIM + SCALAR_DIM
+MAX_GROUP_SPAN_MS = 6000.0
 OUT = Path("pipeline/passage/experiment/anonymous_event_selector/output")
 
 
 def populations(smoke: bool) -> tuple[Population, Population, Population]:
     if smoke:
         return (
-            Population("selector-v2-smoke-train", 2026110962, .001, 10, 7, 7, 28),
-            Population("selector-v2-smoke-dev", 2026110963, .001, 6, 6, 6, 18),
-            Population("selector-v2-smoke-holdout", 2026110964, .001, 6, 6, 6, 18),
+            Population("selector-v3-smoke-train", 2026110982, .001, 11, 8, 8, 32),
+            Population("selector-v3-smoke-dev", 2026110983, .001, 7, 7, 7, 20),
+            Population("selector-v3-smoke-holdout", 2026110984, .001, 7, 7, 7, 20),
         )
     return (
-        Population("selector-v2-train", 2026110972, .006, 38, 30, 30, 112),
-        Population("selector-v2-dev", 2026110973, .003, 20, 18, 18, 60),
-        Population("selector-v2-holdout", 2026110974, .003, 20, 18, 18, 60),
+        Population("selector-v3-train", 2026110992, .006, 38, 30, 30, 112),
+        Population("selector-v3-dev", 2026110993, .003, 20, 18, 18, 60),
+        Population("selector-v3-holdout", 2026110994, .003, 20, 18, 18, 60),
     )
 
 
@@ -179,8 +179,8 @@ def criterion(scores, labels, valid, features):
 
 
 def fit(train_rows, dev_rows, *, epochs: int, device: torch.device):
-    torch.manual_seed(2026110965)
-    random.seed(2026110965)
+    torch.manual_seed(2026110985)
+    random.seed(2026110985)
     model = AnonymousEventSelector().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=6e-4, weight_decay=1e-4)
     best_loss, best_state, history = float("inf"), None, []
@@ -228,7 +228,34 @@ def predict(model, rows, device):
     return predictions
 
 
-def evaluate(worlds, scores, *, confidence: float):
+def select_competing_group(group, scores, *, confidence: float, margin: float):
+    """Only veto a clearly weaker same-direction alternative, never an isolate.
+
+    In particular, an early false P065 event and a later real event must
+    compete within the group rather than suppressing a crossing solely for
+    having low absolute model confidence. Multi-crossing support is preserved
+    unless its alternative scores are well separated. Abstain on long groups.
+    """
+    if len(group) != len(scores):
+        raise ValueError("event score and proposal counts differ")
+    if not group or group[-1].emitted_at_ms - group[0].emitted_at_ms > MAX_GROUP_SPAN_MS:
+        return tuple(group)
+    retained = []
+    for index, (event, probability) in enumerate(zip(group, scores, strict=True)):
+        peers = [other for other, candidate in enumerate(group)
+                 if candidate.direction == event.direction]
+        if len(peers) < 2:
+            retained.append(event)
+            continue
+        strongest = max(peers, key=lambda other: (float(scores[other]), -other))
+        gap = float(scores[strongest]) - float(probability)
+        if index != strongest and float(probability) < confidence and gap >= margin:
+            continue
+        retained.append(event)
+    return tuple(retained)
+
+
+def evaluate(worlds, scores, *, confidence: float, margin: float):
     cursor = 0
     kept_events, all_events, kept_by_world = [], [], []
     for world in worlds:
@@ -236,10 +263,9 @@ def evaluate(worlds, scores, *, confidence: float):
         for group in world.groups:
             group_scores = scores[cursor]
             cursor += 1
-            if len(group_scores) != len(group):
-                raise ValueError("event score and proposal counts differ")
-            kept.extend(event for event, score in zip(group, group_scores, strict=True)
-                        if float(score) >= confidence)
+            kept.extend(select_competing_group(
+                group, group_scores, confidence=confidence, margin=margin,
+            ))
         kept_by_world.append(kept)
         kept_events.extend(kept)
         all_events.extend(world.events)
@@ -272,7 +298,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--epochs", type=int, default=25)
+    parser.add_argument("--epochs", type=int, default=18)
     args = parser.parse_args()
     if not torch.cuda.is_available():
         parser.error("CUDA laptop required; do not run on Jetson")
@@ -294,32 +320,38 @@ def main():
     model, history, epoch = fit(train_rows, dev_rows, epochs=args.epochs, device=device)
     probabilities = predict(model, dev_rows, device)
     trials = []
-    for confidence in (0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90):
-        result = evaluate(dev, probabilities, confidence=confidence)
-        trials.append((confidence, result))
-        print(json.dumps({"phase": "dev_gate", "confidence": confidence, **result}), flush=True)
-    safe = [(confidence, result) for confidence, result in trials
+    for confidence in (0.35, 0.50, 0.65, 0.80):
+        for margin in (0.10, 0.20, 0.30):
+            result = evaluate(dev, probabilities, confidence=confidence, margin=margin)
+            trials.append((confidence, margin, result))
+            print(json.dumps({"phase": "dev_gate", "confidence": confidence,
+                              "margin": margin, **result}), flush=True)
+    safe = [(confidence, margin, result) for confidence, margin, result in trials
             if result["previously_matched_truths_lost"] == 0
             and result["candidate"]["tp"] >= result["baseline"]["tp"]]
-    chosen = min(safe, key=lambda row: (row[1]["candidate"]["fp"], row[0])) if safe else None
-    improvement = chosen is not None and chosen[1]["candidate"]["fp"] < chosen[1]["baseline"]["fp"]
+    chosen = min(safe, key=lambda row: (row[2]["candidate"]["fp"], -row[1], row[0])) if safe else None
+    improvement = chosen is not None and chosen[2]["candidate"]["fp"] < chosen[2]["baseline"]["fp"]
     verdict = "development_safety_rejection" if not improvement else "selected_before_holdout"
-    result = {"schema_version": 2, "kind": "passage_anonymous_event_selector_v2_result",
+    result = {"schema_version": 3, "kind": "passage_anonymous_event_selector_v3_result",
         "data_origin": "synthetic_only", "p065_sha256": p065_sha,
         "populations": [asdict(p) for p in populations_used],
         "worlds": {"train": len(train), "dev": len(dev)},
         "groups": {"train": len(train_rows), "dev": len(dev_rows)},
         "selected_epoch": epoch, "history": history,
-        "development": [{"confidence": confidence, **r} for confidence, r in trials],
+        "development": [{"confidence": confidence, "margin": margin, **r}
+                        for confidence, margin, r in trials],
         "selected_confidence": chosen[0] if improvement else None,
+        "selected_margin": chosen[1] if improvement else None,
+        "max_group_span_ms": MAX_GROUP_SPAN_MS,
         "real_data_used": False, "production_action": "none_P065_retained",
         "decision": verdict, "holdout": "unopened"}
     if improvement:
         print(json.dumps({"phase": "frozen_selection", "selected_epoch": epoch,
-                          "confidence": chosen[0]}), flush=True)
+                          "confidence": chosen[0], "margin": chosen[1]}), flush=True)
         holdout = prepare_worlds(load_population(populations_used[2], args.workers), teacher, meta, device)
         held_rows = rows_for_worlds(holdout, teacher, device)
-        held_result = evaluate(holdout, predict(model, held_rows, device), confidence=chosen[0])
+        held_result = evaluate(holdout, predict(model, held_rows, device),
+                               confidence=chosen[0], margin=chosen[1])
         result["worlds"]["holdout"] = len(holdout)
         result["groups"]["holdout"] = len(held_rows)
         result["holdout"] = held_result
@@ -329,11 +361,11 @@ def main():
                   and held_result["candidate"]["duplicates"] <= held_result["baseline"]["duplicates"])
         result["decision"] = "promising_synthetic_only" if passed else "holdout_safety_rejection"
     OUT.mkdir(parents=True, exist_ok=True)
-    filename = "v2-smoke.json" if args.smoke else "v2-result.json"
+    filename = "v3-smoke.json" if args.smoke else "v3-result.json"
     (OUT / filename).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if result["decision"] == "promising_synthetic_only" and not args.smoke:
         torch.save({"model": model.cpu().state_dict(), "confidence": chosen[0],
-                    "p065_sha256": p065_sha}, OUT / "v2-candidate.pt")
+                    "margin": chosen[1], "p065_sha256": p065_sha}, OUT / "v3-candidate.pt")
     print(json.dumps({"phase": "result", "decision": result["decision"],
         "holdout": result["holdout"], "result": str(OUT / filename)}), flush=True)
 
