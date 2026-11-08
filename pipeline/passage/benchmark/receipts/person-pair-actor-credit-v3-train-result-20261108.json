@@ -1,0 +1,54 @@
+{
+  "cases_by_arm": {
+    "multi_crossing": 256
+  },
+  "date": "2026-11-08",
+  "decision": "new_training_population_underpowered_do_not_train",
+  "freeze_sha256": "a28ab00255cbb42e736e4b0c56d7e79ceaa4df67c9f037a7498fbeb36c2ee248",
+  "gate": {
+    "checks": {
+      "all_positive_event_credit_resolved": true,
+      "multi_person_negative_physical_worlds": true,
+      "verified_close_double_physical_worlds": false,
+      "verified_correct_actor_pairs": true,
+      "verified_correct_physical_worlds": true
+    },
+    "counts": {
+      "all_training_pairs": 1258,
+      "multi_person_negative_physical_worlds": 164,
+      "original_strict_positive_pairs": 71,
+      "unresolved_credit_pairs": 0,
+      "verified_close_double_physical_worlds": 0,
+      "verified_correct_actor_pairs": 35,
+      "verified_correct_physical_worlds": 20,
+      "wrong_event_actor_pairs": 36,
+      "wrong_source_destination_actor_pairs": 0
+    },
+    "decision": "do_not_train_population_lacks_verified_physical_person_coverage",
+    "independent_opened": false,
+    "kind": "passage_person_pair_actor_credit_pretraining_gate",
+    "population": "frozen_training_only",
+    "production_action": "none_P065_retained",
+    "qualified_for_training": false,
+    "required": {
+      "multi_person_negative_physical_worlds": 20,
+      "verified_close_double_physical_worlds": 4,
+      "verified_correct_actor_pairs": 25,
+      "verified_correct_physical_worlds": 20
+    },
+    "schema_version": 1,
+    "validation_opened": false
+  },
+  "kind": "passage_person_pair_actor_credit_v3_train_result",
+  "limitation": "This is new synthetic TRAIN supervision only; neither model precision nor real recall is verified.",
+  "new_physical_worlds": 256,
+  "no_validation_or_independent_opened": true,
+  "offline_credit_sha256": "29e4b34b52dbd02099ab35de539da7a89ccba7e6538586bab17032c0ac702fc5",
+  "p065_source_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "train_data_sha256": "a3681a7885f5ca19f5052af1d2cf97d655282b5a92302ca85498592b1eced6af",
+  "worlds_by_family": {
+    "multi_crossing": 256
+  }
+}
