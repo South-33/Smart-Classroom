@@ -36,11 +36,15 @@ from pipeline.passage.training.source_binding import sha256_file
 
 ROOT = Path(__file__).resolve().parents[4]
 RECEIPTS = ROOT / "pipeline/passage/benchmark/receipts"
-FREEZE = RECEIPTS / "raw-temporal-relation-information-v1-freeze-20261108.json"
-RESULT = RECEIPTS / "raw-temporal-relation-information-v1-result-20261108.json"
-RUN_STATE = RECEIPTS / "raw-temporal-relation-information-v1-run-state-20261108.json"
+FREEZE = RECEIPTS / "raw-temporal-relation-information-v2-freeze-20261108.json"
+RESULT = RECEIPTS / "raw-temporal-relation-information-v2-result-20261108.json"
+RUN_STATE = RECEIPTS / "raw-temporal-relation-information-v2-run-state-20261108.json"
+RESOURCE_FAILURE = RECEIPTS / "raw-temporal-relation-information-v1-result-20261108.json"
+ORIGINAL_FREEZE = RECEIPTS / "raw-temporal-relation-information-v1-freeze-20261108.json"
 PRIOR_REJECTION = temporal.RESULT
 GROUPS = temporal.GROUPS
+# Pure execution chunk size, not an architecture or optimizer option.
+TIME_CHUNK_TICKS = 48
 
 PROTOCOL = {
     "train_seed": 2026113801, "dev_seed": 2026113802,
@@ -72,12 +76,14 @@ def _paths() -> dict[str, Path]:
         "prior_temporal": Path(temporal.__file__),
         "route_labels": Path(route_labels.__file__),
         "source_p065": base.SOURCE,
+        "original_freeze": ORIGINAL_FREEZE,
+        "original_resource_failure": RESOURCE_FAILURE,
     }
 
 
 def _state(stage: str, **extra: Any) -> None:
     base._write_json(RUN_STATE, {
-        "kind": "passage_raw_temporal_relation_information_v1_run_state",
+        "kind": "passage_raw_temporal_relation_information_v2_run_state",
         "date": "2026-11-08", "stage": stage, **extra,
     })
 
@@ -125,6 +131,20 @@ class RawTemporalDirectionalModel(live.SceneCrossingDirectionalModel):
         nn.init.zeros_(self.relation_projection.weight)
 
     def _relation(self, people: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # Limit transient GPU activations, not the causal receptive field.
+        # Past 24 ticks accompany each chunk; only new ticks enter the result.
+        if people.shape[1] <= TIME_CHUNK_TICKS:
+            return self._relation_window(people, mask)
+        parts = []
+        max_lag = max(lag for _name, _a, _b, lags in GROUPS for lag in lags)
+        for start in range(0, people.shape[1], TIME_CHUNK_TICKS):
+            begin = max(0, start - max_lag)
+            end = min(people.shape[1], start + TIME_CHUNK_TICKS)
+            values = self._relation_window(people[:, begin:end], mask[:, begin:end])
+            parts.append(values[:, start - begin:])
+        return torch.cat(parts, dim=1)
+
+    def _relation_window(self, people: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         feature_rows = []
         for group, (_name, current_role, past_role, lags) in enumerate(GROUPS):
             current_id = live.CAMERA_ROLES.index(current_role)
@@ -327,21 +347,26 @@ def _smoke() -> dict:
     encoder, head = RawPairEncoder(), nn.Linear(32, 1)
     model = _candidate(source, encoder, head).eval()
     generator = torch.Generator().manual_seed(2026132690)
-    people = torch.randn(2, 30, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_DIM, generator=generator)
-    mask = torch.rand(2, 30, len(live.CAMERA_ROLES), live.MAX_PEOPLE, generator=generator) > 0.4
-    camera = torch.randn(2, 30, len(live.CAMERA_ROLES), live.CAMERA_META_DIM, generator=generator)
+    people = torch.randn(2, 97, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_DIM, generator=generator)
+    mask = torch.rand(2, 97, len(live.CAMERA_ROLES), live.MAX_PEOPLE, generator=generator) > 0.4
+    camera = torch.randn(2, 97, len(live.CAMERA_ROLES), live.CAMERA_META_DIM, generator=generator)
     with torch.inference_mode():
         source_logits = source(people, mask, camera)
         model_logits = model(people, mask, camera)
+        chunk_relation = model._relation(people, mask)
+        full_relation = model._relation_window(people, mask)
     difference = float((source_logits - model_logits).abs().max())
-    if difference > 1e-6 or not torch.isfinite(model_logits).all():
-        raise RuntimeError(f"raw temporal zero-adapter parity failed: {difference}")
+    chunk_difference = float((chunk_relation - full_relation).abs().max())
+    if difference > 1e-6 or chunk_difference > 1e-6 or not torch.isfinite(model_logits).all():
+        raise RuntimeError(f"raw temporal parity failed: logits={difference}, chunk={chunk_difference}")
     return {
         "source_p065_sha256": digest,
         "zero_adapter_max_abs_logit_error": difference,
         "trainable_parameter_names": [name for name, p in model.named_parameters() if p.requires_grad],
         "pair_input_dim": live.PERSON_DIM * 4 + 4,
         "relation_feature_dim": model.relation_projection.in_features,
+        "chunk_size_ticks": TIME_CHUNK_TICKS,
+        "bounded_unbounded_max_abs_relation_error": chunk_difference,
     }
 
 
@@ -351,12 +376,17 @@ def freeze() -> dict:
     rejected = json.loads(PRIOR_REJECTION.read_text(encoding="utf-8"))
     if rejected.get("decision") != "close_auxiliary_temporal_pair_quality":
         raise RuntimeError("the prior temporal representation was not rejected")
+    failure = json.loads(RESOURCE_FAILURE.read_text(encoding="utf-8-sig"))
+    if failure.get("decision") != "invalid_resource_before_first_event_epoch":
+        raise RuntimeError("the v1 resource failure does not authorize an equivalent retry")
     smoke = _smoke()
     payload = {
-        "kind": "passage_raw_temporal_relation_information_v1_freeze", "schema_version": 1,
+        "kind": "passage_raw_temporal_relation_information_v2_freeze", "schema_version": 1,
         "date": "2026-11-08", "status": "frozen_before_consumed_synthetic_generation",
         "question": "Does preserving full anonymous 93-D geometry, pose and motion plus causal lag and camera-role context make temporal same-actor evidence useful in P065's existing exit event path?",
         "antecedent": "Frozen P065 32-D person embedding achieved only 0.7107 consumed temporal pair AUC; earlier 93-D endpoint correspondence achieved 0.9597, but hard matching was unsafe.",
+        "retry_reason": "V1 passed pair AUC gates but exhausted the 8 GB CUDA allocation in initial event-dev evaluation before any event epoch.",
+        "resource_only_change": "Bound frozen temporal relation computations to 48-tick time chunks, including 24 past ticks of exact causal context. Model, data seeds, optimizer, thresholds and event selection stay unchanged.",
         "architecture": {
             "pair_input": "ordered full 93-D anonymous current/past tokens, absolute difference, product, one-hot camera pair group and normalized causal tick lag",
             "pair_encoder": "Linear(376,64)+ReLU+Linear(64,32)+ReLU and scalar sigmoid same-actor head",
@@ -395,7 +425,7 @@ def run() -> dict:
     torch.backends.cudnn.deterministic = True
     torch.use_deterministic_algorithms(True)
     device = torch.device("cuda")
-    with exclusive_heavy_job(ROOT, action="raw-temporal-relation-information-v1"):
+    with exclusive_heavy_job(ROOT, action="raw-temporal-relation-information-v2"):
         _state("building_consumed_train_dev")
         train_rows = route_labels.build_routed_examples(
             "raw-temporal-consumed-train", seed=PROTOCOL["train_seed"], scale=PROTOCOL["train_scale"],
@@ -411,7 +441,7 @@ def run() -> dict:
         train_features, train_labels, train_pop = _pairs(train_rows)
         dev_features, dev_labels, dev_pop = _pairs(dev_rows)
         result: dict[str, Any] = {
-            "kind": "passage_raw_temporal_relation_information_v1_result", "schema_version": 1,
+            "kind": "passage_raw_temporal_relation_information_v2_result", "schema_version": 1,
             "date": "2026-11-08", "source_p065_sha256": digest,
             "freeze_sha256": sha256_file(FREEZE),
             "train_worlds": len(train_rows), "dev_worlds": len(dev_rows),
