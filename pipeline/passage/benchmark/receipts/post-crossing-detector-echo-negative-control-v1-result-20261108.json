@@ -1,0 +1,227 @@
+{
+  "data_policy": "prediction-blind synthetic observation eligibility; no training or reviewed-real use",
+  "date": "2026-11-08",
+  "decision": "supports_qualified_synthetic_echo_ownership_training_family",
+  "freeze_sha256": "07159f09bc2d6ebe80147de0ae9ebe854a915e9da29f0c774700cd5048a5c7dd",
+  "gate": {
+    "added_duplicates": 0,
+    "added_fp": 0,
+    "checks": {
+      "clean_false_events": true,
+      "echo_added_duplicates": true,
+      "echo_added_false_events": true,
+      "observation_population": true
+    },
+    "clean_fp": 0,
+    "pass": true
+  },
+  "generated_no_exit_worlds": 64,
+  "ineligible_by_reason": {
+    "missing_role": 5
+  },
+  "kind": "passage_post_crossing_detector_echo_negative_control_v1_result",
+  "metrics": {
+    "clean": {
+      "by_family": {
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "tp": 0,
+      "wrong_direction": 0
+    },
+    "source_echo": {
+      "by_family": {
+        "local_dual_passby": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "duplicates": 0,
+      "f1": 0.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "tp": 0,
+      "wrong_direction": 0
+    }
+  },
+  "next_action": "If all guards pass, freeze a distinct direct event-ownership model with new synthetic train/dev/independent seeds; P065 remains production until reviewed-real comparison.",
+  "observation_eligible_no_exit_worlds": 59,
+  "production_action": "none_P065_retained",
+  "schema_version": 1,
+  "scored": true,
+  "selected_worlds": [
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5273.263261208515,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0005"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 6066.666666666667,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0011"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4201.146167141855,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0017"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4464.779336423335,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0023"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5197.476602904501,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0029"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4664.62147051784,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0035"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5310.405225929913,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0041"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 6233.333333333334,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0047"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5499.852748992597,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0059"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5195.980272920607,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0065"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4595.710269496257,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0071"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4457.292620849118,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0077"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5172.555622068424,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0083"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5689.7274737168855,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0089"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4596.010821646234,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0095"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5130.878960806706,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0101"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5266.666666666667,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0107"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4442.792852037176,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0113"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5033.333333333334,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0119"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5137.5082084605265,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0125"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4633.333333333334,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0131"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4666.666666666667,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0143"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5264.960307270436,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0149"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4531.3746244824615,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0155"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4375.344486369954,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0161"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 5437.655804089094,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0167"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 3657.540175691329,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0173"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4032.994007259336,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0179"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4029.934217513365,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0185"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4060.526631898262,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0191"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4569.607525210845,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0197"
+    },
+    {
+      "confidence": 0.7,
+      "ghost_start_ms": 4639.024583752669,
+      "world_id": "post-crossing-detector-echo-negative-control-v1-0203"
+    }
+  ],
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+}
