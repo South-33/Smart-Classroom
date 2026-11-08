@@ -1,0 +1,104 @@
+# Passage model research: current handoff
+
+**State as of 2026-11-08:** P065 is the deployed model. No challenger has passed
+the required independent recall and fresh blind-reviewed real-footage gates.
+The goal remains **at least 99% precision and 95% recall**, measured on real
+school footage with prediction-independent physical truth. Synthetic scores are
+research evidence, not a production qualification.
+
+## First commands on the Windows development laptop
+
+```powershell
+git status --short --branch
+.\dev.ps1 passage-job
+.\dev.ps1 jetson health
+.\dev.ps1 jetson passage-review status
+.\.venv\Scripts\python.exe -m pipeline.passage.benchmark.fresh_clock_cohort --verify
+```
+
+`passage-job` reports the **latest committed research result** by default, not
+an unrelated tooling receipt. It also shows any live heavy-job lock and the
+candidate's independent TP/FP/FN and duplicate-count deltas. Supply an
+experiment action to inspect a specific result. The laptop is the only allowed
+training host. Run **one heavy job at a time**. Do not deploy or restart P065
+to exercise an unqualified candidate.
+
+The two already-modified files `jetson/jetson.md` and
+`pipeline/passage/passage.md` belong to other work. Leave them untouched.
+
+## Where the live work is
+
+| Need | Location |
+| --- | --- |
+| Deployed neural/scoring and settlement logic | [`../scene_crossing.py`](../scene_crossing.py) |
+| Frozen P065 source checkpoint | [`../scene_crossing_p065_frozen_direction_heads.pt`](../scene_crossing_p065_frozen_direction_heads.pt) |
+| Shared training/evaluation, feature reconstruction | [`../training/scene_crossing.py`](../training/scene_crossing.py) |
+| Causal synthetic observation replay | [`../training/runtime_tape.py`](../training/runtime_tape.py) |
+| Latest event-impact training and helper code | [`event_impact_birth/run.py`](event_impact_birth/run.py) |
+| Latest helpful-echo protection experiment | [`helpful_echo_guard/run.py`](helpful_echo_guard/run.py) |
+| Hard-case validation coverage and fast checks | [`harness/README.md`](harness/README.md) |
+| Frozen split selection for November 10–13 | [`../benchmark/fresh_clock_cohort.py`](../benchmark/fresh_clock_cohort.py) |
+| Immutable experiment protocols, outcomes and audits | [`../benchmark/receipts/`](../benchmark/receipts/) |
+| Full system-level Passage reference | [`../passage.md`](../passage.md) |
+
+Older experiment directories are **research history, not competing active
+implementations**. They are retained because freeze receipts bind source hashes
+and because each covers a distinct failure mechanism. Do not deduplicate or
+delete them merely because two runners have similar code: doing so can break
+historical reproduction. New shared utilities belong in `harness/` or the
+relevant `training/` module, not in another copied runner.
+
+## Last two independent synthetic challengers
+
+The following totals are **from different frozen synthetic cohorts**; never
+combine them or compare one cohort's TP count with another's:
+
+| Trial and evidence | P065 TP / FP | Candidate TP / FP | Decision |
+| --- | --- | --- | --- |
+| [Event-impact birth v1](../benchmark/receipts/event-impact-birth-v1-result-20261108.json) | 295 / 35 | 294 / 15 | Rejected: lost 1 true crossing |
+| [Helpful-echo guard v2](../benchmark/receipts/helpful-echo-guard-v2-result-20261108.json) | 301 / 35 | 297 / 14 | Rejected: lost 4 true crossings |
+
+The v2 model passed synthetic validation while **zero helpful echoes** were
+present. Its frozen independent cohort contained four, and it suppressed all
+four. This was a validation **coverage defect** as well as a model recall
+failure. The new evidence gate would have stopped that trial before independent
+data were opened. It does not retroactively change the trial's outcome:
+
+```powershell
+.\dev.ps1 validate passage-evidence --receipt pipeline/passage/benchmark/receipts/helpful-echo-guard-v2-result-20261108.json
+```
+
+Expect exit status 2 (`underpowered_or_invalid_do_not_open_independent`).
+For a new trial, preregister a hard-case coverage requirement with fixed seeds
+and call `require_pre_independent_qualification` before opening independent.
+If coverage fails, **freeze a new experiment**. Do not add cases to the
+consumed validation split or tune its model against independent results.
+
+## What to do next
+
+The real blocker is not classifying injected false tracklets. Removing them
+can erase evidence that P065 used to recognize genuine close double exits.
+The stronger next model needs **person-level temporal crossing evidence**
+that can detect true close crossings independently of a false fragment.
+Include *both* harmful and TP-helping fragment cases in validation, plus
+real dense, multi-person and negative controls. Keep separate train,
+validation, and independent populations.
+
+The next real-data milestone is the already-frozen **November 10–13, 2026**
+school-clock cohort. Its entire scheduled opportunity ledger must be
+accounted for, including missing and unusable footage. Recording continuity
+must qualify, and physical truth must be reviewed independently of model
+predictions before scoring. Jetson health was last reported PASS, but camera A
+exposure was degraded. Do not claim real accuracy until the qualifying review
+and independent gates pass.
+
+## End-of-work checkpoint
+
+Run relevant scoped tests
+(`.\dev.ps1 test pipeline/passage/experiment/harness/test -q`), the frozen-clock
+integrity check, `passage-job`,
+and `git status`. Commit/push protocol freezes **before** running synthetic
+generation; commit/push result receipts after completion. Preserve source
+hashes, rejected trial evidence, the active production P065, and unrelated
+dirty files. Report validation and independent outcomes separately, with
+which gates failed.

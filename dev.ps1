@@ -619,10 +619,15 @@ function Invoke-PassageJobStatus {
             Select-Object -First 1
     }
     elseif (Test-Path -LiteralPath $receipts -PathType Container) {
+        # A tooling receipt can be the newest commit without being the newest
+        # model experiment. Default to the last committed *result* receipt;
+        # keep freeze, audit-infrastructure and harness receipts discoverable
+        # by their own paths, not disguised as the current model result.
         # File times describe a checkout or copy, not when the research happened.
         $recentReceipts = & git -C $repoRoot log -n 30 --format= --name-only --diff-filter=AM -- $receiptRoot |
             Where-Object { $_ -like '*.json' } | Select-Object -Unique
         foreach ($path in $recentReceipts) {
+            if ($path -notmatch '-result-\d{8}\.json$') { continue }
             $candidatePath = Join-Path $repoRoot $path
             if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { continue }
             try {
@@ -649,18 +654,43 @@ function Invoke-PassageJobStatus {
             $validation = $result.validation
             $dense = if ($result.by_family) { $result.by_family.dense_crowd } else { $null }
             $acceptance = $result.acceptance
+            $validationGate = if ($result.validation_gate) { $result.validation_gate } elseif ($validation -and $validation.gate) { $validation.gate } else { $null }
+            $independentGate = if ($result.independent_gate) { $result.independent_gate } elseif ($result.independent -and $result.independent.gate) { $result.independent.gate } else { $null }
+            $independentBaseline = if ($result.independent_baseline) { $result.independent_baseline } elseif ($result.independent -and $result.independent.baseline) { $result.independent.baseline } else { $null }
+            $independentCandidate = if ($result.independent_candidate) { $result.independent_candidate } elseif ($result.independent -and $result.independent.candidate) { $result.independent.candidate } else { $null }
+            if ($independentBaseline -and $independentBaseline.total) { $independentBaseline = $independentBaseline.total }
+            if ($independentCandidate -and $independentCandidate.total) { $independentCandidate = $independentCandidate.total }
             $population = if ($result.population) { $result.population } elseif ($result.dev_population) { $result.dev_population } elseif ($result.train_population) { $result.train_population } else { $null }
-            $reason = @($result.reason, $result.scientific_conclusion, $result.interpretation) |
-                Where-Object { $_ -is [string] -and $_ } | Select-Object -First 1
+            $reason = $null
+            foreach ($candidateReason in @($result.reason, $result.scientific_conclusion, $result.interpretation)) {
+                if ($candidateReason -is [string] -and $candidateReason) {
+                    $reason = $candidateReason
+                    break
+                }
+            }
             $resultSummary = [ordered]@{
                 path = $resultFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
+                kind = $result.kind
                 decision = $result.decision
                 failure_stage = $result.failure_stage
                 reason = $reason
-                population = if ($population) { [ordered]@{ supervised = $population.supervised; positive = $population.positive; negative = $population.negative } } else { $null }
-                validation = if ($validation) { [ordered]@{ auroc = $validation.auroc; strict_zero_fp_tp = $validation.max_zero_fp_true_positives_strict } } else { $null }
+                population = if ($population -and ($null -ne $population.supervised -or $null -ne $population.positive -or $null -ne $population.negative)) {
+                    [ordered]@{ supervised = $population.supervised; positive = $population.positive; negative = $population.negative }
+                } else { $null }
+                validation = if ($validation -and ($null -ne $validation.auroc -or $null -ne $validation.max_zero_fp_true_positives_strict)) {
+                    [ordered]@{ auroc = $validation.auroc; strict_zero_fp_tp = $validation.max_zero_fp_true_positives_strict }
+                } else { $null }
                 dense_validation_auroc = if ($dense) { $dense.auroc } else { $null }
                 acceptance_pass = if ($acceptance) { $acceptance.pass } else { $null }
+                validation_pass = if ($validationGate) { $validationGate.pass } else { $null }
+                independent_pass = if ($independentGate) { $independentGate.pass } else { $null }
+                independent_generated = $result.independent_generated
+                independent_baseline = if ($independentBaseline -and $null -ne $independentBaseline.tp) {
+                    [ordered]@{ tp = $independentBaseline.tp; fp = $independentBaseline.fp; fn = $independentBaseline.fn; duplicates = $independentBaseline.duplicates }
+                } else { $null }
+                independent_candidate = if ($independentCandidate -and $null -ne $independentCandidate.tp) {
+                    [ordered]@{ tp = $independentCandidate.tp; fp = $independentCandidate.fp; fn = $independentCandidate.fn; duplicates = $independentCandidate.duplicates }
+                } else { $null }
                 modified = $resultFile.LastWriteTime.ToString('s')
             }
         }

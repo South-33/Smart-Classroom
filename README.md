@@ -111,6 +111,7 @@ removed with `.\dev.ps1 clean`.
 
 - [`pipeline/pipeline.md`](pipeline/pipeline.md) for shared engineering decisions and measured constraints.
 - [`pipeline/passage/passage.md`](pipeline/passage/passage.md) for Passage inputs, the synthetic training loop, real diagnostics and Jetson evaluation.
+- [`pipeline/passage/experiment/README.md`](pipeline/passage/experiment/README.md) for the current Passage model-research handoff, latest rejected trials and independent evaluation gates.
 - [`pipeline/cameras/cameras.md`](pipeline/cameras/cameras.md) for camera setup and exposure policy.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
 - [`classroom/classroom.md`](classroom/classroom.md)
