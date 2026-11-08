@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "kind": "passage_entry_paired_true_false_synthetic_relearn_v3_pre_full_freeze",
+  "date": "2026-11-09",
+  "stage": "pre_full_synthetic_training_and_development",
+  "hypothesis": "Jointly train native P065 entry expert on matched physical true-entry + no-crossing independent-emergence scenes so the model learns source-continuity evidence rather than globally suppressing entry confidence. Exit expert stays frozen; no extra event decoder or threshold.",
+  "prior_counterexample": "v1/v2 negative-only training dropped 8 previously correct independent synthetic entries and did not reduce targeted negative FP; source-bound receipt pipeline/passage/benchmark/receipts/p065-entry-relearn-false-orphan-v1-v2-rejection-20261109.json",
+  "source": {
+    "path": "pipeline/passage/experiment/orphan_negative_relearn/paired_train.py",
+    "sha256": "9e1ba6dd1df4d4dc5a79cfe918ff497d12c7cec88c583f05434ddeac4f9869e8",
+    "existing_training_owner": "pipeline/passage/experiment/orphan_negative_relearn/run.py",
+    "existing_training_sha256": "490ce3e4b1c968135ff0f00db0aa74924eb9c6fe211115158eb8994b5f70a8e1"
+  },
+  "physical_families": {
+    "positive": {
+      "path": "pipeline/passage/training/reconstructions/persistent_outside_real_entry_positive.json",
+      "sha256": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9",
+      "expected_truth_per_world": 1,
+      "direction": "entry"
+    },
+    "negative": {
+      "path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json",
+      "sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+      "expected_truth_per_world": 0
+    }
+  },
+  "preflight": {
+    "synthetic_positive_seed": 2026111111,
+    "positive_worlds": 32,
+    "baseline_entry_true_events": 26,
+    "baseline_entry_misses": 6,
+    "high_confidence_rejected_real_entry_proposals": 2,
+    "smoke_seed_train": 2026111131,
+    "smoke_seed_dev": 2026111132,
+    "smoke_worlds_train": 31,
+    "smoke_worlds_dev": 31,
+    "smoke_baseline": {
+      "total": {
+        "tp": 30,
+        "fp": 3,
+        "fn": 14,
+        "worlds": 31
+      },
+      "broad": {
+        "tp": 30,
+        "fp": 1,
+        "fn": 14,
+        "worlds": 27
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "worlds": 4
+      }
+    },
+    "smoke_epoch_1": {
+      "epoch": 1,
+      "metrics": {
+        "total": {
+          "tp": 31,
+          "fp": 3,
+          "fn": 13,
+          "worlds": 31
+        },
+        "broad": {
+          "tp": 31,
+          "fp": 1,
+          "fn": 13,
+          "worlds": 27
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "worlds": 4
+        }
+      },
+      "lost_baseline_truths": 0,
+      "total_fp_reduction": 0,
+      "eligible": false
+    },
+    "smoke_decision": "synthetic_development_safety_rejection",
+    "source_bound_smoke_sha256": "3c88522a807cf9efd3017db89b10defe3165f5af0db85f28ebc8b7fb5287caa2"
+  },
+  "full_selection": {
+    "train_seed": 2026111131,
+    "dev_seed": 2026111132,
+    "source_fps": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "train": "0.002 scale, 24 multi,24 continuous,24 local,48 dense plus 80 positive and 80 negative worlds",
+    "development": "0.001 scale,16 multi,16 continuous,16 local,32 dense plus 48 positive and 48 negative worlds",
+    "epochs": 10,
+    "model_seed": 2026111134,
+    "learning_rate": 5e-05,
+    "source_preservation_weight": 0.75,
+    "selection": "zero lost matched P065 truths, broad TP>=baseline, broad FP<=baseline, at least two fewer negative false events and at least four fewer total false events; if no epoch qualifies, retain P065 epoch zero"
+  },
+  "independent_holdout": "unopened until full synthetic development passes",
+  "real_replay": "prohibited before independent synthetic qualification",
+  "production_action": "none_P065_retained"
+}

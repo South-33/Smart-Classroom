@@ -107,6 +107,32 @@ def test_persistent_outside_and_independent_inside_emergence_never_cross_partiti
                     assert state[0][1] * expected_sign > 0
 
 
+def test_persistent_outside_with_true_entry_has_real_crossing_and_static_background():
+    """Prevent a positive control becoming an mislabeled lookalike negative."""
+    from pipeline.passage.training.curriculum import _truth
+    from pipeline.passage.training.worlds import actor_state
+
+    path = (Path(__file__).resolve().parents[1] / "training/reconstructions"
+            / "persistent_outside_real_entry_positive.json")
+    spec = load_family_specs([path])[0]
+    for seed in (2026111111, 2026111112):
+        for item in generate_family(spec, count=8, split="paired-positive-physical", base_seed=seed):
+            events = _truth(item.world)
+            assert len(events) == 1 and events[0].direction == "entry"
+            assert item.observation_options["fps"] == 15.0
+            outside, entrant = item.world.actors
+            outside_y = []
+            entrant_y = []
+            for fraction in range(33):
+                for actor, positions in ((outside, outside_y), (entrant, entrant_y)):
+                    ms = actor.start_ms + (actor.end_ms - actor.start_ms) * fraction / 32
+                    state = actor_state(actor, ms)
+                    assert state is not None
+                    positions.append(state[0][1])
+            assert max(outside_y) < 0
+            assert min(entrant_y) < 0 < max(entrant_y)
+
+
 def test_speed_changes_traversal_and_truth_consistently():
     from pipeline.passage.training.curriculum import _truth
 

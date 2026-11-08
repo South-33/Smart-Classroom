@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "persistent-outside-real-entry-control",
+  "notes": "Procedural positive control paired in semantics with the persistent-outside/inside-only-emergence no-crossing family; one person actually crosses, another remains outside. Blackouts simulate the same short camera-local gap as the P034 positive control; these do not use captured boxes or identities.",
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "One background person stays outside while a separate near-jamb entrant crosses into the room. Both cameras contain activity; positive evidence must survive the independent outside lingerer.",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "outside_edge_linger",
+          "x": [
+            2.08,
+            2.58
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            100,
+            240
+          ],
+          "speed_m_s": [
+            0.045,
+            0.07
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ]
+        },
+        {
+          "scenario": "near_jamb_entry",
+          "x": [
+            2.05,
+            2.6
+          ],
+          "height_m": [
+            1.55,
+            1.92
+          ],
+          "start_ms": [
+            450,
+            850
+          ],
+          "speed_m_s": [
+            0.85,
+            1.4
+          ],
+          "motion_style": [
+            "normal",
+            "wide_stride"
+          ]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {
+        "forced_actor_blackout_progress": [
+          [
+            "inside",
+            "actor-0",
+            0,
+            1
+          ],
+          [
+            "outside",
+            "actor-1",
+            0.4375,
+            1
+          ],
+          [
+            "inside",
+            "actor-1",
+            0,
+            0.5625
+          ]
+        ]
+      },
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "source/destination visibility gap",
+      "entrant speed and height",
+      "background outside geometry and timing",
+      "camera FPS/cadence",
+      "near-jamb entry x"
+    ]
+  },
+  "next_steps": [
+    "Verify every generated world contains one physical entry and no exit; outsider remains outside",
+    "Score frozen P065 before training",
+    "When training compare against matched independent no-crossing worlds, broad real entries and close multiplicity"
+  ],
+  "real_evidence": {
+    "source": "synthetic matched positive control, no real footage or labels",
+    "truth": "crossing",
+    "camera_role": "both",
+    "failure_type": "false_negative",
+    "interval_ms": {
+      "start": null,
+      "end": null
+    }
+  }
+}
