@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_event_selector_v2_result",
+  "date": "2026-11-09",
+  "decision": "rejected_at_independent_synthetic_holdout",
+  "question": "Can an event-set critic using frozen P065 causal hidden states and pairwise ranking reject incorrect anonymous crossing proposals without sacrificing any matched truth?",
+  "source": {
+    "path": "pipeline/passage/experiment/anonymous_event_selector/run.py",
+    "sha256": "f1d1776360b894a5b035cabe0d9134e933356aa003ca643f4750017bb07740dd",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.anonymous_event_selector.run --smoke --workers 4 --epochs 25",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "frozen_p065_hidden_logit_parity": "exact_on_synthetic_unit_case"
+  },
+  "population": {
+    "train": {"seed": 2026110962, "worlds": 59},
+    "development": {"seed": 2026110963, "worlds": 43},
+    "holdout": {"seed": 2026110964, "worlds": 43},
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "prior_pair_training_folds_used": false
+  },
+  "selection": {"epoch": 4, "confidence": 0.3, "method": "select the lowest false-event count with no previously matched truths lost on development only"},
+  "development": {
+    "baseline": {"tp": 65, "fp": 7, "fn": 17, "duplicates": 6, "precision": 0.9027777777777778, "recall": 0.7926829268292683},
+    "candidate": {"tp": 65, "fp": 5, "fn": 17, "duplicates": 5, "precision": 0.9285714285714286, "recall": 0.7926829268292683},
+    "matched_truths_lost": 0
+  },
+  "independent_holdout": {
+    "baseline": {"tp": 59, "fp": 12, "fn": 16, "duplicates": 4, "wrong_direction": 4, "precision": 0.8309859154929577, "recall": 0.7866666666666666},
+    "candidate": {"tp": 58, "fp": 8, "fn": 17, "duplicates": 4, "wrong_direction": 4, "precision": 0.8787878787878788, "recall": 0.7733333333333333},
+    "previously_matched_truths_lost": 1,
+    "vetoed_events": 5
+  },
+  "post_rejection_mechanism_diagnostic": {
+    "lost_event_world": "anonymous-event-cardinality-v1-selector-v2-smoke-holdout-dense-crowd-0004",
+    "lost_event": "One P065 entry was the sole proposal in its local group and matched a true synthetic entry. The world also had a distinct later true exit in a different singleton group.",
+    "holdout_baseline_fp_distribution": {"same_direction_competition": 6, "singleton": 4, "mixed_direction_only": 2},
+    "holdout_baseline_tp_distribution": {"same_direction_competition": 29, "singleton": 23, "mixed_direction_only": 7},
+    "policy": "Read-only mechanism diagnosis on already-consumed holdout; do not choose a threshold or make a v2 safety claim from it."
+  },
+  "reason": "The representation can reject false proposals, but an unconditional score threshold also rejects an isolated true event. The precommitted zero-lost-true gate failed on a separate synthetic holdout.",
+  "production_action": "none_P065_retained",
+  "next_action": "Preselect independent v3 seeds and test a structural same-direction competition gate. Preserve isolated events unconditionally, require a score gap from a stronger alternative, and abstain on very long groups. Train and tune on fresh synthetic populations only."
+}

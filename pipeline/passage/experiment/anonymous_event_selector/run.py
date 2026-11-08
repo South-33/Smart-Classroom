@@ -1,9 +1,10 @@
-"""Synthetic-only per-event critic for competing anonymous P065 crossings.
+"""Research-only P065 event-set critic using frozen causal scene representations.
 
-Unlike a group cardinality head, the critic can choose *which* P065 event is
-credible, including none, using only causal image-space scene evidence and
-the anonymous candidate's direction, timing, score and lane. It cannot add
-events or obtain physical actor/track ownership at inference time.
+Train on synthetic anonymous event/truth assignments. P065 generates proposals;
+the critic can veto, never create, an event. It sees no physical actor owner,
+cross-camera ID, persistent track ID, reviewed real pixels, or truth at inference.
+Decisions require closure of a short competing-event group: this experiment is
+not a drop-in low-latency replacement for the streaming production runtime.
 """
 
 from __future__ import annotations
@@ -18,321 +19,323 @@ import random
 import torch
 from torch import nn
 from torch.nn import functional as F
-from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_sequence
+from torch.nn.utils.rnn import pad_sequence
 
 from pipeline.passage.experiment.anonymous_event_cardinality.run import (
-    GAP_MS,
-    LOOKBACK_MS,
-    MODEL_PATH,
-    group_events,
-    prepare_worlds,
-    load_population,
-    Population,
+    GAP_MS, LOOKBACK_MS, MODEL_PATH, Population, load_population, prepare_worlds,
 )
-from pipeline.passage.scene_crossing import DIRECTIONS, load_scene_crossing_checkpoint
+from pipeline.passage.scene_crossing import (
+    DIRECTIONS, SceneCrossingDirectionalModel, load_scene_crossing_checkpoint,
+)
 from pipeline.passage.training.train import (
-    DEFAULT_EVENT_ASSOCIATION_MS,
-    _match_events_to_truth,
-    _score_settled_events,
+    DEFAULT_EVENT_ASSOCIATION_MS, _match_events_to_truth, _score_settled_events,
 )
 
 
-FEATURE_DIM = 46
-META_DIM = 12
+HIDDEN_DIM = 96
+SCALAR_DIM = 22
+FEATURE_DIM = 3 * HIDDEN_DIM + SCALAR_DIM
 OUT = Path("pipeline/passage/experiment/anonymous_event_selector/output")
 
 
 def populations(smoke: bool) -> tuple[Population, Population, Population]:
     if smoke:
         return (
-            Population("selector-smoke-train", 2026110942, .001, 8, 6, 6, 22),
-            Population("selector-smoke-dev", 2026110943, .001, 6, 5, 5, 16),
-            Population("selector-smoke-holdout", 2026110944, .001, 6, 5, 5, 16),
+            Population("selector-v2-smoke-train", 2026110962, .001, 10, 7, 7, 28),
+            Population("selector-v2-smoke-dev", 2026110963, .001, 6, 6, 6, 18),
+            Population("selector-v2-smoke-holdout", 2026110964, .001, 6, 6, 6, 18),
         )
     return (
-        Population("selector-train", 2026110952, .006, 36, 28, 28, 104),
-        Population("selector-dev", 2026110953, .003, 20, 18, 18, 54),
-        Population("selector-holdout", 2026110954, .003, 20, 18, 18, 54),
+        Population("selector-v2-train", 2026110972, .006, 38, 30, 30, 112),
+        Population("selector-v2-dev", 2026110973, .003, 20, 18, 18, 60),
+        Population("selector-v2-holdout", 2026110974, .003, 20, 18, 18, 60),
     )
 
 
-def candidate_features(example, sequence: torch.Tensor, group) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return candidate-local causal indices and anonymous per-event metadata."""
-    source_times = example.timestamps_ms
-    active = torch.where((source_times >= group[0].emitted_at_ms - LOOKBACK_MS)
-                         & (source_times <= group[-1].emitted_at_ms + GAP_MS))[0]
-    first = int(active[0]) if len(active) else len(source_times) - 1
-    other = [e.emitted_at_ms for e in group]
-    rows = []
-    frame_steps = []
-    for i, event in enumerate(group):
-        pos = int(torch.searchsorted(source_times, torch.tensor(event.emitted_at_ms, dtype=source_times.dtype)))
-        step = max(0, min(len(sequence) - 1, pos - first))
-        frame_steps.append(step)
+@torch.inference_mode()
+def frozen_scene_hidden(teacher, example, device: torch.device) -> torch.Tensor:
+    """Reuse the exact pre-head P065 expert state, with no new learned encoder."""
+    if type(teacher) is not SceneCrossingDirectionalModel:
+        raise ValueError("P065 teacher must be a directional scene model")
+    people = example.people.unsqueeze(0).to(device)
+    mask = example.people_mask.unsqueeze(0).to(device)
+    camera = example.camera_meta.unsqueeze(0).to(device)
+    entry_mask = mask
+    if teacher.entry_excludes_retired_tracklets:
+        raise ValueError("this trial requires P065 without retired-tracklet entry filtering")
+    entry = teacher._forward_hidden(people, entry_mask, camera)[0]
+    exit_ = teacher.exit_expert._forward_hidden(people, mask, camera)[0]
+    return torch.stack((entry, exit_), dim=1).cpu()
+
+
+def event_descriptors(example, hidden: torch.Tensor, group, group_frames: torch.Tensor) -> torch.Tensor:
+    """Frozen scene history at each event's neural evidence and emission.
+
+    The group-frame tensor contains P065's four probabilities and camera
+    occupancy but not a person ID. Select only prefix times available when
+    the candidate would have been emitted; other proposals are known at group
+    closure, not before. Group closure latency is measured in the report.
+    """
+    times = example.timestamps_ms
+    group_start = group[0].emitted_at_ms - LOOKBACK_MS
+    in_window = torch.where(
+        (times >= group_start) & (times <= group[-1].emitted_at_ms + GAP_MS)
+    )[0]
+    first = int(in_window[0]) if len(in_window) else len(times) - 1
+
+    def sample_index(at_ms: float) -> int:
+        index = int(torch.searchsorted(times, torch.tensor(at_ms, dtype=times.dtype), right=True)) - 1
+        return max(0, min(len(times) - 1, index))
+
+    output = []
+    for index, event in enumerate(group):
         role = DIRECTIONS.index(event.direction)
         lane = 0 if ":primary:" in event.evidence_ids[0] else 1
-        prior_same = [e.emitted_at_ms for e in group[:i] if e.direction == event.direction]
-        next_same = [e.emitted_at_ms for e in group[i + 1:] if e.direction == event.direction]
-        p065_channel = 40 + role * 2 + lane
-        # The frozen P065 scores are anonymous, not a track-ownership oracle.
-        prob = sequence[step, p065_channel]
-        recent_max = sequence[max(0, step - 6):step + 1, p065_channel].max()
-        rows.append([
-            float(role),
-            float(lane),
-            i / max(1, len(group) - 1),
-            (event.emitted_at_ms - group[0].emitted_at_ms) / max(1.0, GAP_MS * 2),
-            (group[-1].emitted_at_ms - event.emitted_at_ms) / max(1.0, GAP_MS * 2),
-            min(3.0, (event.emitted_at_ms - prior_same[-1]) / GAP_MS) if prior_same else 3.0,
-            min(3.0, (next_same[0] - event.emitted_at_ms) / GAP_MS) if next_same else 3.0,
+        emission = sample_index(event.emitted_at_ms)
+        evidence = sample_index(event.evidence_timestamps_ms[0])
+        frame_index = max(0, min(len(group_frames) - 1, emission - first))
+        probabilities = group_frames[frame_index, 40:44]
+        earlier = [other.emitted_at_ms for other in group[:index]
+                   if other.direction == event.direction]
+        later = [other.emitted_at_ms for other in group[index + 1:]
+                 if other.direction == event.direction]
+        scalars = torch.tensor([
+            float(role), float(lane),
+            index / max(1, len(group) - 1),
+            min(3.0, (event.emitted_at_ms - group[0].emitted_at_ms) / GAP_MS),
+            min(3.0, (group[-1].emitted_at_ms - event.emitted_at_ms) / GAP_MS),
+            min(3.0, (event.emitted_at_ms - earlier[-1]) / GAP_MS) if earlier else 3.0,
+            min(3.0, (later[0] - event.emitted_at_ms) / GAP_MS) if later else 3.0,
             min(3.0, max(0.0, event.emitted_at_ms - event.evidence_timestamps_ms[0]) / GAP_MS),
-            float(prob),
-            float(recent_max),
-            min(3.0, (event.evidence_timestamps_ms[0] - group[0].emitted_at_ms + LOOKBACK_MS)
-                / LOOKBACK_MS),
-            min(1.0, sum(e.direction == event.direction for e in group) / 6.0),
-        ])
-    return torch.tensor(frame_steps, dtype=torch.long), torch.tensor(rows, dtype=torch.float32)
+            min(1.0, sum(other.direction == event.direction for other in group) / 6),
+            min(3.0, (event.evidence_timestamps_ms[0] - group_start) / LOOKBACK_MS),
+            *example.camera_meta[emission].flatten().tolist(),
+            *probabilities.tolist(),
+        ], dtype=torch.float32)
+        if len(scalars) != SCALAR_DIM:
+            raise AssertionError("event scalar contract changed")
+        output.append(torch.cat((
+            scalars,
+            hidden[emission, role],
+            hidden[evidence, role],
+            hidden[emission, 1 - role],
+        )))
+    return torch.stack(output)
 
 
-def rows_for_worlds(worlds):
-    rows = []
+def rows_for_worlds(worlds, teacher, device: torch.device):
+    groups = []
     for world in worlds:
+        hidden = frozen_scene_hidden(teacher, world.example, device)
         _, matched, _ = _match_events_to_truth(
-            world.events, world.example.truth_events, event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS
+            world.events, world.example.truth_events,
+            event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,
         )
         indexes = {id(event): index for index, event in enumerate(world.events)}
-        for group, (sequence, aux) in zip(world.groups, world.features, strict=True):
-            steps, meta = candidate_features(world.example, sequence, group)
-            targets = torch.tensor([float(indexes[id(event)] in matched) for event in group])
-            rows.append((sequence, aux, steps, meta, targets))
-    return rows
+        for events, (frames, _aux) in zip(world.groups, world.features, strict=True):
+            features = event_descriptors(world.example, hidden, events, frames)
+            truth = torch.tensor(
+                [float(indexes[id(event)] in matched) for event in events],
+                dtype=torch.float32,
+            )
+            groups.append((features, truth))
+    return groups
 
 
 def collate(rows):
-    frames, aux, steps, meta, labels = zip(*rows, strict=True)
-    sequence_lengths = torch.tensor([len(x) for x in frames], dtype=torch.long)
-    event_lengths = torch.tensor([len(x) for x in labels], dtype=torch.long)
-    event_mask = torch.arange(max(event_lengths)) < event_lengths[:, None]
-    return (
-        pad_sequence(frames, batch_first=True), torch.stack(aux), sequence_lengths,
-        pad_sequence(steps, batch_first=True), pad_sequence(meta, batch_first=True),
-        pad_sequence(labels, batch_first=True), event_mask,
-    )
+    features, labels = zip(*rows, strict=True)
+    mask = torch.arange(max(len(row) for row in labels))[None] < torch.tensor(
+        [len(row) for row in labels]
+    )[:, None]
+    return pad_sequence(features, batch_first=True), pad_sequence(labels, batch_first=True), mask
 
 
 class AnonymousEventSelector(nn.Module):
+    """Group-equivariant event critic with explicit no-event possibility."""
     def __init__(self):
         super().__init__()
-        self.encoder = nn.GRU(FEATURE_DIM, 64, batch_first=True)
-        self.critic = nn.Sequential(
-            nn.LayerNorm(64 * 2 + META_DIM + 3),
-            nn.Linear(64 * 2 + META_DIM + 3, 64),
-            nn.ReLU(),
-            nn.Linear(64, 1),
-        )
+        self.embed = nn.Sequential(nn.LayerNorm(FEATURE_DIM), nn.Linear(FEATURE_DIM, 96), nn.ReLU())
+        self.attend = nn.MultiheadAttention(96, 4, batch_first=True)
+        self.out = nn.Sequential(nn.LayerNorm(96 * 3), nn.Linear(96 * 3, 64),
+                                 nn.ReLU(), nn.Linear(64, 1))
 
-    def forward(self, frames, aux, lengths, steps, metadata):
-        packed = pack_padded_sequence(frames, lengths.cpu(), batch_first=True,
-                                      enforce_sorted=False)
-        encoded, last = self.encoder(packed)
-        history, _ = pad_packed_sequence(encoded, batch_first=True,
-                                        total_length=frames.shape[1])
-        event_history = history.gather(
-            1, steps.clamp(max=frames.shape[1] - 1)[..., None].expand(-1, -1, history.shape[-1])
-        )
-        global_history = last[-1, :, None, :].expand(-1, metadata.shape[1], -1)
-        aux = aux[:, None, :].expand(-1, metadata.shape[1], -1)
-        return self.critic(torch.cat((event_history, global_history, aux, metadata), dim=-1)).squeeze(-1)
+    def forward(self, features, mask):
+        z = self.embed(features)
+        context, _ = self.attend(z, z, z, key_padding_mask=~mask, need_weights=False)
+        return self.out(torch.cat((z, context, z - context), dim=-1)).squeeze(-1)
 
 
-def criterion(logits, targets, mask):
-    loss = F.binary_cross_entropy_with_logits(logits, targets, reduction="none")
-    # False events are rare in production P065 proposals; do not let training
-    # collapse to "all proposals are true". Threshold selection remains separate.
-    weights = torch.where(targets > 0.5, 1.0, 2.0)
-    return (loss * weights * mask).sum() / (weights * mask).sum().clamp(min=1)
+def criterion(scores, labels, valid, features):
+    bce = F.binary_cross_entropy_with_logits(scores, labels, reduction="none")
+    weights = torch.where(labels > 0.5, 1.0, 3.0) * valid
+    classification = (bce * weights).sum() / weights.sum().clamp(min=1)
+    positive = (labels > 0.5) & valid
+    negative = (labels < 0.5) & valid
+    same_direction = features[..., 0].unsqueeze(-1) == features[..., 0].unsqueeze(-2)
+    competing = positive.unsqueeze(-1) & negative.unsqueeze(-2) & same_direction
+    margin = F.softplus(0.3 - (scores.unsqueeze(-1) - scores.unsqueeze(-2)))
+    ranking = (margin * competing).sum() / competing.sum().clamp(min=1)
+    return classification + 0.6 * ranking
 
 
-def fit(train_rows, dev_rows, epochs, device):
-    torch.manual_seed(2026110945)
-    random.seed(2026110945)
+def fit(train_rows, dev_rows, *, epochs: int, device: torch.device):
+    torch.manual_seed(2026110965)
+    random.seed(2026110965)
     model = AnonymousEventSelector().to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=8e-4, weight_decay=1e-4)
-    best_loss = float("inf")
-    best_state = None
-    history = []
+    optimizer = torch.optim.AdamW(model.parameters(), lr=6e-4, weight_decay=1e-4)
+    best_loss, best_state, history = float("inf"), None, []
     for epoch in range(1, epochs + 1):
         model.train()
-        order = list(range(len(train_rows)))
-        random.shuffle(order)
-        for start in range(0, len(order), 12):
-            frame, aux, lengths, steps, meta, labels, mask = collate(
-                [train_rows[i] for i in order[start:start + 12]]
-            )
+        indexes = list(range(len(train_rows)))
+        random.shuffle(indexes)
+        for start in range(0, len(indexes), 24):
+            x, y, mask = collate([train_rows[i] for i in indexes[start:start + 24]])
+            x, y, mask = x.to(device), y.to(device), mask.to(device)
             optimizer.zero_grad(set_to_none=True)
-            logits = model(frame.to(device), aux.to(device), lengths,
-                           steps.to(device), meta.to(device))
-            loss = criterion(logits, labels.to(device), mask.to(device))
+            loss = criterion(model(x, mask), y, mask, x)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
         model.eval()
-        total_loss, n = 0.0, 0
+        total = count = 0
         with torch.inference_mode():
-            for start in range(0, len(dev_rows), 12):
-                frame, aux, lengths, steps, meta, labels, mask = collate(dev_rows[start:start + 12])
-                logits = model(frame.to(device), aux.to(device), lengths,
-                               steps.to(device), meta.to(device))
-                weight = int(mask.sum())
-                total_loss += float(criterion(logits, labels.to(device), mask.to(device))) * weight
-                n += weight
-        dev_loss = total_loss / max(1, n)
-        history.append({"epoch": epoch, "dev_loss": round(dev_loss, 6)})
+            for start in range(0, len(dev_rows), 24):
+                x, y, mask = collate(dev_rows[start:start + 24])
+                x, y, mask = x.to(device), y.to(device), mask.to(device)
+                n = int(mask.sum())
+                total += float(criterion(model(x, mask), y, mask, x)) * n
+                count += n
+        loss = total / max(1, count)
+        history.append({"epoch": epoch, "dev_loss": round(loss, 6)})
         print(json.dumps({"phase": "epoch", **history[-1]}), flush=True)
-        if dev_loss < best_loss - 1e-8:
-            best_loss = dev_loss
-            best_state = {name: param.detach().cpu().clone() for name, param in model.state_dict().items()}
+        if loss < best_loss - 1e-8:
+            best_loss = loss
+            best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
     assert best_state is not None
     model.load_state_dict(best_state)
-    return model.eval(), history, min(history, key=lambda item: item["dev_loss"])["epoch"]
+    return model.eval(), history, min(history, key=lambda r: r["dev_loss"])["epoch"]
 
 
 @torch.inference_mode()
 def predict(model, rows, device):
     model.eval()
-    probs = []
-    for start in range(0, len(rows), 12):
-        frame, aux, lengths, steps, meta, _labels, _mask = collate(rows[start:start + 12])
-        score = model(frame.to(device), aux.to(device), lengths,
-                      steps.to(device), meta.to(device)).sigmoid().cpu()
-        probs.extend(row[:len(rows[start + i][4])].clone()
-                     for i, row in enumerate(score))
-    return probs
+    predictions = []
+    for start in range(0, len(rows), 24):
+        x, _, mask = collate(rows[start:start + 24])
+        scores = model(x.to(device), mask.to(device)).sigmoid().cpu()
+        predictions.extend(scores[i, :len(row[1])].clone()
+                           for i, row in enumerate(rows[start:start + 24]))
+    return predictions
 
 
-def evaluate(worlds, probabilities, *, confidence: float):
+def evaluate(worlds, scores, *, confidence: float):
     cursor = 0
-    kept_events, all_events = [], []
-    kept_by_world = []
+    kept_events, all_events, kept_by_world = [], [], []
     for world in worlds:
         kept = []
         for group in world.groups:
-            predicted = probabilities[cursor]
+            group_scores = scores[cursor]
             cursor += 1
-            if len(predicted) != len(group):
-                raise ValueError("event score count must match group")
-            kept.extend(event for event, score in zip(group, predicted)
+            if len(group_scores) != len(group):
+                raise ValueError("event score and proposal counts differ")
+            kept.extend(event for event, score in zip(group, group_scores, strict=True)
                         if float(score) >= confidence)
-        kept_by_world.append(tuple(kept))
+        kept_by_world.append(kept)
         kept_events.extend(kept)
         all_events.extend(world.events)
-    if cursor != len(probabilities):
-        raise ValueError("unexpected group predictions")
-    truth = [event for world in worlds for event in world.example.truth_events]
+    if cursor != len(scores):
+        raise ValueError("unused event-group scores")
+    truths = [event for world in worlds for event in world.example.truth_events]
     family = {world.example.world_id: world.example.family for world in worlds}
     observable = frozenset(key for world in worlds for key in world.example.observable_event_keys)
 
-    def measures(events):
-        result = _score_settled_events(
-            events, truth_events=truth, observable_event_keys=observable,
-            family_by_stream=family,
-        )
-        return {"tp": result["confusion"]["tp"],
-                "fp": result["confusion"]["fp"],
-                "fn": result["confusion"]["fn"],
-                "duplicates": result["duplicates"],
-                "wrong_direction": result["wrong_direction"],
-                "precision": result["precision"], "recall": result["recall"]}
+    def metrics(events):
+        report = _score_settled_events(events, truth_events=truths,
+            observable_event_keys=observable, family_by_stream=family)
+        return {**report["confusion"], "duplicates": report["duplicates"],
+                "wrong_direction": report["wrong_direction"],
+                "precision": report["precision"], "recall": report["recall"]}
 
-    lost_keys = []
-    for world, kept in zip(worlds, kept_by_world):
-        _, _, baseline_matched = _match_events_to_truth(
-            world.events, world.example.truth_events, event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS
-        )
-        _, _, candidate_matched = _match_events_to_truth(
-            kept, world.example.truth_events, event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS
-        )
-        lost_keys.extend((world.example.world_id, i) for i in baseline_matched - candidate_matched)
-    return {"baseline": measures(all_events), "candidate": measures(kept_events),
-            "removed": len(all_events) - len(kept_events), "previously_matched_truths_lost": len(lost_keys),
-            "lost_preview": lost_keys[:12]}
+    lost = []
+    for world, subset in zip(worlds, kept_by_world, strict=True):
+        _, _, before = _match_events_to_truth(world.events, world.example.truth_events,
+            event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS)
+        _, _, after = _match_events_to_truth(subset, world.example.truth_events,
+            event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS)
+        lost.extend((world.example.world_id, index) for index in before - after)
+    return {"baseline": metrics(all_events), "candidate": metrics(kept_events),
+            "removed": len(all_events) - len(kept_events),
+            "previously_matched_truths_lost": len(lost), "lost_preview": lost[:8]}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--epochs", type=int, default=16)
+    parser.add_argument("--epochs", type=int, default=25)
     args = parser.parse_args()
     if not torch.cuda.is_available():
-        parser.error("use development laptop CUDA, not Jetson")
+        parser.error("CUDA laptop required; do not run on Jetson")
+    if args.workers < 1 or args.epochs < 1:
+        parser.error("workers and epochs must be positive")
     device = torch.device("cuda")
-    splits = populations(args.smoke)
-    teacher, metadata, sha = load_scene_crossing_checkpoint(MODEL_PATH)
+    populations_used = populations(args.smoke)
+    teacher, meta, p065_sha = load_scene_crossing_checkpoint(MODEL_PATH)
     teacher = teacher.to(device).eval()
-    train_worlds = prepare_worlds(load_population(splits[0], args.workers), teacher, metadata, device)
-    dev_worlds = prepare_worlds(load_population(splits[1], args.workers), teacher, metadata, device)
-    train_rows, dev_rows = rows_for_worlds(train_worlds), rows_for_worlds(dev_worlds)
+    train = prepare_worlds(load_population(populations_used[0], args.workers), teacher, meta, device)
+    dev = prepare_worlds(load_population(populations_used[1], args.workers), teacher, meta, device)
+    train_rows, dev_rows = rows_for_worlds(train, teacher, device), rows_for_worlds(dev, teacher, device)
     if not train_rows or not dev_rows:
-        raise RuntimeError("P065 emitted no training/development events")
-    print(json.dumps({"phase": "population", "train_worlds": len(train_worlds),
-                      "dev_worlds": len(dev_worlds), "train_groups": len(train_rows),
-                      "dev_groups": len(dev_rows),
-                      "train_false_proposals": sum(int((row[4] == 0).sum()) for row in train_rows),
-                      "dev_false_proposals": sum(int((row[4] == 0).sum()) for row in dev_rows)}), flush=True)
-    model, history, epoch = fit(train_rows, dev_rows, args.epochs, device)
-    dev_probs = predict(model, dev_rows, device)
-    results = []
-    for confidence in (0.01, 0.03, 0.05, 0.10, 0.20, 0.30):
-        report = evaluate(dev_worlds, dev_probs, confidence=confidence)
-        results.append((confidence, report))
-        print(json.dumps({"phase": "dev_gate", "confidence": confidence, **report}), flush=True)
-    eligible = [(confidence, report) for confidence, report in results
-                if report["previously_matched_truths_lost"] == 0
-                and report["candidate"]["tp"] >= report["baseline"]["tp"]]
-    selection = min(eligible, key=lambda row: (row[1]["candidate"]["fp"], row[0])) if eligible else None
-    confidence = selection[0] if selection is not None else 0.0
-    if selection is None or selection[1]["candidate"]["fp"] >= selection[1]["baseline"]["fp"]:
-        result = {"kind": "passage_anonymous_event_selector_v1_result",
-                  "phase": "development_safety_rejection",
-                  "decision": "rejected_before_holdout",
-                  "source_model_sha256": sha,
-                  "splits": [asdict(row) for row in splits],
-                  "worlds": {"train": len(train_worlds), "dev": len(dev_worlds)},
-                  "selected_epoch": epoch, "dev_trials": [{"confidence": c, **r} for c, r in results],
-                  "holdout": "unopened", "production_action": "none_P065_retained"}
-        OUT.mkdir(parents=True, exist_ok=True)
-        destination = OUT / ("smoke.json" if args.smoke else "result.json")
-        destination.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps({"phase": "result", "decision": result["decision"],
-                          "result": str(destination)}), flush=True)
-        return
-    print(json.dumps({"phase": "frozen_selection", "epoch": epoch,
-                      "confidence": confidence}), flush=True)
-    holdout_worlds = prepare_worlds(load_population(splits[2], args.workers), teacher, metadata, device)
-    holdout_rows = rows_for_worlds(holdout_worlds)
-    holdout = evaluate(holdout_worlds, predict(model, holdout_rows, device), confidence=confidence)
-    accepted = (holdout["previously_matched_truths_lost"] == 0
-                and holdout["candidate"]["tp"] >= holdout["baseline"]["tp"]
-                and holdout["candidate"]["fp"] < holdout["baseline"]["fp"])
-    result = {"kind": "passage_anonymous_event_selector_v1_result",
-              "decision": "promising_synthetic_only" if accepted else "rejected_at_independent_synthetic_holdout",
-              "source_model_sha256": sha,
-              "splits": [asdict(row) for row in splits],
-              "worlds": {"train": len(train_worlds), "dev": len(dev_worlds), "holdout": len(holdout_worlds)},
-              "selected_epoch": epoch, "selected_confidence": confidence,
-              "history": history, "dev_trials": [{"confidence": c, **r} for c, r in results],
-              "holdout": holdout, "real_evidence_used": False,
-              "production_action": "none_P065_retained"}
+        raise ValueError("no P065 settled events in the synthetic populations")
+    print(json.dumps({"phase": "population", "train_worlds": len(train), "dev_worlds": len(dev),
+        "train_groups": len(train_rows), "dev_groups": len(dev_rows),
+        "train_false_proposals": sum(int((labels == 0).sum()) for _, labels in train_rows),
+        "dev_false_proposals": sum(int((labels == 0).sum()) for _, labels in dev_rows)}), flush=True)
+    model, history, epoch = fit(train_rows, dev_rows, epochs=args.epochs, device=device)
+    probabilities = predict(model, dev_rows, device)
+    trials = []
+    for confidence in (0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90):
+        result = evaluate(dev, probabilities, confidence=confidence)
+        trials.append((confidence, result))
+        print(json.dumps({"phase": "dev_gate", "confidence": confidence, **result}), flush=True)
+    safe = [(confidence, result) for confidence, result in trials
+            if result["previously_matched_truths_lost"] == 0
+            and result["candidate"]["tp"] >= result["baseline"]["tp"]]
+    chosen = min(safe, key=lambda row: (row[1]["candidate"]["fp"], row[0])) if safe else None
+    improvement = chosen is not None and chosen[1]["candidate"]["fp"] < chosen[1]["baseline"]["fp"]
+    verdict = "development_safety_rejection" if not improvement else "selected_before_holdout"
+    result = {"schema_version": 2, "kind": "passage_anonymous_event_selector_v2_result",
+        "data_origin": "synthetic_only", "p065_sha256": p065_sha,
+        "populations": [asdict(p) for p in populations_used],
+        "worlds": {"train": len(train), "dev": len(dev)},
+        "groups": {"train": len(train_rows), "dev": len(dev_rows)},
+        "selected_epoch": epoch, "history": history,
+        "development": [{"confidence": confidence, **r} for confidence, r in trials],
+        "selected_confidence": chosen[0] if improvement else None,
+        "real_data_used": False, "production_action": "none_P065_retained",
+        "decision": verdict, "holdout": "unopened"}
+    if improvement:
+        print(json.dumps({"phase": "frozen_selection", "selected_epoch": epoch,
+                          "confidence": chosen[0]}), flush=True)
+        holdout = prepare_worlds(load_population(populations_used[2], args.workers), teacher, meta, device)
+        held_rows = rows_for_worlds(holdout, teacher, device)
+        held_result = evaluate(holdout, predict(model, held_rows, device), confidence=chosen[0])
+        result["worlds"]["holdout"] = len(holdout)
+        result["groups"]["holdout"] = len(held_rows)
+        result["holdout"] = held_result
+        passed = (held_result["previously_matched_truths_lost"] == 0
+                  and held_result["candidate"]["tp"] >= held_result["baseline"]["tp"]
+                  and held_result["candidate"]["fp"] < held_result["baseline"]["fp"]
+                  and held_result["candidate"]["duplicates"] <= held_result["baseline"]["duplicates"])
+        result["decision"] = "promising_synthetic_only" if passed else "holdout_safety_rejection"
     OUT.mkdir(parents=True, exist_ok=True)
-    destination = OUT / ("smoke.json" if args.smoke else "result.json")
-    destination.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    if accepted and not args.smoke:
-        torch.save({"state": model.cpu().state_dict(), "confidence": confidence,
-                    "source_model_sha256": sha}, OUT / "candidate.pt")
+    filename = "v2-smoke.json" if args.smoke else "v2-result.json"
+    (OUT / filename).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if result["decision"] == "promising_synthetic_only" and not args.smoke:
+        torch.save({"model": model.cpu().state_dict(), "confidence": chosen[0],
+                    "p065_sha256": p065_sha}, OUT / "v2-candidate.pt")
     print(json.dumps({"phase": "result", "decision": result["decision"],
-                      "holdout": holdout, "result": str(destination)}), flush=True)
+        "holdout": result["holdout"], "result": str(OUT / filename)}), flush=True)
 
 
 if __name__ == "__main__":

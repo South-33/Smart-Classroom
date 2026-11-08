@@ -3,50 +3,81 @@ from types import SimpleNamespace
 import torch
 
 from pipeline.passage.experiment.anonymous_event_selector.run import (
+    FEATURE_DIM,
     AnonymousEventSelector,
-    candidate_features,
     collate,
     criterion,
+    event_descriptors,
+    frozen_scene_hidden,
 )
+from pipeline.passage.scene_crossing import load_scene_crossing_checkpoint
 from pipeline.passage.settlement import SettledEvent
 
 
-def _event(direction: str, at_ms: float, lane: str = "primary") -> SettledEvent:
-    return SettledEvent(
-        stream_id="world", direction=direction, emitted_at_ms=at_ms,
-        evidence_ids=(f"world:joint-scene:{lane}:1:0",),
-        evidence_timestamps_ms=(at_ms - 700.0,), settlement="single",
+def _event(direction: str, emitted: float, *, lane: str = "primary"):
+    return SettledEvent("world", direction, emitted,
+                        (f"world:joint-scene:{lane}:1:0",),
+                        (emitted - 600,), "single")
+
+
+def _scene():
+    return SimpleNamespace(
+        people=torch.zeros((51, 2, 8, 93)),
+        people_mask=torch.zeros((51, 2, 8), dtype=torch.bool),
+        camera_meta=torch.zeros((51, 2, 4)),
+        timestamps_ms=torch.arange(51, dtype=torch.float64) * 100,
     )
 
 
-def test_candidate_features_use_anonymous_evidence_and_preserve_lane_and_order():
-    example = SimpleNamespace(timestamps_ms=torch.arange(101, dtype=torch.float64) * 100)
-    sequence = torch.zeros((70, 46), dtype=torch.float32)
-    sequence[:, 40:44] = torch.tensor([.75, .2, .6, .35])
-    group = (_event("exit", 5100), _event("exit", 5700, "overflow"))
-    indices, metadata = candidate_features(example, sequence, group)
-    assert indices.tolist() == [35, 41]
-    assert tuple(metadata.shape) == (2, 12)
-    assert metadata[:, 0].tolist() == [1, 1]
-    assert metadata[:, 1].tolist() == [0, 1]
-    assert abs(float(metadata[0, 8]) - 0.6) < 1e-6
-    assert abs(float(metadata[1, 8]) - 0.35) < 1e-6
-    assert metadata[0, 6] < 3.0  # competing future exit is in the group
-    assert metadata[1, 5] < 3.0  # previous exit is in the group
+def test_frozen_hidden_matches_both_p065_directional_heads():
+    model, _, _ = load_scene_crossing_checkpoint(
+        "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
+    )
+    model.eval()
+    example = _scene()
+    hidden = frozen_scene_hidden(model, example, torch.device("cpu"))
+    with torch.inference_mode():
+        logits = model(example.people.unsqueeze(0),
+                       example.people_mask.unsqueeze(0),
+                       example.camera_meta.unsqueeze(0))[0]
+        recovered = torch.stack((
+            model.head(hidden[:, 0]).reshape(51, 2, 2)[:, 0, :],
+            model.exit_expert.head(hidden[:, 1]).reshape(51, 2, 2)[:, 1, :],
+        ), dim=1)
+    assert tuple(hidden.shape) == (51, 2, 96)
+    assert torch.allclose(recovered, logits, atol=1e-6, rtol=0)
 
 
-def test_selector_has_per_event_logits_with_null_compatible_loss():
-    first = (torch.zeros((7, 46)), torch.zeros(3), torch.tensor([3, 5]),
-             torch.zeros((2, 12)), torch.tensor([1.0, 0.0]))
-    second = (torch.ones((3, 46)), torch.ones(3), torch.tensor([2]),
-              torch.ones((1, 12)), torch.tensor([0.0]))
-    frames, aux, lengths, steps, metadata, targets, valid = collate((first, second))
+def test_event_descriptors_are_anonymous_and_include_competition_and_lanes():
+    example = _scene()
+    hidden = torch.randn(51, 2, 96)
+    frames = torch.zeros((51, 46))
+    frames[:, 40:44] = torch.tensor((.2, .3, .6, .7))
+    group = (_event("exit", 2400), _event("exit", 2800, lane="overflow"))
+    descriptors = event_descriptors(example, hidden, group, frames)
+    assert tuple(descriptors.shape) == (2, FEATURE_DIM)
+    assert descriptors[:, 0].tolist() == [1, 1]
+    assert descriptors[:, 1].tolist() == [0, 1]
+    assert descriptors[0, 6] < 3.0  # next competing same-direction event
+    assert descriptors[1, 5] < 3.0  # prior competing same-direction event
+    assert torch.allclose(descriptors[0, 22:118], hidden[24, 1])
+    assert torch.allclose(descriptors[0, 118:214], hidden[18, 1])
+
+
+def test_set_attention_can_select_none_and_is_permutation_equivariant():
+    torch.manual_seed(14)
+    sample = (torch.randn(3, FEATURE_DIM), torch.tensor((1., 0., 1.)))
+    another = (torch.randn(1, FEATURE_DIM), torch.tensor((0.,)))
+    x, targets, mask = collate((sample, another))
     model = AnonymousEventSelector()
-    logits = model(frames, aux, lengths, steps, metadata)
-    assert tuple(logits.shape) == (2, 2)
-    assert valid.tolist() == [[True, True], [True, False]]
-    loss = criterion(logits, targets, valid)
+    logits = model(x, mask)
+    reordered = x.clone()
+    reordered[0, :3] = x[0, [2, 0, 1]]
+    new_logits = model(reordered, mask)
+    assert tuple(logits.shape) == (2, 3)
+    assert torch.allclose(new_logits[0], logits[0, [2, 0, 1]], atol=1e-6)
+    assert mask.tolist() == [[True, True, True], [True, False, False]]
+    loss = criterion(logits, targets, mask, x)
     assert torch.isfinite(loss)
     loss.backward()
-    assert any(parameter.grad is not None and parameter.grad.abs().sum() > 0
-               for parameter in model.parameters())
+    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in model.parameters())
