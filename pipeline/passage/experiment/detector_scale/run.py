@@ -19,6 +19,10 @@ import numpy as np
 import torch
 
 from pipeline.passage.scene_crossing import SceneCrossingRuntime
+from pipeline.passage.benchmark.synthetic_actor_credit import (
+    MATCH_TOLERANCE_MS,
+    credit_events,
+)
 from pipeline.passage.training import rendered_observation as ro
 from pipeline.passage.training.runtime_replay import replay_runtime_tape
 from pipeline.tracking.tracker import BatchedPersonTracker
@@ -38,7 +42,6 @@ PAIRS = {
         'rendered-body-clear-tangential-requalification-v1-scientific-',
     ),
 }
-MATCH_TOLERANCE_MS = 250.0
 UNION_DUPLICATE_WINDOW_MS = 250.0
 # Cross-model detections overlap more loosely than same-model NMS boxes.
 # Chosen before fused-tracker replay, not tuned to its event outcomes.
@@ -136,39 +139,6 @@ def merge_detector_events(original: list[dict], pose: list[dict],
             continue
         accepted.append(dict(event))
     return sorted(accepted, key=lambda event: float(event['timestamp_ms']))
-
-
-def credit_events(events: list[dict], physical_truth: list[dict],
-                  *, tolerance_ms: float = MATCH_TOLERANCE_MS) -> dict:
-    """Count actor-distinct truths only when event times separate enough.
-
-    This is temporal actor credit on *synthetic* truth, not appearance matching
-    or a cross-camera identity rule. Prefer fewer unsupported TPs to an
-    ambiguous apparent recovery.
-    """
-    remaining = set(range(len(events)))
-    matched = []
-    for truth in sorted(physical_truth, key=lambda row: row['timestamp_ms']):
-        candidates = sorted(
-            (abs(float(events[i]['timestamp_ms']) - float(truth['timestamp_ms'])), i)
-            for i in remaining if events[i]['direction'] == truth['direction']
-        )
-        if candidates and candidates[0][0] <= tolerance_ms:
-            dt, i = candidates[0]
-            remaining.remove(i)
-            matched.append({
-                'physical_actor': truth['actor_id'],
-                'emitted_ms': float(events[i]['timestamp_ms']),
-                'error_ms': round(dt, 3),
-            })
-    return {
-        'tp': len(matched), 'fp': len(remaining),
-        'fn': len(physical_truth) - len(matched),
-        'matched_actors': matched,
-        'missed_actors': [item['actor_id'] for item in physical_truth
-                          if item['actor_id'] not in {m['physical_actor'] for m in matched}],
-        'unmatched_events': [events[i] for i in sorted(remaining)],
-    }
 
 
 def _pose_tracker(config, *, frame_rates, pose_weights: Path):

@@ -7,7 +7,7 @@ import json
 import pytest
 
 from pipeline.passage.benchmark.synthetic_replay_audit import AuditFailure, audit
-from pipeline.passage.experiment.detector_scale.run import credit_events
+from pipeline.passage.benchmark.synthetic_actor_credit import credit_events
 
 
 def _write(path, data):

@@ -22,7 +22,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from pipeline.passage.experiment.detector_scale.run import (
+from pipeline.passage.benchmark.synthetic_actor_credit import (
     MATCH_TOLERANCE_MS,
     credit_events,
 )
