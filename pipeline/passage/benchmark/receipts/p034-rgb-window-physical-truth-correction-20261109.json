@@ -1,0 +1,159 @@
+{
+  "arms": [
+    {
+      "arms": {
+        "entry": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.89037246,
+          "last_primary_root_y_m": -0.01767623,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "dfb42242076ab03a057651907777c10a773d8be7b95a61911bf0cbec952c0fb6",
+          "source_manifest_sha256": "7dced5da2120d0a3c64c5d6405d79b0be84941125f4025ea11adb29b1e5c6c52",
+          "source_render_spec_sha256": "fb562f0000913504f5c43b7b0c3650a4765aaf14ba6a0de05ff334e358c39b2d",
+          "world_source_first": 12,
+          "world_source_last": 26
+        },
+        "no_crossing": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.89037246,
+          "last_primary_root_y_m": -0.02763629,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "a5c2c6cd97b5ecdc0a7874d5ea6e8ad6d8003bf110273317f15fcfe69ac2a4cd",
+          "source_manifest_sha256": "7283d9698a40ccb666cc7bdd113e90a9eabe2a586a8286a9b708b258533234ed",
+          "source_render_spec_sha256": "7996930548dd0ec32c988fac1003c3a95c44c5214cb0e957fe36b3ba76343c55",
+          "world_source_first": 12,
+          "world_source_last": 26
+        }
+      },
+      "retained_result_sha256": "a7026dedd83beb9a4ec0072e0febcc5ac4fdd21029c1bf8311b88685d2d3ab43",
+      "trial": "."
+    },
+    {
+      "arms": {
+        "entry": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -1.00563717,
+          "last_primary_root_y_m": -0.1416831,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "ec67fd89339bb41df9e1428bc57ee10cd12f7d0e5eaeeb2c7d58d2dd9c7e7620",
+          "source_manifest_sha256": "397ba71d68b696d6d64b1bb22c2c816f72970c80b017ca6bb90ee9f3144acf91",
+          "source_render_spec_sha256": "4a0c1c288a8cd3d74582e03ed5dedff31e6f8f43272a36a6cad67e0af0597738",
+          "world_source_first": 12,
+          "world_source_last": 26
+        },
+        "no_crossing": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -1.00563717,
+          "last_primary_root_y_m": -0.1416831,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "bcb13437a4ab6677c848e6471c4e9f1652b64a4458962227d8e2b0898f9f5d62",
+          "source_manifest_sha256": "5e8ad1b9fc06f11663512f68751c04e6c7b6d2e3e82935daa72111e896ffd8e4",
+          "source_render_spec_sha256": "6c4a6fb30a281db865a4f9eea78c1dcd14e494a5b888eb54d9c61c3a37159b54",
+          "world_source_first": 12,
+          "world_source_last": 26
+        }
+      },
+      "retained_result_sha256": "b126e8b051c93c39757f3c876184c601b4e874c0caca77faaabb18dda8bf42fc",
+      "trial": "fresh-phase-variant0"
+    },
+    {
+      "arms": {
+        "entry": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -1.05370677,
+          "last_primary_root_y_m": -0.22447765,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "8fce66bac654af28e17f2f9b7413434756afe0ed80e1c645da11ac75a5ceee78",
+          "source_manifest_sha256": "ef34368044ee559d49996392c9ef6c7002482432472f1378f22002dc267eaf69",
+          "source_render_spec_sha256": "040a5325a6b38111f19b211d8ffa94f3f01aa25eda1e6362213e201f93ee93e1",
+          "world_source_first": 12,
+          "world_source_last": 26
+        },
+        "no_crossing": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -1.05370677,
+          "last_primary_root_y_m": -0.22447765,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "0bbf15e533d11c8e921a61298def31e9f2bef7706aa63f42f0e46bf2894dfa9b",
+          "source_manifest_sha256": "5922026433085515d42e2f0df80743f373825a0320cf585b67a9f494c00f64a7",
+          "source_render_spec_sha256": "028a3b6b226738d17d8bb630a26bfc8f07de4ba0b66d8525f3c04d2b73f5e987",
+          "world_source_first": 12,
+          "world_source_last": 26
+        }
+      },
+      "retained_result_sha256": "f4314717305f76afdb50b1d99c0df8df696b805302dcbe6d29cdb3549d298e65",
+      "trial": "held-variant7"
+    },
+    {
+      "arms": {
+        "entry": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.8903724,
+          "last_primary_root_y_m": -0.01767623,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "15952e341bb3281eb57c44f194459b2201b4241f16b1a64cd0d7667f2985e75a",
+          "source_manifest_sha256": "d3d12457d87ef232b730e183408f62b331d1b5a15ca196594696327b88466d59",
+          "source_render_spec_sha256": "a273bb576571ad96b05683d927385b7cb0c2d834eee4f30bfc1e651b3db3a812",
+          "world_source_first": 12,
+          "world_source_last": 26
+        },
+        "no_crossing": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.8903724,
+          "last_primary_root_y_m": -0.02763629,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "cfe00d7ea67558eb7f79615ce2b538237f2262c530870ec1a8bd2477dd745170",
+          "source_manifest_sha256": "7c6c6c97ac2de5660f3f949078308c6ef0a30d9f627fab6fba9895fdafc29b15",
+          "source_render_spec_sha256": "9a56813fadd3729bdfe6b0a520986e6b3544c8cd137749beab47744439abc876",
+          "world_source_first": 12,
+          "world_source_last": 26
+        }
+      },
+      "retained_result_sha256": "7a37547837927db5f27d8302f701cf74b0a30cebdf6b18f21f3e1893ca8a07d9",
+      "trial": "inside-edge-sweep"
+    },
+    {
+      "arms": {
+        "entry": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.89037246,
+          "last_primary_root_y_m": -0.01767623,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "826778db9b343d05375a64b4a9aeea07e485feef484568c0dd886f7b30c18643",
+          "source_manifest_sha256": "575b8b5021d011c7a203f8f1e86eb6ee04d192855b5f01f72ad45bf48d8da9d3",
+          "source_render_spec_sha256": "09d0a317d8d527155f35fb4f84675a28cd8e8314e3a5b155e77a21aa65cc34d6",
+          "world_source_first": 12,
+          "world_source_last": 26
+        },
+        "no_crossing": {
+          "all_actor_physical_plane_crossings_in_window": [],
+          "first_primary_root_y_m": -0.89037246,
+          "last_primary_root_y_m": -0.02763629,
+          "rendered_source_frames": 15,
+          "retained_result_pixel_hash": "20235e441b12f039629ddcfcd496fd5c8732b73dd6d4e1dba6dabc08c93b1e46",
+          "source_manifest_sha256": "6b6e5fdfc7fff1b02d4927c4b1b91f9af6c347ce794c3d0375e0712e784416ba",
+          "source_render_spec_sha256": "060e05e8aa2a003b2c08320067a73a8561f7c6cf3348276ff81abec38fbbdd7e",
+          "world_source_first": 12,
+          "world_source_last": 26
+        }
+      },
+      "retained_result_sha256": "bb8fb406a63dc184880e549825e9d20e481901abae3bc8d9058abee63fecd098",
+      "trial": "inside-mover"
+    }
+  ],
+  "correction": "Use temporally phase-aligned render worlds and require the decoded render manifest to contain one verified physical partition crossing in every positive and zero in every control before scoring event-centered RGB models.",
+  "date": "2026-11-09",
+  "decision": "invalid_as_within_clip_physical_transfer_evidence",
+  "interpretation": "This does not negate the physical truth of the full underlying procedural worlds or the exact P065 observation aliases. It invalidates interpreting the short 800-1666.667 ms RGB clips as showing an observed physical transfer, and narrows what previous scalar-veto tests establish. Original physical event times include a separate deterministic training temporal-phase shift that the unshifted RGB clips did not apply.",
+  "kind": "p034_short_rgb_window_physical_crossing_source_audit",
+  "production_action": "none_P065_retained",
+  "reason": "All five source-verified P034 RGB positive windows end before the physically true actor crosses y=0. The negative windows also contain no crossing. Distinct RGB motion is pre-crossing information, not observation of the transfer across the plane.",
+  "schema_version": 1,
+  "scope": "Historical synthetic render-manifest and render-spec geometry audit only, no new model predictions or school footage opened.",
+  "source": {
+    "audit_owner": "_manifest_crossings",
+    "audit_runner": "pipeline/passage/experiment/doorway_flow/render_aliases.py",
+    "previous_receipt": "pipeline/passage/benchmark/receipts/p034-rendered-rgb-motion-preservation-v1-20261109.json",
+    "previous_receipt_sha256": "f5b44a89e03ff7295bc1fbd2ab56f8022d47773d00f128e51870d5a160f72b84"
+  }
+}

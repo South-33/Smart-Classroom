@@ -1,0 +1,158 @@
+{
+  "feature_policy": {
+    "flow_shape": [
+      160,
+      90
+    ],
+    "grid": [
+      3,
+      3
+    ],
+    "ridge_alpha": 5.0,
+    "std_floor": 0.02,
+    "window_edges_ms": [
+      -1200.0,
+      -800.0,
+      -400.0,
+      0.0,
+      400.0,
+      800.0,
+      1200.0
+    ]
+  },
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "29fe5a95407515e33a55dec9e2c6889809cd559aa7f86254a45bdc335799fc91",
+          "manifest_sha256": "38145532e45dba3bb6813939ef4063027334be79fd7ab6097872d31402660246",
+          "scene": "tangential-edge-r100-retreat-control-full",
+          "source_frames": 71,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "529135eac32446543ef0473201cebe00f67d511e5d6d365f0de990b6153f8efc",
+          "manifest_sha256": "be0c245f4d7bdd60fadc817d96044d7ef349e00d1c7abeee582697088abcae48",
+          "scene": "tangential-edge-r100-exit-full",
+          "source_frames": 71,
+          "truth": {
+            "after_frame": 39,
+            "before_frame": 38,
+            "direction": "exit",
+            "timestamp_ms": 2560.390798
+          }
+        }
+      },
+      "name": "tangential-r100"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "edf563c6deebfd762e251f61aa2554a37da9e4983d5b629895e4cd80a2596d5b",
+          "manifest_sha256": "aa2459ab0fc6d6972c4527ff7cf06da7f22c3b1a41cf58aad6b73962ab035eee",
+          "scene": "rendered-body-clear-tangential-requalification-v1-scientific-control",
+          "source_frames": 76,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "f02a8361b46c913571e86a56553a239ac1b5b6b4d2b6525db61d3728a2bbbb26",
+          "manifest_sha256": "db6f11a956cc015ed35f1e8c4f577378407581390a40d8ba6c8deff5f8211e43",
+          "scene": "rendered-body-clear-tangential-requalification-v1-scientific-positive",
+          "source_frames": 76,
+          "truth": {
+            "after_frame": 45,
+            "before_frame": 44,
+            "direction": "exit",
+            "timestamp_ms": 2998.382487
+          }
+        }
+      },
+      "name": "body-clear"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "aaab7f57749a96996760dbfafbb82fd5067dd1d84728c4bc1948fd7738815621",
+          "manifest_sha256": "29bb0435bb5c25e750f02e4f3190c6d47e22ea293d193f549557dc63594ec7fe",
+          "scene": "left-jamb-diagonal-control-owned-full",
+          "source_frames": 77,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "1a292e35420297acb17b648cd10df7f5bbfbc93a37a50e420fb00dd437f9fbd7",
+          "manifest_sha256": "0618d378834dbdc1ad30366af03bf384a2e94331850d49d70712eeef80447621",
+          "scene": "left-jamb-diagonal-owned-full",
+          "source_frames": 77,
+          "truth": {
+            "after_frame": 53,
+            "before_frame": 52,
+            "direction": "exit",
+            "timestamp_ms": 3492.110982
+          }
+        }
+      },
+      "name": "left-jamb"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "908c4a1e8e85b88cb0d73f303c32593352d2ffae55e1640329c9aad02da44bf7",
+          "manifest_sha256": "40313495271d4495413c6c4204c8761eb4f8c3e6b4493f646544bf23c7782380",
+          "scene": "tangential-r200-selected-retreat-control-full",
+          "source_frames": 71,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "c0f290ee5a1ad0e17a97a5669af88490ed6792d3d76afe4b9dde31afc54b46d7",
+          "manifest_sha256": "6d351eb14b58426ac8080bbdd9b4390cee0e3a80697ae86000cc1d6b1c3701ef",
+          "scene": "tangential-r200-selected-exit-full",
+          "source_frames": 71,
+          "truth": {
+            "after_frame": 41,
+            "before_frame": 40,
+            "direction": "exit",
+            "timestamp_ms": 2681.431868
+          }
+        }
+      },
+      "name": "tangential-r200"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "7281f58ba10f37aa139de861d4818542e045d3e5b8088938435eaba4e48dd227",
+          "manifest_sha256": "de7a67bd3f26ed6eae4171cff11f7df01452dc3bfe993ba078a5e09ee039cf77",
+          "scene": "tangential-edge-retreat-control-full",
+          "source_frames": 71,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "4169884250fae0fcc3deeeaa115b12e53b11f5dab53e06b65dbb0eb5671a4ff6",
+          "manifest_sha256": "9c24059a176a82fdced6a12131265771c66c7438aeded6045627c1e515a9bb91",
+          "scene": "tangential-edge-exit-full",
+          "source_frames": 71,
+          "truth": {
+            "after_frame": 40,
+            "before_frame": 39,
+            "direction": "exit",
+            "timestamp_ms": 2639.075668
+          }
+        }
+      },
+      "name": "tangential-edge"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "scope": "synthetic only, production P065 retained",
+  "selection": "Five pre-existing physical exit/retreat pairs; previously consumed for other trials; source selected before this feature's score"
+}

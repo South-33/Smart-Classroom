@@ -1,0 +1,110 @@
+{
+  "feature_policy": {
+    "flow_shape": [
+      160,
+      90
+    ],
+    "grid": [
+      3,
+      3
+    ],
+    "ridge_alpha": 5.0,
+    "std_floor": 0.02,
+    "window_edges_ms": [
+      -1200.0,
+      -800.0,
+      -400.0,
+      0.0,
+      400.0,
+      800.0,
+      1200.0
+    ]
+  },
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "84cb6a25e23ce1ed17cffecc7b623c2b5644d4ac3390caf2626926ab31981025",
+          "manifest_sha256": "042331e74cb3ba51b30d95edbd2e7b9b39239f8f7107d5f458c576c718d51c4e",
+          "scene": "doorway-flow-alias-v2-2026111917/control",
+          "source_frames": 49,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "b4f0ecaa0cd6677a56db491e65c1169ab1396e363e7a36b6f6e94e5329ba9d1d",
+          "manifest_sha256": "ea139aeec80d30e191c802b727f7d92b037ae683768602d1302946376d7dcc69",
+          "scene": "doorway-flow-alias-v2-2026111917/positive",
+          "source_frames": 49,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1465.856555
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-sweep-2026111917",
+      "split": "development"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "2dcdb9a8234d1a1c1fbdf62bceca65abe763af2f52002073b10052fef0ba6837",
+          "manifest_sha256": "b71a77169f0c95c70c17a889735a87f9dc12d35ae8c6b88fe6c7919628e58624",
+          "scene": "doorway-flow-alias-v2-2026111929/control",
+          "source_frames": 48,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "1e94d11b2d25762fbf137cb8a3c5d9602b109dd37ec11f0367601e595f0fee48",
+          "manifest_sha256": "e3e6509a20de636cd105acf9aab8a0d8361cc7963aa88f01f3dbc5d63a36b06a",
+          "scene": "doorway-flow-alias-v2-2026111929/positive",
+          "source_frames": 48,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1429.680396
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-sweep-2026111929",
+      "split": "development"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "e5fa79d83615fa238abcc101408827607c78a1eceb3789332010d136b8470369",
+          "manifest_sha256": "a455a4771649739cafae6a70d5c427b48bed6a21e8805e40254285c4cc83d525",
+          "scene": "doorway-flow-alias-v2-2026111937/control",
+          "source_frames": 48,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "285d43be7c977cb0222fa8b6ba4143cb27c46938279573b2dbd9eb164d81e800",
+          "manifest_sha256": "60d59aecbee9052aeebcc70830660c226788e13f1a1213bf663df6b2f73c82f8",
+          "scene": "doorway-flow-alias-v2-2026111937/positive",
+          "source_frames": 48,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1414.543002
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-sweep-2026111937",
+      "split": "untouched_synthetic_check"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "scope": "synthetic only, production P065 retained",
+  "selection": "Three physically matched P034 entry/independent-no-crossing worlds with extra inside-edge sweep, selected before rendered predictions; unused seeds",
+  "source_render_plan_sha256": "18460d8426523cb3313eb52a71dd07d1c7df036350518815e902a39a99e5e5f5"
+}

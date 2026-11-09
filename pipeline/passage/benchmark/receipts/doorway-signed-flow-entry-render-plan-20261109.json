@@ -1,0 +1,53 @@
+{
+  "fps": 15.0,
+  "groups": [
+    {
+      "control_actors": 4,
+      "direction": "entry",
+      "name": "p034-sweep-2026111917",
+      "pattern": "inside_camera_sweep_retreat_left",
+      "physical_crossing_world_ms": 3193.631525,
+      "positive_actors": 3,
+      "seed": 2026111917,
+      "split": "development",
+      "world_end_ms": 4893.631525,
+      "world_start_ms": 1793.631525
+    },
+    {
+      "control_actors": 4,
+      "direction": "entry",
+      "name": "p034-sweep-2026111929",
+      "pattern": "inside_camera_sweep_retreat_left",
+      "physical_crossing_world_ms": 2565.653765,
+      "positive_actors": 3,
+      "seed": 2026111929,
+      "split": "development",
+      "world_end_ms": 4265.653765,
+      "world_start_ms": 1165.653765
+    },
+    {
+      "control_actors": 4,
+      "direction": "entry",
+      "name": "p034-sweep-2026111937",
+      "pattern": "inside_camera_sweep_retreat_left",
+      "physical_crossing_world_ms": 2357.123847,
+      "positive_actors": 3,
+      "seed": 2026111937,
+      "split": "untouched_synthetic_check",
+      "world_end_ms": 4057.123847,
+      "world_start_ms": 957.123847
+    }
+  ],
+  "height": 360,
+  "kind": "doorway_flow_new_synthetic_alias_render_plan_v2",
+  "render_dependencies": {
+    "pipeline/passage/experiment/p034_rgb_motion/run.py": "40540a160912ecb0d4cc62e95c7ae8a1999d11efd984b96759775f6890b0b027",
+    "pipeline/passage/training/observation_aliases.py": "ae19114c04e6258b2bdb036168dcff802a93942bbec0bb19c51f8cb9910c6d7e",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63"
+  },
+  "scope": "synthetic RGB only; no production intervention",
+  "seed_selection": "Three independent, unused seeds chosen before any rendered predictions; third reserved for independent synthetic check",
+  "temporal_phase_profile": "random_preroll_v1",
+  "width": 640
+}

@@ -1,0 +1,370 @@
+{
+  "claim_limits": "This is not a streaming event proposer, independently reviewed real accuracy, an attended-school-day qualification or a deployment candidate. The held-out evidence is one new physically valid synthetic pair and all camera/renderer geometry remains approximate.",
+  "date": "2026-11-09",
+  "decision": "accepted",
+  "evaluation_stage": "synthetic_information_probe_only_not_a_causal_or_deployable_event_model",
+  "exit_leave_one_pair_out": {
+    "by_family": [
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 0.954815,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -0.642624,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "exit",
+        "family": "tangential-r100",
+        "feature_euclidean_distance": 6.840468,
+        "paired_signed_margin": 1.59744,
+        "split": "development",
+        "training_families": [
+          "body-clear",
+          "left-jamb",
+          "tangential-edge",
+          "tangential-r200"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 1.229687,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -2.484143,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "exit",
+        "family": "body-clear",
+        "feature_euclidean_distance": 15.178251,
+        "paired_signed_margin": 3.71383,
+        "split": "development",
+        "training_families": [
+          "left-jamb",
+          "tangential-edge",
+          "tangential-r100",
+          "tangential-r200"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 0.734774,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": true,
+            "score": 0.409105,
+            "truth": "control"
+          }
+        ],
+        "both_correct": false,
+        "direction": "exit",
+        "family": "left-jamb",
+        "feature_euclidean_distance": 2.522735,
+        "paired_signed_margin": 0.325669,
+        "split": "development",
+        "training_families": [
+          "body-clear",
+          "tangential-edge",
+          "tangential-r100",
+          "tangential-r200"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 0.675131,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -1.204489,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "exit",
+        "family": "tangential-r200",
+        "feature_euclidean_distance": 5.333875,
+        "paired_signed_margin": 1.87962,
+        "split": "development",
+        "training_families": [
+          "body-clear",
+          "left-jamb",
+          "tangential-edge",
+          "tangential-r100"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 4.537128,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -1.407587,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "exit",
+        "family": "tangential-edge",
+        "feature_euclidean_distance": 10.097297,
+        "paired_signed_margin": 5.944715,
+        "split": "development",
+        "training_families": [
+          "body-clear",
+          "left-jamb",
+          "tangential-r100",
+          "tangential-r200"
+        ]
+      }
+    ],
+    "counts_as_offline_pair_classification": {
+      "fn": 0,
+      "fp": 1,
+      "tn": 4,
+      "tp": 5
+    },
+    "selection_limitation": "Previously rendered and otherwise consumed synthetic scenes, not independent real data."
+  },
+  "integrity_correction": "A prior short-window P034 RGB experiment rendered unphased actors against temporally phased training truth. The old positive RGB windows contained no physical crossings. Invalid v1 pilot rendering in this trial was stopped before flow scoring; phase-aligned v2 sources were frozen and verified before scored. See p034-rgb-window-physical-truth-correction-20261109.json.",
+  "kind": "doorway_signed_flow_synthetic_information_and_holdout_probe",
+  "method": {
+    "camera_order": "source role first, destination role second; no actor ID, cross-camera appearance or identity correspondence",
+    "classifier": "Fixed ridge alpha=5 with per-feature training-only standardization clipped below std=0.02; score>0 predicts true crossing; no held-out threshold search.",
+    "development_separation": "Leave one matched exit/retreat physical family out; separately leave each of two new entry/independent-no-crossing families out while excluding the unused-third-seed holdout from all development fits.",
+    "event_anchor": "Oracle physical partition-crossing timestamp for each positive; the same time anchors its matched negative. Includes +1.2 s of pixels after that time. NOT currently available at inference.",
+    "geometry_gate": "Use apply_temporal_phase before rendering to align the physical actor trajectory with the training truth. Verify all actors across decoded rendered frame samples, with one physical entry in positive, zero in control.",
+    "real_fitting": "none",
+    "signal": "Grayscale 160x90 Farneback optical flow; signed x, signed y and magnitude averaged in 3x3 spatial tiles for each camera and six event-relative 400 ms bins from -1.2 to +1.2 seconds.",
+    "synthetic_check": "For third newly rendered P034 pair, fit on both development pairs only; untouched source family 2026111937 was chosen and frozen before source image/model results."
+  },
+  "new_phase_aligned_entry_aliases": {
+    "by_family": [
+      {
+        "arms": [
+          {
+            "predicted_crossing": false,
+            "score": -0.049954,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -0.70801,
+            "truth": "control"
+          }
+        ],
+        "both_correct": false,
+        "direction": "entry",
+        "family": "p034-sweep-2026111917",
+        "feature_euclidean_distance": 8.688374,
+        "paired_signed_margin": 0.658055,
+        "split": "development",
+        "training_families": [
+          "p034-sweep-2026111929"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 0.709735,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -0.217128,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "entry",
+        "family": "p034-sweep-2026111929",
+        "feature_euclidean_distance": 9.332842,
+        "paired_signed_margin": 0.926863,
+        "split": "development",
+        "training_families": [
+          "p034-sweep-2026111917"
+        ]
+      },
+      {
+        "arms": [
+          {
+            "predicted_crossing": true,
+            "score": 1.178849,
+            "truth": "positive"
+          },
+          {
+            "predicted_crossing": false,
+            "score": -0.750735,
+            "truth": "control"
+          }
+        ],
+        "both_correct": true,
+        "direction": "entry",
+        "family": "p034-sweep-2026111937",
+        "feature_euclidean_distance": 9.558401,
+        "paired_signed_margin": 1.929585,
+        "split": "untouched_synthetic_check",
+        "training_families": [
+          "p034-sweep-2026111917",
+          "p034-sweep-2026111929"
+        ]
+      }
+    ],
+    "development_counts_as_offline_pair_classification": {
+      "fn": 1,
+      "fp": 0,
+      "tn": 2,
+      "tp": 1
+    },
+    "note": "Each pair includes same-side inside-edge motion; controls have independent outside retreat and inside arrivals, not a physical transfer.",
+    "reserved_check_counts_as_offline_pair_classification": {
+      "fn": 0,
+      "fp": 0,
+      "tn": 1,
+      "tp": 1
+    }
+  },
+  "next": "Train a causal frame-stream proposal head on larger, physically phase-aligned synthetic crossing/retreat/same-side/crowding families. Separate event-time localization from physical actor-count credit; freeze new independent synthetic families before tuning. Require zero added false or premature events and no lost P065 true events before reviewed-real scoring and Jetson profiling.",
+  "p065_on_same_new_rgb": {
+    "by_scene": [
+      {
+        "arm": "positive",
+        "event_times_ms": [
+          2100.0
+        ],
+        "family": "p034-sweep-2026111917",
+        "physical_crossing_times_ms": [
+          1465.856555
+        ],
+        "time_window_actor_credit": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      {
+        "arm": "control",
+        "event_times_ms": [
+          1300.0
+        ],
+        "family": "p034-sweep-2026111917",
+        "physical_crossing_times_ms": [],
+        "time_window_actor_credit": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      {
+        "arm": "positive",
+        "event_times_ms": [
+          2100.0
+        ],
+        "family": "p034-sweep-2026111929",
+        "physical_crossing_times_ms": [
+          1429.680396
+        ],
+        "time_window_actor_credit": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      {
+        "arm": "control",
+        "event_times_ms": [
+          2100.0
+        ],
+        "family": "p034-sweep-2026111929",
+        "physical_crossing_times_ms": [],
+        "time_window_actor_credit": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      {
+        "arm": "positive",
+        "event_times_ms": [
+          1966.667
+        ],
+        "family": "p034-sweep-2026111937",
+        "physical_crossing_times_ms": [
+          1414.543002
+        ],
+        "time_window_actor_credit": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 0
+        }
+      },
+      {
+        "arm": "control",
+        "event_times_ms": [
+          966.667
+        ],
+        "family": "p034-sweep-2026111937",
+        "physical_crossing_times_ms": [],
+        "time_window_actor_credit": {
+          "fn": 0,
+          "fp": 1,
+          "tp": 0
+        }
+      }
+    ],
+    "interpretation": "Unchanged P065 emitted one entry on all six rendered clips. None of its positive-scene timestamps falls within the strict 250 ms clock window around the physical crossing; these are *temporally unmatched synthetic emissions*, not a real-world false-positive census. The event timestamp is already its estimated evidence time, not the emitted_at_ms wall clock.",
+    "strict_250ms_event_timestamp_actor_credit": {
+      "fn": 3,
+      "fp": 6,
+      "tp": 0
+    }
+  },
+  "performance": "No loaded Jetson FPS measurement. Offline laptop flow computation and two-camera replay do not establish Jetson throughput.",
+  "production_action": "none_keep_P065",
+  "question": "Can a person-detector-independent, camera-local temporal RGB representation distinguish physical transfers from matched same-side counterfactuals better than global motion magnitude?",
+  "reason": "Anonymous signed spatial flow ranks physically valid transfers above matched retreats in all eight held physical pairs. The new phase-aligned P034 held-out entry/control pair is classified correctly, but the classifier depends on an oracle physical crossing timestamp and failed one development positive and one earlier exit control. Evidence is insufficient for any model promotion.",
+  "schema_version": 1,
+  "source": {
+    "base_detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+    "entry_render_plan": "pipeline/passage/benchmark/receipts/doorway-signed-flow-entry-render-plan-20261109.json",
+    "entry_render_plan_sha256": "18460d8426523cb3313eb52a71dd07d1c7df036350518815e902a39a99e5e5f5",
+    "entry_scoring_output_sha256": "bf9715ba6a4fc18c5c3fa31a17d9f5eaddae3aabd55863c81cebf5845b68585e",
+    "entry_source_freeze": "pipeline/passage/benchmark/receipts/doorway-signed-flow-entry-sources-freeze-20261109.json",
+    "entry_source_freeze_sha256": "5132ebc9461f2fe1daba66cf8e90b0f789957fe08af2e44cf9ab825f69e0ce23",
+    "exit_scoring_output_sha256": "323ca3de35c2b2d7f1bf69f500c2ac40898d65a6b0f4801cabee83cefbfd9643",
+    "exit_source_freeze": "pipeline/passage/benchmark/receipts/doorway-signed-flow-exit-sources-freeze-20261109.json",
+    "exit_source_freeze_sha256": "a9060dba379cc361d64d283003677056a7362e4cdc97c5f2123266893b8509dd",
+    "focused_test_result": "8 passed",
+    "p065_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "p065_same_source_replay_sha256": "c2888c65453317f5c26b6ff6d5f14a32c1c4c468b796b45b880ead85ff8b0205",
+    "render_runner": "pipeline/passage/experiment/doorway_flow/render_aliases.py",
+    "render_runner_sha256": "9cb1fa595d5d0ddabdd872af14c08740f526254d2ddf063749c170b9de3026eb",
+    "runner": "pipeline/passage/experiment/doorway_flow/run.py",
+    "runner_sha256": "f38c6d0ce916892ae8f01440872cfd3cc39e0476821b145b597e8850ffc6f02a",
+    "source_pixels": "Generated in ignored pipeline/passage/training/output/rendered-observation/; all source PNG hashes checked against frozen manifests before scoring.",
+    "starting_source_revision": "720fa98850f57c0864a3e72459ea71f82dfe6bd6",
+    "tests": "pipeline/passage/experiment/doorway_flow/test_run.py",
+    "tests_sha256": "a4805b2fb67be72b8caeaf555ec27b834ae599cefd9b980cc08eb9bf65a5688b",
+    "unchanged_p065_replay": "pipeline/passage/experiment/doorway_flow/p065_control.py",
+    "unchanged_p065_replay_sha256": "d2b4a2bf0cf9911a2de7f5891c67789de0cb96e1accdbd238ff1b2a7a19526f1"
+  }
+}
