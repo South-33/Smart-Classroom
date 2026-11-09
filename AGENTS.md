@@ -3,6 +3,7 @@ This is the project's AGENTS.md
 ## Working here
 
 - Develop on the laptop; measure hardware behavior and performance on the Jetson pilot.
+- On the developer laptop, keep tool and training terminal windows hidden by default. If a visible terminal is necessary, put it on the laptop's non-primary screen, never the user's primary external monitor.
 - Keep `D:\Project\SmartCampus2` on `main`, including through DevSpace or other harnesses; `main` is the only long-lived branch. Check directory, status and worktrees before writing. Preserve unrelated changes.
 - Agents may use temporary worktrees and temporary branches when needed. Before finishing, merge completed work back into `main`, verify the integrated result, and remove their temporary worktrees and branches.
 - Use `dev.ps1` for common commands and `dev.ps1 jetson ...` for hardware. Machine-specific state stays ignored under `.codex/`; generated files and scratch stay in their owner's ignored `output/`, or OS temp when no owner applies. Never use `D:\Project` or a root scratch folder.
