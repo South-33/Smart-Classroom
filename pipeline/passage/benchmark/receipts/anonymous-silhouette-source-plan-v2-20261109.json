@@ -136,6 +136,6 @@
   "scope": "Synthetic only, 6 train pairs and 4 unopened held-out pairs",
   "size": [
     320,
-    180
+    240
   ]
 }

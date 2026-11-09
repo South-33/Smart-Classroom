@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[4]
 RENDERS = ROOT / "pipeline/passage/training/output/rendered-observation"
 OUT = Path(__file__).with_name("output")
 FPS = 15.0
-WIDTH, HEIGHT = 320, 180
+WIDTH, HEIGHT = 320, 240
 
 # Physically distinct train/holdout families, selected before reading masks or
 # candidate events. Every family has its own true entry and no-crossing arm.
@@ -116,7 +116,6 @@ def render(plan_path: Path, result_path: Path) -> dict:
         arms = {}
         for name, item in (("positive", positive), ("control", control)):
             folder = RENDERS / case["name"] / name
-            folder.mkdir(parents=True, exist_ok=False)
             spec = build_owned_world_render_spec(
                 output_dir=folder, actors=item.world.actors,
                 fps=FPS, width=WIDTH, height=HEIGHT,
@@ -133,9 +132,17 @@ def render(plan_path: Path, result_path: Path) -> dict:
                 "actor_instance_masks": True,
             }
             spec_file = folder / "render-spec.json"
-            spec_file.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
-            _run_blender(blender, spec_file)
             manifest_file = folder / "render-manifest.json"
+            expected_spec = json.dumps(spec, indent=2) + "\n"
+            if folder.exists():
+                if (not spec_file.exists() or
+                    spec_file.read_text(encoding="utf-8") != expected_spec or
+                    not manifest_file.exists()):
+                    raise AssertionError(f"partial/changed render (inspect manually): {folder}")
+            else:
+                folder.mkdir(parents=True)
+                spec_file.write_text(expected_spec, encoding="utf-8")
+                _run_blender(blender, spec_file)
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
             crossings = _manifest_crossings(manifest)
             if len(crossings) != int(name == "positive"):
