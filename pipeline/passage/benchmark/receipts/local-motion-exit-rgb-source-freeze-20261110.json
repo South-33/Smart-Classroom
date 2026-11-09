@@ -1,0 +1,392 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "82101dd1539409276467b697a97140b419c7dca8fc6cbadf30340e4caf019bd3",
+          "manifest_sha256": "b89db39a5d030fddc5dd2a5d9d3439a1cec19bf4795a4cc0b6fb2e603758178d",
+          "scene": "physical-exit-2026113101/control",
+          "source_frames": 58,
+          "truth": null,
+          "visible_mask_sha256": "bb4ea4f1e92559f91574b965cef944f1145feee2c45e90bc3ce98776ad8f9d93"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "6ed17025ae6c37dd52f37787d87224df5004e1adcee48884023910e9eec10ce4",
+          "manifest_sha256": "e76dd040603ba2a00f1d01333e319e9ace3fe11aa96401a013f7dbb49a9f1cf8",
+          "scene": "physical-exit-2026113101/positive",
+          "source_frames": 58,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1847.910019
+          },
+          "visible_mask_sha256": "bf82c40372aac21c0b1f70f0243e8625b5a74e2b39442d8ba6d9a483c9a7829b"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113101",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "935e909caa169496af953226c1565f9655549730dc703ae7e1ab70e3b0617279",
+          "manifest_sha256": "d40c1eff8b52af6c7c04d06711037025e40ec121a49cfea4983b989c6ef2a174",
+          "scene": "physical-exit-2026113103/control",
+          "source_frames": 63,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2181.171142
+          },
+          "visible_mask_sha256": "c573856ed14c0782305f6ba5d835ce97f645a92d6adb6de4d50822c6dc2729fa"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "8e031994108e1d4527687f8f172a4da3f6062b1edb8b03d891be6fd8a39c245a",
+          "manifest_sha256": "bd388efdeafacf05828569f65c66f891f9ee261fd0095a29bde9a6ec9dcc8183",
+          "scene": "physical-exit-2026113103/positive",
+          "source_frames": 63,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2181.243305
+          },
+          "visible_mask_sha256": "b69973e8aa09340d3db58b046d0fb65754f533f7d2f7fbdda0c3df707071bf4b"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113103",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "a7df71a4ca70bf6081bf2828b4e7896fe16113c5bc0803bfe19dc26b5ef4f228",
+          "manifest_sha256": "1dce05d1068a7b0675f4b4167d00327b449b1705936c65d1389efb17989f7c44",
+          "scene": "physical-exit-2026113105/control",
+          "source_frames": 56,
+          "truth": null,
+          "visible_mask_sha256": "c6fd76fc1272bcfb1909550d9b8df90275c0274e9bdbfe55c926e34f59190ee0"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "db44c54b4a97221f4998494db17b5336ebd5bfed639e1f6519c959e3ee9990f6",
+          "manifest_sha256": "68bc902b6f78a9d3d623c62c95fb93750408bd81570d738e0a25a41419d71540",
+          "scene": "physical-exit-2026113105/positive",
+          "source_frames": 56,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1714.576732
+          },
+          "visible_mask_sha256": "509c293b950f27c245e8ba6f9b64d4ae327168349ec80703edbb631c63b14a2e"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113105",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "9057ffd2b6dd1da0d4a855c6db4296bf690bda260b956fedcc7393108a2ae37a",
+          "manifest_sha256": "7245cbc5b6909f8562799ba1d34b8c970fb8da87d7db24e034f41e5b3d7ea42b",
+          "scene": "physical-exit-2026113107/control",
+          "source_frames": 65,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2314.504448
+          },
+          "visible_mask_sha256": "2986d28ba01eed185859e9d29b2ced83846ed518188fd2ed56839430254b54c0"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "d753bd61677f87397c4611729c9d52f1bdde02b6f1f4cf9d8e216a8b9424d708",
+          "manifest_sha256": "abcf3962608e11818cc539b041435f1b6f104d78df4ee6d0ee5618a3036f88a9",
+          "scene": "physical-exit-2026113107/positive",
+          "source_frames": 65,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2314.576676
+          },
+          "visible_mask_sha256": "a5cd3007dbc2632229e756a0b36421baff0246f8b94b51744f7eab2eb4a4e910"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113107",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "bdf718753109ee6e2238fb5e2b3e454ec1069b5f90bb78721263a400115fa1a5",
+          "manifest_sha256": "f6c3112a0e5733c5a0c83d609599e7677229e348679d3f9d02a75a94607026cb",
+          "scene": "physical-exit-2026113109/control",
+          "source_frames": 60,
+          "truth": null,
+          "visible_mask_sha256": "34881896e621499d6cf8a63be731b984da0d917cfd934b889f9115b1527e3b1a"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "2fc4494961c54acd49530ce3315ba1ef0270ebdfe9feb6156d347521c547bab7",
+          "manifest_sha256": "eca36aa29c14fc7ed035de87ab4491d0412d7bcd3526dfd057d255593be95afe",
+          "scene": "physical-exit-2026113109/positive",
+          "source_frames": 60,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1981.243352
+          },
+          "visible_mask_sha256": "98ca07952accbc6b878e541e2e6e7ee0d3972b365df1d03804ed2988232004db"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113109",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "aa0184fea24b0ecfaeae788fb1ca3e1dc6166b4af02c3204eb76432253038a23",
+          "manifest_sha256": "1a3242cba85be26ee03a963445c862e50145e837eb05b958725de3f42f6cb27e",
+          "scene": "physical-exit-2026113111/control",
+          "source_frames": 57,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1781.171051
+          },
+          "visible_mask_sha256": "fbcd8166f10c589ff0f5e054e388bdd34aa3020f40b6aee926ea869aea887a63"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "32b5486031367f100029b40ff8c2fefd83ab7b8a1561f8334843cca0532235a3",
+          "manifest_sha256": "d3a6dfb98c6b1ec6ac099ab49497ba29de0eacf1c9171297ac8859635d76a6b3",
+          "scene": "physical-exit-2026113111/positive",
+          "source_frames": 57,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1781.243336
+          },
+          "visible_mask_sha256": "459975322186e102dadc60f8893fea79a959b57976f141cb7779437e95c2d74a"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113111",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "fde2f531770a2d8474ec3d9ee101d202ea93298c535ed1baa30655647aaecd38",
+          "manifest_sha256": "d1855ed496286ed2361c14f1ac15f0475ecb74b0a09289a9ebcaae4af18dd8af",
+          "scene": "physical-exit-2026113113/control",
+          "source_frames": 64,
+          "truth": null,
+          "visible_mask_sha256": "dbb87aaff77ab9c4b469bbbfce5727f6da68c0761883f4709ddb3ac2668fb321"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "ba30a49480af4d90c49285324b02bb2378c6f3552a71bbd87131e79e0194daea",
+          "manifest_sha256": "b3e2965eac7c512acc6183f30e55830c65d81ebf618bf1e149e722908950bf43",
+          "scene": "physical-exit-2026113113/positive",
+          "source_frames": 64,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2247.910025
+          },
+          "visible_mask_sha256": "e2cf3c05b2715f1eba59b95f2aab8045287ea3907e21b99ffd64a876af3a3e01"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113113",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "48deb79387d2f8f929d4dc73b42ae1c23a530baccd3f383a4cbd3a1f9512fb96",
+          "manifest_sha256": "0648a789380ed47b4812837d44a0207d3a8af70631c47c5783b07f0dce8237b3",
+          "scene": "physical-exit-2026113115/control",
+          "source_frames": 61,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2047.837791
+          },
+          "visible_mask_sha256": "4941ae70054d0c2cbf14669c8c9f2d4e204a6593ded65f6a934f1e52498070c5"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "c732dd7af06100a43f4ab5f1ea34872bbdf0eacbeb1096e7f1ec2d0fb914d1f0",
+          "manifest_sha256": "c1689193b9ef88a2c4b186e39166a55fe883eff96fbf960900e78f20cab99e94",
+          "scene": "physical-exit-2026113115/positive",
+          "source_frames": 61,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2047.910019
+          },
+          "visible_mask_sha256": "a555d4d31be32b1be30419dc5c4e6fdd4a319675faaf7ab4e5764231975fe7aa"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113115",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "29ba3d565d267d980a1e6633a68fdebad925d3b65c5eccd29f35c2dc5a2aa122",
+          "manifest_sha256": "ff6772b612e4065ced1e3a07ab6eb93e3ed761dc5daca5d1dc86ec11d46288b1",
+          "scene": "physical-exit-2026113117/control",
+          "source_frames": 58,
+          "truth": null,
+          "visible_mask_sha256": "44ec29f75f0844e2c08495227e36eab414e0efb18eb9c78894121c914faef013"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "b5f334828c39337cf670e0fb81ee03968ca7c889f601ef5b5d16e4638e0df092",
+          "manifest_sha256": "5e9038df914b1e7d4fec9983b1bf1a51b71ee97019a0587f5dfa7dc30e4e1351",
+          "scene": "physical-exit-2026113117/positive",
+          "source_frames": 58,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1847.909972
+          },
+          "visible_mask_sha256": "ebf78e7f889e6341346d37c3573b45d26549ce405a537139aef718fc35253ef7"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113117",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "c1921979bf29396a2f5bb8b8587e932c6ae225635423b86ba1c2ad29b9aa5658",
+          "manifest_sha256": "03968076a9c792b72a12db31867a11747b0394979c27a672ee7c2acb1ae6244d",
+          "scene": "physical-exit-2026113119/control",
+          "source_frames": 66,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2381.171115
+          },
+          "visible_mask_sha256": "076c837da035a4882078d5179536533bffd477660e3b29a4f66856cea7eb148c"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "2dc5d249d4040c9db5575f14ade807fe1e9923ad692f2856ab345bc4eca14b94",
+          "manifest_sha256": "eb40288042c9055ad9e2f418a570335ae1dfc4325f236928d944e8467367c371",
+          "scene": "physical-exit-2026113119/positive",
+          "source_frames": 66,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2381.243343
+          },
+          "visible_mask_sha256": "568945c37be60b69b733d878af31d04a5789b619e08e4740ca52919860ed5198"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113119",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "83ebb0cc2a5b66a6a6b6aeee80af34fbbd00a3ae50323c5f5e4ff6ec652b361f",
+          "manifest_sha256": "c81d82e7485a26b8a62d2b3945f7ef497193675d3be754afeb631ad8a3556734",
+          "scene": "physical-exit-2026113121/control",
+          "source_frames": 60,
+          "truth": null,
+          "visible_mask_sha256": "93fdbe0cf73f7dfea8fc51e2712631e2501fc57ed1c554f4ce56aa065351c385"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "aa6dd605176fe49cffc59e7c2bc80fa3f4d3590b2362c18af5053e19729124f9",
+          "manifest_sha256": "5899ca16ba6f0eeb193f73916e5c709645be2ead9a05b7d183ef445d61e1d516",
+          "scene": "physical-exit-2026113121/positive",
+          "source_frames": 60,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1981.243305
+          },
+          "visible_mask_sha256": "1e88ed9deda075ad593a00299ee53efa6ad47997f7f9c6d5cc2412004067fd44"
+        }
+      },
+      "control_type": "inside_retreat",
+      "direction": "exit",
+      "name": "physical-exit-2026113121",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "5ea0f54b1a9c6ea64b875a6aa979e05ec227cb7669c31e97d5334b0caf212765",
+          "manifest_sha256": "c93e3a4883d148b412c748747ed678e71911faae9eb3ddce58871ef677b687f8",
+          "scene": "physical-exit-2026113123/control",
+          "source_frames": 55,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1647.837718
+          },
+          "visible_mask_sha256": "39a885dacdaadb1ea9f6f0c401ae115a066102890b89a8b680a8fcde8593660c"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "9393b8d5c7a756566aa608ed639c98774db258805503f9098c4cc789958509c2",
+          "manifest_sha256": "ecbbfe97ec31c369e1678c92af2635a010ca40370802b72eaa9202e3003c9d99",
+          "scene": "physical-exit-2026113123/positive",
+          "source_frames": 55,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1647.910066
+          },
+          "visible_mask_sha256": "9adb06425d160c03db7ed43e9be225cabbc35745b19f4450578f5da6c010439a"
+        }
+      },
+      "control_type": "entry",
+      "direction": "exit",
+      "name": "physical-exit-2026113123",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Frozen true exits versus inside retreats or genuine entries; background actors identical within pair",
+  "source_render_plan_sha256": "fccd3683dc389629c8b19a7b5decc5235485924b3b446209f9101d62a324f989"
+}
