@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "passage_rendered_rgb_anonymous_motion_p034_alias_and_preservation_gate",
+  "date": "2026-11-09",
+  "decision": "reject_global_and_left_edge_motion_veto_preserve_rgb_information_hypothesis",
+  "evaluation_stage": "synthetic_development_and_preservation_controls; historical_real_input_diagnostic_only",
+  "question": "Can inexpensive anonymous RGB motion add information to P065's physically indistinguishable P034 input pair, and can one scalar motion veto safely suppress no-crossing aliases without losing true entries?",
+  "source": {
+    "runner": "pipeline/passage/experiment/p034_rgb_motion/run.py",
+    "runner_sha256": "40540a160912ecb0d4cc62e95c7ae8a1999d11efd984b96759775f6890b0b027",
+    "focused_tests": "pipeline/passage/experiment/p034_rgb_motion/test_run.py",
+    "test_sha256": "95f78fd50e9f7632d125927ebf67d0f7079cd3da9f870ebfd41f914de724c2b2",
+    "focused_test_result": "5 passed; 3 existing P034 observation-alias tests also passed in the combined run",
+    "render_owner_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "render_blender_worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+    "p065_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "render_root": "pipeline/passage/experiment/p034_rgb_motion/output",
+    "control_replay_sha256": "8a60092b8da3baa25f196de1bd5147c77be5dbd49daa23fa1129d659399b5bea",
+    "counterfactual_result_sha256": "597f989f149db7b109b2e27f3acd69180713c5130b81d7e7b817fe43f4487da5",
+    "new_preservation_seed_freeze_sha256": "71f00580bb3fad2dd6c7910f7cecbdedb0ff5a32a386bf4859ea63c62810d577"
+  },
+  "method": {
+    "camera_input": "Existing two-camera Blender renderer, procedural owned true-entry and independent physical no-crossing worlds. Render each paired arm independently at 640x360 and 15 FPS, 800..1666.667 ms synthetic-world time. RGB images preserve synthetic background, animation and image occlusion. No real pixels or labels enter training or parameter selection.",
+    "new_signal": "Per camera, convert successive decoded RGB images to gray, resize to fixed 160x90, compute OpenCV Farneback dense optical flow, and average flow magnitude in a 3x3 grid. The feature is anonymous and contains neither actor IDs nor cross-camera identity. It does not measure physical crossing truth or event ownership.",
+    "physical_pair_contract": "All five pairs contain exactly one true entry versus zero physical crossings and have byte-identical P065 tensors and support histories on both arms. In each arm a separate unrelated inside-edge linger person is present; additional physically valid same-side movement is added to both arms for preservation controls.",
+    "single_scalar_development_gate": "After seeing the initial rendered development pair, use the midpoint of its total inside-camera tile motion (3.882986) to veto a prospective entry with higher motion. This was never production code.",
+    "spatial_scalar_gate": "After inspecting the four earlier development and physical-variation results, select an early-window inside-camera left-column tile sum (indices 0,3,6) cutoff of 1.5; veto a prospective entry with a higher value. Freeze this method, a new physical near-camera sweep-and-retreat control, source seed and rendered phase before opening the new case. No threshold retuning afterward.",
+    "scoring": "Apply each proposed veto only as an offline counterfactual mask to fully settled P065 events in these same synthetic physical worlds; no streaming decoder was built, trained or evaluated."
+  },
+  "rendered_pairs": [
+    {
+      "case": "development",
+      "seed": 2026110937,
+      "fixed_animation_phase_seed": 2026110931,
+      "physical_control": "nominal P034 true-entry versus physically independent no-crossing",
+      "result_sha256": "a7026dedd83beb9a4ec0072e0febcc5ac4fdd21029c1bf8311b88685d2d3ab43",
+      "inside_total_motion_true_false": [0.196641, 7.569331],
+      "inside_left_column_motion_true_false": [0.114931, 3.728208],
+      "p065_emissions_per_arm": 1,
+      "p065_direction": "entry"
+    },
+    {
+      "case": "physical_variant7",
+      "seed": 2026110959,
+      "fixed_animation_phase_seed": 2026110931,
+      "physical_control": "different near-jamb physical path x=3.01m, height=1.70m, speed=0.75m/s",
+      "result_sha256": "f4314717305f76afdb50b1d99c0df8df696b805302dcbe6d29cdb3549d298e65",
+      "inside_total_motion_true_false": [0.195771, 11.344752],
+      "inside_left_column_motion_true_false": [0.114242, 2.636346],
+      "p065_emissions_per_arm": 1,
+      "p065_direction": "entry"
+    },
+    {
+      "case": "inside_passby",
+      "seed": 2026110991,
+      "fixed_animation_phase_seed": 2026110931,
+      "physical_control": "identical additional independent inside passby and one physically true entry versus no crossing",
+      "result_sha256": "bb8fb406a63dc184880e549825e9d20e481901abae3bc8d9058abee63fecd098",
+      "inside_total_motion_true_false": [6.568994, 12.441965],
+      "inside_left_column_motion_true_false": [0.681725, 4.032037],
+      "p065_emissions_per_arm": 0,
+      "p065_direction": null
+    },
+    {
+      "case": "fresh_phase_variant0",
+      "seed": 2026111009,
+      "animation_phase_seed": 2026111009,
+      "physical_control": "held different path x=2.42m, height=1.52m, speed=0.85m/s and separately seeded animation phase",
+      "result_sha256": "b126e8b051c93c39757f3c876184c601b4e874c0caca77faaabb18dda8bf42fc",
+      "inside_total_motion_true_false": [0.219147, 3.798334],
+      "inside_left_column_motion_true_false": [0.134911, 2.654409],
+      "p065_emissions_per_arm": 1,
+      "p065_direction": "entry"
+    },
+    {
+      "case": "inside_edge_sweep",
+      "seed": 2026111123,
+      "animation_phase_seed": 2026111123,
+      "physical_control": "new held near-jamb inside-only sweep-and-retreat added to both independently constructed P034 worlds; no additional physical crossing",
+      "result_sha256": "7a37547837927db5f27d8302f701cf74b0a30cebdf6b18f21f3e1893ca8a07d9",
+      "inside_total_motion_true_false": [4.824982, 10.650076],
+      "inside_left_column_motion_true_false": [3.25497, 6.489159],
+      "p065_emissions_per_arm": 1,
+      "p065_direction": "entry"
+    }
+  ],
+  "safety_gate": {
+    "synthetic_physical_true_entries": 5,
+    "synthetic_physical_no_crossing_controls": 5,
+    "p065_settled_control": {"tp": 4, "fp": 4, "fn": 1},
+    "offline_global_inside_motion_veto": {"tp": 3, "fp": 1, "fn": 2},
+    "offline_left_column_motion_veto": {"tp": 3, "fp": 0, "fn": 2},
+    "decisive_preservation_failure": "P065 correctly emits the physically true entry in the new inside-edge-sweep world, but the frozen left-column rule vetoes it (3.254970 > 1.5). The no-crossing arm also vetoes. A precision improvement with lost true crossings is not a qualification win.",
+    "global_motion_failure": "The development-derived global cutoff vetoes the inside-passby true entry if a future model recovers it (6.568994 > 3.882986), but lets the fresh-phase no-crossing P065 false event survive (3.798334 < 3.882986). No global total-motion cutoff can separate all five physical pairs: maximum true-entry motion 6.568994 exceeds minimum no-crossing motion 3.798334.",
+    "event_counts_are_not_school_accuracy": true
+  },
+  "historical_real_pixel_diagnostic": {
+    "session_id": "20261105_073819_8e1d2510",
+    "source_review_video_sha256": "ed6bb3387fd08a029d5a5f795b3ed7c3989c5551e934c98ac6b29a364b82c29f",
+    "frozen_truth_sha256": "e1d23bbdf2ee58c57d798e3e2bfb580b7fde4aeb3660545dda75aa546647c25a",
+    "camera_a_track_tape_sha256": "6b9e8f18eaa5529d16f3fee9a06145b4a58ba531e3ceb94f7567936a367a4f9a",
+    "camera_b_track_tape_sha256": "230abab13da7e6df89651d395593eb03f98c0a02bcb487afa5698057f4c2f2af",
+    "observed_frames": [36, 37, 38],
+    "both_camera_local_person_track_counts": [[0, 0], [0, 0], [0, 0]],
+    "inside_video_flow_sum_frame_from_previous": [2.69, 6.10, 12.89],
+    "meaning": "On the previously reviewed missed entry, anonymized frame-to-frame optical flow rises in the destination view before its first person track. This is an input-quality diagnostic from the downsampled, annotated review video, not full-resolution raw-source data, ground truth for a visual model, a classifier score, or causally proven extra transfer evidence."
+  },
+  "limitations": [
+    "The Blender scene contains simplified mannequin bodies, approximate installed camera geometry, fixed lighting and limited occlusion. It does not establish real detector performance or field false-positive frequency.",
+    "Flow tile energy responds to any movement (including unrelated people, camera motion, light changes and overlays), not to actual doorway crossing or physical continuity.",
+    "The paired P034 family deliberately uses procedural tracker blackouts to create the P065 alias. These selected worlds are not independent representative school data; the stated event counts are a development/preservation gate only.",
+    "The global threshold was selected on the consumed development pair. The spatial threshold was selected after looking at four earlier pairs, then checked once on the predeclared new sweep control. Neither received independent real accuracy evaluation.",
+    "No fully reviewed independent real no-crossing pixel comparison was completed in this trial. The November 10-13 frozen cohort is unopened and cannot establish a headline score or attended-day coverage today.",
+    "No streaming implementation, trained new model, Jetson inference benchmark or deployment was performed."
+  ],
+  "next_action": "Do not use global or near-edge flow as an entry/exit veto. The actual RGB images and spatial-temporal flow contain potentially additional anonymous observations, but a useful model must be trained on diverse, independently rendered true transfers and matched same-side near-door sweeps, retreats, crowd occlusion and independent two-camera activity, then independently held out. A new method must pass strict true-event preservation and zero new false crossings before reviewed-real regression and Jetson throughput checks. Measure physical doorway-plane coverage separately; do not infer it from the synthetic renderer.",
+  "fresh_school_cohort_opened": false,
+  "production_action": "none_P065_retained",
+  "real_accuracy_claim": null
+}
