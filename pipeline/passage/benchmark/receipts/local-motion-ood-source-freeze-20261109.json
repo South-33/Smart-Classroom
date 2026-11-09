@@ -1,0 +1,200 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "896fab1377b9802ee6f5765529b344aeb69edbe084badb9d7727daf6b708f4b5",
+          "manifest_sha256": "b55feb8d1c69ab7728f5f3b5f4bb281fb2e63c2bfc2ace34b39ace222722e43d",
+          "scene": "motion-stress-2026112701/control",
+          "source_frames": 54,
+          "truth": null,
+          "visible_mask_sha256": "9b282f64e1b1e0e6d60c66a3e416db7701dc61ac973592c566074a93c9681f5d"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "e2ba35965d728b33ed542881e3d398a900d53e969f1dbc046d3933a3e539c8ca",
+          "manifest_sha256": "a842e94d5321aeb9e65572e100e35aa7be972a97b22943ad86082c9f0cabd3da",
+          "scene": "motion-stress-2026112701/positive",
+          "source_frames": 54,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1581.320069
+          },
+          "visible_mask_sha256": "fcc9bed352b85dd93a7cecfde35a51c776ff8218feb2c181507c09e472c01be0"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-stress-2026112701",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "93dd40a1a89f756e6c37623fd0fc5edf418103c5d85c61e0a7aa56016e445744",
+          "manifest_sha256": "41df8ae6e03573d9e0d4e668157f58c59ff1cefaf7db72b0c256ce12f9145a30",
+          "scene": "motion-stress-2026112703/control",
+          "source_frames": 59,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1914.183455
+          },
+          "visible_mask_sha256": "36dbfa16f09aa6f7d5da85f58730aecba63e138801edd5691ec74ed995b86a6b"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "1c01259e1e22d8d9a05cc2cefac09b64f6e1de383289c8e08823f249fc162c99",
+          "manifest_sha256": "4859077d202b0fe9f69d2f1a8d6ef4908c4669abd8d111a7c9b1c63f4cf8b7df",
+          "scene": "motion-stress-2026112703/positive",
+          "source_frames": 59,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1914.653403
+          },
+          "visible_mask_sha256": "cd9b4d822e2c47ef618eaee5cdc94c67c2135488e9934b3be98b8b09fff6d0c5"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-stress-2026112703",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "faff968ec4c0bcd22a6bd40e94f2636af30d14796346d52a069ef5f6541716bc",
+          "manifest_sha256": "007ddae87b5d3eb0d00185aa61453732850fabd4edb54a4278b3850ce6fbcf17",
+          "scene": "motion-stress-2026112705/control",
+          "source_frames": 64,
+          "truth": null,
+          "visible_mask_sha256": "46bb83ed8aa0c57c8022bfc37dbc6921f7319f66f683ab804a09e81f3739d0da"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "895098fa1e6023de4bdd32b776374cb3f77c7009254e7f31b3b62a29465c5afe",
+          "manifest_sha256": "b96ff73f6ce05575ea2c89fcf11db17ee118719a59e7c70d0631824bb69fb492",
+          "scene": "motion-stress-2026112705/positive",
+          "source_frames": 64,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2247.986724
+          },
+          "visible_mask_sha256": "e5e6d0fbe7f0c6787a2d36ad6b713dbb976e4eb6721cf26c00ab7b6127624c43"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-stress-2026112705",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "6665212a00e93563b5218d470f55255ebdaa3a0b00a8665a7adfcc573fdd7440",
+          "manifest_sha256": "4f0c3467d9644302f96c456f4848b7b62c9d8d52caf7787fc4ae704c4c20e6fd",
+          "scene": "motion-stress-2026112707/control",
+          "source_frames": 58,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1847.516817
+          },
+          "visible_mask_sha256": "fef75a695d0cf8bf732f4aa45278c809d893782237df1f031c48c9602b142b62"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "4e135862c39e632ec345cc07226bf8d96b79ce7841de4ae15f8606ef1181032f",
+          "manifest_sha256": "cd9be72b00141011517213e6b0254d9420c7dab518dcc6ff1fd459e04c9ad397",
+          "scene": "motion-stress-2026112707/positive",
+          "source_frames": 58,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1847.986724
+          },
+          "visible_mask_sha256": "e27c1740dcbf140f110ce6a9e87278539340f7363ff0881efbe88e4ee6269fc3"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-stress-2026112707",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "e65cc150f90c3c9f561c98d3d2c0fb17f5709dafdca0ce41736b29b857cb3514",
+          "manifest_sha256": "7559b5746ce82141487b03e02c753380f77b7ebf3e34e952a7d1c5e4f3eb05b4",
+          "scene": "motion-stress-2026112709/control",
+          "source_frames": 61,
+          "truth": null,
+          "visible_mask_sha256": "eb0576ae17af475501aeb2b51a48532973316873d1989aaf59a350ee192c295f"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "c0df376bfe07efc752af1f4856a96178ea16e0efa3272e63411cd301eb0dc90c",
+          "manifest_sha256": "a05e6f2d90f7118e4bedd1089188f9875d9a4bdf3165df4a2653be31544d0e4c",
+          "scene": "motion-stress-2026112709/positive",
+          "source_frames": 61,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2047.986736
+          },
+          "visible_mask_sha256": "dcc95cb65ad59c09960e38dd522bb0153d440100617b44cf9bb55ff1bdd42323"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-stress-2026112709",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "f967e0cb0518e4b0b3825a5edc775131b566a8ceb47aea8a50dc06508d3f7138",
+          "manifest_sha256": "2cdd94cb760bec4c0afdba0e7113c1aff9082ebc7d0720a89f45ed93564c343e",
+          "scene": "motion-stress-2026112711/control",
+          "source_frames": 55,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1647.516817
+          },
+          "visible_mask_sha256": "7962b3aeda3f8d68a590444aa8de5a9a94e2e44fdadb01efe9c1e1cdeaf52b56"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "d55b8f19375c89059b22c3dcb6c06f1b5b3694a7291ca0a612c582ca9e97ca84",
+          "manifest_sha256": "36de4bf7f789e62e3a9955af5f94834209bc6655ccad0dc6b3dadffd65139bf3",
+          "scene": "motion-stress-2026112711/positive",
+          "source_frames": 55,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1647.986724
+          },
+          "visible_mask_sha256": "9ad2b78844dc5a35a986d778a26b1348d248c0edfdf6f45f7f367dc0e8465a5f"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-stress-2026112711",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Six novel physical goal-walk routes predeclared before model scoring; three controls are real exits and three are no-crossing same-side retreats",
+  "source_render_plan_sha256": "097c1c3e0312630bd966ba175116f55e9aa87bdfcb67dc1d02228a0403550f8a"
+}
