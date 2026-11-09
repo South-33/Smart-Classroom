@@ -36,6 +36,10 @@ def audit(source_file: Path, tape_dir: Path, model_path: Path,
         frozen["code_sha256"] != digest(Path(temporal_net.__file__))
     ) or frozen.get("holdout_opened"):
         raise AssertionError("unfrozen challenger or code")
+    if (frozen.get("reserved_future_source_plan_sha256") is not None and
+        source.get("source_render_plan_sha256") !=
+            frozen["reserved_future_source_plan_sha256"]):
+        raise AssertionError("the weights are not bound to this reserved source plan")
     tape_meta = json.loads((tape_dir / "manifest.json").read_text(encoding="utf-8"))
     if tape_meta["source_sha256"] != sha256(source_raw).hexdigest():
         raise AssertionError("source RGB motion tape is not this freeze")
