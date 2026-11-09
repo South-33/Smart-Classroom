@@ -1,0 +1,67 @@
+{
+  "challenger_entry_only": {
+    "fn": 4,
+    "fp": 0,
+    "tp": 2
+  },
+  "challenger_raw": "pipeline/passage/benchmark/receipts/local-motion-ood-stress-challenger-20261109.json",
+  "challenger_raw_sha256": "4a252f697728f04a632d0dc25324b3fc7ac695c070b93702a59602bd11f26144",
+  "date": "2026-11-09",
+  "decision": "reject_v2_as_generalizable_entry_counter",
+  "design": "Six source-frozen goal-walk entry/control pairs, three same-side retreats, three true exits, independent inside-only and outside-only actors in all scenes; timing varied before score; no code, model or threshold change after prior gate.",
+  "do_not_combine_direction_metrics": "The challenger predicts entries only; P065 also predicts exits. Compare entry-specific slices, not P065 total TP directly with challenger entry-only TP.",
+  "false_entries_on_retreat_controls": 0,
+  "false_entries_on_true_exit_controls": 0,
+  "frozen_model_commit": "7e9b00c7",
+  "kind": "independent_novel_route_and_exit_stress_v1",
+  "loaded_jetson_fps_measured": false,
+  "missed_entry_score_maxima": [
+    {
+      "family": "motion-stress-2026112701",
+      "maximum_entry_score": 0.281805
+    },
+    {
+      "family": "motion-stress-2026112705",
+      "maximum_entry_score": 0.429674
+    },
+    {
+      "family": "motion-stress-2026112707",
+      "maximum_entry_score": 0.00192
+    },
+    {
+      "family": "motion-stress-2026112711",
+      "maximum_entry_score": 0.278618
+    }
+  ],
+  "model_sha256": "a205e1ea60d8142bc7a7e6275ae3b9115798e39db3f7b61b6f88dd4752d48cf0",
+  "next": "Train with physically varied route-level real-transfer signals and explicit same-side/true-exit controls on consumed synthetic families, then evaluate only on separately frozen fresh physical families. Independently review new school clock cohort before any accuracy qualification.",
+  "p065_all_direction_credit": {
+    "fn": 5,
+    "fp": 2,
+    "tp": 4
+  },
+  "p065_control_arms_entry_or_exit_credit": {
+    "fn": 2,
+    "fp": 0,
+    "tp": 1
+  },
+  "p065_entry_arms_only": {
+    "fn": 3,
+    "fp": 2,
+    "tp": 3
+  },
+  "p065_entry_only_all_arms": {
+    "fn": 3,
+    "fp": 3,
+    "tp": 3
+  },
+  "physical_source": "pipeline/passage/benchmark/receipts/local-motion-ood-source-freeze-20261109.json",
+  "physical_source_sha256": "fd99090758fda8c81215b3fc5bc2165f789528a681eda4726d2a3c268ddda9b2",
+  "pre_source_commit": "2efdbf85",
+  "pre_source_pixel_bind_commit": "e9cf6b2f",
+  "production_action": "none_keep_P065",
+  "real_school_claim_allowed": false,
+  "reason": "On six novel physical goal-walk entries the frozen entry model recovered only two; four misses had peak entry scores below 0.43. Earlier P034-derived perfect synthetic holdout does not generalize to the physically different routes and shifted event timing.",
+  "unchanged_p065_raw": "pipeline/passage/benchmark/receipts/local-motion-ood-stress-p065-20261109.json",
+  "unchanged_p065_raw_sha256": "3116c573813cdbffb791db6cd8132ffdefec41087f4a7f7e0726cbb5fb0c713e"
+}

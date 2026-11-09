@@ -1,0 +1,394 @@
+{
+  "base": "unchanged production detector, TrackTrack, topdown pose and P065",
+  "counts": {
+    "fn": 5,
+    "fp": 2,
+    "tp": 4
+  },
+  "event_actor_credit_tolerance_ms": 250,
+  "kind": "frozen_synthetic_doorway_flow_original_P065_RGB_replay",
+  "limitations": "Synthetic sources with physically predeclared actor-specific truth, not independent real-world accuracy. Original detector is run offline on the laptop, not a loaded Jetson throughput test.",
+  "production_action": "none_P065_retained",
+  "results": [
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1581.320069
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 17,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 73,
+      "perception_seconds": 2.316,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "a842e94d5321aeb9e65572e100e35aa7be972a97b22943ad86082c9f0cabd3da",
+      "source_rgb_sha256": "e2ba35965d728b33ed542881e3d398a900d53e969f1dbc046d3933a3e539c8ca",
+      "synthetic_case": "motion-stress-2026112701"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 83,
+      "perception_seconds": 2.126,
+      "physical_arm": "control",
+      "source_manifest_sha256": "b55feb8d1c69ab7728f5f3b5f4bb281fb2e63c2bfc2ace34b39ace222722e43d",
+      "source_rgb_sha256": "896fab1377b9802ee6f5765529b344aeb69edbe084badb9d7727daf6b708f4b5",
+      "synthetic_case": "motion-stress-2026112701"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1633.333
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1914.653403
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1633.333
+        }
+      ],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 113,
+      "perception_seconds": 2.382,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "4859077d202b0fe9f69d2f1a8d6ef4908c4669abd8d111a7c9b1c63f4cf8b7df",
+      "source_rgb_sha256": "1c01259e1e22d8d9a05cc2cefac09b64f6e1de383289c8e08823f249fc162c99",
+      "synthetic_case": "motion-stress-2026112703"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1833.333,
+            "error_ms": 80.85,
+            "physical_actor": "target"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 1914.183455
+        }
+      ],
+      "events": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 1833.333
+        }
+      ],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 125,
+      "perception_seconds": 2.359,
+      "physical_arm": "control",
+      "source_manifest_sha256": "41df8ae6e03573d9e0d4e668157f58c59ff1cefaf7db72b0c256ce12f9145a30",
+      "source_rgb_sha256": "93dd40a1a89f756e6c37623fd0fc5edf418103c5d85c61e0a7aa56016e445744",
+      "synthetic_case": "motion-stress-2026112703"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 2247.986724
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 16,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 97,
+      "perception_seconds": 2.602,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "b96ff73f6ce05575ea2c89fcf11db17ee118719a59e7c70d0631824bb69fb492",
+      "source_rgb_sha256": "895098fa1e6023de4bdd32b776374cb3f77c7009254e7f31b3b62a29465c5afe",
+      "synthetic_case": "motion-stress-2026112705"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 126,
+      "perception_seconds": 2.601,
+      "physical_arm": "control",
+      "source_manifest_sha256": "007ddae87b5d3eb0d00185aa61453732850fabd4edb54a4278b3850ce6fbcf17",
+      "source_rgb_sha256": "faff968ec4c0bcd22a6bd40e94f2636af30d14796346d52a069ef5f6541716bc",
+      "synthetic_case": "motion-stress-2026112705"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1700.0,
+            "error_ms": 147.987,
+            "physical_actor": "target"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1847.986724
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1700.0
+        }
+      ],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 106,
+      "perception_seconds": 2.189,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "cd9be72b00141011517213e6b0254d9420c7dab518dcc6ff1fd459e04c9ad397",
+      "source_rgb_sha256": "4e135862c39e632ec345cc07226bf8d96b79ce7841de4ae15f8606ef1181032f",
+      "synthetic_case": "motion-stress-2026112707"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 1847.516817
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 100,
+      "perception_seconds": 2.281,
+      "physical_arm": "control",
+      "source_manifest_sha256": "4f0c3467d9644302f96c456f4848b7b62c9d8d52caf7787fc4ae704c4c20e6fd",
+      "source_rgb_sha256": "6665212a00e93563b5218d470f55255ebdaa3a0b00a8665a7adfcc573fdd7440",
+      "synthetic_case": "motion-stress-2026112707"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [
+          {
+            "emitted_ms": 2233.333,
+            "error_ms": 185.346,
+            "physical_actor": "target"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 3300.0
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 2047.986736
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 2233.333
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 3300.0
+        }
+      ],
+      "inside_source_track_rows": 18,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 110,
+      "perception_seconds": 2.374,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "a05e6f2d90f7118e4bedd1089188f9875d9a4bdf3165df4a2653be31544d0e4c",
+      "source_rgb_sha256": "c0df376bfe07efc752af1f4856a96178ea16e0efa3272e63411cd301eb0dc90c",
+      "synthetic_case": "motion-stress-2026112709"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 128,
+      "perception_seconds": 2.494,
+      "physical_arm": "control",
+      "source_manifest_sha256": "7559b5746ce82141487b03e02c753380f77b7ebf3e34e952a7d1c5e4f3eb05b4",
+      "source_rgb_sha256": "e65cc150f90c3c9f561c98d3d2c0fb17f5709dafdca0ce41736b29b857cb3514",
+      "synthetic_case": "motion-stress-2026112709"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1500.0,
+            "error_ms": 147.987,
+            "physical_actor": "target"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1647.986724
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "inside_source_track_rows": 17,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 88,
+      "perception_seconds": 2.09,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "36de4bf7f789e62e3a9955af5f94834209bc6655ccad0dc6b3dadffd65139bf3",
+      "source_rgb_sha256": "d55b8f19375c89059b22c3dcb6c06f1b5b3694a7291ca0a612c582ca9e97ca84",
+      "synthetic_case": "motion-stress-2026112711"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 1647.516817
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 95,
+      "perception_seconds": 2.199,
+      "physical_arm": "control",
+      "source_manifest_sha256": "2cdd94cb760bec4c0afdba0e7113c1aff9082ebc7d0720a89f45ed93564c343e",
+      "source_rgb_sha256": "f967e0cb0518e4b0b3825a5edc775131b566a8ceb47aea8a50dc06508d3f7138",
+      "synthetic_case": "motion-stress-2026112711"
+    }
+  ],
+  "source_freeze_sha256": "fd99090758fda8c81215b3fc5bc2165f789528a681eda4726d2a3c268ddda9b2"
+}

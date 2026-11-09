@@ -27,6 +27,23 @@ def test_window_alignment_and_prefix_causality():
         make_windows(flow[:, :1], 15., truth)
 
 
+def test_clock_shift_does_not_change_the_same_raw_motion_window():
+    rng = np.random.default_rng(2401)
+    frames = rng.uniform(0, 2, (44, 2, 8, 8, 6)).astype(np.float32)
+    truth = [{"actor_id": "synthetic", "direction": "entry",
+              "timestamp_ms": 1600.0}]
+    baseline, baseline_times, _ = make_windows(frames, 15.0, truth)
+    prefix = np.zeros((7, 2, 8, 8, 6), dtype=np.float32)
+    shifted_truth = [{**truth[0], "timestamp_ms": 1600.0 + 7 * 1000 / 15}]
+    padded, shifted_times, _ = make_windows(
+        np.concatenate((prefix, frames)), 15.0, shifted_truth,
+    )
+    np.testing.assert_array_equal(baseline, padded[7:])
+    np.testing.assert_allclose(
+        shifted_times[7:], baseline_times + 7 * 1000 / 15, atol=1e-9,
+    )
+
+
 def test_small_local_flow_network_output_is_a_single_causal_score():
     model = CausalMotionNet()
     with torch.no_grad():
