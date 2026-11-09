@@ -1,0 +1,151 @@
+{
+  "camera_source_fps": 15.0,
+  "cases": [
+    {
+      "crossing_world_ms": 2827.906559,
+      "end_world_ms": 4577.906559,
+      "height_m": 1.58,
+      "inside_scenario": "inside_passby",
+      "name": "local-motion-2026112501",
+      "outside_interference": "outside_left",
+      "seed": 2026112501,
+      "speed_m_s": 0.92,
+      "split": "train",
+      "start_world_ms": 1377.906559,
+      "x_m": 2.48
+    },
+    {
+      "crossing_world_ms": 3294.964587,
+      "end_world_ms": 5044.964587,
+      "height_m": 1.8,
+      "inside_scenario": "inside_camera_sweep_retreat_left",
+      "name": "local-motion-2026112503",
+      "outside_interference": "none",
+      "seed": 2026112503,
+      "speed_m_s": 1.35,
+      "split": "train",
+      "start_world_ms": 1844.964587,
+      "x_m": 2.66
+    },
+    {
+      "crossing_world_ms": 2883.549499,
+      "end_world_ms": 4633.549499,
+      "height_m": 1.92,
+      "inside_scenario": "inside_passby",
+      "name": "local-motion-2026112505",
+      "outside_interference": "outside_two",
+      "seed": 2026112505,
+      "speed_m_s": 1.08,
+      "split": "train",
+      "start_world_ms": 1433.549499,
+      "x_m": 2.94
+    },
+    {
+      "crossing_world_ms": 2930.982764,
+      "end_world_ms": 4680.982764,
+      "height_m": 1.64,
+      "inside_scenario": "inside_camera_sweep_retreat_left",
+      "name": "local-motion-2026112507",
+      "outside_interference": "outside_right",
+      "seed": 2026112507,
+      "speed_m_s": 0.88,
+      "split": "train",
+      "start_world_ms": 1480.982764,
+      "x_m": 2.76
+    },
+    {
+      "crossing_world_ms": 2978.872624,
+      "end_world_ms": 4728.872624,
+      "height_m": 1.75,
+      "inside_scenario": "inside_passby",
+      "name": "local-motion-2026112509",
+      "outside_interference": "outside_left",
+      "seed": 2026112509,
+      "speed_m_s": 1.48,
+      "split": "train",
+      "start_world_ms": 1528.872624,
+      "x_m": 2.55
+    },
+    {
+      "crossing_world_ms": 3370.359998,
+      "end_world_ms": 5120.359998,
+      "height_m": 1.54,
+      "inside_scenario": "inside_camera_sweep_retreat_left",
+      "name": "local-motion-2026112511",
+      "outside_interference": "outside_two",
+      "seed": 2026112511,
+      "speed_m_s": 1.15,
+      "split": "train",
+      "start_world_ms": 1920.359998,
+      "x_m": 2.96
+    },
+    {
+      "crossing_world_ms": 2959.195706,
+      "end_world_ms": 4709.195706,
+      "height_m": 1.88,
+      "inside_scenario": "inside_camera_sweep_retreat_left",
+      "name": "local-motion-2026112513",
+      "outside_interference": "outside_left",
+      "seed": 2026112513,
+      "speed_m_s": 1.06,
+      "split": "holdout",
+      "start_world_ms": 1509.195706,
+      "x_m": 2.43
+    },
+    {
+      "crossing_world_ms": 2567.099739,
+      "end_world_ms": 4317.099739,
+      "height_m": 1.66,
+      "inside_scenario": "inside_passby",
+      "name": "local-motion-2026112515",
+      "outside_interference": "outside_two",
+      "seed": 2026112515,
+      "speed_m_s": 1.52,
+      "split": "holdout",
+      "start_world_ms": 1117.099739,
+      "x_m": 2.87
+    },
+    {
+      "crossing_world_ms": 3359.741237,
+      "end_world_ms": 5109.741237,
+      "height_m": 1.83,
+      "inside_scenario": "inside_passby",
+      "name": "local-motion-2026112517",
+      "outside_interference": "outside_right",
+      "seed": 2026112517,
+      "speed_m_s": 0.83,
+      "split": "holdout",
+      "start_world_ms": 1909.741237,
+      "x_m": 3.0
+    },
+    {
+      "crossing_world_ms": 2801.727704,
+      "end_world_ms": 4551.727704,
+      "height_m": 1.95,
+      "inside_scenario": "inside_camera_sweep_retreat_left",
+      "name": "local-motion-2026112519",
+      "outside_interference": "none",
+      "seed": 2026112519,
+      "speed_m_s": 1.23,
+      "split": "holdout",
+      "start_world_ms": 1351.727704,
+      "x_m": 2.71
+    }
+  ],
+  "dependencies": {
+    "pipeline/passage/experiment/doorway_flow/fresh_holdout.py": "09ce1330ff106f9a1bae930d4234195cbca2bac6caa883bab89faec2be5a212f",
+    "pipeline/passage/experiment/local_motion_transfer/sources.py": "24653342028e69772bcf0fd33ca7759de0ad1ede5d48ac84d7aff641f9b0d4c3",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4"
+  },
+  "kind": "local_camera_motion_physical_source_plan_v1",
+  "privacy": "Only camera-local anonymous visible silhouettes/RGB for model inputs; no identity matching",
+  "production_action": "none_keep_P065",
+  "selection": "10 true entry/independent same-side retreat pairs; 6 development and 4 reserved before any RGB/model outcome",
+  "size": [
+    320,
+    240
+  ]
+}
