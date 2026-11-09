@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-09",
+  "kind": "anonymous_source_return_synthetic_event_gate_result",
+  "decision": "rejected",
+  "reason": "The independently reserved synthetic physical families exposed incomplete physical-transfer recall: 2 TP / 0 FP / 2 FN. Zero false events in four matched controls is promising but only half of true crossings were recovered; this fails the predeclared event-preservation objective and cannot justify a deployable challenger.",
+  "question": "Can causal anonymous foreground disappearance, destination appearance, and a delayed source-return check distinguish actual physical entries from same-side retreats and nearby actors?",
+  "source_freeze": "pipeline/passage/benchmark/receipts/anonymous-silhouette-source-freeze-20261109.json",
+  "source_freeze_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+  "pre_holdout_candidate_commit": "907fa879",
+  "source_and_model": "Synthetic camera-local union of perfect visible-person masks; no identities, actor labels, or cross-camera associations enter the candidate; not a deployable RGB person detector",
+  "replay_control": "unchanged production TrackTrack/P065 on source-hash-checked synthetic RGB with 250ms actor-specific physical-event credit",
+  "developer_selection": "Six physical entry/control training pairs were inspected and the source-return/arrival thresholds and interpolation fixed before any event prediction on four reserved positive/control pairs. The development result and candidate code were committed before opening reserved event outcomes.",
+  "development": {
+    "candidate_raw_result": "pipeline/passage/benchmark/receipts/anonymous-source-return-development-20261109.json",
+    "candidate_counts": {"tp": 6, "fp": 0, "fn": 0},
+    "p065_raw_result": "pipeline/passage/benchmark/receipts/anonymous-source-return-p065-development-20261109.json",
+    "p065_counts": {"tp": 1, "fp": 12, "fn": 5},
+    "gate": "At least 4 true events and no false events across six development positive/control pairs",
+    "gate_passed": true
+  },
+  "independent_holdout": {
+    "candidate_raw_result": "pipeline/passage/benchmark/receipts/anonymous-source-return-holdout-20261109.json",
+    "candidate_raw_result_sha256": "2eaa831a5b21fde17891174e9735a352c2fa3eefddf24adbbd2bbf878618a315",
+    "candidate_counts": {"tp": 2, "fp": 0, "fn": 2},
+    "p065_raw_result": "pipeline/passage/benchmark/receipts/anonymous-source-return-p065-holdout-20261109.json",
+    "p065_raw_result_sha256": "0d37d9ae281958040fdb126432f1267bedb74479170ca3674f1bda49acb02a26",
+    "p065_counts": {"tp": 1, "fp": 5, "fn": 3},
+    "families_opened_once": 4,
+    "matched_control_scenes": 4,
+    "holdout_retuned": false,
+    "preservation_passed": false
+  },
+  "failure_diagnosis_after_sealed_result": [
+    "One true transfer remained visible in the outside camera until after its inside arrival, so the global source-foreground loss arrived too late to pair and settle in the available tail.",
+    "One true arrival entered the inside camera from the bottom rather than the fixed left-edge image strip; the candidate had no arrival evidence even though visible person pixels existed.",
+    "Matched controls showed source-side return after apparent disappearance; delayed return evidence suppressed false events in this selected synthetic gate, but does not prove safety in real crowds where other people remain outside."
+  ],
+  "limitations": "Synthetic-only oracle visible-person segmentation, short single-entry scenes, approximate camera geometry and no independent reviewed-school proof. Event timestamps are backdated at settlement; latency, accuracy under concurrent transfers, source-frame gaps, tracking overlap and loaded Jetson FPS remain unqualified. The four holdout families are now consumed diagnostic evidence and must not be used for future threshold selection or held-out qualification.",
+  "production_action": "none_keep_P065",
+  "next": "Build a different anonymous camera-local motion-continuity representation that can follow source departures without whole-image emptiness and detect destination arrivals without a fixed border. Freeze new physically varied positive/negative source families before scoring that successor, and preserve the real-school cohort prediction blind until independent physical truth is frozen."
+}

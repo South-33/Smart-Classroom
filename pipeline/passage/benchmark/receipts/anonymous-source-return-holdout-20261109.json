@@ -1,0 +1,188 @@
+{
+  "candidate_source_sha256": "ab9aa4ce6c4bc3d37e2a8d73e9385d34a31239e4670ca3612db9af79e70e6075",
+  "counts": {
+    "fn": 2,
+    "fp": 0,
+    "tp": 2
+  },
+  "development_passed": null,
+  "kind": "anonymous_source_return_causal_synthetic_gate_v1",
+  "oracle_mask_not_rgb_detector": true,
+  "qualification_claim_allowed": false,
+  "rows": [
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1500.0,
+            "error_ms": 4.267,
+            "physical_actor": "actor-0"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 3000.0,
+          "timestamp_ms": 1500.0
+        }
+      ],
+      "family": "silhouette-2026112313",
+      "source_mask_sha256": "f3bb978dacb2f0663593c4d9cafd88ceb22a2508fc7b8fcd4f38822fc41ed065",
+      "truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1495.733377
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112313",
+      "source_mask_sha256": "7924d5425bbdbe197ea6968a5656b2e89c8e1281fa68229062d18274bb8a4f27",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "actor-0"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112315",
+      "source_mask_sha256": "8da94273147028fcbd50f7ce40279e4511750f8b52f2c175b84863696d0008bd",
+      "truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1460.726605
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112315",
+      "source_mask_sha256": "e592334232624e86b504bc1f1ba9a5a48fc35234124eedbdc03b5f2cb9475ed6",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "actor-0"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112317",
+      "source_mask_sha256": "9cee372b83845c501caebd9be7268e87f28a57151d35812bfccdbdcb229fed54",
+      "truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1470.908604
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112317",
+      "source_mask_sha256": "7ec162bdbb293238598377a4f72ff195109ab4237a9be5418f4e7724666496c5",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1400.0,
+            "error_ms": 90.634,
+            "physical_actor": "actor-0"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 3133.333333,
+          "timestamp_ms": 1400.0
+        }
+      ],
+      "family": "silhouette-2026112319",
+      "source_mask_sha256": "5ec65e593aa5b631a078e942158a400e054994d96c43569d4eb7474f0df73e05",
+      "truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1490.634436
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "silhouette-2026112319",
+      "source_mask_sha256": "25013bf8d72b652065d911d926adc047cd3dc460be537a516a7502083699fa3f",
+      "truth": []
+    }
+  ],
+  "source_freeze_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+  "split": "holdout"
+}

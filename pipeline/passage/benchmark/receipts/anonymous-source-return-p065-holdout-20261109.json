@@ -1,0 +1,272 @@
+{
+  "base": "unchanged production detector, TrackTrack, topdown pose and P065",
+  "counts": {
+    "fn": 3,
+    "fp": 5,
+    "tp": 1
+  },
+  "event_actor_credit_tolerance_ms": 250,
+  "kind": "frozen_synthetic_doorway_flow_original_P065_RGB_replay",
+  "limitations": "Synthetic sources with physically predeclared actor-specific truth, not independent real-world accuracy. Original detector is run offline on the laptop, not a loaded Jetson throughput test.",
+  "production_action": "none_P065_retained",
+  "results": [
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [
+          "actor-0"
+        ],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1833.333
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1495.733377
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1833.333
+        }
+      ],
+      "inside_source_track_rows": 22,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 56,
+      "perception_seconds": 1.952,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "1f77b4caac16fb0b7f8f545e2d26a5184960f98aa583c69c3602248124f725e3",
+      "source_rgb_sha256": "0e9567d34065456f9e14a4608b7766b182d0729d840ae2809ce3dbdb14240c0f",
+      "synthetic_case": "silhouette-2026112313"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1833.333
+          }
+        ]
+      },
+      "actor_truth": [],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1833.333
+        }
+      ],
+      "inside_source_track_rows": 24,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 60,
+      "perception_seconds": 1.962,
+      "physical_arm": "control",
+      "source_manifest_sha256": "7df1cf6ab3d633fe990b2bde529f880da8f732ab81946aa9e577a5e801fe1058",
+      "source_rgb_sha256": "006fd1fafbdb8d1bb91dc76e80bc4600fe1deb476b5863c3c44751a267dc3f37",
+      "synthetic_case": "silhouette-2026112313"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "actor-0"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1460.726605
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 23,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 95,
+      "perception_seconds": 1.949,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "9a96e950c582069d810942833a3a2689be9781d2aebb8766e5822ab5a5933226",
+      "source_rgb_sha256": "bae354d4b995065a651272c850029ab3e4221959a5bc231b43602de20abeb76c",
+      "synthetic_case": "silhouette-2026112315"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 17,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 111,
+      "perception_seconds": 2.029,
+      "physical_arm": "control",
+      "source_manifest_sha256": "f1137fff9228f2ea7222748d1a229a57686069afccf4ec899c72b4aff50cd283",
+      "source_rgb_sha256": "f520c2c8b98a25c677c637baf64bfb1a4caf6746e0b319d612865d9c11442322",
+      "synthetic_case": "silhouette-2026112315"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 1233.333,
+            "error_ms": 237.576,
+            "physical_actor": "actor-0"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1470.908604
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1233.333
+        }
+      ],
+      "inside_source_track_rows": 32,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 74,
+      "perception_seconds": 2.188,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "306204900d9423509247a1761092555d8d5643e5121c787cef8269390fbce69c",
+      "source_rgb_sha256": "b29451aeb024abc66ca628d1123b5ce836df2112830ace952e055127fe622cbd",
+      "synthetic_case": "silhouette-2026112317"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 31,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 86,
+      "perception_seconds": 1.94,
+      "physical_arm": "control",
+      "source_manifest_sha256": "0f2b554aedb009bfbbb3d02139e809770aebad9c85b690f6c71af4bb40d33e26",
+      "source_rgb_sha256": "26dc283ac43182f437557c016a6139aed160552887b165287fe484a1478ece5a",
+      "synthetic_case": "silhouette-2026112317"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [
+          "actor-0"
+        ],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 2166.667
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "actor-0",
+          "direction": "entry",
+          "timestamp_ms": 1490.634436
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 2166.667
+        }
+      ],
+      "inside_source_track_rows": 22,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 68,
+      "perception_seconds": 1.891,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "181f24dff544391b2cbd701fb98121d2cf5ee3a2ecadd59d03eb4252e2877f28",
+      "source_rgb_sha256": "49cb34d20a76b4fdb8ee53818e8150efdaa8b585f1c7bf1d71e4b09cb50dc713",
+      "synthetic_case": "silhouette-2026112319"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 2,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 966.667
+          },
+          {
+            "direction": "entry",
+            "timestamp_ms": 2100.0
+          }
+        ]
+      },
+      "actor_truth": [],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 966.667
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 2100.0
+        }
+      ],
+      "inside_source_track_rows": 24,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 83,
+      "perception_seconds": 1.979,
+      "physical_arm": "control",
+      "source_manifest_sha256": "db785682f76fd2717b28f2554fec302668f95aa9103cff63e8583c89ab80c17e",
+      "source_rgb_sha256": "2b64ab707f19debfa4d9490b93d54dc785ea719a38816d167da522d71d7726f2",
+      "synthetic_case": "silhouette-2026112319"
+    }
+  ],
+  "source_freeze_sha256": "ecf453ac4d06eeea8e951dad8adaa7b0b54cb1fbe5d358447fef5ffa3958a83e"
+}
