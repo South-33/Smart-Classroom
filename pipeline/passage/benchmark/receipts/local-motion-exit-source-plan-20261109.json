@@ -1,0 +1,164 @@
+{
+  "camera_fps": 15.0,
+  "cases": [
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.58,
+      "name": "physical-exit-2026113101",
+      "seed": 2026113101,
+      "split": "train",
+      "start_world_ms": 1735.817308,
+      "window_before_ms": 1850.0,
+      "x_m": 2.06
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.89,
+      "name": "physical-exit-2026113103",
+      "seed": 2026113103,
+      "split": "train",
+      "start_world_ms": 1445.817308,
+      "window_before_ms": 2140.0,
+      "x_m": 2.79
+    },
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.77,
+      "name": "physical-exit-2026113105",
+      "seed": 2026113105,
+      "split": "train",
+      "start_world_ms": 1925.817308,
+      "window_before_ms": 1660.0,
+      "x_m": 2.43
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.66,
+      "name": "physical-exit-2026113107",
+      "seed": 2026113107,
+      "split": "train",
+      "start_world_ms": 1285.817308,
+      "window_before_ms": 2300.0,
+      "x_m": 2.67
+    },
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.93,
+      "name": "physical-exit-2026113109",
+      "seed": 2026113109,
+      "split": "train",
+      "start_world_ms": 1655.817308,
+      "window_before_ms": 1930.0,
+      "x_m": 2.22
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.61,
+      "name": "physical-exit-2026113111",
+      "seed": 2026113111,
+      "split": "train",
+      "start_world_ms": 1845.817308,
+      "window_before_ms": 1740.0,
+      "x_m": 2.95
+    },
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.83,
+      "name": "physical-exit-2026113113",
+      "seed": 2026113113,
+      "split": "train",
+      "start_world_ms": 1375.817308,
+      "window_before_ms": 2210.0,
+      "x_m": 2.53
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.72,
+      "name": "physical-exit-2026113115",
+      "seed": 2026113115,
+      "split": "train",
+      "start_world_ms": 1535.817308,
+      "window_before_ms": 2050.0,
+      "x_m": 2.38
+    },
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.55,
+      "name": "physical-exit-2026113117",
+      "seed": 2026113117,
+      "split": "holdout",
+      "start_world_ms": 1785.817308,
+      "window_before_ms": 1800.0,
+      "x_m": 2.89
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.91,
+      "name": "physical-exit-2026113119",
+      "seed": 2026113119,
+      "split": "holdout",
+      "start_world_ms": 1225.817308,
+      "window_before_ms": 2360.0,
+      "x_m": 2.16
+    },
+    {
+      "control": "inside_retreat",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.69,
+      "name": "physical-exit-2026113121",
+      "seed": 2026113121,
+      "split": "holdout",
+      "start_world_ms": 1615.817308,
+      "window_before_ms": 1970.0,
+      "x_m": 2.73
+    },
+    {
+      "control": "entry",
+      "crossing_world_ms": 3585.817308,
+      "end_world_ms": 5485.817308,
+      "height_m": 1.86,
+      "name": "physical-exit-2026113123",
+      "seed": 2026113123,
+      "split": "holdout",
+      "start_world_ms": 1985.817308,
+      "window_before_ms": 1600.0,
+      "x_m": 2.51
+    }
+  ],
+  "dependencies": {
+    "pipeline/passage/experiment/local_motion_transfer/exit_sources.py": "7a144b5623e92821c720ee277117df22f833f5b8930be4d86d14d11878130f70",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4"
+  },
+  "kind": "independent_exit_physical_source_plan_v1",
+  "no_cross_camera_identity": true,
+  "production_action": "none_keep_P065",
+  "selection": "Eight development and four untouched exit/control pairs; inside retreat and true-entry controls, independent motion on both camera sides; physical event credit only",
+  "size": [
+    320,
+    240
+  ]
+}
