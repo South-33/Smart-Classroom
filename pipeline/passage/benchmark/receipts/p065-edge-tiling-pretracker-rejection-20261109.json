@@ -1,0 +1,129 @@
+{
+  "date": "2026-11-09",
+  "decision": "rejected",
+  "kind": "passage_same_detector_horizontal_edge_tiling_experiment",
+  "method": {
+    "actor_credit": "One-to-one physical actor and direction, within 250 ms; no cross-camera appearance or identity linking.",
+    "detector": "Same deployed YOLO26n .pt weights run on original prepared frame and two 60% width edge crops, additional boxes mapped to prepared full image.",
+    "fusion": "Preserve original person and auxiliary rows; reject crop boxes that touch an artificial interior crop seam; suppress same-person duplicates by >=75% smaller-box coverage. One unchanged TrackTrack/P065 path per camera.",
+    "selection": "Exploratory, previously consumed synthetic scenes; current baseline comparison is a diagnostic, not a fresh model qualification.",
+    "source": "Camera-local synthetic RGB, source-bound positive/physical-control pairs. Source frames before model prediction were verified via original receipt hashes."
+  },
+  "next": "Do not enlarge or retune these crop rules on consumed pairs. Instead learn source camera person ownership and clipped silhouettes through renderer-owned visible-person pixel masks, then retest complete TrackTrack/P065 preservation on new physical families.",
+  "production_action": "none_keep_P065",
+  "question": "Can increasing pixel support for clipped persons by repeating the original YOLO on two edge crops recover missed transfers without admitting no-crossing false events?",
+  "result": "Body-clear exit remains missed; crowded positive still misses its target and keeps the companion. Crowded matched control now gets one correct companion event but also an extra temporally unmatched false event, failing precision preservation.",
+  "schema_version": 1,
+  "selected_pair_credit": [
+    {
+      "arm": "positive",
+      "case": "body_clear",
+      "cropped": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 0
+      },
+      "cropped_event_ms": [],
+      "cropped_perception_seconds": 7.678,
+      "original": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 0
+      },
+      "original_event_ms": [],
+      "physical_truths": 1,
+      "rgb_frame_set_sha256": "f02a8361b46c913571e86a56553a239ac1b5b6b4d2b6525db61d3728a2bbbb26",
+      "source_manifest_sha256": "db6f11a956cc015ed35f1e8c4f577378407581390a40d8ba6c8deff5f8211e43"
+    },
+    {
+      "arm": "control",
+      "case": "body_clear",
+      "cropped": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "cropped_event_ms": [],
+      "cropped_perception_seconds": 7.738,
+      "original": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "original_event_ms": [],
+      "physical_truths": 0,
+      "rgb_frame_set_sha256": "edf563c6deebfd762e251f61aa2554a37da9e4983d5b629895e4cd80a2596d5b",
+      "source_manifest_sha256": "aa2459ab0fc6d6972c4527ff7cf06da7f22c3b1a41cf58aad6b73962ab035eee"
+    },
+    {
+      "arm": "positive",
+      "case": "crowded",
+      "cropped": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 1
+      },
+      "cropped_event_ms": [
+        3500.0
+      ],
+      "cropped_perception_seconds": 8.951,
+      "original": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 1
+      },
+      "original_event_ms": [
+        3500.0
+      ],
+      "physical_truths": 2,
+      "rgb_frame_set_sha256": "85eb723f654d9d656cd83a55f9738e195590ff22bf6d35c052a54f922760a5ad",
+      "source_manifest_sha256": "a6fd46994c07475c701c3c8c5a14fd8ca63456033782c107836abc657edca2c9"
+    },
+    {
+      "arm": "control",
+      "case": "crowded",
+      "cropped": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 1
+      },
+      "cropped_event_ms": [
+        3366.667,
+        3633.333
+      ],
+      "cropped_perception_seconds": 8.971,
+      "original": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 0
+      },
+      "original_event_ms": [],
+      "physical_truths": 1,
+      "rgb_frame_set_sha256": "5053eb6efe72d1e81ad9d90ba3dde7782223b1e3fe4da8ffe2f93134c83e9041",
+      "source_manifest_sha256": "d28183fe147a490a6a3719c6779d08c715c9c76793424d682bba9bb54674ad12"
+    }
+  ],
+  "sources": {
+    "end_to_end_replay_sha256": "e65678e74d54ed5669d219920e006598a8efa0664cb8204a3e5c5d344151c429",
+    "focused_test_result": "5 passed",
+    "raw_detector_pilot_sha256": "dac678c3bf330958869d478ac32f9a33118652b66ee307ba59bc862b7470bb75",
+    "runner": "pipeline/passage/experiment/edge_tiling/run.py",
+    "runner_sha256": "1a76ce0e85209db0776481dfc6b4e3f251fb248cef1a39d7ac63ccc294268e4d",
+    "source_verified_baseline_replay_sha256": "d554a62d635d7b483c36055e0e143ee73b09a3bc9c3d0607c5227c069940eb1d",
+    "tests": "pipeline/passage/experiment/edge_tiling/test_run.py",
+    "tests_sha256": "7da5687c992839aef24549b98a610efa6d66f44583eaa7fece27dcb1218c3730"
+  },
+  "throughput": "Not qualified on the Jetson. Extra cropped inference invokes the detector two more times per camera frame; no loaded device FPS benchmark.",
+  "total_credit": {
+    "p065_original": {
+      "fn": 3,
+      "fp": 0,
+      "tp": 1
+    },
+    "same_detector_edge_tiles": {
+      "fn": 2,
+      "fp": 1,
+      "tp": 2
+    }
+  }
+}
