@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "kind": "passage_synthetic_ideal_projected_body_visibility_and_reviewed_real_tracking_gap_diagnosis",
+  "date": "2026-11-09",
+  "decision": "pixel_or_silhouette_evidence_warrants_a_new_synthetic_perception_preflight_not_a_model_deployment",
+  "question": "Does P034's exact P065-input alias also imply that the physical people are indistinguishable in the two existing simulated camera fields, or can additional anonymous physical scene evidence distinguish the true transfer from its no-crossing counterpart?",
+  "control": {
+    "model": "P065 unchanged",
+    "previous_exact_alias_receipt": "pipeline/passage/benchmark/receipts/p034-exact-observation-alias-result-20261109.json",
+    "old_input_information_limit": "Physically different entry and no-crossing worlds can produce bit-identical P065 tensors and endpoint support; classifiers over those same inputs cannot resolve the ambiguity.",
+    "production_path_changed": false
+  },
+  "method": {
+    "source_path": "pipeline/passage/training/observation_aliases.py",
+    "source_sha256": "ae19114c04e6258b2bdb036168dcff802a93942bbec0bb19c51f8cb9910c6d7e",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.training.observation_aliases --seed 2026111859 --pairs 8 --projected-counts-only --vary-physical --output pipeline/passage/training/output/p034-physical-geometry-verified-2026111859.json",
+    "result_sha256": "992f2a12effdd6706832ed5f934dd101cca05e9ea837a2a0c0788b09b59776bf",
+    "test_command": ".\\dev.ps1 test pipeline/passage/test/test_observation_aliases.py -q",
+    "tests": "3 passed",
+    "physical_pair_construction": "For each preselected x, height and speed, independently regenerate a physically real entry actor and a physically independent outside retreat plus inside arrival suffix. Keep the unrelated inside occupant. Require precisely one actual entry and zero no-crossing truths, and require the *entire* P065 observation and endpoint digest to be identical before testing additional visibility.",
+    "physical_variations_x_m_height_m_speed_m_s": [
+      [2.42, 1.52, 0.85],
+      [2.50, 1.80, 1.35],
+      [2.58, 1.65, 1.05],
+      [2.66, 1.88, 0.95],
+      [2.76, 1.75, 1.25],
+      [2.84, 1.55, 1.45],
+      [2.94, 1.90, 1.15],
+      [3.01, 1.70, 0.75]
+    ],
+    "fixed_probe_timestamps_ms": [900, 1500, 2700],
+    "camera_hypotheses": [
+      "nominal installed-research simulated optics",
+      "yaw offset +15 degrees on both cameras",
+      "yaw offset -15 degrees on both cameras",
+      "inside HFOV 80 degrees / outside HFOV 70 degrees",
+      "zero pitch on both cameras"
+    ],
+    "new_measurement": "For each physical actor and each camera/time hypothesis, use the existing geometric visible-body projection without procedural detector/tracker blackout. Count only the number of independently projected bodies per role, not actor names, identity correspondences or truth labels. Compare anonymous count vectors between the entry and no-crossing arms.",
+    "training_or_fitting": "none; the selected timestamp and optics hypotheses were chosen after an initial development pair check, then held fixed for this eight-path audit"
+  },
+  "synthetic_result": {
+    "physically_distinct_x_height_speed_pairs": 8,
+    "true_entry_truths": 8,
+    "no_crossing_truths": 0,
+    "pairs_with_bit_identical_p065_inputs_and_support": 8,
+    "pairs_with_at_least_one_distinct_ideal_projected_count_sample": {
+      "nominal": 8,
+      "both_yaw_plus_15": 8,
+      "both_yaw_minus_15": 8,
+      "narrower_horizontal_fov": 8,
+      "level_pitch": 8
+    },
+    "distinct_role_count_samples_out_of_24_per_camera_hypothesis": {
+      "nominal": 20,
+      "both_yaw_plus_15": 19,
+      "both_yaw_minus_15": 19,
+      "narrower_horizontal_fov": 14,
+      "level_pitch": 22
+    },
+    "interpretation": "The chosen P034 physical world is not intrinsically indistinguishable to an idealized body-visible camera observation. The current model-input alias is partly produced by procedural perception blackout. It may be possible to break it using extra anonymous image/motion evidence, but visible body counts assume successful observation, do not simulate all overlapping-person occlusion, and are not a tested real camera person detector."
+  },
+  "reviewed_real_diagnostic": {
+    "scope": "Three already reviewed historical recordings, inspected in paired pixel contact sheets for failure mechanism only; not model selection or blind headline evaluation.",
+    "missed_true_exit": {
+      "session_id": "20261005_103116_748d166f",
+      "reviewed_truth_sha256": "82adad6844542f9d02693e30753d8b4174a7ac7fb882e6142393228834a7976d",
+      "inside_video_sha256": "3bc7672f516cc2bc0c66b0a2945da3562e517e083bb66f7ba68c7edebceedc6d",
+      "outside_video_sha256": "68d73deb75bfa4227416d49f94a7f89b25b39ba72572541fb300738fd9138f6d",
+      "reviewer_verified_inside_track_last_frame": 54,
+      "reviewer_verified_outside_track_first_frame": 84,
+      "visually_observed_example_frame": 64,
+      "anonymous_inside_outside_track_counts_at_frame": [0, 0],
+      "image_observation": "The person is visibly close to and partially cropped by the inside camera at source frame 64 despite no person track in either stream at that paired time. The intervening period includes frames with no visible person; this does not establish optical coverage throughout the whole transfer."
+    },
+    "correctly_counted_true_exit_control": {
+      "session_id": "20260930_103435_0636ad65",
+      "reviewed_truth_sha256": "f6ff3706f4bac933ee1010e4c83b1f9f5e50eac9d3a882dd948dfbcba9355df9",
+      "inside_video_sha256": "53545470b02a7ee1bd20b9b1eb5987a2a14a4592253272abd6ea0d1278178965",
+      "outside_video_sha256": "635453d5300587fdd002ac24445b43cd8746bfd53a86cc548a062d4377b468d9",
+      "reviewer_verified_inside_track_last_frame": 1410,
+      "reviewer_verified_outside_track_first_frame": 1427,
+      "visually_observed_example_frame": 1421,
+      "anonymous_inside_outside_track_counts_at_frame": [0, 0],
+      "image_observation": "A person remains visually present at the paired doorway views at frame 1421 even though both person-track streams are empty. This event is a P065 true positive despite an intermittent camera-local track gap."
+    },
+    "independent_no_crossing_control": {
+      "session_id": "20261001_072923_7c2c4d1d",
+      "reviewed_truth_sha256": "e03fe350c6adba864e11e1bb44ba76795ec4267b45352bd5f58428d9a4a13616",
+      "inside_video_sha256": "fe892406452e1989fbe9052a359d3d94b7756ee3d579c21cd478074c9f4c55a9",
+      "outside_video_sha256": "84b69024bdba92f4311fd6903fbf0fb658ec0a77dbb7ae23bec17229c35b03c7",
+      "reviewed_crossing_truths": 0,
+      "anonymous_inside_outside_track_counts_at_source_frames_0_and_15": [[1, 1], [1, 1]],
+      "image_observation": "The reviewed no-crossing clip shows separate nearby activity on both cameras, so simultaneous near-camera pixel occupancy is not evidence of a physical transfer."
+    }
+  },
+  "limits": [
+    "Synthetic geometry uses assumed camera optics, body poses and projection without complete person-to-person occlusion. It is an upper bound on image information, not a demonstrated raw-pixel detector, trained challenger or field accuracy result.",
+    "The eight physical variations share one adversarial P034 scenario family. Eight alias counterfactuals do not estimate real-world frequencies or guarantee recovery on novel physical tasks.",
+    "Real frame examples were hand-inspected only for *presence despite missing tracking*. They neither prove causality of the missed event nor calibrate the actual doorway plane. Review videos use visual overlays; only human visual observations and anonymous counts are reported here.",
+    "Near-camera pixel motion alone could create false crossings on retreats and independent outside/inside activity. Do not lower neural support thresholds, rescue no-crossing pairs, or directly feed ideal synthetic actor counts into production.",
+    "No fresh November 10-13 school cohort predictions or reviewed truth were opened; no qualification for >=99% precision, >=95% recall or loaded Jetson 10 FPS follows."
+  ],
+  "next_action": "Pursue a narrow synthetic-first *anonymous near-doorway visual occupancy/motion* perception channel, using real pixels for diagnostic input-quality checks only. It must distinguish retreat and independent two-side activity from true crossing on frozen fresh synthetic seeds, preserve all current P065 true events, and reject zero-truth controls before any real regression or Jetson profiling. Prefer reusing existing camera-frame/pose computations to an expensive new image model, but do not assume a trackless image means a usable person detection. Measure physical doorway-plane camera coverage separately.",
+  "fresh_school_cohort_opened": false,
+  "production_action": "none_P065_retained",
+  "real_accuracy_claim": null
+}
