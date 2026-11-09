@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-09",
+  "decision": "development_gate_passed_pending_unopened_holdout",
+  "development_scope": "Six source-clock, physical positive/control pairs, each left out by family; 12 scenes. Model trained on separately consumed source pairs and five other new development families per fold.",
+  "event_policy": "Two source-clock high posterior ticks and two subsequent quiet ticks; emit once when the episode closes and credit the last supported tick; retain 250 ms physical-time tolerance and 1.4 second refractory.",
+  "four_new_holdout_families_scored": false,
+  "gate_passed": true,
+  "input_tape_manifest_sha256s": [
+    "5573c70386df02058fc6d24a64ac8ee0d44e574ce4ef6db71d4780d9b9258881",
+    "a1a75f284020e9cdf244bab7a82b875607f5a2e1ad8d31212f882b07c11a5597",
+    "c5d5bed2bb4d6e2b39a67285788f478e0a0547ab67b97ecfd4513397e64d188f"
+  ],
+  "kind": "causal_local_rgb_motion_episode_settlement_development_gate_v2",
+  "limitations": "Synthetic-only camera RGB (not real school footage); only entries and their matched controls; no independent physical review; no exit validation or loaded Jetson FPS. This is an event-settlement research gate, not a qualified challenger.",
+  "model_owner": "pipeline/passage/experiment/local_motion_transfer/temporal_net.py",
+  "model_owner_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+  "original_development_counts_first_high": {
+    "fn": 2,
+    "fp": 1,
+    "tp": 4
+  },
+  "original_probabilities_identical": true,
+  "production_action": "none_keep_P065",
+  "qualification_claim_allowed": false,
+  "required_gate": "At least 4 TP / 0 FP across new six development positive/control pairs.",
+  "scored_raw_dev_result": "pipeline/passage/benchmark/receipts/local-motion-temporal-settled-development-20261109.json",
+  "scored_raw_dev_sha256": "90be2dcf428401a17ae66b8d907a9e6b97b2e0b579eb64f99bcf686b33007862",
+  "selected_threshold": 0.8,
+  "selection": "Development-fold-only thresholds [0.35,0.5,0.65,0.8,0.9,0.96], minimize false events, then maximize correctly timed physical crossings.",
+  "settled_development_counts": {
+    "fn": 1,
+    "fp": 0,
+    "tp": 5
+  },
+  "source_freeze": "pipeline/passage/benchmark/receipts/local-motion-physical-source-freeze-20261109.json",
+  "source_freeze_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7"
+}

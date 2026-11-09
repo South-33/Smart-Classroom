@@ -36,11 +36,38 @@ def test_small_local_flow_network_output_is_a_single_causal_score():
 
 
 def test_event_refractory_and_physical_actor_credit():
-    times = np.array([1200.0, 1266.667, 1333.333, 3200.0])
-    scores = np.array([.8, .9, .7, .8])
+    times = np.array([1200, 1266.667, 1333.333, 1400,
+                      3200, 3266.667, 3333.333, 3400], dtype=np.float64)
+    scores = np.array([.8, .9, .7, .4, .8, .9, .1, .2])
     events = emit(times, scores, .75, fps=15.0)
     assert len(events) == 2
     assert all(e["emitted_ms"] > e["timestamp_ms"] for e in events)
     truth = [{"actor_id": "a", "direction": "entry", "timestamp_ms": 1210.0}]
     assert (credit_events(events, truth)["tp"],
             credit_events(events, truth)["fp"]) == (1, 1)
+
+
+def test_unsettled_spikes_and_clips_do_not_claim_physical_crossings():
+    times = np.arange(10, dtype=np.float64) * (1000 / 15)
+    isolated = np.array([0, 0, .81, .2, 0, 0, 0, 0, 0, 0])
+    assert emit(times, isolated, .8, fps=15.0) == []
+    unfinished = np.array([0, 0, .9, .94, .93, .96, .92, .9, .88, .87])
+    assert emit(times, unfinished, .8, fps=15.0) == []
+
+
+def test_event_timestamp_uses_last_supported_tick_not_premature_activation():
+    times = np.arange(10, dtype=np.float64) * (1000 / 15)
+    scores = np.array([0, .92, .99, .98, .96, .82, .2, .1, .1, 0])
+    events = emit(times, scores, .8, fps=15.0)
+    assert len(events) == 1
+    assert events[0]["timestamp_ms"] == pytest.approx(times[5], abs=.000001)
+    assert events[0]["emitted_ms"] == pytest.approx(
+        times[7] + (16 * 1000 / 15), abs=.000001,
+    )
+    # The frame that makes the decision is the second quiet frame, not a
+    # future sample, and future-only scene changes cannot modify this result.
+    assert emit(times[:7], scores[:7], .8, fps=15.0) == []
+    assert emit(times[:8], scores[:8], .8, fps=15.0) == events
+    changed = scores.copy()
+    changed[8:] = .99
+    assert emit(times, changed, .8, fps=15.0) == events

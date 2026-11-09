@@ -28,6 +28,8 @@ WINDOW = 32                     # 2.13 s at 15 FPS
 DECISION_DELAY_FRAMES = 16      # 1.07 s, no future input at decision time
 TRAIN_TARGET_RADIUS_MS = 200.0
 REFRACTORY_MS = 1400.0
+MIN_ACTIVE_FRAMES = 2           # reject isolated one-frame probability spikes
+MIN_QUIET_FRAMES = 2            # close and timestamp the completed score episode
 EPOCHS = 65
 LEARNING_RATE = 0.0015
 BATCH = 64
@@ -180,14 +182,41 @@ def probabilities(model: CausalMotionNet, scene: Scene, device: torch.device):
 
 def emit(times: np.ndarray, scores: np.ndarray, threshold: float,
          *, fps: float) -> list[dict]:
+    """Causally settle sustained event evidence, not its premature first peak.
+
+    A posterior episode is *not* a physical crossing on first activation.
+    Require two high source ticks, then two quiet ticks; timestamp the last
+    supported source tick and report the actual later emission time. Neither
+    the actor truth nor any camera identity is used to choose this timestamp.
+    No event is flushed from an unfinished episode at end-of-clip.
+    """
+    if len(times) != len(scores) or fps < 10:
+        raise ValueError("scores must follow the source clock at >=10 FPS")
     events = []
+    active_count = 0
+    quiet_count = 0
+    last_active_ms = None
     for tick, score in zip(times, scores, strict=True):
-        if score >= threshold and (
-            not events or tick - events[-1]["timestamp_ms"] > REFRACTORY_MS
+        if score >= threshold:
+            active_count += 1
+            quiet_count = 0
+            last_active_ms = float(tick)
+            continue
+        if not active_count:
+            continue
+        quiet_count += 1
+        if quiet_count < MIN_QUIET_FRAMES:
+            continue
+        if active_count >= MIN_ACTIVE_FRAMES and (
+            not events or last_active_ms - events[-1]["timestamp_ms"] > REFRACTORY_MS
         ):
-            events.append({"direction": "entry", "timestamp_ms": round(float(tick), 6),
+            events.append({"direction": "entry",
+                           "timestamp_ms": round(last_active_ms, 6),
                            "emitted_ms": round(float(tick +
                                DECISION_DELAY_FRAMES * 1000 / fps), 6)})
+        active_count = 0
+        quiet_count = 0
+        last_active_ms = None
     return events
 
 
