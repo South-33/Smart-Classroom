@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-09",
+  "detector_oracle": "Per-camera silhouette bounding boxes from optional Blender one-hot AOV, foreground >=64 pixels, min side >=8, confidence 0.99, sorted by x not actor ID. No actor ID or identity crossing cameras is passed.",
+  "family": "p034-new-2026112129",
+  "kind": "synthetic_perfect_visible_actor_oracle_predeclared_diagnostic",
+  "limitations": "Synthetic actor ground-truth masks provide a non-deployable upper bound; not real-school accuracy or Jetson performance; source was already consumed by fine-tuned detector benchmark.",
+  "mask_generator_sha256": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+  "mask_validator_sha256": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+  "model": "P065 checkpoint and production TrackTrack unchanged; replace only camera-local person proposals with exact visible-mask bounding boxes, retaining original auxiliary proposals and topdown pose.",
+  "production_action": "none_keep_P065",
+  "runner_sha256": "6eddbc0d3ddfecbfd8c88ca0e7d1c7e5a9287083570cb4646e99954b4797a350",
+  "schema_version": 1,
+  "source_arm_manifest_sha256": {
+    "control": "89ca16623a9665336dc309657181d9b43bf0ecf4cb4b25a803a2ee1529d14e04",
+    "positive": "254c3e6c85649512345267327a2f87c7a4e3518f0e49bed0ac47e3d0d0f780cf"
+  },
+  "source_freeze_sha256": "20839b45f09ac5a44ee3e19a304fb9dcd58744758e0fc851ba774e1e9879bf03",
+  "testing": "Positive and matched no-crossing control. Report all timed P065 settled events; score within predeclared 250ms actor-time tolerance. If even perfect visible per-camera boxes fail, reject detector-only remedy as sufficient."
+}

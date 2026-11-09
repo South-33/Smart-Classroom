@@ -1,0 +1,17 @@
+{
+  "credit": "One to one physical entry within 250 ms; count every unmatched event in positive and no-crossing control as false",
+  "date": "2026-11-09",
+  "detector": "Exact binary rendered visible boxes, no actor IDs at runtime, min 64 pixels, min 8px side, confidence 0.99, original auxiliary rows retained",
+  "family": "p034-new-2026112153",
+  "kind": "second_camera_local_visible_person_upper_bound_probe",
+  "oracle_runner_sha256": "6eddbc0d3ddfecbfd8c88ca0e7d1c7e5a9287083570cb4646e99954b4797a350",
+  "production_action": "none_keep_P065",
+  "purpose": "Different geometry with absent P065 positive event, to distinguish detector-limited errors from event-limited errors",
+  "schema_version": 1,
+  "source_arm_manifest_sha256": {
+    "control": "6e5c9de70af1a4c3c28f312d49e3f73d891dafea5089d35e4709ed353e31523b",
+    "positive": "8bbde281b5084855ac42fd152fde1f0845a557f3aee89cde16b571d1388c68a2"
+  },
+  "source_freeze_sha256": "20839b45f09ac5a44ee3e19a304fb9dcd58744758e0fc851ba774e1e9879bf03",
+  "status": "synthetic_non_deployable"
+}

@@ -1,0 +1,26 @@
+{
+  "caveat": "The new person-only YOLO head drops original auxiliary COCO classes and cannot replace the complete deployed detector without preserving those outputs. No Jetson loaded FPS or real blind accuracy measured.",
+  "date": "2026-11-09",
+  "decision": "source_selection_frozen_before_training_finished_and_before_any_challenger_prediction",
+  "gate": "No new FP compared with P065 and no correctly timed TP losses, with at least one new TP on the held-out families. Use the full one-to-one source-verification and TrackTrack/P065 path.",
+  "holdout_families": [
+    "p034-new-2026112129",
+    "p034-new-2026112141",
+    "p034-new-2026112153"
+  ],
+  "kind": "passage_visible_actor_detector_synthetic_replay_predeclared",
+  "negative_controls": "Matched independent same-side non-crossing control scene for each positive",
+  "objective": "Can synthetic visible-partial-person boxes improve P065 physical crossing actor credit without introducing false or duplicate events on geometry-disjoint negative controls?",
+  "previously_reviewed_synthetic_holdout_freeze_sha256": "20839b45f09ac5a44ee3e19a304fb9dcd58744758e0fc851ba774e1e9879bf03",
+  "production_action": "none_keep_P065",
+  "production_replay_runner_sha256": "9b47ec14622716594bf2c1d7786ae382f21b8851bfab83cea7bec4df4ecb856e",
+  "rendered_dataset_manifest_sha256": "6cacc528d6e7b668df84d8b4e60dc906dddfa98b66417145181c9138c7915216",
+  "schema_version": 1,
+  "selection_note": "These families were consumed in a separate, rejected optical-flow study; they were never used in this candidate detector fitting/validation, so this is detector-disjoint diagnostic but not a fully independent model-family qualification.",
+  "test_directions": [
+    "entry"
+  ],
+  "training_plan_sha256": "f7088510b4544c1b50e162e407d296e76d853fe0df113dfc39e8ebf75cd9f62a",
+  "training_recipe_sha256": "fb4d054da78565d845cbc568de40663af202fc5cb5281e89b67a312164b5ebb8",
+  "truth_credit": "One-to-one physical actor and direction, emission within 250 ms of crossing, count all mistimed/extra emissions as FP."
+}
