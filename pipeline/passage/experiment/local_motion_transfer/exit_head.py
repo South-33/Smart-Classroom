@@ -46,16 +46,19 @@ def exit_targets(times: np.ndarray, physical_truth: list[dict]) -> np.ndarray:
 
 def _load(pairs: list[tuple[Path, Path]], new_source: Path,
           mode: str):
-    scenes = temporal_net.load_scenes(pairs)
     new_sha = digest(new_source)
+    # Refuse forbidden held-out RGB before decompressing a single model input.
+    if mode in ("develop", "fit"):
+        for source_path, cache_dir in pairs:
+            if digest(source_path) != new_sha:
+                continue
+            metadata = json.loads((cache_dir / "manifest.json").read_text())
+            if metadata["split"] == "holdout":
+                raise ValueError("independent exit holdout must not be loaded for fitting")
+    scenes = temporal_net.load_scenes(pairs)
     by_source = {scene.source_sha256 for scene in scenes}
     if by_source != CONSUMED_SHAS | {new_sha}:
         raise ValueError("consumed source set or new physically frozen source incomplete")
-    if mode in ("develop", "fit") and any(
-        scene.source_sha256 == new_sha and scene.split == "holdout"
-        for scene in scenes
-    ):
-        raise ValueError("independent exit holdout must not be loaded for fitting")
     old = [s for s in scenes if s.source_sha256 != new_sha]
     fresh_dev = [s for s in scenes if s.source_sha256 == new_sha and s.split == "train"]
     fresh_held = [s for s in scenes if s.source_sha256 == new_sha and s.split == "holdout"]

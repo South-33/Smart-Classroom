@@ -1,10 +1,13 @@
 """Exit head must learn real reverse transfers, not reuse entry labels."""
 
+import json
+
 import numpy as np
+import pytest
 
 from pipeline.passage.benchmark.synthetic_actor_credit import credit_events
 from pipeline.passage.experiment.local_motion_transfer.exit_head import (
-    exit_events, exit_targets, evaluate,
+    _load, exit_events, exit_targets, evaluate,
 )
 from pipeline.passage.experiment.local_motion_transfer.temporal_net import Scene
 
@@ -41,3 +44,16 @@ def test_complete_scene_credit_rejects_opposite_direction_and_retreat():
     result = evaluate([(entry_scene, posterior)], .8)
     assert result["counts"] == {"tp": 0, "fp": 1, "fn": 0}
     assert result["rows"][0]["scored_exit_truth"] == []
+
+
+def test_fresh_holdout_rejected_before_decompressing_model_inputs(tmp_path):
+    source = tmp_path / "future-physical-source.json"
+    source.write_text("{}", encoding="utf-8")
+    tape = tmp_path / "future-tape"
+    tape.mkdir()
+    (tape / "manifest.json").write_text(
+        json.dumps({"split": "holdout"}), encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="must not be loaded"):
+        _load([(source, tape)], source, "develop")
+    # Metadata inspection did not require a motion NPZ or other source pixels.
