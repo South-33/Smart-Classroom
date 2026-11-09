@@ -16,6 +16,7 @@ from pathlib import Path
 
 from pipeline.passage.experiment.doorway_flow.fresh_holdout import _physical_pair
 from pipeline.passage.experiment.doorway_flow.render_aliases import _manifest_crossings
+from pipeline.passage.training.actor_masks import validate_visible_actor_masks
 from pipeline.passage.training.rendered_observation import (
     _run_blender, build_owned_world_render_spec, discover_blender,
     rendered_frame_set_sha256, slice_owned_world_render_spec,
@@ -156,10 +157,12 @@ def render(plan_path: Path, result_path: Path) -> dict:
                 manifest["actor_count"] * manifest["source_frames"] * 2
             ):
                 raise AssertionError("incomplete visible actor masks")
+            mask_validity = validate_visible_actor_masks(folder, manifest)
             arms[name] = dict(
                 scene=f"{case['name']}/{name}",
                 manifest_sha256=_digest(manifest_file),
                 frames_sha256=rendered_frame_set_sha256(folder, manifest),
+                visible_mask_sha256=mask_validity["decoded_visible_mask_sha256"],
                 source_frames=manifest["source_frames"], fps=manifest["fps"],
                 truth=crossings[0] if crossings else None,
             )

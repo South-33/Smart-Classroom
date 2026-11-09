@@ -1,0 +1,298 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "0df6ceabf602376c5f469c78e77051a558f0eb90cd08c8771c32429cff93d494",
+          "manifest_sha256": "8bd3772dab90f742dedbe199103aee1933c24702f43ca408054efb53a05dec4d",
+          "scene": "silhouette-2026112301/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "30845d14fb2a7de4861f1cc22cd47aa6d08843253e1aae743963ac8ce37600e7"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "272e6c63760adfdb23c446ea2a2da490cec56e858ca3cbf626660451cf27b8d5",
+          "manifest_sha256": "1b5a3532202437b88583be069d6df11bd1938b4af7aa132b4ee47292513f1261",
+          "scene": "silhouette-2026112301/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1468.915987
+          },
+          "visible_mask_sha256": "9208ac270373d722cea62e0a1020d07702607efd4d7ed6127339e9b25c6b9879"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112301",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "ce4e08c494b3dcd061ebd5c9b110765dd113414ab696e2dfdaded4b9b8c3eacd",
+          "manifest_sha256": "7774a811b6323377375d543e71f78a910fbca8b5968dc68ea11a649063d634fb",
+          "scene": "silhouette-2026112303/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "f1d49c5a5138ebb9e79a686b01c9ef78d28f936e64c9e7ba2100b686bbdf88b5"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "7dcba9b7ed48f317f3b7b58b47aced19a3424fddd5da017e00a736cd87a01ada",
+          "manifest_sha256": "4a3331aa0c399f7000c532eaf10c7b67adf4931be4d1123a5d4a468a8ad09d34",
+          "scene": "silhouette-2026112303/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1484.152597
+          },
+          "visible_mask_sha256": "9216457d01ffd7fb4266ac8c664aa94590c79b3c31141e49161f1404994f5232"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112303",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "149cb35ddc9ce7fa47d5d432ae10c829fb45b64c35053a4fcb40bf94b4e9681f",
+          "manifest_sha256": "9eed301b9fd342ec8099c5fc0b2e2bfe66394a463ac13dade66af71e0d948646",
+          "scene": "silhouette-2026112305/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "6ffe05d74f646b9de75d331be116652139576ccb244bd81ee950bb2edef535dd"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "2c93da98871fca845ae0c485b4a45b6dab231382418eff687eb32ddc9cf82994",
+          "manifest_sha256": "1159f13d4fcf58285139e4350274ed3bc41852cbc96659a6eaf19c99b6b7a13f",
+          "scene": "silhouette-2026112305/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1474.673974
+          },
+          "visible_mask_sha256": "b973428d6b01a309a85b5cf51c2151b9953e4be67d707970496f46b5da7faac0"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112305",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "7c3e1f35b66605e83e9d9de8e282a89cd34174a166b5a964bbc75dd0652a77ee",
+          "manifest_sha256": "224c3e4bf99b612a1dfa5b146ecf8e7593ce417afacf4c8020599d4b388f47a3",
+          "scene": "silhouette-2026112307/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "0b78c5c9b8313709e713559ae67575b4df38919e692af3e3321dd6d1b83ac40d"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "18e50dd536131842f7eb0f98ab4e49dc4892909bbc1a6e8331aa0a45a77df82a",
+          "manifest_sha256": "a513d96996744031de10279bd38793418c34d4343c319e20cd92c3bf765c7b27",
+          "scene": "silhouette-2026112307/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1471.748656
+          },
+          "visible_mask_sha256": "6dd72ad3158cb7a0b7836a8134c3205a85271370bb6773b5b618e89fde6c9968"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112307",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "c1630c09239bf9ef1bacd29105b7a243ca528496cf068e01259919f61fcfdde2",
+          "manifest_sha256": "ebc6ad7de8e9003debe4f929fd0a297a07ad2a65fc4074e6c63bdf8b4b1e29d7",
+          "scene": "silhouette-2026112309/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "7a75abe8e3d6031eebc318698b61390cf252dcfa79ff3ccc8dc7b69d5d1c4a9e"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "9658b92ae8ac1947432b50b500563884c0df991edef1ab98587528e059cffe98",
+          "manifest_sha256": "4979aaa95b6ad33c1ede29ddfd2906d81bbc5dfba4e5825b3e3b64b80c25993b",
+          "scene": "silhouette-2026112309/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1461.074265
+          },
+          "visible_mask_sha256": "d34b2cb46680f72296a08e399525178295c4cfd0f8c1c9aa98659befc1a54841"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112309",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "714d9857866496511c904cc1ad7530cf5918c5f110794d53ee6e008e31b9d700",
+          "manifest_sha256": "44e4de256c9be0262a30e75bac2a7e1a293bff675ef1c6d1dac6b913eab0fefe",
+          "scene": "silhouette-2026112311/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "821898aa8e2c06b04541428fe81914c30ce04698d67eaf8eb40ee5cacca1cfdd"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "b7010e6302081a64813d33a7d333c2a740ffbdd32c9c84fea202a135cd70974e",
+          "manifest_sha256": "11ee76c2e7fbe8c53457c2a4f6a27011b13bc6f065562005ddd479ea8d9411df",
+          "scene": "silhouette-2026112311/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1466.987464
+          },
+          "visible_mask_sha256": "c6b0694477de63db37d0ba3dfa3ca931d4aef8c23cf45fe828807b6222c82141"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112311",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "006fd1fafbdb8d1bb91dc76e80bc4600fe1deb476b5863c3c44751a267dc3f37",
+          "manifest_sha256": "7df1cf6ab3d633fe990b2bde529f880da8f732ab81946aa9e577a5e801fe1058",
+          "scene": "silhouette-2026112313/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "7924d5425bbdbe197ea6968a5656b2e89c8e1281fa68229062d18274bb8a4f27"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "0e9567d34065456f9e14a4608b7766b182d0729d840ae2809ce3dbdb14240c0f",
+          "manifest_sha256": "1f77b4caac16fb0b7f8f545e2d26a5184960f98aa583c69c3602248124f725e3",
+          "scene": "silhouette-2026112313/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1495.733377
+          },
+          "visible_mask_sha256": "f3bb978dacb2f0663593c4d9cafd88ceb22a2508fc7b8fcd4f38822fc41ed065"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112313",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "f520c2c8b98a25c677c637baf64bfb1a4caf6746e0b319d612865d9c11442322",
+          "manifest_sha256": "f1137fff9228f2ea7222748d1a229a57686069afccf4ec899c72b4aff50cd283",
+          "scene": "silhouette-2026112315/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "e592334232624e86b504bc1f1ba9a5a48fc35234124eedbdc03b5f2cb9475ed6"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "bae354d4b995065a651272c850029ab3e4221959a5bc231b43602de20abeb76c",
+          "manifest_sha256": "9a96e950c582069d810942833a3a2689be9781d2aebb8766e5822ab5a5933226",
+          "scene": "silhouette-2026112315/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1460.726605
+          },
+          "visible_mask_sha256": "8da94273147028fcbd50f7ce40279e4511750f8b52f2c175b84863696d0008bd"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112315",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "26dc283ac43182f437557c016a6139aed160552887b165287fe484a1478ece5a",
+          "manifest_sha256": "0f2b554aedb009bfbbb3d02139e809770aebad9c85b690f6c71af4bb40d33e26",
+          "scene": "silhouette-2026112317/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "7ec162bdbb293238598377a4f72ff195109ab4237a9be5418f4e7724666496c5"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "b29451aeb024abc66ca628d1123b5ce836df2112830ace952e055127fe622cbd",
+          "manifest_sha256": "306204900d9423509247a1761092555d8d5643e5121c787cef8269390fbce69c",
+          "scene": "silhouette-2026112317/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1470.908604
+          },
+          "visible_mask_sha256": "9cee372b83845c501caebd9be7268e87f28a57151d35812bfccdbdcb229fed54"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112317",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "2b64ab707f19debfa4d9490b93d54dc785ea719a38816d167da522d71d7726f2",
+          "manifest_sha256": "db785682f76fd2717b28f2554fec302668f95aa9103cff63e8583c89ab80c17e",
+          "scene": "silhouette-2026112319/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "25013bf8d72b652065d911d926adc047cd3dc460be537a516a7502083699fa3f"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "49cb34d20a76b4fdb8ee53818e8150efdaa8b585f1c7bf1d71e4b09cb50dc713",
+          "manifest_sha256": "181f24dff544391b2cbd701fb98121d2cf5ee3a2ecadd59d03eb4252e2877f28",
+          "scene": "silhouette-2026112319/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1490.634436
+          },
+          "visible_mask_sha256": "5ec65e593aa5b631a078e942158a400e054994d96c43569d4eb7474f0df73e05"
+        }
+      },
+      "direction": "entry",
+      "name": "silhouette-2026112319",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Frozen independent physical variants before mask-based candidate scoring",
+  "source_render_plan_sha256": "ac8b3a54f7e5968b4e74985576d625cdd1d3ee9ecc7420af7c698ae4c9c16538"
+}
