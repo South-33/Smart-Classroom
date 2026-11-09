@@ -1,0 +1,20 @@
+{
+  "code_sha256": "03c92ab14d9b984dbbc47fc9f1a5f31c78e2027c1ec164cad8ad8226a6af672a",
+  "development_sha256": "c6b559446716ed94cc7a7230ba000970fbce8906ccf0cea90a8f40141803d7d8",
+  "holdout_opened": false,
+  "input_tape_sha256s": [
+    "51818d5f0b466404c54305e0e91addc69842dedf31320ecc64e60d42cd141bc5",
+    "5573c70386df02058fc6d24a64ac8ee0d44e574ce4ef6db71d4780d9b9258881",
+    "632283415cde096777e399e3281deb79d79aa30618a9581e16c99408d08f260e",
+    "7fdf81191e88c80950242eb7cb03b7e0905405d4ed8af390a90511229d56bae5",
+    "a1a75f284020e9cdf244bab7a82b875607f5a2e1ad8d31212f882b07c11a5597",
+    "a546d2934b32382b39a6514b642a08d21e10eb11eefe9eb766371ee865827e1e",
+    "c5d5bed2bb4d6e2b39a67285788f478e0a0547ab67b97ecfd4513397e64d188f"
+  ],
+  "kind": "frozen_rgb_exit_event_head_v1",
+  "model_sha256": "9bb8b44b50c3d3cbebf93ac687055b9e1bd86c9a7d74e2cd8d5a2f040ff5a6e4",
+  "motion_model_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+  "new_source_sha256": "8ca37b10c602e3ae9d9aac8232e7f31207ab71fbd3905753695ce8e15b0197e0",
+  "production_action": "none_keep_P065",
+  "selected_threshold": 0.35
+}
