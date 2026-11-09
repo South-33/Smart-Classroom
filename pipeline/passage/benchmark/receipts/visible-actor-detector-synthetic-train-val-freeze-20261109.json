@@ -1,0 +1,128 @@
+{
+  "actor_mask_validator_sha256": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+  "class_names": [
+    "person"
+  ],
+  "kind": "synthetic_visible_person_mask_detector_train_val_freeze_v1",
+  "min_box_side_pixels": 8,
+  "min_visible_pixels": 64,
+  "production_action": "none_keep_P065",
+  "source_renderer_sha256": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+  "source_rgb_size": [
+    640,
+    360
+  ],
+  "source_selection": "Four training physical families plus one disjoint validation family, each with a matched positive/control arm; selected before detector fine-tuning or validation predictions",
+  "sources": [
+    {
+      "actor_count": 6,
+      "arm": "positive",
+      "family": "crowded",
+      "source_frames": 88,
+      "source_manifest_sha256": "a6fd46994c07475c701c3c8c5a14fd8ca63456033782c107836abc657edca2c9",
+      "source_name": "rendered-crowded-close-edge-fidelity-v3-scientific-2026119251-positive",
+      "source_rgb_sha256": "85eb723f654d9d656cd83a55f9738e195590ff22bf6d35c052a54f922760a5ad",
+      "source_spec_sha256": "fd80fe73c1f983e8ab264be98d26c3890457d9451aeb3ead952636a310051ec5",
+      "split": "train"
+    },
+    {
+      "actor_count": 6,
+      "arm": "control",
+      "family": "crowded",
+      "source_frames": 88,
+      "source_manifest_sha256": "d28183fe147a490a6a3719c6779d08c715c9c76793424d682bba9bb54674ad12",
+      "source_name": "rendered-crowded-close-edge-fidelity-v3-scientific-2026119251-control",
+      "source_rgb_sha256": "5053eb6efe72d1e81ad9d90ba3dde7782223b1e3fe4da8ffe2f93134c83e9041",
+      "source_spec_sha256": "ac683ad79813a10e402e067dca2e4b0619f264b6717de589628388bdef4e48cb",
+      "split": "train"
+    },
+    {
+      "actor_count": 3,
+      "arm": "positive",
+      "family": "p034-near",
+      "source_frames": 49,
+      "source_manifest_sha256": "ea139aeec80d30e191c802b727f7d92b037ae683768602d1302946376d7dcc69",
+      "source_name": "doorway-flow-alias-v2-2026111917/positive",
+      "source_rgb_sha256": "b4f0ecaa0cd6677a56db491e65c1169ab1396e363e7a36b6f6e94e5329ba9d1d",
+      "source_spec_sha256": "81e780c363ed56931a0b805acaceee33ae5512a1eb3a8bd16463de705b092a8c",
+      "split": "train"
+    },
+    {
+      "actor_count": 4,
+      "arm": "control",
+      "family": "p034-near",
+      "source_frames": 49,
+      "source_manifest_sha256": "042331e74cb3ba51b30d95edbd2e7b9b39239f8f7107d5f458c576c718d51c4e",
+      "source_name": "doorway-flow-alias-v2-2026111917/control",
+      "source_rgb_sha256": "84cb6a25e23ce1ed17cffecc7b623c2b5644d4ac3390caf2626926ab31981025",
+      "source_spec_sha256": "6a7d14fa8fb44bd6a853d8c3a5d812a386c39ce65ecfdbb62212fdd936932356",
+      "split": "train"
+    },
+    {
+      "actor_count": 3,
+      "arm": "positive",
+      "family": "p034-sweep",
+      "source_frames": 48,
+      "source_manifest_sha256": "e3e6509a20de636cd105acf9aab8a0d8361cc7963aa88f01f3dbc5d63a36b06a",
+      "source_name": "doorway-flow-alias-v2-2026111929/positive",
+      "source_rgb_sha256": "1e94d11b2d25762fbf137cb8a3c5d9602b109dd37ec11f0367601e595f0fee48",
+      "source_spec_sha256": "3bf1964231b43937c24d3c7cabef9c0a9b9884c9cc17fee65d6659887396f7a3",
+      "split": "train"
+    },
+    {
+      "actor_count": 4,
+      "arm": "control",
+      "family": "p034-sweep",
+      "source_frames": 48,
+      "source_manifest_sha256": "b71a77169f0c95c70c17a889735a87f9dc12d35ae8c6b88fe6c7919628e58624",
+      "source_name": "doorway-flow-alias-v2-2026111929/control",
+      "source_rgb_sha256": "2dcdb9a8234d1a1c1fbdf62bceca65abe763af2f52002073b10052fef0ba6837",
+      "source_spec_sha256": "62e4c9f19b0d326d021f297991208d5b39171f89861ad39f0c49051f8c4f2eda",
+      "split": "train"
+    },
+    {
+      "actor_count": 3,
+      "arm": "positive",
+      "family": "p034-route1",
+      "source_frames": 49,
+      "source_manifest_sha256": "114212eccf7d38c7e9d12d370b97e6e8549c68a596cdcfe3163e0f127ab95753",
+      "source_name": "doorway-causal-fresh-2026112101/positive",
+      "source_rgb_sha256": "c9e19a7d7479ccdc1fbfab35ec4c3da0d70feb7216cfa5ae2588c0825bf5f673",
+      "source_spec_sha256": "8df0bb42114918ceda199b1a2b427b80a95241be149c8e66f64b2987c6d42914",
+      "split": "train"
+    },
+    {
+      "actor_count": 4,
+      "arm": "control",
+      "family": "p034-route1",
+      "source_frames": 49,
+      "source_manifest_sha256": "8e07f5a55af911c43c9341e8156c72e1b80450de0d2838278834d4d97d318857",
+      "source_name": "doorway-causal-fresh-2026112101/control",
+      "source_rgb_sha256": "fa8523e05f7c126ded6f6cacf46351258fdc949847b37b7d7cb4c2a5c7d5e840",
+      "source_spec_sha256": "a67f1fadfead1b2534e8671bb68ca02846c3f4ea3756a9c0108dc41c12251e84",
+      "split": "train"
+    },
+    {
+      "actor_count": 3,
+      "arm": "positive",
+      "family": "p034-route2",
+      "source_frames": 48,
+      "source_manifest_sha256": "823a28181034aaf19da4dff0059db1ffa6ab46c973dbbf80ce923eea7883323c",
+      "source_name": "doorway-causal-fresh-2026112117/positive",
+      "source_rgb_sha256": "d7c006a6a6062ebb479c1d175d6019a1b6d3a61255aa40cac5dc0616155aad70",
+      "source_spec_sha256": "ab80787ba9e806ac9e5bd27f3bd7ac9c96d270b8775a615b016afb0add03026c",
+      "split": "val"
+    },
+    {
+      "actor_count": 4,
+      "arm": "control",
+      "family": "p034-route2",
+      "source_frames": 48,
+      "source_manifest_sha256": "90db3c39f528a290a939d13b67dac0d11325fa1e7ccedfca1b359fedb631e985",
+      "source_name": "doorway-causal-fresh-2026112117/control",
+      "source_rgb_sha256": "421402a167933b8ab3e14e5cdf556969b8d40c592b96de7af555c1dbdc9efa3d",
+      "source_spec_sha256": "b09860dbf0b7e36d15582ff431342607acf151939ed34e8c66628ee2807994c9",
+      "split": "val"
+    }
+  ]
+}

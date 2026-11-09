@@ -391,6 +391,90 @@ def _configure_scene(spec: dict) -> None:
     fill.data.size = 4.0
 
 
+def _actor_mask_outputs(scene, output: Path, actors: list[dict]):
+    """Optional frontmost per-actor silhouettes from the *same* RGB render.
+
+    One numeric actor-ID pass is NOT safe: anti-aliased edges blend actor IDs
+    into a fictitious intermediate ID. Each actor instead owns an independent
+    binary AOV; only its materials write 1. EEVEE composites the frontmost
+    visible surface, and a >0.6 coverage test drops ambiguous edge pixels.
+    """
+    aov_names = []
+    for actor_index in range(len(actors)):
+        aov_name = f"PassageActor_{actor_index:02d}"
+        if any(aov.name == aov_name for aov in scene.view_layers[0].aovs):
+            raise RuntimeError("duplicate Passage actor mask AOV")
+        bpy.ops.scene.view_layer_add_aov()
+        aov = scene.view_layers[0].aovs[-1]
+        aov.name = aov_name
+        aov.type = "VALUE"
+        aov_names.append(aov_name)
+    scene.use_nodes = True
+    nodes = scene.node_tree.nodes
+    nodes.clear()
+    links = scene.node_tree.links
+    layers = nodes.new("CompositorNodeRLayers")
+    composite = nodes.new("CompositorNodeComposite")
+    links.new(layers.outputs["Image"], composite.inputs["Image"])
+    targets = []
+    mask_dir = output / "actor-masks"
+    mask_dir.mkdir(parents=True, exist_ok=True)
+    for actor_index, actor in enumerate(actors):
+        index = actor_index + 1
+        aov_name = aov_names[actor_index]
+        for obj in actor["renderable_actor_objects"]:
+            obj.pass_index = index
+            for slot_index, material in enumerate(obj.data.materials):
+                if material is None:
+                    continue
+                owned_material = material.copy()
+                obj.data.materials[slot_index] = owned_material
+                owned_material.use_nodes = True
+                material_nodes = owned_material.node_tree.nodes
+                output_aov = material_nodes.new("ShaderNodeOutputAOV")
+                output_aov.aov_name = aov_name
+                output_aov.inputs["Value"].default_value = 1.0
+        selector = nodes.new("CompositorNodeMath")
+        selector.operation = "GREATER_THAN"
+        selector.inputs[1].default_value = 0.6
+        links.new(layers.outputs[aov_name], selector.inputs[0])
+        file_node = nodes.new("CompositorNodeOutputFile")
+        file_node.base_path = str(mask_dir)
+        file_node.format.file_format = "PNG"
+        file_node.format.color_mode = "BW"
+        file_node.format.color_depth = "8"
+        links.new(selector.outputs[0], file_node.inputs[0])
+        targets.append((actor["actor_id"], file_node))
+    return targets
+
+
+def _save_actor_mask_files(
+    output: Path, targets: list[tuple[str, object]], *, role: str,
+    source_frame: int,
+) -> list[dict]:
+    """Normalize Blender's appended timeline frame to source-clock paths."""
+    rows = []
+    mask_dir = output / "actor-masks"
+    for actor_index, (actor_id, file_node) in enumerate(targets):
+        prefix = f"{role}-{source_frame:04d}-actor-{actor_index:02d}-"
+        found = list(mask_dir.glob(prefix + "*.png"))
+        if len(found) != 1:
+            raise RuntimeError(
+                f"expected one compositor ID mask for {actor_id} "
+                f"frame {source_frame} {role}; got {len(found)}"
+            )
+        relative = f"actor-masks/{role}-{source_frame:04d}-actor-{actor_index:02d}.png"
+        found[0].rename(output / relative)
+        rows.append({
+            "actor_id": actor_id,
+            "actor_index": actor_index,
+            "role": role,
+            "source_frame": source_frame,
+            "path": relative,
+        })
+    return rows
+
+
 def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
     output = Path(spec["output_dir"])
     output.mkdir(parents=True, exist_ok=True)
@@ -498,8 +582,14 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
     cameras = _build_cameras(spec)
     _configure_scene(spec)
     scene = bpy.context.scene
+    mask_targets = (
+        _actor_mask_outputs(scene, output, actors)
+        if (spec.get("render_options") or {}).get("actor_instance_masks") is True
+        else []
+    )
     samples: list[dict] = []
     images: list[dict] = []
+    actor_masks: list[dict] = []
     render_started = time.perf_counter()
     frame_pair_seconds: list[float] = []
     for source_frame in range(source_frames):
@@ -541,9 +631,17 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         )
         for role, camera in cameras.items():
             scene.camera = camera
+            for actor_index, (_, file_node) in enumerate(mask_targets):
+                file_node.file_slots[0].path = (
+                    f"{role}-{source_frame:04d}-actor-{actor_index:02d}-"
+                )
             path = output / f"{role}-{source_frame:04d}.png"
             scene.render.filepath = str(path)
             bpy.ops.render.render(write_still=True)
+            if mask_targets:
+                actor_masks.extend(_save_actor_mask_files(
+                    output, mask_targets, role=role, source_frame=source_frame,
+                ))
             images.append(
                 {
                     "role": role,
@@ -568,6 +666,8 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         "actors": actor_manifest,
         "samples": samples,
         "images": images,
+        **({"actor_masks": actor_masks, "mask_semantics": "visible_actor_one_hot_aov_threshold_without_amodal_fill"}
+           if mask_targets else {}),
         "render_seconds": time.perf_counter() - render_started,
         "first_frame_pair_seconds": frame_pair_seconds[0] if frame_pair_seconds else None,
         "steady_frame_pair_seconds_p50": _percentile(steady_frame_pair_seconds, 0.50),

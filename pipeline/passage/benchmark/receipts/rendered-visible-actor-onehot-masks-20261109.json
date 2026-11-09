@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-09",
+  "decision": "accepted_as_synthetic_data_supervision_only",
+  "failed_initial_approach": "Numeric Object Index pass is unavailable under EEVEE. Encoding each actor index as one numeric AOV created phantom intermediate identities after antialiasing (e.g., absent crowded companion acquired 166 pixels in the first frame). The entire invalid first dataset was rejected before any training; it must never be used.",
+  "future_use": "Synthetic-only YOLO person-detector training from generated clipped actor boxes/masks, with group-separated validation; replay complete unchanged production TrackTrack/P065 before any real evaluation. The sources generated here are not independent real accuracy or loaded Jetson FPS.",
+  "integrity": "All generated RGB images are complete and intact; masks binary 0/255, non-overlapping by visible pixel, no absent actor pixels, source clock and actor indices complete. No amodal extrapolation through walls or crowd. The AOV contains visible rendered material, not a real detector or independent school truth.",
+  "kind": "passage_synthetic_renderer_onehot_visible_actor_masks",
+  "method": "Optional one-hot actor shader AOV per visible physical actor on Blender 4.5 EEVEE; each independently writes 1 only from that actor materials. Threshold >0.6 before PNG output drops AA mixed-ownership edge pixels; compositor copies original RGB Image directly to Composite. All ownership local to synthetic actor and camera, no real identities.",
+  "pilot_cases": [
+    {
+      "absent_actor_false_mask_pixels": 0,
+      "actors": 3,
+      "camera_frames": 32,
+      "image_edge_clipped_visible_instances": 38,
+      "manifest_sha256": "7802de4a8912e3f980ebcbe2dc29acc4808b8bc8638de464668bf9e25e6a5187",
+      "mask_files": 96,
+      "mask_pixel_digest": "572efa56e27ef8853b07fb52c240b55b38979ddc948861971153ba45801f0ec6",
+      "original_unmasked_rgb_pixel_exact": true,
+      "physically_absent_actor_world_frames": 0,
+      "source": "actor-mask-onehot-pilot-20261109",
+      "source_rgb_sha256": "a4452e88d74d2b8c6e5b423e0a3ade0de6fc9274f25d181fcfad3a317cd59cd1",
+      "spec_sha256": "349938d6beb841271963768dee1d087ef11a4cc629cbc896c39de8540fc70f59",
+      "visible_actor_observations": 38
+    },
+    {
+      "absent_actor_false_mask_pixels": 0,
+      "actors": 6,
+      "camera_frames": 38,
+      "image_edge_clipped_visible_instances": 57,
+      "manifest_sha256": "6b7409c695960316d8cab7db6228d5b1c32cff70db24adfa7882148e20ca9416",
+      "mask_files": 228,
+      "mask_pixel_digest": "adb18d33f92e424874069725a98e345763e28158af8c54b107dcbb9174288492",
+      "original_unmasked_rgb_pixel_exact": null,
+      "physically_absent_actor_world_frames": 0,
+      "source": "actor-mask-crowded-onehot-pilot-20261109",
+      "source_rgb_sha256": "724fbdea6c3f921a2525e949c6f39fd51c9efc14cea3d8ba79f01db8ffef86c4",
+      "spec_sha256": "1e31823ee93ed20f6e266046f2f196c425b2a244c9706ecb7915c2bfd7404e8b",
+      "visible_actor_observations": 113
+    }
+  ],
+  "production_action": "none_keep_P065",
+  "question": "Can physically owned pixel masks supervise partial bodies and crowded occlusion without changing the RGB source or guessing cross-camera identity?",
+  "schema_version": 1,
+  "sources": {
+    "blender_worker": "pipeline/passage/training/rendered_observation_blender.py",
+    "blender_worker_sha256": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+    "test_summary": "4 synthetic integrity tests passed",
+    "train_val_predeclared_source_freeze_sha256": "f7088510b4544c1b50e162e407d296e76d853fe0df113dfc39e8ebf75cd9f62a",
+    "validator": "pipeline/passage/training/actor_masks.py",
+    "validator_sha256": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+    "validator_tests": "pipeline/passage/training/test_actor_masks.py",
+    "validator_tests_sha256": "b4a988a311e13aba78c53d0661e36bb5ab209b33d0af7960aa02ee20b584a9aa"
+  }
+}
