@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "kind": "p065_global_subthreshold_exit_decoder_v1_synthetic_smoke_rejection",
+  "date": "2026-11-09",
+  "decision": "rejected_at_synthetic_smoke_precision_gate_no_dev_or_holdout_or_real_replay",
+  "why": "A confirmed real diagnostic exit miss has suitable source/destination count edges but low P065 neural score. Test lowering only the exit lane score threshold through the unmodified P065 decoder and support settlement. The extra true exits carried comparable additional false exits; stronger lowering worsened precision.",
+  "source": {
+    "path": "pipeline/passage/experiment/low_score_exit_recovery/run.py",
+    "sha256": "a4dba35017f418cb1e0184ea472e6715f11e88c742b690a74cb01c170d6e55b5"
+  },
+  "checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "population": {
+    "seed": 2026111271,
+    "worlds": 39,
+    "truths": 48,
+    "source_fps": [
+      10.0,
+      15.0,
+      20.0,
+      30.0
+    ],
+    "spec_hashes": {
+      "pipeline\\passage\\training\\reconstructions\\p019_sep29_long_blind_exit.json": "bc084602926f6c6b42f283d5555f450471dddeeb4dd463ede2d832a439079a7e",
+      "pipeline\\passage\\training\\reconstructions\\p019_long_blind_retreat_control.json": "612745e2316bbaab306141dd1a96c8f80fc7f28553f460ad33b6f3785628b6a5",
+      "pipeline\\passage\\training\\reconstructions\\p034_short_gap_entry_positive_control.json": "61ebd73c3db567003dd5e819ee507681ef6124a1a211d56d79ff879362533062",
+      "pipeline\\passage\\training\\reconstructions\\p034_short_gap_entry_observation_matched_negative.json": "1b1e1fd68bba4f151695b8430763f6cf3693bad58624980a6fc0cf4e2a33d71a",
+      "pipeline\\passage\\training\\reconstructions\\p037_inside_camera_approach_then_exit_left.json": "52373f062d4fbcd093b93db7906baa07b4d1ca3d3a0b8d6dd3fe1abeea44378f",
+      "pipeline\\passage\\training\\reconstructions\\p038_inside_camera_approach_return_left_control.json": "3b6312898116b31729369bcd400e217886086fcb3a3ab5f66e51c2f0f6d02259",
+      "pipeline\\passage\\training\\reconstructions\\persistent_outside_inside_emergence_negative.json": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+      "pipeline\\passage\\training\\reconstructions\\persistent_outside_real_entry_positive.json": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9"
+    }
+  },
+  "baseline": {
+    "worlds": 39,
+    "truths": 48,
+    "tp": 35,
+    "fp": 6,
+    "fn": 13,
+    "exit_truths": 21,
+    "exit_tp": 14,
+    "exit_fp": 2
+  },
+  "candidate_grid": [
+    {
+      "exit_thresholds": [
+        0.35,
+        0.3
+      ],
+      "tp": 38,
+      "fp": 8,
+      "exit_tp": 16,
+      "exit_fp": 4,
+      "lost_previously_matched_truths": 0,
+      "eligible": false
+    },
+    {
+      "exit_thresholds": [
+        0.3,
+        0.25
+      ],
+      "tp": 38,
+      "fp": 13,
+      "exit_tp": 16,
+      "exit_fp": 9,
+      "lost_previously_matched_truths": 0,
+      "eligible": false
+    },
+    {
+      "exit_thresholds": [
+        0.25,
+        0.2
+      ],
+      "tp": 38,
+      "fp": 16,
+      "exit_tp": 16,
+      "exit_fp": 12,
+      "lost_previously_matched_truths": 0,
+      "eligible": false
+    }
+  ],
+  "causal_diagnosis": "Of the two extra false exits at the mildest thresholds, one had a full inside-departure/outside-arrival count-support pair and one was unsupported counterflow. Requiring both endpoint track IDs and preserving existing settled events did not recover a new true exit in the consumed 39-world probe; count support is not physical crossing proof.",
+  "evidence": {
+    "smoke_result": {
+      "path": "pipeline/passage/experiment/low_score_exit_recovery/output/smoke.json",
+      "sha256": "a27aaabd453becd1d7510c80d72b74214503319c5aa0c9adcd10785905a2458c"
+    },
+    "read_only_support_probe": {
+      "path": "pipeline/passage/experiment/low_score_exit_recovery/output/smoke-support-diagnosis.json",
+      "sha256": "c74d5db67faf08824f66b5291ed0dfcfce6f67f019e02785c70300ba948f32f2"
+    }
+  },
+  "why_stop": "Every predeclared threshold configuration added at least two false events on the already-small smoke set, so no configuration is eligible for synthetic development or independent holdout. Do not retune on this consumed seed.",
+  "future": "A lower score must be conditioned on independent causal evidence that distinguishes a real transfer from independent inside/outside arrivals; P065 settlement edges alone do not. No production action or real evaluation.",
+  "production_action": "none_P065_retained",
+  "source_encoded_smoke_exit_thresholds": [
+    [
+      0.35,
+      0.3
+    ],
+    [
+      0.3,
+      0.25
+    ],
+    [
+      0.25,
+      0.2
+    ]
+  ],
+  "source_version": "Uncommitted experiment source at first smoke launch; sha256 records exact tested source. This result freezes it for reproducibility, not as a pre-holdout model candidate."
+}
