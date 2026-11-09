@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-09",
+  "decision": "rejected",
+  "evaluation_stage": "historical_prediction_aware_real_diagnostic_only",
+  "explicitly_reviewed_negative_sample": {
+    "A_1fps_ticks": 659,
+    "B_1fps_ticks": 659,
+    "B_trackless_1fps_ticks": 220,
+    "B_trackless_1fps_with_clipped_proposal": 0,
+    "B_trackless_1fps_with_person_proposal": 0,
+    "zero_crossing_sessions": 60
+  },
+  "kind": "passage_historical_reviewed_pretracker_raw_person_detections",
+  "limitations": "Proposals are not verified actor ownership; historical replay events are prediction-aware and not blind accuracy. 1-FPS negatives sample explicit visually reviewed absence intervals, not exhaustive negative-camera exposure. A missed actor may be optically visible without a detector proposal.",
+  "next": "Target a perception channel that observes doorway-specific physical transfers even when raw person detector and tracker are empty; train/select only on synthetic worlds and preserve near-door same-side controls.",
+  "population": {
+    "aggregate_sessions_read": 218,
+    "reviewed_event_interval": 267,
+    "verified_within_event_handoff_gap": 167
+  },
+  "production_action": "none_keep_P065",
+  "question": "Do raw detector proposals persist during missing tracks often enough to justify recovering them globally?",
+  "reason": "Only 2 of 35 P065 misses had an untracked camera-local raw person proposal in the reviewer-bound event interval; a global detection-confidence reduction lacks an identified recovery path and risks false person evidence.",
+  "reviewed_event_interval": {
+    "fn_total": 35,
+    "fn_with_untracked_raw_person_proposal_either_camera": 2,
+    "tp_total": 232,
+    "tp_with_untracked_raw_person_proposal_either_camera": 11
+  },
+  "schema_version": 1,
+  "sources": {
+    "focused_tests": "pipeline/passage/experiment/raw_detector_handoff/test_run.py",
+    "focused_tests_sha256": "366e6b7c8b3c258e510959fa0965f19f1ebf37d27075535779283d09a73eea2d",
+    "output_sha256": "44fb4d4b290c2669326fbb040a1fa41f3fc9e259503d10daa766d90b25e0ffe0",
+    "runner": "pipeline/passage/experiment/raw_detector_handoff/run.py",
+    "runner_sha256": "d2982c0e2ce31e3cbc5cc9317ce114c51fb03300d0d99cb918eaa38ec308d776",
+    "source_historical_benchmark_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "starting_git_revision": "9a729547dbbd00932293452b4f0da80f4e04e0c2"
+  },
+  "verified_within_event_handoff_gap": {
+    "fn_total": 19,
+    "fn_with_untracked_raw_proposal": 0
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "kind": "synthetic_unseen_scene_probe_predeclared",
+  "model_variants": [
+    "original_n_detector_plus_topdown_pose",
+    "pose_priority_before_tracktrack"
+  ],
+  "original_model": "P065",
+  "production_action": "none",
+  "scenes": [
+    {
+      "crossing_ms": 2560.390798,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "be0c245f4d7bdd60fadc817d96044d7ef349e00d1c7abeee582697088abcae48",
+      "name": "tangential-edge-r100-exit-full",
+      "physical_truths": 1,
+      "rgb_pixel_sha256": "529135eac32446543ef0473201cebe00f67d511e5d6d365f0de990b6153f8efc",
+      "source_frames": 71
+    },
+    {
+      "crossing_ms": null,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "38145532e45dba3bb6813939ef4063027334be79fd7ab6097872d31402660246",
+      "name": "tangential-edge-r100-retreat-control-full",
+      "physical_truths": 0,
+      "rgb_pixel_sha256": "29fe5a95407515e33a55dec9e2c6889809cd559aa7f86254a45bdc335799fc91",
+      "source_frames": 71
+    },
+    {
+      "crossing_ms": 3492.110982,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "0618d378834dbdc1ad30366af03bf384a2e94331850d49d70712eeef80447621",
+      "name": "left-jamb-diagonal-owned-full",
+      "physical_truths": 1,
+      "rgb_pixel_sha256": "1a292e35420297acb17b648cd10df7f5bbfbc93a37a50e420fb00dd437f9fbd7",
+      "source_frames": 77
+    },
+    {
+      "crossing_ms": null,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "29bb0435bb5c25e750f02e4f3190c6d47e22ea293d193f549557dc63594ec7fe",
+      "name": "left-jamb-diagonal-control-owned-full",
+      "physical_truths": 0,
+      "rgb_pixel_sha256": "aaab7f57749a96996760dbfafbb82fd5067dd1d84728c4bc1948fd7738815621",
+      "source_frames": 77
+    },
+    {
+      "crossing_ms": 1384.615667,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "6b37ea4b3b0a2845d620107be6e05ad1a6d89202a3f3dab8ad6f1df0c2dda08c",
+      "name": "mpfb-clean-exit-x250-full",
+      "physical_truths": 1,
+      "rgb_pixel_sha256": "754d21b3b39d244a255e203b1a8a02e52c4e1f5e792b7a5e08380da0eaa6283f",
+      "source_frames": 49
+    },
+    {
+      "crossing_ms": 1384.61575,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "d12dbbaae8fd2e35d90f0b6e7e0ada45b16b669c47a7cc146fc89dfb3d7f2b7b",
+      "name": "height170-exit-x250-full",
+      "physical_truths": 1,
+      "rgb_pixel_sha256": "a17339ba4aeda409dcc92af1372693926a7649e66e488eaae51c3981eabc46a3",
+      "source_frames": 49
+    },
+    {
+      "crossing_ms": 2639.075668,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "9c24059a176a82fdced6a12131265771c66c7438aeded6045627c1e515a9bb91",
+      "name": "tangential-edge-exit-full",
+      "physical_truths": 1,
+      "rgb_pixel_sha256": "4169884250fae0fcc3deeeaa115b12e53b11f5dab53e06b65dbb0eb5671a4ff6",
+      "source_frames": 71
+    },
+    {
+      "crossing_ms": null,
+      "expected_direction": "exit",
+      "fps": 15.0,
+      "manifest_sha256": "de7a67bd3f26ed6eae4171cff11f7df01452dc3bfe993ba078a5e09ee039cf77",
+      "name": "tangential-edge-retreat-control-full",
+      "physical_truths": 0,
+      "rgb_pixel_sha256": "7281f58ba10f37aa139de861d4818542e045d3e5b8088938435eaba4e48dd227",
+      "source_frames": 71
+    }
+  ],
+  "schema_version": 1,
+  "source_selection": "Eight previously rendered, source-verified exit and retreat scenes selected by geometry/family before pose-priority predictions; historical synthetic renders are not independent school evidence."
+}
