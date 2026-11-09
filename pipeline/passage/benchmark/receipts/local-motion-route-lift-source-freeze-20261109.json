@@ -1,0 +1,200 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "bbc4d818b2e9ea87711f6059f54f490feb94e0f89d229546613bad8493282398",
+          "manifest_sha256": "45534f4997d404f2426fa3a6d964f78d475222d86f0f0e637ca1d976d569041b",
+          "scene": "motion-route-lift-2026112901/control",
+          "source_frames": 60,
+          "truth": null,
+          "visible_mask_sha256": "1eed478f5053c6f77fce622c911edf98f8d5c81debc028cea87f51cf3680a339"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "bcdc055b30d2b8b54fa3c44bf251a8700886c93fc78fa4db886af119099b4db4",
+          "manifest_sha256": "27c6be9c4407ecef868820adf8c25d1a6009450a2f6e941cea17ab55466566ab",
+          "scene": "motion-route-lift-2026112901/positive",
+          "source_frames": 60,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1981.320032
+          },
+          "visible_mask_sha256": "410b364874017d0875d490d968ec6b64d5c854879100c2e65d94504629c7ecb5"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112901",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "c5da11d7dd930265ce7a54bc9eafa9031c22e1bb34767818a25eeea70585980f",
+          "manifest_sha256": "4547ed172a6cd0caa2a673edfddc4f9864aef113721f019f00d10f3ba31a2b74",
+          "scene": "motion-route-lift-2026112903/control",
+          "source_frames": 57,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1780.850122
+          },
+          "visible_mask_sha256": "c83a5e47f529f29293e97ab356210f3b9c6ba2ef824651ab3f750e869fae98b6"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "6e63f9c8f02d9c2b725319fd6ce11834f46d1bfd4d482c4954234e0ee0619675",
+          "manifest_sha256": "6e3290e3aca8a5d90d5d216e4a20b1a520274ae0b4160ef0d16c71e6b63ebefb",
+          "scene": "motion-route-lift-2026112903/positive",
+          "source_frames": 57,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1781.32005
+          },
+          "visible_mask_sha256": "5b1c4af564422290796723f0c39c37e99176ff86b69740f51eeefad466f59c8d"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112903",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "8e897390287aaaa059ac399c824de87761210ec94539a0a8dd4ad710bcfeb95b",
+          "manifest_sha256": "db6116cdc4761be73a0c98070f48c839310d7ebd2c9f1c60e8ab38ec772c5ff0",
+          "scene": "motion-route-lift-2026112905/control",
+          "source_frames": 65,
+          "truth": null,
+          "visible_mask_sha256": "af0ab4b4545b83d48ba6ba9b9b801aef5a77f17e459334e9217d57cb550e1478"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "041057d138b24573b1989220c4ee4e6410bfd1bb7ff15888135eb28cfff1a1f1",
+          "manifest_sha256": "41cd129acd9361ba5ba2db22412cd93e06adf63d52e1c5f62cd47dd50c9c4d1e",
+          "scene": "motion-route-lift-2026112905/positive",
+          "source_frames": 65,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2314.653384
+          },
+          "visible_mask_sha256": "21c406d44dd0df72188a202aee8e1a716878030a2dd4ddca5d23cd276203837e"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112905",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "fac4ef3ca9c20901907d09fd493088e838e69fb7e1cfbdcaa53b514573a66727",
+          "manifest_sha256": "4729afc7163e27011a5cded3683eb8452eeaee21de05459daf83371d4937b2e0",
+          "scene": "motion-route-lift-2026112907/control",
+          "source_frames": 59,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 1914.183455
+          },
+          "visible_mask_sha256": "e28d3e4d6551a6a26a5487fe38154cc9b35e4d42b8ad6c56b2d719d649081e85"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "4c16dc8df5d4d377a32afce9b4dd08cf02ee59bb4f2edf4a6e5219cb708d6777",
+          "manifest_sha256": "910f84e84001e8b355db832b75ec643af8d98ed9cf4703fa4798acfe69546793",
+          "scene": "motion-route-lift-2026112907/positive",
+          "source_frames": 59,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1914.653403
+          },
+          "visible_mask_sha256": "4446e6470312547f52af3cf2074e6031808bdf834e8747e5fe4309cae9717b0e"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112907",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "6d61daae500aa32cc8580ab8ab29ab14c9ce098163ece62150361c618affa1ed",
+          "manifest_sha256": "de3f82ab4078ddeb07593960df26e6eb943f736ef1d0713689d8e5ce89b4fc57",
+          "scene": "motion-route-lift-2026112909/control",
+          "source_frames": 55,
+          "truth": null,
+          "visible_mask_sha256": "30e6df5925150b91e0677c0ab11b71bdca65131d9abe89c5af4cee44a75e0946"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "281a0190f4e1a6e7723dfea537c16b401b86b763b7969e39519705668c484afa",
+          "manifest_sha256": "aa652b3aa1382ecd204e7b65f47dd6e79aafe4d8c36cb19a230c132263419008",
+          "scene": "motion-route-lift-2026112909/positive",
+          "source_frames": 55,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 1647.986699
+          },
+          "visible_mask_sha256": "d3dc94fd3a629dbddc1adc1674cb6d1563820aae67893f96b7c826110228958f"
+        }
+      },
+      "control_type": "retreat",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112909",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "0063bda3ef69fdd6aa8030337e5e0b7793cec88ffd86601162f9777b7114fbee",
+          "manifest_sha256": "14406e3190f220441a0d33b1879828adacb3a6e2cfd00428baefffefbdb27d8d",
+          "scene": "motion-route-lift-2026112911/control",
+          "source_frames": 62,
+          "truth": {
+            "actor_id": "target",
+            "direction": "exit",
+            "timestamp_ms": 2114.183455
+          },
+          "visible_mask_sha256": "4e6608dcbdfee623f3bb8db8b0195d81850f4d696ed99c5f5b46b5d4c4d44e0e"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "52120957eeec0a1a26d6dcfb4593c597e0ba317f100d1172c615f5d863eb7eb8",
+          "manifest_sha256": "44eb78e33a844782f41ebc0e48b2f85c93a430ead7dc5f57719f6bcdf5633ed6",
+          "scene": "motion-route-lift-2026112911/positive",
+          "source_frames": 62,
+          "truth": {
+            "actor_id": "target",
+            "direction": "entry",
+            "timestamp_ms": 2114.653403
+          },
+          "visible_mask_sha256": "76b774567df4308bae3db22d0ea91395be15d89b6e4561f51c0164e2a1c519ba"
+        }
+      },
+      "control_type": "exit",
+      "direction": "mixed",
+      "name": "motion-route-lift-2026112911",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Six novel physical goal-walk routes predeclared before model scoring; three controls are real exits and three are no-crossing same-side retreats",
+  "source_render_plan_sha256": "e6bd9a938acc783b1ffe790f27232898d5cc2a97a75de6e9e1a1ea06c9282266"
+}
