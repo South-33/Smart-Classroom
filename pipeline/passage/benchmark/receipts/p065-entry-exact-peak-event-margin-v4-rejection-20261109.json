@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_entry_exact_peak_event_margin_v4_rejection_and_representation_diagnosis",
+  "date": "2026-11-09",
+  "decision": "rejected_at_independent_synthetic_development_no_holdout_or_real_replay",
+  "reason": "Exact decoder-peak-aligned event loss and a 130-parameter entry readout could not remove two physically valid no-crossing false events without losing already matched true events. Neither framewise retraining nor nonlinear decoding-quality diagnostic yielded a lossless precision gain. The only safe selected epoch is the original P065.",
+  "frozen_before_full_development": {
+    "freeze_receipt": "pipeline/passage/benchmark/receipts/p065-entry-exact-peak-event-margin-v4-freeze-20261109.json",
+    "source_revision": "b89e43d0",
+    "control_checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "entry_readout_trainable_parameters": 130,
+    "exit_expert": "frozen",
+    "other_layers": "frozen",
+    "thresholds": "frozen"
+  },
+  "synthetic_only": true,
+  "v4": {
+    "train_seed": 2026111161,
+    "development_seed": 2026111162,
+    "train_worlds": 290,
+    "dev_worlds": 183,
+    "train_census": {
+      "settlement_parity_checked": 1,
+      "entry_true": 148,
+      "entry_false": 69,
+      "negative_family_false": 38
+    },
+    "baseline": {
+      "total": {
+        "tp": 148,
+        "fp": 47,
+        "fn": 54,
+        "worlds": 183
+      },
+      "broad": {
+        "tp": 148,
+        "fp": 19,
+        "fn": 54,
+        "worlds": 135
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 28,
+        "fn": 0,
+        "worlds": 48
+      }
+    },
+    "development_evaluations": [
+      {
+        "epoch": 1,
+        "tp": 146,
+        "fp": 46,
+        "negative_fp": 27,
+        "lost_matched_truths": 3
+      },
+      {
+        "epoch": 5,
+        "tp": 148,
+        "fp": 49,
+        "negative_fp": 28,
+        "lost_matched_truths": 0
+      },
+      {
+        "epoch": 10,
+        "tp": 147,
+        "fp": 47,
+        "negative_fp": 28,
+        "lost_matched_truths": 1
+      },
+      {
+        "epoch": 20,
+        "tp": 148,
+        "fp": 45,
+        "negative_fp": 28,
+        "lost_matched_truths": 2
+      },
+      {
+        "epoch": 40,
+        "tp": 149,
+        "fp": 48,
+        "negative_fp": 28,
+        "lost_matched_truths": 1
+      },
+      {
+        "epoch": 60,
+        "tp": 149,
+        "fp": 49,
+        "negative_fp": 28,
+        "lost_matched_truths": 1
+      }
+    ],
+    "selected_epoch": 0,
+    "baseline_selected": true,
+    "smoke": {
+      "baseline_tp": 29,
+      "baseline_fp": 6,
+      "epoch1_tp": 29,
+      "epoch1_fp": 5,
+      "epoch1_target_negative_fp": 2,
+      "note": "35-world smoke helped verify the exact-peak mechanism but did not qualify on larger independent synthetic development."
+    }
+  },
+  "post_rejection_information_diagnostic": {
+    "status": "consumed_v4_train_dev_folds_not_an_independent_holdout",
+    "point": "P065 event-level hidden features have some true/false information, but neither a linear nor small nonlinear readout reliably separates hard-negative false entries without losing positive P065 events. This experiment does not license a deployment, threshold selection, or truth-based routing.",
+    "train_events": 217,
+    "development_true_entry_events": 93,
+    "development_false_entry_events": 41,
+    "probes": [
+      {
+        "input": "features",
+        "model": "linear",
+        "train_auc": 0.752644,
+        "development_auc": 0.775505,
+        "dev_true": 93,
+        "dev_false": 41,
+        "dev_true_preserved_at_train_95pct": 89,
+        "dev_false_rejected_at_train_95pct": 6,
+        "hard_negative_false_rejected_at_train_95pct": 1,
+        "dev_true_preserved_at_all_train_positive_floor": 91,
+        "dev_false_rejected_at_all_train_positive_floor": 2,
+        "hard_negative_false_rejected_at_all_train_positive_floor": 0
+      },
+      {
+        "input": "features",
+        "model": "nonlinear_48_hidden",
+        "train_auc": 0.906776,
+        "development_auc": 0.865723,
+        "dev_true": 93,
+        "dev_false": 41,
+        "dev_true_preserved_at_train_95pct": 88,
+        "dev_false_rejected_at_train_95pct": 14,
+        "hard_negative_false_rejected_at_train_95pct": 5,
+        "dev_true_preserved_at_all_train_positive_floor": 92,
+        "dev_false_rejected_at_all_train_positive_floor": 3,
+        "hard_negative_false_rejected_at_all_train_positive_floor": 0
+      },
+      {
+        "input": "hidden",
+        "model": "linear",
+        "train_auc": 0.810713,
+        "development_auc": 0.783897,
+        "dev_true": 93,
+        "dev_false": 41,
+        "dev_true_preserved_at_train_95pct": 89,
+        "dev_false_rejected_at_train_95pct": 7,
+        "hard_negative_false_rejected_at_train_95pct": 1,
+        "dev_true_preserved_at_all_train_positive_floor": 91,
+        "dev_false_rejected_at_all_train_positive_floor": 3,
+        "hard_negative_false_rejected_at_all_train_positive_floor": 0
+      },
+      {
+        "input": "hidden",
+        "model": "nonlinear_48_hidden",
+        "train_auc": 0.973854,
+        "development_auc": 0.868083,
+        "dev_true": 93,
+        "dev_false": 41,
+        "dev_true_preserved_at_train_95pct": 82,
+        "dev_false_rejected_at_train_95pct": 26,
+        "hard_negative_false_rejected_at_train_95pct": 16,
+        "dev_true_preserved_at_all_train_positive_floor": 89,
+        "dev_false_rejected_at_all_train_positive_floor": 15,
+        "hard_negative_false_rejected_at_all_train_positive_floor": 6
+      }
+    ],
+    "source_sha256": "a3ffe04494b9690ee09ac1cf23843e4b9f1b5a33887eae8556ffbd13dde6556b"
+  },
+  "reproducibility": {
+    "frozen_source_revision": "b89e43d0",
+    "v4_command": "python -m pipeline.passage.experiment.orphan_negative_relearn.event_margin --workers 4 --epochs 60",
+    "v4_result": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/event-margin-full.json",
+      "sha256": "92c81cf42b2c8a7cb90e1a65085d9f336acc8e68631fc196ee25f033d0f0c6d6"
+    },
+    "smoke_result": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/event-margin-smoke.json",
+      "sha256": "f089a49a1a197e93ecbfcd62946086d2a440c01e5dfcd8f90bb2b7b14e72cb41"
+    },
+    "information_diagnostic_command": "python -m pipeline.passage.experiment.orphan_negative_relearn.information_probe --workers 4",
+    "information_diagnostic": {
+      "path": "pipeline/passage/experiment/orphan_negative_relearn/output/event-information-probe.json",
+      "sha256": "6f73c07f7ed90a7943922870b1e363518537ad5ff11dadbbd452d835972a5e9a"
+    },
+    "result_state": "Outputs are ignored and remain on development laptop, not a reviewed-real ground truth source."
+  },
+  "separate_real_research_guide": {
+    "reviewed_real_baseline": "232 TP / 24 FP / 35 FN on 267 truths, 245 sessions",
+    "false_event_mechanisms": "11 duplicates + 6 wrong direction of 24 false events",
+    "note": "Real-reviewed outcomes are diagnosis only, not labels or thresholds for any v4 or information-probe fitting."
+  },
+  "next_bet": "Do not repeat readout threshold or longer fitting on consumed folds. Need a causal observation pathway for camera-local motion/track continuity and actual exit/entry of the same physical episode, or true-vs-churn counterfactuals that the current anonymous representation can distinguish; measure hard-negative and close-positive overlap before training. Preserve blind Nov10?13 attended-day clock cohort.",
+  "production_action": "none_P065_retained",
+  "independent_real_headline": "not_claimed"
+}

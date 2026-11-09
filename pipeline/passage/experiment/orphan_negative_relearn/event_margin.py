@@ -95,7 +95,7 @@ def make_worlds(seed: int, *, smoke: bool, workers: int):
 def teacher_event_features(teacher, worlds, *, thresholds, prominence):
     """Materialize only frozen readout inputs at P065-settled event peaks."""
     teacher.eval()
-    features, base, lanes, labels, families = [], [], [], [], []
+    features, hidden_features, base, lanes, labels, families = [], [], [], [], [], []
     seen = Counter()
     for world in worlds:
         people = world.people.unsqueeze(0).to(DEVICE)
@@ -147,6 +147,7 @@ def teacher_event_features(teacher, worlds, *, thresholds, prominence):
             if abs(float(actual_logit.sigmoid()) - decoded.confidence) > 2e-5:
                 raise AssertionError("Captured P065 peak does not match decoder confidence")
             features.append(entry_readout[sample_index].cpu())
+            hidden_features.append(hidden[0, sample_index].cpu())
             base.append(float(actual_logit))
             lanes.append(lane)
             labels.append(int(event_index in truth_events))
@@ -158,6 +159,7 @@ def teacher_event_features(teacher, worlds, *, thresholds, prominence):
         raise RuntimeError("No P065 event features found; cannot train event objective")
     data = {
         "features": torch.stack(features).to(DEVICE),
+        "hidden": torch.stack(hidden_features).to(DEVICE),
         "base_logits": torch.tensor(base, device=DEVICE),
         "lanes": torch.tensor(lanes, dtype=torch.long, device=DEVICE),
         "truth": torch.tensor(labels, dtype=torch.bool, device=DEVICE),
