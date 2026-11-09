@@ -1,0 +1,68 @@
+{
+  "collection_scope": {
+    "camera_output_size": [
+      480,
+      270
+    ],
+    "duration_seconds": 300,
+    "frozen_days": [
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13"
+    ],
+    "interval_seconds": 900,
+    "local_audit_windows": [
+      "08:00-11:00",
+      "14:00-17:00"
+    ],
+    "local_timezone": "Asia/Phnom_Penh",
+    "prediction_blind_clock_sha256": "47d8425b3098f1f85c29875a34d6cb0c1b23f9c99957d2cf7f24726edd648008",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "date": "2026-11-09",
+  "decision": "source_capture_preflight_pass_for_november9_only",
+  "kind": "fresh_school_clock_precohort_read_only_jetson_capture_cadence",
+  "limitations": "This is a one-day read-only capture preflight, not a future-day coverage guarantee. It proves source cadence from sealed timing indices, not decoded video quality or any model throughput. Clock cohort footage must be separately source-verified, prediction-blind reviewed and independently scored. No headline accuracy claim.",
+  "method": {
+    "cadence_source": "per-video timing.jsonl metadata, unique camera.frame_key and source_offset_ms, elapsed recorder monotonic clock, not MP4 header FPS",
+    "camera_gap_gate_ms": 500.0,
+    "collector": "live Jetson smartcampus-recorder status and complete audit manifests; no camera footage, predictions, actor identity or visual labels inspected",
+    "laptop_verifier_file_sha256": "17253820944d8bfeb48adbad3a92a35da1df1fd905ac3567d6096abe45a08d94",
+    "observation_time_utc": "2026-11-09T06:17:52+00:00",
+    "read_only": true,
+    "remote_code_parity_limitation": "The deployed timing module does not contain the newer laptop verifier; this was a streamed read-only diagnostic. No deployed module or service was changed.",
+    "source_timing_index_set_sha256": "5ac65881d05ce373549ecef106e90b9f3b125afb99b5d2a237a129b6b6cb9a7e",
+    "source_timing_indices_count": 12,
+    "verifier": "pipeline/recording/timing.py::measured_source_cadence and audit_source_gap_eligible, streamed from current laptop source and evaluated in-memory on the Jetson without code deployment"
+  },
+  "next": "For November 10-13, retain due and missed audit opportunities, bind paired media and timing indices, measure per-camera distinct source fps and >500ms dropouts before independent visual truth review, then score frozen candidate models only after labels close.",
+  "observed": {
+    "audit_complete": 12,
+    "both_camera_source_fps_at_least_10": 12,
+    "camera_A_fps_median": 15.0024,
+    "camera_A_fps_min": 14.9997,
+    "camera_A_worst_source_gap_ms": 167.015,
+    "camera_B_fps_median": 15.0024,
+    "camera_B_fps_min": 14.9997,
+    "camera_B_worst_source_gap_ms": 166.644,
+    "configured_high_rate_fps": 15.0,
+    "live_acquisition_fps": 15.0,
+    "marked_audits": 12,
+    "max_source_gap_at_most_500ms": 12,
+    "recorder_healthy": true,
+    "sealed": 12,
+    "storage_pressure": false,
+    "verified_source_provenance": 12
+  },
+  "production_action": "none_keep_P065",
+  "purpose": "Establish that independent clock-selected high-rate recordings can be sealed with real >=10fps source cadence on both installed cameras ahead of the November 10-13 review cohort.",
+  "schema_version": 1,
+  "scope": "12 complete marked audit recording sessions started on 2026-11-09, not any member of the unopened November 10-13 selected cohort."
+}
