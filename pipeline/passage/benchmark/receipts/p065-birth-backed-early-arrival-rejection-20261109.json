@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "passage_birth_backed_early_destination_arrival_trial",
+  "date": "2026-11-09",
+  "decision": "rejected",
+  "evaluation_stage": "synthetic_development_gate",
+  "reason": "The 200, 400 and 600 ms extensions each recovered zero additional true events in both synthetic populations. One already-reviewed real entry miss was recovered by an offline 200 ms diagnostic, but this isolated recovery cannot replace a representative synthetic safety gate. No independent holdout was opened.",
+  "source_revision_before_trial": "89d6feced2219d9e5657454f4cc464812c0ac5ca",
+  "control": {
+    "model": "P065",
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "installed_extra_arrival_ms": 0
+  },
+  "hypothesis": "An early destination count arrival with an unambiguous local tracker birth can precede a high-confidence decoded neural peak beyond the usual 350 ms support window, so extending that window only for birth-backed arrivals may recover true crossings without admitting stale count reacquisitions.",
+  "method": {
+    "experimental_extension_ms": [200, 400, 600],
+    "mechanism": "First use unchanged normal destination support. Also permit previously unavailable destination count-arrival edges between the existing lower bound and up to extra_ms earlier, only when the edge was directly birth-backed; retain original source ordering, source-motion qualification, support consumption, 3 s settlement deadline and neural logits.",
+    "zero_extension_parity": "asserted against the production synthetic settlement function for every world",
+    "trial_scene_crossing_source_sha256": "7dcf3fdacd1f547ddb37d7a7970575f156622fdd0f809521213a56b61b532dd3",
+    "trial_runner_sha256": "5ce546bde20e54e37361f15ff072a08355c73a300cc0e03f1bc04061828ae6bd",
+    "unit_test_sha256": "176a4cb846dfc38ce8cbcdab5598eb92578e34fce0f8a2bae06ef861539d82b6",
+    "focused_tests": "2 passed, including actual birth gating and preservation of ordinary arrival preference"
+  },
+  "synthetic_smoke": {
+    "seed": 2026111291,
+    "worlds": 50,
+    "truths": 53,
+    "baseline": {"tp": 29, "fp": 10, "fn": 24},
+    "extension_deltas": {"200": {"tp": 0, "fp": 0}, "400": {"tp": 0, "fp": 0}, "600": {"tp": 0, "fp": 0}},
+    "disposable_result_path_at_trial": "pipeline/passage/experiment/birth_backed_early_arrival/output/smoke.json",
+    "result_sha256": "939f557a65e73510982068349e981172818b4730fff89484e093e55cbcc7cafe"
+  },
+  "synthetic_development": {
+    "seed": 2026111292,
+    "worlds": 262,
+    "truths": 324,
+    "source_fps_values": [10, 15, 20, 30],
+    "families": "Ordinary, crowd, multi-crossing, continuous, local multiplicity, and nine fixed reconstruction family specs.",
+    "reconstruction_spec_sha256": {
+      "p019_sep29_long_blind_exit.json": "bc084602926f6c6b42f283d5555f450471dddeeb4dd463ede2d832a439079a7e",
+      "p019_long_blind_retreat_control.json": "612745e2316bbaab306141dd1a96c8f80fc7f28553f460ad33b6f3785628b6a5",
+      "p034_short_gap_entry_positive_control.json": "61ebd73c3db567003dd5e819ee507681ef6124a1a211d56d79ff879362533062",
+      "p034_short_gap_entry_observation_matched_negative.json": "1b1e1fd68bba4f151695b8430763f6cf3693bad58624980a6fc0cf4e2a33d71a",
+      "p036_outside_passby_independent_inside_emergence.json": "e9c1b098c4e584fcf2a173c39830a0d7878bf1eb6d70d69edcfe5f08d07b4596",
+      "p037_inside_camera_approach_then_exit_left.json": "52373f062d4fbcd093b93db7906baa07b4d1ca3d3a0b8d6dd3fe1abeea44378f",
+      "p038_inside_camera_approach_return_left_control.json": "3b6312898116b31729369bcd400e217886086fcb3a3ab5f66e51c2f0f6d02259",
+      "persistent_outside_inside_emergence_negative.json": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+      "persistent_outside_real_entry_positive.json": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9"
+    },
+    "baseline": {"tp": 247, "fp": 48, "fn": 77, "entry_tp": 136, "exit_tp": 111},
+    "extension_deltas": {"200": {"tp": 0, "fp": 0}, "400": {"tp": 0, "fp": 0}, "600": {"tp": 0, "fp": 0}},
+    "safety_gate": "No previously matched truths lost and no new false events, but all extensions failed the minimum two new true positives.",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.birth_backed_early_arrival.run --workers 4",
+    "disposable_result_path_at_trial": "pipeline/passage/experiment/birth_backed_early_arrival/output/development.json",
+    "result_sha256": "aa86b83803613db7c3af2aac288b7a93ba6e473176832e7a46d3383cab0cb5d9"
+  },
+  "synthetic_observation_alias_control": {
+    "seed": 2026111293,
+    "method": "Vary the inside visibility reappearance fraction across 0.47, 0.50, 0.53 and 0.5625 in independent physical entry and no-crossing P034 worlds, align procedural camera randomness, and require exact hashes of all neural features and endpoint lifecycles before scoring.",
+    "tested_pairs": 16,
+    "valid_bit_identical_opposite_truth_pairs": 10,
+    "baseline": {"positive_true_matches": 10, "negative_false_events": 11},
+    "extension_deltas": {"200": {"positive_true_matches": 0, "negative_false_events": 0}, "400": {"positive_true_matches": 0, "negative_false_events": 0}, "600": {"positive_true_matches": 0, "negative_false_events": 0}},
+    "limitation": "Six varied visibility pairs were not observation-identical and were excluded. A one-to-one positive/no-crossing alias proves information ambiguity, not its prevalence in real school footage.",
+    "disposable_result_path_at_trial": "pipeline/passage/experiment/birth_backed_early_arrival/output/alias_probe.json",
+    "result_sha256": "ebaf93e18b02fe9ce6352be210d8f9637ecd161b40dbc569366d28ac5237a8e3"
+  },
+  "reviewed_real_diagnostic_only": {
+    "session_id": "20261105_073819_8e1d2510",
+    "truth": "entry",
+    "frozen_source": "pipeline/passage/benchmark/receipts/fresh-trigger-diagnostic-p065-20261108.json",
+    "outside_departure_ms": 2332.635,
+    "inside_birth_backed_arrival_ms": 2632.946,
+    "decoded_neural_evidence_ms": 3099.23,
+    "birth_to_evidence_ms": 466.284,
+    "p065": {"tp": 0, "fp": 0, "fn": 1},
+    "offline_extension_200_ms": {"tp": 1, "fp": 0, "fn": 0},
+    "event_support": "Confirmed with outside departure at 2332.635 ms and inside arrival at 2632.946 ms; no threshold, learned weight, ground truth or input observation was changed.",
+    "scope": "One consumed reviewed-real diagnostic, not candidate selection or a representative accuracy estimate.",
+    "disposable_result_path_at_trial": "pipeline/passage/experiment/birth_backed_early_arrival/output/real_diagnostic.json",
+    "result_sha256": "917e6ff7805cd130b29bbf8a827d9302819b62f4295f21bddfa0bf93ccd7afd5"
+  },
+  "limitations": [
+    "The existing synthetic population can have late maximum logits relative to destination births while P065 settles earlier decoded peaks; maximum-logit lateness is not proof of the target failure.",
+    "The development population failed to reproduce a missed true event that an earlier birth-backed destination window could rescue. Increasing the window on that population would measure an inactive intervention.",
+    "No candidate passed synthetic development; independent synthetic holdout, full reviewed-real regression, Jetson runtime qualification and the November 10–13 fresh school truth remain unopened or unmeasured."
+  ],
+  "next_decision": "Do not retain an active alternate runtime. If revisiting, first procedurally reproduce the actual decoded-peak-to-birth timing miss with a valid outside departure and matched physical no-crossing controls, then freeze fresh synthetic selection and holdout seeds before choosing a window. Prioritize observability and camera-local event evidence where current inputs are aliased. Preserve the fresh clock cohort's prediction blindness.",
+  "data_retention": "The runner, temporary runtime extension and ignored raw outputs are retired after rejection. This committed receipt retains the deciding counts, source hashes, input family hashes and diagnostic details; listed disposable paths are provenance only.",
+  "real_data_used_to_select_parameters": false,
+  "production_action": "none_P065_retained"
+}
