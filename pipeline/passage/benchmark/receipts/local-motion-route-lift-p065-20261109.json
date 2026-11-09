@@ -1,0 +1,387 @@
+{
+  "base": "unchanged production detector, TrackTrack, topdown pose and P065",
+  "counts": {
+    "fn": 8,
+    "fp": 4,
+    "tp": 1
+  },
+  "event_actor_credit_tolerance_ms": 250,
+  "kind": "frozen_synthetic_doorway_flow_original_P065_RGB_replay",
+  "limitations": "Synthetic sources with physically predeclared actor-specific truth, not independent real-world accuracy. Original detector is run offline on the laptop, not a loaded Jetson throughput test.",
+  "production_action": "none_P065_retained",
+  "results": [
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1981.320032
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 94,
+      "perception_seconds": 2.358,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "27c6be9c4407ecef868820adf8c25d1a6009450a2f6e941cea17ab55466566ab",
+      "source_rgb_sha256": "bcdc055b30d2b8b54fa3c44bf251a8700886c93fc78fa4db886af119099b4db4",
+      "synthetic_case": "motion-route-lift-2026112901"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 110,
+      "perception_seconds": 2.465,
+      "physical_arm": "control",
+      "source_manifest_sha256": "45534f4997d404f2426fa3a6d964f78d475222d86f0f0e637ca1d976d569041b",
+      "source_rgb_sha256": "bbc4d818b2e9ea87711f6059f54f490feb94e0f89d229546613bad8493282398",
+      "synthetic_case": "motion-route-lift-2026112901"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1781.32005
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 105,
+      "perception_seconds": 2.368,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "6e3290e3aca8a5d90d5d216e4a20b1a520274ae0b4160ef0d16c71e6b63ebefb",
+      "source_rgb_sha256": "6e63f9c8f02d9c2b725319fd6ce11834f46d1bfd4d482c4954234e0ee0619675",
+      "synthetic_case": "motion-route-lift-2026112903"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 1780.850122
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 116,
+      "perception_seconds": 2.262,
+      "physical_arm": "control",
+      "source_manifest_sha256": "4547ed172a6cd0caa2a673edfddc4f9864aef113721f019f00d10f3ba31a2b74",
+      "source_rgb_sha256": "c5da11d7dd930265ce7a54bc9eafa9031c22e1bb34767818a25eeea70585980f",
+      "synthetic_case": "motion-route-lift-2026112903"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 2314.653384
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 18,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 97,
+      "perception_seconds": 2.48,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "41cd129acd9361ba5ba2db22412cd93e06adf63d52e1c5f62cd47dd50c9c4d1e",
+      "source_rgb_sha256": "041057d138b24573b1989220c4ee4e6410bfd1bb7ff15888135eb28cfff1a1f1",
+      "synthetic_case": "motion-route-lift-2026112905"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1700.0
+          }
+        ]
+      },
+      "actor_truth": [],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1700.0
+        }
+      ],
+      "inside_source_track_rows": 18,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 117,
+      "perception_seconds": 2.683,
+      "physical_arm": "control",
+      "source_manifest_sha256": "db6116cdc4761be73a0c98070f48c839310d7ebd2c9f1c60e8ab38ec772c5ff0",
+      "source_rgb_sha256": "8e897390287aaaa059ac399c824de87761210ec94539a0a8dd4ad710bcfeb95b",
+      "synthetic_case": "motion-route-lift-2026112905"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1914.653403
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 15,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 105,
+      "perception_seconds": 2.391,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "910f84e84001e8b355db832b75ec643af8d98ed9cf4703fa4798acfe69546793",
+      "source_rgb_sha256": "4c16dc8df5d4d377a32afce9b4dd08cf02ee59bb4f2edf4a6e5219cb708d6777",
+      "synthetic_case": "motion-route-lift-2026112907"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1366.667
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 1914.183455
+        }
+      ],
+      "events": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 1366.667
+        }
+      ],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 122,
+      "perception_seconds": 2.361,
+      "physical_arm": "control",
+      "source_manifest_sha256": "4729afc7163e27011a5cded3683eb8452eeaee21de05459daf83371d4937b2e0",
+      "source_rgb_sha256": "fac4ef3ca9c20901907d09fd493088e838e69fb7e1cfbdcaa53b514573a66727",
+      "synthetic_case": "motion-route-lift-2026112907"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 1647.986699
+        }
+      ],
+      "events": [],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 76,
+      "perception_seconds": 2.085,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "aa652b3aa1382ecd204e7b65f47dd6e79aafe4d8c36cb19a230c132263419008",
+      "source_rgb_sha256": "281a0190f4e1a6e7723dfea537c16b401b86b763b7969e39519705668c484afa",
+      "synthetic_case": "motion-route-lift-2026112909"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "actor_truth": [],
+      "events": [],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 96,
+      "perception_seconds": 2.196,
+      "physical_arm": "control",
+      "source_manifest_sha256": "de3f82ab4078ddeb07593960df26e6eb943f736ef1d0713689d8e5ce89b4fc57",
+      "source_rgb_sha256": "6d61daae500aa32cc8580ab8ab29ab14c9ce098163ece62150361c618affa1ed",
+      "synthetic_case": "motion-route-lift-2026112909"
+    },
+    {
+      "actor_credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [
+          {
+            "emitted_ms": 2233.333,
+            "error_ms": 118.68,
+            "physical_actor": "target"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "timestamp_ms": 1833.333
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 2114.653403
+        }
+      ],
+      "events": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 1833.333
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 2233.333
+        }
+      ],
+      "inside_source_track_rows": 20,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 122,
+      "perception_seconds": 2.433,
+      "physical_arm": "positive",
+      "source_manifest_sha256": "44eb78e33a844782f41ebc0e48b2f85c93a430ead7dc5f57719f6bcdf5633ed6",
+      "source_rgb_sha256": "52120957eeec0a1a26d6dcfb4593c597e0ba317f100d1172c615f5d863eb7eb8",
+      "synthetic_case": "motion-route-lift-2026112911"
+    },
+    {
+      "actor_credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [
+          "target"
+        ],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "exit",
+            "timestamp_ms": 1100.0
+          }
+        ]
+      },
+      "actor_truth": [
+        {
+          "actor_id": "target",
+          "direction": "exit",
+          "timestamp_ms": 2114.183455
+        }
+      ],
+      "events": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 1100.0
+        }
+      ],
+      "inside_source_track_rows": 19,
+      "model": "p065_original_detector",
+      "model_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "observation_rows": 127,
+      "perception_seconds": 2.405,
+      "physical_arm": "control",
+      "source_manifest_sha256": "14406e3190f220441a0d33b1879828adacb3a6e2cfd00428baefffefbdb27d8d",
+      "source_rgb_sha256": "0063bda3ef69fdd6aa8030337e5e0b7793cec88ffd86601162f9777b7114fbee",
+      "synthetic_case": "motion-route-lift-2026112911"
+    }
+  ],
+  "source_freeze_sha256": "90966472c53113c3c8a25bfdc5ce86e7d2a0c42fd76081522d988b0d84de3e26"
+}

@@ -1,0 +1,84 @@
+{
+  "actor_identification_used": false,
+  "all_synthetic_events_recredited": true,
+  "cross_camera_identity_association_used": false,
+  "date": "2026-11-09",
+  "decision": "retain_v3_as_research_entry_candidate_not_deployable",
+  "frozen_candidate_commit": "f7489db8",
+  "frozen_models_reused_unchanged": true,
+  "kind": "route_diverse_rgb_entry_motion_independent_synthetic_gate_v3",
+  "limits": [
+    "Six new synthetic entry/control pairs, not 200 independently reviewed school physical crossings or 102 reviewed hard-negative minutes.",
+    "Three controls have true exits but the challenger cannot count exits: these are wrong-entry controls only.",
+    "The new goal-walk heldout shares a generator family with consumed broad-route training, although seeds, scale and source timing are independent.",
+    "No school-cohort review, no loaded Jetson FPS proof, no crowd event-multiplicity credit, no real privacy/accuracy validation.",
+    "Real-world accuracy and deployment qualification remain unknown, and event settlement lag is approximately 1.3 seconds in this synthetic gate."
+  ],
+  "next": "Add an exit-direction event head and broader independent crowd/retreat/entry/exit controls before costly Jetson throughput work. Independently review the frozen November 10-13 school cohort before opening model predictions and making any 99/95 claim.",
+  "no_holdout_threshold_or_architecture_retuning": true,
+  "plan": "pipeline/passage/benchmark/receipts/local-motion-route-lift-source-plan-20261109.json",
+  "plan_sha256": "e6bd9a938acc783b1ffe790f27232898d5cc2a97a75de6e9e1a1ea06c9282266",
+  "production_action": "none_keep_P065",
+  "reason": "Additional consumed physical route diversity, without changing model architecture or event threshold, recovers six of six independently frozen goal-walk synthetic entries with zero false entries, compared with one of six for the original frozen RGB candidate. Full entry/exit qualification and real-school evidence remain missing.",
+  "source": "pipeline/passage/benchmark/receipts/local-motion-route-lift-source-freeze-20261109.json",
+  "source_bound_commit": "a179e2ff",
+  "source_sha256": "90966472c53113c3c8a25bfdc5ce86e7d2a0c42fd76081522d988b0d84de3e26",
+  "threshold": 0.8,
+  "training": "26 consumed synthetic physical entry/control families, 52 scenes; includes six consumed goal-walk/true-exit controls; 65 epochs and identical code to v2, no threshold search on reserved 20261129 families",
+  "unchanged_P065": {
+    "all_directions": {
+      "fn": 8,
+      "fp": 4,
+      "tp": 1
+    },
+    "entry_positive_arms_only": {
+      "fn": 5,
+      "fp": 1,
+      "tp": 1
+    },
+    "exit_or_retreat_control_arms": {
+      "fn": 3,
+      "fp": 3,
+      "tp": 0
+    },
+    "fair_comparison_note": "P065 handles entry and exit. The new challenger is entry-only, so compare the six entry-positive arms separately; physical-exit control recall is not credited to the entry challenger.",
+    "raw_result": "pipeline/passage/benchmark/receipts/local-motion-route-lift-p065-20261109.json",
+    "raw_result_sha256": "61f2333a51bdd102fd3a5da7813d7df035f46ede0c8d841a8a776ec2f6912061"
+  },
+  "v2": {
+    "entry_counts": {
+      "fn": 5,
+      "fp": 0,
+      "tp": 1
+    },
+    "false_entries_on_control_exited": 0,
+    "false_entries_on_control_retreated": 0,
+    "model_sha256": "a205e1ea60d8142bc7a7e6275ae3b9115798e39db3f7b61b6f88dd4752d48cf0",
+    "raw_result": "pipeline/passage/benchmark/receipts/local-motion-route-lift-v2-comparison-20261109.json",
+    "raw_result_sha256": "d266baf22c88d6986742b29182f20d71077f0de5fad080df5343ec50c53fb820"
+  },
+  "v3": {
+    "entry_counts": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 6
+    },
+    "event_settlement_latency_range_ms": [
+      1285.347,
+      1352.013
+    ],
+    "event_settlement_minus_physical_entry_ms": [
+      1352.013,
+      1352.013,
+      1285.347,
+      1352.013,
+      1285.347,
+      1352.013
+    ],
+    "false_entries_on_control_exited": 0,
+    "false_entries_on_control_retreated": 0,
+    "model_sha256": "d313838d39c6987f61b41a75299e26faae18a9f83f675e5c597dbe4d32621dcf",
+    "raw_result": "pipeline/passage/benchmark/receipts/local-motion-route-lift-v3-heldout-20261109.json",
+    "raw_result_sha256": "7e2b535c930fc57c028041114ce6d519c14e1b92f0dc8508e51c5960fcf9d189"
+  }
+}
