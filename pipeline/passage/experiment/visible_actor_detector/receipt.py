@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
 
+from pipeline.passage.benchmark.synthetic_replay_audit import audit
 from pipeline.passage.training.actor_masks import validate_visible_actor_masks
 from pipeline.passage.training.rendered_observation import rendered_frame_set_sha256
 
@@ -51,31 +51,26 @@ def build(output: Path) -> dict:
                for path in (oracle_gate, second_oracle_gate))
 
     replays = [_json(path) for path in raw_replays]
+    audited = audit(source_path, raw_replays, gate_path=gate_path)
     rows = [row for replay in replays for row in replay["rows"]]
     assert len(rows) == 6
     assert {row["family"] for row in rows} == set(gate["holdout_families"])
-    assert all(replay["source_freeze_sha256"] == _sha(source_path) for replay in replays)
-    counts = {}
-    for model in ("original", "challenger"):
-        values = Counter()
-        for row in rows:
-            for metric in ("tp", "fp", "fn"):
-                values[metric] += row[model]["actor_credit"][metric]
-        counts[model] = {metric: values[metric] for metric in ("tp", "fp", "fn")}
+    counts = audited["counts"]
     assert counts == {"original": {"tp": 0, "fp": 4, "fn": 3},
                       "challenger": {"tp": 0, "fp": 6, "fn": 3}}
 
     oracles = [_json(path) for path in oracle_paths]
-    assert all(result["source_freeze_sha256"] == _sha(source_path) for result in oracles)
+    oracle_audited = audit(
+        source_path, oracle_paths,
+        families={result["family"] for result in oracles},
+    )
     assert {result["family"] for result in oracles} == {
         _json(path)["family"] for path in (oracle_gate, second_oracle_gate)
     }
-    oracle_counts = {}
-    for name in ("original", "oracle_visible_person"):
-        oracle_counts[name] = {
-            metric: sum(result["counts"][name][metric] for result in oracles)
-            for metric in ("tp", "fp", "fn")
-        }
+    oracle_counts = {
+        "original": oracle_audited["counts"]["original"],
+        "oracle_visible_person": oracle_audited["counts"]["challenger"],
+    }
     assert oracle_counts == {
         "original": {"tp": 0, "fp": 1, "fn": 2},
         "oracle_visible_person": {"tp": 0, "fp": 1, "fn": 2},

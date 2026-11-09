@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-09",
+  "decision": "keep_reusable_auditor",
+  "elapsed_seconds_final_pixel_verified_audit": 4.113,
+  "existing_receipt_byte_identical_after_refactor": true,
+  "existing_source_freeze_sha256": "20839b45f09ac5a44ee3e19a304fb9dcd58744758e0fc851ba774e1e9879bf03",
+  "gate_passed": false,
+  "implementation": "One benchmark command reads immutable source freezes, predeclared holdout family gates and any number of saved replay shards. Recomputes the existing 250ms one-to-one physical actor credit from the raw event timestamps, verifies all true-crossing and matched no-crossing arms, rejects source/model/Passage-checkpoint drift, checks saved totals and prints the precision preservation gate. Optional decoded-RGB frame-set verification prevents changed pixels from masquerading as original sources.",
+  "integrated_experiment_receipt": "pipeline/passage/experiment/visible_actor_detector/receipt.py",
+  "integrated_experiment_receipt_sha256": "011e2c4c01516f6c057a8b909f3ded9026de7e8bdd8340fd9ebb290de6eace74",
+  "kind": "reusable_source_bound_synthetic_paired_event_auditor_workflow",
+  "limitations": "Synthetic only, not independent reviewed-real accuracy. Original synthetic family was already consumed. This audit validates saved events against frozen physical truth; it cannot prove a model was never trained on held-out sources or that a synthetic physical label matches real-world optics. Real cohorts remain sealed until visual truth is independently frozen.",
+  "oracle_event_scores": {
+    "challenger": {
+      "fn": 2,
+      "fp": 1,
+      "tp": 0
+    },
+    "original": {
+      "fn": 2,
+      "fp": 1,
+      "tp": 0
+    }
+  },
+  "physical_event_scores": {
+    "challenger": {
+      "fn": 3,
+      "fp": 6,
+      "tp": 0
+    },
+    "original": {
+      "fn": 3,
+      "fp": 4,
+      "tp": 0
+    }
+  },
+  "predeclared_gate_sha256": "e4c2169507a527385ec7116c253beee16c5edfa5e2bbc82d30bda68b9fe2059c",
+  "problem": "Repeated RGB detector/P065 replay and manually summing physical event credit slowed comparisons and allowed a 7-versus-6 false-event error in a prior summary. Missing physical-control shards, source hash drift, mismatched model artifacts and stale stored credit need to fail before research claims.",
+  "production_action": "none_keep_P065",
+  "saved_12_model_scene_replay_perception_seconds_without_setup_or_scoring": 25.015,
+  "schema_version": 1,
+  "source_check": "Six positive/control scenes, 12 model-scene rows, exact RGB SHA from all source PNGs; oracle check on four scenes, 8 model-scene rows. All manifest, actor truth, model binding and stored-credit checks passed.",
+  "speed_interpretation": "Saved perception-only time is 25.015 seconds across the same 12 model-scene runs. The audit uses no model forward passes; audit wall-time is local measured 4.113 seconds including process startup and source PNG hashing. This is not a matched total benchmark of live model replay.",
+  "tested_replay_sha256": [
+    "aa541f36e3e2b7ff4303321ea1990ec6d4cfa4d3378674f8a63e199b39317d85",
+    "65d83578e15f577a1d633fd8b1a6e91bebc0bf754b188dd1397a0746564bfc67"
+  ],
+  "tests": "pipeline/passage/benchmark/test/test_synthetic_replay_audit.py",
+  "tests_sha256": "ce5951ee8d27640365fbcda9db93de359d89da94295cc4ec9e78a7183eacf9a3",
+  "tool": "pipeline/passage/benchmark/synthetic_replay_audit.py",
+  "tool_sha256": "2004081f159a6ef14140d205cf2cec46f6a38d9770fe5c96d8cdebd8eef96c3b",
+  "verification": "19 focused tests passed across auditor and existing detector/oracle units. Mutation tests detect altered true/false counts, wrong physical truth, missing or duplicated arms, wrong model or source SHA, invalid timestamps, mismatched checkpoint partitions and post hoc family selection.",
+  "verified_audit_result_sha256": "d2e1378a000f295f4a22a2e7fa24d35ca3dc059c5cb05dfbd70c9631440191d8",
+  "verified_oracle_result_sha256": "f441c502be563162f91886e86582aeefd4e0e4bc28acc368289dededf219af25"
+}
