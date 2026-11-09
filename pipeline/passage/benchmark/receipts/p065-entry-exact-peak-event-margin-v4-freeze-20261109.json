@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_entry_exact_peak_event_margin_v4_freeze",
+  "date": "2026-11-09",
+  "stage": "synthetic_only_frozen_before_full_train_and_development",
+  "question": "Can changing only the existing 130 entry readout parameters at actual decoder peaks preserve true settled events while removing false entries from physically distinct same-side activity?",
+  "prior_failure": "V1/V2 and matched-pair V3 framewise focal training learned global entry suppression, losing up to 14 correct events on independent synthetic development. No real labels entered optimization or model selection.",
+  "technical_correction": "A P065 decoded peak is sampled at evidence_timestamp_ms + 700ms; settlement may rewrite event timestamps using count support edges. V4 captures the exact decoded peak in a read-only settlement subclass, asserts parity with normal settled events, original readout parity and decoder confidence.",
+  "source": {
+    "path": "pipeline/passage/experiment/orphan_negative_relearn/event_margin.py",
+    "sha256": "b57833ec3ad1536bb874ad16902f540049810c0eaa2559283ca8906f7c48b22e"
+  },
+  "p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "deployed_control": true
+  },
+  "synthetic_families": {
+    "positive_sha256": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9",
+    "negative_sha256": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+    "positive_path": "pipeline/passage/training/reconstructions/persistent_outside_real_entry_positive.json",
+    "negative_path": "pipeline/passage/training/reconstructions/persistent_outside_inside_emergence_negative.json"
+  },
+  "population": {
+    "train_seed": 2026111161,
+    "development_seed": 2026111162,
+    "train": "0.002 scale, 24 multi,24 continuous,24 local,48 dense plus 80 true-entry and 80 independent no-crossing reconstructions",
+    "development": "0.001 scale,16 multi,16 continuous,16 local,32 dense plus 48 true-entry and 48 independent no-crossing reconstructions",
+    "fps": [
+      10,
+      15,
+      20,
+      30
+    ],
+    "independent_holdout": "unopened; only freeze and run after selection passes"
+  },
+  "learning": {
+    "teacher": "P065 full encoder and complete exit expert frozen",
+    "trainable": "entry head final linear 2x64 weights and 2 biases (130 params)",
+    "objective": "positive events cannot fall below teacher event peak logit+0.15; false event peak logit must fall below original lane threshold-0.15",
+    "positive_loss_weight": 6.0,
+    "l2": 0.002,
+    "optimizer": "AdamW 0.005",
+    "epochs": 60,
+    "evaluate_epochs": [
+      1,
+      5,
+      10,
+      20,
+      40,
+      60
+    ],
+    "model_seed": 2026111164
+  },
+  "selection": {
+    "score": "exact production decoder plus settlement, same source cadence",
+    "minimum_criteria": "No loss of previously matched P065 truths, no fewer total TPs, no new broad FP, at least 2 fewer target negative FP and 4 fewer total FP. If no epoch qualifies, keep epoch zero P065.",
+    "real_data": "not_used_or_opened"
+  },
+  "smoke": {
+    "worlds_train": 35,
+    "worlds_dev": 35,
+    "true_entry_events_train": 23,
+    "false_entry_events_train": 6,
+    "target_false_entry_events_train": 3,
+    "baseline": {
+      "total": {
+        "tp": 29,
+        "fp": 6,
+        "fn": 17,
+        "worlds": 35
+      },
+      "broad": {
+        "tp": 29,
+        "fp": 3,
+        "fn": 17,
+        "worlds": 29
+      },
+      "negative": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "worlds": 6
+      }
+    },
+    "epoch1": {
+      "epoch": 1,
+      "train_loss": 1.463644,
+      "train_parts": {
+        "true_pulse_penalty": 0.022499997168779373,
+        "false_pulse_penalty": 1.328643798828125
+      },
+      "metrics": {
+        "total": {
+          "tp": 29,
+          "fp": 5,
+          "fn": 17,
+          "worlds": 35
+        },
+        "broad": {
+          "tp": 29,
+          "fp": 3,
+          "fn": 17,
+          "worlds": 29
+        },
+        "negative": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "worlds": 6
+        }
+      },
+      "lost_matched_truths": 0,
+      "eligible": false
+    },
+    "result_path": "pipeline/passage/experiment/orphan_negative_relearn/output/event-margin-smoke.json",
+    "result_sha256": "f089a49a1a197e93ecbfcd62946086d2a440c01e5dfcd8f90bb2b7b14e72cb41",
+    "decision": "technical_source_parity_and_first_update_shows_one_target_FP_reduction_with_no_lost_TP; full gate not met on small smoke"
+  },
+  "limits": "No guarantee that frozen head distinguishes hidden physical identities, no real deployment or reviewed-real outcome permitted before synthetic independent gate. Do not tune thresholds on consumed development.",
+  "production_action": "none_P065_retained"
+}
