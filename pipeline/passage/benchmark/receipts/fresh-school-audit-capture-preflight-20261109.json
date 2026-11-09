@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "passage_precohort_blind_audit_capture_quality_preflight",
+  "date": "2026-11-09",
+  "decision": "source_transport_ready_truth_and_attendance_unverified",
+  "evaluation_stage": "precohort_read_only_capture_health",
+  "scope": "Three November 9 audit recordings, outside the frozen November 10-13 school cohort. Only source acquisition, anonymous camera-local track counts and a static field-of-view check were examined. No prediction or school-cohort truth was opened.",
+  "method": "Inspect completed recorder manifests and their source-bound samples.jsonl and timing.jsonl. Count distinct (engine_run_id, frame_index) per camera, check capture timestamp gaps, queue drops and recording availability. Cross-check one session with the existing passage-review inspect source-cadence verifier. No encoded-FPS-only claim.",
+  "sessions": [
+    {
+      "session_id": "20261109_080018_14c24257",
+      "started_at_utc": "2026-11-09T01:00:18.879+00:00",
+      "duration_seconds": 300.039,
+      "manifest_sha256": "c54efaad81d1ac13947227acc16436ab7a7be8e11363a506ddb7b9dcd88a873a",
+      "samples_sha256": "474990994355a128c66e52176e716dd2b82310fa34eeb6b73540cff9e24990ef",
+      "timing_sha256": "64c5870188d30adb995f62e7ea8dcbea4780a23d1c1219febaebadd6c0881c52",
+      "camera_a_distinct_frames": 4500,
+      "camera_b_distinct_frames": 4500,
+      "source_fps_per_camera_rounded": 15.0,
+      "max_source_gap_ms": {"A": 100.4, "B": 133.3},
+      "dropped_pairs": 0,
+      "camera_local_person_track_samples": {"A": 0, "B": 0}
+    },
+    {
+      "session_id": "20261109_081352_492c1fab",
+      "started_at_utc": "2026-11-09T01:13:52.823+00:00",
+      "duration_seconds": 300.01,
+      "manifest_sha256": "028f61ccc5988506d8e3e62448bb566523c9b733718544357ccc53fd631414e6",
+      "samples_sha256": "6872de30272a44c90622659422ca96aa50ffe33130810cd68cb80797ab9d5b76",
+      "timing_sha256": "51ba8e98cffd43dff980c5ded959bc9b5605081147e890632b40451c63d17956",
+      "camera_a_distinct_frames": 4500,
+      "camera_b_distinct_frames": 4500,
+      "source_fps_per_camera_rounded": 15.0,
+      "max_source_gap_ms": {"A": 103.7, "B": 100.6},
+      "dropped_pairs": 0,
+      "camera_local_person_track_samples": {"A": 0, "B": 0}
+    },
+    {
+      "session_id": "20261109_083329_d03790b5",
+      "started_at_utc": "2026-11-09T01:33:29.546+00:00",
+      "duration_seconds": 300.037,
+      "manifest_sha256": "5c5a55aab5fcb7da4650896ab179fb5a4491bc5ee78a7688f5cebbf9c9a553f0",
+      "samples_sha256": "45115adff804823f4e1a7dc5b4cf435caa1366164018b7dd1a4366b772a7a67a",
+      "timing_sha256": "57c4213c5bf3527596cfb1c3b9658cea70bb94f80f6dac467d180a349814c23a",
+      "camera_a_distinct_frames": 4500,
+      "camera_b_distinct_frames": 4500,
+      "source_fps_per_camera_rounded": 15.0,
+      "max_source_gap_ms": {"A": 103.8, "B": 101.1},
+      "dropped_pairs": 0,
+      "camera_local_person_track_samples": {"A": 0, "B": 0}
+    }
+  ],
+  "joint_observations": {
+    "complete_five_minute_audit_recordings": 3,
+    "total_recorded_minutes": 15,
+    "per_camera_unique_source_frames": 13500,
+    "repeated_samples": 0,
+    "total_recording_pair_drops": 0,
+    "writer_full_events": 0,
+    "independently_verified_minimum_source_fps": 15.002698801773896,
+    "recordings_with_any_camera_local_person_tracks": 0,
+    "interpretation_of_zero_tracks": "No person tracks were recorded in these three selected periods. This does not prove that nobody attended school, that the detector is accurate, or that no crossing occurred outside the camera fields of view. It gives no crossing or hard-negative truth without full pixel review.",
+    "field_of_view": "A static six-frame contact sheet was inspected from the second audit. Camera geometry and doorway coverage remain uncalibrated; no measurable overlap or crossing visibility claim is made. No image is retained in this receipt."
+  },
+  "device_health_at_check": {
+    "services": {"engine": "active", "recorder": "active"},
+    "recorder_health_allowed": true,
+    "recorder_storage_pressure": false,
+    "free_gib_approx": 26.79,
+    "configured_reserve_gib": 24.0,
+    "installed_model": "P065 unchanged"
+  },
+  "frozen_cohort": {
+    "selection_receipt": "pipeline/passage/benchmark/receipts/fresh-school-clock-cohort-20261110-13-freeze-20261108.json",
+    "clock_minute_cells": 1440,
+    "integrity_check": "passed on November 9; no qualifying reviewed school-cohort truth yet",
+    "candidate_blind": true
+  },
+  "limitations": [
+    "A clean source cadence is not a loaded Jetson inference-capacity test, a human attendance confirmation, or a count of visibly reviewed crossing truths.",
+    "The three tested periods are from one morning, outside the independently frozen school cohort. They cannot establish three attended days, 200 crossings, 102 fully reviewed hard-negative minutes or real 99% precision and 95% recall.",
+    "Recorder audit opportunities and saved files must be joined for each frozen day; a successful start is not automatically a complete or fully usable recording."
+  ],
+  "next_action": "Keep the November 10-13 clock sample prediction-blind. Verify sealed paired media and per-camera distinct source FPS as it arrives, then review complete clock-selected spans before opening baseline or challengers. If attended-day, crossing or negative-minute coverage is deficient, freeze an extension before looking at its footage. Separately obtain physical door-plane coverage evidence rather than inferring it from synthetic track aliases.",
+  "production_action": "none_P065_retained",
+  "real_accuracy_claim": null
+}
