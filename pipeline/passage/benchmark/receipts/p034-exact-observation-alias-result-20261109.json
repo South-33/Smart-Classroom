@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p034_exact_physical_observation_alias_information_result",
+  "date": "2026-11-09",
+  "decision": "confirmed_irreducible_observation_alias_on_independent_synthetic_physical_counterfactuals",
+  "control_model": "P065 unchanged",
+  "precommit": {
+    "source_revision": "557a262b",
+    "receipt": "pipeline/passage/benchmark/receipts/p034-observation-identifiability-freeze-20261109.json"
+  },
+  "population": {
+    "seed": 2026111285,
+    "matched_pairs": 16,
+    "physically_real_true_entries": 16,
+    "physically_independent_no_crossings": 16,
+    "pair_observation_contract": "same camera seed and model-visible timestamps, pose boxes, local motion histories, masks, camera meta, lifecycle features and endpoint supports; no synthetic actor identity supplied to P065"
+  },
+  "results": {
+    "bitwise_identical_pair_tensors": 16,
+    "identical_endpoint_support_histories": 16,
+    "unique_observation_fingerprints": 16,
+    "control_replay": {
+      "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "identical_prediction_under_both_physical_truths": true,
+      "worlds_per_arm": 16,
+      "positive_truths": 16,
+      "negative_truths": 0,
+      "emitted_events_per_arm": 16,
+      "positive_true_matches": 16,
+      "negative_false_events": 16,
+      "worlds_with_entry_prediction_per_arm": 16,
+      "note": "This is an adversarial 50/50 synthetic pair population, not real-school accuracy."
+    },
+    "conditional_precision_on_balanced_counterfactual_population": 0.5,
+    "conditional_recall_on_true_arm": 1.0
+  },
+  "source_binding": {
+    "path": "pipeline/passage/training/observation_aliases.py",
+    "sha256": "d366189700cdd0832abf18eae211fe639cd60ddcc5d562168e47f08dc6fb0116",
+    "result_path": "pipeline/passage/training/output/physical-p034-observability-2026111285.json",
+    "result_sha256": "22fc488e7c81ed65c3919421d32271e9a721ba97cc05415e76348aa3cd523725"
+  },
+  "inference": "Any deterministic or stochastic Passage model with only these current observations must make identical per-pair decisions. No classifier can simultaneously recover the true entry and suppress the physically different but observation-identical no-crossing counterpart. On the deliberately equal-prevalence counterfactual population, any nonzero entry-recovery decision has precision at most 50%. This is not an estimate of how often aliasing occurs at the school.",
+  "limitations": [
+    "The paired scenes intentionally share procedural camera parameters and have a matched short blind interval. This does not prove observed real scenes are indistinguishable or quantify real prevalence.",
+    "No fresh reviewed-real truth was used or opened. This result cannot itself qualify a better model, lower real thresholds, or establish real-school headline accuracy."
+  ],
+  "next_decision": "New reliable physical evidence is needed for these aliases: investigate actual camera blind-zone coverage and/or a directional doorway occupancy sensor, while separately improving observable near-camera cases. Keep currently frozen Nov10-13 review blind and P065 production.",
+  "production_action": "none_P065_retained"
+}
