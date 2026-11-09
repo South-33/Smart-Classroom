@@ -1,0 +1,308 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "1ad390099197135ace9fb6e86979920c547265ffa5c20af41a08c31a884ef7a4",
+          "manifest_sha256": "f58c143ac5c557901830100bc101f31867d505e00f2f69d7a26ffc9451ce031e",
+          "scene": "local-motion-2026112501/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "c6844d0089589c1305b9dd25710c1ef0c386b5a241ae79f7b257c80dc5f8eb64"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "6aef28937cfbd9a56feef788276b2f772b51dc66f0942ca1d9cb7f4f87ea791d",
+          "manifest_sha256": "f76433c5344af822f7af5fd3a5ed2ce9af861defa0cd4debd9c44726e01a9946",
+          "scene": "local-motion-2026112501/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1487.973514
+          },
+          "visible_mask_sha256": "780156eb9cefaae3855e1e91151aa3461174d210f61a7f4f6c78b8a2e936a366"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112501",
+      "outside_interference": "outside_left",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "3a1b6babc25e885725bc15455bce64dbb1f2a309def377aa8e5fc2f71a0d4978",
+          "manifest_sha256": "847f08da93927de26cc3ab5812615b2f92033d0241369fb6e6f69eba997436b0",
+          "scene": "local-motion-2026112503/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "b3698be4acec716f15148058147b7f0ae5bf254ff2b6d9e93d545224ceb10462"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "7e808b3d955cf3033ede9545e796710c7c634d59639774806c7448148212c77c",
+          "manifest_sha256": "42efd5301bca1e508835095e5cf8ef23c11385608de82bbc184b10d899e1b59c",
+          "scene": "local-motion-2026112503/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1488.680186
+          },
+          "visible_mask_sha256": "37fdcfe19a09ff36d7af851ab9bb2488f6339394fe9e24d7b8a772f5f68ad21a"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112503",
+      "outside_interference": "none",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "748273f3aa080eb0e2846d144c73dc0e91a59a4ee4a4f91a9af05eb5c1f5dcaf",
+          "manifest_sha256": "e11448f45ed3f73befa645c41d98364ff6bafeb232285be7fa62ea4b70cb09ed",
+          "scene": "local-motion-2026112505/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "6ad300e431c1c306a0f6dc3ce7e8c0544e22deac3ffa11b4d82816e1e808ca6c"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "61dfd498001b066b652e8f816cdba6b24dec3ecce38f5e3474fd7aa94757e5ae",
+          "manifest_sha256": "a8cdf46b722f941154fbfb320964c74f765641ff0bb3a823afcf14598e986ddb",
+          "scene": "local-motion-2026112505/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1472.958352
+          },
+          "visible_mask_sha256": "d33aae6fa886dfc566489a7dd96081dd767943e737108dcfed0f4052a5157c6e"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112505",
+      "outside_interference": "outside_two",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "88d1e0eb0fcda53dda3299c1f2be9abf8741ab94992185ae7e08d6aee51bd27e",
+          "manifest_sha256": "537fc8846a578c95bf406ae19e95d2d86e63a703273ddc86110f8882299ebda0",
+          "scene": "local-motion-2026112507/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "e63af3a64e2735ad789ebdf783de6c5fff490e5721ab7fea31d6c06e68737afc"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "159d6c1e15bb9e2b317e6c9dc8a34b6c3966a83aaa67256133d57fad509f7d3f",
+          "manifest_sha256": "60c159a25178105a49b318d257b0028edff2e8fe61825e0cf9f7a33fc9c5f839",
+          "scene": "local-motion-2026112507/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1466.569335
+          },
+          "visible_mask_sha256": "7b40ed81fd6cf205b485b6b0fdeb51c25409862ef3dcdb5dd50d448ecdfcba9b"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112507",
+      "outside_interference": "outside_right",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "5904e4a31610aff92b6c6b50cd19e47160f4cc3d55d46776ca79400c60430381",
+          "manifest_sha256": "41e46becfbaf170da674db09217e2a195556a3a3088355f93f2a23d49fc45bdd",
+          "scene": "local-motion-2026112509/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "7cf94a5a37ce26f441ce1bf0bce3ee19fa0296cc0a575b17f50313827dd31b4a"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "03dc2aee6e1dabd904c5de82ad99dea93cb21ac996fb247349b6048ed2ff7d8a",
+          "manifest_sha256": "0fc1d642c1c393924417d2ad986973189438ce71c68eaa32f8df5b08cdad84ad",
+          "scene": "local-motion-2026112509/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1520.538522
+          },
+          "visible_mask_sha256": "cad2939482bd786393a2c7445c4f462d8b98cafe8a3e53f4036af39273e530c5"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112509",
+      "outside_interference": "outside_left",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "28472a9c1f34183fdc6ccf1575b8c519f2907535a63d5e3b3184da75ee05c1fb",
+          "manifest_sha256": "3f79277e66dbdf2203c93b7761b59671b68e9ffc48ae8186f34ceac7f1cdffa1",
+          "scene": "local-motion-2026112511/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "14da3416d0d0b3f5f728d89b09f5c5233b00c2a26d44b02fe5d7e514b2a74cc0"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "ed712313eb52210af9c4780ee6b9d270565da2df32bb828fafd097c3f1621492",
+          "manifest_sha256": "1225eff9ce8d13993929309e635df1df4614e3da855e9aeb1216f77eb0b314ef",
+          "scene": "local-motion-2026112511/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1505.719285
+          },
+          "visible_mask_sha256": "1014d11f172640454843517ef23515a62110e7d694a137b06688f159549f759a"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112511",
+      "outside_interference": "outside_two",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "d19a750c05a487a518aec6662a1b452244ce6115245ab712aea67b40f43831ee",
+          "manifest_sha256": "815288c10d143ce7f48df29f7bbb688d41ad3e7417d834c0b3e5298b87661b9a",
+          "scene": "local-motion-2026112513/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "dd704f1d072d308bfc9c542c9d487b7d3bf44985749e0ad565ca14e44311ac0e"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "eac4949a87ca2e81c8b83921f89b0d84b9ef33b590fc0a045a849164d122b232",
+          "manifest_sha256": "ad610a24fd717e36b6225cf1717a4943e0c8147a1f2d5205582b78af6814dad3",
+          "scene": "local-motion-2026112513/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1484.459964
+          },
+          "visible_mask_sha256": "c9af164e0a54b3d878b5f0ac513de6c2a81bd3ace293ac888b8c076c728660fd"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112513",
+      "outside_interference": "outside_left",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "889fd9d1d38c14b3ad4ef0f1767e7148c966df218c56ad15323684269e4d7cfe",
+          "manifest_sha256": "04e4dba8e4637c2751a4748a74841ccccedfd11624a55b51763458b7904ff4d0",
+          "scene": "local-motion-2026112515/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "6633405860a14c50a21d2ff01ac273471a51090943a5477abd5d5191961beb75"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "6f9923ff315bf3436dab7fafc8941572f3608293687f701c3de483a30525ba50",
+          "manifest_sha256": "4f0ef02a0b55491d3812d9479ae7b393a59a232e8df5cc024a118134413c775b",
+          "scene": "local-motion-2026112515/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1499.225733
+          },
+          "visible_mask_sha256": "cd5d3b0ec0b7d61843cd97c1bf8d0f0ccfb141abbcdb200e3726e863fb698b20"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112515",
+      "outside_interference": "outside_two",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "bb4017795418bfcb775b02251b8e76aca9082872b9f0579364486b13bbbd8dd3",
+          "manifest_sha256": "d9961c953137a59967d3ab13f43fbca77eb1d04b4490b85298ae7175ba0b2211",
+          "scene": "local-motion-2026112517/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "c010976311639b40aa08906c1bdd9e37fed3571551168459376ba1fb63f5d70a"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "aa2dd7a84529bda367ee582733387a5e2792853bef779edf811f3873e359f766",
+          "manifest_sha256": "8a581324577623afbbd881ed94e81982c7e42747f1244570d736cf4d632234f0",
+          "scene": "local-motion-2026112517/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1485.368976
+          },
+          "visible_mask_sha256": "f6541fac404d51d476e9242146a73bc9385abeb80f9777bbba7a810756bd9a67"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112517",
+      "outside_interference": "outside_right",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "ad65f48e6d1528864ce486f17c15d08716353d0dc7bd3cce14fe7efd985ac545",
+          "manifest_sha256": "04fed6d3e36fd400c6d97013a7366cdea64a853aeed3d317669ae58217f052ad",
+          "scene": "local-motion-2026112519/control",
+          "source_frames": 50,
+          "truth": null,
+          "visible_mask_sha256": "5cbe5ff8a8c188acf0ec00b66bf2df5c91a7fe70c5818230e598615d277e454b"
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "a83221f5158d2ec7323467285d25d238947d7b6655ba95344ff53924910ca95e",
+          "manifest_sha256": "44199671ae61df066e155edbc1b274456111defca58ddedba88f625a9cb41f0c",
+          "scene": "local-motion-2026112519/positive",
+          "source_frames": 50,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1466.71008
+          },
+          "visible_mask_sha256": "0039541f3a5f3eb946c17d18461429b2ab8d37864b4a99ce88e19d50432d5a2f"
+        }
+      },
+      "direction": "entry",
+      "name": "local-motion-2026112519",
+      "outside_interference": "none",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "New physical routes with independent outside pass-bys and inside same-side controls; all frozen before scoring",
+  "source_render_plan_sha256": "9175b81d993e7df9336a0dea092d8a39c3f1168532a590e287426227a2ad13ac"
+}
