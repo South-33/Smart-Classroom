@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "passage_unemitted_anonymous_support_pair_recoverability_census_v1",
+  "date": "2026-11-09",
+  "decision": "rejected_at_synthetic_information_gate",
+  "evaluation_stage": "synthetic_development_information_gate",
+  "question": "Can anonymous source-camera losses followed by destination-camera births propose missing true crossings that P065 never emitted, without also proposing unsafe no-crossing events?",
+  "scope": {
+    "population_seed": 20261109147,
+    "split": "edge-recoverability-20261109147",
+    "worlds": 158,
+    "source_fps_choices": [10, 15, 20, 30],
+    "base_curriculum": {
+      "scale": 0.002,
+      "multi_crossing": 24,
+      "continuous_stream": 18,
+      "local_multiplicity": 18,
+      "handoff_robustness": 8,
+      "dense_crowd": 40
+    },
+    "reconstruction_family_worlds_per_spec": 8,
+    "reconstruction_spec_sha256": {
+      "p034_short_gap_entry_positive_control.json": "61ebd73c3db567003dd5e819ee507681ef6124a1a211d56d79ff879362533062",
+      "p034_short_gap_entry_observation_matched_negative.json": "1b1e1fd68bba4f151695b8430763f6cf3693bad58624980a6fc0cf4e2a33d71a",
+      "persistent_outside_real_entry_positive.json": "8f6c44314a4dc169f7d810f1b3027b8add2ac8b3e20080e9d8da94ed67b335a9",
+      "persistent_outside_inside_emergence_negative.json": "fc24abb50125d369bd93b9c96634040885279f8d254aa3e9cab6501d8c163cb6",
+      "p036_outside_passby_independent_inside_emergence.json": "e9c1b098c4e584fcf2a173c39830a0d7878bf1eb6d70d69edcfe5f08d07b4596"
+    }
+  },
+  "control": {
+    "model": "P065 frozen",
+    "checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "source_revision": "1bb5ac97",
+    "neural_logits_changed": false,
+    "production_settlement_changed": false
+  },
+  "candidate_contract": {
+    "source": "Ordinary count loss or masked-replacement anonymous source-camera loss",
+    "destination": "Count-backed destination-camera arrival, with an additional analysis of unambiguous local birth evidence",
+    "ordering": "source departure precedes destination arrival by at most 3000 ms",
+    "entry_source_motion_veto": "same normalized horizontal-velocity maximum as P065, when a local endpoint is present",
+    "no_identity_matching": true,
+    "oracle_definition": "A potential recovery exists when a correct-direction count-edge destination is within 1000 ms of a physically true event unmatched by P065. This matches only direction and time; it cannot establish person ownership or safe output.",
+    "negative_definition": "All proposed edge pairs in a world with zero physical crossing truths. These are candidate hypotheses, not emitted false positives.",
+    "analysis_only_strict_screen": "birth-backed destination; both camera-local endpoint lifecycles; source-to-destination delay <= 1000 ms; P065 neural direction score >= 0.45 in the following 3 s; no same-direction P065 emission within 1000 ms of arrival. It was inspected post hoc and not selected as a candidate."
+  },
+  "development": {
+    "truth_crossings": 214,
+    "p065_matched_true_crossings": 185,
+    "p065_unmatched_true_crossings": 29,
+    "p065_emitted_events": 221,
+    "worlds_with_no_crossing_truth": 58,
+    "all_ordinary_and_masked_support_pairs": 14219,
+    "all_pairs_in_no_crossing_worlds": 6608,
+    "no_crossing_worlds_with_any_pair": 39,
+    "previously_unmatched_true_crossings_near_any_pair": 15,
+    "previously_unmatched_true_crossings_near_pair_with_3000ms_scoring_proximity": 22,
+    "previously_unmatched_true_crossings_with_no_near_pair": 14,
+    "strict_screen": {
+      "pairs_in_near_missed_crossing_worlds": 2,
+      "different_worlds_with_near_missed_crossing_pair": 2,
+      "pairs_in_no_crossing_worlds": 5,
+      "different_no_crossing_worlds_with_pair": 1,
+      "other_strict_pairs_near_already_matched_crossings_or_unmatched_background": 11,
+      "examples_of_recoverable_missing_true_events": "Two different three-crossing synthetic worlds, each with a missing exit and a birth-backed exit pair 199.517 ms and 632.606 ms apart respectively",
+      "no_crossing_counterexample": "A dense-crowd world with no crossing truths still contains one apparent entry and several apparent exits with high enough P065 direction scores; no valid pair is guaranteed to represent a physical transfer"
+    }
+  },
+  "reproduction": {
+    "experiment_path_at_run": "pipeline/passage/experiment/support_edge_recoverability/run.py",
+    "experiment_sha256": "163295e2b8990dc5e2e22caa2835b20513b8422e6af77c7eec3a7f5c3708d2ae",
+    "unit_test_sha256": "5b6d54d044df130a846ac36e9920b411aa4317aecdce8d81c67e95f70108752e",
+    "focused_tests": "2 passed; causal source/destination order and no same-camera/backward proposals",
+    "runner_command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.experiment.support_edge_recoverability.run --workers 4",
+    "disposable_output_at_run": "pipeline/passage/experiment/support_edge_recoverability/output/development.json",
+    "disposable_result_sha256": "f43d5b5783820ddf52b782e045e95483df0d602db1a4314bf407d5d250e3941a"
+  },
+  "interpretation": "A causal source-loss/destination-birth inventory provides real missing-truth coverage in synthetic worlds, but raw candidate count grows combinatorially in crowds and many physically no-crossing worlds have similar support. The strict observable screen retains only two possible missing truths and still cannot exclude a no-crossing world. The 15 and 22 oracle ceilings assume that temporal proximity is sufficient even when different people cause the two edges; therefore they overstate what a real safe decoder could recover. Do not fit a new rescue model or tune numerical gates on these consumed worlds without a new observable distinction.",
+  "limitations": [
+    "The screening figures are from one consumed synthetic development population, not independent holdout or prediction-blind real footage.",
+    "Candidate pairs were enumerated rather than consumed with P065's greedy capacity-aware edge owner; 6608 is not an expected emitted false-positive count or a performance forecast.",
+    "The strict screen was inspected after development results; it is a diagnostic, not a precommitted model-selection rule.",
+    "No real-world frequency is established for physical no-crossing observation aliases. An exact alias on a separately frozen synthetic physical pair was proved in p034-exact-observation-alias-result-20261109.json."
+  ],
+  "new_training_or_holdout": "none",
+  "fresh_school_cohort_opened": false,
+  "production_action": "none_P065_retained",
+  "next_action": "Prioritize a new physically grounded observation distinction for event multiplicity and transfers, not another unlabeled edge combination or global logit floor. Use preserved preselected school audit windows to measure doorway coverage and missed transfers prediction-blind, then use those diagnosed mechanisms to construct matched physical no-crossing controls. Only reopen event rescue when the negative class is separable on fresh synthetic seeds and real observational inputs can support the distinction."
+}
