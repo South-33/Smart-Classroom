@@ -1,0 +1,74 @@
+{
+  "date": "2026-11-09",
+  "decision": "retain_as_synthetic_research_candidate_only",
+  "development": {
+    "counts": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 5
+    },
+    "folds": 6,
+    "passed": true,
+    "source_bound_result": "pipeline/passage/benchmark/receipts/local-motion-temporal-settled-development-20261109.json",
+    "source_first_outcome": "4 TP / 1 FP / 2 FN before causal episode settlement",
+    "threshold": 0.8,
+    "unseen_new_family_controls": 6
+  },
+  "independent_holdout": {
+    "all_events_actor_time_recredited": true,
+    "counts": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 4
+    },
+    "event_emission_minus_physical_truth_ms": [
+      1315.54,
+      1300.774,
+      1247.964,
+      1333.29
+    ],
+    "matched_negative_scenes": 4,
+    "positive_scenes": 4,
+    "raw_sha256": "be9f3edd8d085a9c56a9ace5228d6c89670e1d9ffff20c685f76c08a13da1263",
+    "retuned_after_holdout": false,
+    "score_once_after_freeze": true,
+    "source_bound_raw_result": "pipeline/passage/benchmark/receipts/local-motion-temporal-heldout-20261109.json"
+  },
+  "input": "Only camera-local 8x8 signed RGB optical flow; no actor masks, identities or cross-camera matching",
+  "kind": "causal_rgb_motion_settled_physical_entry_synthetic_gate_v1",
+  "limits": [
+    "Only ten new synthetic physical entry/control families, not three real school days or 200 independently reviewed physical crossings.",
+    "No independent real-school precision/recall or 102 fully reviewed hard-negative minutes.",
+    "Only entry direction; exits, continuous streams, simultaneous transfers, occlusion and camera-domain change remain untested.",
+    "Event-centered synthetic windows and fixed 15 FPS; real source cadence and loaded Jetson FPS not demonstrated for candidate.",
+    "Causal posterior settles 1.25 to 1.33 seconds after the target physical crossing in four tested positive scenes."
+  ],
+  "model_code_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+  "model_path": "pipeline/passage/experiment/local_motion_transfer/motion-challenger-v2.pt",
+  "model_sha256": "a205e1ea60d8142bc7a7e6275ae3b9115798e39db3f7b61b6f88dd4752d48cf0",
+  "next": "Freeze new difficult trajectories and negatives that vary event time, crossing direction, independent inside emergence and outside crowd motion; evaluate precommitted challenger without retuning on this consumed holdout. Real school physical-truth review is still required.",
+  "pre_holdout_commit": "7e9b00c7",
+  "production_action": "none_keep_P065",
+  "source_freeze": "pipeline/passage/benchmark/receipts/local-motion-physical-source-freeze-20261109.json",
+  "source_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7",
+  "unchanged_P065": {
+    "all_20_scene_counts": {
+      "fn": 10,
+      "fp": 20,
+      "tp": 0
+    },
+    "development_counts": {
+      "fn": 6,
+      "fp": 11,
+      "tp": 0
+    },
+    "holdout_counts": {
+      "fn": 4,
+      "fp": 9,
+      "tp": 0
+    },
+    "raw_sha256": "fff8dc293a5db50759206e894e7fbcbc0e0ba2b166ef1605029bd83488bb5037",
+    "source_bound_raw_replay": "pipeline/passage/benchmark/receipts/local-motion-p065-comparison-20261109.json",
+    "synthetic_only": true
+  }
+}
