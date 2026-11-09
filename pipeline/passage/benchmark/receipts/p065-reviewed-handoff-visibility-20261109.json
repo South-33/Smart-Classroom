@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "kind": "passage_reviewed_real_camera_local_handoff_continuity_diagnostic",
+  "date": "2026-11-09",
+  "decision": "camera_local_handoff_discontinuity_verified_prioritize_physical_observability",
+  "evaluation_stage": "historical_reviewed_real_failure_diagnosis_not_blind_candidate_selection",
+  "question": "Do real, visually confirmed doorway crossings have a continuous tracked-person observation across the installed two cameras, or is the crossing handoff commonly untracked?",
+  "method": "Use only visually reviewed within-event same-person track fragments and event intervals. Retain the latest source-camera fragment end and earliest destination-camera fragment start that both lie within that event's reviewed time bounds. Compare paired source-frame indices only at equal per-camera video FPS of at least 10. Read both anonymous camera-local track tapes to check whether every intervening tick was sampled, and whether any camera had a person track. Never join persistent IDs across cameras, use appearance, or relabel crossings from model predictions.",
+  "source": {
+    "historical_p065_report": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "historical_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "reviewed_truth_set_sha256": "dfb4d94e6e232c77ae84856c0505e9303f91c99aaba37f8518c5fbf0d174cf41",
+    "auditor": "pipeline/passage/benchmark/handoff_visibility.py",
+    "auditor_sha256": "7261e4e6b90c8fd50d084b62e300b7589e8db6ae8621de46bb476e5060954559",
+    "command": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.benchmark.handoff_visibility --report pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json --output pipeline/passage/benchmark/output/handoff-visibility-20261109.json",
+    "result_sha256": "99e36f9361103fcb7a16d874ea32ba5b076757aaa1894da615c2a9906cc1ce70",
+    "focused_tests": "4 passed; matching event boundaries, track-reuse exclusion, incomplete fragments, full two-camera anonymous empty-gap proof"
+  },
+  "population": {
+    "aggregate_eligible_reviewed_sessions": 245,
+    "reviewed_truth_crossing_events": 267,
+    "eligible_within_event_same_person_fragment_handoffs": 190,
+    "not_qualified_for_this_handoff_measurement": 77,
+    "p065_control_on_entire_reviewed_aggregate": {
+      "tp": 232,
+      "fp": 24,
+      "fn": 35,
+      "precision": 0.90625,
+      "recall": 0.868914
+    },
+    "november_10_to_13_cohort_opened": false
+  },
+  "findings": {
+    "qualified_handoffs_with_one_or_more_untracked_subject_frames_between_roles": 167,
+    "qualified_handoffs_with_overlapping_reviewed_local_track_fragments": 15,
+    "qualified_handoffs_with_adjacent_source_and_destination_track_frames": 8,
+    "qualified_handoffs_with_some_intervening_ticks_entirely_empty_on_both_cameras": 27,
+    "qualified_handoffs_with_all_intervening_ticks_entirely_empty_on_both_cameras": 15,
+    "direction_and_p065_outcome": {
+      "entry_tp": {
+        "qualified": 85,
+        "positive_track_gap": 80,
+        "median_gap_frames": 6,
+        "gap_at_least_3_frames": 74,
+        "any_both_cameras_without_tracks": 12,
+        "entire_gap_without_tracks": 6
+      },
+      "entry_fn": {
+        "qualified": 6,
+        "positive_track_gap": 4,
+        "median_gap_frames": 4.5,
+        "gap_at_least_3_frames": 4,
+        "any_both_cameras_without_tracks": 0,
+        "entire_gap_without_tracks": 0
+      },
+      "exit_tp": {
+        "qualified": 83,
+        "positive_track_gap": 68,
+        "median_gap_frames": 3,
+        "gap_at_least_3_frames": 49,
+        "any_both_cameras_without_tracks": 12,
+        "entire_gap_without_tracks": 7
+      },
+      "exit_fn": {
+        "qualified": 16,
+        "positive_track_gap": 15,
+        "median_gap_frames": 3,
+        "gap_at_least_3_frames": 9,
+        "any_both_cameras_without_tracks": 3,
+        "entire_gap_without_tracks": 2
+      }
+    },
+    "specific_real_entry_witness": {
+      "session_id": "20261105_073819_8e1d2510",
+      "reviewed_entry_source_frames_inclusive": [30, 45],
+      "outside_last_reviewed_track_frame": 33,
+      "inside_first_reviewed_track_frame": 39,
+      "both_camera_track_tapes_empty_for_frames_inclusive": [34, 38],
+      "interpretation": "The reviewed entry has five fully paired frames with zero person tracks between its camera-local fragments. At 15 FPS this is about 0.33 seconds of tracked-person observation loss. The scene was visually inspected, but this is not proof of the precise optical doorway blind-zone geometry."
+    }
+  },
+  "interpretation": "Even correctly counted entries and exits commonly need a source-to-destination temporal handoff rather than continuous same-person tracks. The 167/190 rate is conditional on the 190 auditable crossing records, not a population prevalence estimate. Source ID deduplication is also unsafe: in the same retained report, three false duplicate crossings and seven pairs of distinct correctly counted nearby crossings shared source-camera track IDs. Temporal discontinuity is therefore necessary to simulate but cannot be used as either a positive or negative decision rule by itself. The previously demonstrated exact physically opposite synthetic aliases remain an independent information constraint.",
+  "limitations": [
+    "A positive gap in reviewer-selected anonymous track fragments does not prove the person was invisible in either raw image. Tracking failure, partial annotation, and optical coverage are distinct mechanisms.",
+    "Only 190/267 reviewed truth events have same-person within-event fragment endpoints inside their truth windows; do not extrapolate the conditional fractions to excluded events, all school time, or no-crossing frequency.",
+    "Both-empty ticks indicate no *tracked* people on either camera; raw pixels may still contain untracked people. This is not camera-overlap calibration or evidence of physical identity matching.",
+    "The 245 historical selected sessions are trigger-biased and not a fresh, prediction-blind school-clock benchmark. No new precision, recall, or 10 FPS loaded Jetson claim follows from this diagnostic."
+  ],
+  "next_decision": "Before investing in another neural decoder on the current incomplete evidence, survey the actual door plane and blind zone under common partial door openings, then obtain anonymous true-crossing and retreat/no-crossing controls at the physical threshold. A camera-angle adjustment or independent doorway-plane signal would be meaningful only after it makes opposite physical outcomes observably different while preserving both cameras' other required functions. Do not retune simple source-ID, gap, score or rescue gates on these reviewed-real counts. Keep P065 and the November 10-13 blind cohort unchanged.",
+  "production_action": "none_P065_retained",
+  "real_accuracy_claim": null
+}
