@@ -1,0 +1,129 @@
+{
+  "additional_qualification_limit": "The offline replay evaluates only the predeclared direction of each source family. A deployed two-direction head would have to score both directions and may introduce further wrong-direction false events. The reported FP counts are therefore not an all-direction false-event guarantee.",
+  "date": "2026-11-09",
+  "decision": "reject_linear_3x3_flow_event_proposer",
+  "development_exit_cases": {
+    "causal_event_credit": {
+      "fn": 4,
+      "fp": 8,
+      "tp": 1
+    },
+    "interpretation": "Oracle-centering removed: first above-threshold emissions often precede the real crossing; controls may also emit. Eight temporally unmatched/false events; not suitable for deployment.",
+    "matched_controls": 5,
+    "truths": 5
+  },
+  "entry_consumed_preflight": {
+    "formerly_reserved_but_now_consumed": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 1
+    },
+    "synthetic_development": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 2
+    }
+  },
+  "kind": "passage_causal_RGB_frame_scan_synthetic_preservation_gate",
+  "mechanism": "The coarse signed-flow field retains some relative true-versus-retreat ranking (4/5 new pairs) but lacks transferable score magnitude and event-time localization across physical routes, body heights and speeds. Changing the score threshold cannot establish independent physical ownership or safe multi-person cardinality. Reject the present ridge head, not all possible scene RGB evidence.",
+  "model": "Deterministic source-frame scan of signed x/y/magnitude motion, 3x3 spatial tiles per camera, six 400 ms event-centered analysis bins; no event-time input at inference. Fit ridge to Gaussian crossing-time synthetic targets, fixed threshold and refractory; emit after +1200ms of causal frames.",
+  "new_five_pair_entry_holdout": {
+    "counters": {
+      "fn": 5,
+      "fp": 1,
+      "tp": 0
+    },
+    "matched_no_crossing_controls": 5,
+    "method_of_evaluation": "All five new families held out of normalization, model weights, threshold and cooldown, scored once from source-frame-causal candidate tapes.",
+    "model_train_count": 3,
+    "new_seed_count": 5,
+    "pass_gate": false,
+    "physical_true_crossings": 5,
+    "scores": [
+      {
+        "control_peak_score": -0.11571,
+        "false_events": 0,
+        "family": "p034-new-2026112101",
+        "misses": 1,
+        "physical_truth_ms": 1451.460722,
+        "positive_outranks_matched_control": true,
+        "positive_peak_candidate_ms": 1600.0,
+        "positive_peak_score": 0.156794
+      },
+      {
+        "control_peak_score": -0.162121,
+        "false_events": 0,
+        "family": "p034-new-2026112117",
+        "misses": 1,
+        "physical_truth_ms": 1427.548226,
+        "positive_outranks_matched_control": true,
+        "positive_peak_candidate_ms": 1333.333,
+        "positive_peak_score": 0.183046
+      },
+      {
+        "control_peak_score": -2.666305,
+        "false_events": 0,
+        "family": "p034-new-2026112129",
+        "misses": 1,
+        "physical_truth_ms": 1400.042896,
+        "positive_outranks_matched_control": true,
+        "positive_peak_candidate_ms": 1466.667,
+        "positive_peak_score": -2.128445
+      },
+      {
+        "control_peak_score": -0.370461,
+        "false_events": 0,
+        "family": "p034-new-2026112141",
+        "misses": 1,
+        "physical_truth_ms": 1452.643914,
+        "positive_outranks_matched_control": false,
+        "positive_peak_candidate_ms": 1600.0,
+        "positive_peak_score": -0.586285
+      },
+      {
+        "control_peak_score": -0.041067,
+        "false_events": 1,
+        "family": "p034-new-2026112153",
+        "misses": 1,
+        "physical_truth_ms": 1408.83532,
+        "positive_outranks_matched_control": true,
+        "positive_peak_candidate_ms": 1733.333,
+        "positive_peak_score": 0.398799
+      }
+    ],
+    "source_selection": "Five distinct predeclared route/height/speed/mover variants; frozen before render; each clip physically contains one actual entry or zero control crossings, verified across all actor trajectories."
+  },
+  "next": "Do not tune this candidate on consumed failure cases. For a different perception model, first ensure physically verified source geometry and independent actor count; train on broader spatial/appearance variation, with matched same-side motion and dense crowding, then freeze a new synthetic gate. Prioritize imminent prediction-blind school collection for independent qualification.",
+  "performance": "No loaded-model Jetson FPS measurement for this challenger; live recorder is separate from model inference.",
+  "post_holdout_consumed_diagnosis": {
+    "all8_synthetic_leave_one_family_out": {
+      "fn": 5,
+      "fp": 0,
+      "tp": 3
+    },
+    "conclusion": "Training on seven families does not recover any of the five geometrically different entry families under the frozen model and threshold.",
+    "warning": "All eight physical families already consumed. This is NOT another independent holdout."
+  },
+  "production_action": "none_keep_P065",
+  "question": "Can the signed RGB information signal produce anonymous timed crossing events without knowing physical crossing time at inference?",
+  "real_qualification": "Not attempted; independently reviewed real school precision/recall 99%/95%, three attended days, 200 crossings and 102 hard-negative minutes remain open.",
+  "schema_version": 1,
+  "source": {
+    "all8_consumed_development_result_sha256": "4c0769866417f5c3c3386a510a93f910227caa834f860cdc0323f2c99a436ddd",
+    "consumed_all8_development_source_sha256": "827901b903042e0a2c978022a22520cc227ff99ba0bbfc402e9e7e046a46f7b7",
+    "entry_fresh_holdout_result_sha256": "adc9272760724e013cfa2eb304db00d2be1b3dd9dd89f4ba31fe68ebd8f0b6f4",
+    "entry_original_result_sha256": "9c47a15f7516a36a653d9acbe1181fef236ac18efab989b36e1cb01086d90325",
+    "exit_result_sha256": "a9dd6935fbf78ff1a93db6e337b7030393eaa43a0d3ded9e31252c4d91831a3b",
+    "fresh_holdout_combined_source_sha256": "508eec7394ac0aed49fc981a655675d01d49819497b5f86e2c274bf0a3e33531",
+    "fresh_holdout_predeclared_gate_sha256": "391a2c3a2ac332ac41105e7ec7423781f3d3479871b521ce555981a07e753be3",
+    "fresh_holdout_render_plan_sha256": "775006d81f366d6b511b95067713c23ace3660e6d25230d6820b773e2b4d9f3f",
+    "fresh_holdout_rendered_RGB_manifest_sha256": "20839b45f09ac5a44ee3e19a304fb9dcd58744758e0fc851ba774e1e9879bf03",
+    "frozen_candidate_and_exit_source_gate_sha256": "112ca3c0dcc94f5ee77e79e7a5bb34179aea7a6ae1cb37a586f3ad7a4c88706d",
+    "generator_sha256": "09ce1330ff106f9a1bae930d4234195cbca2bac6caa883bab89faec2be5a212f",
+    "physical_render_generator": "pipeline/passage/experiment/doorway_flow/fresh_holdout.py",
+    "run": "pipeline/passage/experiment/doorway_flow/causal.py",
+    "runner_sha256": "634892d6c8918bf1274d8120adf47da4dee86d11d48b89f62ce2b230ee44ae91",
+    "test": "pipeline/passage/experiment/doorway_flow/test_causal.py",
+    "test_sha256": "60488ebf7ae5d49521d242d422cb042cc55de63ee8f930acb6123784ca04c6e5"
+  }
+}

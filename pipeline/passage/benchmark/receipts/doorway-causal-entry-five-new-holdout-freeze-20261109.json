@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-09",
+  "frozen_scanner": "Fixed 160x90 3x3 signed RGB flow; 2-frame grid; -1200..+1200 ms context available before emission; ridge alpha5; Gaussian160ms physical-target training; positive sample weight 5; threshold 0.35; 1400ms event refractory; event-time tolerance 250ms.",
+  "inference_not_deployment": "Even a pass would be five synthetic pairs only; real independently reviewed school accuracy, 3 days, hard negatives and loaded Jetson FPS remain required.",
+  "kind": "causal_entry_rgb_five_new_holdout_predeclared",
+  "model_code_sha256": "634892d6c8918bf1274d8120adf47da4dee86d11d48b89f62ce2b230ee44ae91",
+  "new_source_plan_path": "pipeline/passage/experiment/doorway_flow/output/causal-entry-fresh-five-plan.json",
+  "new_source_plan_sha256": "775006d81f366d6b511b95067713c23ace3660e6d25230d6820b773e2b4d9f3f",
+  "no_ground_truth_at_inference": true,
+  "production_action": "none_keep_P065",
+  "question": "Does the oracle-free RGB scanning entry head preserve precision and event-time accuracy on newly rendered physical paths and same-side controls?",
+  "safety_gate": "For five new positive and five no-crossing scenes require 0 false or early/late events, no duplicate events and all five true events within 250ms. Count every emitted event in both positive and negative scenes.",
+  "schema_version": 1,
+  "training_contract": "All three existing P034 synthetic RGB pairs become development training. The five newly specified physical pairs are NEVER used for training, threshold choice, normalization, data fitting or architecture selection.",
+  "training_groups": [
+    "p034-sweep-2026111917",
+    "p034-sweep-2026111929",
+    "p034-sweep-2026111937"
+  ],
+  "training_sources_sha256": "5132ebc9461f2fe1daba66cf8e90b0f789957fe08af2e44cf9ab825f69e0ce23"
+}

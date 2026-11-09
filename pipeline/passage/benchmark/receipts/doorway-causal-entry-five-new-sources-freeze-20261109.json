@@ -1,0 +1,164 @@
+{
+  "feature_policy": {
+    "flow_shape": [
+      160,
+      90
+    ],
+    "grid": [
+      3,
+      3
+    ],
+    "ridge_alpha": 5.0,
+    "std_floor": 0.02,
+    "window_edges_ms": [
+      -1200.0,
+      -800.0,
+      -400.0,
+      0.0,
+      400.0,
+      800.0,
+      1200.0
+    ]
+  },
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "fa8523e05f7c126ded6f6cacf46351258fdc949847b37b7d7cb4c2a5c7d5e840",
+          "manifest_sha256": "8e07f5a55af911c43c9341e8156c72e1b80450de0d2838278834d4d97d318857",
+          "scene": "doorway-causal-fresh-2026112101/control",
+          "source_frames": 49,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "c9e19a7d7479ccdc1fbfab35ec4c3da0d70feb7216cfa5ae2588c0825bf5f673",
+          "manifest_sha256": "114212eccf7d38c7e9d12d370b97e6e8549c68a596cdcfe3163e0f127ab95753",
+          "scene": "doorway-causal-fresh-2026112101/positive",
+          "source_frames": 49,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1451.460722
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-new-2026112101",
+      "split": "untouched_synthetic_check"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "421402a167933b8ab3e14e5cdf556969b8d40c592b96de7af555c1dbdc9efa3d",
+          "manifest_sha256": "90db3c39f528a290a939d13b67dac0d11325fa1e7ccedfca1b359fedb631e985",
+          "scene": "doorway-causal-fresh-2026112117/control",
+          "source_frames": 48,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "d7c006a6a6062ebb479c1d175d6019a1b6d3a61255aa40cac5dc0616155aad70",
+          "manifest_sha256": "823a28181034aaf19da4dff0059db1ffa6ab46c973dbbf80ce923eea7883323c",
+          "scene": "doorway-causal-fresh-2026112117/positive",
+          "source_frames": 48,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1427.548226
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-new-2026112117",
+      "split": "untouched_synthetic_check"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "442030542b2c20384e57facd33e9a5657b4675d600a51117549abf3ecf0e4b75",
+          "manifest_sha256": "89ca16623a9665336dc309657181d9b43bf0ecf4cb4b25a803a2ee1529d14e04",
+          "scene": "doorway-causal-fresh-2026112129/control",
+          "source_frames": 48,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "d2301141eca6c100f209eae4fccc7923784778cf505f47781dee8019afd7ef4f",
+          "manifest_sha256": "254c3e6c85649512345267327a2f87c7a4e3518f0e49bed0ac47e3d0d0f780cf",
+          "scene": "doorway-causal-fresh-2026112129/positive",
+          "source_frames": 48,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1400.042896
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-new-2026112129",
+      "split": "untouched_synthetic_check"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "c818f1aaec753bbb689a6c45c8dc2d6a29e9042ff979b6fc476e32da05242676",
+          "manifest_sha256": "9836dc64877d44bbb4f4cc167fee50aa98cabcb2ef830b6064b51f5803bd31c2",
+          "scene": "doorway-causal-fresh-2026112141/control",
+          "source_frames": 49,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "f7a8fe23962a90c8c3483107605b509e7cea3ca204121559f5bfe167337c4600",
+          "manifest_sha256": "c34597de105da99271d2025750f6c1debe9acfd2bcf5d50acb4f075d0626d0de",
+          "scene": "doorway-causal-fresh-2026112141/positive",
+          "source_frames": 49,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1452.643914
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-new-2026112141",
+      "split": "untouched_synthetic_check"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "ab06d193f9e5ec49b5fc7549a1bbce32d918203598c37ba6b016b04ddf3b7dcc",
+          "manifest_sha256": "6e5c9de70af1a4c3c28f312d49e3f73d891dafea5089d35e4709ed353e31523b",
+          "scene": "doorway-causal-fresh-2026112153/control",
+          "source_frames": 48,
+          "truth": null
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "f85fb2ec058beabb881ba12cd782b2884129d55dcf686735c10e0fc7f98ea692",
+          "manifest_sha256": "8bbde281b5084855ac42fd152fde1f0845a557f3aee89cde16b571d1388c68a2",
+          "scene": "doorway-causal-fresh-2026112153/positive",
+          "source_frames": 48,
+          "truth": {
+            "actor_id": "actor-0",
+            "direction": "entry",
+            "timestamp_ms": 1408.83532
+          }
+        }
+      },
+      "direction": "entry",
+      "name": "p034-new-2026112153",
+      "split": "untouched_synthetic_check"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Five new phase-aligned physically varied P034 entry / independent no-crossing RGB pairs, all held from training",
+  "source_render_plan_sha256": "775006d81f366d6b511b95067713c23ace3660e6d25230d6820b773e2b4d9f3f"
+}

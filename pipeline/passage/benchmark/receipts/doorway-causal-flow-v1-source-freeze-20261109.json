@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-09",
+  "experiment_runner": "pipeline/passage/experiment/doorway_flow/causal.py",
+  "gate": "Zero additional event emissions in every physically no-crossing control, zero unmatched/duplicate emissions in positives, and correctly timed physical crossing recovery on independently frozen synthetic family. No success claim from an oracle-event-centered classification.",
+  "inference_contract": "Continuous two-frame optical-flow motion tape per camera, scan candidate centers on 2-frame grid; score each candidate only after +1200ms input has arrived. Threshold fixed 0.35, refractory 1400ms, time credit tolerance 250ms. No physical anchor, actor ID, RGB appearance correspondence or future image at emission time.",
+  "kind": "synthetic_oracle_free_causal_scanning_predeclared_v1",
+  "no_deployment": true,
+  "note": "Existing RGB source families were previously consumed by the event-centered information probe, so this is an architectural preflight, not a truly fresh blind model qualification.",
+  "policy": {
+    "event_sigma_ms": 160.0,
+    "match_tolerance_ms": 250.0,
+    "positive_weight": 5.0,
+    "refractory_ms": 1400.0,
+    "ridge_alpha": 5.0,
+    "std_floor": 0.02,
+    "step_frames": 2,
+    "threshold": 0.35,
+    "window_edges_ms": [
+      -1200.0,
+      -800.0,
+      -400.0,
+      0.0,
+      400.0,
+      800.0,
+      1200.0
+    ]
+  },
+  "question": "Can camera-local signed RGB flow propose, localize and count physical crossings in an ongoing stream without receiving the crossing time?",
+  "runner_sha256": "634892d6c8918bf1274d8120adf47da4dee86d11d48b89f62ce2b230ee44ae91",
+  "schema_version": 1,
+  "source_freezes": {
+    "entry": {
+      "path": "pipeline/passage/benchmark/receipts/doorway-signed-flow-entry-sources-freeze-20261109.json",
+      "sha256": "5132ebc9461f2fe1daba66cf8e90b0f789957fe08af2e44cf9ab825f69e0ce23"
+    },
+    "exit": {
+      "path": "pipeline/passage/benchmark/receipts/doorway-signed-flow-exit-sources-freeze-20261109.json",
+      "sha256": "a9060dba379cc361d64d283003677056a7362e4cdc97c5f2123266893b8509dd"
+    }
+  },
+  "train_evaluation_policy": "Leave one physical family out for each development family; reserved entry seed 2026111937 fits only the two other entry families; train and test directions separately, no held-group labels used by the trained head.",
+  "training_targets": "Physical event times only in synthetic training fit; Gaussian event-time localization. Matched controls have all-negative labels."
+}
