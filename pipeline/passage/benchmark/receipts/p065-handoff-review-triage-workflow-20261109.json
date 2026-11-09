@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "passage_historical_reviewed_real_failure_triage_workflow_qualification",
+  "date": "2026-11-09",
+  "decision": "accepted_workflow_only_no_model_candidate",
+  "question": "Can a previously scored real crossing error be located and opened for pixel review without repeatedly scanning all 245 sessions, writing ad hoc joins, or mapping model timestamps to video by hand?",
+  "prior_workflow_failure": "The handoff visibility audit produced honest aggregate counts but no event-level research targets. Repeated interactive probes joined historical P065 outcomes, frozen human-reviewed events, local track tapes and the video review CLI separately. Multiple shell session-poll attempts also failed across tool calls, making long foreground jobs a poor evidence carrier.",
+  "change": {
+    "owner": "pipeline/passage/benchmark/handoff_visibility.py",
+    "source_sha256": "b2bc7f6b47aaaaffa3663ced754549890ea1306f01d8b847265ae64e6c87cdc4",
+    "approach": "Extend the existing read-only reviewed-real auditor. --triage exposes deterministic, bounded example events and the existing Jetson pull/inspect commands; --session limits input processing to a previously scored aggregate session. No separate viewer, model decoder or saved camera identity layer.",
+    "usage_full": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.benchmark.handoff_visibility --report pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json --triage",
+    "usage_single": ".\\.venv\\Scripts\\python.exe -m pipeline.passage.benchmark.handoff_visibility --report pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json --session 20261106_153340_a8f78d05 --triage",
+    "output_contract": "At most two deterministic reviewed examples per category, with session ID, anonymous reviewed event ID, physical direction, reviewer-bound source-frame reference, and already-supported review pull/inspect commands. Selected queries reject unknown or non-aggregate sessions; emitted commands validate the session ID format.",
+    "data_policy": "Previously scored historical report only; predictions are used to navigate previously frozen truth, never to select the untouched November 10-13 clock cohort or train a model. No appearance, name, cross-camera identity or human metadata is introduced."
+  },
+  "source_binding": {
+    "historical_p065_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "historical_truth_set_sha256": "dfb4d94e6e232c77ae84856c0505e9303f91c99aaba37f8518c5fbf0d174cf41",
+    "previous_handoff_visibility_result": "pipeline/passage/benchmark/receipts/p065-reviewed-handoff-visibility-20261109.json",
+    "source_model": "P065 frozen and unchanged"
+  },
+  "representative_result": {
+    "aggregate_eligible_sessions": 245,
+    "reviewed_truth_crossings": 267,
+    "qualified_handoffs_unchanged": 190,
+    "full_triage_targets_returned": 16,
+    "failure_categories": {
+      "fn_both_cameras_trackless": 3,
+      "fn_other_track_gap": 16,
+      "fn_incomplete_reviewed_handoff": 13,
+      "fn_no_track_gap": 3,
+      "duplicate_false_event": 11,
+      "wrong_direction_false_event": 6
+    },
+    "known_duplicate": {
+      "session_id": "20261106_153340_a8f78d05",
+      "reviewed_event_id": "exit-00004000-00005067",
+      "source_frame_reference_inclusive": [60, 75],
+      "filtered_query_results": 1,
+      "pull": "Success: existing passage-review pull --session produced a source-rate-eligible local paired review package.",
+      "inspect": "Success: existing inspect --format image --sheet produced two successive review pages. The second page's reported source-frame coverage was [45,86], containing the selected [60,75] target. No new truth was asserted or saved.",
+      "additional_review_navigation": "One normal image-page advance was needed; frame-centered inspection is not implemented in this change."
+    }
+  },
+  "performance_measurement": {
+    "unit": "seconds in the Python analyze() function, no shell startup or video download time",
+    "computer": "Development laptop, historical report already local",
+    "comparison": "Same report and implementation, aggregate over all eligible sessions versus a known single session. Timed two completed runs per scope with warm file caches.",
+    "full_245_sessions_seconds": [12.973, 9.756],
+    "full_median_seconds": 11.3645,
+    "one_session_seconds": [0.029, 0.03],
+    "one_session_median_seconds": 0.0295,
+    "approximate_ratio": 385.24,
+    "interpretation": "A scoped investigation avoids decompressing 244 unrelated sessions. This is not a model inference, recording, or Jetson performance claim, nor a comparison of equal-sized workloads."
+  },
+  "verification": {
+    "focused_unit_tests": "5 passed, including category joins, unknown-session rejection, shell-safe command identifiers, and preserved source-gap coverage checks",
+    "full_category_conservation": "3 + 16 + 13 + 3 = 35 previously missed real truths; 11 duplicate and 6 wrong-direction false events; no event truth or original source files changed",
+    "end_to_end_existing_video_commands": true,
+    "production_deployment": false,
+    "independent_blind_review_cohort_opened": false
+  },
+  "limitations": [
+    "Pixel review still requires the existing paired review package; older archives may be unavailable on the Jetson and some target clips may need a page advance or neighboring footage.",
+    "Triage categories are prediction-aware historical research navigation, not independent event selection or a new accuracy benchmark.",
+    "The speed ratio reflects avoiding unrelated sessions, not accelerating the same workload or reducing model latency."
+  ],
+  "next_action": "Use --triage to select representative missed transfers, duplicate/wrong-direction cases and true-positive controls, then inspect paired pixels and physical doorway visibility before choosing new synthetic cases. Only add frame-centered review navigation if the normal image pages repeatedly remain the bottleneck.",
+  "production_action": "none_P065_retained",
+  "real_accuracy_claim": null
+}

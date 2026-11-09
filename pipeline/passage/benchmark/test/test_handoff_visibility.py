@@ -3,7 +3,9 @@
 import gzip
 import json
 
-from pipeline.passage.benchmark.handoff_visibility import analyze, reviewed_handoff
+import pytest
+
+from pipeline.passage.benchmark.handoff_visibility import _review_target, analyze, reviewed_handoff
 
 
 def _event():
@@ -55,8 +57,9 @@ def test_handoff_audit_counts_only_complete_anonymous_empty_frames(tmp_path) -> 
                     role: {'tracks': [{'track_id': 1}] if tracked else []},
                 }}) + '\n')
     report = tmp_path / 'report.json'
+    session_id = '20261106_153340_abc12345'
     report.write_text(json.dumps({'sessions': [{
-        'session_id': 'synthetic-review-test', 'aggregate_metrics': True,
+        'session_id': session_id, 'aggregate_metrics': True,
         'ground_truth': str(truth), 'trace_dir': str(traces),
         'event_outcomes': [{'outcome': 'tp', 'matched_truth_event_id': 'reviewed-entry'}],
     }]}), encoding='utf-8')
@@ -67,6 +70,12 @@ def test_handoff_audit_counts_only_complete_anonymous_empty_frames(tmp_path) -> 
     assert entry['both_cameras_empty_frames'] == 5
     assert entry['entire_gap_without_tracks'] == 1
     assert entry['median_gap_frames'] == 5
+    assert result['triage_category_counts']['tp_both_cameras_trackless_control'] == 1
+    control = result['review_targets'][0]
+    assert control['reviewed_event_id'] == 'reviewed-entry'
+    assert control['source_frame_reference'] == [30, 45]
+    assert control['both_cameras_without_tracks_frames'] == 5
+    assert f'passage-review inspect --session {session_id}' in control['inspect_command']
 
     # Missing one outside-camera tick invalidates the *entire gap* claim:
     # do not silently promote four known empty ticks into five reviewed ticks.
@@ -80,3 +89,42 @@ def test_handoff_audit_counts_only_complete_anonymous_empty_frames(tmp_path) -> 
     partial = analyze(report)['by_direction_p065_outcome']['entry_tp']
     assert partial['unverified_gap_coverage'] == 1
     assert partial.get('entire_gap_without_tracks', 0) == 0
+
+
+def test_historical_triage_joins_misses_duplicates_and_wrong_direction(tmp_path) -> None:
+    truth_path = tmp_path / 'truth.json'
+    confirmed = _event()
+    confirmed['details']['track_fragments'][1]['start_frame'] = 32  # overlapping; no trace access needed
+    truth_path.write_text(json.dumps({
+        'events': [
+            {**confirmed, 'event_id': 'confirmed'},
+            {'event_id': 'missed', 'direction': 'exit', 'start_seconds': 4.0,
+             'end_seconds': 5.0, 'details': {'track_membership': 'unknown'}},
+        ],
+        'source_videos': {'inside': {'fps': 15}, 'outside': {'fps': 15}},
+    }), encoding='utf-8')
+    report_path = tmp_path / 'report.json'
+    session_id = '20261106_153340_abcdef01'
+    report_path.write_text(json.dumps({'sessions': [{
+        'session_id': session_id, 'aggregate_metrics': True,
+        'ground_truth': str(truth_path), 'trace_dir': str(tmp_path),
+        'event_outcomes': [
+            {'outcome': 'tp', 'matched_truth_event_id': 'confirmed'},
+            {'outcome': 'duplicate', 'positive_matches': ['confirmed']},
+            {'outcome': 'wrong_direction', 'wrong_direction_matches': ['missed']},
+        ],
+    }]}), encoding='utf-8')
+    result = analyze(report_path, session_ids=[session_id])
+    counts = result['triage_category_counts']
+    assert counts['fn_incomplete_reviewed_handoff'] == 1
+    assert counts['duplicate_false_event'] == 1
+    assert counts['wrong_direction_false_event'] == 1
+    selected = {x['category']: x for x in result['review_targets']}
+    assert selected['fn_incomplete_reviewed_handoff']['reviewed_event_id'] == 'missed'
+    assert selected['fn_incomplete_reviewed_handoff']['source_frame_reference'] == [60, 75]
+    assert selected['duplicate_false_event']['reviewed_event_id'] == 'confirmed'
+    assert selected['wrong_direction_false_event']['reviewed_event_id'] == 'missed'
+    with pytest.raises(ValueError, match='unknown or non-aggregate'):
+        analyze(report_path, session_ids=['not-a-reviewed-session'])
+    with pytest.raises(ValueError, match='unsafe session id'):
+        _review_target('duplicate_false_event', 'x;Remove-Item', confirmed, 15.0)
