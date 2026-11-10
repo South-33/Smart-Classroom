@@ -15,6 +15,7 @@ import numpy as np
 import torch
 
 from pipeline.passage.benchmark.synthetic_actor_credit import credit_events
+from pipeline.passage.training.actor_masks import validate_visible_actor_masks
 from pipeline.passage.experiment.local_motion_transfer import (
     fine_motion_gate, fine_motion_head, fine_settlement, motion_tape,
     temporal_net, two_way_crowd_gate, two_way_gate,
@@ -75,6 +76,40 @@ def score(plan_path: Path, source_path: Path, coarse_dir: Path,
     fine_scenes = fine_motion_head.read_fine_scenes(source_path, coarse_dir, fine_dir)
     if len(fine_scenes) != len(expected):
         raise ValueError("missing fine spatial flow source")
+
+    # Offline renderer-owned masks are only for source integrity and
+    # explaining optical visibility. The model never receives these masks.
+    visibility = {}
+    for group in source["groups"]:
+        for arm in ("positive", "control"):
+            bound = group["arms"][arm]
+            folder = motion_tape.RENDERS / bound["scene"]
+            manifest_file = folder / "render-manifest.json"
+            if motion_tape.digest(manifest_file) != bound["manifest_sha256"]:
+                raise AssertionError(f"renderer manifest changed: {bound['scene']}")
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            masks = validate_visible_actor_masks(folder, manifest)
+            actor_indices = {a["actor_id"]: i for i, a in enumerate(manifest["actors"])}
+            observations = []
+            for truth in bound["truth_events"]:
+                actor = truth["actor_id"]
+                if actor not in actor_indices:
+                    raise ValueError("truth actor missing from renderer-owned visible masks")
+                frame = round(float(truth["timestamp_ms"]) * float(bound["fps"]) / 1000.)
+                observations.append(dict(
+                    direction=truth["direction"], physical_event_ms=truth["timestamp_ms"],
+                    visible_source_frames_within_1s={
+                        role: sum(row["role"] == role
+                                  and row["actor_index"] == actor_indices[actor]
+                                  and abs(row["source_frame"] - frame) <= round(bound["fps"])
+                                  for row in masks["visible_boxes"])
+                        for role in ("outside", "inside")
+                    },
+                ))
+            visibility[f"{group['name']}/{arm}"] = dict(
+                validated_visible_actor_camera_frames=masks["visible_actor_camera_frames"],
+                clipped_visible_instances=masks["edge_clipped_visible_instances"],
+                event_visibility=observations)
 
     torch.set_num_threads(4)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -152,6 +187,7 @@ def score(plan_path: Path, source_path: Path, coarse_dir: Path,
                   gate_passed=(totals["spatial"]["tp"] >= gate["min_tp"]
                                and totals["spatial"]["fp"] <= gate["max_fp"]),
                   physical_truth_count=10, scene_count=len(rows),
+                  renderer_visible_mask_integrity=visibility,
                   training_or_selection_allowed=False,
                   real_school_accuracy_claim_allowed=False,
                   production_action="none_keep_P065", rows=rows)
