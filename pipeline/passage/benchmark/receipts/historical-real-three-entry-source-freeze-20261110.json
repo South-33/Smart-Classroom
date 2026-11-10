@@ -1,0 +1,78 @@
+{
+  "camera_frame_clock_audit": {
+    "A": {
+      "distinct_frames": 312,
+      "min_pairwise_source_fps": 9.726,
+      "worst_source_gap_ms": 102.816
+    },
+    "B": {
+      "distinct_frames": 312,
+      "min_pairwise_source_fps": 9.848,
+      "worst_source_gap_ms": 101.542
+    }
+  },
+  "kind": "source_only_historical_three_entry_visual_transfer_freeze_v1",
+  "limitations": [
+    "Source selected from trigger-biased historical October coverage, not independent uniform clock sample and not current November 10-13 cohort.",
+    "Time windows bound visually supported transfers but physical plane intersection not independently instrumented to subframe accuracy.",
+    "Only these three transfers are reviewed as entry presence; other crossings and no-crossing spans in the clip are not independently labeled.",
+    "Model must not export predictions outside three source-only intervals; session becomes consumed after model inspection.",
+    "Three entries cannot substantiate real precision, recall, or formal 200-crossing qualification."
+  ],
+  "manifest_sha256": "8e2ac932c1d98f3f7dbc4067cfdb6abb821c89475e2ceb1041830d1f56b3af38",
+  "model_predictions_opened_before_freeze": false,
+  "no_model_based_selection": true,
+  "official_qualified_crossings": 0,
+  "official_qualified_hard_negative_minutes": 0,
+  "paired_source_frames": 312,
+  "probes": [
+    {
+      "direction": "entry",
+      "evidence": "Person wearing white short-sleeve top and backpack near right edge of outside view before 4.9s, appears at near-left inside view by 4.9-5.1s, then walks farther inside. Paired native 15 FPS interval 4.4-5.6s.",
+      "physical_transfer_interval_ms": [
+        4400,
+        5600
+      ],
+      "probe_id": "entry_1"
+    },
+    {
+      "direction": "entry",
+      "evidence": "Long-haired person near right edge outside before 6.3s, then enters near-left inside camera view by 6.6-6.9s and moves farther into classroom. Paired native 15 FPS interval 6.2-7.3s.",
+      "physical_transfer_interval_ms": [
+        6200,
+        7300
+      ],
+      "probe_id": "entry_2"
+    },
+    {
+      "direction": "entry",
+      "evidence": "Dark-jacketed person approaching near right edge outside during 7.3-7.9s, then appears from near-left inside view by around 8.3-8.7s and moves farther inside. Paired native 15 FPS interval 7.3-9.2s.",
+      "physical_transfer_interval_ms": [
+        7400,
+        9300
+      ],
+      "probe_id": "entry_3"
+    }
+  ],
+  "production_action": "none_keep_P065",
+  "real_precision_recall_claim_allowed": false,
+  "review": "2 FPS full clip, 8 FPS focused 3.5-10.5 s, 15 FPS native source-frame sheet each of the three transfer subspans, all before model scoring",
+  "rgb_sha256": {
+    "inside": "4a30b7a2d0a739bdabd6463a26da89f3dc35ed84d955b76f5a1fe209fbe4fd82",
+    "outside": "82e58c53d98f4646e1f134aa74e6ac8947637d8d6218af04c9f2c6335d3b0859"
+  },
+  "scoring_policy": {
+    "entry_threshold": 0.95,
+    "exit_threshold": 0.95,
+    "matching": "unique direction-matched event in non-overlapping closed time bracket, no event reused",
+    "models": [
+      "fine-spatial-v1",
+      "geometry-adaptive-v1"
+    ],
+    "refractory_ms": 400
+  },
+  "source_fps_declared": 15.0,
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "source_session_id": "20261026_080724_69fa3739",
+  "timing_sha256": "9d4b4f741da562bac48a0c6f02cfffe40f2e9ce20b7ea256d67928e8608b6896"
+}
