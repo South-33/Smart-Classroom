@@ -1,0 +1,185 @@
+{
+  "all_cameras_verified": true,
+  "all_source_rates_at_least_10": true,
+  "kind": "prediction_blind_historical_real_distinct_source_cadence_v1",
+  "not_event_truth": true,
+  "not_loaded_model_fps": true,
+  "production_action": "none_keep_P065",
+  "rows": [
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 312,
+            "max_source_gap_ms": 102.8159999999989,
+            "measured_fps": 15.004182355525403,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 312,
+            "max_source_gap_ms": 101.54199999999946,
+            "measured_fps": 15.004182355525403,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 20.727554,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261026_080724_69fa3739",
+      "timing_sha256": "9d4b4f741da562bac48a0c6f02cfffe40f2e9ce20b7ea256d67928e8608b6896",
+      "written_pairs": 312
+    },
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 498,
+            "max_source_gap_ms": 203.59799999999996,
+            "measured_fps": 14.971346439456852,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 498,
+            "max_source_gap_ms": 187.0050000000001,
+            "measured_fps": 14.971346439456852,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 33.196747,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261026_095403_8ae37034",
+      "timing_sha256": "338bd4bb6b09e0aefac3d7e4070d7f6408dc3309bf2618e8caa1919d2dbdee96",
+      "written_pairs": 498
+    },
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 232,
+            "max_source_gap_ms": 99.38100000000031,
+            "measured_fps": 15.00245202413927,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 232,
+            "max_source_gap_ms": 98.5010000000002,
+            "measured_fps": 15.00245202413927,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 15.397483,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261026_141534_efe68902",
+      "timing_sha256": "5d217d3719f1e2e7d6601a83063ae724e746f65b87e17c39145e62af071211c5",
+      "written_pairs": 232
+    },
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 263,
+            "max_source_gap_ms": 100.50799999999981,
+            "measured_fps": 15.003024941956332,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 263,
+            "max_source_gap_ms": 100.25300000000061,
+            "measured_fps": 15.003024941956332,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 17.463145,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261027_072527_8fb4dc15",
+      "timing_sha256": "e01d2d1a87be684aee2574ee843f8039f936af263f26b8cb76f798045bda5b59",
+      "written_pairs": 263
+    },
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 413,
+            "max_source_gap_ms": 101.19100000000253,
+            "measured_fps": 15.002116864232772,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 413,
+            "max_source_gap_ms": 100.96199999999953,
+            "measured_fps": 15.002116864232772,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 27.462791,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261027_073449_d42de538",
+      "timing_sha256": "b538708356aa4bd9f705a41987e9509bd0dc224bf128fd32a3504acf9dbd9677",
+      "written_pairs": 413
+    },
+    {
+      "measured_source_cadence": {
+        "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+        "cameras": {
+          "A": {
+            "distinct_source_frames": 686,
+            "max_source_gap_ms": 105.45800000000236,
+            "measured_fps": 15.001273794292329,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          },
+          "B": {
+            "distinct_source_frames": 686,
+            "max_source_gap_ms": 105.17799999999988,
+            "measured_fps": 15.001273794292329,
+            "repeated_samples": 0,
+            "trailing_source_gap_ms": 0.0,
+            "verified": true
+          }
+        },
+        "elapsed_seconds": 45.662789,
+        "verified": true
+      },
+      "no_large_source_gap": true,
+      "session_id": "20261027_100506_e9d1f997",
+      "timing_sha256": "6c35f93ea44d52557017a8052f67d039c007505a695e6ac41b4894bd5c22abdc",
+      "written_pairs": 686
+    }
+  ],
+  "selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899"
+}
