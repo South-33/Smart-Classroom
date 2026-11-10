@@ -1,0 +1,378 @@
+{
+  "development_passed": true,
+  "kind": "quiet_burst_consumed_development_v1",
+  "model_sha256s": {
+    "entry": "b74e5b90e28dca94327677924fd69443f0dd727338fd0bb125fdaf3b96a59516",
+    "exit": "d3ee765edbe3d0ae8527254df1332720d8616a2fee06a10b517393f40c1e934d"
+  },
+  "production_action": "none_keep_P065",
+  "real_school_claim_allowed": false,
+  "reserved_plan_sha256": "046ebb0d196ff4605aab9dd17918f1d5cb6d74099123d6e9ab3e046c8aa23bad",
+  "scored_on": "consumed_synthetic_only",
+  "selected": {
+    "augmented": {
+      "fn": 9,
+      "fp": 1,
+      "tp": 93
+    },
+    "counts": {
+      "fn": 9,
+      "fp": 1,
+      "tp": 93
+    },
+    "entry_threshold": 0.95,
+    "exit_threshold": 0.75
+  },
+  "threshold_grid": [
+    {
+      "augmented": {
+        "fn": 11,
+        "fp": 3,
+        "tp": 91
+      },
+      "counts": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 90
+      },
+      "entry_threshold": 0.75,
+      "exit_threshold": 0.35
+    },
+    {
+      "augmented": {
+        "fn": 11,
+        "fp": 3,
+        "tp": 91
+      },
+      "counts": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 90
+      },
+      "entry_threshold": 0.75,
+      "exit_threshold": 0.45
+    },
+    {
+      "augmented": {
+        "fn": 11,
+        "fp": 3,
+        "tp": 91
+      },
+      "counts": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 90
+      },
+      "entry_threshold": 0.75,
+      "exit_threshold": 0.55
+    },
+    {
+      "augmented": {
+        "fn": 11,
+        "fp": 3,
+        "tp": 91
+      },
+      "counts": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 90
+      },
+      "entry_threshold": 0.75,
+      "exit_threshold": 0.65
+    },
+    {
+      "augmented": {
+        "fn": 11,
+        "fp": 3,
+        "tp": 91
+      },
+      "counts": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 90
+      },
+      "entry_threshold": 0.75,
+      "exit_threshold": 0.75
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.8,
+      "exit_threshold": 0.35
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.8,
+      "exit_threshold": 0.45
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.8,
+      "exit_threshold": 0.55
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.8,
+      "exit_threshold": 0.65
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.8,
+      "exit_threshold": 0.75
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.85,
+      "exit_threshold": 0.35
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.85,
+      "exit_threshold": 0.45
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.85,
+      "exit_threshold": 0.55
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.85,
+      "exit_threshold": 0.65
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.85,
+      "exit_threshold": 0.75
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.9,
+      "exit_threshold": 0.35
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.9,
+      "exit_threshold": 0.45
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.9,
+      "exit_threshold": 0.55
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.9,
+      "exit_threshold": 0.65
+    },
+    {
+      "augmented": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "counts": {
+        "fn": 10,
+        "fp": 2,
+        "tp": 92
+      },
+      "entry_threshold": 0.9,
+      "exit_threshold": 0.75
+    },
+    {
+      "augmented": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "counts": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "entry_threshold": 0.95,
+      "exit_threshold": 0.35
+    },
+    {
+      "augmented": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "counts": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "entry_threshold": 0.95,
+      "exit_threshold": 0.45
+    },
+    {
+      "augmented": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "counts": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "entry_threshold": 0.95,
+      "exit_threshold": 0.55
+    },
+    {
+      "augmented": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "counts": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "entry_threshold": 0.95,
+      "exit_threshold": 0.65
+    },
+    {
+      "augmented": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "counts": {
+        "fn": 9,
+        "fp": 1,
+        "tp": 93
+      },
+      "entry_threshold": 0.95,
+      "exit_threshold": 0.75
+    }
+  ]
+}
