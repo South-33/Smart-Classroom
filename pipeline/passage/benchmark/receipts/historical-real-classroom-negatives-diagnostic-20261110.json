@@ -1,0 +1,77 @@
+{
+  "actual_false_positives_not_established": true,
+  "adaptive_model_sha256s": {
+    "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+    "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+  },
+  "blind_review_freeze_sha256": "842a6164ec82ef3345453c7fa73c48416f3bf88be503b4d34cf27ba271622666",
+  "camera_cadence": {
+    "A": {
+      "distinct_frames": 686,
+      "min_pairwise_source_fps": 9.482,
+      "worst_source_gap_ms": 105.458
+    },
+    "B": {
+      "distinct_frames": 686,
+      "min_pairwise_source_fps": 9.508,
+      "worst_source_gap_ms": 105.178
+    }
+  },
+  "fixed_refractory_ms": 400.0,
+  "fixed_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "kind": "source_bound_real_classroom_provisional_negative_event_diagnostic_v1",
+  "model_predictions_outside_frozen_intervals_exported": false,
+  "official_hard_negative_minutes": 0.0,
+  "original_model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "outputs_in_reviewed_windows": {
+    "fine-spatial-v1": [
+      {
+        "end_frame": 390,
+        "max_entry_score": 0.001526,
+        "max_exit_score": 3.1e-05,
+        "output_event_count": 0,
+        "output_events": [],
+        "start_frame": 255
+      },
+      {
+        "end_frame": 675,
+        "max_entry_score": 3.9e-05,
+        "max_exit_score": 2e-05,
+        "output_event_count": 0,
+        "output_events": [],
+        "start_frame": 525
+      }
+    ],
+    "geometry-adaptive-v1": [
+      {
+        "end_frame": 390,
+        "max_entry_score": 0.058869,
+        "max_exit_score": 0.0,
+        "output_event_count": 0,
+        "output_events": [],
+        "start_frame": 255
+      },
+      {
+        "end_frame": 675,
+        "max_entry_score": 0.000262,
+        "max_exit_score": 0.0,
+        "output_event_count": 0,
+        "output_events": [],
+        "start_frame": 525
+      }
+    ]
+  },
+  "production_action": "none_keep_P065",
+  "real_precision_recall_not_established": true,
+  "reviewed_full_native_video": false,
+  "scorer_code_sha256": "d82a84f8dc137adbe9e653e5b924a1d0f6358feec85f45b64f5ac94d21d7705e",
+  "source_frame_count": 686,
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "source_session_now_consumed_for_independent_review": true
+}

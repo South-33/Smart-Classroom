@@ -1,0 +1,46 @@
+{
+  "decision": "keep_as_nonqualifying_negative_diagnostic_no_model_selection",
+  "diagnostic_receipt_sha256": "1e4e9821b6beb9085af41af25109ae8a6c6d073aae4b37a0bab621b15d2584a9",
+  "kind": "provisional_prediction_blind_real_classroom_probe_decision_v1",
+  "limitations": [
+    "October source came from a trigger-biased, source-only selection, not the unopened November clock cohort.",
+    "Two candidate-blind intervals were observed at 6 FPS, below the 15 FPS source; an unseen brief physical crossing between sampled frames cannot be ruled out.",
+    "Outside camera is often overexposed and the other portions of the clip were not exhaustively reviewed.",
+    "Zero settled output events do not prove true-negative event counts or a real-school false-positive rate.",
+    "No November coverage, real-world >200 physical crossings, 102 fully reviewed negative minutes, three attended days, or loaded Jetson FPS is established."
+  ],
+  "next_action": "Restore the Jetson recorder and verify the November precommitted clock cohort; review native paired frames independently before predictions. Avoid interpreting this October probe as qualification.",
+  "observed_source_intervals": [
+    {
+      "end_frame": 390,
+      "start_frame": 255
+    },
+    {
+      "end_frame": 675,
+      "start_frame": 525
+    }
+  ],
+  "physical_source_session": "20261027_100506_e9d1f997",
+  "precision_or_recall_derived": false,
+  "production_action": "none_keep_P065",
+  "provisional_observed_seconds": 19.0,
+  "qualifying_hard_negative_minutes": 0,
+  "reviewed_native_frame_by_frame": false,
+  "scorer_code_sha256": "d82a84f8dc137adbe9e653e5b924a1d0f6358feec85f45b64f5ac94d21d7705e",
+  "settled_event_counts": {
+    "fine-spatial-v1": [
+      0,
+      0
+    ],
+    "geometry-adaptive-v1": [
+      0,
+      0
+    ]
+  },
+  "source_freeze_sha256": "842a6164ec82ef3345453c7fa73c48416f3bf88be503b4d34cf27ba271622666",
+  "source_session_consumed_after_model_inspection": true,
+  "tested_models": [
+    "fine-spatial-v1",
+    "geometry-adaptive-v1"
+  ]
+}
