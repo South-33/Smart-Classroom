@@ -1,0 +1,124 @@
+{
+  "camera_fps": 15.0,
+  "cases": [
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 480.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "entry",
+      "first_x": 2.85,
+      "inside_hfov_deg": 112.0,
+      "inside_yaw_deg": 9.0,
+      "name": "geometry-occlusion-2026118301",
+      "outside_hfov_deg": 96.0,
+      "outside_yaw_deg": 12.0,
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_x": 3.13,
+      "seed": 2026118301,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": -260.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "exit",
+      "first_x": 3.18,
+      "inside_hfov_deg": 135.0,
+      "inside_yaw_deg": -18.0,
+      "name": "geometry-occlusion-2026118303",
+      "outside_hfov_deg": 87.0,
+      "outside_yaw_deg": -5.0,
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_x": 2.68,
+      "seed": 2026118303,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 820.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "entry",
+      "first_x": 2.6,
+      "inside_hfov_deg": 116.0,
+      "inside_yaw_deg": 17.0,
+      "name": "geometry-occlusion-2026118305",
+      "outside_hfov_deg": 102.0,
+      "outside_yaw_deg": -10.0,
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_x": 3.16,
+      "seed": 2026118305,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 420.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "exit",
+      "first_x": 3.15,
+      "inside_hfov_deg": 125.0,
+      "inside_yaw_deg": -12.0,
+      "name": "geometry-occlusion-2026118307",
+      "outside_hfov_deg": 92.0,
+      "outside_yaw_deg": 16.0,
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_x": 2.47,
+      "seed": 2026118307,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    }
+  ],
+  "dependencies": {
+    "pipeline/passage/experiment/local_motion_transfer/geometry_occlusion_sources.py": "a27ce27700bcb39d21cd5ad3250d9f8677b80c5940c0a484b884d06849715b15",
+    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4"
+  },
+  "kind": "independent_geometry_occlusion_physical_plan_v1",
+  "model_or_decoder_selection_allowed": false,
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 8
+  },
+  "production_action": "none_keep_P065",
+  "purpose": "Fresh unseen physical source for a geometry-inclusive 12x16 synthetic training successor. The camera/actor plan must be committed before fit, source RGB may not open before model freeze.",
+  "refractory_ms": 400.0,
+  "size": [
+    320,
+    240
+  ],
+  "thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "total_physical_crossings": 10,
+  "two_active_ticks": true
+}
