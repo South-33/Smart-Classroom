@@ -1,0 +1,502 @@
+{
+  "batch": 48,
+  "code_sha256": "ab1dd3547bf98352c5c2bec84363f102ccac7aa8675e3095679a4c155e3b5e8f",
+  "decision": "rejected",
+  "development_passed": false,
+  "diagnostic": "Training achieved 23 TP / 1 FP / 1 FN on 24 consumed physical truths, but withheld family results collapsed. This is a gap in transferable causal event recognition, not proof that real camera pixels are optically ambiguous. Fragmented local tracklets and fixed synthetic geometry remain limitations.",
+  "epochs": 55,
+  "frozen_weights_sha256": {
+    "entry": "ab56f5c8f5f96490804a23d1b9ff0d7fc6f8dff2cf867932bcbc3975d72d7161",
+    "exit": "360a649ada7482be611ab0ed64a8cae2f8708cba276a077ef38060f5aa4e85a7"
+  },
+  "gate": {
+    "max_fp": 0,
+    "min_tp": 5
+  },
+  "independent_evaluation": false,
+  "kind": "anonymous_within_camera_tracklet_development_v1",
+  "limitation": "Oracle per-frame person segmentation cannot be provided by this experiment on real RGB. Mask actor indexes are not used for matching or neural input. The three held families are already consumed synthetic worlds, not fresh independent qualification.",
+  "losses": {
+    "entry": 0.002501,
+    "exit": 0.179328
+  },
+  "lr": 0.00065,
+  "model_features": "short_lived_per_camera_centroids_sizes_velocities_no_cross_camera_association",
+  "model_type": "oracle_visible_instances_geometric_local_tracklets_not_RGB",
+  "next_decision": "Do not turn this rejected oracle representation into a production segmentation system. Prioritize physically diverse source generation, matched retreats and camera viewpoint variation before fitting another head. P065 remains deployed.",
+  "no_actor_indices_in_features": true,
+  "production_action": "none_keep_P065",
+  "real_training_examples": 0,
+  "reason": "Even with oracle synthetic visible-instance masks and anonymous within-camera geometric tracklets, the causal DeepSets temporal head scored only 2 TP / 1 FP / 4 FN on three family-disjoint synthetic physical pairs. It failed the predeclared >=5 TP / 0 FP development gate. No untouched independent gate or real observations were opened.",
+  "seed": 20261213,
+  "source_code_commit": "3d7f392a",
+  "synthetic_sources": [
+    {
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3",
+      "source": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0",
+      "source": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f",
+      "source": "camera-edge-training-source-20261110.json"
+    }
+  ],
+  "train_credit": {
+    "fn": 1,
+    "fp": 1,
+    "tp": 23
+  },
+  "train_truth_count": 24,
+  "training_families": [
+    "edge-camera-2026119101",
+    "edge-camera-2026119103",
+    "edge-camera-2026119105",
+    "geometry-occlusion-2026118101",
+    "geometry-occlusion-2026118103",
+    "geometry-occlusion-2026118105",
+    "geometry-occlusion-2026118301",
+    "geometry-occlusion-2026118303",
+    "geometry-occlusion-2026118305"
+  ],
+  "validation_credit": {
+    "fn": 4,
+    "fp": 1,
+    "tp": 2
+  },
+  "validation_event_rows": [
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "edge-camera-2026119107",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 4533.333333,
+            "error_ms": 133.333,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 5733.333333,
+          "timestamp_ms": 4533.333333
+        }
+      ],
+      "family": "edge-camera-2026119107",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4943.519772
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118107",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [
+          {
+            "emitted_ms": 4533.333333,
+            "error_ms": 133.333,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 7066.666667,
+            "timestamp_ms": 5866.666667
+          }
+        ]
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 5733.333333,
+          "timestamp_ms": 4533.333333
+        },
+        {
+          "direction": "exit",
+          "emitted_ms": 7066.666667,
+          "timestamp_ms": 5866.666667
+        }
+      ],
+      "family": "geometry-occlusion-2026118107",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4770.533807
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118307",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 2,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "first",
+          "second"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118307",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4812.549011
+        }
+      ]
+    }
+  ],
+  "validation_families": [
+    "edge-camera-2026119107",
+    "geometry-occlusion-2026118107",
+    "geometry-occlusion-2026118307"
+  ],
+  "validation_truth_count": 6,
+  "visible_mask_source_bindings": [
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "4e02b3463d1875c59723957356d018bd2552d3170c9b7540c35f190ff88ceb3d",
+      "family": "edge-camera-2026119101",
+      "local_tracklet_counts": [
+        3,
+        2
+      ],
+      "local_tracklet_input_sha256": "5140053ed3239377b076bb56f0ff658ffcdfd19553cfa8f7fbff5fac38597de5",
+      "manifest_sha256": "68d504c8ace93e771591a71f78bd7f991db003b4c65b36587a4bf3cce2d57ed8"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "d0fc5a4e83bf3bdc3db2c0b5858f59fa1f5fec335ab1510a4d6e6ff70dd2f71d",
+      "family": "edge-camera-2026119101",
+      "local_tracklet_counts": [
+        4,
+        5
+      ],
+      "local_tracklet_input_sha256": "8b1f8a17459210cd6fe698174463c53c1532aff5ad9802444896a93862d6e2e1",
+      "manifest_sha256": "930302daf450a0cc0e2e74f68af908116f8c05095770e495c5f97c0a3de8825b"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "92676f2ace3a896044e01aa6aa38a9481cb6d1e8da3ee74b0697619f0415b97a",
+      "family": "edge-camera-2026119103",
+      "local_tracklet_counts": [
+        2,
+        4
+      ],
+      "local_tracklet_input_sha256": "9a7e12dd55eb0cdd3e9dc0f1cb634578384322fe20e1fee3e78824d1926e5942",
+      "manifest_sha256": "5f81d94772dbd5b90fc2e53fae908543620ee0114b90fb0cfe2c746edf702522"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "e5f0ab05c1d1ed85895d0618ca6e829225f416b0dc0511a0d58de99a943d3b59",
+      "family": "edge-camera-2026119103",
+      "local_tracklet_counts": [
+        3,
+        5
+      ],
+      "local_tracklet_input_sha256": "cc533ee2cca446b84005789c193fb22136c7ae168ea530c94b5dc96f4f56294e",
+      "manifest_sha256": "883df76292b2f5c1b80de5b4c8d22f669891b80fd4a555fcf3621a9863f866a6"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "97fd4fde9cd4cfb8889f47b5e600b2943a3b195f6e5aac1b5b0596554bfaa4dd",
+      "family": "edge-camera-2026119105",
+      "local_tracklet_counts": [
+        3,
+        6
+      ],
+      "local_tracklet_input_sha256": "63bf86b7f6f6c8465af2a22b8a6445e092e8a28623557fd9a2cc68eecd42b39b",
+      "manifest_sha256": "02a5c4917193d847948313e486cf4dd4613b25eef8c404edf04ad6d80f593515"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "9347658d1b605e0ae77903de1048f9165b4f7acbffc937e043b3cc75f70f2abf",
+      "family": "edge-camera-2026119105",
+      "local_tracklet_counts": [
+        3,
+        4
+      ],
+      "local_tracklet_input_sha256": "dca2d7deec28f104cabcfad44ecba0cd5fdd1511b35c0357d56d4ca5c0800263",
+      "manifest_sha256": "551677861a28ff6f23e4622c8b4e87d111dc5e7dff7a0d43f5b64f1efe275e29"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "29e24309d7122e825824f6d2c13555690fc3cf2e842022803a3cf31d068b4f8d",
+      "family": "edge-camera-2026119107",
+      "local_tracklet_counts": [
+        3,
+        7
+      ],
+      "local_tracklet_input_sha256": "5f87cca7268930b81d50b93bf2dd1a1fbcfa0209f7ef1dcdb2ae30cd0579bb4b",
+      "manifest_sha256": "e8080dff77c48ea7cb475d75b11b30e965e76107f13815b6febda3b9d95f89af"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "dcffcba98af784d27244b8082ab888a3a7d92dbb9ed368c796e3c0e91aa78e85",
+      "family": "edge-camera-2026119107",
+      "local_tracklet_counts": [
+        4,
+        5
+      ],
+      "local_tracklet_input_sha256": "838f98a1bac468ef9c788c60500338c46f1294dc25d36a470c9b8dc4ef8cf968",
+      "manifest_sha256": "ea8dbc4fe8a99ea308d5145e5671d2a1fce182a6aeccf0a9d69c349338c7dce5"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "da9df8f156381d250291ec5816c2ef78f72cdabb0ce492021dc912666cecac57",
+      "family": "geometry-occlusion-2026118101",
+      "local_tracklet_counts": [
+        3,
+        2
+      ],
+      "local_tracklet_input_sha256": "dcf96bfd12758c8e99f37090e3194380d414b8f8b7d48363b9a761957325472b",
+      "manifest_sha256": "bf52dfcd9f78ea185e193c3609c3b9911092e962f3693107a5ebc62aab2cabee"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "646fdbb1970c4b3520c2610ef999d058467426add30838f9c9cb09af37b76b55",
+      "family": "geometry-occlusion-2026118101",
+      "local_tracklet_counts": [
+        3,
+        4
+      ],
+      "local_tracklet_input_sha256": "152dda38e82525b4233e3ebd7a32db32003e68462e89978a4ade7264357e7ca5",
+      "manifest_sha256": "f17eb0aacbc97e9d390983ed991f15692112128716e052e0dc2595b27dbe3551"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "b62d352daf0128317de1cae68504f6b6be2d8fe6d1d84aaea5a5a5f473e6677b",
+      "family": "geometry-occlusion-2026118103",
+      "local_tracklet_counts": [
+        5,
+        5
+      ],
+      "local_tracklet_input_sha256": "12963122580e430f620f291db6d7d0afe6bbb8a7206a61543511f1755e0d2e3d",
+      "manifest_sha256": "20a0e49a0071d1589d13572a205e666eca0e11fb6ae9a279865d79090654137f"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "605499fda2124c770a2a16686c380cc10693c6e5994de46f77af7f1afd113c36",
+      "family": "geometry-occlusion-2026118103",
+      "local_tracklet_counts": [
+        3,
+        3
+      ],
+      "local_tracklet_input_sha256": "cadc8dde43e2fdfa4c64cf3a1fb51e146e08c4059e80eb90c39d131cc0fd6828",
+      "manifest_sha256": "96deefd04620b1c3bfc8fc12d9ea859a301796a50aa1f8fe9366d07932058f67"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "b2a533bad322d2e33e22b5c0f8b8bf85cbd6045cd95c15256d0c061789c1b754",
+      "family": "geometry-occlusion-2026118105",
+      "local_tracklet_counts": [
+        3,
+        7
+      ],
+      "local_tracklet_input_sha256": "d6cdaabc4e53eadad01b790bab28ba83ef9048d86238843b13be40e89d1111b8",
+      "manifest_sha256": "dd1f2e157df3e2be5a0dff668e9a3e8ef07294362716aa831090c6b62cdcebf3"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "9b1693eedc1de47646d7c0844ec772ee829002d868f9e29e8bdcc838fc8406ed",
+      "family": "geometry-occlusion-2026118105",
+      "local_tracklet_counts": [
+        3,
+        5
+      ],
+      "local_tracklet_input_sha256": "d52b2c096ea26cba0301cd931c1c36c0623baa51d3fca6ee2f65a4e9ba40f662",
+      "manifest_sha256": "519de37a0ea8a5ac47172db2f50e06b39d8c62f009e45bafa6f8e979217a19e1"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "525db3d2ebe0a4a36ba2b82d133068928622893f28ef23480f012f6b128973ba",
+      "family": "geometry-occlusion-2026118107",
+      "local_tracklet_counts": [
+        2,
+        3
+      ],
+      "local_tracklet_input_sha256": "245dacdddad7b226a5c2e8082de8ad5c70cdaa80643d0dcb96437ba92a4fa5e3",
+      "manifest_sha256": "bbacf1e9dbe17513aa0a5cc81693f04237f01b76bb094ab1cc5c533dc548ae50"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "81f5adcb788cab2f56e00bdcd9d885e1750482d2e8aa19d640784baac37e39a5",
+      "family": "geometry-occlusion-2026118107",
+      "local_tracklet_counts": [
+        3,
+        3
+      ],
+      "local_tracklet_input_sha256": "263157f2775969e8c55bbd4116f816d8cb6023d477dfc568a42bec9171b4089f",
+      "manifest_sha256": "5be23eaa0b778d9b248c664127ceb186bb1eeb2542e0b00d10dbef4147501d3d"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "186e0a37fc574d09d9836f92ccb6748885d0da9226210c5b87955a32a86d626e",
+      "family": "geometry-occlusion-2026118301",
+      "local_tracklet_counts": [
+        3,
+        5
+      ],
+      "local_tracklet_input_sha256": "b7d75901bc752cb133835a203fff2e45ed1051a24eeb1119332fec362ef884f7",
+      "manifest_sha256": "958630b96ef067cfbba02717273e81fc5062aba4ac7df6a1585e834d324a8871"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "4e34168658bb94ba220a22550a04a71a88a83f727552ca6d8d7053eebc6421c9",
+      "family": "geometry-occlusion-2026118301",
+      "local_tracklet_counts": [
+        3,
+        3
+      ],
+      "local_tracklet_input_sha256": "46630f63acf30782af8bd1e18200aae0a8e878dbff5c487c691f451b736ee2f4",
+      "manifest_sha256": "7ef11ed22b4f81bdbb477e7eaa1936a7ff6cdaa4765810409df533a1320c70c3"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "f3a892da13966328c17e996bbf73e03dc88a2c4e28b5b46c9dcae525d25913c0",
+      "family": "geometry-occlusion-2026118303",
+      "local_tracklet_counts": [
+        3,
+        4
+      ],
+      "local_tracklet_input_sha256": "1729e5a235d4591a728c4ebe0ca00673b3594fae59a62ffc5c5f29c6df1f0a4f",
+      "manifest_sha256": "d7ec43e3dcd4f4ea9291e9e571cbaec0022b2f9358bdb519d6d9aaa99160fdbc"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "19d04b798af4b8c77ea90b78a92220631f05cee00182b3cd5229966dafe119f1",
+      "family": "geometry-occlusion-2026118303",
+      "local_tracklet_counts": [
+        2,
+        4
+      ],
+      "local_tracklet_input_sha256": "f7faa3675fcfc06849bea4cba9f22289a8882bdeeef6745247800bb18cfed62b",
+      "manifest_sha256": "49df07760cf03115db828b029a48551a2e9e740e28af9dc2b17687d6712cbec6"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "7d2306af58279c0ad1ad4d30fa57aa445849ace00e14c1f1314d34ad4f6057c4",
+      "family": "geometry-occlusion-2026118305",
+      "local_tracklet_counts": [
+        4,
+        2
+      ],
+      "local_tracklet_input_sha256": "a7c49efea5dd5fe06debc702b1de71db95ddb0259508e5b040f2eec6902ff25c",
+      "manifest_sha256": "e1c3f57b3b24471604dbf5d9c9954abede9bd92f4e6a26ba8c9b7f470ae5bee3"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "9f5cea7bb225158f589ad0f120de6ff9aaaeff2db16ec736b75d0c912c2feabe",
+      "family": "geometry-occlusion-2026118305",
+      "local_tracklet_counts": [
+        4,
+        4
+      ],
+      "local_tracklet_input_sha256": "e85276b3174a30a446b0555f449122a021afb17e15222fff1e9e5bdc6bc77d8e",
+      "manifest_sha256": "7be7473c3e69e5dcbc7d480c99503dce28024aa141568ad88d6cff333d24a14a"
+    },
+    {
+      "arm": "control",
+      "decoded_mask_sha256": "a118e04d58ae5653447cbf5be692bf738c326b1d4c98cbca3df1dc7ece7660c1",
+      "family": "geometry-occlusion-2026118307",
+      "local_tracklet_counts": [
+        1,
+        5
+      ],
+      "local_tracklet_input_sha256": "c7e6e84ea7bd8296d20f4b12568eb5f999a192ac3c48641c28375514d9efb81f",
+      "manifest_sha256": "68a47121d2a54c6e299c1fdaf7da29653592241727acf75a9b04d55c5eb3d5a7"
+    },
+    {
+      "arm": "positive",
+      "decoded_mask_sha256": "e48ee2417919cfc2a9133653e0c01c08f85e7bb93541ca4a52d2eabaca893188",
+      "family": "geometry-occlusion-2026118307",
+      "local_tracklet_counts": [
+        2,
+        3
+      ],
+      "local_tracklet_input_sha256": "75b4b85bdcc28aa7f27fa493c265c3ead60181d0ccdb7e89571fd62f8df773e0",
+      "manifest_sha256": "e4b10c0dba1b659491e79e3594e82dadde9f8a5316c2559e792dedb9fd5cec2a"
+    }
+  ]
+}
