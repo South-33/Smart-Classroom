@@ -224,7 +224,13 @@ def render(plan_path: Path, source_path: Path) -> dict:
             )
             print("source-bound", case["name"], arm,
                   "physical crossings", len(actual), flush=True)
-        groups.append(dict(name=case["name"], split=case["split"],
+        # The existing immutable flow extractors accept only train/holdout.
+        # Preserve the authored 'development' split in the frozen physical
+        # plan; encode that same reserved family set as 'holdout' on the
+        # renderer-source wire without changing any physical trajectory.
+        groups.append(dict(name=case["name"],
+                           split=("train" if case["split"] == "train"
+                                  else "holdout"),
                            direction="mixed", control_type=case["control"],
                            arms=arms))
     result = dict(

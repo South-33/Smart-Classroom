@@ -343,7 +343,7 @@
     "pipeline/passage/experiment/local_motion_transfer/geometry_occlusion_sources.py": "a27ce27700bcb39d21cd5ad3250d9f8677b80c5940c0a484b884d06849715b15",
     "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
     "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
-    "pipeline/passage/experiment/local_motion_transfer/viewpoint_diversity_sources.py": "c449f4252a6afb4f16148aeb8b757169ee7036ebe36daaa0eb271da778c821c4",
+    "pipeline/passage/experiment/local_motion_transfer/viewpoint_diversity_sources.py": "47068780d42506d447da27bca1168b92e810928c4b582216b67b3e6ce979ac65",
     "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
     "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a"
   },
