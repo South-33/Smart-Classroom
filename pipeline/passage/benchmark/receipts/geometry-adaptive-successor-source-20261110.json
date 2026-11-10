@@ -1,0 +1,160 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "a81930e17c24e5214a93da74127160b1a7ddd7ccf20a6540c92eba637ea26b8b",
+          "manifest_sha256": "958630b96ef067cfbba02717273e81fc5062aba4ac7df6a1585e834d324a8871",
+          "scene": "geometry-occlusion-2026118301/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "44928820b535bf97301b2a4c8ac2a9200b621ffd95d76906037c91820490793a",
+          "manifest_sha256": "7ef11ed22b4f81bdbb477e7eaa1936a7ff6cdaa4765810409df533a1320c70c3",
+          "scene": "geometry-occlusion-2026118301/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4874.609927
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118301",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "c73a29b537b11b7ef727b0c9cb20ecbc7a2cf747bde563b12e3c6eae607c6571",
+          "manifest_sha256": "d7ec43e3dcd4f4ea9291e9e571cbaec0022b2f9358bdb519d6d9aaa99160fdbc",
+          "scene": "geometry-occlusion-2026118303/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "b8f984cd7eca5f338a2ce6eaac24a23a4807bb2a351465ab444f185a4d25422c",
+          "manifest_sha256": "49df07760cf03115db828b029a48551a2e9e740e28af9dc2b17687d6712cbec6",
+          "scene": "geometry-occlusion-2026118303/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 4137.193075
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118303",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "770cd2cacded04839133a9ec6a0e6b060d0260077cfb160b26ec9fdbde575274",
+          "manifest_sha256": "e1c3f57b3b24471604dbf5d9c9954abede9bd92f4e6a26ba8c9b7f470ae5bee3",
+          "scene": "geometry-occlusion-2026118305/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "2546bb17144485b85b9401b806c403e2e7360859d07c68c1b6a9fbe90ed31172",
+          "manifest_sha256": "7be7473c3e69e5dcbc7d480c99503dce28024aa141568ad88d6cff333d24a14a",
+          "scene": "geometry-occlusion-2026118305/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5212.774448
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118305",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "fce244f85da0158e52c045bc7a10181062508106940a5877f0aed70a80521bb4",
+          "manifest_sha256": "68a47121d2a54c6e299c1fdaf7da29653592241727acf75a9b04d55c5eb3d5a7",
+          "scene": "geometry-occlusion-2026118307/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "033e32b1adbff7ea54fa3a91b63c2c417a3fa26db92e63fe1eb5e0aa504f7d0a",
+          "manifest_sha256": "e4b10c0dba1b659491e79e3594e82dadde9f8a5316c2559e792dedb9fd5cec2a",
+          "scene": "geometry-occlusion-2026118307/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4812.549011
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118307",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Precommitted shifted-camera near-foreground 4-family pairs",
+  "source_render_plan_sha256": "50e790f66bb9a4c4a85c89abcfc29157b4241e95885f9c68a60891bd3476c3c2"
+}
