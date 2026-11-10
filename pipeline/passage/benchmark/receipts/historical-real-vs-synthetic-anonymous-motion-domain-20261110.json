@@ -1,0 +1,343 @@
+{
+  "audit_code_sha256": "3f8cfc3ef48e734dfc17e2f8fc135b9ba144e49eabfdc10a6c07ce918c4c5065",
+  "camera_roles": {
+    "inside": "camera_a.mp4",
+    "outside": "camera_b.mp4"
+  },
+  "feature_code_sha256": "36fc451b3208802e8e79a3b1b2d04878d1274517b949172454b308f5392b7a51",
+  "kind": "source_bound_anonymous_rgb_motion_domain_audit_v1",
+  "limitations": [
+    "Real source selection is triggered, two days, not clock-uniform",
+    "Feature distributions cannot establish physical truth or accuracy",
+    "Recorder written codec FPS alone does not prove distinct original camera cadence",
+    "No real labels, appearance, IDs or cross-camera matching used"
+  ],
+  "measurement": "per-paired-frame mean 8x8 Farneback magnitude and moving-pixel fraction on actual 15 FPS decoded source, no event model loaded",
+  "model_predictions_opened": false,
+  "physical_truth_reviewed": false,
+  "production_action": "none_keep_P065",
+  "real": {
+    "inside": {
+      "magnitude": {
+        "count": 2398,
+        "mean": 0.480457,
+        "p50": 0.085016,
+        "p90": 1.636191,
+        "p99": 4.160089
+      },
+      "moving_fraction": {
+        "count": 2398,
+        "mean": 0.230292,
+        "p50": 0.14099,
+        "p90": 0.591625,
+        "p99": 0.854247
+      }
+    },
+    "outside": {
+      "magnitude": {
+        "count": 2398,
+        "mean": 0.370786,
+        "p50": 0.017865,
+        "p90": 1.355457,
+        "p99": 3.062177
+      },
+      "moving_fraction": {
+        "count": 2398,
+        "mean": 0.146225,
+        "p50": 0.047266,
+        "p90": 0.461474,
+        "p99": 0.647345
+      }
+    }
+  },
+  "real_accuracy_claim_allowed": false,
+  "real_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "real_session_count": 6,
+  "real_sessions": [
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 311,
+            "mean": 0.520383,
+            "p50": 0.171549,
+            "p90": 1.564056,
+            "p99": 2.74328
+          },
+          "moving_fraction": {
+            "count": 311,
+            "mean": 0.266706,
+            "p50": 0.257604,
+            "p90": 0.52151,
+            "p99": 0.599339
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 311,
+            "mean": 0.337384,
+            "p50": 0.017812,
+            "p90": 0.964875,
+            "p99": 2.302823
+          },
+          "moving_fraction": {
+            "count": 311,
+            "mean": 0.174338,
+            "p50": 0.052135,
+            "p90": 0.495573,
+            "p99": 0.639516
+          }
+        }
+      },
+      "decoded_paired_frames": 312,
+      "expected_written_frames": 312,
+      "session_id": "20261026_080724_69fa3739"
+    },
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 497,
+            "mean": 1.235742,
+            "p50": 0.85477,
+            "p90": 3.210348,
+            "p99": 5.597061
+          },
+          "moving_fraction": {
+            "count": 497,
+            "mean": 0.492259,
+            "p50": 0.500521,
+            "p90": 0.804187,
+            "p99": 0.958833
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 497,
+            "mean": 0.981131,
+            "p50": 0.725245,
+            "p90": 2.554067,
+            "p99": 3.536655
+          },
+          "moving_fraction": {
+            "count": 497,
+            "mean": 0.287026,
+            "p50": 0.319948,
+            "p90": 0.591937,
+            "p99": 0.742069
+          }
+        }
+      },
+      "decoded_paired_frames": 498,
+      "expected_written_frames": 498,
+      "session_id": "20261026_095403_8ae37034"
+    },
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 231,
+            "mean": 0.351388,
+            "p50": 0.080429,
+            "p90": 1.116351,
+            "p99": 3.489525
+          },
+          "moving_fraction": {
+            "count": 231,
+            "mean": 0.144982,
+            "p50": 0.081563,
+            "p90": 0.397396,
+            "p99": 0.533839
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 231,
+            "mean": 0.285847,
+            "p50": 0.003056,
+            "p90": 0.944702,
+            "p99": 3.121381
+          },
+          "moving_fraction": {
+            "count": 231,
+            "mean": 0.093516,
+            "p50": 0.009844,
+            "p90": 0.473333,
+            "p99": 0.612943
+          }
+        }
+      },
+      "decoded_paired_frames": 232,
+      "expected_written_frames": 232,
+      "session_id": "20261026_141534_efe68902"
+    },
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 262,
+            "mean": 0.653303,
+            "p50": 0.180311,
+            "p90": 1.920451,
+            "p99": 4.862591
+          },
+          "moving_fraction": {
+            "count": 262,
+            "mean": 0.321053,
+            "p50": 0.224375,
+            "p90": 0.626807,
+            "p99": 0.725574
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 262,
+            "mean": 0.25756,
+            "p50": 0.013008,
+            "p90": 1.006025,
+            "p99": 2.020469
+          },
+          "moving_fraction": {
+            "count": 262,
+            "mean": 0.141968,
+            "p50": 0.042969,
+            "p90": 0.437104,
+            "p99": 0.556034
+          }
+        }
+      },
+      "decoded_paired_frames": 263,
+      "expected_written_frames": 263,
+      "session_id": "20261027_072527_8fb4dc15"
+    },
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 412,
+            "mean": 0.234308,
+            "p50": 0.0473,
+            "p90": 0.735917,
+            "p99": 2.826205
+          },
+          "moving_fraction": {
+            "count": 412,
+            "mean": 0.125178,
+            "p50": 0.087318,
+            "p90": 0.258557,
+            "p99": 0.54304
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 412,
+            "mean": 0.210262,
+            "p50": 0.01197,
+            "p90": 0.816041,
+            "p99": 2.389823
+          },
+          "moving_fraction": {
+            "count": 412,
+            "mean": 0.091815,
+            "p50": 0.038594,
+            "p90": 0.261635,
+            "p99": 0.566803
+          }
+        }
+      },
+      "decoded_paired_frames": 413,
+      "expected_written_frames": 413,
+      "session_id": "20261027_073449_d42de538"
+    },
+    {
+      "camera": {
+        "inside": {
+          "magnitude": {
+            "count": 685,
+            "mean": 0.039798,
+            "p50": 0.019699,
+            "p90": 0.11605,
+            "p99": 0.229202
+          },
+          "moving_fraction": {
+            "count": 685,
+            "mean": 0.080966,
+            "p50": 0.069063,
+            "p90": 0.166104,
+            "p99": 0.402533
+          }
+        },
+        "outside": {
+          "magnitude": {
+            "count": 685,
+            "mean": 0.111614,
+            "p50": 0.036003,
+            "p90": 0.327619,
+            "p99": 0.821375
+          },
+          "moving_fraction": {
+            "count": 685,
+            "mean": 0.083432,
+            "p50": 0.050365,
+            "p90": 0.20801,
+            "p99": 0.270452
+          }
+        }
+      },
+      "decoded_paired_frames": 686,
+      "expected_written_frames": 686,
+      "session_id": "20261027_100506_e9d1f997"
+    }
+  ],
+  "synthetic": {
+    "inside": {
+      "magnitude": {
+        "count": 3480,
+        "mean": 0.912646,
+        "p50": 0.731543,
+        "p90": 1.597749,
+        "p99": 2.494232
+      },
+      "moving_fraction": {
+        "count": 3480,
+        "mean": 0.28373,
+        "p50": 0.292708,
+        "p90": 0.383297,
+        "p99": 0.469375
+      }
+    },
+    "outside": {
+      "magnitude": {
+        "count": 3480,
+        "mean": 0.391294,
+        "p50": 0.319917,
+        "p90": 0.821318,
+        "p99": 1.330828
+      },
+      "moving_fraction": {
+        "count": 3480,
+        "mean": 0.150205,
+        "p50": 0.155625,
+        "p90": 0.258906,
+        "p99": 0.360729
+      }
+    }
+  },
+  "synthetic_sources": [
+    {
+      "scenes": 16,
+      "source_sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+      "tape_manifest_sha256": "2f1de6fbedee181a295833d8dcbcc8b07f7135b5b2cdc075c387fbda2cb4143c"
+    },
+    {
+      "scenes": 12,
+      "source_sha256": "9c4fd63e14cce60ccc6303f136333965b8307c3a25a8fee22d1890fcea899c40",
+      "tape_manifest_sha256": "b7027e05e8b52eeaa1cc1a389a591b7d44e19fde93a8dcee5c48eac9459e8aff"
+    },
+    {
+      "scenes": 20,
+      "source_sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6",
+      "tape_manifest_sha256": "de01b2805f60bbca9b6288ac4f975cfe4c26e80b9d057c2acd10b7d29862a29e"
+    }
+  ]
+}
