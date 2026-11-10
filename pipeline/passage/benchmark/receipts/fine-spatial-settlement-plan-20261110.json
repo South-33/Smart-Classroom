@@ -1,0 +1,134 @@
+{
+  "camera_fps": 15.0,
+  "cases": [
+    {
+      "burst": "overlap",
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 460.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "entry",
+      "name": "spatial-burst-2026117401",
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "seed": 2026117401,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "burst": "late",
+      "control": "second_retreat",
+      "control_directions": [
+        "exit"
+      ],
+      "delta_ms": 620.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "exit",
+      "name": "spatial-burst-2026117403",
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "seed": 2026117403,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "burst": "overlap",
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 300.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "entry",
+      "name": "spatial-burst-2026117405",
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "seed": 2026117405,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "burst": "early",
+      "control": "second_retreat",
+      "control_directions": [
+        "exit"
+      ],
+      "delta_ms": 1050.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "exit",
+      "name": "spatial-burst-2026117407",
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "seed": 2026117407,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "burst": "late",
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 1100.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "entry",
+      "name": "spatial-burst-2026117409",
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "seed": 2026117409,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    },
+    {
+      "burst": "early",
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": -300.0,
+      "end_world_ms": 9900.0,
+      "first_direction": "exit",
+      "name": "spatial-burst-2026117411",
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "seed": 2026117411,
+      "split": "holdout",
+      "start_world_ms": 0.0
+    }
+  ],
+  "dependencies": {
+    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",
+    "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4"
+  },
+  "evaluation": "Full settled physical crossing events on all six untouched quiet/burst positive/control pairs; 16 actor-time truths",
+  "kind": "independent_quiet_burst_physical_source_plan_v1",
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 14
+  },
+  "production_action": "none_keep_P065",
+  "size": [
+    320,
+    240
+  ],
+  "training_or_threshold_selection_allowed": false
+}
