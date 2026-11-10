@@ -1,0 +1,152 @@
+{
+  "batch": 48,
+  "code_sha256": "ef771b5f1655cd50fdbcbf27715748a9c38352ddc07322848482c7a5951f05a6",
+  "decision": "rejected",
+  "development_gates": {
+    "original": {
+      "max_fp": 1,
+      "min_tp": 112
+    },
+    "validation": {
+      "max_fp": 0,
+      "min_tp": 5
+    }
+  },
+  "development_passed": false,
+  "diagnostic": {
+    "candidate_precision_recall_tradeoff": "The standard paired model had 3 TP, 3 FP and 3 FN on the family-disjoint development split. The narrow/negative-mined variant had 0 TP, 0 FP and 6 FN.",
+    "not_a_real_accuracy_result": true,
+    "underlying_problem": "Two physical same-direction exits 413 ms apart are one continuous binary training target with 200 ms tolerance, but making the target 100 ms and optimizing hardest synthetic no-crossing flow pulses did not produce transferable event localization."
+  },
+  "epochs": 24,
+  "evaluation_stage": "consumed_family_disjoint_synthetic_development",
+  "hard_negative_weight": 0.35,
+  "independent_evaluation": false,
+  "input_sources": [
+    {
+      "source": "anonymous-silhouette-source-freeze-20261109.json",
+      "source_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+      "spatial_manifest_sha256": "8e6b8f2c7f126eadb52860ed993d6a5f46a44fd2e8f1cacfdfa8af8492abb71f"
+    },
+    {
+      "source": "anonymous-silhouette-source-freeze-20261109.json",
+      "source_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+      "spatial_manifest_sha256": "7b48198baecca974d440fdb318b181a3afd60d35da987232ac4b7fda90752463"
+    },
+    {
+      "source": "local-motion-physical-source-freeze-20261109.json",
+      "source_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7",
+      "spatial_manifest_sha256": "56346eaf7261f3af556040b3dc6dc563de3d914b58e3f0c20432648d03c59e96"
+    },
+    {
+      "source": "local-motion-physical-source-freeze-20261109.json",
+      "source_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7",
+      "spatial_manifest_sha256": "9989ae6e2e61b40933ce9b5140e8819b817364544c6245f49392b612b5bb4bd2"
+    },
+    {
+      "source": "local-motion-ood-source-freeze-20261109.json",
+      "source_sha256": "fd99090758fda8c81215b3fc5bc2165f789528a681eda4726d2a3c268ddda9b2",
+      "spatial_manifest_sha256": "99c0e5e4cb8ae8457bec7a47b9764992cb066b2b3860832f9114e73eba0a4c0a"
+    },
+    {
+      "source": "local-motion-route-lift-source-freeze-20261109.json",
+      "source_sha256": "90966472c53113c3c8a25bfdc5ce86e7d2a0c42fd76081522d988b0d84de3e26",
+      "spatial_manifest_sha256": "cbe1135e9d2920cbc23b0983dae667cb7af582f140aa9b601cabe6b9f1704458"
+    },
+    {
+      "source": "local-motion-two-way-source-freeze-20261110.json",
+      "source_sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+      "spatial_manifest_sha256": "66dcff1606421fd6e27b58e57bd8b06110d61a4ecf35af3ff741c2f57a786c2b"
+    },
+    {
+      "source": "local-motion-two-way-successor-source-freeze-20261110.json",
+      "source_sha256": "9c4fd63e14cce60ccc6303f136333965b8307c3a25a8fee22d1890fcea899c40",
+      "spatial_manifest_sha256": "3ca841fa18c7d0d93e7a1f65d946d452d0842835c6dca2baa2033d414b7e069c"
+    },
+    {
+      "source": "local-motion-count-stream-source-freeze-20261110.json",
+      "source_sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6",
+      "spatial_manifest_sha256": "586798951ad670ac713f394fef4af31126934ad9a6a157c2378e18e22a94766b"
+    },
+    {
+      "source": "quiet-burst-physical-source-20261110.json",
+      "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e",
+      "spatial_manifest_sha256": "f1be436f51f5c820f7f8ea9a9d2f50ad3f5d15231bed2172ac70fb7dc8ff0b3a"
+    },
+    {
+      "source": "geometry-occlusion-independent-source-20261110.json",
+      "source_sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3",
+      "spatial_manifest_sha256": "cca1bfe9ab438ba29b6f0f1ed3891f4c2be415f945456460d1b7cfc2746511c9"
+    },
+    {
+      "source": "geometry-adaptive-successor-source-20261110.json",
+      "source_sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0",
+      "spatial_manifest_sha256": "a7ef6466cc234e4b98767e9508c384a9338b60f241999eb05376c8362049b375"
+    },
+    {
+      "source": "camera-edge-training-source-20261110.json",
+      "source_sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f",
+      "spatial_manifest_sha256": "738aec68a823374f36e1cd357c82345a6ceaf496da4fbcdaada8def9ec6c476d"
+    }
+  ],
+  "kind": "paired_difference_synthetic_development_v1",
+  "lr": 0.00035,
+  "next_decision": "Reject both paired variants; do not weaken the zero-FP gate or tune them on the independent geometry holdout. Future causal research needs a representation that preserves the count and time of adjacent physical transfers without overreacting to retreats. Obtain new prediction-blind school video and truth as soon as Jetson connectivity returns, because renderer-to-camera transfer is the limiting evidence gap.",
+  "original_pretrained_weights": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "paired_model": {
+    "original": {
+      "fn": 8,
+      "fp": 0,
+      "tp": 110
+    },
+    "validation": {
+      "fn": 6,
+      "fp": 0,
+      "tp": 0
+    }
+  },
+  "previous_model": {
+    "original": {
+      "fn": 4,
+      "fp": 0,
+      "tp": 114
+    },
+    "validation": {
+      "fn": 5,
+      "fp": 1,
+      "tp": 1
+    }
+  },
+  "production_action": "none_keep_P065",
+  "real_accuracy_claim_allowed": false,
+  "reason": "Narrow 100 ms temporal targets and 0.35 hard-negative clip loss removed all false alarms on the three withheld synthetic families, but also lost every one of their six physical crossings. Original-set preservation fell below 112 TP. Predeclared development gates failed; no independent cohort was opened.",
+  "seed": 20261203,
+  "source_code_commit": "7ef76121",
+  "target_radius_ms": 100.0,
+  "train_families": [
+    "edge-camera-2026119101",
+    "edge-camera-2026119103",
+    "edge-camera-2026119105",
+    "geometry-occlusion-2026118101",
+    "geometry-occlusion-2026118103",
+    "geometry-occlusion-2026118105",
+    "geometry-occlusion-2026118301",
+    "geometry-occlusion-2026118303",
+    "geometry-occlusion-2026118305"
+  ],
+  "trained_weights": {
+    "entry": "bb80fc0ab76504bca594ef59536daca93b41fe4bbba6f3c87fca561998fd35e5",
+    "exit": "581604bc4faa8fc145c4aee100d96bd93679b7b3274a2ea08722aba10bbd2ad2"
+  },
+  "training_truths": 142,
+  "training_windows": 8657,
+  "validation_families": [
+    "edge-camera-2026119107",
+    "geometry-occlusion-2026118107",
+    "geometry-occlusion-2026118307"
+  ],
+  "validation_truths": 6
+}
