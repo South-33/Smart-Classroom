@@ -1,0 +1,42 @@
+{
+  "adapted_credit": {
+    "fn": 4,
+    "fp": 3,
+    "tp": 6
+  },
+  "crossing_visible_on_both_cameras_in_one_second": 10,
+  "decision": "failed_precommitted_event_gate_retain_as_research_only",
+  "diagnostic": "Four of ten physical crossings remain missed and three events are unsupported by physical ground truth. Examples include false entry in a no-crossing control, opposite-direction false exit at an entry crossing, and closely spaced same-direction transfers merged into one event. This is a post-hoc mechanism review, not model selection.",
+  "frozen_weights_sha256s": {
+    "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+    "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+  },
+  "gate": {
+    "max_fp": 0,
+    "min_tp": 8
+  },
+  "gate_receipt_sha256": "adf4e27112c16e0bbb4d19416949a81e981c7d1f7a72ac9a3404abed5e6b5c2d",
+  "independent_truth_crossings": 10,
+  "kind": "geometry_adaptive_successor_independent_decision_v1",
+  "limitations": [
+    "All events are Blender synthetic from one source renderer; not school precision/recall.",
+    "Plan changed camera geometry, close-lens motion and trajectories together, so no single cause is isolated.",
+    "This physical source is now consumed and may not be re-used as an independent model-selection gate.",
+    "Jetson remains offline and loaded throughput, November clock coverage, independent school review unavailable."
+  ],
+  "next_action": "Keep deployed P065. Retrain using the now-consumed geometry sources only if a new independent physical cohort is frozen first; improve directional separation and viewpoint invariance rather than tuning frozen thresholds on this failed holdout.",
+  "plan_sha256": "50e790f66bb9a4c4a85c89abcfc29157b4241e95885f9c68a60891bd3476c3c2",
+  "prior_credit": {
+    "fn": 9,
+    "fp": 4,
+    "tp": 1
+  },
+  "prior_weights_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "production_action": "none_keep_P065",
+  "real_qualification_passed": false,
+  "scene_count": 8,
+  "source_sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0"
+}

@@ -1,0 +1,691 @@
+{
+  "adaptive_metadata_sha256": "591199e42f7033502e19f828a5c18378cf38a8705838b82ff00496cb67574439",
+  "adaptive_weights_sha256s": {
+    "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+    "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+  },
+  "coarse_manifest_sha256": "5ee47603b1d68a365e9b2e65dc78154a5e6c73643fb434a0986ac63920a00aaa",
+  "fine_manifest_sha256": "a7ef6466cc234e4b98767e9508c384a9338b60f241999eb05376c8362049b375",
+  "future_source_consumed": true,
+  "gate_passed": false,
+  "kind": "geometry_adaptive_independent_physical_transfer_gate_v1",
+  "mask_integrity": {
+    "geometry-occlusion-2026118301/control": {
+      "decoded_masks_sha256": "186e0a37fc574d09d9836f92ccb6748885d0da9226210c5b87955a32a86d626e",
+      "event_visibility": [
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 17,
+            "outside": 13
+          },
+          "physical_ms": 4400.0
+        }
+      ]
+    },
+    "geometry-occlusion-2026118301/positive": {
+      "decoded_masks_sha256": "4e34168658bb94ba220a22550a04a71a88a83f727552ca6d8d7053eebc6421c9",
+      "event_visibility": [
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 17,
+            "outside": 13
+          },
+          "physical_ms": 4400.0
+        },
+        {
+          "direction": "exit",
+          "per_camera_visible_frames": {
+            "inside": 12,
+            "outside": 22
+          },
+          "physical_ms": 4874.609927
+        }
+      ]
+    },
+    "geometry-occlusion-2026118303/control": {
+      "decoded_masks_sha256": "f3a892da13966328c17e996bbf73e03dc88a2c4e28b5b46c9dcae525d25913c0",
+      "event_visibility": []
+    },
+    "geometry-occlusion-2026118303/positive": {
+      "decoded_masks_sha256": "19d04b798af4b8c77ea90b78a92220631f05cee00182b3cd5229966dafe119f1",
+      "event_visibility": [
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 15,
+            "outside": 14
+          },
+          "physical_ms": 4137.193075
+        },
+        {
+          "direction": "exit",
+          "per_camera_visible_frames": {
+            "inside": 9,
+            "outside": 21
+          },
+          "physical_ms": 4400.0
+        }
+      ]
+    },
+    "geometry-occlusion-2026118305/control": {
+      "decoded_masks_sha256": "7d2306af58279c0ad1ad4d30fa57aa445849ace00e14c1f1314d34ad4f6057c4",
+      "event_visibility": [
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 19,
+            "outside": 16
+          },
+          "physical_ms": 4400.0
+        }
+      ]
+    },
+    "geometry-occlusion-2026118305/positive": {
+      "decoded_masks_sha256": "9f5cea7bb225158f589ad0f120de6ff9aaaeff2db16ec736b75d0c912c2feabe",
+      "event_visibility": [
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 19,
+            "outside": 16
+          },
+          "physical_ms": 4400.0
+        },
+        {
+          "direction": "entry",
+          "per_camera_visible_frames": {
+            "inside": 14,
+            "outside": 16
+          },
+          "physical_ms": 5212.774448
+        }
+      ]
+    },
+    "geometry-occlusion-2026118307/control": {
+      "decoded_masks_sha256": "a118e04d58ae5653447cbf5be692bf738c326b1d4c98cbca3df1dc7ece7660c1",
+      "event_visibility": []
+    },
+    "geometry-occlusion-2026118307/positive": {
+      "decoded_masks_sha256": "e48ee2417919cfc2a9133653e0c01c08f85e7bb93541ca4a52d2eabaca893188",
+      "event_visibility": [
+        {
+          "direction": "exit",
+          "per_camera_visible_frames": {
+            "inside": 9,
+            "outside": 21
+          },
+          "physical_ms": 4400.0
+        },
+        {
+          "direction": "exit",
+          "per_camera_visible_frames": {
+            "inside": 10,
+            "outside": 9
+          },
+          "physical_ms": 4812.549011
+        }
+      ]
+    }
+  },
+  "physical_crossings": 10,
+  "plan_sha256": "50e790f66bb9a4c4a85c89abcfc29157b4241e95885f9c68a60891bd3476c3c2",
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 8
+  },
+  "prior_weights_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "production_action": "none_keep_P065",
+  "real_school_accuracy_claim_allowed": false,
+  "refractory_ms": 400.0,
+  "rows": [
+    {
+      "adapted": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4533.333333,
+              "error_ms": 133.333,
+              "physical_actor": "first"
+            }
+          ],
+          "missed_actors": [],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5733.333333,
+            "timestamp_ms": 4533.333333
+          }
+        ],
+        "max_scores": {
+          "entry": 1.0,
+          "exit": 9e-06
+        }
+      },
+      "arm": "control",
+      "family": "geometry-occlusion-2026118301",
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 1,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5333.333333,
+              "timestamp_ms": 4133.333333
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5333.333333,
+            "timestamp_ms": 4133.333333
+          }
+        ],
+        "max_scores": {
+          "entry": 0.000963,
+          "exit": 0.99793
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4466.666667,
+              "error_ms": 66.667,
+              "physical_actor": "first"
+            }
+          ],
+          "missed_actors": [
+            "second"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5666.666667,
+            "timestamp_ms": 4466.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 1.0,
+          "exit": 0.007207
+        }
+      },
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118301",
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4874.609927
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 2,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first",
+            "second"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": [],
+        "max_scores": {
+          "entry": 0.024047,
+          "exit": 0.995767
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 0,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "entry",
+              "emitted_ms": 5466.666667,
+              "timestamp_ms": 4266.666667
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5466.666667,
+            "timestamp_ms": 4266.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 0.999708,
+          "exit": 0.001336
+        }
+      },
+      "arm": "control",
+      "family": "geometry-occlusion-2026118303",
+      "physical_truth": [],
+      "prior": {
+        "credit": {
+          "fn": 0,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 7066.666667,
+              "timestamp_ms": 5866.666667
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 7066.666667,
+            "timestamp_ms": 5866.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 0.000773,
+          "exit": 0.999574
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4266.666667,
+              "error_ms": 129.474,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5466.666667,
+            "timestamp_ms": 4266.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 1.0,
+          "exit": 0.005025
+        }
+      },
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118303",
+      "physical_truth": [
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4137.193075
+        },
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4133.333333,
+              "error_ms": 3.86,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5333.333333,
+            "timestamp_ms": 4133.333333
+          }
+        ],
+        "max_scores": {
+          "entry": 0.998693,
+          "exit": 0.977433
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 0,
+          "fp": 1,
+          "matched_actors": [
+            {
+              "emitted_ms": 4533.333333,
+              "error_ms": 133.333,
+              "physical_actor": "first"
+            }
+          ],
+          "missed_actors": [],
+          "tp": 1,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5600.0,
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5600.0,
+            "timestamp_ms": 4400.0
+          },
+          {
+            "direction": "entry",
+            "emitted_ms": 5733.333333,
+            "timestamp_ms": 4533.333333
+          }
+        ],
+        "max_scores": {
+          "entry": 1.0,
+          "exit": 0.99996
+        }
+      },
+      "arm": "control",
+      "family": "geometry-occlusion-2026118305",
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 1,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5466.666667,
+              "timestamp_ms": 4266.666667
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5466.666667,
+            "timestamp_ms": 4266.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 0.947954,
+          "exit": 0.999869
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 1,
+          "fp": 1,
+          "matched_actors": [
+            {
+              "emitted_ms": 4600.0,
+              "error_ms": 200.0,
+              "physical_actor": "first"
+            }
+          ],
+          "missed_actors": [
+            "second"
+          ],
+          "tp": 1,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5600.0,
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5600.0,
+            "timestamp_ms": 4400.0
+          },
+          {
+            "direction": "entry",
+            "emitted_ms": 5800.0,
+            "timestamp_ms": 4600.0
+          }
+        ],
+        "max_scores": {
+          "entry": 1.0,
+          "exit": 0.99991
+        }
+      },
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118305",
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 5212.774448
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 2,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [
+            "first",
+            "second"
+          ],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5466.666667,
+              "timestamp_ms": 4266.666667
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5466.666667,
+            "timestamp_ms": 4266.666667
+          }
+        ],
+        "max_scores": {
+          "entry": 0.658927,
+          "exit": 0.999284
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": [],
+        "max_scores": {
+          "entry": 0.951234,
+          "exit": 0.780359
+        }
+      },
+      "arm": "control",
+      "family": "geometry-occlusion-2026118307",
+      "physical_truth": [],
+      "prior": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": [],
+        "max_scores": {
+          "entry": 0.000675,
+          "exit": 0.971429
+        }
+      }
+    },
+    {
+      "adapted": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4733.333333,
+              "error_ms": 79.216,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5933.333333,
+            "timestamp_ms": 4733.333333
+          }
+        ],
+        "max_scores": {
+          "entry": 0.014019,
+          "exit": 0.997506
+        }
+      },
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118307",
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4812.549011
+        }
+      ],
+      "prior": {
+        "credit": {
+          "fn": 2,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first",
+            "second"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": [],
+        "max_scores": {
+          "entry": 0.000675,
+          "exit": 0.945791
+        }
+      }
+    }
+  ],
+  "scene_count": 8,
+  "scorer_sha256": "c68b49ebd6320c0544e44907fff40f71b12c1ac788fcdc01231ba46da9cf328a",
+  "source_sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0",
+  "thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "totals": {
+    "adapted": {
+      "fn": 4,
+      "fp": 3,
+      "tp": 6
+    },
+    "prior": {
+      "fn": 9,
+      "fp": 4,
+      "tp": 1
+    }
+  }
+}
