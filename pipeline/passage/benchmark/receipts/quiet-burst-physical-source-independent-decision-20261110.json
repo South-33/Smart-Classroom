@@ -1,0 +1,199 @@
+{
+  "decision": "rejected",
+  "evaluation_stage": "independent_frozen_synthetic_physical_event",
+  "gate_passed": false,
+  "independent_counts": {
+    "candidate": {
+      "fn": 10,
+      "fp": 0,
+      "tp": 6
+    },
+    "control": {
+      "fn": 11,
+      "fp": 5,
+      "tp": 5
+    }
+  },
+  "kind": "source_bound_quiet_burst_physical_transfer_decision_v1",
+  "limitations": [
+    "Triggered real October footage supplied no physical crossing truth and no real model predictions were opened",
+    "All new source pairs are now consumed; no threshold retuning on their results",
+    "Source visibility does not establish reliable identity-free transfer inference",
+    "No loaded Jetson model FPS or real-school qualification measured"
+  ],
+  "next_bet": "Try higher-resolution camera-local spatial flow/visibility representation and severe near-lens occlusion in new frozen physical worlds. Test independently settled transfers on fresh positive/control pairs, without identity matching and while keeping P065 deployed.",
+  "oracle_visible_mask_diagnostic": {
+    "actor_crossings": 16,
+    "scope": "Synthetic actor ownership masks used for offline information diagnosis only, never inference or identity matching",
+    "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e",
+    "source_to_destination_gaps_ms": [
+      800.0,
+      333.3333333333333,
+      800.0,
+      733.3333333333334,
+      0.0,
+      733.3333333333334,
+      866.6666666666666,
+      133.33333333333334,
+      533.3333333333334,
+      266.6666666666667,
+      533.3333333333334,
+      266.6666666666667,
+      666.6666666666666,
+      666.6666666666666,
+      0.0,
+      1000.0
+    ],
+    "source_visible_within_previous_second": 16,
+    "visible_pixel_threshold": 100
+  },
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 14
+  },
+  "production_action": "none_keep_P065",
+  "protocol": {
+    "candidate_thresholds": {
+      "entry": 0.95,
+      "exit": 0.75
+    },
+    "control_thresholds": {
+      "entry": 0.8,
+      "exit": 0.35
+    },
+    "development_receipt_sha256": "a3f70b02f23e01550866146af90fa09d8a2455a8b22a95645d33f933f720d762",
+    "development_thresholds": {
+      "entry": 0.95,
+      "exit": 0.75
+    },
+    "encoder_source_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+    "fitter_source_sha256": "0d1ea7e86aba04f76d9273953afff616672b6d79a60f52e961d8df399aca908d",
+    "independent_event_credit_ms": 250,
+    "independent_score_receipt_sha256": "2bf385a1282171fc9b013654f6f9fb3db2e35593868512c972852f7b4ce777a9",
+    "model_freeze_commit": "f82e5e36",
+    "model_metadata_sha256": "4a3ef7632469f111fba42f85097a997a2a6508de7af5ebd3cf7a2ff41fbeef1a",
+    "model_sha256s": {
+      "entry": "b74e5b90e28dca94327677924fd69443f0dd727338fd0bb125fdaf3b96a59516",
+      "exit": "d3ee765edbe3d0ae8527254df1332720d8616a2fee06a10b517393f40c1e934d"
+    },
+    "plan_sha256": "046ebb0d196ff4605aab9dd17918f1d5cb6d74099123d6e9ab3e046c8aa23bad",
+    "scorer_freeze_commit": "f2ad9248",
+    "scorer_source_sha256": "0835d965e278ee19114e7c26650c7f69f5802983bb32968b2052729fbf7d08f9",
+    "source_arms": 12,
+    "source_families": 6,
+    "source_fps": 15,
+    "source_freeze_commit": "872f8a85",
+    "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e",
+    "source_truth_count": 16,
+    "training_augmented_variants": 160,
+    "training_unique_scenes": 112
+  },
+  "reason": "The corrected candidate passed consumed-scene development (93 TP / 1 FP / 9 FN on 102 truths) but credited only 6 of 16 physical crossings in six newly frozen positive/control pairs. Zero FPs did not compensate for 10 misses; the previous model scored 5 TP / 5 FP / 11 FN on identical source RGB.",
+  "source_motion": {
+    "interpretation": "Median synthetic motion became sparser but extreme camera motion remains well below real recorded p99; the new sparse/burst renderer did not reproduce strong foreground occlusion tails.",
+    "new_quiet_burst_synthetic": {
+      "inside": {
+        "magnitude": {
+          "count": 1788,
+          "mean": 0.431628,
+          "p50": 0.148058,
+          "p90": 1.201772,
+          "p99": 2.307725
+        },
+        "moving_fraction": {
+          "count": 1788,
+          "mean": 0.130732,
+          "p50": 0.048177,
+          "p90": 0.274089,
+          "p99": 0.464427
+        }
+      },
+      "outside": {
+        "magnitude": {
+          "count": 1788,
+          "mean": 0.148573,
+          "p50": 0.0,
+          "p90": 0.512094,
+          "p99": 1.128516
+        },
+        "moving_fraction": {
+          "count": 1788,
+          "mean": 0.066529,
+          "p50": 0.0,
+          "p90": 0.213651,
+          "p99": 0.302023
+        }
+      }
+    },
+    "old_synthetic": {
+      "inside": {
+        "magnitude": {
+          "count": 3480,
+          "mean": 0.912646,
+          "p50": 0.731543,
+          "p90": 1.597749,
+          "p99": 2.494232
+        },
+        "moving_fraction": {
+          "count": 3480,
+          "mean": 0.28373,
+          "p50": 0.292708,
+          "p90": 0.383297,
+          "p99": 0.469375
+        }
+      },
+      "outside": {
+        "magnitude": {
+          "count": 3480,
+          "mean": 0.391294,
+          "p50": 0.319917,
+          "p90": 0.821318,
+          "p99": 1.330828
+        },
+        "moving_fraction": {
+          "count": 3480,
+          "mean": 0.150205,
+          "p50": 0.155625,
+          "p90": 0.258906,
+          "p99": 0.360729
+        }
+      }
+    },
+    "real": {
+      "inside": {
+        "magnitude": {
+          "count": 2398,
+          "mean": 0.480457,
+          "p50": 0.085016,
+          "p90": 1.636191,
+          "p99": 4.160089
+        },
+        "moving_fraction": {
+          "count": 2398,
+          "mean": 0.230292,
+          "p50": 0.14099,
+          "p90": 0.591625,
+          "p99": 0.854247
+        }
+      },
+      "outside": {
+        "magnitude": {
+          "count": 2398,
+          "mean": 0.370786,
+          "p50": 0.017865,
+          "p90": 1.355457,
+          "p99": 3.062177
+        },
+        "moving_fraction": {
+          "count": 2398,
+          "mean": 0.146225,
+          "p50": 0.047266,
+          "p90": 0.461474,
+          "p99": 0.647345
+        }
+      }
+    },
+    "real_source_audit_sha256": "e975b5c8ee32b7f79dc2d602f76a273becde0a05cc699503f85555152b08396e"
+  },
+  "trial": "Quiet intervals and short source-bound non-crossing flow bursts, unchanged compact entry/exit heads"
+}
