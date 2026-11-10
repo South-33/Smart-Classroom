@@ -1,0 +1,30 @@
+{
+  "active_target_mask_threshold_pixels": 100,
+  "actor_camera_frame_samples_target_visible": 307,
+  "actor_camera_frame_samples_with_other_actor_visible": 86,
+  "average_target_occupied_cell_overlap_fraction_coarse": 0.273298,
+  "average_target_occupied_cell_overlap_fraction_fine": 0.177533,
+  "coarse_grid_shape": [
+    8,
+    8
+  ],
+  "diagnostic_only": "Source-mask information probe, not available to runtime and not a claim that the finer flow grid recovers physical crossings",
+  "fine_grid_shape": [
+    12,
+    16
+  ],
+  "kind": "synthetic_oracle_visible_body_spatial_cell_collision_v1",
+  "limitations": [
+    "Frame-level observations are correlated within actors and cannot be treated as independent events",
+    "Mask co-occupancy is an upper-bound spatial alias diagnostic, not signed optical-flow identity",
+    "Only synthetic body masks available, no real person matching"
+  ],
+  "next_experiment": "Test a spatially finer anonymous camera-local flow or visible-body evidence head on freshly frozen physical sources; require settled event credit and preservation of no-crossing controls",
+  "occupied_grid_cell_threshold_pixels": 10,
+  "other_actor_mask_threshold_pixels": 100,
+  "person_mask_basis": "Visible one-hot actor-owned masks, offline oracle only; individual actor IDs are never learned or used by live Passage",
+  "production_action": "none_keep_P065",
+  "relative_overlap_reduction": 0.350404,
+  "selection": "All 6 precommitted positive RGB sources, within 15 source frames of each physical target crossing, both camera views",
+  "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+}
