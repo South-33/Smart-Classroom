@@ -1,0 +1,236 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "b9fc7b4cab37dab509e5b189583ebfc2c8ad3ba8625992806f91a95386de8c38",
+          "manifest_sha256": "09d9f0519e354d3a69c65c67e560698eaf040927e28bf761086e118cdad11e39",
+          "scene": "geometry-occlusion-2026118501/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "2b56d700f235abfe00737d993e8fac570cf0bb75f93c1b1a0b47f456122c104c",
+          "manifest_sha256": "1856d36f4b617220cc8824e849a11ac83544ee98615832b2de0b9e49468734a6",
+          "scene": "geometry-occlusion-2026118501/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4890.073142
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118501",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "791dc4474f2d8cc677100989b5bd450b6b8428909631680edda547bc009fadcb",
+          "manifest_sha256": "1883cc55fb7e370926c5b42a180e5987b0b4d97fd36d05e57a660739d275e1da",
+          "scene": "geometry-occlusion-2026118503/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "3c72a48dc85a3c34a1bdcb7fe82b079d1cccf39823f6f088ef55c4748b47f8ec",
+          "manifest_sha256": "998a2c25dbfa78b7386bb725f35239711d1b80fd0ac8bd319b747bb242eeda64",
+          "scene": "geometry-occlusion-2026118503/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 4143.710955
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118503",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "372fe4dba1c7f3217604fc9e838eaf049c84d7d8e58786a16c9977bb3fdad120",
+          "manifest_sha256": "9929129ba842b49b7f4894c52a313d117eec6dc714dc32d4004867f62537263c",
+          "scene": "geometry-occlusion-2026118505/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "76d65ab11a886a881145a067dbfcaa605a1b9cf02754ea8a6aa114b4102448c8",
+          "manifest_sha256": "6b9f8af6ca02a3466696fa961c9b261b6b4f1264417f89febe2613c7250c2c7d",
+          "scene": "geometry-occlusion-2026118505/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5112.580034
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118505",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "52d295ec9bbda3358d315fd730461505db981a5f459c102d3a4f843fd28ef669",
+          "manifest_sha256": "37069cdce1d533bee71b2a0411942259a070a6fe6d0c78c864701119fa8954a5",
+          "scene": "geometry-occlusion-2026118507/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "694997bf27796107cdc11ba0e9645d717853b4ab3eb85329dc677a0677cd703e",
+          "manifest_sha256": "a7ae72aea40831b1c2fefcff325ae9ee2c7b458c903afbb21c6ff62c42596034",
+          "scene": "geometry-occlusion-2026118507/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4874.609927
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118507",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "b9912f37cbc803e5e695ccdde4b571ba47939a92f1c90c8bc6b6a0733d901aef",
+          "manifest_sha256": "a78db4be49c813724bb589b920c284b8a1f945f6e8dfde01a13f94e4ceeead4f",
+          "scene": "geometry-occlusion-2026118509/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "0edc955b8bb698fe7bb39a11f660c0f29317857954ef17810d5bfa9c36c9e430",
+          "manifest_sha256": "0c9e6ebd9f76b1d305cb501b2d5bdd7162f967fea856a5653c06b9c57d663116",
+          "scene": "geometry-occlusion-2026118509/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4074.609921
+            },
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118509",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "8f8183e8b66acc381b02279cd8adbbe26b02758ff40b3958ad6fd9ff20f2d336",
+          "manifest_sha256": "27851f3fc87000ea0f5b5582493c587c9a864f390596e272bcaf7322e91620c0",
+          "scene": "geometry-occlusion-2026118511/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "8df47ababc22a45c99140a284f39c68fbd924a9a8201cf157e0dca764e59a947",
+          "manifest_sha256": "17912874acb21965c03c767a31b5996710eafafc49aa60f91bf7fe4ed0f91175",
+          "scene": "geometry-occlusion-2026118511/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5337.193067
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "geometry-occlusion-2026118511",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Precommitted shifted-camera near-foreground 4-family pairs",
+  "source_render_plan_sha256": "086a8135fefeecea4ed39efd3ea94d9a5e248675489a7da4315398d05e7c3c36"
+}
