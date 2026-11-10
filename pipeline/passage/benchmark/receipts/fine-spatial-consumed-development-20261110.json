@@ -1,0 +1,717 @@
+{
+  "development_passed": true,
+  "evaluation": "consumed_synthetic_sources_only",
+  "holdout_opened": false,
+  "kind": "source_bound_spatial_motion_consumed_development_v1",
+  "model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "production_action": "none_keep_P065",
+  "reserved_plan_sha256": "8f20e05ff26fac0ed7b09b766a81df8ed26179b26060deaa942ac442b3f93878",
+  "selected": {
+    "counts": {
+      "fn": 10,
+      "fp": 0,
+      "tp": 108
+    },
+    "crowd_counts": {
+      "fn": 10,
+      "fp": 0,
+      "tp": 70
+    },
+    "entry": 0.95,
+    "exit": 0.95,
+    "single_scene_counts": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 38
+    }
+  },
+  "threshold_trials": [
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.35,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.5,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.65,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.8,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.9,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.35,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.5,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.65,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.8,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.9,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    },
+    {
+      "counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 108
+      },
+      "crowd_counts": {
+        "fn": 10,
+        "fp": 0,
+        "tp": 70
+      },
+      "entry": 0.95,
+      "exit": 0.95,
+      "single_scene_counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      }
+    }
+  ]
+}
