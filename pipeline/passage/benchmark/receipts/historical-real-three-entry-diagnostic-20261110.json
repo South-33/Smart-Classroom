@@ -1,0 +1,120 @@
+{
+  "adaptive_model_sha256s": {
+    "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+    "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+  },
+  "bounded_model_results": {
+    "fine-spatial-v1": [
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.025059,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_1",
+        "source_interval_ms": [
+          4400,
+          5600
+        ]
+      },
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.0,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_2",
+        "source_interval_ms": [
+          6200,
+          7300
+        ]
+      },
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.00037,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_3",
+        "source_interval_ms": [
+          7400,
+          9300
+        ]
+      }
+    ],
+    "geometry-adaptive-v1": [
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.353629,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_1",
+        "source_interval_ms": [
+          4400,
+          5600
+        ]
+      },
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.0,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_2",
+        "source_interval_ms": [
+          6200,
+          7300
+        ]
+      },
+      {
+        "all_in_bracket_event_count": 0,
+        "found_settled_event": false,
+        "matched_event": null,
+        "peak_entry_score_in_bracket": 0.000638,
+        "peak_exit_score_in_bracket": 0.0,
+        "probe_id": "entry_3",
+        "source_interval_ms": [
+          7400,
+          9300
+        ]
+      }
+    ]
+  },
+  "camera_frame_clock_audit": {
+    "A": {
+      "distinct_frames": 312,
+      "min_pairwise_source_fps": 9.726,
+      "worst_source_gap_ms": 102.816
+    },
+    "B": {
+      "distinct_frames": 312,
+      "min_pairwise_source_fps": 9.848,
+      "worst_source_gap_ms": 101.542
+    }
+  },
+  "confidence_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "frozen_visual_entry_probes": 3,
+  "full_session_negative_label_available": false,
+  "kind": "historical_three_frozen_real_entry_presence_diagnostic_v1",
+  "official_qualified_crossings": 0,
+  "official_qualified_hard_negative_minutes": 0.0,
+  "original_model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "outside_bracket_predictions_exported": false,
+  "production_action": "none_keep_P065",
+  "real_accuracy_or_recall_claim_allowed": false,
+  "refractory_ms": 400.0,
+  "reviewed_other_crossings_in_same_clip": false,
+  "scorer_code_sha256": "26450dda00ac6200c2d21194575aca9a9f23893daea5360d4c48a184c1bf7a38",
+  "source_frame_count": 312,
+  "source_review_freeze_sha256": "1279345b0cc972e662a6ba174f2208c672d599c22e1fa3617c9e49f29d79d031",
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "source_session_now_consumed_for_independent_claims": true,
+  "source_timing_sha256": "9d4b4f741da562bac48a0c6f02cfffe40f2e9ce20b7ea256d67928e8608b6896"
+}

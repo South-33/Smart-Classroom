@@ -1,0 +1,72 @@
+{
+  "decision": "both_models_failed_all_three_frozen_real_presence_probes_keep_P065",
+  "diagnostic_sha256": "dea4ffb0c35a541d364755d8356701cee894d64e87b16de5d0a8b14919b82898",
+  "frozen_bracket_results": {
+    "fine-spatial-v1": [
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.025059,
+        "probe_id": "entry_1"
+      },
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.0,
+        "probe_id": "entry_2"
+      },
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.00037,
+        "probe_id": "entry_3"
+      }
+    ],
+    "geometry-adaptive-v1": [
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.353629,
+        "probe_id": "entry_1"
+      },
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.0,
+        "probe_id": "entry_2"
+      },
+      {
+        "found_entry": false,
+        "max_entry_confidence": 0.000638,
+        "probe_id": "entry_3"
+      }
+    ]
+  },
+  "kind": "historical_real_three_entry_model_transfer_decision_v1",
+  "limitations": [
+    "October source selected by trigger recorder, not clock-uniform and not the current November confirmation cohort.",
+    "Human visual entry intervals are broad observational brackets; exact physical crossing times were not instrumented.",
+    "The whole clip and all other crossings were not exhaustively labeled; no unmatched model events outside entry intervals were inspected.",
+    "Three source-only entry-presence probes are not an independent full real-world precision or recall denominator.",
+    "No 200 school crossings, 102 fully reviewed hard-negative minutes, 3 attended school days, or loaded Jetson FPS established."
+  ],
+  "next_action": "Keep P065. Restore Jetson visibility and acquire prediction-blind November real physical truth at native source cadence. Build synthetic models with actual school geometry, exposure and texture variation, not by selecting thresholds or weights against this consumed October source; require a freshly frozen independent gate.",
+  "observed_settled_entry_presence_count": {
+    "fine-spatial-v1": 0,
+    "geometry-adaptive-v1": 0
+  },
+  "official_qualified_crossings": 0,
+  "official_qualified_hard_negative_minutes": 0,
+  "production_action": "none_keep_P065",
+  "real_precision_recall_claim_allowed": false,
+  "retune_thresholds_on_opened_real_clip_forbidden": true,
+  "source_consumed": true,
+  "source_freeze_sha256": "1279345b0cc972e662a6ba174f2208c672d599c22e1fa3617c9e49f29d79d031",
+  "tested_model_sha256s": {
+    "geometry_adapted": {
+      "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+      "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+    },
+    "original": {
+      "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+      "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+    }
+  },
+  "visible_source_entry_brackets": 3,
+  "why": "Both the original and geometry-adapted frozen anonymous signed-flow heads failed to settle a single entry in three source-only, native-frame-reviewed entry brackets. The peak entry confidences were below 0.95. Changed decoder refractory cannot recover transfers with little model-visible directional evidence."
+}
