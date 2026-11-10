@@ -1,0 +1,45 @@
+{
+  "kind": "camera_edge_independent_synthetic_decision_v1",
+  "evaluation_stage": "independent_synthetic_physical_event_holdout",
+  "decision": "rejected",
+  "reason": "The frozen camera-left model improved over its immediate geometry-adapted predecessor but failed the predeclared 14 TP / 0 FP independent event gate. The holdout is consumed and is not a calibration set.",
+  "gate_result": "geometry-invariant-independent-gate-20261110.json",
+  "gate_result_sha256": "db3cd2e5bcedaaf80fbc40e89eca7bd3e7fa410c3df951e44297b88984227b68",
+  "plan_sha256": "086a8135fefeecea4ed39efd3ea94d9a5e248675489a7da4315398d05e7c3c36",
+  "source_sha256": "db25b2e5f9b6677773c3568cbb492a6b76f99b4d61c8bd21db800e92c91f925b",
+  "source_status": "consumed_after_first_independent_event_scoring",
+  "source_families": 6,
+  "positive_and_control_clips": 12,
+  "physical_crossings": 15,
+  "physical_event_match_tolerance_ms": 250,
+  "predeclared_gate": {
+    "min_tp": 14,
+    "max_fp": 0
+  },
+  "edge_model": {
+    "tp": 10,
+    "fp": 3,
+    "fn": 5,
+    "precision": 0.769231,
+    "recall": 0.666667
+  },
+  "same_source_previous_model": {
+    "tp": 6,
+    "fp": 7,
+    "fn": 9,
+    "precision": 0.461538,
+    "recall": 0.4
+  },
+  "diagnostic_observations_not_used_for_tuning": [
+    "The first entry in family 8501 was missed when its second actor retreated (control), but detected when that actor crossed (positive). Its control-arm entry maximum was only 0.038974. This is context sensitivity, not established physical invisibility.",
+    "The first entry in family 8505 was credited at 4400 ms in the control but neither of the two entries was credited in the positive arm. The positive arm emitted one entry at 5600 ms, too late for either physical event under the frozen 250 ms tolerance.",
+    "The unmatched exits in positive arms 8503 and 8509 occurred about 333 ms and 392 ms after their physical crossings, respectively. Both exceeded the frozen event-match tolerance; the event timing is not stable under overlapping traffic.",
+    "All three unmatched camera-edge emissions were in positive arms, near true crossings, rather than in fully empty-truth controls. This does not excuse them under the prespecified actor-time gate."
+  ],
+  "inference": "Failures implicate unstable event localization and interactions between adjacent actors, not only camera viewpoint. Distinguishing those mechanisms requires new independent physical evidence; do not adjust timing tolerances, thresholds or weights on this test.",
+  "limitations": "This comparison is entirely rendered synthetic data from one simulator. It establishes neither real-school precision/recall nor loaded Jetson FPS. October real footage already used for diagnosis cannot independently qualify this model.",
+  "real_evidence_status": "The November 10-13 minute-cell preselection still verifies, but the Jetson peer was offline from this laptop on November 10. New recording coverage, attended days, independent crossings and fully reviewed negatives remain unverified.",
+  "next_decision": "Keep P065 in production. Recover access to the frozen November camera-clock recordings, verify source cadence and coverage, and freeze independently reviewed truth before scoring any challenger. Future synthetic research should test robustness to adjacent-actor interference and event timing on new physical worlds, with a separately precommitted holdout.",
+  "production_action": "none_keep_P065",
+  "real_precision_recall_claim_allowed": false
+}
