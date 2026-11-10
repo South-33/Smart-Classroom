@@ -1,0 +1,488 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "99c203744783558d1b52852359be6c9d9ab3402a74f9ec8995fe2191adb096d3",
+          "manifest_sha256": "cb1f3084f66e265741dc6a526c4b9fd1e6b013927c90b244369ecb8f8fe1774c",
+          "masks_sha256": "eb00415011894d4269693bba73c126a2626fcc3d4e79840d75931d637c965e9f",
+          "scene": "viewpoint-diversity-2026125001/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4433.13679
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "c6eea903109565e30cfacc466134a454442a21ecd19cbbdb134aeb6fb5a2680b",
+          "manifest_sha256": "e63ffbdaadaa37b62f86f3b2dbaa1379bb163764dbb6a1c385340a3544c9e53e",
+          "masks_sha256": "18d93359fd622ab380f952d8409acfcf536be5d37b919b5cd1cf27ec627fdda9",
+          "scene": "viewpoint-diversity-2026125001/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4433.13679
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 5208.642245
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125001",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "12f4eedb2b556d3aba300902931ee9b08e3f412e2dbafd6d13726567e78693dd",
+          "manifest_sha256": "ba237b83edfe9b2adfc53f91d75be3a77183736a3a1cf5903bbe5c134e2fd33f",
+          "masks_sha256": "d38ead13e92e5b185b83c9193ebad0254b5b3cecc8b1dbc3f2cb629dc986ea29",
+          "scene": "viewpoint-diversity-2026125003/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "afdb6923b651a950804048227f6ac5abc3b594a3c7401baf5ad9c266b4244ad4",
+          "manifest_sha256": "e172b29fe70582d8436888006909d031442bffd0c1985219e44d9c5be6a730ba",
+          "masks_sha256": "c2523916cac04810358d0090d57e8003bf54ec1e13751bc2dd76946458e0b790",
+          "scene": "viewpoint-diversity-2026125003/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 3560.49556
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4178.462039
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125003",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "289125a2edf36aa2a111a6f652478f1b2c6384e3c0bd31f3388370faca927052",
+          "manifest_sha256": "f4ca95f2f4fd39cdf2089d073c3acfdedd8c25f02866b350058a3d6995f94b78",
+          "masks_sha256": "4f62a548640acb21ae07c1c1b2bc4bff579b347fd7ca3d1b5aa09a56e8afd058",
+          "scene": "viewpoint-diversity-2026125005/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4270.473351
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "de2b2bc06c68227bfd59c8cdec58abba59e1159f4d91b0e3c0ac3919273ad047",
+          "manifest_sha256": "0629126299173446531c9365602f3fbccb6024e99d9fec88b8bd670a16996182",
+          "masks_sha256": "ec165fe3c5090b52fd554a7d51f50d49620eb6e70d9e8271f12f47c7376624cf",
+          "scene": "viewpoint-diversity-2026125005/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 3339.830548
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4270.473351
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125005",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "059a771cafb69d5aa639ae5310130855d92b43f83f367acf641694109e22ee61",
+          "manifest_sha256": "64d6d7c9685f465f88567fc6d1c338c664cec12e5cb81d45ed4ef4f55ecbc4f3",
+          "masks_sha256": "ddc86743532715d449d6fa7c987630474eefd6529a7cb2518f99e495f14ade55",
+          "scene": "viewpoint-diversity-2026125007/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "20e01b3eebfd379c444079bea9512d1eda41ec480d37348d68772b98e9e3e5be",
+          "manifest_sha256": "c5abcc5fe45f0618ffd6bf914372837e9ba1d849aa42ec1d7e82e5a23abd32f3",
+          "masks_sha256": "8d239820e8eb4915be5feb3c72ebc2144a6a8f7b77c9b7e2a3b1f312f3bc28c0",
+          "scene": "viewpoint-diversity-2026125007/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4729.978571
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5272.20798
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125007",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "40def8c1f1db399ab578b74a0f3912a44c01173606707cbf562a8c80c12a2135",
+          "manifest_sha256": "54ee58f30b74494b400710ed1f27d00572836f73aa5200c6a9d7a9ee3baab3e3",
+          "masks_sha256": "9a68bfc9e54c3467e9b978fd87fc574bba934fecb8b880e95c7afe49fdc18616",
+          "scene": "viewpoint-diversity-2026125009/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4726.231753
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "94dcd40cab630656d1150fcf383d642711bf0aa72edfa14f1eb9cd6d86d9776d",
+          "manifest_sha256": "373d3668a144c2d55550aeb1572e55dbbf8bec8e317c9366721be0325d4e347c",
+          "masks_sha256": "06cc88ce6d27a38b31701ca986a94a7517f76c80194fa7a28f8b13b1713f5d79",
+          "scene": "viewpoint-diversity-2026125009/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 3824.608527
+            },
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4726.231753
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125009",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "e1d26ba7b97f8418136d5d1dfe8d49765553c819942d405357078844b9a7ab06",
+          "manifest_sha256": "f491d32d183ecfbb3648e5daec81022ede407857d7b68df72954a0b194b224e3",
+          "masks_sha256": "59c9c9f856a5f24c1a9adbe20ad0057ad129262ceb25422d6b90890ea80f2401",
+          "scene": "viewpoint-diversity-2026125011/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "3010529e2b1da1093be09dda882ed60a3a5904e435cf67b6861eecf457c765ac",
+          "manifest_sha256": "e6d20910ab1a1521ff7be1e3dbcb6570fead2b3c99e38715d13f200bdd00bcc3",
+          "masks_sha256": "0bd3c11e0f3f78220220b9a53a6dbdaac314720d6d4f2a36d00bb30be86a3901",
+          "scene": "viewpoint-diversity-2026125011/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 3546.700897
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4309.369431
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125011",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "eece85177ab6cffa0488dfcae43e512327acc23f4bf848411c0cfb08dfef20dc",
+          "manifest_sha256": "68c6099f53fe04e30c12f0680efa658cf0d149f9fbc95729a5d00d6917021088",
+          "masks_sha256": "fd542f3b63640b1634e50cee6a8c1e6523f4a44224e9274b4a9b5805e3fff7f5",
+          "scene": "viewpoint-diversity-2026125013/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4147.872355
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "a482f452709037ab13a84d1445ecb89e74307f0adfda291961b4db712ab707d1",
+          "manifest_sha256": "688c05aa925d4002903d87e391c8d2dcaf993c07b8d1834175f2e746abada43e",
+          "masks_sha256": "e9042afa539cf46834673140590a44d6a52eeea3fb2c0359650755db35d345ad",
+          "scene": "viewpoint-diversity-2026125013/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4147.872355
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4916.379114
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125013",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "78f2d3ffe4885e792c0289b77ebaa9fcad0afa443f5966b9f8586954bba7541b",
+          "manifest_sha256": "fe20e69cb9dac7630235e003b29b7b34b9ad5317a6328a9ddbc69f188147c651",
+          "masks_sha256": "932df2416887d63df8e083b7323662ad38c84ac4b4af031ef53fb6b06400c174",
+          "scene": "viewpoint-diversity-2026125015/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "8d5198e303db434957c36cf4632aa6ea9e41d9e3f63290a38f94dce90c67f561",
+          "manifest_sha256": "d1d7bcb6e5d3952d5d579b16250a6245ecd035dd5c52ffee03bba59ffe180925",
+          "masks_sha256": "3c803b423069a41325d485abd5b31c1e6d24d9c92ac86b07cba1c76dca7a63ea",
+          "scene": "viewpoint-diversity-2026125015/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4802.941744
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5535.87505
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125015",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "888229f45f54a5afef6fd1b4c445402acbaac1ffdbe3562ccaa77e3bfd9dcec9",
+          "manifest_sha256": "71ebc787178cabf5c6368c925aa048a4d704c8052cd0db419cfc0797fdc5e092",
+          "masks_sha256": "a9ef162dd94a31308608ba98b3c025e08450daeb0b763d139bac87b6b26dfb4b",
+          "scene": "viewpoint-diversity-2026125017/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4641.309719
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "81b38cfde589282b7d6cf45ae0ebbee58607b60226b32883d111bfdfc4ecced7",
+          "manifest_sha256": "166fd8c54916671f6db12664ce6b4864c8afd3ef93ca58b0ef350be13c9cb098",
+          "masks_sha256": "3c615f78d9ede9cfe32116f61fed8c07e7013c34f4df042cf475392d06fd4fe4",
+          "scene": "viewpoint-diversity-2026125017/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4641.309719
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 5500.23339
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125017",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "aeec8ee0ff6ae1e51b1190d161f41fec043a08e1c291aecd14d4f7a51ba431af",
+          "manifest_sha256": "d8609d373da9535e124150391af0309ef15756e8adbef0a2668bcffaf03852c2",
+          "masks_sha256": "ab37effecd9dea956aa53027dfa2edca4be6b7b4e86ba1d6b5b786ee4b5611f7",
+          "scene": "viewpoint-diversity-2026125019/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "54f2039380d13ef56022a5d5cd72bf72e36886a510f936850af0da7da1a7efae",
+          "manifest_sha256": "6709b4e81e066dd0ac97836b74aa5f52c7acadb8bf5f5be20a35f61ac0a16165",
+          "masks_sha256": "38d742b573df6045b1e28020323e5808bd0e43fc6851cccc3ab69cde51a99915",
+          "scene": "viewpoint-diversity-2026125019/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4098.156281
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 4602.678959
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125019",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "df539e49b0628f602f26931adfb2dcc2a6907b38b12ce3df65fa77a61cb2839b",
+          "manifest_sha256": "1dfaf4d6b910ab5ce142f6b0c8e90701994c7815a15651ccb6f85188fd96c496",
+          "masks_sha256": "c7775805829ada8dca6b5b8fba637642f5288f24297ad7bdb9052c8792139d69",
+          "scene": "viewpoint-diversity-2026125021/control",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4386.01856
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "bd2f5bee400e763f709083e8f8014ebb43479125dbee2318cd98ef8491d107f0",
+          "manifest_sha256": "c05e7e5c347b26de14284d1898bb9d77e379cd26f0f4c692e75628f30365abd6",
+          "masks_sha256": "df949a578c47cfe2796509dcac7aed9c418a3d656d3cb8677c7af8021f65f1fc",
+          "scene": "viewpoint-diversity-2026125021/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 3875.942167
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4386.01856
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125021",
+      "split": "holdout"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "b640b134dd13272bebbccf445effedfe1f152ea37dfd5ddcd6fc746864ebb8c8",
+          "manifest_sha256": "fb49003782916359c34f4de3216026d17b3983c7a404f3c7a15c6500ec136409",
+          "masks_sha256": "db9abb2e5517b4c9c305dfe13b5e12860579b74e5768659d84ef7d544282e9d7",
+          "scene": "viewpoint-diversity-2026125023/control",
+          "source_frames": 133,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "3806864834923c0f378161bee30c9c95b82ac2e53a48f188cceb5c0db7a7d798",
+          "manifest_sha256": "928e0e709c2a24a9e88448520aa7ffaee8a909b7138810cf03343dfe69da207c",
+          "masks_sha256": "30a82b0d792395b15d85aeaf79014daaeba0be187c98428c9979aaaf150e7ceb",
+          "scene": "viewpoint-diversity-2026125023/positive",
+          "source_frames": 133,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4486.080198
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5256.54745
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "viewpoint-diversity-2026125023",
+      "split": "holdout"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Eight authored physical training and four reserved development families; varied viewpoint, timing, routes and same-side motion",
+  "source_render_plan_sha256": "c92a5dcdf33507c561a462fed353703d8ddb49012f77f2be4b354d2ee485eb6d"
+}
