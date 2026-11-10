@@ -1,0 +1,28 @@
+{
+  "consumed_old_tape_manifest_sha256s": [
+    "c5d5bed2bb4d6e2b39a67285788f478e0a0547ab67b97ecfd4513397e64d188f",
+    "a1a75f284020e9cdf244bab7a82b875607f5a2e1ad8d31212f882b07c11a5597",
+    "5573c70386df02058fc6d24a64ac8ee0d44e574ce4ef6db71d4780d9b9258881",
+    "7fdf81191e88c80950242eb7cb03b7e0905405d4ed8af390a90511229d56bae5",
+    "a546d2934b32382b39a6514b642a08d21e10eb11eefe9eb766371ee865827e1e",
+    "51818d5f0b466404c54305e0e91addc69842dedf31320ecc64e60d42cd141bc5"
+  ],
+  "consumed_source_sha256s": [
+    "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+    "9c4fd63e14cce60ccc6303f136333965b8307c3a25a8fee22d1890fcea899c40"
+  ],
+  "development_passed": true,
+  "encoder_code_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+  "frozen_reserved_plan_sha256": "418b2717c49b912c575571036168a4ce0f4f26a534d119b2ff02a2d4c4312eff",
+  "kind": "frozen_joint_two_way_density_head_v1",
+  "model_code_sha256": "879f498ed1806c0030afa7d267a349e5f847259b3d1933f921cb8aae63384e66",
+  "model_sha256": "38c9821456a8b9a41f1449b1fb83682362220ff6f491c8e1fa1974ee42afef13",
+  "peak_target_sigma_ms": 105.0,
+  "production_action": "none_keep_P065",
+  "refractory_ms": 300.0,
+  "reserved_holdout_opened": false,
+  "selected_threshold": 0.85,
+  "threshold_selection": "zero false events on all consumed sources, then most crowded physical TP, then old TP, then higher threshold",
+  "training_scenes": 148,
+  "training_unique_scenes": 92
+}

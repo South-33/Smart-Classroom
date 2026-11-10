@@ -1,0 +1,136 @@
+{
+  "development_passed": true,
+  "kind": "joint_two_way_density_consumed_development_v1",
+  "model_sha256": "38c9821456a8b9a41f1449b1fb83682362220ff6f491c8e1fa1974ee42afef13",
+  "production_action": "none_keep_P065",
+  "reserved_plan_sha256": "418b2717c49b912c575571036168a4ce0f4f26a534d119b2ff02a2d4c4312eff",
+  "selected": {
+    "counts": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 75
+    },
+    "crowd": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 37
+    },
+    "old": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 38
+    },
+    "threshold": 0.85
+  },
+  "thresholds": [
+    {
+      "counts": {
+        "fn": 31,
+        "fp": 28,
+        "tp": 45
+      },
+      "crowd": {
+        "fn": 17,
+        "fp": 14,
+        "tp": 21
+      },
+      "old": {
+        "fn": 14,
+        "fp": 14,
+        "tp": 24
+      },
+      "threshold": 0.25
+    },
+    {
+      "counts": {
+        "fn": 9,
+        "fp": 6,
+        "tp": 67
+      },
+      "crowd": {
+        "fn": 6,
+        "fp": 3,
+        "tp": 32
+      },
+      "old": {
+        "fn": 3,
+        "fp": 3,
+        "tp": 35
+      },
+      "threshold": 0.35
+    },
+    {
+      "counts": {
+        "fn": 4,
+        "fp": 1,
+        "tp": 72
+      },
+      "crowd": {
+        "fn": 4,
+        "fp": 1,
+        "tp": 34
+      },
+      "old": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      },
+      "threshold": 0.45
+    },
+    {
+      "counts": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 74
+      },
+      "crowd": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 36
+      },
+      "old": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      },
+      "threshold": 0.6
+    },
+    {
+      "counts": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 74
+      },
+      "crowd": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 36
+      },
+      "old": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      },
+      "threshold": 0.75
+    },
+    {
+      "counts": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 75
+      },
+      "crowd": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 37
+      },
+      "old": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 38
+      },
+      "threshold": 0.85
+    }
+  ],
+  "truth_source": "consumed_synthetic_only"
+}
