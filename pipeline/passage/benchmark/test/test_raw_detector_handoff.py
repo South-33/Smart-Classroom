@@ -1,4 +1,4 @@
-from pipeline.passage.experiment.raw_detector_handoff.run import (
+from pipeline.passage.benchmark.raw_detector_handoff import (
     raw_person_proposals, reviewed_no_crossing_frames,
 )
 

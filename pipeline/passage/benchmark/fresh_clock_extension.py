@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 from datetime import date, datetime, timedelta
 import json
-from pathlib import Path
 
 from pipeline.passage.benchmark import fresh_clock_cohort as original
 
