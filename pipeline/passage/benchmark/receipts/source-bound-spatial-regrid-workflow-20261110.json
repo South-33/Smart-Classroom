@@ -1,0 +1,124 @@
+{
+  "camera_count": 2,
+  "coarse_grid_tolerance": 1e-06,
+  "comparison_limit": "Fine grid still requires already-rendered RGB. Ratio compares rerendering all 12 sources against reusing their existing RGB, not an end-to-end speedup for novel physical worlds",
+  "comparison_ratio_blender_to_existing_rgb_regrid": 70.52,
+  "dimensions": {
+    "channels": [
+      "right",
+      "left",
+      "down",
+      "up",
+      "magnitude",
+      "motion_fraction"
+    ],
+    "fine_grid": [
+      12,
+      16
+    ],
+    "input_frame_resolution": [
+      160,
+      120
+    ],
+    "original_grid": [
+      8,
+      8
+    ]
+  },
+  "existing_8x8_files_unmodified": true,
+  "frames_per_scene": 150,
+  "kind": "source_bound_spatial_regrid_workflow_benchmark_v1",
+  "max_abs_8x8_replay_drift": 2.9802322387695312e-08,
+  "measured_new_grid_elapsed_seconds": 15.707,
+  "measured_on": "Development laptop; source-only motion feature extraction; no neural inference",
+  "model_accuracy_claim_allowed": false,
+  "next_use": "Analyze or train a 12x16 camera-local spatial model on new independent physical families; existing 8x8 heads do not directly accept 12x16 tensors",
+  "original_blender_source_render_median_seconds": 106.8474,
+  "original_blender_source_render_sum_seconds": 1107.6409,
+  "original_extractor_sha256": "36fc451b3208802e8e79a3b1b2d04878d1274517b949172454b308f5392b7a51",
+  "original_tape_manifest_sha256": "d7929ba949aa6829d5e350e41280ea67e42d4744161efebd7630b088f62dc4e4",
+  "production_action": "none_keep_P065",
+  "purpose": "Reuse frozen RGB to compare spatial flow grids without another Blender render solely to change flow resolution",
+  "real_school_accuracy_claim_allowed": false,
+  "renderer_sessions": [
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116101",
+      "source_render_wall_seconds": 66.0255,
+      "source_spec_sha256": "dfe3318a20d5c55f65f820117dd393daa01f50269700f535f260f836d87e8e64"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116101",
+      "source_render_wall_seconds": 65.485,
+      "source_spec_sha256": "ad4812aa559ff3e75f553b9e04f860d3809d3d8daae1909bb9d73ebb0631ca6a"
+    },
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116103",
+      "source_render_wall_seconds": 65.9881,
+      "source_spec_sha256": "dea130f1b3618fe0f7d91301a3de0ffbb4e9402739d260aa5ac9fc9a274e7c1b"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116103",
+      "source_render_wall_seconds": 68.6427,
+      "source_spec_sha256": "9d72fb9cfaae17a758ac25ad0abfe7ed625996a401f4fe34e78175456cacdfaa"
+    },
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116105",
+      "source_render_wall_seconds": 106.6976,
+      "source_spec_sha256": "aba843b0f5b700a2145ffbc24b736edf7e96871d9a869352afce00494c148c72"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116105",
+      "source_render_wall_seconds": 106.9971,
+      "source_spec_sha256": "8d232a992f05734dd9ab39f675a98103e1d543ce25cb2ed811969db769fc1ffd"
+    },
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116107",
+      "source_render_wall_seconds": 70.5303,
+      "source_spec_sha256": "f78d0b7db562a7c1a6af61c0d24438ac3526b675edbcfa1aa8f6fa7f626e02f8"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116107",
+      "source_render_wall_seconds": 110.1333,
+      "source_spec_sha256": "d7c08256797e8dc23c302ecb5c9dbd07c14f3c4a1529f012406174965582123e"
+    },
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116109",
+      "source_render_wall_seconds": 111.3257,
+      "source_spec_sha256": "a7c68cfdd9ddef1de3f500c64233a9acb7c6d0b973187a46159ef7a375c3a10f"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116109",
+      "source_render_wall_seconds": 111.9271,
+      "source_spec_sha256": "4cd94be504764236cb9d3a32950cee796ba50ce6ebca73903cd03fa465438623"
+    },
+    {
+      "arm": "positive",
+      "family": "quiet-burst-2026116111",
+      "source_render_wall_seconds": 111.8706,
+      "source_spec_sha256": "9d980e1fbc784019353f4601772a2764d8abd8bad3b66e9e952b69b3d44ab648"
+    },
+    {
+      "arm": "control",
+      "family": "quiet-burst-2026116111",
+      "source_render_wall_seconds": 112.0179,
+      "source_spec_sha256": "d598499757426f06b6ab280386575ac50404a5380f5915f17bf162bf6be38df3"
+    }
+  ],
+  "scene_count": 12,
+  "simulated_physical_truth_unmodified": true,
+  "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e",
+  "spatial_extractor_sha256": "96acf62b251d485a6f1e0205a54b52830b34d99d0ffa980d54250a8d6f15d724",
+  "spatial_output_mebibytes": 1.3757,
+  "spatial_tape_manifest_sha256": "f1be436f51f5c820f7f8ea9a9d2f50ad3f5d15231bed2172ac70fb7dc8ff0b3a",
+  "total_flow_pairs": 3576
+}
