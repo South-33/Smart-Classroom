@@ -105,7 +105,10 @@ def augmented_scene(scene: temporal_net.Scene, flow: np.ndarray,
         region = regions[0] if j == 0 else regions[int(rng.integers(1, 3))]
         region = min(region, len(padded)-count)
         strength = float(rng.choice((2., 3., 5., 7.)))
-        burst = np.clip(donor[source_start:source_start+count, camera]*strength, 0., 32.)
+        burst = donor[source_start:source_start+count, camera].copy()
+        # Motion fraction is a bounded fraction, not pixel displacement.
+        # Scaling it above one creates an impossible synthetic shortcut.
+        burst[..., :5] = np.clip(burst[..., :5]*strength, 0., 32.)
         padded[region:region+count, camera] = np.maximum(
             padded[region:region+count, camera], burst)
     # The extra prefix shifts the physical event timestamps exactly. No truth

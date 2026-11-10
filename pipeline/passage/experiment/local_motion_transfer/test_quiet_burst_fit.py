@@ -14,6 +14,7 @@ def test_stationary_padding_shifts_truth_and_foreground_bursts_are_label_free():
     source[20:40, 0, 2:5, 3:6, 4] = 2.
     donor = np.zeros_like(source)
     donor[:, 1, 4:6, 1:6, 4] = 1.
+    donor[:, 1, 4:6, 1:6, 5] = .75
     windows, times, labels = temporal_net.make_windows(source, 15.,
         [dict(actor_id="a", direction="entry", timestamp_ms=1800.)])
     scene = temporal_net.Scene("test", "positive", "fixed-sha", "consumed", 15.,
@@ -25,6 +26,8 @@ def test_stationary_padding_shifts_truth_and_foreground_bursts_are_label_free():
     assert augmented.targets.sum() > 0
     assert augmented.source_sha256 == scene.source_sha256
     assert np.any(augmented.window[:, 6:, ...] > 0)
+    # Fixed schema: the sixth channel is a per-cell moving-pixel fraction.
+    assert np.max(augmented.window[:, [5, 11], ...]) <= np.log(2.)+1e-6
 
 
 def test_no_holdout_can_be_fitted_without_a_valid_reserved_plan(tmp_path):
