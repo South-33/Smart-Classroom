@@ -1,0 +1,46 @@
+{
+  "baseline_credit": {
+    "fn": 8,
+    "fp": 7,
+    "tp": 2
+  },
+  "case_count": 4,
+  "decision": "rejected_as_robust_challenger",
+  "fixed_refractory_ms": 400.0,
+  "frozen_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "fully_visible_near_crossings_on_both_cameras": 10,
+  "independent_gate_receipt_sha256": "46a3b02ecd6095ecd6389713b53e8f98556de3537979803f5396912fed441a9a",
+  "independent_physical_crossings": 10,
+  "kind": "independent_geometry_occlusion_research_decision_v1",
+  "limitations": [
+    "One Blender renderer and synthetic actors; this is not a real-world error rate.",
+    "Pose, FOV, path and near-lens activity all changed together; cannot attribute the failure to one factor.",
+    "Renderer-owned masks audit visibility in sampled camera frames, not guaranteed human interpretability or causal traceability.",
+    "No real-world blind review, loaded Jetson FPS, or November recording-coverage evidence."
+  ],
+  "model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "next_action": "Keep P065. Reuse only this consumed synthetic stress source as training/development after freezing an entirely separate new physical holdout; test geometry-inclusive fitting on untouched source before making any promotion claim.",
+  "paired_clips": 8,
+  "passed": false,
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 8
+  },
+  "production_action": "none_keep_P065",
+  "real_qualification_passed": false,
+  "reason": "Unchanged 12x16 model recognized 2 of 10 physical crossings with 4 false events on novel shifted FOV/yaw and close single-side foreground; all crossing actors had visible pixels on both cameras near transfer. 8x8 control also failed at 2 TP and 7 FP.",
+  "source_plan_sha256": "23fb77e37d853ae6d779eb29413defe9782ed05bcf10dab8e42222c7bf0707d9",
+  "source_sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3",
+  "source_status": "independent cohort consumed; never select model weights or thresholds against this evaluation again",
+  "spatial_credit": {
+    "fn": 8,
+    "fp": 4,
+    "tp": 2
+  }
+}
