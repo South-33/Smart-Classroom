@@ -191,8 +191,10 @@ def fit(reserved_plan: Path, model_stem: Path, receipt_path: Path):
                                    coarse_manifest_sha256=motion_tape.digest(coarse/"manifest.json"),
                                    fine_manifest_sha256=motion_tape.digest(fine/"manifest.json"),
                                    scenes=len(loaded)))
-    if len(scenes) != 112 or sum(len(s.truth) for s in scenes) != 102:
-        raise ValueError("complete 112 consumed training/control scenes required")
+    # 64 initial single-scene arms, 48 earlier two-way crowd arms, and the
+    # final 12 consumed quiet/burst arms are all intentionally retained.
+    if len(scenes) != 124 or sum(len(s.truth) for s in scenes) != 118:
+        raise ValueError("complete 124 consumed training/control scenes required")
     # A small crowd repeat emphasizes nearby people without discarding old
     # simple-entry preservation controls or mutating the original source tapes.
     training = scenes + scenes[64:]
