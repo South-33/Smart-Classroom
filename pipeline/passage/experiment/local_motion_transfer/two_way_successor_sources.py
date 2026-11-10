@@ -8,7 +8,6 @@ consumed training evidence, never reused as the independent decision gate.
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
 import json
 from pathlib import Path
 
