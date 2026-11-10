@@ -1,0 +1,37 @@
+{
+  "consumed_source_sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+  "counts_include_zero_holdout_scenes": true,
+  "decision": "accepted",
+  "evaluation_stage": "consumed_training_not_independent",
+  "fit_metadata_sha256": "04498b799b716645098ea010d53884038cb30b8193fd669deba97d697f35be4e",
+  "holdout_opened": false,
+  "kind": "crowd_refit_consumed_training_only_diagnostic_v1",
+  "model_sha256s": {
+    "entry": "6a8e31f1fde3f326b0784cc4f41abffb9c0c84d67ac62c3f8f7136da9af17691",
+    "exit": "b4f4c77c6966d9f8625e41927f92eea54a910bd264c2d215e4146ebe8109bf31"
+  },
+  "next_action": "Open once on previously frozen six-family crowd source; do not retune on its result",
+  "old_counts": {
+    "fn": 19,
+    "fp": 1,
+    "tp": 3
+  },
+  "production_action": "none_keep_P065",
+  "reason": "Existing small RGB-motion heads regained event evidence when trained on physically complete crowded positives and controls; reserve a separate independently frozen physical gate",
+  "refitted_training_control_counts": {
+    "fn": 0,
+    "fp": 0,
+    "tp": 6
+  },
+  "refitted_training_counts": {
+    "fn": 2,
+    "fp": 0,
+    "tp": 20
+  },
+  "refitted_training_positive_counts": {
+    "fn": 2,
+    "fp": 0,
+    "tp": 14
+  },
+  "reserved_plan_sha256": "6cf3c1048147baf5dbb085efa2645d9ed1d56bab1861646423bc997912e83de4"
+}

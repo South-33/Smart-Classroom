@@ -1,0 +1,28 @@
+{
+  "architecture_sha256": "e92b2ef53924103315f9d3d5a4abad1c366e963c948b0e0214775eaee64077e5",
+  "consumed_crowd_source_sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+  "crowd_repeat": 4,
+  "crowded_tape_manifest_sha256": "2f1de6fbedee181a295833d8dcbcc8b07f7135b5b2cdc075c387fbda2cb4143c",
+  "fit_code_sha256": "bd3694e27c07854a86e0a6f7aea990cc4eea540bfaf52897919ec9bd8da3f072",
+  "holdout_opened": false,
+  "kind": "frozen_crowd_refit_motion_heads_v1",
+  "model_sha256s": {
+    "entry": "6a8e31f1fde3f326b0784cc4f41abffb9c0c84d67ac62c3f8f7136da9af17691",
+    "exit": "b4f4c77c6966d9f8625e41927f92eea54a910bd264c2d215e4146ebe8109bf31"
+  },
+  "old_tape_manifest_sha256s": [
+    "51818d5f0b466404c54305e0e91addc69842dedf31320ecc64e60d42cd141bc5",
+    "5573c70386df02058fc6d24a64ac8ee0d44e574ce4ef6db71d4780d9b9258881",
+    "7fdf81191e88c80950242eb7cb03b7e0905405d4ed8af390a90511229d56bae5",
+    "a1a75f284020e9cdf244bab7a82b875607f5a2e1ad8d31212f882b07c11a5597",
+    "a546d2934b32382b39a6514b642a08d21e10eb11eefe9eb766371ee865827e1e",
+    "c5d5bed2bb4d6e2b39a67285788f478e0a0547ab67b97ecfd4513397e64d188f"
+  ],
+  "production_action": "none_keep_P065",
+  "reserved_plan_sha256": "6cf3c1048147baf5dbb085efa2645d9ed1d56bab1861646423bc997912e83de4",
+  "selected_thresholds": {
+    "entry": 0.8,
+    "exit": 0.35
+  },
+  "training_scenes": 128
+}
