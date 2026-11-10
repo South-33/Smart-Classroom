@@ -1,0 +1,71 @@
+{
+  "declared_codec_fps": 15.0,
+  "future_independent_review_of_this_clip_after_opening_predictions_forbidden": true,
+  "kind": "source_only_real_classroom_negative_observation_freeze_v1",
+  "manifest_sha256": "e38a869c3f28d81c31434fb75994e97d64137714b9a58e253d83f0b781ba22ad",
+  "model_predictions_opened_before_freeze": false,
+  "not_fully_reviewed": [
+    "Frame-to-frame source video was inspected by temporal sampling; 6 FPS is lower than the native 15 FPS. Absence of a brief crossing between samples is not ruled out.",
+    "The entire 45.667-second clip and its neighboring recording sessions are not exhaustively reviewed.",
+    "Intervals were chosen after viewing source RGB, so not clock-uniform or representative negative sampling.",
+    "Source coverage and camera field of view do not by themselves establish a physical non-crossing."
+  ],
+  "paired_source_frames": 686,
+  "per_camera_source_clock_audit": {
+    "A": {
+      "distinct_frames": 686,
+      "min_pairwise_source_fps": 9.482,
+      "worst_source_gap_ms": 105.458
+    },
+    "B": {
+      "distinct_frames": 686,
+      "min_pairwise_source_fps": 9.508,
+      "worst_source_gap_ms": 105.178
+    }
+  },
+  "potential_false_event_diagnostic_only": true,
+  "production_action": "none_keep_P065",
+  "qualified_crossings": 0,
+  "qualified_hard_negative_minutes": 0.0,
+  "review_basis": "Source-only chronological paired RGB sheets; no Passage, optical-flow model predictions or event candidate selection used.",
+  "score_only_windows": true,
+  "scoring_policy": {
+    "entry_threshold": 0.95,
+    "episode": "two active, two quiet",
+    "event_time_bounds": "closed source-time intervals, no events exported elsewhere",
+    "exit_threshold": 0.95,
+    "models": [
+      "fine-spatial-v1",
+      "geometry-adaptive-v1"
+    ],
+    "refractory_ms": 400
+  },
+  "session_id": "20261027_100506_e9d1f997",
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "source_timing_sha256": "6c35f93ea44d52557017a8052f67d039c007505a695e6ac41b4894bd5c22abdc",
+  "source_video_sha256": {
+    "inside": "c9130f96955949250e9ee9c8b89309cd994269abc727d5e792f71d69a373518f",
+    "outside": "6025e8aaffa4828ef25b5227c600f977e212ef317d71dfc4291b388736543299"
+  },
+  "total_provisional_negative_seconds": 19.0,
+  "windows": [
+    {
+      "activity": "Busy seated classroom, adult moves inside; outdoor foreground subject remains outside near lower edge",
+      "end_frame": 390,
+      "inspection": "Paired RGB 2 FPS whole-clip overview plus 6 FPS source-frame contact sheets over entire window",
+      "source_end_seconds": 26.0,
+      "source_start_seconds": 17.0,
+      "start_frame": 255,
+      "visual_decision": "no crossing observed in sampled video"
+    },
+    {
+      "activity": "Adult moves and speaks among seated people inside while outside view remains visually empty",
+      "end_frame": 675,
+      "inspection": "Paired RGB 2 FPS whole-clip overview plus 6 FPS source-frame contact sheets over entire window",
+      "source_end_seconds": 45.0,
+      "source_start_seconds": 35.0,
+      "start_frame": 525,
+      "visual_decision": "no crossing observed in sampled video"
+    }
+  ]
+}
