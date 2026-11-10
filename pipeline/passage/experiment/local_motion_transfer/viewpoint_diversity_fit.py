@@ -10,7 +10,6 @@ and does not qualify real school accuracy.
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -76,6 +75,20 @@ def passes(scores: dict, gate: dict) -> bool:
     return scores["tp"] >= gate["min_tp"] and scores["fp"] <= gate["max_fp"]
 
 
+def sampling_refs(training: list[tuple]) -> np.ndarray:
+    """Sample repeated scenes without copying multi-GB causal flow tensors."""
+    references = []
+    for scene_id, (scene, indices, repeat) in enumerate(training):
+        if repeat < 1 or len(indices) < 1:
+            raise ValueError("each synthetic scene needs selected causal windows")
+        selected = np.column_stack((
+            np.full(len(indices), scene_id, dtype=np.int32),
+            np.asarray(indices, dtype=np.int32),
+        ))
+        references.append(np.tile(selected, (repeat, 1)))
+    return np.concatenate(references, axis=0)
+
+
 def fit(stem: Path, result_path: Path) -> dict:
     weights = {d: stem.with_name(f"{stem.name}-{d}.pt")
                for d in ("entry", "exit")}
@@ -90,40 +103,45 @@ def fit(stem: Path, result_path: Path) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     predecessor, _, _ = edge_camera_gate._frozen_candidate(
         edge_camera_fit.FUTURE_PLAN, device)
-    training = [(s, previous.selected_window_indices(s, entire=False))
+    training = [(s, previous.selected_window_indices(s, entire=False), 1)
                 for s in old]
     for scenes, repeat in ((geometry, GEO_REPEAT), (edge, EDGE_REPEAT),
                            (train, NEW_REPEAT)):
         for scene in scenes:
             indices = previous.selected_window_indices(scene, entire=True)
-            training.extend([(scene, indices)] * repeat)
-    x = torch.from_numpy(np.concatenate([s.window[idx] for s, idx in training]))
+            training.append((scene, indices, repeat))
+    references = sampling_refs(training)
     print("training", len(old), "original,", len(geometry),
           "geometry,", len(edge), "camera-edge and", len(train),
           "new physical scenes; withheld", len(dev), "new scenes;",
-          len(x), "causal windows", flush=True)
+          len(references), "causal sampled windows (not duplicated in RAM)", flush=True)
     models, last_losses = {}, {}
     for direction in ("entry", "exit"):
         torch.manual_seed(SEED + int(direction == "exit"))
         net = fine.FineMotionNet().to(device)
         net.load_state_dict(predecessor[direction].state_dict())
-        y = torch.from_numpy(np.concatenate([
-            (scene.targets if direction == "entry"
-             else exit_head.exit_targets(scene.times, scene.truth))[indices]
-            for scene, indices in training
-        ]))
-        positive = float(y.sum())
-        if not 0 < positive < len(y):
+        labels = [(scene.targets if direction == "entry"
+                   else exit_head.exit_targets(scene.times, scene.truth))
+                  for scene, _, _ in training]
+        positive = float(sum(labels[i][ix] for i, ix in references))
+        if not 0 < positive < len(references):
             raise ValueError("invalid positive and negative window composition")
         criterion = nn.BCEWithLogitsLoss(
-            pos_weight=torch.tensor(min(8., (len(y) - positive) / positive),
+            pos_weight=torch.tensor(min(8., (len(references)-positive) / positive),
                                     device=device))
         optimizer = torch.optim.AdamW(net.parameters(), lr=LR, weight_decay=.001)
         for epoch in range(EPOCHS):
             net.train()
-            for ix in torch.randperm(len(x)).split(BATCH):
+            for ix in torch.randperm(len(references)).split(BATCH):
+                chosen = references[ix.numpy()]
+                x_batch = torch.from_numpy(np.stack([
+                    training[int(i)][0].window[int(j)] for i, j in chosen
+                ])).to(device)
+                y_batch = torch.from_numpy(np.asarray([
+                    labels[int(i)][int(j)] for i, j in chosen
+                ], dtype=np.float32)).to(device)
                 optimizer.zero_grad(set_to_none=True)
-                loss = criterion(net(x[ix].to(device)), y[ix].to(device))
+                loss = criterion(net(x_batch), y_batch)
                 loss.backward()
                 nn.utils.clip_grad_norm_(net.parameters(), 5.)
                 optimizer.step()
@@ -157,7 +175,8 @@ def fit(stem: Path, result_path: Path) -> dict:
         original_scene_count=len(old),
         new_train_truths=sum(len(s.truth) for s in train),
         new_dev_truths=sum(len(s.truth) for s in dev),
-        selected_windows=len(x),
+        selected_windows=len(references),
+        memory_policy="per-batch source windows; repeated scene indexes not repeated tensors",
         repeats={"geometry": GEO_REPEAT, "edge": EDGE_REPEAT,
                  "new": NEW_REPEAT},
         baseline=baseline, candidate=scored,
