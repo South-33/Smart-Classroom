@@ -1,0 +1,235 @@
+{
+  "anomalous_rows": [
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 6866.666667,
+            "timestamp_ms": 5666.666667
+          }
+        ]
+      },
+      "family": "spatial-burst-2026117203"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "first"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "family": "spatial-burst-2026117205"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5600.0,
+            "error_ms": 0.0,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "family": "spatial-burst-2026117205"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5600.0,
+            "error_ms": 0.0,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "family": "spatial-burst-2026117207"
+    }
+  ],
+  "counts": {
+    "baseline": {
+      "fn": 10,
+      "fp": 4,
+      "tp": 6
+    },
+    "candidate": {
+      "fn": 3,
+      "fp": 1,
+      "tp": 13
+    }
+  },
+  "diagnosis": "Two missed close same-direction physical transfers had separate above-threshold posterior episodes but were suppressed by original 1400 ms event refractory; one remaining missed control entry had low confidence and one retreat-only control produced a false exit.",
+  "gate_passed": false,
+  "independent_gate_sha256": "7116a851f3327ff841080092b228d9a5621eb8080b9667a870249e081c248525",
+  "kind": "frozen_fine_spatial_source_bound_settlement_diagnostic_v1",
+  "model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "next_bet": "Hold weights and confidence thresholds fixed; test a 400 ms causal refractory with two-active/two-quiet event settlement on newly frozen physical pairs, not on this consumed selection.",
+  "plan_sha256": "8f20e05ff26fac0ed7b09b766a81df8ed26179b26060deaa942ac442b3f93878",
+  "posterior_episodes": [
+    {
+      "arm": "control",
+      "direction": "entry",
+      "end_ms": 5733.333,
+      "family": "spatial-burst-2026117201",
+      "start_ms": 5533.333,
+      "ticks": 4
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 5733.333,
+      "family": "spatial-burst-2026117201",
+      "start_ms": 5533.333,
+      "ticks": 4
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 6133.333,
+      "family": "spatial-burst-2026117201",
+      "start_ms": 5800.0,
+      "ticks": 6
+    },
+    {
+      "arm": "control",
+      "direction": "exit",
+      "end_ms": 5666.667,
+      "family": "spatial-burst-2026117203",
+      "start_ms": 5466.667,
+      "ticks": 4
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 6666.667,
+      "family": "spatial-burst-2026117203",
+      "start_ms": 6333.333,
+      "ticks": 6
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 5800.0,
+      "family": "spatial-burst-2026117203",
+      "start_ms": 5400.0,
+      "ticks": 7
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 5600.0,
+      "family": "spatial-burst-2026117205",
+      "start_ms": 5333.333,
+      "ticks": 5
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 6200.0,
+      "family": "spatial-burst-2026117205",
+      "start_ms": 6066.667,
+      "ticks": 3
+    },
+    {
+      "arm": "control",
+      "direction": "exit",
+      "end_ms": 5666.667,
+      "family": "spatial-burst-2026117207",
+      "start_ms": 5400.0,
+      "ticks": 5
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 5600.0,
+      "family": "spatial-burst-2026117207",
+      "start_ms": 5400.0,
+      "ticks": 4
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 6600.0,
+      "family": "spatial-burst-2026117207",
+      "start_ms": 6266.667,
+      "ticks": 6
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 5733.333,
+      "family": "spatial-burst-2026117209",
+      "start_ms": 5400.0,
+      "ticks": 6
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 5333.333,
+      "family": "spatial-burst-2026117209",
+      "start_ms": 5133.333,
+      "ticks": 4
+    },
+    {
+      "arm": "control",
+      "direction": "exit",
+      "end_ms": 5800.0,
+      "family": "spatial-burst-2026117211",
+      "start_ms": 5400.0,
+      "ticks": 7
+    },
+    {
+      "arm": "positive",
+      "direction": "entry",
+      "end_ms": 6933.333,
+      "family": "spatial-burst-2026117211",
+      "start_ms": 6600.0,
+      "ticks": 6
+    },
+    {
+      "arm": "positive",
+      "direction": "exit",
+      "end_ms": 5800.0,
+      "family": "spatial-burst-2026117211",
+      "start_ms": 5400.0,
+      "ticks": 7
+    }
+  ],
+  "posterior_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "production_action": "none_keep_P065",
+  "real_school_accuracy_claim_allowed": false,
+  "source_sha256": "feb68671d9bb8c198bb50b48fe81d2aa69310e6683233847d3b7c294fd2b7d73"
+}
