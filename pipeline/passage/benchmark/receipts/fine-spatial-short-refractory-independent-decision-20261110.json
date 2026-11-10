@@ -1,0 +1,48 @@
+{
+  "candidate_counts": {
+    "fn": 2,
+    "fp": 0,
+    "tp": 14
+  },
+  "candidate_refractory_ms": 400.0,
+  "decision": "accept_as_synthetic_research_candidate_not_deployment",
+  "decoder_code_sha256": "e2903b1baae514be10fb2ea127a08b84c518a6dd101c46b9605de60e7b4bb096",
+  "fine_model_metadata_sha256": "077537cebe813edfd1659a698976b024f52e57190a5497095801e73406625844",
+  "fine_model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "first_spatial_gate_receipt_sha256": "7116a851f3327ff841080092b228d9a5621eb8080b9667a870249e081c248525",
+  "independent_physical_events": 16,
+  "independent_score_receipt_sha256": "10bc35c82915f948e5130d98d4e266d12892d931c1bd2c4689c73006364dffc5",
+  "independent_source_pairs": 6,
+  "kind": "independent_fine_spatial_short_refractory_research_decision_v1",
+  "limitations": [
+    "All sixteen truth crossings are synthetic from one Blender renderer; synthetic pass cannot establish 99 percent precision or 95 percent recall on real school",
+    "Novel scene selection from single renderer and two-camera geometry does not establish diverse attended-day coverage",
+    "No independent reviewed November school clock truth yet; online Jetson access unavailable",
+    "Complete loaded Jetson throughput is unmeasured; source camera capture FPS does not establish model FPS"
+  ],
+  "model_parameter_count": 39789,
+  "next_action": "Keep P065 deployed. Obtain prediction-blind source truth across at least 200 crossings, 102 hard-negative minutes, three attended school days; prioritize remaining transfer-recognition failures and exact Jetson loaded inference FPS only after real accuracy is plausible. Do not tune on either consumed fine-spatial gate.",
+  "old_settlement_counts": {
+    "fn": 5,
+    "fp": 0,
+    "tp": 11
+  },
+  "predeclared_gate": {
+    "max_fp": 0,
+    "min_tp": 14
+  },
+  "preservation_gate_passed": true,
+  "previous_refractory_ms": 1400.0,
+  "production_action": "none_keep_P065",
+  "remaining_misses": "Two physical crossings, one entry control and one exit positive, have essentially zero local directional posterior; refractory cannot recover events without model-visible evidence.",
+  "source_plan_sha256": "3e6638d654cdf9dafdca7b4d47a624a89c19faefbedd033d66848409181333c9",
+  "source_sha256": "84f991e8f5bed15e9be8f5a6066a93b9b318663bd804dc03381e1cfde98cf8d2",
+  "thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "why": "Hold the frozen 12x16 physical-motion weights and 0.95/0.95 thresholds fixed. The new 400 ms per-direction two-active/two-quiet episode settlement recovered three additional transfers on six separately frozen RGB positive/control pairs without introducing a false crossing."
+}
