@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "passage_close_observability_census_v1_freeze",
+  "date": "2026-11-10",
+  "status": "frozen_before_fresh_synthetic_generation",
+  "question": "Can label-independent close-body occlusion and production TrackTrack, without actor-targeted blackouts or decoder changes, reproduce the P065 close-count failure while a matched one-exit confuser stays correctly counted?",
+  "error_scope": {
+    "direct_target": "12 current P065 same-direction false negatives within 3000 ms of a correctly counted truth",
+    "related_upper_bound": "17 current duplicate/wrong-direction false positives may share ownership symptoms, but this census does not claim to address them"
+  },
+  "bet": {
+    "mechanism": "Move the two local actors laterally closer so the existing synthetic projection, detector visibility/occlusion and production TrackTrack must resolve overlapping bodies. Do not force an actor-specific visibility blackout. The matched control changes only the second actor from exit to inside_passby.",
+    "strongest_competing_explanation": "The current synthetic detector/occlusion law may still preserve close crossings too cleanly; the real misses may require another observation process such as cadence loss, detector merge/split churn, or RGB-specific fragmentation.",
+    "switch_result": "If fewer than 8 of 24 fresh matched pairs produce exactly one counted exit for the two-exit arm while the one-exit control remains exactly correct, or if reproductions are confined to one grid corner, close this mechanism and change the observation process rather than train on it."
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "protocol": {
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "jetson_used": false,
+    "replicas": 2,
+    "base_seeds": [2026156101, 2026157101],
+    "lateral_separation_m": [0.12, 0.20, 0.28, 0.36],
+    "start_delay_ms": [80.0, 180.0, 280.0],
+    "source_fps": [15.0, 20.0, 30.0],
+    "actor_duration_ms": 9000.0,
+    "camera_geometry": "existing label-independent randomized camera domain",
+    "detector": "_ISOLATED_FRAGMENTATION_DETECTOR only; no forced actor blackout and no detector_artifacts override",
+    "positive": "two physical exits",
+    "matched_control": "same first exit and same second body geometry/timing, but second actor is inside_passby",
+    "decoder": "installed P065 unchanged",
+    "settlement": "installed P065 unchanged",
+    "reproduction_gate": {
+      "matched_pairs_min": 8,
+      "positive_settled_exit_count": 1,
+      "control_settled_exit_count": 1,
+      "positive_truth_exit_count": 2,
+      "control_truth_exit_count": 1,
+      "grid_support": "at least two lateral separations and two start delays"
+    }
+  },
+  "production_action": "none_P065_retained"
+}

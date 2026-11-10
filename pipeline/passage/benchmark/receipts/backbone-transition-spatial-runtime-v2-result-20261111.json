@@ -1,0 +1,499 @@
+{
+  "clock_contract": "source-receipt truth timestamps are sliced render-manifest local; no world_clock_start subtraction",
+  "comparisons": [
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "edge-camera-2026119101",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.27100542187690735,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "edge-camera-2026119101",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.05032157897949219,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "edge-camera-2026119105",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.22236955165863037,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "edge-camera-2026119105",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.3279208540916443,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "geometry-occlusion-2026118101",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.32382065057754517,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "geometry-occlusion-2026118101",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.0979885458946228,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "geometry-occlusion-2026118105",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.15126076340675354,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "geometry-occlusion-2026118105",
+      "prediction": 0,
+      "same_direction": true,
+      "score": -0.13637518882751465,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "count-stream-2026114501",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.3713851869106293,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "count-stream-2026114501",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.09696304798126221,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "count-stream-2026114503",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.06231379508972168,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "count-stream-2026114503",
+      "prediction": 0,
+      "same_direction": true,
+      "score": -0.22530007362365723,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "count-stream-2026114505",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.3208560645580292,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "count-stream-2026114505",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.048006653785705566,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "count-stream-2026114511",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.11629104614257812,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "count-stream-2026114511",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.038560330867767334,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "count-stream-2026114513",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.35045576095581055,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "count-stream-2026114513",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.012679457664489746,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 1,
+      "name": "count-stream-2026114517",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.013342559337615967,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "count-stream-2026114517",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.2613634169101715,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "quiet-burst-2026116101",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.15462329983711243,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "quiet-burst-2026116101",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.3314695656299591,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "quiet-burst-2026116103",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.19815558195114136,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "quiet-burst-2026116103",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.2300076186656952,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "quiet-burst-2026116107",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.3719725012779236,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "quiet-burst-2026116107",
+      "prediction": 0,
+      "same_direction": true,
+      "score": -0.05563175678253174,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "quiet-burst-2026116111",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.0833061933517456,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "quiet-burst-2026116111",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.35454535484313965,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125001",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.08209449052810669,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125001",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.4310220777988434,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125005",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.11545872688293457,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125005",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 7.265806198120117e-05,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": false,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125009",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.007708191871643066,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125009",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.19327467679977417,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125013",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.1364688277244568,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125013",
+      "prediction": 0,
+      "same_direction": true,
+      "score": -0.1951897144317627,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125017",
+      "prediction": 1,
+      "same_direction": false,
+      "score": 0.018364936113357544,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125017",
+      "prediction": 0,
+      "same_direction": false,
+      "score": -0.39855173230171204,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125021",
+      "prediction": 1,
+      "same_direction": true,
+      "score": 0.020461678504943848,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "correct": true,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125021",
+      "prediction": 0,
+      "same_direction": true,
+      "score": -0.05100849270820618,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "criterion": {
+    "control_fp_max": 0,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8
+  },
+  "date": "2026-11-11",
+  "decision": "close_spatial_runtime_backbone_information",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "feature": {
+    "classifier": "leave-one-source-family-out nearest cosine centroid; positive iff cosine-to-positive > cosine-to-control",
+    "clock": "source receipt truth timestamp is sliced render-manifest local; no world_clock_start subtraction",
+    "detector_shape": [
+      384,
+      640
+    ],
+    "frozen_backbone": "YOLO26n one2many pre-head feature maps",
+    "per_role_transition": "post_mean-minus-pre_mean and post_max-minus-pre_mean",
+    "per_scale_spatial_summary": "channel mean, channel max, and channel RMS maps; each adaptive-average-pooled to 4x6",
+    "post_window_ms": 1500.0,
+    "pre_window_ms": 800.0,
+    "roles": "source and destination concatenated and L2 normalized",
+    "threshold_search": false
+  },
+  "invalidated_predecessor": "pipeline/passage/benchmark/receipts/backbone-transition-spatial-runtime-v1-result-20261111.json",
+  "kind": "passage_backbone_transition_spatial_runtime_v2_result",
+  "policy": "Consumed rendered information gate only. Coarse spatial clock-corrected frozen-YOLO transition features classify each arm independently with complete source families held out. No grid/threshold search, optimizer, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "arms": 40,
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "control_fp": 1,
+        "controls": 2,
+        "same_direction_positive": 1,
+        "same_direction_tp": 1
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "control_fp": 1,
+        "controls": 2,
+        "same_direction_positive": 2,
+        "same_direction_tp": 2
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "control_fp": 3,
+        "controls": 6,
+        "same_direction_positive": 3,
+        "same_direction_tp": 3
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "control_fp": 0,
+        "controls": 4,
+        "same_direction_positive": 1,
+        "same_direction_tp": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "control_fp": 1,
+        "controls": 6,
+        "same_direction_positive": 3,
+        "same_direction_tp": 3
+      }
+    },
+    "control_arms": 20,
+    "control_fp": 6,
+    "positive_arms": 20,
+    "same_direction_positive": 10,
+    "same_direction_tp": 10,
+    "source_family_all_same_direction_loss": false
+  },
+  "synthetic_only": true
+}

@@ -1,0 +1,1871 @@
+{
+  "acceptance": {
+    "continuous_duplicates_nonincrease": true,
+    "continuous_fp_fn_nonincrease": true,
+    "continuous_wrong_direction_nonincrease": true,
+    "dense_duplicates_nonincrease": true,
+    "dense_fn_nonincrease": true,
+    "dense_fp_nonincrease": true,
+    "dense_wrong_direction_nonincrease": true,
+    "failure": "Reject before runtime integration or holdout. Do not tune burst ownership, event count, loss weights, argmax count, pattern strata, family counts, or consumed seeds on independent dev.",
+    "handoff_duplicates_nonincrease": true,
+    "handoff_fp_fn_nonincrease": true,
+    "handoff_wrong_direction_nonincrease": true,
+    "local_double_exit_duplicates_nonincrease": true,
+    "local_double_exit_fn_nonincrease": true,
+    "local_double_exit_fp_nonincrease": true,
+    "local_double_exit_wrong_direction_nonincrease": true,
+    "local_multiplicity_duplicates_nonincrease": true,
+    "local_multiplicity_fn_nonincrease": true,
+    "local_multiplicity_fp_nonincrease": true,
+    "local_multiplicity_wrong_direction_nonincrease": true,
+    "matched_duplicates_nonincrease": true,
+    "matched_fp_nonincrease": true,
+    "matched_tp_gain_min": 6,
+    "matched_wrong_direction_nonincrease": true,
+    "multi_crossing_duplicates_nonincrease": true,
+    "multi_crossing_fp_nonincrease": true,
+    "multi_crossing_tp_gain_min": 3,
+    "multi_crossing_wrong_direction_nonincrease": true,
+    "overall_duplicates_nonincrease": true,
+    "overall_fp_nonincrease": true,
+    "overall_tp_nondecrease": true,
+    "overall_wrong_direction_nonincrease": true,
+    "tangential_duplicates_nonincrease": true,
+    "tangential_fp_fn_nonincrease": true,
+    "tangential_wrong_direction_nonincrease": true,
+    "triple_exit_close_duplicates_nonincrease": true,
+    "triple_exit_close_fp_nonincrease": true,
+    "triple_exit_close_tp_gain_min": 3,
+    "triple_exit_close_wrong_direction_nonincrease": true
+  },
+  "date": "2026-11-10",
+  "decision": "reject_before_runtime_integration",
+  "dev_population": {
+    "bursts": 279,
+    "by_family": {
+      "continuous_stream": {
+        "multi": 0,
+        "one": 23,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_crowd": {
+        "multi": 9,
+        "one": 71,
+        "three": 0,
+        "two": 9,
+        "zero": 6
+      },
+      "handoff_robustness": {
+        "multi": 0,
+        "one": 5,
+        "three": 0,
+        "two": 0,
+        "zero": 4
+      },
+      "local_multiplicity": {
+        "multi": 20,
+        "one": 24,
+        "three": 0,
+        "two": 20,
+        "zero": 0
+      },
+      "matched_close_occlusion": {
+        "multi": 23,
+        "one": 24,
+        "three": 0,
+        "two": 23,
+        "zero": 0
+      },
+      "multi_crossing": {
+        "multi": 42,
+        "one": 14,
+        "three": 19,
+        "two": 23,
+        "zero": 0
+      },
+      "tangential_edge_transfer": {
+        "multi": 0,
+        "one": 14,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      }
+    },
+    "by_pattern": {
+      "continuous_counterflow": {
+        "multi": 0,
+        "one": 12,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_out_and_back": {
+        "multi": 0,
+        "one": 11,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_repeated_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_counterflow": {
+        "multi": 0,
+        "one": 3,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_double_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_double_exit": {
+        "multi": 2,
+        "one": 4,
+        "three": 0,
+        "two": 2,
+        "zero": 0
+      },
+      "dense_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "dense_exit": {
+        "multi": 0,
+        "one": 8,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_sequential_exit": {
+        "multi": 5,
+        "one": 48,
+        "three": 0,
+        "two": 5,
+        "zero": 0
+      },
+      "dense_sequential_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "dense_sequential_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "dense_shuttle": {
+        "multi": 2,
+        "one": 8,
+        "three": 0,
+        "two": 2,
+        "zero": 0
+      },
+      "dense_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "fragmented_exit_handoff": {
+        "multi": 0,
+        "one": 2,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_extreme_edge_churn_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_fragmentation_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "inside_fragmented_retreat_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_reacquisition_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "local_double_exit": {
+        "multi": 20,
+        "one": 0,
+        "three": 0,
+        "two": 20,
+        "zero": 0
+      },
+      "local_exit_single_confuser": {
+        "multi": 0,
+        "one": 24,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "matched_one_occlusion": {
+        "multi": 0,
+        "one": 24,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "matched_two_occlusion": {
+        "multi": 23,
+        "one": 0,
+        "three": 0,
+        "two": 23,
+        "zero": 0
+      },
+      "sparse_exit_extreme_edge_churn": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "sparse_exit_handoff": {
+        "multi": 0,
+        "one": 2,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "sparse_exit_reacquisition": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "tangential_edge_exit": {
+        "multi": 0,
+        "one": 14,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "tangential_edge_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "triple_exit_close": {
+        "multi": 20,
+        "one": 0,
+        "three": 19,
+        "two": 1,
+        "zero": 0
+      },
+      "triple_exit_staggered": {
+        "multi": 22,
+        "one": 14,
+        "three": 0,
+        "two": 22,
+        "zero": 0
+      }
+    },
+    "excluded_unobservable_bursts": 12,
+    "multi": 94,
+    "one": 175,
+    "overflow_bursts": 0,
+    "three": 19,
+    "two": 75,
+    "worlds": 368,
+    "zero": 10
+  },
+  "dev_rounds": [
+    {
+      "cumulative_population": {
+        "bursts": 133,
+        "by_family": {
+          "continuous_stream": {
+            "multi": 0,
+            "one": 11,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_crowd": {
+            "multi": 4,
+            "one": 31,
+            "three": 0,
+            "two": 4,
+            "zero": 3
+          },
+          "handoff_robustness": {
+            "multi": 0,
+            "one": 2,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "local_multiplicity": {
+            "multi": 9,
+            "one": 12,
+            "three": 0,
+            "two": 9,
+            "zero": 0
+          },
+          "matched_close_occlusion": {
+            "multi": 11,
+            "one": 12,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "multi_crossing": {
+            "multi": 22,
+            "one": 7,
+            "three": 10,
+            "two": 12,
+            "zero": 0
+          },
+          "tangential_edge_transfer": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          }
+        },
+        "by_pattern": {
+          "continuous_counterflow": {
+            "multi": 0,
+            "one": 6,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_out_and_back": {
+            "multi": 0,
+            "one": 5,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_repeated_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_counterflow": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_exit": {
+            "multi": 0,
+            "one": 3,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "dense_exit": {
+            "multi": 0,
+            "one": 4,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_exit": {
+            "multi": 4,
+            "one": 19,
+            "three": 0,
+            "two": 4,
+            "zero": 0
+          },
+          "dense_sequential_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "dense_shuttle": {
+            "multi": 0,
+            "one": 4,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "fragmented_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_extreme_edge_churn_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmentation_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmented_retreat_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_reacquisition_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "local_double_exit": {
+            "multi": 9,
+            "one": 0,
+            "three": 0,
+            "two": 9,
+            "zero": 0
+          },
+          "local_exit_single_confuser": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_one_occlusion": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_two_occlusion": {
+            "multi": 11,
+            "one": 0,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "sparse_exit_extreme_edge_churn": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_reacquisition": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_exit": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_close": {
+            "multi": 10,
+            "one": 0,
+            "three": 10,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_staggered": {
+            "multi": 12,
+            "one": 7,
+            "three": 0,
+            "two": 12,
+            "zero": 0
+          }
+        },
+        "excluded_unobservable_bursts": 7,
+        "multi": 46,
+        "one": 82,
+        "overflow_bursts": 0,
+        "three": 10,
+        "two": 36,
+        "worlds": 184,
+        "zero": 5
+      },
+      "dev_seed": 2026150321,
+      "matched_dev_seed": 2026150331,
+      "remaining_quota_failures": [
+        "dev_local_double_two"
+      ],
+      "round": 1,
+      "round_population": {
+        "bursts": 133,
+        "by_family": {
+          "continuous_stream": {
+            "multi": 0,
+            "one": 11,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_crowd": {
+            "multi": 4,
+            "one": 31,
+            "three": 0,
+            "two": 4,
+            "zero": 3
+          },
+          "handoff_robustness": {
+            "multi": 0,
+            "one": 2,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "local_multiplicity": {
+            "multi": 9,
+            "one": 12,
+            "three": 0,
+            "two": 9,
+            "zero": 0
+          },
+          "matched_close_occlusion": {
+            "multi": 11,
+            "one": 12,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "multi_crossing": {
+            "multi": 22,
+            "one": 7,
+            "three": 10,
+            "two": 12,
+            "zero": 0
+          },
+          "tangential_edge_transfer": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          }
+        },
+        "by_pattern": {
+          "continuous_counterflow": {
+            "multi": 0,
+            "one": 6,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_out_and_back": {
+            "multi": 0,
+            "one": 5,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_repeated_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_counterflow": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_exit": {
+            "multi": 0,
+            "one": 3,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "dense_exit": {
+            "multi": 0,
+            "one": 4,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_exit": {
+            "multi": 4,
+            "one": 19,
+            "three": 0,
+            "two": 4,
+            "zero": 0
+          },
+          "dense_sequential_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "dense_shuttle": {
+            "multi": 0,
+            "one": 4,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "fragmented_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_extreme_edge_churn_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmentation_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmented_retreat_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_reacquisition_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "local_double_exit": {
+            "multi": 9,
+            "one": 0,
+            "three": 0,
+            "two": 9,
+            "zero": 0
+          },
+          "local_exit_single_confuser": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_one_occlusion": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_two_occlusion": {
+            "multi": 11,
+            "one": 0,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "sparse_exit_extreme_edge_churn": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_reacquisition": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_exit": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_close": {
+            "multi": 10,
+            "one": 0,
+            "three": 10,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_staggered": {
+            "multi": 12,
+            "one": 7,
+            "three": 0,
+            "two": 12,
+            "zero": 0
+          }
+        },
+        "excluded_unobservable_bursts": 7,
+        "multi": 46,
+        "one": 82,
+        "overflow_bursts": 0,
+        "three": 10,
+        "two": 36,
+        "worlds": 184,
+        "zero": 5
+      }
+    },
+    {
+      "cumulative_population": {
+        "bursts": 279,
+        "by_family": {
+          "continuous_stream": {
+            "multi": 0,
+            "one": 23,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_crowd": {
+            "multi": 9,
+            "one": 71,
+            "three": 0,
+            "two": 9,
+            "zero": 6
+          },
+          "handoff_robustness": {
+            "multi": 0,
+            "one": 5,
+            "three": 0,
+            "two": 0,
+            "zero": 4
+          },
+          "local_multiplicity": {
+            "multi": 20,
+            "one": 24,
+            "three": 0,
+            "two": 20,
+            "zero": 0
+          },
+          "matched_close_occlusion": {
+            "multi": 23,
+            "one": 24,
+            "three": 0,
+            "two": 23,
+            "zero": 0
+          },
+          "multi_crossing": {
+            "multi": 42,
+            "one": 14,
+            "three": 19,
+            "two": 23,
+            "zero": 0
+          },
+          "tangential_edge_transfer": {
+            "multi": 0,
+            "one": 14,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          }
+        },
+        "by_pattern": {
+          "continuous_counterflow": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_out_and_back": {
+            "multi": 0,
+            "one": 11,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_repeated_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_counterflow": {
+            "multi": 0,
+            "one": 3,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_exit": {
+            "multi": 2,
+            "one": 4,
+            "three": 0,
+            "two": 2,
+            "zero": 0
+          },
+          "dense_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "dense_exit": {
+            "multi": 0,
+            "one": 8,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_exit": {
+            "multi": 5,
+            "one": 48,
+            "three": 0,
+            "two": 5,
+            "zero": 0
+          },
+          "dense_sequential_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "dense_sequential_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "dense_shuttle": {
+            "multi": 2,
+            "one": 8,
+            "three": 0,
+            "two": 2,
+            "zero": 0
+          },
+          "dense_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "fragmented_exit_handoff": {
+            "multi": 0,
+            "one": 2,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_extreme_edge_churn_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmentation_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "inside_fragmented_retreat_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_reacquisition_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "local_double_exit": {
+            "multi": 20,
+            "one": 0,
+            "three": 0,
+            "two": 20,
+            "zero": 0
+          },
+          "local_exit_single_confuser": {
+            "multi": 0,
+            "one": 24,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_one_occlusion": {
+            "multi": 0,
+            "one": 24,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_two_occlusion": {
+            "multi": 23,
+            "one": 0,
+            "three": 0,
+            "two": 23,
+            "zero": 0
+          },
+          "sparse_exit_extreme_edge_churn": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_handoff": {
+            "multi": 0,
+            "one": 2,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "sparse_exit_reacquisition": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_exit": {
+            "multi": 0,
+            "one": 14,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_close": {
+            "multi": 20,
+            "one": 0,
+            "three": 19,
+            "two": 1,
+            "zero": 0
+          },
+          "triple_exit_staggered": {
+            "multi": 22,
+            "one": 14,
+            "three": 0,
+            "two": 22,
+            "zero": 0
+          }
+        },
+        "excluded_unobservable_bursts": 12,
+        "multi": 94,
+        "one": 175,
+        "overflow_bursts": 0,
+        "three": 19,
+        "two": 75,
+        "worlds": 368,
+        "zero": 10
+      },
+      "dev_seed": 2026150322,
+      "matched_dev_seed": 2026150332,
+      "remaining_quota_failures": [],
+      "round": 2,
+      "round_population": {
+        "bursts": 146,
+        "by_family": {
+          "continuous_stream": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_crowd": {
+            "multi": 5,
+            "one": 40,
+            "three": 0,
+            "two": 5,
+            "zero": 3
+          },
+          "handoff_robustness": {
+            "multi": 0,
+            "one": 3,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "local_multiplicity": {
+            "multi": 11,
+            "one": 12,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "matched_close_occlusion": {
+            "multi": 12,
+            "one": 12,
+            "three": 0,
+            "two": 12,
+            "zero": 0
+          },
+          "multi_crossing": {
+            "multi": 20,
+            "one": 7,
+            "three": 9,
+            "two": 11,
+            "zero": 0
+          },
+          "tangential_edge_transfer": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          }
+        },
+        "by_pattern": {
+          "continuous_counterflow": {
+            "multi": 0,
+            "one": 6,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_out_and_back": {
+            "multi": 0,
+            "one": 6,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "continuous_repeated_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_counterflow": {
+            "multi": 0,
+            "one": 2,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_double_exit": {
+            "multi": 2,
+            "one": 1,
+            "three": 0,
+            "two": 2,
+            "zero": 0
+          },
+          "dense_entry": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_exit": {
+            "multi": 0,
+            "one": 4,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_sequential_exit": {
+            "multi": 1,
+            "one": 29,
+            "three": 0,
+            "two": 1,
+            "zero": 0
+          },
+          "dense_sequential_no_crossing": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "dense_sequential_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "dense_shuttle": {
+            "multi": 2,
+            "one": 4,
+            "three": 0,
+            "two": 2,
+            "zero": 0
+          },
+          "dense_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 2
+          },
+          "fragmented_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_extreme_edge_churn_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_fragmentation_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "inside_fragmented_retreat_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "inside_reacquisition_negative": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "local_double_exit": {
+            "multi": 11,
+            "one": 0,
+            "three": 0,
+            "two": 11,
+            "zero": 0
+          },
+          "local_exit_single_confuser": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_one_occlusion": {
+            "multi": 0,
+            "one": 12,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "matched_two_occlusion": {
+            "multi": 12,
+            "one": 0,
+            "three": 0,
+            "two": 12,
+            "zero": 0
+          },
+          "sparse_exit_extreme_edge_churn": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "sparse_exit_handoff": {
+            "multi": 0,
+            "one": 1,
+            "three": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "sparse_exit_reacquisition": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_exit": {
+            "multi": 0,
+            "one": 7,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "tangential_edge_turnback": {
+            "multi": 0,
+            "one": 0,
+            "three": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "triple_exit_close": {
+            "multi": 10,
+            "one": 0,
+            "three": 9,
+            "two": 1,
+            "zero": 0
+          },
+          "triple_exit_staggered": {
+            "multi": 10,
+            "one": 7,
+            "three": 0,
+            "two": 10,
+            "zero": 0
+          }
+        },
+        "excluded_unobservable_bursts": 5,
+        "multi": 48,
+        "one": 93,
+        "overflow_bursts": 0,
+        "three": 9,
+        "two": 39,
+        "worlds": 184,
+        "zero": 5
+      }
+    }
+  ],
+  "failure": {
+    "message": "burst event-set train population failed frozen minimums: ['train_local_double_two']; train={'worlds': 288, 'bursts': 242, 'zero': 11, 'one': 138, 'two': 74, 'three': 19, 'multi': 93, 'overflow_bursts': 0, 'excluded_unobservable_bursts': 10, 'by_family': {'continuous_stream': {'zero': 0, 'one': 10, 'two': 0, 'three': 0, 'multi': 0}, 'dense_crowd': {'zero': 9, 'one': 60, 'two': 9, 'three': 0, 'multi': 9}, 'handoff_robustness': {'zero': 2, 'one': 4, 'two': 0, 'three': 0, 'multi': 0}, 'local_multiplicity': {'zero': 0, 'one': 23, 'two': 19, 'three': 0, 'multi': 19}, 'matched_close_occlusion': {'zero': 0, 'one': 24, 'two': 22, 'three': 0, 'multi': 22}, 'multi_crossing': {'zero': 0, 'one': 11, 'two': 24, 'three': 19, 'multi': 43}, 'tangential_edge_transfer': {'zero': 0, 'one': 6, 'two': 0, 'three': 0, 'multi': 0}}, 'by_pattern': {'continuous_counterflow': {'zero': 0, 'one': 5, 'two': 0, 'three': 0, 'multi': 0}, 'continuous_no_crossing': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'continuous_out_and_back': {'zero': 0, 'one': 5, 'two': 0, 'three': 0, 'multi': 0}, 'continuous_repeated_entry': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_counterflow': {'zero': 0, 'one': 2, 'two': 0, 'three': 0, 'multi': 0}, 'dense_double_entry': {'zero': 1, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_double_exit': {'zero': 1, 'one': 1, 'two': 3, 'three': 0, 'multi': 3}, 'dense_entry': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_exit': {'zero': 2, 'one': 5, 'two': 0, 'three': 0, 'multi': 0}, 'dense_no_crossing': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_sequential_exit': {'zero': 0, 'one': 50, 'two': 3, 'three': 0, 'multi': 3}, 'dense_sequential_no_crossing': {'zero': 1, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_sequential_turnback': {'zero': 2, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'dense_shuttle': {'zero': 1, 'one': 2, 'two': 3, 'three': 0, 'multi': 3}, 'dense_turnback': {'zero': 1, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'fragmented_exit_handoff': {'zero': 0, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'inside_extreme_edge_churn_negative': {'zero': 1, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'inside_fragmentation_negative': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'inside_fragmented_retreat_negative': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'inside_reacquisition_negative': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'local_double_exit': {'zero': 0, 'one': 0, 'two': 19, 'three': 0, 'multi': 19}, 'local_exit_single_confuser': {'zero': 0, 'one': 23, 'two': 0, 'three': 0, 'multi': 0}, 'matched_one_occlusion': {'zero': 0, 'one': 24, 'two': 0, 'three': 0, 'multi': 0}, 'matched_two_occlusion': {'zero': 0, 'one': 0, 'two': 22, 'three': 0, 'multi': 22}, 'sparse_exit_extreme_edge_churn': {'zero': 0, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'sparse_exit_handoff': {'zero': 0, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'sparse_exit_reacquisition': {'zero': 1, 'one': 1, 'two': 0, 'three': 0, 'multi': 0}, 'tangential_edge_exit': {'zero': 0, 'one': 6, 'two': 0, 'three': 0, 'multi': 0}, 'tangential_edge_turnback': {'zero': 0, 'one': 0, 'two': 0, 'three': 0, 'multi': 0}, 'triple_exit_close': {'zero': 0, 'one': 0, 'two': 1, 'three': 19, 'multi': 20}, 'triple_exit_staggered': {'zero': 0, 'one': 11, 'two': 23, 'three': 0, 'multi': 23}}}",
+    "type": "RuntimeError"
+  },
+  "failure_stage": "train_generation",
+  "fit_population": null,
+  "helper_sha256": "f7441930750a8fe13e2df81ef44f667044e6400eb8aec02b76a5b8d8f9026e9c",
+  "kind": "passage_matched_event_set_v3_result",
+  "population_gate": {
+    "dev_count3_bursts_min": 8,
+    "dev_local_double_count2_min": 10,
+    "dev_matched_one_min": 8,
+    "dev_matched_two_min": 8,
+    "dev_multi_bursts_min": 32,
+    "dev_single_bursts_min": 40,
+    "dev_triple_close_count3_min": 8,
+    "dev_zero_bursts_min": 4,
+    "fit_count3_bursts_min": 10,
+    "fit_local_double_count2_min": 12,
+    "fit_matched_one_min": 10,
+    "fit_matched_two_min": 10,
+    "fit_multi_bursts_min": 32,
+    "fit_triple_close_count3_min": 10,
+    "fit_zero_bursts_min": 2,
+    "overflow_bursts_max": 0,
+    "train_count3_bursts_min": 16,
+    "train_local_double_count2_min": 20,
+    "train_matched_one_min": 16,
+    "train_matched_two_min": 16,
+    "train_multi_bursts_min": 48,
+    "train_single_bursts_min": 48,
+    "train_triple_close_count3_min": 16,
+    "train_zero_bursts_min": 4,
+    "validation_count3_bursts_min": 2,
+    "validation_local_double_count2_min": 2,
+    "validation_matched_one_min": 3,
+    "validation_matched_two_min": 3,
+    "validation_multi_bursts_min": 8,
+    "validation_triple_close_count3_min": 2,
+    "validation_zero_bursts_min": 1
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "burst_dilations": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "close_gap_ms": 750.0,
+    "dev_rounds_max": 3,
+    "dev_seed_schedule": [
+      2026150321,
+      2026150322,
+      2026150323
+    ],
+    "dev_source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 8,
+      "local_multiplicity": 72,
+      "multi_crossing": 72,
+      "tangential_edge_transfer": 16
+    },
+    "epochs": 10,
+    "fit_fraction": 0.8,
+    "hidden_dim": 64,
+    "history_ms": 1500.0,
+    "learning_rate": 0.0003,
+    "matched_dev_pairs": 12,
+    "matched_dev_seed_schedule": [
+      2026150331,
+      2026150332,
+      2026150333
+    ],
+    "matched_loss_weight": 2.0,
+    "matched_train_pairs": 24,
+    "matched_train_seed": 2026150311,
+    "max_events_per_burst": 3,
+    "model_seed": 2026150303,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "time_loss_weight": 2.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_seed": 2026150301,
+    "train_source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 8,
+      "local_multiplicity": 144,
+      "multi_crossing": 144,
+      "tangential_edge_transfer": 16
+    },
+    "wait_ms": 1500.0,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "dev_seed_schedule": {
+      "2026150321": "consumed_if_round_started_otherwise_retired_do_not_reuse",
+      "2026150322": "consumed_if_round_started_otherwise_retired_do_not_reuse",
+      "2026150323": "consumed_if_round_started_otherwise_retired_do_not_reuse"
+    },
+    "matched_dev_seed_schedule": {
+      "2026150331": "consumed_if_round_started_otherwise_retired_do_not_reuse",
+      "2026150332": "consumed_if_round_started_otherwise_retired_do_not_reuse",
+      "2026150333": "consumed_if_round_started_otherwise_retired_do_not_reuse"
+    },
+    "matched_train_seed_2026150311": "consumed_if_generation_started_do_not_reuse",
+    "model_seed_2026150303": "consumed_if_training_started_otherwise_retired_do_not_reuse",
+    "train_seed_2026150301": "consumed_if_generation_started_do_not_reuse"
+  },
+  "synthetic_only": true,
+  "train_population": {
+    "bursts": 242,
+    "by_family": {
+      "continuous_stream": {
+        "multi": 0,
+        "one": 10,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_crowd": {
+        "multi": 9,
+        "one": 60,
+        "three": 0,
+        "two": 9,
+        "zero": 9
+      },
+      "handoff_robustness": {
+        "multi": 0,
+        "one": 4,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "local_multiplicity": {
+        "multi": 19,
+        "one": 23,
+        "three": 0,
+        "two": 19,
+        "zero": 0
+      },
+      "matched_close_occlusion": {
+        "multi": 22,
+        "one": 24,
+        "three": 0,
+        "two": 22,
+        "zero": 0
+      },
+      "multi_crossing": {
+        "multi": 43,
+        "one": 11,
+        "three": 19,
+        "two": 24,
+        "zero": 0
+      },
+      "tangential_edge_transfer": {
+        "multi": 0,
+        "one": 6,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      }
+    },
+    "by_pattern": {
+      "continuous_counterflow": {
+        "multi": 0,
+        "one": 5,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_out_and_back": {
+        "multi": 0,
+        "one": 5,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "continuous_repeated_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_counterflow": {
+        "multi": 0,
+        "one": 2,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_double_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "dense_double_exit": {
+        "multi": 3,
+        "one": 1,
+        "three": 0,
+        "two": 3,
+        "zero": 1
+      },
+      "dense_entry": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_exit": {
+        "multi": 0,
+        "one": 5,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "dense_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "dense_sequential_exit": {
+        "multi": 3,
+        "one": 50,
+        "three": 0,
+        "two": 3,
+        "zero": 0
+      },
+      "dense_sequential_no_crossing": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "dense_sequential_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 2
+      },
+      "dense_shuttle": {
+        "multi": 3,
+        "one": 2,
+        "three": 0,
+        "two": 3,
+        "zero": 1
+      },
+      "dense_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "fragmented_exit_handoff": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_extreme_edge_churn_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "inside_fragmentation_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_fragmented_retreat_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "inside_reacquisition_negative": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "local_double_exit": {
+        "multi": 19,
+        "one": 0,
+        "three": 0,
+        "two": 19,
+        "zero": 0
+      },
+      "local_exit_single_confuser": {
+        "multi": 0,
+        "one": 23,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "matched_one_occlusion": {
+        "multi": 0,
+        "one": 24,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "matched_two_occlusion": {
+        "multi": 22,
+        "one": 0,
+        "three": 0,
+        "two": 22,
+        "zero": 0
+      },
+      "sparse_exit_extreme_edge_churn": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "sparse_exit_handoff": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "sparse_exit_reacquisition": {
+        "multi": 0,
+        "one": 1,
+        "three": 0,
+        "two": 0,
+        "zero": 1
+      },
+      "tangential_edge_exit": {
+        "multi": 0,
+        "one": 6,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "tangential_edge_turnback": {
+        "multi": 0,
+        "one": 0,
+        "three": 0,
+        "two": 0,
+        "zero": 0
+      },
+      "triple_exit_close": {
+        "multi": 20,
+        "one": 0,
+        "three": 19,
+        "two": 1,
+        "zero": 0
+      },
+      "triple_exit_staggered": {
+        "multi": 23,
+        "one": 11,
+        "three": 0,
+        "two": 23,
+        "zero": 0
+      }
+    },
+    "excluded_unobservable_bursts": 10,
+    "multi": 93,
+    "one": 138,
+    "overflow_bursts": 0,
+    "three": 19,
+    "two": 74,
+    "worlds": 288,
+    "zero": 11
+  },
+  "validation_population": null
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kind": "passage_backbone_transition_information_v1_technical_repair",
+  "date": "2026-11-11",
+  "reason": "Freeze receipt was serialized with a UTF-8 BOM by Windows PowerShell; helper failed JSON parsing before model load or rendered scoring.",
+  "scientific_protocol_changed": false,
+  "model_or_render_scores_opened_before_failure": false,
+  "optimizer_steps": 0,
+  "old_freeze_sha256": "e22540e4d8077cf39db8ae39d23e88f4604624f54fc6b2f19b2549602506f626",
+  "new_freeze_sha256": "dc314a61b0735d3291eb7ea02e5f7adaf6205a12dd486285d8f378744de946fc",
+  "repair": "Re-encode identical parsed JSON as UTF-8 without BOM; helper, detector, feature window, criteria and source receipts unchanged."
+}

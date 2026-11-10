@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "kind": "passage_source_endpoint_set_information_v1_freeze",
+  "date": "2026-11-11",
+  "status": "frozen_before_endpoint_probe_fit",
+  "question": "Do individual anonymous inside-camera loss endpoints retain a robust one-vs-two exit distinction that the pooled v4 cardinality head erased?",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "consumed_synthetic_safety_cases": "six v4 candidate-only false-exit singleton bursts",
+    "related_false_positive_scope": "The 17 reviewed duplicate/wrong-direction false positives remain related ownership evidence, but this information probe does not claim to fix them."
+  },
+  "antecedent_evidence": {
+    "v4_result": {
+      "path": "pipeline/passage/benchmark/receipts/matched-event-set-v4-result-20261110.json",
+      "sha256": "6a0b85219f31061208a7c8967150002883e72c2045f77654356fcf965e373580",
+      "finding": "The joint event-set recovered 11 matched close true positives and 34 overall true positives, but added three net false positives and three duplicates."
+    },
+    "v4_postmortem": {
+      "path": "pipeline/passage/benchmark/receipts/matched-event-set-v4-false-slot-postmortem-20261110.json",
+      "sha256": "2140a3923234e0af2b4742dff80f30e3f95bb58e0bf8f3fd532341d0c29cb8ee",
+      "finding": "All six candidate-only false exit worlds were supervised singleton bursts whose true event was already matched. v4 temporalized camera-local routes, then pooled them before cardinality prediction."
+    },
+    "relative_decoder_diagnosis": "Fresh broad synthetic score ratios were not safe: best zero-FP recall was 8.7%, so no scalar or relative P065 decoder rule is authorized."
+  },
+  "bet": {
+    "mechanism": "Keep each anonymous inside-camera loss endpoint as a set element through an information-only multiplicity decision. Use only endpoint geometry, confidence/association, local motion, observed span, relative time, endpoint count, and frozen burst-owner metadata. Numeric tracker IDs and synthetic actor IDs are not learned inputs.",
+    "strongest_competing_explanation": "Tracker churn and turnbacks may create endpoint sets that are indistinguishable from two genuine close exits. If so, preserving endpoints cannot safely own an additional event and the representation must change again.",
+    "switch_result": "Close endpoint-set representation if any of five fresh model seeds produces a false positive on a matched one-exit control or on a v4 false-slot singleton burst, or if any seed recovers fewer than 10 matched-two bursts. A pass only authorizes a separately frozen fresh-seed candidate architecture; it does not authorize an event or real replay."
+  },
+  "helper": {
+    "path": "pipeline/passage/experiment/source_endpoint_set/probe.py",
+    "sha256": "07c7ee661dea92cf72ef0c7a39ef0e59352e955ed4b9573649ffe551ace2d684"
+  },
+  "helper_sha256": "07c7ee661dea92cf72ef0c7a39ef0e59352e955ed4b9573649ffe551ace2d684",
+  "protocol": {
+    "data_role": "consumed v4 synthetic train/dev populations for information diagnosis only",
+    "train_seed": 2026150401,
+    "train_matched_seed": 2026150411,
+    "dev_seed": 2026150421,
+    "dev_matched_seed": 2026150431,
+    "model_seeds": [2026150601, 2026150602, 2026150603, 2026150604, 2026150605],
+    "families": ["multi_crossing", "continuous_stream", "local_multiplicity", "handoff_robustness", "tangential_edge_transfer", "matched_close_occlusion"],
+    "inside_loss_endpoints_only": true,
+    "max_endpoints": 16,
+    "endpoint_feature_dim": 10,
+    "endpoint_features": ["relative_time", "cx", "cy", "height", "confidence", "association_cost", "association_margin", "vx_750_over_height", "vh_750", "observed_span"],
+    "owner_meta_dim": 3,
+    "set_encoder": "shared point MLP followed by sum, mean and max plus endpoint count",
+    "classifier": "48-hidden binary >=2 exits head",
+    "epochs": 30,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "class_weight": "negative_count / positive_count from consumed train rows",
+    "decision_boundary": 0.5,
+    "threshold_search": false,
+    "runtime_event_emission": false,
+    "reviewed_real_used": false
+  },
+  "data_policy": {
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "fresh_real_confirmation": "deferred until a fresh synthetic candidate wins",
+    "jetson_optimization": "deferred until accuracy winner"
+  },
+  "production_action": "none_P065_retained"
+}

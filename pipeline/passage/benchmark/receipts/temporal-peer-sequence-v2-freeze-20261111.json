@@ -1,0 +1,113 @@
+{
+  "antecedent": {
+    "training_inventory": "Six other receipts provide 23 fully supported matched groups: 12 same-direction positives, 23 retreat controls, and 11 counterflow-positive hard negatives.",
+    "v1_finding": "Five-family leave-one-out training recovered 5/10 target positives with 12/30 hard-negative false positives.",
+    "v1_result": "pipeline/passage/benchmark/receipts/temporal-peer-sequence-v1-result-20261111.json",
+    "v1_result_sha256": "2cd6b2221249cf1a9fe953fca47a7a98bb8435d0e74858834d14dacaaed9fc90"
+  },
+  "architecture": "identical to temporal-peer-sequence-v1 freeze: 16 steps from -1500 to +2200 ms; 1792-D source+destination frozen-YOLO deltas; LayerNorm/Linear32/GELU; Conv1d 32->32->16; mean+max pool; Linear; AdamW 1e-3 weight_decay 1e-2; 300 full-fold epochs; seed 20261111; fixed logit>0",
+  "bet": {
+    "mechanism": "Reuse V1 architecture, sequence span, optimizer, epochs, seed, label policy, and zero-logit threshold exactly; train once on six disjoint consumed source receipts and evaluate only on the original five source families.",
+    "strongest_competing_explanation": "The V1 failure may be representational rather than sample-size limited, so modest extra synthetic diversity may not fix retreat/counterflow overlap.",
+    "switch_result": "Close this peer-centered temporal-YOLO architecture if any held hard negative is positive, fewer than 8/10 same-direction positives are recovered, or any held source family loses all positives. Do not alter architecture or hyperparameters on this consumed test."
+  },
+  "criterion": {
+    "hyperparameter_search": false,
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "test_arms_required": 40,
+    "threshold_search": false,
+    "training_arms_required": 46
+  },
+  "data_policy": {
+    "consumed_test_only": true,
+    "consumed_training_only": true,
+    "fresh_real_used": false,
+    "fresh_synthetic_used": false,
+    "hyperparameter_search": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "detector_path": "pipeline/detection/models/yolo26n.pt",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "plausible_direct_fix": "At most one additional same-direction count per accepted-peer burst if the disjoint synthetic gate passes."
+  },
+  "helper_path": "pipeline/passage/experiment/temporal_peer_sequence/probe_v2.py",
+  "helper_sha256": "8d7ffd2b2a3c6c3fd7a752d7de6014cfc5d651e065b6766c711211cfe6d13ae4",
+  "kind": "passage_temporal_peer_sequence_v2_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Does the unchanged peer-centered temporal convolution become safe when trained on six disjoint consumed synthetic source receipts instead of tiny leave-one-family-out folds?",
+  "schema_version": 1,
+  "status": "frozen_before_disjoint_consumed_training",
+  "test_inventory": {
+    "arms": 40,
+    "groups": 20,
+    "max_nearest_ms": 33.33333333333394,
+    "negative": 30,
+    "positive": 10
+  },
+  "test_source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "training_inventory": {
+    "arms": 46,
+    "groups": 23,
+    "max_nearest_ms": 33.33333333333394,
+    "negative": 34,
+    "positive": 12
+  },
+  "training_source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-two-way-source-freeze-20261110.json",
+      "sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/fine-spatial-settlement-source-20261110.json",
+      "sha256": "84f991e8f5bed15e9be8f5a6066a93b9b318663bd804dc03381e1cfde98cf8d2"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-two-way-successor-source-freeze-20261110.json",
+      "sha256": "9c4fd63e14cce60ccc6303f136333965b8307c3a25a8fee22d1890fcea899c40"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/spatial-resolution-independent-source-20261110.json",
+      "sha256": "feb68671d9bb8c198bb50b48fe81d2aa69310e6683233847d3b7c294fd2b7d73"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-invariant-independent-source-20261110.json",
+      "sha256": "db25b2e5f9b6677773c3568cbb492a6b76f99b4d61c8bd21db800e92c91f925b"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-adaptive-successor-source-20261110.json",
+      "sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0"
+    }
+  ],
+  "v1_helper_path": "pipeline/passage/experiment/temporal_peer_sequence/probe.py",
+  "v1_helper_sha256": "9b3d9f90704084223d70123a2847a2cebb67315662ee30ec7ecabaf8168cdbf0"
+}

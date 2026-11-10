@@ -1,0 +1,340 @@
+{
+  "acceptance": {
+    "checks": {
+      "broad_duplicates_nonregression": false,
+      "broad_fn_nonregression": true,
+      "broad_fp_nonregression": false,
+      "broad_tp_nonregression": true,
+      "broad_wrong_direction_nonregression": true,
+      "each_family_fp_plus_fn_nonregression": false,
+      "paired_duplicates_nonregression": true,
+      "paired_fp_nonregression": true,
+      "paired_tp_gain_at_least_6": true
+    },
+    "families": [
+      "archive_failure",
+      "continuous_stream",
+      "crowded",
+      "dense_crowd",
+      "handoff_robustness",
+      "local_multiplicity",
+      "mirrored_crowded",
+      "multi_crossing",
+      "ordinary",
+      "reverse_edge_negative",
+      "slow_out_and_back",
+      "tangential_edge_transfer"
+    ],
+    "pass": false
+  },
+  "baseline_broad_dev": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 1,
+        "tp": 21
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 11,
+        "fp": 7,
+        "tp": 36
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 3,
+        "tp": 4
+      },
+      "local_multiplicity": {
+        "fn": 6,
+        "fp": 0,
+        "tp": 38
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 8,
+        "fp": 2,
+        "tp": 40
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 8
+      }
+    },
+    "duplicates": 5,
+    "fn": 28,
+    "fp": 16,
+    "precision": 0.9069767441860465,
+    "recall": 0.8478260869565217,
+    "tp": 156,
+    "wrong_direction": 4
+  },
+  "baseline_matched_dev": {
+    "by_family": {
+      "paired_overflow_control": {
+        "fn": 12,
+        "fp": 0,
+        "tp": 0
+      },
+      "paired_overflow_positive": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 24
+      }
+    },
+    "duplicates": 0,
+    "fn": 12,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "tp": 24,
+    "wrong_direction": 0
+  },
+  "bias_abs_delta": 0.3213941752910614,
+  "candidate_broad_dev": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 5,
+        "tp": 21
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 9,
+        "fp": 10,
+        "tp": 38
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 3,
+        "tp": 4
+      },
+      "local_multiplicity": {
+        "fn": 5,
+        "fp": 2,
+        "tp": 39
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 8,
+        "fp": 8,
+        "tp": 40
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 8
+      }
+    },
+    "duplicates": 20,
+    "fn": 25,
+    "fp": 31,
+    "precision": 0.8368421052631579,
+    "recall": 0.8641304347826086,
+    "tp": 159,
+    "wrong_direction": 4
+  },
+  "candidate_matched_dev": {
+    "by_family": {
+      "paired_overflow_control": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 12
+      },
+      "paired_overflow_positive": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 24
+      }
+    },
+    "duplicates": 0,
+    "fn": 0,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "tp": 36,
+    "wrong_direction": 0
+  },
+  "checkpoint": {
+    "path": "pipeline\\passage\\experiment\\paired_overflow_margin\\paired-overflow-margin-v1.pt",
+    "sha256": "f36d03de1de29bff5d6a1c1ea60f9654dcb358d45fc6f9f0f59974c51294f275"
+  },
+  "date": "2026-11-10",
+  "decision": "reject_before_holdout",
+  "freeze_sha256": "c3450664621ee1fbb9dc246e4ed4d07164e1b639ef6e0a4ec560599762446244",
+  "helper_sha256": "40da062e32ff6ba06a75bbca26d8ba35c04246c7526827e4823fe0375dd276c1",
+  "kind": "passage_paired_overflow_margin_v1_result",
+  "parameter_parity": {
+    "all_other_parameters_bit_identical": true,
+    "changed": [
+      "exit_expert.head.2.weight[3]",
+      "exit_expert.head.2.bias[3]"
+    ]
+  },
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "acceptance": {
+      "broad_duplicates_nonregression": true,
+      "broad_fn_nonregression": true,
+      "broad_fp_nonregression": true,
+      "broad_tp_nonregression": true,
+      "broad_wrong_direction_nonregression": true,
+      "each_broad_family_fp_plus_fn_nonregression": true,
+      "matched_duplicates_nonregression": true,
+      "matched_fp_nonregression": true,
+      "matched_tp_gain_min": 6
+    },
+    "broad_dev": "same family counts with independent seed",
+    "broad_train": {
+      "continuous_stream": 12,
+      "dense_crowd": 32,
+      "handoff_robustness": 8,
+      "local_multiplicity": 32,
+      "multi_crossing": 16,
+      "source_fps": [
+        15.0,
+        20.0,
+        30.0
+      ],
+      "tangential_edge_transfer": 16
+    },
+    "decoder": "installed P065 thresholds and peak prominence unchanged",
+    "dev_broad_seed": 2026154101,
+    "dev_pair_seed": 2026152101,
+    "dev_pairs": 12,
+    "jetson_used": false,
+    "loss": "broad P065-logit distillation plus existing overflow supervision plus asymmetric upward-change penalty plus matched positive/control peak margin",
+    "matched_control": "one true exit plus same-side passby, with the true source fragmented by a fixed pre-handoff blackout",
+    "matched_positive": "two close exits from the same physical local-multiplicity generator",
+    "model_seed": 2026155101,
+    "optimizer": "AdamW, 401 steps, lr=0.003, weight_decay=0.0002",
+    "reviewed_real_used": false,
+    "settlement": "installed P065 settlement unchanged",
+    "synthetic_only": true,
+    "train_broad_seed": 2026153101,
+    "train_pair_seed": 2026151101,
+    "train_pairs": 16,
+    "trainable_parameter": "exit_expert.head.2.weight[3] and exit_expert.head.2.bias[3] only"
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seconds": 42.85184540000046,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "training_history": [
+    {
+      "distill": 0.0,
+      "loss": 1.314249038696289,
+      "paired": 0.15168477594852448,
+      "step": 0,
+      "supervised": 0.05038538947701454,
+      "upward": 0.0
+    },
+    {
+      "distill": 0.03905161842703819,
+      "loss": 0.604132354259491,
+      "paired": 0.05574657395482063,
+      "step": 25,
+      "supervised": 0.05807944014668465,
+      "upward": 0.0007373237167485058
+    },
+    {
+      "distill": 0.052647098898887634,
+      "loss": 0.47437596321105957,
+      "paired": 0.03748822957277298,
+      "step": 50,
+      "supervised": 0.05897054821252823,
+      "upward": 0.0009704818949103355
+    },
+    {
+      "distill": 0.058267172425985336,
+      "loss": 0.37724533677101135,
+      "paired": 0.024091379716992378,
+      "step": 100,
+      "supervised": 0.06055304408073425,
+      "upward": 0.0012852654326707125
+    },
+    {
+      "distill": 0.05957899987697601,
+      "loss": 0.28513792157173157,
+      "paired": 0.012559552676975727,
+      "step": 200,
+      "supervised": 0.05944536253809929,
+      "upward": 0.0015479462454095483
+    },
+    {
+      "distill": 0.059151455760002136,
+      "loss": 0.2516934871673584,
+      "paired": 0.008180762641131878,
+      "step": 300,
+      "supervised": 0.06002220883965492,
+      "upward": 0.0017628713976591825
+    },
+    {
+      "distill": 0.05804337188601494,
+      "loss": 0.23962141573429108,
+      "paired": 0.006370509043335915,
+      "step": 400,
+      "supervised": 0.06143321096897125,
+      "upward": 0.001936884829774499
+    }
+  ],
+  "weight_l2_delta": 3.0208828449249268
+}

@@ -1,0 +1,106 @@
+{
+  "architecture_observation": "The v4 routed branch temporalizes camera-local routes, then pools them into camera/frame representations before the count head. Distinct route support is therefore not explicitly conserved or consumed by separate event slots at the cardinality decision.",
+  "date": "2026-11-10",
+  "deciding_evidence": {
+    "all_candidate_only_false_exit_bursts_have_target_count_one": true,
+    "all_candidate_only_false_exit_worlds_keep_truth_matched": true,
+    "baseline_false_exit_events": 4,
+    "baseline_only_false_exit_worlds": [
+      "burst-event-set-dev-dense-crowd-0003",
+      "burst-event-set-dev-dense-crowd-0016",
+      "burst-event-set-dev-multi-crossing-0031"
+    ],
+    "candidate_false_exit_events": 7,
+    "candidate_only_false_exit_worlds": [
+      {
+        "burst_index": 0,
+        "candidate_false_emitted_at_ms": 11635.769477499349,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:0:slot:0",
+        "family": "continuous_stream",
+        "frozen_target_count": 1,
+        "pattern": "continuous_counterflow",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-continuous-stream-0021"
+      },
+      {
+        "burst_index": 0,
+        "candidate_false_emitted_at_ms": 5033.783467028641,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:0:slot:1",
+        "family": "local_multiplicity",
+        "frozen_target_count": 1,
+        "pattern": "local_exit_single_confuser",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-local-multiplicity-0051"
+      },
+      {
+        "burst_index": 1,
+        "candidate_false_emitted_at_ms": 7301.314176171866,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:1:slot:1",
+        "family": "multi_crossing",
+        "frozen_target_count": 1,
+        "pattern": "triple_exit_staggered",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-multi-crossing-0013"
+      },
+      {
+        "burst_index": 1,
+        "candidate_false_emitted_at_ms": 7146.860162676537,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:1:slot:0",
+        "family": "multi_crossing",
+        "frozen_target_count": 1,
+        "pattern": "triple_exit_staggered",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-multi-crossing-0049"
+      },
+      {
+        "burst_index": 0,
+        "candidate_false_emitted_at_ms": 3875.350795552404,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:0:slot:1",
+        "family": "tangential_edge_transfer",
+        "frozen_target_count": 1,
+        "pattern": "tangential_edge_exit",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+      },
+      {
+        "burst_index": 0,
+        "candidate_false_emitted_at_ms": 3356.407024660585,
+        "candidate_missed_truth_in_world": false,
+        "false_slot": "burst:0:slot:0",
+        "family": "tangential_edge_transfer",
+        "frozen_target_count": 1,
+        "pattern": "tangential_edge_exit",
+        "supervised": true,
+        "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+      }
+    ],
+    "matched_close_gain": 11,
+    "net_false_exit_delta": 3,
+    "overall_duplicate_delta": 3,
+    "overall_fp_delta": 3,
+    "overall_tp_delta": 34,
+    "shared_false_exit_worlds": [
+      "burst-event-set-dev-dense-crowd-0037"
+    ]
+  },
+  "decision": "reject_v4_and_change_mechanism",
+  "interpretation": "v4 learned missing multiplicity but the full-count head can allocate an extra anonymous event slot in singleton bursts. The regression is cardinality overprediction, not a failure to place the only true event and not a dev coverage artifact.",
+  "kind": "passage_matched_event_set_v4_false_slot_postmortem",
+  "next_bet": "Before another fit, test whether route-level support distinguishes true additional crossings from the six singleton false-slot cases. If it does, preserve route evidence as a set through event formation and make additional slots compete for distinct anonymous support instead of predicting total count from one pooled vector.",
+  "production_action": "none_P065_retained",
+  "question": "Why did the fully covered v4 event-set fail the frozen precision/duplicate gates despite recovering close multiplicity?",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_result": {
+    "decision": "reject_before_runtime_integration",
+    "path": "pipeline/passage/benchmark/receipts/matched-event-set-v4-result-20261110.json",
+    "selected_epoch": 9,
+    "sha256": "6a0b85219f31061208a7c8967150002883e72c2045f77654356fcf965e373580"
+  },
+  "switch_result": "If route-level support is equally ambiguous on true close doubles and these singleton false-slot cases, do not build a route-partition event model; change the observation/representation again."
+}

@@ -1,0 +1,584 @@
+{
+  "comparisons": [
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 612.7744380000004,
+      "label": 0,
+      "name": "edge-camera-2026119101",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -10.918231964111328,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 612.7744380000004,
+      "label": 1,
+      "name": "edge-camera-2026119101",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -3.332662582397461,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 727.4232760000004,
+      "label": 0,
+      "name": "edge-camera-2026119105",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -5.283185958862305,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 727.4232760000004,
+      "label": 0,
+      "name": "edge-camera-2026119105",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -9.376529693603516,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 690.4080389999999,
+      "label": 0,
+      "name": "geometry-occlusion-2026118101",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -3.6087453365325928,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 690.4080389999999,
+      "label": 1,
+      "name": "geometry-occlusion-2026118101",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 6.293029308319092,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 537.1139160000002,
+      "label": 0,
+      "name": "geometry-occlusion-2026118105",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -8.262907981872559,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 537.1139160000002,
+      "label": 1,
+      "name": "geometry-occlusion-2026118105",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -1.2455281019210815,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 600.0,
+      "label": 0,
+      "name": "count-stream-2026114501",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 6.735185623168945,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 600.0,
+      "label": 1,
+      "name": "count-stream-2026114501",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 18.625959396362305,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 674.6099279999999,
+      "label": 0,
+      "name": "count-stream-2026114503",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -8.83249568939209,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 674.6099279999999,
+      "label": 1,
+      "name": "count-stream-2026114503",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -1.850027322769165,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 743.7109009999999,
+      "label": 0,
+      "name": "count-stream-2026114505",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 1.725175142288208,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 743.7109009999999,
+      "label": 0,
+      "name": "count-stream-2026114505",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -1.2894506454467773,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 1041.597041,
+      "label": 0,
+      "name": "count-stream-2026114511",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -2.1099483966827393,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 1041.597041,
+      "label": 0,
+      "name": "count-stream-2026114511",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -8.775921821594238,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 1200.0,
+      "label": 0,
+      "name": "count-stream-2026114513",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 1.3132113218307495,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 1200.0,
+      "label": 1,
+      "name": "count-stream-2026114513",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 12.71466064453125,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": -256.4802279999999,
+      "label": 0,
+      "name": "count-stream-2026114517",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 4.1188859939575195,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": -256.4802279999999,
+      "label": 0,
+      "name": "count-stream-2026114517",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -2.4879369735717773,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 441.25229899999977,
+      "label": 0,
+      "name": "quiet-burst-2026116101",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 18.22393226623535,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 441.25229899999977,
+      "label": 0,
+      "name": "quiet-burst-2026116101",
+      "negative_type": "counterflow_extra",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 14.102140426635742,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 743.7109,
+      "label": 0,
+      "name": "quiet-burst-2026116103",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 21.76612091064453,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 743.7109,
+      "label": 0,
+      "name": "quiet-burst-2026116103",
+      "negative_type": "counterflow_extra",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 14.364911079406738,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 1241.2522909999998,
+      "label": 0,
+      "name": "quiet-burst-2026116107",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 4.671750068664551,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 1241.2522909999998,
+      "label": 1,
+      "name": "quiet-burst-2026116107",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 20.969600677490234,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 441.597041,
+      "label": 0,
+      "name": "quiet-burst-2026116111",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 5.957822799682617,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 441.597041,
+      "label": 0,
+      "name": "quiet-burst-2026116111",
+      "negative_type": "counterflow_extra",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 3.0366604328155518,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 775.5054550000004,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125001",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -3.147754192352295,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 775.5054550000004,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125001",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -7.585521697998047,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": -930.6428029999997,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125005",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.39797142148017883,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": -930.6428029999997,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125005",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 7.726414203643799,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": -901.6232260000002,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125009",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.8366478085517883,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": -901.6232260000002,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125009",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -6.300139427185059,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 768.5067589999999,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125013",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -9.650236129760742,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 768.5067589999999,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125013",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.3544164001941681,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 858.9236710000005,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125017",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -3.9347429275512695,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 858.9236710000005,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125017",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -8.601348876953125,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": -510.0763930000003,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125021",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -3.72495436668396,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": -510.0763930000003,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125021",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -1.5143952369689941,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "criterion": {
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "decision": "close_temporal_peer_sequence_information",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "kind": "passage_temporal_peer_sequence_v1_result",
+  "policy": "Consumed synthetic information gate only. A fixed temporal convolution is trained independently inside each complete source-family holdout fold. The sequence is aligned only to the shared accepted peer. No held-family early stopping, hyperparameter search, threshold search, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "arms": 40,
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "fp": 0,
+        "negative": 3,
+        "positive": 1,
+        "tp": 0
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "fp": 0,
+        "negative": 2,
+        "positive": 2,
+        "tp": 1
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "fp": 4,
+        "negative": 9,
+        "positive": 3,
+        "tp": 2
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "fp": 7,
+        "negative": 7,
+        "positive": 1,
+        "tp": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "fp": 1,
+        "negative": 9,
+        "positive": 3,
+        "tp": 1
+      }
+    },
+    "counterflow_fp": 3,
+    "counterflow_negative": 10,
+    "matched_retreat_fp": 9,
+    "matched_retreat_negative": 20,
+    "negative": 30,
+    "negative_fp": 12,
+    "same_direction_positive": 10,
+    "same_direction_tp": 5,
+    "source_family_all_positive_loss": true
+  },
+  "synthetic_only": true,
+  "training": {
+    "camera-edge-training-source-20261110.json": {
+      "final_training_loss": 1.595644062035717e-05
+    },
+    "geometry-occlusion-independent-source-20261110.json": {
+      "final_training_loss": 1.5710125808254816e-05
+    },
+    "local-motion-count-stream-source-freeze-20261110.json": {
+      "final_training_loss": 2.2335074390866794e-05
+    },
+    "quiet-burst-physical-source-20261110.json": {
+      "final_training_loss": 9.30985788727412e-06
+    },
+    "viewpoint-diversity-source-freeze-20261110.json": {
+      "final_training_loss": 1.2820862139051314e-05
+    }
+  }
+}

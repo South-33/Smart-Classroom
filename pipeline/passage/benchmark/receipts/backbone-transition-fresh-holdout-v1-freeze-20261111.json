@@ -1,0 +1,251 @@
+{
+  "cases": [
+    {
+      "delta_ms": 180.0,
+      "direction": "entry",
+      "end_world_ms": 5380.0,
+      "first_x": 2.06,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 106.0,
+      "inside_yaw_deg": -8.0,
+      "name": "backbone-fresh-2026151103",
+      "outside_hfov_deg": 98.0,
+      "outside_yaw_deg": 9.0,
+      "second_x": 2.74,
+      "seed": 2026151103,
+      "start_world_ms": 2380.0
+    },
+    {
+      "delta_ms": 320.0,
+      "direction": "exit",
+      "end_world_ms": 5520.0,
+      "first_x": 2.18,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 112.0,
+      "inside_yaw_deg": 11.0,
+      "name": "backbone-fresh-2026151105",
+      "outside_hfov_deg": 102.0,
+      "outside_yaw_deg": -7.0,
+      "second_x": 2.82,
+      "seed": 2026151105,
+      "start_world_ms": 2520.0
+    },
+    {
+      "delta_ms": 500.0,
+      "direction": "entry",
+      "end_world_ms": 5700.0,
+      "first_x": 2.28,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 118.0,
+      "inside_yaw_deg": 15.0,
+      "name": "backbone-fresh-2026151107",
+      "outside_hfov_deg": 92.0,
+      "outside_yaw_deg": -12.0,
+      "second_x": 2.66,
+      "seed": 2026151107,
+      "start_world_ms": 2700.0
+    },
+    {
+      "delta_ms": 700.0,
+      "direction": "exit",
+      "end_world_ms": 5900.0,
+      "first_x": 2.02,
+      "gap_bucket": "medium",
+      "inside_hfov_deg": 102.0,
+      "inside_yaw_deg": -14.0,
+      "name": "backbone-fresh-2026151109",
+      "outside_hfov_deg": 108.0,
+      "outside_yaw_deg": 10.0,
+      "second_x": 2.9,
+      "seed": 2026151109,
+      "start_world_ms": 2900.0
+    },
+    {
+      "delta_ms": 900.0,
+      "direction": "entry",
+      "end_world_ms": 6100.0,
+      "first_x": 2.36,
+      "gap_bucket": "medium",
+      "inside_hfov_deg": 110.0,
+      "inside_yaw_deg": 7.0,
+      "name": "backbone-fresh-2026151111",
+      "outside_hfov_deg": 96.0,
+      "outside_yaw_deg": 14.0,
+      "second_x": 2.78,
+      "seed": 2026151111,
+      "start_world_ms": 3100.0
+    },
+    {
+      "delta_ms": 1150.0,
+      "direction": "exit",
+      "end_world_ms": 6350.0,
+      "first_x": 2.12,
+      "gap_bucket": "long",
+      "inside_hfov_deg": 116.0,
+      "inside_yaw_deg": -11.0,
+      "name": "backbone-fresh-2026151113",
+      "outside_hfov_deg": 104.0,
+      "outside_yaw_deg": -13.0,
+      "second_x": 2.58,
+      "seed": 2026151113,
+      "start_world_ms": 3350.0
+    },
+    {
+      "delta_ms": 180.0,
+      "direction": "entry",
+      "end_world_ms": 5380.0,
+      "first_x": 2.44,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 100.0,
+      "inside_yaw_deg": 13.0,
+      "name": "backbone-fresh-2026151115",
+      "outside_hfov_deg": 110.0,
+      "outside_yaw_deg": 6.0,
+      "second_x": 2.86,
+      "seed": 2026151115,
+      "start_world_ms": 2380.0
+    },
+    {
+      "delta_ms": 320.0,
+      "direction": "exit",
+      "end_world_ms": 5520.0,
+      "first_x": 2.3,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 114.0,
+      "inside_yaw_deg": -6.0,
+      "name": "backbone-fresh-2026151117",
+      "outside_hfov_deg": 94.0,
+      "outside_yaw_deg": 15.0,
+      "second_x": 2.72,
+      "seed": 2026151117,
+      "start_world_ms": 2520.0
+    },
+    {
+      "delta_ms": 500.0,
+      "direction": "entry",
+      "end_world_ms": 5700.0,
+      "first_x": 2.14,
+      "gap_bucket": "close",
+      "inside_hfov_deg": 108.0,
+      "inside_yaw_deg": -15.0,
+      "name": "backbone-fresh-2026151119",
+      "outside_hfov_deg": 106.0,
+      "outside_yaw_deg": -8.0,
+      "second_x": 2.94,
+      "seed": 2026151119,
+      "start_world_ms": 2700.0
+    },
+    {
+      "delta_ms": 700.0,
+      "direction": "exit",
+      "end_world_ms": 5900.0,
+      "first_x": 2.4,
+      "gap_bucket": "medium",
+      "inside_hfov_deg": 104.0,
+      "inside_yaw_deg": 9.0,
+      "name": "backbone-fresh-2026151121",
+      "outside_hfov_deg": 112.0,
+      "outside_yaw_deg": -15.0,
+      "second_x": 2.64,
+      "seed": 2026151121,
+      "start_world_ms": 2900.0
+    },
+    {
+      "delta_ms": 900.0,
+      "direction": "entry",
+      "end_world_ms": 6100.0,
+      "first_x": 2.22,
+      "gap_bucket": "medium",
+      "inside_hfov_deg": 120.0,
+      "inside_yaw_deg": 16.0,
+      "name": "backbone-fresh-2026151123",
+      "outside_hfov_deg": 90.0,
+      "outside_yaw_deg": 11.0,
+      "second_x": 2.84,
+      "seed": 2026151123,
+      "start_world_ms": 3100.0
+    },
+    {
+      "delta_ms": 1150.0,
+      "direction": "exit",
+      "end_world_ms": 6350.0,
+      "first_x": 2.08,
+      "gap_bucket": "long",
+      "inside_hfov_deg": 98.0,
+      "inside_yaw_deg": -12.0,
+      "name": "backbone-fresh-2026151125",
+      "outside_hfov_deg": 116.0,
+      "outside_yaw_deg": 7.0,
+      "second_x": 2.68,
+      "seed": 2026151125,
+      "start_world_ms": 3350.0
+    }
+  ],
+  "criterion": {
+    "no_direction_all_loss": true,
+    "no_gap_bucket_all_loss": true,
+    "pairs_required": 12,
+    "threshold_search": false,
+    "wins_min": 10
+  },
+  "date": "2026-11-11",
+  "dependencies": {
+    "pipeline/passage/experiment/backbone_transition_fresh_holdout/run.py": "2ecae4cf53806cde6aac55f234cd5e47da7985704a18bf963ed9413b7216957f",
+    "pipeline/passage/experiment/backbone_transition_information/probe_v2.py": "9c523ced3362a832fdc56ec4b0adfb18f8d03d0e0156ddc6d193409c2e0ae545",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/experiment/local_motion_transfer/two_way_sources.py": "81b2fd2da4f95ac69b04af19626eb6fe5ac80d473dc9183b5f7219a29fce7522",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a"
+  },
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "direction_path": "pipeline/passage/experiment/backbone_transition_fresh_holdout/backbone-transition-v2-direction.pt",
+  "direction_sha256": "01b7287f07d4148cf09db7b9fc938660412c9facf86738598e83a2ea22d5c71a",
+  "feature": {
+    "construction": "exact backbone-transition-information-v2 feature and unit mean direction from all 20 consumed eligible training pairs",
+    "detector_shape": [
+      384,
+      640
+    ],
+    "post_window_ms": 1500.0,
+    "pre_window_ms": 800.0
+  },
+  "kind": "passage_backbone_transition_fresh_holdout_v1_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Does the frozen 1.5 s YOLO-backbone crossing direction transfer to fresh matched crossing-vs-retreat renders under new timing, camera geometry and nuisance traffic?",
+  "render": {
+    "fps": 10.0,
+    "size": [
+      320,
+      240
+    ]
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_information_result": "pipeline/passage/benchmark/receipts/backbone-transition-information-v2-result-20261111.json",
+  "status": "frozen_before_fresh_render",
+  "strongest_competing_explanation": "The consumed 10/10 direction may encode renderer/source-family regularities and fail under unseen camera pose, body geometry, timing, or same-side nuisance traffic.",
+  "switch_result": "Close this frozen-YOLO transition representation if fresh holdout wins fewer than 10/12 pairs or loses every pair in any direction/gap subgroup.",
+  "synthetic_only": true,
+  "training_source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ]
+}

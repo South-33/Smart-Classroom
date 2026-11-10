@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "kind": "passage_paired_overflow_margin_v1_freeze",
+  "date": "2026-11-10",
+  "status": "frozen_before_fresh_synthetic_generation",
+  "question": "Can decoder-aligned supervision of only P065's existing exit-overflow readout recover a second close exit while preserving one-fragmented-exit controls and broad synthetic behavior?",
+  "error_scope": {
+    "current_real_false_positive": 24,
+    "current_real_false_negative": 35,
+    "duplicate_or_wrong_direction_false_positive": 17,
+    "close_same_direction_false_negative_with_nearby_true_positive_within_3000ms": 12,
+    "direct_target_error_instances": 12,
+    "upper_bound_related_error_instances": 29,
+    "interpretation": "The 29 figure is only an upper bound across related multiplicity/ownership symptoms. This experiment directly targets the 12 close same-direction misses."
+  },
+  "antecedent_evidence": {
+    "matched_close_count": "Fresh matched two-exit versus one-exit-plus-fragmented-confuser examples remain distinct in packed P065 inputs. P065 emits one exit in both arms, so the loss is before settlement.",
+    "fresh_score_probe": "On ten fresh matched development pairs, the maximum existing P065 exit-overflow probability ranked every two-exit arm above every one-fragmented control (AUROC 1.0); an added linear hidden-state probe was worse (AUROC 0.8).",
+    "settlement_rule_test": "A fixed anonymous cross-camera population-conservation rule separated only 2/12 fresh pairs and was closed without tuning.",
+    "prior_mechanism_guard": "Generic score-shape rescue, raw-peak proposal, lower overflow threshold, routed source overflow, renewal/count-process and local stitching branches were already rejected or failed to gain safely. This test changes supervision of the existing overflow row instead of adding a post-hoc rescue mechanism."
+  },
+  "bet": {
+    "mechanism": "Keep P065's encoder, temporal state, entry function, primary exit lane, decoder thresholds, peak prominence and settlement exact. Fit only the final linear row that produces exit-overflow logits. Use paired two-close-exit versus one-fragmented-exit controls plus broad P065 score distillation.",
+    "strongest_competing_explanation": "The clean overflow ranking may be specific to the matched local simulator construction. Raising that score enough for the installed decoder may recreate the dense false-event and duplicate failures seen in prior rescue branches.",
+    "switch_result": "Reject this mechanism if fresh matched development does not gain at least six true events with no paired FP/duplicate regression, or if broad synthetic TP/FP/FN, duplicates, wrong direction, or any family FP+FN regresses. Do not retune margins, thresholds, windows or seeds after seeing development."
+  },
+  "source_p065": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "helper": {
+    "path": "pipeline/passage/experiment/paired_overflow_margin/probe.py",
+    "sha256": "74cfb3efec4f444139693cbe9667cf971856de4c17df114254db2ff02471eb7f"
+  },
+  "helper_sha256": "74cfb3efec4f444139693cbe9667cf971856de4c17df114254db2ff02471eb7f",
+  "protocol": {
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "jetson_used": false,
+    "train_pairs": 16,
+    "dev_pairs": 12,
+    "train_pair_seed": 2026151101,
+    "dev_pair_seed": 2026152101,
+    "train_broad_seed": 2026153101,
+    "dev_broad_seed": 2026154101,
+    "model_seed": 2026155101,
+    "matched_positive": "two close exits from the same physical local-multiplicity generator",
+    "matched_control": "one true exit plus same-side passby, with the true source fragmented by a fixed pre-handoff blackout",
+    "broad_train": {
+      "multi_crossing": 16,
+      "continuous_stream": 12,
+      "local_multiplicity": 32,
+      "handoff_robustness": 8,
+      "dense_crowd": 32,
+      "tangential_edge_transfer": 16,
+      "source_fps": [15.0, 20.0, 30.0]
+    },
+    "broad_dev": "same family counts with independent seed",
+    "trainable_parameter": "exit_expert.head.2.weight[3] and exit_expert.head.2.bias[3] only",
+    "optimizer": "AdamW, 401 steps, lr=0.003, weight_decay=0.0002",
+    "loss": "broad P065-logit distillation plus existing overflow supervision plus asymmetric upward-change penalty plus matched positive/control peak margin",
+    "decoder": "installed P065 thresholds and peak prominence unchanged",
+    "settlement": "installed P065 settlement unchanged",
+    "acceptance": {
+      "matched_tp_gain_min": 6,
+      "matched_fp_nonregression": true,
+      "matched_duplicates_nonregression": true,
+      "broad_tp_nonregression": true,
+      "broad_fp_nonregression": true,
+      "broad_fn_nonregression": true,
+      "broad_duplicates_nonregression": true,
+      "broad_wrong_direction_nonregression": true,
+      "each_broad_family_fp_plus_fn_nonregression": true
+    }
+  },
+  "data_policy": {
+    "train_and_tune": "synthetic_laptop_only",
+    "fresh_real_confirmation": "deferred_blind_until_synthetic_winner",
+    "jetson_optimization": "deferred_until_accuracy_winner"
+  },
+  "production_action": "none_P065_retained"
+}

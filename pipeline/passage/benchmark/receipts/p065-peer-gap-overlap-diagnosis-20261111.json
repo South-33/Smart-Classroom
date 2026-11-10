@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_peer_gap_overlap_diagnosis",
+  "date": "2026-11-11",
+  "decision": "do_not_use_fixed_short_refractory_as_close_count_solution",
+  "question": "Can the timing gap from an already correct P065 event separate paired duplicate/wrong-direction false events from legitimate close same-direction crossings?",
+  "reviewed_real_used": true,
+  "evaluation_stage": "consumed_retained_real_diagnosis_only",
+  "source_report": {
+    "path": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076"
+  },
+  "paired_false_events": {
+    "definition": "P065 duplicate or wrong-direction event that can be paired to a correct TP for the same reviewed truth episode; gap is between model evidence timestamps, not truth timestamps.",
+    "events": 15,
+    "evidence_gap_ms_sorted": [
+      0.0,
+      126.385,
+      133.286,
+      200.345,
+      234.82,
+      333.214,
+      402.98,
+      466.979,
+      667.648,
+      866.583,
+      883.578,
+      886.71,
+      950.509,
+      1001.546,
+      1020.035
+    ],
+    "max_evidence_gap_ms": 1020.035
+  },
+  "legitimate_counted_pairs": {
+    "definition": "Distinct reviewed truth events in the same session and direction that both have P065 TP outcomes; gap is between their model evidence timestamps. All pairs at or below 3000 ms are retained.",
+    "pairs_within_3000_ms": 33,
+    "minimum_gap_ms": 918.829,
+    "pairs_within_1000_ms": 1,
+    "pairs_within_1025_ms": 2,
+    "pairs_within_1100_ms": 4,
+    "pairs_within_1200_ms": 7,
+    "pairs_within_1500_ms": 13,
+    "pairs_within_3000_ms_check": 33
+  },
+  "missed_close_count_scope": {
+    "source": "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v2-scope-invalidation-20261111.json",
+    "source_sha256": "4ec3ebf0fa11be087061fabceee77d4771e6d2f892cf913d0bfba78d6efda969",
+    "misses": 12,
+    "truth_midpoint_peer_gap_ms_sorted": [
+      766.5,
+      1167.0,
+      1333.5,
+      1334.0,
+      1366.5,
+      1367.0,
+      1767.0,
+      1900.0,
+      2100.0,
+      2366.5,
+      2399.5,
+      3000.0
+    ]
+  },
+  "interpretation": "Paired P065 false events cluster tightly after a correct event, but legitimate counted crossings overlap that same short-gap regime. A fixed timing veto would therefore trade precision debt for real close-crossing recall. Use the timing pattern to shape synthetic coverage, not to select a real-derived refractory threshold. The next useful mechanism must localize or recognize a distinct physical event inside the overlapping short-gap regime.",
+  "next": "Keep the 0.9-3.0 s synthetic timing curriculum. If peer-centered whole-burst classification fails its zero-FP family holdout, pivot to a candidate-time event localizer trained only on synthetic data so one physical crossing produces one localized peak while retreat/counterflow windows stay negative.",
+  "production_action": "none_P065_retained"
+}

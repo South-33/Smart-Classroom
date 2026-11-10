@@ -1,0 +1,59 @@
+{
+  "antecedent": {
+    "finding": "Visual transition alone recovered 9/10 same-direction positives but produced 6/20 control FP. On exactly those six false-control pairs, P065 overflow ranked positive above control in 6/6 pairs but lacked absolute separation.",
+    "p065_complement": "pipeline/passage/benchmark/receipts/backbone-p065-complement-v1-result-20261111.json",
+    "visual_pairwise": "pipeline/passage/benchmark/receipts/backbone-transition-information-v2-result-20261111.json",
+    "visual_runtime": "pipeline/passage/benchmark/receipts/backbone-transition-runtime-style-v1-result-20261111.json"
+  },
+  "bet": {
+    "mechanism": "For each complete held source family, derive a training-family visual centroid margin from frozen YOLO transition features; combine that scalar with the arm's P065 overflow maximum. Standardize the two dimensions on training arms and classify by nearest positive/control centroid.",
+    "strongest_competing_explanation": "The two signals may be only pairwise-correlated and still overlap in absolute runtime space, so their combination may retain retreat false positives.",
+    "switch_result": "Close summarized multimodal gating if any held control is false positive, fewer than 8 of 10 same-direction positives are recovered, or any held source family loses all of its same-direction positives. Do not tune weights, thresholds, windows or add features on this consumed corpus."
+  },
+  "criterion": {
+    "control_fp_max": 0,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8
+  },
+  "data_policy": {
+    "consumed_rendered_sources_only": true,
+    "fresh_real_used": false,
+    "optimizer": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer"
+  },
+  "feature": {
+    "combiner": "training-fold standardization followed by nearest class centroid in two dimensions",
+    "optimizer": false,
+    "p065": "direction-specific overflow maximum in the same -800/+1500 ms window after exact production perception replay",
+    "threshold_search": false,
+    "visual": "frozen YOLO26n source/destination pre-to-post transition, -800/+1500 ms; fold-specific nearest-centroid margin"
+  },
+  "helper_path": "pipeline/passage/experiment/backbone_transition_information/multimodal_probe.py",
+  "helper_sha256": "ca0bfa0f0f21efcc8ff994bcae9516f2357b3995e57c67bb498ca7c2181dc2f0",
+  "kind": "passage_backbone_p065_multimodal_v1_freeze",
+  "p065_probe_helper_sha256": "ad4353f5128e78fd06722ba56b1753ae0afbe1eeb0e6fb50ca3d17c4eb07c1e6",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "population": {
+    "arms": 40,
+    "eligible_pairs": 20,
+    "same_direction_positive_pairs": 10,
+    "source_families": 5
+  },
+  "production_action": "none_P065_retained",
+  "production_detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "production_pose_sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+  "production_tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+  "question": "Can a runtime-style combination of each arm's own frozen-YOLO visual transition and frozen-P065 overflow remove the retreat false positives that either summarized signal leaves alone?",
+  "schema_version": 1,
+  "status": "frozen_before_consumed_render_multimodal_gate",
+  "visual_helper_sha256": "9c523ced3362a832fdc56ec4b0adfb18f8d03d0e0156ddc6d193409c2e0ae545",
+  "visual_runtime_helper_sha256": "b95c75b78a42c39aed70f2b7d2dc9411da6454a0802473ed144032660dc289fb"
+}

@@ -1,0 +1,321 @@
+{
+  "comparisons": [
+    {
+      "correct": true,
+      "gap_ms": 612.7744380000004,
+      "label": 1,
+      "margin": 0.11264860204287941,
+      "name": "edge-camera-2026119101",
+      "orientation": -1.0,
+      "prediction": 1,
+      "similarity": 0.3908519148826599,
+      "source_receipt": "camera-edge-training-source-20261110.json",
+      "threshold": 0.5035005169255393
+    },
+    {
+      "correct": true,
+      "gap_ms": 612.7744380000004,
+      "label": 0,
+      "margin": -0.040943328823362046,
+      "name": "edge-camera-2026119101",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.5444438457489014,
+      "source_receipt": "camera-edge-training-source-20261110.json",
+      "threshold": 0.5035005169255393
+    },
+    {
+      "correct": true,
+      "gap_ms": 690.4080389999999,
+      "label": 1,
+      "margin": 0.03948289155960083,
+      "name": "geometry-occlusion-2026118101",
+      "orientation": -1.0,
+      "prediction": 1,
+      "similarity": 0.4543098211288452,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json",
+      "threshold": 0.49379271268844604
+    },
+    {
+      "correct": false,
+      "gap_ms": 690.4080389999999,
+      "label": 0,
+      "margin": 0.054460227489471436,
+      "name": "geometry-occlusion-2026118101",
+      "orientation": -1.0,
+      "prediction": 1,
+      "similarity": 0.4393324851989746,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json",
+      "threshold": 0.49379271268844604
+    },
+    {
+      "correct": false,
+      "gap_ms": 537.1139160000002,
+      "label": 1,
+      "margin": -0.07875299453735352,
+      "name": "geometry-occlusion-2026118105",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.5725457072257996,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json",
+      "threshold": 0.49379271268844604
+    },
+    {
+      "correct": true,
+      "gap_ms": 537.1139160000002,
+      "label": 0,
+      "margin": -0.09880971908569336,
+      "name": "geometry-occlusion-2026118105",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.5926024317741394,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json",
+      "threshold": 0.49379271268844604
+    },
+    {
+      "correct": false,
+      "gap_ms": 600.0,
+      "label": 1,
+      "margin": -0.0557459980249404,
+      "name": "count-stream-2026114501",
+      "orientation": 1.0,
+      "prediction": 0,
+      "similarity": 0.45322901010513306,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": false,
+      "gap_ms": 600.0,
+      "label": 0,
+      "margin": 0.0953772872686387,
+      "name": "count-stream-2026114501",
+      "orientation": 1.0,
+      "prediction": 1,
+      "similarity": 0.6043522953987122,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": false,
+      "gap_ms": 674.6099279999999,
+      "label": 1,
+      "margin": -0.03616643846034995,
+      "name": "count-stream-2026114503",
+      "orientation": 1.0,
+      "prediction": 0,
+      "similarity": 0.4728085696697235,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": false,
+      "gap_ms": 674.6099279999999,
+      "label": 0,
+      "margin": 0.0928172081708909,
+      "name": "count-stream-2026114503",
+      "orientation": 1.0,
+      "prediction": 1,
+      "similarity": 0.6017922163009644,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": false,
+      "gap_ms": 1200.0,
+      "label": 1,
+      "margin": -0.21808896362781516,
+      "name": "count-stream-2026114513",
+      "orientation": 1.0,
+      "prediction": 0,
+      "similarity": 0.2908860445022583,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": true,
+      "gap_ms": 1200.0,
+      "label": 0,
+      "margin": -0.037490227818488986,
+      "name": "count-stream-2026114513",
+      "orientation": 1.0,
+      "prediction": 0,
+      "similarity": 0.4714847803115845,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json",
+      "threshold": 0.5089750081300735
+    },
+    {
+      "correct": false,
+      "gap_ms": 1241.2522909999998,
+      "label": 1,
+      "margin": -0.0014130962746483622,
+      "name": "quiet-burst-2026116107",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.5145626068115234,
+      "source_receipt": "quiet-burst-physical-source-20261110.json",
+      "threshold": 0.5131495105368751
+    },
+    {
+      "correct": false,
+      "gap_ms": 1241.2522909999998,
+      "label": 0,
+      "margin": 0.2275022672755378,
+      "name": "quiet-burst-2026116107",
+      "orientation": -1.0,
+      "prediction": 1,
+      "similarity": 0.2856472432613373,
+      "source_receipt": "quiet-burst-physical-source-20261110.json",
+      "threshold": 0.5131495105368751
+    },
+    {
+      "correct": false,
+      "gap_ms": 768.5067589999999,
+      "label": 1,
+      "margin": -0.1787239824022565,
+      "name": "viewpoint-diversity-2026125013",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.656498908996582,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json",
+      "threshold": 0.4777749265943255
+    },
+    {
+      "correct": true,
+      "gap_ms": 768.5067589999999,
+      "label": 0,
+      "margin": -0.16118018967764713,
+      "name": "viewpoint-diversity-2026125013",
+      "orientation": -1.0,
+      "prediction": 0,
+      "similarity": 0.6389551162719727,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json",
+      "threshold": 0.4777749265943255
+    }
+  ],
+  "criterion": {
+    "control_fp_max": 0,
+    "no_source_family_all_loss": true,
+    "positive_required": 10,
+    "positive_tp_min": 8
+  },
+  "date": "2026-11-11",
+  "decision": "close_peer_relative_information",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "feature": {
+    "candidate_window_ms": [
+      -800.0,
+      1500.0
+    ],
+    "classifier": "leave-one-source-family-out candidate-to-peer cosine similarity; orientation from training class means; threshold is midpoint of training class means",
+    "clock": "source receipt truth timestamps are sliced render-manifest local; no world_clock_start subtraction",
+    "frozen_backbone": "YOLO26n one2many pre-head feature maps",
+    "peer_selection": "nearest preceding common truth crossing with the same direction and gap <=3000 ms; idealized proxy for a correctly counted P065 peer",
+    "peer_window_ms": [
+      -800.0,
+      1500.0
+    ],
+    "threshold_sweep": false,
+    "transition_feature": "source/destination post_mean-minus-pre_mean plus post_max-minus-pre_mean, concatenated and L2 normalized"
+  },
+  "folds": {
+    "camera-edge-training-source-20261110.json": {
+      "control_mean": 0.5191666526453835,
+      "orientation": -1.0,
+      "positive_mean": 0.487834381205695,
+      "threshold": 0.5035005169255393
+    },
+    "geometry-occlusion-independent-source-20261110.json": {
+      "control_mean": 0.5244459162155787,
+      "orientation": -1.0,
+      "positive_mean": 0.46313950916131336,
+      "threshold": 0.49379271268844604
+    },
+    "local-motion-count-stream-source-freeze-20261110.json": {
+      "control_mean": 0.500196224451065,
+      "orientation": 1.0,
+      "positive_mean": 0.517753791809082,
+      "threshold": 0.5089750081300735
+    },
+    "quiet-burst-physical-source-20261110.json": {
+      "control_mean": 0.5561375958578927,
+      "orientation": -1.0,
+      "positive_mean": 0.47016142521585735,
+      "threshold": 0.5131495105368751
+    },
+    "viewpoint-diversity-source-freeze-20261110.json": {
+      "control_mean": 0.5056650425706591,
+      "orientation": -1.0,
+      "positive_mean": 0.44988481061799185,
+      "threshold": 0.4777749265943255
+    }
+  },
+  "kind": "passage_backbone_transition_peer_relative_v1_result",
+  "policy": "Consumed same-direction rendered information gate only. The preceding common crossing is an idealized proxy for a correctly counted P065 peer. Leave-one-source-family-out scalar threshold uses only training-family peer/candidate cosine similarity. No threshold sweep, fresh source, reviewed-real replay, runtime event emission, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "arms": 16,
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "control_fp": 0,
+        "controls": 1,
+        "positive_tp": 1,
+        "positives": 1
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "control_fp": 1,
+        "controls": 2,
+        "positive_tp": 1,
+        "positives": 2
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "control_fp": 2,
+        "controls": 3,
+        "positive_tp": 0,
+        "positives": 3
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "control_fp": 1,
+        "controls": 1,
+        "positive_tp": 0,
+        "positives": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "control_fp": 0,
+        "controls": 1,
+        "positive_tp": 0,
+        "positives": 1
+      }
+    },
+    "control_fp": 4,
+    "controls": 8,
+    "positive_tp": 2,
+    "positives": 8,
+    "source_family_all_positive_loss": true
+  },
+  "synthetic_only": true
+}

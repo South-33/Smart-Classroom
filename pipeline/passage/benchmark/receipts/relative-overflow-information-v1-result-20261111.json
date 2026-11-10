@@ -1,0 +1,114 @@
+{
+  "bursts": 78,
+  "by_family": {
+    "continuous_stream": {
+      "bursts": 4,
+      "one": 4,
+      "overflow_auc": null,
+      "ratio_auc": null,
+      "two_plus": 0
+    },
+    "dense_crowd": {
+      "bursts": 18,
+      "one": 15,
+      "overflow_auc": 0.26666666666666666,
+      "ratio_auc": 0.24444444444444444,
+      "two_plus": 3
+    },
+    "handoff_robustness": {
+      "bursts": 4,
+      "one": 4,
+      "overflow_auc": null,
+      "ratio_auc": null,
+      "two_plus": 0
+    },
+    "local_multiplicity": {
+      "bursts": 7,
+      "one": 5,
+      "overflow_auc": 0.8,
+      "ratio_auc": 0.7,
+      "two_plus": 2
+    },
+    "matched_close_occlusion": {
+      "bursts": 24,
+      "one": 12,
+      "overflow_auc": 1.0,
+      "ratio_auc": 1.0,
+      "two_plus": 12
+    },
+    "multi_crossing": {
+      "bursts": 17,
+      "one": 11,
+      "overflow_auc": 0.9848484848484849,
+      "ratio_auc": 0.9090909090909091,
+      "two_plus": 6
+    },
+    "tangential_edge_transfer": {
+      "bursts": 4,
+      "one": 4,
+      "overflow_auc": null,
+      "ratio_auc": null,
+      "two_plus": 0
+    }
+  },
+  "date": "2026-11-11",
+  "decision": "relative_decoder_information_insufficient",
+  "features": {
+    "aligned_ratio": {
+      "auc": 0.6861660079051384,
+      "negative_accepts_at_min_positive": 37,
+      "negative_max": 0.9506863982278972,
+      "negative_median": 0.3738249973132936,
+      "negative_min": 0.23135127287153137,
+      "positive_max": 0.914439657240097,
+      "positive_median": 0.4375402295943484,
+      "positive_min": 0.3163002510290745,
+      "zero_fp_recall_above_max_negative": 0.0
+    },
+    "logodds_gap": {
+      "auc": 0.6972332015810276,
+      "negative_accepts_at_min_positive": 39,
+      "negative_max": -0.9780444335544517,
+      "negative_median": -1.7835133240033039,
+      "negative_min": -2.363497803544493,
+      "positive_max": -0.9315169014592561,
+      "positive_median": -1.6268820413134697,
+      "positive_min": -2.033230358098886,
+      "zero_fp_recall_above_max_negative": 0.08695652173913043
+    },
+    "max_ratio": {
+      "auc": 0.7256916996047431,
+      "negative_accepts_at_min_positive": 40,
+      "negative_max": 0.6110632991811106,
+      "negative_median": 0.35529226495335653,
+      "negative_min": 0.23057917861378815,
+      "positive_max": 0.637545884791521,
+      "positive_median": 0.41498164032081974,
+      "positive_min": 0.2981100511403384,
+      "zero_fp_recall_above_max_negative": 0.08695652173913043
+    },
+    "overflow_max": {
+      "auc": 0.7715415019762846,
+      "negative_accepts_at_min_positive": 52,
+      "negative_max": 0.37665829062461853,
+      "negative_median": 0.2217801958322525,
+      "negative_min": 0.1258566975593567,
+      "positive_max": 0.4019346535205841,
+      "positive_median": 0.27829623222351074,
+      "positive_min": 0.15514366328716278,
+      "zero_fp_recall_above_max_negative": 0.08695652173913043
+    }
+  },
+  "kind": "passage_relative_overflow_information_v1_result",
+  "matched_seed": 2026150531,
+  "one_bursts": 55,
+  "policy": "Information-only fresh synthetic diagnosis. Truth labels are joined after frozen P065 scores. No runtime cutoff, model fit, event emission, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "source_seed": 2026150521,
+  "synthetic_only": true,
+  "two_plus_bursts": 23,
+  "worlds": 120
+}

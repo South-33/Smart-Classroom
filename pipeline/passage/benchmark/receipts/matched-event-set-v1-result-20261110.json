@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-10",
+  "decision": "interrupted",
+  "dev_generated": false,
+  "evaluation_stage": "train_generation_before_optimizer",
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/matched-event-set-v1-freeze-20261110.json",
+    "sha256": "6c5f0a67e132f25aa44c05d2c187c11129b3e144a786e1fec8497b3d4855ed51"
+  },
+  "generated_train_worlds_before_stop": 136,
+  "kind": "passage_matched_event_set_v1_result",
+  "next_decision": "Replace the matched forced-blackout family with the natural close-overlap reproduction. Keep the event-set mechanism only if fresh held-family synthetic scoring gains close-exit TPs without added FP or duplicates.",
+  "optimizer_steps": 0,
+  "planned_train_worlds": 304,
+  "production_action": "none_P065_retained",
+  "reason": "A separately frozen fresh synthetic census completed during generation and reproduced the close-count failure in 23/24 matched pairs using natural body overlap plus production tracking, without actor-targeted blackout. That is a stronger simulator target than v1 forced fragmentation, so v1 stopped before training instead of spending compute on a weaker mechanism.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "smoke": {
+    "path": "pipeline/passage/benchmark/receipts/matched-event-set-v1-smoke-20261110.json",
+    "sha256": "438c0ca79b86c1a252bf363f3397d066ffb7fc178292d3744bcbfaa4f7972a83"
+  },
+  "switch_evidence": {
+    "pairs": 24,
+    "path": "pipeline/passage/benchmark/receipts/close-observability-census-v1-result-20261110.json",
+    "reproductions": 23,
+    "sha256": "ae30947f7d989dda6e10040108be688e3e6ab8b9369fbae630eaba7a3df9ef9d"
+  },
+  "synthetic_only": true,
+  "targeted_reviewed_error_upper_bound": 17
+}

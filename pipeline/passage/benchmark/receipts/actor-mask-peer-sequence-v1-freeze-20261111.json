@@ -1,0 +1,90 @@
+{
+  "antecedent": {
+    "temporal_v2_finding": "Disjoint-training global temporal sequence recovered 8/10 positives but admitted 11/30 hard negatives; viewpoint family alone contributed 6/9 FPs.",
+    "temporal_v2_result": "pipeline/passage/benchmark/receipts/temporal-peer-sequence-v2-result-20261111.json",
+    "temporal_v2_result_sha256": "0cb8292bae58455d751935d643eb440f3a5d76740297caa8ea2eabe28c5dfc2e",
+    "visual_diagnosis": "viewpoint-diversity-2026125005 control comes within about 0.105 m of the physical crossing plane and then retreats while unrelated actors are simultaneously visible; positive extra actor crosses the plane."
+  },
+  "bet": {
+    "mechanism": "Use renderer actor masks only to isolate the extra physical person. Encode a 16-step source/destination trajectory of visibility, mask area, mask box center/size and fill ratio from -1500 to +2200 ms around the shared accepted peer. Classify by leave-one-source-family-out cosine centroids.",
+    "strongest_competing_explanation": "The ambiguity may remain even after actor isolation because direction/side ownership cannot be inferred robustly from image-plane mask geometry across viewpoint changes.",
+    "switch_result": "If the oracle actor-localized representation cannot recover at least 8/10 same-direction positives with zero of 30 hard negatives accepted and no family all-loss, do not build a track-local visual runtime path."
+  },
+  "criterion": {
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "threshold_search": false
+  },
+  "data_policy": {
+    "fresh_real_used": false,
+    "oracle_actor_identity_runtime_forbidden": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "error_scope": {
+    "diagnostic_only": "Oracle actor masks are synthetic hidden truth and cannot become a runtime feature; a pass only authorizes a runtime track-local visual test.",
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer"
+  },
+  "feature": {
+    "anchor": "one event shared by matched positive/control arms; extra truth timestamp labels only",
+    "classifier": "leave-one-source-family-out nearest cosine centroid",
+    "hard_negatives": "20 matched retreat controls plus 10 positive arms whose extra crossing is opposite-direction",
+    "normalization": "subtract first step from continuous mask geometry; keep visibility absolute; flatten and L2 normalize",
+    "oracle_selector": "extra truth actor_id selects its renderer mask in both arms",
+    "per_role_per_step": [
+      "visible",
+      "mask_area_fraction",
+      "bbox_cx",
+      "bbox_cy",
+      "bbox_width",
+      "bbox_height",
+      "mask_fill_fraction"
+    ],
+    "roles": "source and destination relative to accepted-peer direction",
+    "sequence_end_ms": 2200.0,
+    "sequence_start_ms": -1500.0,
+    "sequence_steps": 16
+  },
+  "helper_path": "pipeline/passage/experiment/actor_mask_peer_sequence/probe.py",
+  "helper_sha256": "77c9abdf2d7bdde0856911224505ad749407e0af3203868074a9835854ac5b25",
+  "kind": "passage_actor_mask_peer_sequence_v1_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Does isolating the physical extra actor, while keeping temporal alignment centered only on the accepted peer, remove the retreat/counterflow debt seen in global peer-centered representations?",
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "status": "frozen_before_consumed_oracle_scoring",
+  "support_precheck": {
+    "classification_scores_opened": false,
+    "counterflow_groups": 10,
+    "eligible_groups": 20,
+    "mask_sample_rows_checked": 1280,
+    "max_nearest_frame_ms": 33.33333333333394,
+    "same_direction_groups": 10
+  }
+}

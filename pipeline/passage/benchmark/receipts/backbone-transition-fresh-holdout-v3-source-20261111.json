@@ -1,0 +1,513 @@
+{
+  "date": "2026-11-11",
+  "freeze_sha256": "b32752387bdd89eee4a6ff5fdb8186fc286f6b41da64de69189e7267a513887e",
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "ca7cac02d68aa317d43efa739564a0beeda7defcc6db1a75615567df3969461f",
+          "manifest_sha256": "8fbb73f0bcb6bb06e93a0d96e37fb446baff0d1bedbd6987e2ea8d0910c35736",
+          "scene": "backbone-fresh-v3-2026152101/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 1000.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "bb877388e9aac179c556add80111c17fc86c1c5b5f2c1bbd4721bd659e075bc0",
+          "manifest_sha256": "d95b8d69cde5ef9c7161468481f39e9a3c0324a3ea50741febdf9066e8bafd22",
+          "scene": "backbone-fresh-v3-2026152101/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 1000.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1211.914894
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 220.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152101"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "8241db39488b8ef29904930f480fd69600156d47838618c856634ce19f2f313c",
+          "manifest_sha256": "10c3ccff19f09a15fe994f438ac2265e76afb93df0f23e6a95305fd409d06ddd",
+          "scene": "backbone-fresh-v3-2026152103/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 900.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "c3ae48c5e2fcb0f5aab6467d1809a8e8d4d3fc45fb438a76b24cbe962ed7a139",
+          "manifest_sha256": "43e59de650f0371bd5136dd07c943dd99b20b031ae1168238aea66cacf45981b",
+          "scene": "backbone-fresh-v3-2026152103/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 900.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1245.344131
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 360.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152103"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "7afa1b4fcda3b42e469b55fb33a94a9f287641656b0d88dfe8f2f8b92d30cc4b",
+          "manifest_sha256": "231dfe38c5138acb8f221df75de3ed3dbf67c9c266edef35e55f9bee44908d72",
+          "scene": "backbone-fresh-v3-2026152105/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 700.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "786bece0dc0afc4f9828a8fc743ddb6e82b456b7812fc5dbd65f737e40dc6fb6",
+          "manifest_sha256": "c8d10e1b2292ef5105aca9415fa4572c507edb4ecdf3edf320cdd289289b7e02",
+          "scene": "backbone-fresh-v3-2026152105/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 700.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1226.508883
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 540.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152105"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "d6757bce43f2d00fcf0b4ad5a5331e842d9f7b778406fb86631412c0e5ba83a9",
+          "manifest_sha256": "66a0f04026d7972dee06afc857cee3bfe19bb1ba1e589395d24cf436ad665ba1",
+          "scene": "backbone-fresh-v3-2026152107/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 500.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "7d75a9f92027718993ec97a1f1dd29d1f6643385499bd76965a35695dd4046d6",
+          "manifest_sha256": "e7a9cc770cb163ce415ed40efea5ae9d2c0f5d69e5d3ca8c81aa432fa5d616d4",
+          "scene": "backbone-fresh-v3-2026152107/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 500.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1245.344136
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 760.0,
+      "direction": "entry",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-v3-2026152107"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "da142878e913dad3b2539616438c34f32dea7d2c48214926bd187c565144fa66",
+          "manifest_sha256": "cb81b6e15c8d5102ee4c0d13afdde9938224f11f787c3f174bb474770219a007",
+          "scene": "backbone-fresh-v3-2026152109/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 300.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "5394863c739e35678b7828e53420c47483b8ea337b0e31e5e9d1d2cc3f443088",
+          "manifest_sha256": "3b0df378487a4e09ff3195da43fc24342e0edc28087388a908d7b19efe51c820",
+          "scene": "backbone-fresh-v3-2026152109/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 300.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1268.396972
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 980.0,
+      "direction": "exit",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-v3-2026152109"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "e3fef1ff13243a8710d908bdd8a639d7d452bb45a43a2ccc63917c56119c6d64",
+          "manifest_sha256": "9828a6ad0cb742e23dfc736fc766f7e35b122e04aeec4f33d5acddd9b1a329d4",
+          "scene": "backbone-fresh-v3-2026152111/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 100.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "814e21a12e7e83833c8ac0bff72516f943d4ff034818c62b486f42eb4e8cba40",
+          "manifest_sha256": "fd87e6ca3cefad37c8d1d555c5f31ba1c6d6bdcdddd782bff606849eff14d216",
+          "scene": "backbone-fresh-v3-2026152111/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 100.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1268.870127
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 1180.0,
+      "direction": "entry",
+      "gap_bucket": "long",
+      "name": "backbone-fresh-v3-2026152111"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "0a0c372dd7952bdb6b13787982fe3fa1fa0ce9af9a5d1644d5b466b402267344",
+          "manifest_sha256": "2d55c2f0ad9e154e5745e37525900bf89b1dce0cb0b4df2dce2728f404e87380",
+          "scene": "backbone-fresh-v3-2026152113/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 1000.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "55caad758d58730ed01a058349a7ee39f5256ddedb9440799d7915450d4b84a0",
+          "manifest_sha256": "4a93a953cdffd8e0fc3e0d81dfe74ea281a68e5f9f06df9c9489ea79461c030c",
+          "scene": "backbone-fresh-v3-2026152113/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 1000.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1211.914884
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 220.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152113"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "09dcfeddfcd2ef5b687b2c39f635b16747f5ab7fe7b950a021d8d0aa04adc94f",
+          "manifest_sha256": "abc20af0113d2dc481f273065ba268954217ea56980616ca3d97f40d246be445",
+          "scene": "backbone-fresh-v3-2026152115/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 900.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "3413030c1a7d5318ae770c5e77699c54afb3850019d90487c31486f820b832b2",
+          "manifest_sha256": "1e0b72b4e533c6d2a006a7a73594e8398ee0057ec730c15dfa22b44ceac50d38",
+          "scene": "backbone-fresh-v3-2026152115/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 900.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1245.344131
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 360.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152115"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "df620ffdf6024ed67cc99322b73e663a3dd6798c3c07619036b3dcda93ed3786",
+          "manifest_sha256": "c9420804f99c8159b91a4aa93c689f1d58750b0bd9e19e476c173621a0f40b9c",
+          "scene": "backbone-fresh-v3-2026152117/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 700.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "751879460a725168dd72bb5e8f6e1aec48f8d74fc99ebb972432c33fcf4556bb",
+          "manifest_sha256": "a2e2e46cf46eed70c5a7e3edb92beac7b1d40c9e9642109869ccfbaa4e11be64",
+          "scene": "backbone-fresh-v3-2026152117/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 700.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1226.508848
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 540.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-v3-2026152117"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "1832e02689a2c1a5e28ec43ed8fba34c26173ea993edfb6e8970a1c41f0bfc0d",
+          "manifest_sha256": "1f4f2ae6078e17733a6f07d02fb5971e2ba5fc55c3fc6b547a1a3fee94a04b90",
+          "scene": "backbone-fresh-v3-2026152119/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 500.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "79433229fe2384f4578a6424076e6208e3009b1bb69ec47834e5f4598fb7e88c",
+          "manifest_sha256": "48fc84494fffeaa5854ebb72878b1eb2c4de77bdda674b346261027ce52bdbf5",
+          "scene": "backbone-fresh-v3-2026152119/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 500.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1245.344133
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 760.0,
+      "direction": "entry",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-v3-2026152119"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "fd65cfcb30776b3d547e952a37e918b9e36a3b80e085b14d0b2e06f50166e888",
+          "manifest_sha256": "654f70dfa7923dca8671c87bf1f314465e8b1baab8f70a4d585620c56219289b",
+          "scene": "backbone-fresh-v3-2026152121/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 300.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "1b1a6cb844be1e230f89a5786a754dda1e2e4c5f7637c49dc979e29abe2b64d8",
+          "manifest_sha256": "69185eccd1eed42eac4730aa3155b0d98a5be3c12b98be78d4c846822b0324fe",
+          "scene": "backbone-fresh-v3-2026152121/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 300.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 1268.396972
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 980.0,
+      "direction": "exit",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-v3-2026152121"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 10.0,
+          "frames_sha256": "4e8981fc8d3a1d999b22ec1a26f2b3c3d7d411c43970f6ff22b10f123914d68d",
+          "manifest_sha256": "c905e8f672c5e7fb82bc02ce43bdeb135a4f7e1191a4b2928d06de5479e8a1de",
+          "scene": "backbone-fresh-v3-2026152123/control",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 100.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 10.0,
+          "frames_sha256": "4a2ccb9aed7778080f5b530b10974a8eec452e718af96107327f8d74c06512d3",
+          "manifest_sha256": "fffe003f4c8f786f41594504235f7e894379c4b468542366329bceb51c7ef76a",
+          "scene": "backbone-fresh-v3-2026152123/positive",
+          "source_frames": 32,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 100.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 1268.870127
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "delta_ms": 1180.0,
+      "direction": "entry",
+      "gap_bucket": "long",
+      "name": "backbone-fresh-v3-2026152123"
+    }
+  ],
+  "kind": "passage_backbone_transition_fresh_holdout_v3_source",
+  "production_action": "none_P065_retained",
+  "schema_version": 1
+}

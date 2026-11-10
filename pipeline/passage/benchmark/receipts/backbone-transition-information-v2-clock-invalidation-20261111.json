@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "passage_backbone_transition_information_v2_clock_invalidation",
+  "date": "2026-11-11",
+  "decision": "invalidate_v2_and_fresh_v1_before_holdout_scoring",
+  "invalidated_result": "pipeline/passage/benchmark/receipts/backbone-transition-information-v2-result-20261111.json",
+  "invalidated_fresh_freeze": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v1-freeze-20261111.json",
+  "reason": "The rendered source receipts store truth timestamps on the sliced manifest-local clock. probe_v2._scene_feature subtracts diagnostic_window.world_clock_start_ms again. Four source families have zero slice start, so the bug is silent there. local-motion-count-stream uses nonzero starts (1200 or 1466.666667 ms), so its event-centered feature windows were shifted early by that amount. The count-stream family was exactly the family whose ordering changed between the v1 +1000 ms and v2 +1500 ms windows, so the v2 10/10 result cannot support a causal transfer claim.",
+  "fresh_score_attempt": {
+    "result_written": false,
+    "pair_score_emitted": false,
+    "failure": "event window lacks pre/post support on backbone-fresh-2026151103/positive",
+    "interpretation": "The same double-shift made the first fresh event time negative after subtracting the new slice start. Feature extraction may have executed internally on a partial frame window, but no positive/control cosine, pair ordering, threshold, or pass/fail result was exposed."
+  },
+  "fresh_rgb_status": "The 12-pair fresh RGB source receipt was sealed before scoring and may be reused only after a corrected consumed-source representation is frozen, because no fresh pair score was emitted.",
+  "scientific_protocol_change_allowed": "clock_contract_correction_only",
+  "next_action": "Re-run the consumed five-family information gate with source-receipt truth treated as manifest-local time. Keep detector, features, 800 ms pre-window, 1500 ms post-window, leave-family-out direction and 8/10 criterion unchanged. If it passes, freeze a corrected direction before scoring the already-sealed fresh source once.",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained"
+}

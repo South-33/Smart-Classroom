@@ -1,0 +1,158 @@
+{
+  "date": "2026-11-11",
+  "decision": "broaden_pose_destination_probe",
+  "kind": "passage_pose_destination_multiplicity_v1_smoke",
+  "matched_metrics_positive_in_both_pairs": [
+    "max_one2one_peak2",
+    "max_one2one_peak2_ratio"
+  ],
+  "pairs": [
+    {
+      "control_world": "matched-event-set-dense-detector-v1-pair-000-one-occlusion",
+      "metrics": {
+        "max_one2many_peak2": {
+          "control": 0.0009139446192421019,
+          "positive": 0.000907771522179246,
+          "positive_gt_control": false
+        },
+        "max_one2many_peak2_ratio": {
+          "control": 0.4749948284794653,
+          "positive": 0.4718474432357281,
+          "positive_gt_control": false
+        },
+        "max_one2many_top5_sum": {
+          "control": 0.0039148873765952885,
+          "positive": 0.0039043288270477206,
+          "positive_gt_control": false
+        },
+        "max_one2one_peak2": {
+          "control": 0.00012629633420147002,
+          "positive": 0.000132782370201312,
+          "positive_gt_control": true
+        },
+        "max_one2one_peak2_ratio": {
+          "control": 0.8606811987359106,
+          "positive": 0.8975420797160517,
+          "positive_gt_control": true
+        },
+        "max_one2one_top5_sum": {
+          "control": 0.0006262660026550293,
+          "positive": 0.0006225860997801647,
+          "positive_gt_control": false
+        }
+      },
+      "pair": 0,
+      "positive_world": "matched-event-set-dense-detector-v1-pair-000-two-occlusion"
+    },
+    {
+      "control_world": "matched-event-set-dense-detector-v1-pair-001-one-occlusion",
+      "metrics": {
+        "max_one2many_peak2": {
+          "control": 0.0008967898320406675,
+          "positive": 0.0009073542896658182,
+          "positive_gt_control": true
+        },
+        "max_one2many_peak2_ratio": {
+          "control": 0.466915943364205,
+          "positive": 0.47160748300419153,
+          "positive_gt_control": true
+        },
+        "max_one2many_top5_sum": {
+          "control": 0.0038855579041410238,
+          "positive": 0.003906325640855357,
+          "positive_gt_control": true
+        },
+        "max_one2one_peak2": {
+          "control": 0.0001232406502822414,
+          "positive": 0.00012997355952393264,
+          "positive_gt_control": true
+        },
+        "max_one2one_peak2_ratio": {
+          "control": 0.8722087805716019,
+          "positive": 0.892123700713512,
+          "positive_gt_control": true
+        },
+        "max_one2one_top5_sum": {
+          "control": 0.0006161483834148385,
+          "positive": 0.0006170035267132334,
+          "positive_gt_control": true
+        }
+      },
+      "pair": 1,
+      "positive_world": "matched-event-set-dense-detector-v1-pair-001-two-occlusion"
+    }
+  ],
+  "policy": "Information-only smoke on reused bound renders. No threshold search, fit, event emission, real replay, or production change.",
+  "pose_sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "first_crossing_local_ms": 708.1092439252698,
+      "pattern": "matched_two_occlusion",
+      "post_crossing_frames": 10,
+      "render_manifest_sha256": "8f59c49abb048c28237a7fa9b466ba868e8dde797a7773a20b312af66014981a",
+      "summary": {
+        "max_one2many_peak2": 0.000907771522179246,
+        "max_one2many_peak2_ratio": 0.4718474432357281,
+        "max_one2many_top5_sum": 0.0039043288270477206,
+        "max_one2one_peak2": 0.000132782370201312,
+        "max_one2one_peak2_ratio": 0.8975420797160517,
+        "max_one2one_top5_sum": 0.0006225860997801647
+      },
+      "truth_count": 2,
+      "world_id": "matched-event-set-dense-detector-v1-pair-000-two-occlusion"
+    },
+    {
+      "first_crossing_local_ms": 708.1092439252698,
+      "pattern": "matched_one_occlusion",
+      "post_crossing_frames": 10,
+      "render_manifest_sha256": "6c1c928e269d1d74d12fa96aa8677c7f6919e24f172b381e300edcbcc298f84b",
+      "summary": {
+        "max_one2many_peak2": 0.0009139446192421019,
+        "max_one2many_peak2_ratio": 0.4749948284794653,
+        "max_one2many_top5_sum": 0.0039148873765952885,
+        "max_one2one_peak2": 0.00012629633420147002,
+        "max_one2one_peak2_ratio": 0.8606811987359106,
+        "max_one2one_top5_sum": 0.0006262660026550293
+      },
+      "truth_count": 1,
+      "world_id": "matched-event-set-dense-detector-v1-pair-000-one-occlusion"
+    },
+    {
+      "first_crossing_local_ms": 729.3837353431463,
+      "pattern": "matched_two_occlusion",
+      "post_crossing_frames": 10,
+      "render_manifest_sha256": "45f89cb1cfdc3a351dfbf0cec067f9efe0a08578a9b748c64655035ae1cffeaf",
+      "summary": {
+        "max_one2many_peak2": 0.0009073542896658182,
+        "max_one2many_peak2_ratio": 0.47160748300419153,
+        "max_one2many_top5_sum": 0.003906325640855357,
+        "max_one2one_peak2": 0.00012997355952393264,
+        "max_one2one_peak2_ratio": 0.892123700713512,
+        "max_one2one_top5_sum": 0.0006170035267132334
+      },
+      "truth_count": 2,
+      "world_id": "matched-event-set-dense-detector-v1-pair-001-two-occlusion"
+    },
+    {
+      "first_crossing_local_ms": 729.3837353431463,
+      "pattern": "matched_one_occlusion",
+      "post_crossing_frames": 10,
+      "render_manifest_sha256": "a049505a9904310865a531c728d09b78ab98cda62dbb72b689340ee3a4d1e891",
+      "summary": {
+        "max_one2many_peak2": 0.0008967898320406675,
+        "max_one2many_peak2_ratio": 0.466915943364205,
+        "max_one2many_top5_sum": 0.0038855579041410238,
+        "max_one2one_peak2": 0.0001232406502822414,
+        "max_one2one_peak2_ratio": 0.8722087805716019,
+        "max_one2one_top5_sum": 0.0006161483834148385
+      },
+      "truth_count": 1,
+      "world_id": "matched-event-set-dense-detector-v1-pair-001-one-occlusion"
+    }
+  ],
+  "schema_version": 1,
+  "source_render_receipt_sha256": "412207876dd0811061c26a78213cf4a356cd8e9d340bd8bf62ab6bfd84227951",
+  "synthetic_only": true
+}

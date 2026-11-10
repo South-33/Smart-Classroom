@@ -1,0 +1,61 @@
+{
+  "authoritative_correction": {
+    "finding": "Clock-corrected consumed-source pairwise gate still passes 10/10 same-direction pairs across all five source families.",
+    "freeze": "pipeline/passage/benchmark/receipts/backbone-transition-information-v3-freeze-20261111.json",
+    "result": "pipeline/passage/benchmark/receipts/backbone-transition-information-v3-result-20261111.json",
+    "result_sha256": "64a4341e747e5c4f54f7192c1d7f3e8e7f6e4395970dc3c02b6d596662d54286"
+  },
+  "date": "2026-11-11",
+  "decision": "invalidate_clock_bug_descendants_for_qualification",
+  "fresh_v1_status": "The first fresh source is now consumed because scores were opened using a direction frozen from invalid v2 features. Its 12/12 ordering is diagnostic only and cannot qualify a corrected direction.",
+  "invalidated_for_qualification": [
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-transition-information-v1-result-20261111.json",
+      "sha256": "013499278b0cc5b18b946ee69b8900e60764863dc539366ef6994476d46ec5cb"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-transition-information-v2-result-20261111.json",
+      "sha256": "923dbc442979c0436951d29dd8f22cfc6d6db10b24e51f923b7d5984c10c3dd5"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-transition-information-v1-window-localization-20261111.json",
+      "sha256": "ac4f45a35a0334f1d703accdd450092e3df84f2e0f178072e541647d60e99fa1"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-transition-runtime-style-v1-result-20261111.json",
+      "sha256": "9ea5e896754075f6b186d5bfa5e72b3c2a5a2564bd2dadfdbfb16eb740d95bd6"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-p065-complement-v1-result-20261111.json",
+      "sha256": "463694ca78c96c791de288762b3d905d93e1d72a63217df21c0bf5e73fb5bb48"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-p065-multimodal-v1-result-20261111.json",
+      "sha256": "601181ce41e92649f4d22eb04633225e865a01d64c42820778cdbd45c1abcf09"
+    },
+    {
+      "exists": true,
+      "path": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v1-result-20261111.json",
+      "sha256": "12167115952ab805fd1c2bd3b3a96626d08b5fa497f7add93fffe7ab2774da1c"
+    }
+  ],
+  "kind": "passage_backbone_transition_clock_descendants_invalidation",
+  "next_action": "Build a corrected direction from v3 local-clock features, freeze a new never-scored fresh RGB source, render it, and score it once under the unchanged 10/12 subgroup gate.",
+  "not_invalidated": [
+    "dense-detector-multiplicity-v1-smoke-20261111.json (does not use backbone event clock helper)",
+    "rendered-natural-close-p065-reproduction-v1-20261111.json (direct production replay; no backbone event clock helper)",
+    "source-endpoint-set-information-v1-result-20261111.json",
+    "relative-overflow-information-v1-result-20261111.json",
+    "matched-event-set-v4-result-20261110.json"
+  ],
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "root_cause": "Source-receipt truth timestamps are already on the sliced render-manifest local clock. probe_v1/v2 subtracted diagnostic_window.world_clock_start_ms again for nonzero-start scenes.",
+  "schema_version": 1
+}

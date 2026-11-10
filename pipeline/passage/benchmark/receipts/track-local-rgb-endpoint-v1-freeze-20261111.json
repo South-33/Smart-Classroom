@@ -1,0 +1,93 @@
+{
+  "antecedent": {
+    "difference_from_closed_path": "The old tracklet model used oracle mask-derived centroid/size/velocity geometry only and no production tracker boxes or RGB. This probe uses production track retirements and actual RGB crop context; hidden masks are label-only.",
+    "old_oracle_tracklet_result": "pipeline/passage/benchmark/receipts/camera-local-tracklet-information-development-20261110.json",
+    "old_oracle_tracklet_result_sha256": "7a94a3db0c345934f202d418fcc319a599fb68228e978dbeb2f20eb77a4bcb2d",
+    "oracle_actor_local_finding": "Actor-local mask trajectories recover 10/10 same-direction positives and reject all 10 counterflow arms but still accept 5/20 retreats; localization helps but oracle mask geometry alone is insufficient.",
+    "oracle_actor_local_result": "pipeline/passage/benchmark/receipts/actor-mask-peer-sequence-v1-result-20261111.json",
+    "oracle_actor_local_result_sha256": "49f5997b35de13ba53e8ab4fce92afe86fbf97c5570ee1a3ce3f6e73bd9523ea"
+  },
+  "bet": {
+    "mechanism": "Within a fixed 4 s window around the shared peer, take production source-camera retired tracks as candidates. Offline masks credit candidates to physical actors. Encode five runtime track-box RGB crops over the final 1.6 s of each candidate with a frozen YOLO frame backbone plus bbox/confidence deltas. Train the same small temporal verifier only on other camera families and score the held family at a fixed zero logit.",
+    "plausible_direct_fix": "If candidate coverage and verification pass, this mechanism could authorize at most one missing same-direction count per peer burst and avoid global-scene interference.",
+    "strongest_competing_explanation": "Production track fragmentation and crop jitter may fail to expose a stable endpoint for the extra person, or a near-plane retreat crop may remain visually indistinguishable from a crossing even after actor-localization.",
+    "switch_result": "Close v1 if any held camera family exposes fewer than 7/8 target candidates, rescues fewer than 7/8 positive groups, or accepts any non-target endpoint. Do not tune crop padding, endpoint window, classifier, epochs, or threshold after source scores open."
+  },
+  "candidate": {
+    "actor_credit": "renderer masks intersected with runtime track boxes offline only",
+    "boundary": "production tracker retired boundary only; censored tracks excluded",
+    "credit_window_ms": 1500.0,
+    "min_actor_credit_frames": 2,
+    "min_actor_credit_share": 0.75,
+    "peer_window_ms": 4000.0,
+    "positive_label": "nearest valid endpoint credited to the extra physical actor in the positive arm and within credit window of extra truth; every other endpoint is negative",
+    "source_role": "outside for entry, inside for exit"
+  },
+  "criterion": {
+    "aggregate_coverage_min": 28,
+    "aggregate_negative_fp_max": 0,
+    "aggregate_positive_tp_min": 28,
+    "coverage_min_per_family": 7,
+    "families_required": 4,
+    "negative_fp_max_per_family": 0,
+    "positive_tp_min_per_family": 7,
+    "threshold_search": false
+  },
+  "crop_backbone_path": "pipeline/detection/models/yolo26n.pt",
+  "crop_backbone_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "curriculum_freeze_path": "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v3-freeze-20261111.json",
+  "curriculum_freeze_sha256": "d802209b2ebfb71f0ca8c1c0269c5199fe848fa6f8711726ce12767be5e42f30",
+  "curriculum_source_path": "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v3-source-20261111.json",
+  "data_policy": {
+    "actor_truth_runtime_forbidden": true,
+    "fresh_real_used": false,
+    "hyperparameter_search": false,
+    "reviewed_real_used": false,
+    "secondary_same_source_analysis": true,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "feature": {
+    "crop_padding_bbox_heights": 0.35,
+    "crop_padding_bbox_widths": 0.75,
+    "geometry": "runtime bbox center/size fractions plus detection confidence; subtract first step",
+    "history_ms": 1600.0,
+    "identity_fields_in_feature": false,
+    "min_distinct_observations": 3,
+    "sequence_steps": 5,
+    "visual": "frozen YOLO26n one2many pre-head frame features on runtime bbox RGB crops; subtract first crop embedding"
+  },
+  "helper_path": "pipeline/passage/experiment/track_local_rgb_endpoint/probe.py",
+  "helper_sha256": "5e9829f6fc808d07aa15b2b249a4976581aa66d1caecce0982c08a5f56725070",
+  "kind": "passage_track_local_rgb_endpoint_v1_freeze",
+  "model": {
+    "epochs": 250,
+    "evaluation": "leave-one-complete-camera-family-out",
+    "frame": "LayerNorm -> Linear32 -> GELU",
+    "head": "Linear32->1",
+    "learning_rate": 0.001,
+    "optimizer": "AdamW",
+    "pool": "mean+max",
+    "seed": 20261112,
+    "temporal": "Conv1d 32->24 k3 -> GELU -> Conv1d 24->16 k3 -> GELU",
+    "threshold": "fixed logit > 0",
+    "weight_decay": 0.01
+  },
+  "production_action": "none_P065_retained",
+  "production_detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "production_passage_path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+  "production_passage_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "production_pose_sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+  "production_tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+  "question": "Can runtime-visible source-camera track retirements localize a second-person candidate well enough for track-local RGB to distinguish an additional same-direction crossing from retreat, counterflow, first-person, nuisance, and fragmented endpoints across held camera families?",
+  "rendered_observation_path": "pipeline/passage/training/rendered_observation.py",
+  "rendered_observation_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+  "schema_version": 1,
+  "scope": {
+    "role": "secondary information gate on the same still-blind temporal-peer-curriculum-v3 source; not an independent fresh qualification",
+    "runtime_boundary": "candidate identity, bbox, RGB, frame index, confidence, and retirement come from production perception/tracker. Synthetic actor masks and actor IDs are offline credit/labels only.",
+    "target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer"
+  },
+  "status": "frozen_before_curriculum_v3_source_or_score"
+}

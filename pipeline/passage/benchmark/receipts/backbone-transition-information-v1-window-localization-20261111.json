@@ -1,0 +1,83 @@
+{
+  "available_tail": "Every eligible rendered arm has at least 3092 ms of post-event media, so +1500 ms is supported uniformly and stays inside the 3 s passage deadline.",
+  "date": "2026-11-11",
+  "decision": "authorize_longer_causal_window_measurement_retry",
+  "finding": "The v1 +1000 ms post-event window ends before any positive/control pixel difference in all three same-direction count-stream pairs. Their first visible divergence is about 1.06 s after the bound extra crossing. By +1500 ms every one of the 10 same-direction pairs is pixel-distinct.",
+  "interpretation": "The v1 family-all-loss is a window-localization failure, not evidence that frozen visual features erase the distinction. A v2 information probe may change only the post-event horizon from 1000 to 1500 ms and must keep the same sources, frozen detector, feature construction and leave-family-out criterion.",
+  "kind": "passage_backbone_transition_information_v1_window_localization",
+  "production_action": "none_P065_retained",
+  "rows": [
+    {
+      "changed_frames_through_1500ms": 14,
+      "first_visible_difference_ms": 1066.666667,
+      "max_pixel_difference": 150,
+      "pair": "count-stream-2026114501",
+      "source": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 14,
+      "first_visible_difference_ms": 1058.723406,
+      "max_pixel_difference": 147,
+      "pair": "count-stream-2026114503",
+      "source": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 14,
+      "first_visible_difference_ms": 1066.666667,
+      "max_pixel_difference": 138,
+      "pair": "count-stream-2026114513",
+      "source": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 56,
+      "first_visible_difference_ms": -357.074706,
+      "max_pixel_difference": 198,
+      "pair": "geometry-occlusion-2026118101",
+      "source": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 58,
+      "first_visible_difference_ms": -403.780583,
+      "max_pixel_difference": 211,
+      "pair": "geometry-occlusion-2026118105",
+      "source": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 56,
+      "first_visible_difference_ms": -346.107771,
+      "max_pixel_difference": 196,
+      "pair": "edge-camera-2026119101",
+      "source": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 58,
+      "first_visible_difference_ms": -374.585624,
+      "max_pixel_difference": 178,
+      "pair": "quiet-burst-2026116107",
+      "source": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 58,
+      "first_visible_difference_ms": -406.497214,
+      "max_pixel_difference": 217,
+      "pair": "viewpoint-diversity-2026125005",
+      "source": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 58,
+      "first_visible_difference_ms": -383.045781,
+      "max_pixel_difference": 217,
+      "pair": "viewpoint-diversity-2026125013",
+      "source": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "changed_frames_through_1500ms": 56,
+      "first_visible_difference_ms": -342.608834,
+      "max_pixel_difference": 196,
+      "pair": "viewpoint-diversity-2026125021",
+      "source": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "schema_version": 1,
+  "source_result": "pipeline/passage/benchmark/receipts/backbone-transition-information-v1-result-20261111.json"
+}

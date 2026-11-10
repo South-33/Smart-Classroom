@@ -1,0 +1,567 @@
+{
+  "comparisons": [
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 612.7744380000004,
+      "label": 0,
+      "name": "edge-camera-2026119101",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.01734793186187744,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 612.7744380000004,
+      "label": 1,
+      "name": "edge-camera-2026119101",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.0028042197227478027,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 727.4232760000004,
+      "label": 0,
+      "name": "edge-camera-2026119105",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.026759982109069824,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 727.4232760000004,
+      "label": 0,
+      "name": "edge-camera-2026119105",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.03844797611236572,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 690.4080389999999,
+      "label": 0,
+      "name": "geometry-occlusion-2026118101",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.020107567310333252,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 690.4080389999999,
+      "label": 1,
+      "name": "geometry-occlusion-2026118101",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.005600452423095703,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 537.1139160000002,
+      "label": 0,
+      "name": "geometry-occlusion-2026118105",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.017778635025024414,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 537.1139160000002,
+      "label": 1,
+      "name": "geometry-occlusion-2026118105",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.019137203693389893,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 600.0,
+      "label": 0,
+      "name": "count-stream-2026114501",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.036921799182891846,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 600.0,
+      "label": 1,
+      "name": "count-stream-2026114501",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.026692330837249756,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 674.6099279999999,
+      "label": 0,
+      "name": "count-stream-2026114503",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.015607118606567383,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 674.6099279999999,
+      "label": 1,
+      "name": "count-stream-2026114503",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.025413453578948975,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 743.7109009999999,
+      "label": 0,
+      "name": "count-stream-2026114505",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.00010144710540771484,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 743.7109009999999,
+      "label": 0,
+      "name": "count-stream-2026114505",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.009077131748199463,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 1041.597041,
+      "label": 0,
+      "name": "count-stream-2026114511",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.0028120875358581543,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 1041.597041,
+      "label": 0,
+      "name": "count-stream-2026114511",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.004821479320526123,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 1200.0,
+      "label": 0,
+      "name": "count-stream-2026114513",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.03595799207687378,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": 1200.0,
+      "label": 1,
+      "name": "count-stream-2026114513",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.02929985523223877,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": -256.4802279999999,
+      "label": 0,
+      "name": "count-stream-2026114517",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.04535859823226929,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": -256.4802279999999,
+      "label": 0,
+      "name": "count-stream-2026114517",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.04643964767456055,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 441.25229899999977,
+      "label": 0,
+      "name": "quiet-burst-2026116101",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.0307466983795166,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 441.25229899999977,
+      "label": 0,
+      "name": "quiet-burst-2026116101",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.04580932855606079,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 743.7109,
+      "label": 0,
+      "name": "quiet-burst-2026116103",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.007791578769683838,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 743.7109,
+      "label": 0,
+      "name": "quiet-burst-2026116103",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.009669363498687744,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 1241.2522909999998,
+      "label": 0,
+      "name": "quiet-burst-2026116107",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.01548755168914795,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 1241.2522909999998,
+      "label": 1,
+      "name": "quiet-burst-2026116107",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.027495741844177246,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 441.597041,
+      "label": 0,
+      "name": "quiet-burst-2026116111",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.008751630783081055,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 441.597041,
+      "label": 0,
+      "name": "quiet-burst-2026116111",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.012439608573913574,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 775.5054550000004,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125001",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.010080695152282715,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 775.5054550000004,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125001",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.01607334613800049,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": -930.6428029999997,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125005",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.02120232582092285,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": -930.6428029999997,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125005",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.031275033950805664,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": -901.6232260000002,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125009",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.004438459873199463,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": -901.6232260000002,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125009",
+      "negative_type": "counterflow_extra",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.004104733467102051,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": 768.5067589999999,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125013",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.0036215782165527344,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 768.5067589999999,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125013",
+      "negative_type": null,
+      "prediction": 1,
+      "same_direction_pair": true,
+      "score": 0.005932927131652832,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "extra_delta_ms": 858.9236710000005,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125017",
+      "negative_type": "matched_retreat",
+      "prediction": 1,
+      "same_direction_pair": false,
+      "score": 0.003973662853240967,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "extra_delta_ms": 858.9236710000005,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125017",
+      "negative_type": "counterflow_extra",
+      "prediction": 0,
+      "same_direction_pair": false,
+      "score": -0.01713937520980835,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "extra_delta_ms": -510.0763930000003,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125021",
+      "negative_type": "matched_retreat",
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.013780057430267334,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "extra_delta_ms": -510.0763930000003,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125021",
+      "negative_type": null,
+      "prediction": 0,
+      "same_direction_pair": true,
+      "score": -0.012834668159484863,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "criterion": {
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "decision": "close_video_peer_burst_r3d_information",
+  "kind": "passage_video_peer_burst_r3d_v1_result",
+  "policy": "Consumed synthetic information gate only. Frozen public Kinetics R3D-18 clip features are centered on the shared accepted peer, not the extra truth. Complete source families are held out. No threshold search, classifier optimizer, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "arms": 40,
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "fp": 0,
+        "negative": 3,
+        "positive": 1,
+        "tp": 0
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "fp": 1,
+        "negative": 2,
+        "positive": 2,
+        "tp": 1
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "fp": 3,
+        "negative": 9,
+        "positive": 3,
+        "tp": 1
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "fp": 3,
+        "negative": 7,
+        "positive": 1,
+        "tp": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "fp": 4,
+        "negative": 9,
+        "positive": 3,
+        "tp": 1
+      }
+    },
+    "counterflow_fp": 1,
+    "counterflow_negative": 10,
+    "matched_retreat_fp": 10,
+    "matched_retreat_negative": 20,
+    "negative": 30,
+    "negative_fp": 11,
+    "same_direction_positive": 10,
+    "same_direction_tp": 4,
+    "source_family_all_positive_loss": true
+  },
+  "synthetic_only": true,
+  "video_weight_sha256": "b3b3357ead25631ec9c57362ff2128a92d0427e01e2cd184951a44380c3f2e9d"
+}

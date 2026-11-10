@@ -1,0 +1,95 @@
+{
+  "antecedent": {
+    "handcrafted_peer_burst_finding": "Fixed temporal bins failed 7/10 positives with 10/30 hard-negative false positives.",
+    "handcrafted_peer_burst_result": "pipeline/passage/benchmark/receipts/backbone-peer-burst-v1-result-20261111.json",
+    "handcrafted_peer_burst_result_sha256": "b9c4d5c24ccfbaea0bef6cd88550ebf3c06b9a049fdb2846e028301de3211e1b",
+    "r3d_finding": "Frozen generic 3D video features failed 4/10 positives with 11/30 hard-negative false positives and a source-family all-loss.",
+    "r3d_result": "pipeline/passage/benchmark/receipts/video-peer-burst-r3d-v1-result-20261111.json",
+    "r3d_result_sha256": "fb17c67d7a95043a2320ba78a5f51e06b5737ea157ee1980cdf1318ae63e2192",
+    "runtime_style_v2_finding": "Clock-corrected event-centered absolute transition recovered 10/10 same-direction positives but admitted 2/20 retreat controls.",
+    "runtime_style_v2_result": "pipeline/passage/benchmark/receipts/backbone-transition-runtime-style-v2-result-20261111.json",
+    "runtime_style_v2_result_sha256": "d1abafe352c2c567892641f5305692e56dbbf9390d96ac212a680a1ea2089add"
+  },
+  "bet": {
+    "mechanism": "Preserve 16 frame-level frozen-YOLO embeddings from -1500 to +2200 ms around the shared accepted peer for source and destination roles, subtract the fixed first-step scene baseline, and train one small temporal convolution independently inside each leave-one-source-family-out fold.",
+    "strongest_competing_explanation": "The remaining distinction may require matched-control context or more synthetic diversity; with only four training source families per fold, a learned sequence model may overfit source appearance or still confuse retreats.",
+    "switch_result": "Close this v1 temporal architecture if any held hard negative is positive, fewer than 8/10 same-direction positives are recovered, or any source family loses all positives. Do not tune epochs, width, threshold, or sequence span on this consumed gate."
+  },
+  "criterion": {
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "threshold_search": false
+  },
+  "data_policy": {
+    "fresh_real_used": false,
+    "hyperparameter_search": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "detector_path": "pipeline/detection/models/yolo26n.pt",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "plausible_direct_fix": "If the family-held-out gate passes, the mechanism could authorize at most one of those missing same-direction counts per accepted-peer burst while protecting known counterflow."
+  },
+  "feature": {
+    "anchor": "one event shared exactly between matched positive/control arms; extra truth timestamp labels only",
+    "clock": "source receipt truth timestamp and peer anchor are sliced render-manifest local; no world_clock_start subtraction",
+    "hard_negatives": "20 matched retreat controls plus 10 counterflow-positive arms",
+    "per_frame": "YOLO26n one2many pre-head per-scale spatial mean and max, 896 dims per role",
+    "roles": "source and destination relative to accepted-peer direction concatenated to 1792 dims per step",
+    "scene_normalization": "subtract first sequence step from every step",
+    "sequence_end_ms": 2200.0,
+    "sequence_start_ms": -1500.0,
+    "sequence_steps": 16
+  },
+  "helper_path": "pipeline/passage/experiment/temporal_peer_sequence/probe.py",
+  "helper_sha256": "9b3d9f90704084223d70123a2847a2cebb67315662ee30ec7ecabaf8168cdbf0",
+  "kind": "passage_temporal_peer_sequence_v1_freeze",
+  "model": {
+    "epochs": 300,
+    "frame_projection": "LayerNorm(1792) -> Linear(1792,32) -> GELU",
+    "head": "Linear(32,1)",
+    "learning_rate": 0.001,
+    "loss": "BCEWithLogitsLoss with fold training neg/pos pos_weight",
+    "optimizer": "AdamW",
+    "pool": "temporal mean and max concatenate",
+    "seed": 20261111,
+    "temporal": "Conv1d 32->32 k3 -> GELU -> Conv1d 32->16 k3 -> GELU",
+    "threshold": "fixed logit > 0",
+    "training": "full training fold only; no early stopping or held-family feedback",
+    "weight_decay": 0.01
+  },
+  "production_action": "none_P065_retained",
+  "question": "Can a learned temporal convolution over fixed frame-level YOLO embeddings separate an additional same-direction crossing from retreat and counterflow when aligned only to an accepted peer?",
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "status": "frozen_before_consumed_render_scoring",
+  "support_precheck": "All 16 target times in every source/destination role and all 40 arms have a nearest rendered frame within 33.333 ms. Same-direction extra events span -930.6 to 1241.3 ms relative to the peer. No backbone sequence or model score was computed before freeze."
+}

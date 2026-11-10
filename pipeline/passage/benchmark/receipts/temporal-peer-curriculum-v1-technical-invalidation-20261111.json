@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kind": "passage_temporal_peer_curriculum_v1_technical_invalidation",
+  "date": "2026-11-11",
+  "decision": "invalidate_before_any_render",
+  "freeze_path": "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v1-freeze-20261111.json",
+  "freeze_sha256": "9acd3f3ea47261b970fcf6b47d5f9197f870e2af54b6adb78c468b9557ec625d",
+  "reason": "The frozen render size was 256x192, below build_owned_world_render_spec's supported minimum of 320x240. The render command failed at spec construction before the first scene directory was created or any Blender render, feature extraction, training, prediction, or score occurred.",
+  "scientific_exposure": "none",
+  "repair_allowed": "Raise only the render size to the supported 320x240 minimum, bind the changed helper hash in a new v2 freeze, and keep cases, families, camera geometry, FPS, truth, temporal feature, training, criterion, and switch rule unchanged.",
+  "production_action": "none_P065_retained"
+}

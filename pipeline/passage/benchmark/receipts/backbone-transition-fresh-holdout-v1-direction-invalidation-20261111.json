@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "passage_backbone_transition_fresh_holdout_v1_direction_invalidation",
+  "date": "2026-11-11",
+  "decision": "invalidate_v1_fresh_result_and_consume_holdout",
+  "invalidated_result": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v1-result-20261111.json",
+  "invalidated_result_sha256": "12167115952ab805fd1c2bd3b3a96626d08b5fa497f7add93fffe7ab2774da1c",
+  "invalid_direction": "pipeline/passage/experiment/backbone_transition_fresh_holdout/backbone-transition-v2-direction.pt",
+  "invalid_direction_sha256": "01b7287f07d4148cf09db7b9fc938660412c9facf86738598e83a2ea22d5c71a",
+  "corrected_consumed_result": "pipeline/passage/benchmark/receipts/backbone-transition-information-v3-result-20261111.json",
+  "corrected_consumed_result_sha256": "64a4341e747e5c4f54f7192c1d7f3e8e7f6e4395970dc3c02b6d596662d54286",
+  "reason": "The v1 fresh scorer emitted all 12 pairwise cosine values only after the consumed-source v2 clock contract had been invalidated. Its frozen direction was computed by run.py through probe_v2._scene_feature, which double-subtracted diagnostic_window.world_clock_start_ms for the nonzero-start count-stream family. The later score_repaired.py fixed fresh-source event alignment but still projected onto that invalid v2 direction.",
+  "fresh_result_observed": {
+    "pairs": 12,
+    "wins": 12,
+    "interpretation": "Diagnostic only. It does not qualify the representation because the bound direction was scientifically invalid before the fresh score was opened."
+  },
+  "holdout_disposition": "Consumed. Pairwise fresh scores are now exposed, so do not rescore this source with a corrected direction or reuse it as prediction-blind evidence.",
+  "next_action": "Freeze a clock-corrected direction from the already-consumed v3 sources, bind its hash before rendering, and use a new pre-frozen fresh synthetic holdout exactly once.",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained"
+}

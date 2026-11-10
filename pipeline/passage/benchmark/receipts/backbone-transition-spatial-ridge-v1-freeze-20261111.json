@@ -1,0 +1,85 @@
+{
+  "antecedent": {
+    "spatial_runtime_result": "pipeline/passage/benchmark/receipts/backbone-transition-spatial-runtime-v1-result-20261111.json",
+    "spatial_runtime_summary": "9/10 same-direction positives recovered but 4/20 held controls falsely accepted."
+  },
+  "bet": {
+    "mechanism": "Keep the frozen spatial transition feature exactly unchanged. Replace nearest-centroid classification with one deterministic L2-regularized linear least-squares boundary fit on all non-held source families.",
+    "strongest_competing_explanation": "Positive and retreat-control arms may overlap in absolute feature space, so a more flexible linear boundary may trade false positives rather than remove them.",
+    "switch_result": "If complete source-family holdout cannot achieve zero control false positives and at least 8/10 same-direction true positives, close linear absolute heads on this representation and move to an explicit temporal sequence model. Do not sweep regularization or threshold."
+  },
+  "classifier": {
+    "hyperparameter_sweep": false,
+    "ridge_lambda": 1.0,
+    "threshold": 0.0,
+    "type": "dual ridge least-squares with centered features and labels {-1,+1}"
+  },
+  "criterion": {
+    "control_fp_max": 0,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8
+  },
+  "data_policy": {
+    "consumed_rendered_sources_only": true,
+    "fresh_real_used": false,
+    "regularization_search": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "detector_path": "pipeline/detection/models/yolo26n.pt",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "plausible_direct_fix": "A zero-FP, >=8/10 same-direction family-held-out result would justify freezing a full synthetic classifier and testing it on the already-rendered fresh 12-pair holdout before any reviewed-real replay."
+  },
+  "feature": {
+    "detector_shape": [
+      384,
+      640
+    ],
+    "per_role_transition": "post_mean-minus-pre_mean and post_max-minus-pre_mean",
+    "per_scale_spatial_summary": "channel mean, max, RMS maps",
+    "post_window_ms": 1500.0,
+    "pre_window_ms": 800.0,
+    "roles": "source and destination concatenated and L2 normalized",
+    "source": "exact backbone-transition-spatial-runtime-v1 feature",
+    "spatial_grid": [
+      4,
+      6
+    ]
+  },
+  "helper_path": "pipeline/passage/experiment/backbone_transition_information/spatial_ridge_probe.py",
+  "helper_sha256": "11e5dd8b1fc4b68ad45d6ba902507576b2c2d1f4c674224314cf3b0a574ed378",
+  "kind": "passage_backbone_transition_spatial_ridge_v1_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Is the remaining false-control debt caused by the nearest-centroid decision rule rather than overlap in the coarse spatial frozen-YOLO representation?",
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "spatial_helper_path": "pipeline/passage/experiment/backbone_transition_information/spatial_runtime_probe.py",
+  "spatial_helper_sha256": "86967d3efabcec1eb92bf46dbfd76c334358aeef670ee94d840d01a284b7756f",
+  "status": "frozen_before_consumed_render_feature_extraction"
+}

@@ -1,0 +1,16 @@
+{
+  "after_sha256": "72acefac8324c98455ca47524868be1faf311479313e2f27ec2c1e9105e3a43a",
+  "before_sha256": "575d69af29c84c976c66b5b6373fd4c18fb332b683640b74c4983f7f63d8af9c",
+  "change": "Rewrite frozen JSON as UTF-8 without BOM; semantic JSON payload unchanged.",
+  "date": "2026-11-10",
+  "decision": "accepted_technical_repair",
+  "failure_stage": "pre_generation_freeze_parse",
+  "fresh_worlds_generated_before_failure": 0,
+  "helper_binding_unchanged": true,
+  "helper_sha256": "f7441930750a8fe13e2df81ef44f667044e6400eb8aec02b76a5b8d8f9026e9c",
+  "kind": "passage_matched_event_set_v3_freeze_technical_repair",
+  "optimizer_steps_before_failure": 0,
+  "schema_version": 1,
+  "scientific_protocol_unchanged": true,
+  "seeds_consumed": false
+}

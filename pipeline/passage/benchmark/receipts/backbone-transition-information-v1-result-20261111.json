@@ -1,0 +1,243 @@
+{
+  "comparisons": [
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.24716129899024963,
+      "name": "edge-camera-2026119101",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.73490309715271,
+      "name": "edge-camera-2026119105",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.34382301568984985,
+      "name": "geometry-occlusion-2026118101",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.2833408713340759,
+      "name": "geometry-occlusion-2026118105",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.0,
+      "name": "count-stream-2026114501",
+      "positive_ordered": false,
+      "same_direction": true,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.0,
+      "name": "count-stream-2026114503",
+      "positive_ordered": false,
+      "same_direction": true,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.0,
+      "name": "count-stream-2026114505",
+      "positive_ordered": false,
+      "same_direction": false,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.0,
+      "name": "count-stream-2026114511",
+      "positive_ordered": false,
+      "same_direction": false,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.0,
+      "name": "count-stream-2026114513",
+      "positive_ordered": false,
+      "same_direction": true,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": -0.03876855596899986,
+      "name": "count-stream-2026114517",
+      "positive_ordered": false,
+      "same_direction": false,
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.6679311990737915,
+      "name": "quiet-burst-2026116101",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.4351855516433716,
+      "name": "quiet-burst-2026116103",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.48104631900787354,
+      "name": "quiet-burst-2026116107",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.5078734159469604,
+      "name": "quiet-burst-2026116111",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.5141277313232422,
+      "name": "viewpoint-diversity-2026125001",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.5258122682571411,
+      "name": "viewpoint-diversity-2026125005",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.15814757347106934,
+      "name": "viewpoint-diversity-2026125009",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.4402880072593689,
+      "name": "viewpoint-diversity-2026125013",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.5006810426712036,
+      "name": "viewpoint-diversity-2026125017",
+      "positive_ordered": true,
+      "same_direction": false,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "control_type": "second_retreat",
+      "cosine_to_training_direction": 0.355917751789093,
+      "name": "viewpoint-diversity-2026125021",
+      "positive_ordered": true,
+      "same_direction": true,
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "criterion": {
+    "no_source_family_all_loss": true,
+    "same_direction_pairs_required": 10,
+    "same_direction_wins_min": 8,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "decision": "close_backbone_transition_information",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "feature": {
+    "backbone": "YOLO26n one2many feats before detector decisions",
+    "cross_family_score": "cosine against mean unit pair direction from all other source families",
+    "detector_shape": [
+      384,
+      640
+    ],
+    "pair_projection": "unit positive-minus-control vector",
+    "per_frame": "per-scale global spatial mean and max, concatenated",
+    "per_role": "pre mean, post mean, post max, post-minus-pre",
+    "post_window_ms": 1000,
+    "pre_window_ms": 800,
+    "roles": "source and destination concatenated"
+  },
+  "kind": "passage_backbone_transition_information_v1_result",
+  "policy": "Consumed rendered information gate only. Frozen detector features; leave-one-source-family-out paired direction; no threshold search, runtime event emission, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "pairs": 1,
+        "wins": 1
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "pairs": 2,
+        "wins": 2
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "pairs": 3,
+        "wins": 0
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "pairs": 1,
+        "wins": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "pairs": 3,
+        "wins": 3
+      }
+    },
+    "eligible_pairs": 20,
+    "same_direction_pairs": 10,
+    "same_direction_wins": 7,
+    "source_family_all_loss": true
+  },
+  "synthetic_only": true
+}

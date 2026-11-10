@@ -1,0 +1,125 @@
+﻿{
+    "schema_version":  1,
+    "kind":  "passage_research_checkpoint",
+    "date":  "2026-11-11",
+    "baseline":  {
+                     "model":  "P065",
+                     "tp":  232,
+                     "fp":  24,
+                     "fn":  35,
+                     "precision":  0.9063,
+                     "recall":  0.8689
+                 },
+    "goal":  {
+                 "first_precision":  0.96,
+                 "first_recall":  0.93,
+                 "final_precision":  0.99,
+                 "final_recall":  0.95
+             },
+    "results":  {
+                    "v3":  {
+                               "path":  "pipeline/passage/benchmark/receipts/backbone-transition-information-v3-result-20261111.json",
+                               "sha256":  "64a4341e747e5c4f54f7192c1d7f3e8e7f6e4395970dc3c02b6d596662d54286",
+                               "decision":  "backbone_transition_information_pass",
+                               "summary":  {
+                                               "by_source":  {
+                                                                 "camera-edge-training-source-20261110.json":  {
+                                                                                                                   "pairs":  1,
+                                                                                                                   "wins":  1
+                                                                                                               },
+                                                                 "geometry-occlusion-independent-source-20261110.json":  {
+                                                                                                                             "pairs":  2,
+                                                                                                                             "wins":  2
+                                                                                                                         },
+                                                                 "local-motion-count-stream-source-freeze-20261110.json":  {
+                                                                                                                               "pairs":  3,
+                                                                                                                               "wins":  3
+                                                                                                                           },
+                                                                 "quiet-burst-physical-source-20261110.json":  {
+                                                                                                                   "pairs":  1,
+                                                                                                                   "wins":  1
+                                                                                                               },
+                                                                 "viewpoint-diversity-source-freeze-20261110.json":  {
+                                                                                                                         "pairs":  3,
+                                                                                                                         "wins":  3
+                                                                                                                     }
+                                                             },
+                                               "eligible_pairs":  20,
+                                               "same_direction_pairs":  10,
+                                               "same_direction_wins":  10,
+                                               "source_family_all_loss":  false
+                                           }
+                           },
+                    "runtime_v2":  {
+                                       "path":  "pipeline/passage/benchmark/receipts/backbone-transition-runtime-style-v2-result-20261111.json",
+                                       "sha256":  "d1abafe352c2c567892641f5305692e56dbbf9390d96ac212a680a1ea2089add",
+                                       "decision":  "close_runtime_style_backbone_information",
+                                       "summary":  {
+                                                       "arms":  40,
+                                                       "by_source":  {
+                                                                         "camera-edge-training-source-20261110.json":  {
+                                                                                                                           "control_fp":  0,
+                                                                                                                           "controls":  2,
+                                                                                                                           "same_direction_positive":  1,
+                                                                                                                           "same_direction_tp":  1
+                                                                                                                       },
+                                                                         "geometry-occlusion-independent-source-20261110.json":  {
+                                                                                                                                     "control_fp":  0,
+                                                                                                                                     "controls":  2,
+                                                                                                                                     "same_direction_positive":  2,
+                                                                                                                                     "same_direction_tp":  2
+                                                                                                                                 },
+                                                                         "local-motion-count-stream-source-freeze-20261110.json":  {
+                                                                                                                                       "control_fp":  1,
+                                                                                                                                       "controls":  6,
+                                                                                                                                       "same_direction_positive":  3,
+                                                                                                                                       "same_direction_tp":  3
+                                                                                                                                   },
+                                                                         "quiet-burst-physical-source-20261110.json":  {
+                                                                                                                           "control_fp":  0,
+                                                                                                                           "controls":  4,
+                                                                                                                           "same_direction_positive":  1,
+                                                                                                                           "same_direction_tp":  1
+                                                                                                                       },
+                                                                         "viewpoint-diversity-source-freeze-20261110.json":  {
+                                                                                                                                 "control_fp":  1,
+                                                                                                                                 "controls":  6,
+                                                                                                                                 "same_direction_positive":  3,
+                                                                                                                                 "same_direction_tp":  3
+                                                                                                                             }
+                                                                     },
+                                                       "control_arms":  20,
+                                                       "control_fp":  2,
+                                                       "positive_arms":  20,
+                                                       "same_direction_positive":  10,
+                                                       "same_direction_tp":  10,
+                                                       "source_family_all_same_direction_loss":  false
+                                                   }
+                                   }
+                },
+    "technical_receipts":  [
+                               {
+                                   "path":  "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v1-technical-repair-20261111.json",
+                                   "sha256":  "f2d467f959f5a62ed81cc914db729ac0a51dcb41c728736d6881d61a63ddf057"
+                               },
+                               {
+                                   "path":  "pipeline/passage/benchmark/receipts/backbone-transition-information-v1-technical-repair-20261111.json",
+                                   "sha256":  "9b062448c240cccd14cdb99b154a55ee337892d74dd755e2909e57cec68796a7"
+                               },
+                               {
+                                   "path":  "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v1-technical-invalidation-20261111.json",
+                                   "sha256":  "74ae96a413f73d4ad04da6e62820288c0b3d3134d85a7f77c53fd008e9f87aae"
+                               }
+                           ],
+    "active_jobs":  [
+
+                    ],
+    "next_action":  "continue_r3d_or_other_temporal_representation",
+    "fresh_real_policy":  "Keep Nov 10-13 primary and Nov 16-20 backup prediction-blind until independent truth is frozen.",
+    "production_action":  "none_P065_retained",
+    "notes":  [
+                  "v2 backbone timing is invalid because source-receipt truth is already sliced manifest-local.",
+                  "The old fresh-v1 12/12 score is diagnostic only because it used the invalid v2 consumed-source direction; that holdout is consumed.",
+                  "Do not threshold-tune consumed synthetic holdouts or use reviewed real for selection."
+              ]
+}

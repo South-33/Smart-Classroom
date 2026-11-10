@@ -1,0 +1,103 @@
+{
+  "both_directions_matched": 8,
+  "date": "2026-11-11",
+  "decision": "reject_nearby_confidence_arbitration",
+  "generated_worlds": 60,
+  "kind": "passage_direction_arbitration_counterflow_v1_result",
+  "legitimate_pairs_inside_arbitration_window": 8,
+  "opposite_close_worlds": 10,
+  "pair_window_ms": 1100.0,
+  "policy": "Fresh synthetic falsification only. No event suppression, cutoff fitting, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 467.31100000000015,
+      "event_gap_ms": 433.56399999999985,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 403.1767590217005,
+      "world_id": "direction-arbitration-v1-0000"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 266.1700000000001,
+      "event_gap_ms": 233.7909999999997,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 270.51241513917057,
+      "world_id": "direction-arbitration-v1-0006"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 393.453,
+      "event_gap_ms": 394.0010000000002,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 395.0106199179645,
+      "world_id": "direction-arbitration-v1-0012"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 131.51399999999967,
+      "event_gap_ms": 164.73799999999983,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 248.68242879440368,
+      "world_id": "direction-arbitration-v1-0018"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 400.59900000000016,
+      "event_gap_ms": 400.6379999999999,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 369.06731265646977,
+      "world_id": "direction-arbitration-v1-0024"
+    },
+    {
+      "both_directions_matched": false,
+      "matched_truths": 1,
+      "truth_gap_ms": 339.4383833453171,
+      "world_id": "direction-arbitration-v1-0030"
+    },
+    {
+      "both_directions_matched": false,
+      "matched_truths": 1,
+      "truth_gap_ms": 370.37335468837045,
+      "world_id": "direction-arbitration-v1-0036"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 832.1100000000001,
+      "event_gap_ms": 864.1640000000002,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 497.93913758158624,
+      "world_id": "direction-arbitration-v1-0042"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 664.3490000000002,
+      "event_gap_ms": 664.6019999999999,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 443.928153519169,
+      "world_id": "direction-arbitration-v1-0048"
+    },
+    {
+      "both_directions_matched": true,
+      "emitted_gap_ms": 1234.2640000000001,
+      "event_gap_ms": 269.29100000000017,
+      "inside_arbitration_window": true,
+      "matched_truths": 2,
+      "truth_gap_ms": 543.8804926991752,
+      "world_id": "direction-arbitration-v1-0054"
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026150801,
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true
+}

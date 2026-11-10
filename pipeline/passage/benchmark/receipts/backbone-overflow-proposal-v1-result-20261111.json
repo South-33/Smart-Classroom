@@ -1,0 +1,557 @@
+{
+  "comparisons": [
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 5012.774438,
+      "label": 1,
+      "name": "edge-camera-2026119101",
+      "observations": 79,
+      "overflow_probability": 0.398247,
+      "p065_same_direction_events": 2,
+      "peer_ms": 4400.0,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 853.892562,
+      "proposal_from_peer_ms": 1466.6670000000004,
+      "proposal_ms": 5866.667,
+      "score": 0.13351094722747803,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 5012.774438,
+      "label": 0,
+      "name": "edge-camera-2026119101",
+      "observations": 99,
+      "overflow_probability": 0.300763,
+      "p065_same_direction_events": 2,
+      "peer_ms": 4400.0,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": 520.5585619999993,
+      "proposal_from_peer_ms": 1133.3329999999996,
+      "proposal_ms": 5533.333,
+      "score": -0.14669883251190186,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "camera-edge-training-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 5090.408039,
+      "label": 1,
+      "name": "geometry-occlusion-2026118101",
+      "observations": 73,
+      "overflow_probability": 0.245164,
+      "p065_same_direction_events": 2,
+      "peer_ms": 4400.0,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 776.2589610000005,
+      "proposal_from_peer_ms": 1466.6670000000004,
+      "proposal_ms": 5866.667,
+      "score": 0.1524028778076172,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 5090.408039,
+      "label": 0,
+      "name": "geometry-occlusion-2026118101",
+      "observations": 95,
+      "overflow_probability": 0.192923,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4400.0,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": 642.9249609999997,
+      "proposal_from_peer_ms": 1333.3329999999996,
+      "proposal_ms": 5733.333,
+      "score": -0.18298333883285522,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 4937.113916,
+      "label": 1,
+      "name": "geometry-occlusion-2026118105",
+      "observations": 125,
+      "overflow_probability": 0.320132,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4400.0,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 329.5530840000001,
+      "proposal_from_peer_ms": 866.6670000000004,
+      "proposal_ms": 5266.667,
+      "score": 0.12349623441696167,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 4937.113916,
+      "label": 0,
+      "name": "geometry-occlusion-2026118105",
+      "observations": 102,
+      "overflow_probability": 0.248912,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4400.0,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 662.8860839999998,
+      "proposal_from_peer_ms": 1200.0,
+      "proposal_ms": 5600.0,
+      "score": 0.06046596169471741,
+      "search_window_ms": [
+        2900.0,
+        5900.0
+      ],
+      "source_receipt": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 2533.333333,
+      "label": 1,
+      "name": "count-stream-2026114501",
+      "observations": 116,
+      "overflow_probability": 0.081184,
+      "p065_same_direction_events": 1,
+      "peer_ms": 1933.333333,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 533.3336669999999,
+      "proposal_from_peer_ms": 1133.3336669999999,
+      "proposal_ms": 3066.667,
+      "score": 0.18775010108947754,
+      "search_window_ms": [
+        800.0,
+        3233.3333329999996
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 2533.333333,
+      "label": 0,
+      "name": "count-stream-2026114501",
+      "observations": 165,
+      "overflow_probability": 0.12082,
+      "p065_same_direction_events": 0,
+      "peer_ms": 1933.333333,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": 666.666667,
+      "proposal_from_peer_ms": 1266.666667,
+      "proposal_ms": 3200.0,
+      "score": -0.14522886276245117,
+      "search_window_ms": [
+        800.0,
+        3233.3333329999996
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 2607.943261,
+      "label": 1,
+      "name": "count-stream-2026114503",
+      "observations": 149,
+      "overflow_probability": 0.251556,
+      "p065_same_direction_events": 1,
+      "peer_ms": 1933.333333,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": -7.943260999999893,
+      "proposal_from_peer_ms": 666.666667,
+      "proposal_ms": 2600.0,
+      "score": -0.13957977294921875,
+      "search_window_ms": [
+        800.0,
+        3366.6666670000004
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 2607.943261,
+      "label": 0,
+      "name": "count-stream-2026114503",
+      "observations": 154,
+      "overflow_probability": 0.263199,
+      "p065_same_direction_events": 1,
+      "peer_ms": 1933.333333,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": -7.943260999999893,
+      "proposal_from_peer_ms": 666.666667,
+      "proposal_ms": 2600.0,
+      "score": -0.17428112030029297,
+      "search_window_ms": [
+        800.0,
+        3366.6666670000004
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 3133.333333,
+      "label": 1,
+      "name": "count-stream-2026114513",
+      "observations": 119,
+      "overflow_probability": 0.07069,
+      "p065_same_direction_events": 1,
+      "peer_ms": 1933.333333,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": -200.00033299999996,
+      "proposal_from_peer_ms": 999.999667,
+      "proposal_ms": 2933.333,
+      "score": 0.09135648608207703,
+      "search_window_ms": [
+        800.0,
+        3433.333333
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "entry",
+      "extra_truth_ms_diagnostic": 3133.333333,
+      "label": 0,
+      "name": "count-stream-2026114513",
+      "observations": 156,
+      "overflow_probability": 0.064708,
+      "p065_same_direction_events": 0,
+      "peer_ms": 1933.333333,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": -200.00033299999996,
+      "proposal_from_peer_ms": 999.999667,
+      "proposal_ms": 2933.333,
+      "score": -0.11671340465545654,
+      "search_window_ms": [
+        800.0,
+        3433.333333
+      ],
+      "source_receipt": "local-motion-count-stream-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 6841.252291,
+      "label": 1,
+      "name": "quiet-burst-2026116107",
+      "observations": 91,
+      "overflow_probability": 0.306707,
+      "p065_same_direction_events": 2,
+      "peer_ms": 5600.0,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": -507.91929100000016,
+      "proposal_from_peer_ms": 733.3329999999996,
+      "proposal_ms": 6333.333,
+      "score": 0.08431851863861084,
+      "search_window_ms": [
+        4100.0,
+        7100.0
+      ],
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 6841.252291,
+      "label": 0,
+      "name": "quiet-burst-2026116107",
+      "observations": 115,
+      "overflow_probability": 0.306707,
+      "p065_same_direction_events": 2,
+      "peer_ms": 5600.0,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": -507.91929100000016,
+      "proposal_from_peer_ms": 733.3329999999996,
+      "proposal_ms": 6333.333,
+      "score": -0.02870398759841919,
+      "search_window_ms": [
+        4100.0,
+        7100.0
+      ],
+      "source_receipt": "quiet-burst-physical-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 3339.830548,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125005",
+      "observations": 98,
+      "overflow_probability": 0.36373,
+      "p065_same_direction_events": 2,
+      "peer_ms": 4270.473351,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 726.836452,
+      "proposal_from_peer_ms": -203.80635099999972,
+      "proposal_ms": 4066.667,
+      "score": 0.10293698310852051,
+      "search_window_ms": [
+        2770.4733509999996,
+        5770.473351
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": false,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 3339.830548,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125005",
+      "observations": 116,
+      "overflow_probability": 0.22967,
+      "p065_same_direction_events": 0,
+      "peer_ms": 4270.473351,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 1193.5024519999997,
+      "proposal_from_peer_ms": 262.859649,
+      "proposal_ms": 4533.333,
+      "score": 0.0030280351638793945,
+      "search_window_ms": [
+        2770.4733509999996,
+        5770.473351
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 4916.379114,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125013",
+      "observations": 110,
+      "overflow_probability": 0.327943,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4147.872355,
+      "prediction": 1,
+      "proposal_error_to_extra_ms_diagnostic": 483.6208859999997,
+      "proposal_from_peer_ms": 1252.1276449999996,
+      "proposal_ms": 5400.0,
+      "score": 0.2517039179801941,
+      "search_window_ms": [
+        2647.8723550000004,
+        5647.872355
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 4916.379114,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125013",
+      "observations": 118,
+      "overflow_probability": 0.300048,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4147.872355,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": -49.71211399999993,
+      "proposal_from_peer_ms": 718.794645,
+      "proposal_ms": 4866.667,
+      "score": -0.0510554313659668,
+      "search_window_ms": [
+        2647.8723550000004,
+        5647.872355
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "correct": false,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 3875.942167,
+      "label": 1,
+      "name": "viewpoint-diversity-2026125021",
+      "observations": 84,
+      "overflow_probability": 0.335845,
+      "p065_same_direction_events": 2,
+      "peer_ms": 4386.01856,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": 724.0578329999998,
+      "proposal_from_peer_ms": 213.98143999999957,
+      "proposal_ms": 4600.0,
+      "score": -0.06568670272827148,
+      "search_window_ms": [
+        2886.0185600000004,
+        5886.01856
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    },
+    {
+      "arm": "control",
+      "correct": true,
+      "direction": "exit",
+      "extra_truth_ms_diagnostic": 3875.942167,
+      "label": 0,
+      "name": "viewpoint-diversity-2026125021",
+      "observations": 102,
+      "overflow_probability": 0.334954,
+      "p065_same_direction_events": 1,
+      "peer_ms": 4386.01856,
+      "prediction": 0,
+      "proposal_error_to_extra_ms_diagnostic": 990.7248330000002,
+      "proposal_from_peer_ms": 480.64843999999994,
+      "proposal_ms": 4866.667,
+      "score": -0.03428173065185547,
+      "search_window_ms": [
+        2886.0185600000004,
+        5886.01856
+      ],
+      "source_receipt": "viewpoint-diversity-source-freeze-20261110.json"
+    }
+  ],
+  "criterion": {
+    "control_fp_max": 0,
+    "control_required": 10,
+    "no_source_family_all_loss": true,
+    "pairs_required": 10,
+    "positive_required": 10,
+    "positive_tp_min": 8,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "decision": "close_overflow_proposal_visual_verifier",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "feature": {
+    "classifier": "leave-one-source-family-out nearest cosine centroid; positive iff cosine-to-positive > cosine-to-control",
+    "clock": "proposal and source truth timestamps are sliced render-manifest local; no world_clock_start subtraction",
+    "detector_shape": [
+      384,
+      640
+    ],
+    "frozen_backbone": "YOLO26n one2many pre-head feature maps",
+    "per_frame": "per-scale spatial mean and max concatenated",
+    "runtime_feature": "for source and destination roles: post_mean-minus-pre_mean plus post_max-minus-pre_mean; concatenate and L2 normalize",
+    "visual_center": "P065 proposal timestamp, never the extra truth timestamp"
+  },
+  "helper_sha256": "3f9936db9689d6055c15199d3cc6c0ec7303d28d199400b89f33e34520849382",
+  "kind": "passage_backbone_overflow_proposal_v1_result",
+  "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "policy": "Consumed same-direction synthetic information gate. Frozen P065 proposes one candidate time from its own overflow score stream around the shared accepted-peer proxy; the clock-corrected frozen backbone verifies only that proposed time. Complete source families are held out. The extra truth is diagnostic only and never selects the proposal or visual window. No threshold search, fresh source, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "production_detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "production_pose_sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+  "production_tracker_sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+  "proposal": {
+    "anchor": "nearest shared same-direction truth crossing, used only as an offline proxy for the already accepted P065 peer",
+    "candidate_signal": "direction-specific frozen P065 overflow probability",
+    "exclude_ms_from_peer": 150.0,
+    "exclude_source": "production PEAK_REFRACTORY_MS",
+    "overflow_threshold": null,
+    "search_ms_from_peer": [
+      -1500.0,
+      1500.0
+    ],
+    "selection": "highest overflow probability among runtime score samples satisfying the frozen search and support constraints",
+    "visual_support_required_ms": [
+      -800.0,
+      1500.0
+    ]
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline\\passage\\benchmark\\receipts\\viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "summary": {
+    "by_source": {
+      "camera-edge-training-source-20261110.json": {
+        "controls": 1,
+        "fp": 0,
+        "positive": 1,
+        "tp": 1
+      },
+      "geometry-occlusion-independent-source-20261110.json": {
+        "controls": 2,
+        "fp": 1,
+        "positive": 2,
+        "tp": 2
+      },
+      "local-motion-count-stream-source-freeze-20261110.json": {
+        "controls": 3,
+        "fp": 0,
+        "positive": 3,
+        "tp": 2
+      },
+      "quiet-burst-physical-source-20261110.json": {
+        "controls": 1,
+        "fp": 0,
+        "positive": 1,
+        "tp": 1
+      },
+      "viewpoint-diversity-source-freeze-20261110.json": {
+        "controls": 3,
+        "fp": 1,
+        "positive": 3,
+        "tp": 2
+      }
+    },
+    "controls": 10,
+    "fp": 2,
+    "positive": 10,
+    "source_family_all_positive_loss": false,
+    "tp": 8
+  },
+  "synthetic_only": true,
+  "v3_helper_sha256": "e9198d37b0c1a9f4e720bf6740a80dc3b93d013175b700dab1466a60f8d6b31b"
+}

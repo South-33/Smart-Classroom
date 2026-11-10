@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_close_count_pretracker_scope",
+  "date": "2026-11-11",
+  "decision": "pretracker_proposal_rebuild_out_of_scope_for_close_count",
+  "question": "Could carrying raw detector proposals around TrackTrack plausibly recover the 12 reviewed close-count P065 misses?",
+  "reviewed_real_used": true,
+  "evaluation_stage": "historical_consumed_failure_diagnosis_only",
+  "close_count_slice": {
+    "definition": "P065 false-negative truth with a correctly counted same-direction truth midpoint within 3000 ms in the same aggregate reviewed session",
+    "misses": 12,
+    "sessions": 9,
+    "raw_proposal_backed_misses_in_slice": 0
+  },
+  "raw_detector_audit": {
+    "source_receipt": "pipeline/passage/benchmark/receipts/p065-raw-person-handoff-census-20261109.json",
+    "reviewed_false_negatives": 35,
+    "false_negatives_with_untracked_raw_person_proposal": 2,
+    "proposal_backed_false_negative_sessions": [
+      "20261102_154149_abbea579",
+      "20261105_073819_8e1d2510"
+    ],
+    "close_count_overlap": 0
+  },
+  "interpretation": "The raw detector channel can still matter for other errors, but it has no observed direct scope on the 12 retained close-count misses. Do not rebuild Passage around untracked detector proposals to solve this close-count mechanism.",
+  "next": "The remaining close-count evidence is either already in tracked/packed observations but not safely owned, or in pixels outside the detector representation. Since post-tracker count, route, endpoint, assignment and relative-score mechanisms all repeated false-event debt, change representation rather than fit another ownership head.",
+  "production_action": "none_P065_retained"
+}

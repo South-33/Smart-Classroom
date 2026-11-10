@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "passage_backbone_transition_spatial_clock_invalidation",
+  "date": "2026-11-11",
+  "decision": "invalidate_spatial_runtime_v1_and_spatial_ridge_v1_for_qualification",
+  "reason": "backbone_transition_information/spatial_runtime_probe.py imports probe_v2 and its _scene_feature subtracts diagnostic_window.world_clock_start_ms from source-receipt truth timestamps that are already on the sliced render-manifest local clock. local-motion-count-stream has nonzero slice starts, so that family is double-shifted. spatial_ridge_probe.py reuses spatial_runtime_probe._scene_feature directly and therefore inherits the same clock error.",
+  "affected": [
+    "pipeline/passage/benchmark/receipts/backbone-transition-spatial-runtime-v1-freeze-20261111.json",
+    "pipeline/passage/benchmark/receipts/backbone-transition-spatial-runtime-v1-result-20261111.json",
+    "pipeline/passage/benchmark/receipts/backbone-transition-spatial-ridge-v1-freeze-20261111.json",
+    "pipeline/passage/benchmark/receipts/backbone-transition-spatial-ridge-v1-result-20261111.json (if produced)"
+  ],
+  "authoritative_clock_contract": "Source receipt truth timestamp is sliced render-manifest local. Do not subtract world_clock_start_ms. See backbone-transition-information-v3-freeze/result.",
+  "scientific_change_allowed_for_repair": "Clock interpretation only. Keep the 4x6 spatial feature, 800/1500 ms windows, source families, leave-one-source-family-out protocol, classifier choice and zero-control-FP acceptance unchanged for a corrected rerun.",
+  "next_action": "Do not qualify any spatial runtime or ridge result from the affected lineage. If the prediction-blind fresh v3 pairwise holdout still supports the clock-corrected backbone direction, rerun the arm-independent spatial gate on the manifest-local clock before any candidate training.",
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained"
+}

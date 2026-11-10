@@ -1,0 +1,506 @@
+{
+  "checks": {
+    "all_seeds_matched_one_zero_fp": false,
+    "all_seeds_matched_two_tp_ge_10": false,
+    "all_seeds_v4_false_single_zero_fp": false
+  },
+  "date": "2026-11-11",
+  "decision": "close_endpoint_set_representation",
+  "dev_rows": 94,
+  "helper_sha256": "07c7ee661dea92cf72ef0c7a39ef0e59352e955ed4b9573649ffe551ace2d684",
+  "interpretation": "Pass means individual anonymous source-loss endpoints contain a robust multiplicity safety signal on the consumed v4 populations; it only authorizes a fresh-seed candidate architecture. Fail closes this representation before fresh candidate seeds are consumed.",
+  "kind": "passage_source_endpoint_set_information_v1_result",
+  "model_seeds": [
+    2026150601,
+    2026150602,
+    2026150603,
+    2026150604,
+    2026150605
+  ],
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "class_weight": "negative_count / positive_count from consumed train rows",
+    "classifier": "48-hidden binary >=2 exits head",
+    "data_role": "consumed v4 synthetic train/dev populations for information diagnosis only",
+    "decision_boundary": 0.5,
+    "dev_matched_seed": 2026150431,
+    "dev_seed": 2026150421,
+    "endpoint_feature_dim": 10,
+    "endpoint_features": [
+      "relative_time",
+      "cx",
+      "cy",
+      "height",
+      "confidence",
+      "association_cost",
+      "association_margin",
+      "vx_750_over_height",
+      "vh_750",
+      "observed_span"
+    ],
+    "epochs": 30,
+    "families": [
+      "multi_crossing",
+      "continuous_stream",
+      "local_multiplicity",
+      "handoff_robustness",
+      "tangential_edge_transfer",
+      "matched_close_occlusion"
+    ],
+    "inside_loss_endpoints_only": true,
+    "learning_rate": 0.001,
+    "max_endpoints": 16,
+    "model_seeds": [
+      2026150601,
+      2026150602,
+      2026150603,
+      2026150604,
+      2026150605
+    ],
+    "owner_meta_dim": 3,
+    "reviewed_real_used": false,
+    "runtime_event_emission": false,
+    "set_encoder": "shared point MLP followed by sum, mean and max plus endpoint count",
+    "threshold_search": false,
+    "train_matched_seed": 2026150411,
+    "train_seed": 2026150401,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "runs": [
+    {
+      "auc": 0.8663003663003663,
+      "local_double": {
+        "fn": 0,
+        "fp": 0,
+        "n": 10,
+        "tn": 0,
+        "tp": 10
+      },
+      "local_single": {
+        "fn": 0,
+        "fp": 2,
+        "n": 11,
+        "tn": 9,
+        "tp": 0
+      },
+      "matched_one": {
+        "fn": 0,
+        "fp": 0,
+        "n": 12,
+        "tn": 12,
+        "tp": 0
+      },
+      "matched_two": {
+        "fn": 5,
+        "fp": 0,
+        "n": 12,
+        "tn": 0,
+        "tp": 7
+      },
+      "overall": {
+        "fn": 6,
+        "fp": 10,
+        "n": 94,
+        "tn": 42,
+        "tp": 36
+      },
+      "seed": 2026150601,
+      "tangential": {
+        "fn": 0,
+        "fp": 2,
+        "n": 8,
+        "tn": 6,
+        "tp": 0
+      },
+      "train_loss": 0.5902233123779297,
+      "v4_false_single": {
+        "fn": 0,
+        "fp": 1,
+        "n": 6,
+        "tn": 5,
+        "tp": 0
+      },
+      "v4_false_single_scores": [
+        {
+          "burst_index": 1,
+          "score": 0.4823567271232605,
+          "world_id": "burst-event-set-dev-multi-crossing-0013"
+        },
+        {
+          "burst_index": 1,
+          "score": 0.49476611614227295,
+          "world_id": "burst-event-set-dev-multi-crossing-0049"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4967525601387024,
+          "world_id": "burst-event-set-dev-continuous-stream-0021"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4888080060482025,
+          "world_id": "burst-event-set-dev-local-multiplicity-0051"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4544871747493744,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.5752953886985779,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+        }
+      ]
+    },
+    {
+      "auc": 0.8136446886446886,
+      "local_double": {
+        "fn": 0,
+        "fp": 0,
+        "n": 10,
+        "tn": 0,
+        "tp": 10
+      },
+      "local_single": {
+        "fn": 0,
+        "fp": 5,
+        "n": 11,
+        "tn": 6,
+        "tp": 0
+      },
+      "matched_one": {
+        "fn": 0,
+        "fp": 1,
+        "n": 12,
+        "tn": 11,
+        "tp": 0
+      },
+      "matched_two": {
+        "fn": 7,
+        "fp": 0,
+        "n": 12,
+        "tn": 0,
+        "tp": 5
+      },
+      "overall": {
+        "fn": 8,
+        "fp": 17,
+        "n": 94,
+        "tn": 35,
+        "tp": 34
+      },
+      "seed": 2026150602,
+      "tangential": {
+        "fn": 0,
+        "fp": 2,
+        "n": 8,
+        "tn": 6,
+        "tp": 0
+      },
+      "train_loss": 0.6431911587715149,
+      "v4_false_single": {
+        "fn": 0,
+        "fp": 1,
+        "n": 6,
+        "tn": 5,
+        "tp": 0
+      },
+      "v4_false_single_scores": [
+        {
+          "burst_index": 1,
+          "score": 0.4532712697982788,
+          "world_id": "burst-event-set-dev-multi-crossing-0013"
+        },
+        {
+          "burst_index": 1,
+          "score": 0.4878566861152649,
+          "world_id": "burst-event-set-dev-multi-crossing-0049"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.48452669382095337,
+          "world_id": "burst-event-set-dev-continuous-stream-0021"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.46975064277648926,
+          "world_id": "burst-event-set-dev-local-multiplicity-0051"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.46813663840293884,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.5207081437110901,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+        }
+      ]
+    },
+    {
+      "auc": 0.86492673992674,
+      "local_double": {
+        "fn": 0,
+        "fp": 0,
+        "n": 10,
+        "tn": 0,
+        "tp": 10
+      },
+      "local_single": {
+        "fn": 0,
+        "fp": 4,
+        "n": 11,
+        "tn": 7,
+        "tp": 0
+      },
+      "matched_one": {
+        "fn": 0,
+        "fp": 0,
+        "n": 12,
+        "tn": 12,
+        "tp": 0
+      },
+      "matched_two": {
+        "fn": 6,
+        "fp": 0,
+        "n": 12,
+        "tn": 0,
+        "tp": 6
+      },
+      "overall": {
+        "fn": 7,
+        "fp": 15,
+        "n": 94,
+        "tn": 37,
+        "tp": 35
+      },
+      "seed": 2026150603,
+      "tangential": {
+        "fn": 0,
+        "fp": 2,
+        "n": 8,
+        "tn": 6,
+        "tp": 0
+      },
+      "train_loss": 0.5892026424407959,
+      "v4_false_single": {
+        "fn": 0,
+        "fp": 1,
+        "n": 6,
+        "tn": 5,
+        "tp": 0
+      },
+      "v4_false_single_scores": [
+        {
+          "burst_index": 1,
+          "score": 0.42564740777015686,
+          "world_id": "burst-event-set-dev-multi-crossing-0013"
+        },
+        {
+          "burst_index": 1,
+          "score": 0.4507780969142914,
+          "world_id": "burst-event-set-dev-multi-crossing-0049"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4731895625591278,
+          "world_id": "burst-event-set-dev-continuous-stream-0021"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.43466028571128845,
+          "world_id": "burst-event-set-dev-local-multiplicity-0051"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.41525664925575256,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.5331775546073914,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+        }
+      ]
+    },
+    {
+      "auc": 0.8493589743589743,
+      "local_double": {
+        "fn": 0,
+        "fp": 0,
+        "n": 10,
+        "tn": 0,
+        "tp": 10
+      },
+      "local_single": {
+        "fn": 0,
+        "fp": 6,
+        "n": 11,
+        "tn": 5,
+        "tp": 0
+      },
+      "matched_one": {
+        "fn": 0,
+        "fp": 0,
+        "n": 12,
+        "tn": 12,
+        "tp": 0
+      },
+      "matched_two": {
+        "fn": 1,
+        "fp": 0,
+        "n": 12,
+        "tn": 0,
+        "tp": 11
+      },
+      "overall": {
+        "fn": 2,
+        "fp": 19,
+        "n": 94,
+        "tn": 33,
+        "tp": 40
+      },
+      "seed": 2026150604,
+      "tangential": {
+        "fn": 0,
+        "fp": 2,
+        "n": 8,
+        "tn": 6,
+        "tp": 0
+      },
+      "train_loss": 0.6415426731109619,
+      "v4_false_single": {
+        "fn": 0,
+        "fp": 1,
+        "n": 6,
+        "tn": 5,
+        "tp": 0
+      },
+      "v4_false_single_scores": [
+        {
+          "burst_index": 1,
+          "score": 0.4662454426288605,
+          "world_id": "burst-event-set-dev-multi-crossing-0013"
+        },
+        {
+          "burst_index": 1,
+          "score": 0.49770069122314453,
+          "world_id": "burst-event-set-dev-multi-crossing-0049"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.49623948335647583,
+          "world_id": "burst-event-set-dev-continuous-stream-0021"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.46906718611717224,
+          "world_id": "burst-event-set-dev-local-multiplicity-0051"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.45797064900398254,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.5131338238716125,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+        }
+      ]
+    },
+    {
+      "auc": 0.8566849816849816,
+      "local_double": {
+        "fn": 0,
+        "fp": 0,
+        "n": 10,
+        "tn": 0,
+        "tp": 10
+      },
+      "local_single": {
+        "fn": 0,
+        "fp": 4,
+        "n": 11,
+        "tn": 7,
+        "tp": 0
+      },
+      "matched_one": {
+        "fn": 0,
+        "fp": 0,
+        "n": 12,
+        "tn": 12,
+        "tp": 0
+      },
+      "matched_two": {
+        "fn": 5,
+        "fp": 0,
+        "n": 12,
+        "tn": 0,
+        "tp": 7
+      },
+      "overall": {
+        "fn": 6,
+        "fp": 17,
+        "n": 94,
+        "tn": 35,
+        "tp": 36
+      },
+      "seed": 2026150605,
+      "tangential": {
+        "fn": 0,
+        "fp": 1,
+        "n": 8,
+        "tn": 7,
+        "tp": 0
+      },
+      "train_loss": 0.6286398768424988,
+      "v4_false_single": {
+        "fn": 0,
+        "fp": 1,
+        "n": 6,
+        "tn": 5,
+        "tp": 0
+      },
+      "v4_false_single_scores": [
+        {
+          "burst_index": 1,
+          "score": 0.45822206139564514,
+          "world_id": "burst-event-set-dev-multi-crossing-0013"
+        },
+        {
+          "burst_index": 1,
+          "score": 0.5052466988563538,
+          "world_id": "burst-event-set-dev-multi-crossing-0049"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.497877836227417,
+          "world_id": "burst-event-set-dev-continuous-stream-0021"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4531137943267822,
+          "world_id": "burst-event-set-dev-local-multiplicity-0051"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4449891149997711,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0004"
+        },
+        {
+          "burst_index": 0,
+          "score": 0.4892818331718445,
+          "world_id": "burst-event-set-dev-tangential-edge-transfer-tangential-edge-0006"
+        }
+      ]
+    }
+  ],
+  "schema_version": 1,
+  "source_v4_result_sha256": "6a0b85219f31061208a7c8967150002883e72c2045f77654356fcf965e373580",
+  "synthetic_only": true,
+  "train_rows": 160
+}

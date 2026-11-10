@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "kind": "passage_temporal_peer_curriculum_v2_scope_invalidation",
+  "date": "2026-11-11",
+  "decision": "invalidate_before_source_completion_or_training",
+  "reason": "The pre-frozen synthetic peer-gap schedule does not cover the diagnosed retained-real close-count timing regime well enough to answer the intended question.",
+  "invalidated_freeze": {
+    "path": "pipeline/passage/benchmark/receipts/temporal-peer-curriculum-v2-freeze-20261111.json",
+    "sha256": "1cc0bb072c766314ac93dc6614e6fec1e24f5ede364762c6a926554078285fea"
+  },
+  "helper_at_stop": {
+    "path": "pipeline/passage/experiment/temporal_peer_curriculum/run.py",
+    "sha256": "33b871f84fe98a0b01bcf799c19c88a22ab12dcd6616191b818c62c5ca50bbad"
+  },
+  "reviewed_real_diagnosis": {
+    "source_report": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+    "source_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "policy": "Consumed reviewed real used only to diagnose what timing range the simulator must cover; no model parameter, threshold, architecture, or acceptance criterion was selected from real outcomes.",
+    "close_count_definition": "P065 false-negative truth with a correctly counted same-direction truth midpoint within 3000 ms in the same reviewed session.",
+    "close_count_misses": 12,
+    "absolute_peer_gap_ms": [766.5, 1167.0, 1333.5, 1334.0, 1366.5, 1367.0, 1767.0, 1900.0, 2100.0, 2366.5, 2399.5, 3000.0],
+    "miss_before_peer": 8,
+    "miss_after_peer": 4,
+    "gap_gt_1220_ms": 10,
+    "gap_gt_1500_ms": 6,
+    "gap_gt_2200_ms": 3
+  },
+  "invalidated_schedule": {
+    "signed_gap_ms": [240.0, 420.0, 680.0, 980.0, 1220.0, -280.0, -620.0, -1040.0],
+    "max_absolute_gap_ms": 1220.0,
+    "finding": "Ten of the twelve reviewed close-count misses lie beyond the simulator's maximum absolute gap. A pass would therefore be weak evidence for the real bottleneck."
+  },
+  "execution_state": {
+    "partial_render_arms_completed": 19,
+    "planned_render_arms": 96,
+    "source_receipt_written": false,
+    "feature_extraction_started": false,
+    "training_started": false,
+    "held_family_scores_opened": false
+  },
+  "next": "Re-freeze a source-diverse curriculum that spans both before-peer and after-peer orderings over roughly 0.9-3.0 seconds, with a longer render and feature window. Keep camera-family holdout, model architecture, optimizer, and zero-false-positive acceptance criteria unchanged so the scientific change is simulator scope.",
+  "production_action": "none_P065_retained"
+}

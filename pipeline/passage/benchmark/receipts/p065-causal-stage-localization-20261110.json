@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_causal_stage_localization",
+  "date": "2026-11-10",
+  "production_baseline": {
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "real": {
+      "tp": 232,
+      "fp": 24,
+      "fn": 35,
+      "precision": 0.9063,
+      "recall": 0.8689
+    }
+  },
+  "error_scope": {
+    "duplicate_or_wrong_direction_fp": 17,
+    "close_same_direction_fn_with_tp_within_3000ms": 12,
+    "related_upper_bound_error_instances": 29,
+    "first_milestone_gap": "On the retained suite, roughly 249 TP / <=10 FP is required for 96% precision and 93% recall."
+  },
+  "matched_crossing_retreat": {
+    "antecedent": {
+      "ideal_projected_body_evidence": "pipeline/passage/benchmark/receipts/p034-projected-body-visibility-information-20261109.json",
+      "exact_runtime_alias": "pipeline/passage/benchmark/receipts/p034-exact-observation-alias-result-20261109.json"
+    },
+    "fresh_stage_probe": {
+      "pairs": 4,
+      "ideal_projected_bodies_distinct": true,
+      "pretracker_detector_rows_byte_identical_pairs": 4,
+      "pretracker_detector_actor_label_metadata_identical": false,
+      "runtime_tape_observations_identical_pairs": 4,
+      "runtime_tape_boundaries_identical_pairs": 4,
+      "runtime_tape_camera_samples_identical_pairs": 4
+    },
+    "earliest_loss": "synthetic_visibility_detection_before_tracking",
+    "interpretation": "The P034 matched positive/control is an information-bound negative for Passage. The physical projection differs, but the identity-targeted synthetic visibility schedule removes that distinction before production TrackTrack. Do not fit another Passage head to this pair. Fix simulator/perception coverage or acquisition if this mechanism matches real footage."
+  },
+  "close_count": {
+    "current_real_scope": {
+      "missed_truths_within_3000ms_of_another_truth": 15,
+      "nearest_peer_is_tp": 12,
+      "same_direction_nearest_tp": 12,
+      "all_in_aggregate_scored_sessions": true
+    },
+    "failed_count_conservation_probe": {
+      "pairs": 12,
+      "fixed_rule": "At a P065 exit anchor, compare robust raw inside/outside population snapshots 750 ms before and 2250 ms after; capacity is min(source drop, destination rise).",
+      "positive_exact_two": 3,
+      "fragmented_control_exact_one": 3,
+      "paired_clean_separation": 2,
+      "decision": "closed_without_window_tuning"
+    },
+    "artificial_fragment_control": {
+      "finding": "Packed streams differed, settlement received only one decoded exit, and P065 overflow scores ranked two-exit arms above one-fragmented controls. On a fresh 10-pair score probe, overflow-max AUROC was 1.0 while a new linear hidden-state probe was only 0.8.",
+      "limitation": "With normal randomized camera geometry, this artificial control did not reproduce the intended close-count failure: P065 already counted both exits in every two-exit arm and missed the one true exit in every fragmented control arm."
+    },
+    "paired_overflow_margin_v1": {
+      "freeze": "pipeline/passage/benchmark/receipts/paired-overflow-margin-v1-freeze-20261110.json",
+      "technical_repair": "pipeline/passage/benchmark/receipts/paired-overflow-margin-v1-technical-repair-20261110.json",
+      "result": "pipeline/passage/benchmark/receipts/paired-overflow-margin-v1-result-20261110.json",
+      "parameter_change": "exit_expert.head.2 exit-overflow row only; every other model parameter bit-identical; installed thresholds, prominence and settlement unchanged",
+      "matched_dev": {
+        "baseline": {"tp": 24, "fp": 0, "fn": 12, "duplicates": 0},
+        "candidate": {"tp": 36, "fp": 0, "fn": 0, "duplicates": 0},
+        "note": "The gain was restoration of the single fragmented-control exits, not recovery of missing second exits, because the fresh two-exit arms were already 24/24 TP."
+      },
+      "broad_dev": {
+        "baseline": {"tp": 156, "fp": 16, "fn": 28, "duplicates": 5, "wrong_direction": 4},
+        "candidate": {"tp": 159, "fp": 31, "fn": 25, "duplicates": 20, "wrong_direction": 4},
+        "family_fp_deltas": {"continuous_stream": 4, "dense_crowd": 3, "local_multiplicity": 2, "multi_crossing": 6}
+      },
+      "decision": "reject_before_holdout",
+      "reason": "The row fit repeated the historical recall-by-extra-events failure. Do not tune the row, threshold, margin or decoder on this result."
+    },
+    "natural_close_body_observability": {
+      "freeze": "pipeline/passage/benchmark/receipts/close-observability-census-v1-freeze-20261110.json",
+      "result": "pipeline/passage/benchmark/receipts/close-observability-census-v1-result-20261110.json",
+      "observer": "Existing label-independent randomized camera geometry, existing isolated detector stress and production TrackTrack. No actor-targeted blackout and no detector-artifact override.",
+      "grid": {
+        "pairs": 24,
+        "lateral_separation_m": [0.12, 0.20, 0.28, 0.36],
+        "start_delay_ms": [80.0, 180.0, 280.0],
+        "source_fps": [15.0, 20.0, 30.0]
+      },
+      "reproductions": 23,
+      "reproduction_grid_support": "all four separations and all three delays",
+      "post_observation_truth": {
+        "both_exits_observable_but_one_settled": 22,
+        "both_exits_observable_but_zero_settled": 1,
+        "only_one_exit_observable_and_one_settled": 1
+      },
+      "raw_decoder": {
+        "positive_primary_exit_count": "1 in all 24 positive worlds",
+        "positive_overflow_exit_count": "0 in all 24 positive worlds",
+        "control_primary_exit_count": "1 in all 24 controls",
+        "control_overflow_exit_count": "0 in all 24 controls"
+      },
+      "exit_overflow_score": {
+        "positive_max_range": [0.227295, 0.304857],
+        "control_max_range": [0.145729, 0.194874],
+        "pair_population_auroc": 1.0,
+        "installed_overflow_threshold": 0.35
+      },
+      "earliest_dominant_loss": "overflow_decoder_absolute_threshold_before_settlement",
+      "interpretation": "For 22/24 positives the two truths remain observable through the production-shaped observation path. The existing overflow waveform retains a clean relative multiplicity signal, but every positive maximum remains below the installed 0.35 overflow threshold, so the raw decoder creates no overflow event. The positive/control distinction therefore survives packing and scores and is first erased by the absolute decoder gate. Settlement is not the dominant loss. Prior threshold and readout-promotion branches show that globally raising this signal is unsafe, so the next mechanism still needs different burst ownership rather than another scalar threshold change."
+    }
+  },
+  "decision": {
+    "p034": "Treat as simulator/perception information loss, not a Passage-head failure.",
+    "close_count": "The current local-multiplicity simulator is too easy at its ordinary lateral spacing. Natural close-body overlap is a qualified synthetic reproduction and should be included in future training/architecture gates.",
+    "do_not_repeat": [
+      "lowering the overflow threshold",
+      "post-hoc score-shape rescue pulses",
+      "raw count-edge conservation",
+      "single overflow-row calibration",
+      "local fragment stitching",
+      "track-routed temporal state without a new ownership mechanism"
+    ],
+    "next_mechanism": "Use a bounded close-burst event-count/event-set owner that can represent 0/1/2/3 exits jointly instead of independent reusable peaks. Preserve matched one-vs-two controls and broad duplicate/FP gates. The concurrently frozen matched-event-set-v1 experiment stopped before training when the stronger natural-overlap reproduction landed; matched-event-set-v2 now targets this mechanism with that family. Do not modify its frozen sources, seeds or protocol from this cycle.",
+    "real_confirmation": "not_run; no candidate survived synthetic development",
+    "jetson": "not_used; optimization remains deferred"
+  },
+  "production_action": "none_P065_retained"
+}

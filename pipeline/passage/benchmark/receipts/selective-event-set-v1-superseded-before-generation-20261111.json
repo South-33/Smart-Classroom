@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "kind": "passage_selective_event_set_v1_superseded_before_generation",
+  "date": "2026-11-11",
+  "decision": "superseded_before_generation",
+  "freeze": "pipeline/passage/benchmark/receipts/selective-event-set-v1-freeze-20261111.json",
+  "reason": "Before any selective-event-set scientific generation or optimizer step, the repaired frozen-YOLO backbone-transition information gate passed 10/10 same-direction crossing-versus-retreat pairs across all five held source families at the physically justified 1500 ms causal horizon. That is stronger and more upstream evidence for the same 12 reviewed close-count misses, so compute moves to a fresh rendered transfer holdout first.",
+  "scientific_generation_started": false,
+  "optimizer_steps": 0,
+  "seeds_consumed": false,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "revisit_condition": "Only reconsider the frozen selector design if the upstream backbone-transition representation fails its fresh rendered holdout or later candidate integration, and only after a new diagnostic shows P065-burst ownership is again the highest-value unresolved stage."
+}

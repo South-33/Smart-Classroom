@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "passage_backbone_transition_runtime_calibrated_v1_freeze",
+  "date": "2026-11-11",
+  "status": "frozen_before_consumed_family_calibration",
+  "question": "Can a safety-first threshold learned only from other synthetic source families remove the two false retreat controls of the corrected global runtime-style backbone score without losing the close-count recall target?",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "plausible_direct_fix": "A successful gate could authorize at most one additional same-direction count in those close-count bursts."
+  },
+  "antecedent": {
+    "fresh_pairwise_result": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v3-result-20261111.json",
+    "fresh_pairwise_finding": "Clock-corrected paired transition direction transferred 12/12 on a newly frozen synthetic source.",
+    "runtime_style_result": "pipeline/passage/benchmark/receipts/backbone-transition-runtime-style-v2-result-20261111.json",
+    "runtime_style_finding": "Clock-corrected global arm score recovered 10/10 target positives but admitted 2/20 retreat controls with the fixed zero boundary.",
+    "peer_burst_result": "pipeline/passage/benchmark/receipts/backbone-peer-burst-v1-result-20261111.json",
+    "peer_burst_finding": "Peer-anchored four-bin whole-burst classifier recovered 7/10 targets and admitted 10/30 hard negatives, so that handcrafted burst decoder is closed."
+  },
+  "bet": {
+    "mechanism": "Keep the corrected runtime-style feature and leave-one-source-family-out centroid score unchanged. For each held family, learn one safety threshold from only the other families as the midpoint between the maximum control score and minimum same-direction-positive score. If training classes overlap, fail the fold instead of searching.",
+    "strongest_competing_explanation": "The score scale may shift by source family, so a margin that exists in the training families may still admit a held retreat or erase held target recall.",
+    "switch_result": "Close this calibrated global representation if any held control is accepted, fewer than 8/10 same-direction targets are recovered, any held family loses all targets, or any training fold is not strictly separable. Do not threshold-sweep a failure."
+  },
+  "criterion": {
+    "control_fp_max": 0,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "no_source_family_all_loss": true,
+    "all_training_folds_separable": true,
+    "threshold_sweep": false
+  },
+  "feature": {
+    "frozen_backbone": "YOLO26n one2many pre-head feature maps",
+    "detector_shape": [384, 640],
+    "per_frame": "per-scale spatial mean and max concatenated",
+    "runtime_feature": "for source and destination roles: post_mean-minus-pre_mean plus post_max-minus-pre_mean; concatenate and L2 normalize",
+    "pre_window_ms": 800.0,
+    "post_window_ms": 1500.0,
+    "clock": "source receipt truth timestamp is sliced render-manifest local; no world_clock_start subtraction",
+    "score": "cosine to positive centroid minus cosine to control centroid, with centroids fit on all non-held source families"
+  },
+  "calibration": {
+    "training_population": "all control arms and same-direction positive arms from non-held source families",
+    "threshold": "midpoint between training maximum control score and training minimum same-direction-positive score",
+    "overlap_policy": "fail fold when max control >= min target",
+    "threshold_sweep": false
+  },
+  "data_policy": {
+    "consumed_rendered_sources_only": true,
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "fresh_real_used": false,
+    "fresh_synthetic_used": false
+  },
+  "helper_path": "pipeline/passage/experiment/backbone_transition_information/runtime_style_calibrated_probe.py",
+  "helper_sha256": "e1d6d1e2fdeff52625332688133e17ec7ab24ea7593e71fd714e584aad223792",
+  "v3_helper_path": "pipeline/passage/experiment/backbone_transition_information/probe_v3.py",
+  "v3_helper_sha256": "e9198d37b0c1a9f4e720bf6740a80dc3b93d013175b700dab1466a60f8d6b31b",
+  "detector_path": "pipeline/detection/models/yolo26n.pt",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "production_action": "none_P065_retained"
+}

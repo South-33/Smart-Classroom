@@ -1,0 +1,158 @@
+{
+  "date": "2026-11-11",
+  "decision": "close_dense_detector_probe",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "fps": 10.0,
+  "kind": "passage_dense_detector_multiplicity_v1_smoke",
+  "matched_metrics_positive_in_both_pairs": [],
+  "pairs": [
+    {
+      "control_world": "matched-event-set-dense-detector-v1-pair-000-one-occlusion",
+      "metrics": {
+        "max_one2many_peak2": {
+          "control": 0.9222831726074219,
+          "positive": 0.9023561477661133,
+          "positive_gt_control": false
+        },
+        "max_one2many_peak2_ratio": {
+          "control": 0.9995287016557455,
+          "positive": 0.9936183145243612,
+          "positive_gt_control": false
+        },
+        "max_one2many_top5_sum": {
+          "control": 3.1957722790539265,
+          "positive": 1.820982442353852,
+          "positive_gt_control": false
+        },
+        "max_one2one_peak2": {
+          "control": 0.8097124695777893,
+          "positive": 0.07341287285089493,
+          "positive_gt_control": false
+        },
+        "max_one2one_peak2_ratio": {
+          "control": 0.8650866893888459,
+          "positive": 0.4266267778863773,
+          "positive_gt_control": false
+        },
+        "max_one2one_top5_sum": {
+          "control": 1.787850077264011,
+          "positive": 0.9141079225228168,
+          "positive_gt_control": false
+        }
+      },
+      "pair": 0,
+      "positive_world": "matched-event-set-dense-detector-v1-pair-000-two-occlusion"
+    },
+    {
+      "control_world": "matched-event-set-dense-detector-v1-pair-001-one-occlusion",
+      "metrics": {
+        "max_one2many_peak2": {
+          "control": 0.8965846300125122,
+          "positive": 0.5928319096565247,
+          "positive_gt_control": false
+        },
+        "max_one2many_peak2_ratio": {
+          "control": 0.9988471930214191,
+          "positive": 0.9932617256449591,
+          "positive_gt_control": false
+        },
+        "max_one2many_top5_sum": {
+          "control": 2.9799852669239044,
+          "positive": 1.2330025238916278,
+          "positive_gt_control": false
+        },
+        "max_one2one_peak2": {
+          "control": 0.8731895685195923,
+          "positive": 0.07097118347883224,
+          "positive_gt_control": false
+        },
+        "max_one2one_peak2_ratio": {
+          "control": 0.9284413263366036,
+          "positive": 0.27417755716283876,
+          "positive_gt_control": false
+        },
+        "max_one2one_top5_sum": {
+          "control": 1.8198721706285141,
+          "positive": 0.6822493942454457,
+          "positive_gt_control": false
+        }
+      },
+      "pair": 1,
+      "positive_world": "matched-event-set-dense-detector-v1-pair-001-two-occlusion"
+    }
+  ],
+  "policy": "Information-only smoke. No threshold selection, model fit, event emission, real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "frames": 18,
+      "pattern": "matched_two_occlusion",
+      "render_manifest_sha256": "8f59c49abb048c28237a7fa9b466ba868e8dde797a7773a20b312af66014981a",
+      "render_spec_sha256": "d44581d95d774d1e1dbdd26fa910b8a1813c8a78c86e692460f93d86ecab0a32",
+      "summary": {
+        "max_one2many_peak2": 0.9023561477661133,
+        "max_one2many_peak2_ratio": 0.9936183145243612,
+        "max_one2many_top5_sum": 1.820982442353852,
+        "max_one2one_peak2": 0.07341287285089493,
+        "max_one2one_peak2_ratio": 0.4266267778863773,
+        "max_one2one_top5_sum": 0.9141079225228168
+      },
+      "truth_count": 2,
+      "world_id": "matched-event-set-dense-detector-v1-pair-000-two-occlusion"
+    },
+    {
+      "frames": 18,
+      "pattern": "matched_one_occlusion",
+      "render_manifest_sha256": "6c1c928e269d1d74d12fa96aa8677c7f6919e24f172b381e300edcbcc298f84b",
+      "render_spec_sha256": "f2a81a363b236c95b9ef0d890155962f6f54ebb183fbbea16b639605fb514a5e",
+      "summary": {
+        "max_one2many_peak2": 0.9222831726074219,
+        "max_one2many_peak2_ratio": 0.9995287016557455,
+        "max_one2many_top5_sum": 3.1957722790539265,
+        "max_one2one_peak2": 0.8097124695777893,
+        "max_one2one_peak2_ratio": 0.8650866893888459,
+        "max_one2one_top5_sum": 1.787850077264011
+      },
+      "truth_count": 1,
+      "world_id": "matched-event-set-dense-detector-v1-pair-000-one-occlusion"
+    },
+    {
+      "frames": 18,
+      "pattern": "matched_two_occlusion",
+      "render_manifest_sha256": "45f89cb1cfdc3a351dfbf0cec067f9efe0a08578a9b748c64655035ae1cffeaf",
+      "render_spec_sha256": "bb0a13e3dfc3852a718ffc21d903058077cce4c813527579db879a00bdedc919",
+      "summary": {
+        "max_one2many_peak2": 0.5928319096565247,
+        "max_one2many_peak2_ratio": 0.9932617256449591,
+        "max_one2many_top5_sum": 1.2330025238916278,
+        "max_one2one_peak2": 0.07097118347883224,
+        "max_one2one_peak2_ratio": 0.27417755716283876,
+        "max_one2one_top5_sum": 0.6822493942454457
+      },
+      "truth_count": 2,
+      "world_id": "matched-event-set-dense-detector-v1-pair-001-two-occlusion"
+    },
+    {
+      "frames": 18,
+      "pattern": "matched_one_occlusion",
+      "render_manifest_sha256": "a049505a9904310865a531c728d09b78ab98cda62dbb72b689340ee3a4d1e891",
+      "render_spec_sha256": "04df4c3d0032b36bd7181a7f2407c9650e19ff0785e7e4354a8ccc652bc17d0a",
+      "summary": {
+        "max_one2many_peak2": 0.8965846300125122,
+        "max_one2many_peak2_ratio": 0.9988471930214191,
+        "max_one2many_top5_sum": 2.9799852669239044,
+        "max_one2one_peak2": 0.8731895685195923,
+        "max_one2one_peak2_ratio": 0.9284413263366036,
+        "max_one2one_top5_sum": 1.8198721706285141
+      },
+      "truth_count": 1,
+      "world_id": "matched-event-set-dense-detector-v1-pair-001-one-occlusion"
+    }
+  ],
+  "schema_version": 1,
+  "seed": 2026150701,
+  "synthetic_only": true,
+  "window_after_ms": 900.0,
+  "window_before_ms": 700.0
+}

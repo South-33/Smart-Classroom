@@ -1,0 +1,16 @@
+{
+  "corrected_direction_sha256": "92ff316d464445a7e6aecd00db84347e8b469fa83d8a0ecea3f4b516431619e0",
+  "date": "2026-11-11",
+  "decision": "invalidate_before_corrected_direction_fresh_scoring",
+  "freeze_path": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v2-freeze-20261111.json",
+  "freeze_sha256": "df6d901ba1532d7b153a7e9f8be160604a5b12bbaefee1d50ca8d08ab36ccc3f",
+  "kind": "passage_backbone_transition_fresh_holdout_v2_invalidation",
+  "new_corrected_direction_scores_opened_on_bound_source": false,
+  "new_rgb_rendered_for_v2": false,
+  "next_action": "Freeze a new source with never-scored scene names and seeds after binding the corrected v3 direction; render then score once under the unchanged 10/12 subgroup gate.",
+  "production_action": "none_P065_retained",
+  "reason": "The v2 freeze binds backbone-transition-fresh-holdout-v1-source-20261111.json as fresh. That source already has all 12 pair scores exposed in backbone-transition-fresh-holdout-v1-result-20261111.json using the invalid v2 direction, so it is consumed and cannot be a deciding holdout for the corrected v3 direction.",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_status": "consumed_diagnostic_only"
+}

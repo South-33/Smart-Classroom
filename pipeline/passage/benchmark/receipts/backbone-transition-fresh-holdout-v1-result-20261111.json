@@ -1,0 +1,150 @@
+{
+  "comparisons": [
+    {
+      "cosine_to_frozen_direction": 0.3453402519226074,
+      "delta_ms": 180.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151103",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.2343110591173172,
+      "delta_ms": 320.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151105",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.22339721024036407,
+      "delta_ms": 500.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151107",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.4547012448310852,
+      "delta_ms": 700.0,
+      "direction": "exit",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-2026151109",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.287279337644577,
+      "delta_ms": 900.0,
+      "direction": "entry",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-2026151111",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.35795727372169495,
+      "delta_ms": 1150.0,
+      "direction": "exit",
+      "gap_bucket": "long",
+      "name": "backbone-fresh-2026151113",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.28647899627685547,
+      "delta_ms": 180.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151115",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.25130099058151245,
+      "delta_ms": 320.0,
+      "direction": "exit",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151117",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.24920372664928436,
+      "delta_ms": 500.0,
+      "direction": "entry",
+      "gap_bucket": "close",
+      "name": "backbone-fresh-2026151119",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.2674885094165802,
+      "delta_ms": 700.0,
+      "direction": "exit",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-2026151121",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.38048630952835083,
+      "delta_ms": 900.0,
+      "direction": "entry",
+      "gap_bucket": "medium",
+      "name": "backbone-fresh-2026151123",
+      "positive_ordered": true
+    },
+    {
+      "cosine_to_frozen_direction": 0.4473468065261841,
+      "delta_ms": 1150.0,
+      "direction": "exit",
+      "gap_bucket": "long",
+      "name": "backbone-fresh-2026151125",
+      "positive_ordered": true
+    }
+  ],
+  "criterion": {
+    "no_direction_all_loss": true,
+    "no_gap_bucket_all_loss": true,
+    "pairs_required": 12,
+    "threshold_search": false,
+    "wins_min": 10
+  },
+  "date": "2026-11-11",
+  "decision": "fresh_backbone_transition_pass",
+  "detector_sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+  "direction_sha256": "01b7287f07d4148cf09db7b9fc938660412c9facf86738598e83a2ea22d5c71a",
+  "freeze_sha256": "81d41b485e30d5a5c832d967404979c55f0d78446e4245a2a1cd393584a266a4",
+  "kind": "passage_backbone_transition_fresh_holdout_v1_result",
+  "policy": "Frozen consumed-source direction scored once on fresh pre-render-frozen matched RGB. No holdout threshold search, fit, reviewed-real replay, or production change.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "source_sha256": "27aa08a1733b696767c81ee5e032a9100dd5d7e2f574d525c8bf6a2086451d0a",
+  "summary": {
+    "by_direction": {
+      "entry": {
+        "pairs": 6,
+        "wins": 6
+      },
+      "exit": {
+        "pairs": 6,
+        "wins": 6
+      }
+    },
+    "by_gap": {
+      "close": {
+        "pairs": 6,
+        "wins": 6
+      },
+      "long": {
+        "pairs": 2,
+        "wins": 2
+      },
+      "medium": {
+        "pairs": 4,
+        "wins": 4
+      }
+    },
+    "direction_all_loss": false,
+    "gap_all_loss": false,
+    "pairs": 12,
+    "wins": 12
+  },
+  "synthetic_only": true,
+  "technical_repair": "Scoring-only local-media-clock to world-clock translation before the unchanged frozen feature extractor."
+}

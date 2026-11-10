@@ -1,0 +1,94 @@
+{
+  "antecedent": {
+    "pairwise_fresh_result": "pipeline/passage/benchmark/receipts/backbone-transition-fresh-holdout-v3-result-20261111.json",
+    "pairwise_fresh_result_sha256": "248ac93b658ae3f906a6979243b3cdf5c5c27097e4fd2a1b2cf32087ca4b0535",
+    "peer_burst_finding": "Handcrafted YOLO temporal bins failed 7/10 positives with 10/30 hard-negative false positives.",
+    "peer_burst_result": "pipeline/passage/benchmark/receipts/backbone-peer-burst-v1-result-20261111.json",
+    "peer_burst_result_sha256": "b9c4d5c24ccfbaea0bef6cd88550ebf3c06b9a049fdb2846e028301de3211e1b"
+  },
+  "bet": {
+    "mechanism": "Use frozen Kinetics-pretrained R3D-18 features from early/peer/late 16-frame clips on source and destination cameras, aligned only to the shared accepted peer. Classify each arm by leave-one-source-family-out nearest cosine centroids.",
+    "strongest_competing_explanation": "Generic Kinetics action features may not encode the fine doorway multiplicity distinction or may be viewpoint-specific.",
+    "switch_result": "Close the off-the-shelf 3D-video path if any held negative is classified positive, fewer than 8/10 same-direction positives are recovered, or any source family loses all positives. Do not tune clip windows or threshold on a failure."
+  },
+  "criterion": {
+    "negative_fp_max": 0,
+    "negative_required": 30,
+    "no_source_family_all_loss": true,
+    "same_direction_positive_required": 10,
+    "same_direction_tp_min": 8,
+    "threshold_search": false
+  },
+  "data_policy": {
+    "classifier_optimizer": false,
+    "fresh_real_used": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_search": false
+  },
+  "date": "2026-11-11",
+  "error_scope": {
+    "direct_reviewed_target": "12 retained P065 same-direction false negatives within 3000 ms of a correctly counted peer",
+    "plausible_direct_fix": "At most one additional same-direction count per accepted-peer burst if the clip classifier passes."
+  },
+  "feature": {
+    "anchor": "the one truth event shared by positive and matched-control arms; extra truth timestamp labels only",
+    "arm_embedding": "six 512-D clip embeddings concatenated and L2 normalized",
+    "classifier": "leave-one-source-family-out nearest cosine centroid",
+    "clip_frames": 16,
+    "clip_windows_ms": [
+      [
+        "early",
+        -1600.0,
+        -100.0
+      ],
+      [
+        "peer",
+        -600.0,
+        900.0
+      ],
+      [
+        "late",
+        700.0,
+        2200.0
+      ]
+    ],
+    "decision_delay_ms": 2200.0,
+    "hard_negatives": "20 matched retreat controls plus 10 positive arms whose extra crossing is opposite-direction",
+    "preprocess": "VideoClassification(\n    crop_size=[112, 112]\n    resize_size=[128, 171]\n    mean=[0.43216, 0.394666, 0.37645]\n    std=[0.22803, 0.22145, 0.216989]\n    interpolation=InterpolationMode.BILINEAR\n)",
+    "roles": "source and destination relative to accepted-peer direction",
+    "video_backbone": "torchvision r3d_18 Kinetics-400 V1, classifier head removed, frozen"
+  },
+  "helper_path": "pipeline/passage/experiment/video_peer_burst_r3d/probe.py",
+  "helper_sha256": "08bfd149baee6440f7a9ff50cb9240d401f5b8d9b29e1f7908a9775d78691830",
+  "kind": "passage_video_peer_burst_r3d_v1_freeze",
+  "production_action": "none_P065_retained",
+  "question": "Can a frozen pretrained 3D video representation distinguish an additional same-direction crossing from retreat and counterflow using only clips centered on an already accepted peer?",
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/local-motion-count-stream-source-freeze-20261110.json",
+      "sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/quiet-burst-physical-source-20261110.json",
+      "sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/viewpoint-diversity-source-freeze-20261110.json",
+      "sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651"
+    }
+  ],
+  "status": "frozen_before_consumed_render_scoring",
+  "support_precheck": "All target clip times in all 40 arms have a source/destination frame within 33.333 ms. No video embedding or classification score was computed before this freeze.",
+  "video_weight_sha256": "b3b3357ead25631ec9c57362ff2128a92d0427e01e2cd184951a44380c3f2e9d",
+  "video_weight_url": "https://download.pytorch.org/models/r3d_18-b3b3357e.pth"
+}
