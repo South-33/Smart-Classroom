@@ -1,0 +1,524 @@
+{
+  "actor_ids_in_model_features": false,
+  "code_sha256": "b133faaf7b712f4c0027af1f0bda27851e16d4accb3dbe4ef350af415cd56458",
+  "cross_camera_identity_matching": false,
+  "decision": "rejected",
+  "event_rows": [
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125017",
+      "full_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4800.0,
+              "error_ms": 158.69,
+              "physical_actor": "first"
+            }
+          ],
+          "missed_actors": [],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 6000.0,
+            "timestamp_ms": 4800.0
+          }
+        ]
+      },
+      "mask_sha256": "a9ef162dd94a31308608ba98b3c025e08450daeb0b763d139bac87b6b26dfb4b",
+      "masked_fraction": 0.112136,
+      "person_union_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4641.309719
+        }
+      ],
+      "source_flow_sha256": "0f82b6f3db75acf817317170add7a9527c9288b928fb94856e814ba46da9bad4"
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125017",
+      "full_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 5266.666667,
+              "error_ms": 233.567,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 6466.666667,
+            "timestamp_ms": 5266.666667
+          }
+        ]
+      },
+      "mask_sha256": "3c615f78d9ede9cfe32116f61fed8c07e7013c34f4df042cf475392d06fd4fe4",
+      "masked_fraction": 0.121025,
+      "person_union_flow": {
+        "credit": {
+          "fn": 2,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first",
+            "second"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4641.309719
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5500.23339
+        }
+      ],
+      "source_flow_sha256": "7e6d6a4286ba9862db25df1548982450448f4c7a6c77e9255adf10f8e64b6f7c"
+    },
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125019",
+      "full_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5133.333333,
+              "timestamp_ms": 3933.333333
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5133.333333,
+            "timestamp_ms": 3933.333333
+          }
+        ]
+      },
+      "mask_sha256": "ab37effecd9dea956aa53027dfa2edca4be6b7b4e86ba1d6b5b786ee4b5611f7",
+      "masked_fraction": 0.171092,
+      "person_union_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 2,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 5133.333333,
+              "timestamp_ms": 3933.333333
+            },
+            {
+              "direction": "exit",
+              "emitted_ms": 6000.0,
+              "timestamp_ms": 4800.0
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5133.333333,
+            "timestamp_ms": 3933.333333
+          },
+          {
+            "direction": "exit",
+            "emitted_ms": 6000.0,
+            "timestamp_ms": 4800.0
+          }
+        ]
+      },
+      "physical_truth": [],
+      "source_flow_sha256": "101bc1d9cdfc784ee08e12b41f46d3cf67dc5368b7972524e72743d93da36839"
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125019",
+      "full_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4066.666667,
+              "error_ms": 31.49,
+              "physical_actor": "first"
+            },
+            {
+              "emitted_ms": 4800.0,
+              "error_ms": 197.321,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [],
+          "tp": 2,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5266.666667,
+            "timestamp_ms": 4066.666667
+          },
+          {
+            "direction": "entry",
+            "emitted_ms": 6000.0,
+            "timestamp_ms": 4800.0
+          }
+        ]
+      },
+      "mask_sha256": "38d742b573df6045b1e28020323e5808bd0e43fc6851cccc3ab69cde51a99915",
+      "masked_fraction": 0.174949,
+      "person_union_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 4066.666667,
+              "error_ms": 31.49,
+              "physical_actor": "first"
+            },
+            {
+              "emitted_ms": 4800.0,
+              "error_ms": 197.321,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [],
+          "tp": 2,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 5266.666667,
+            "timestamp_ms": 4066.666667
+          },
+          {
+            "direction": "entry",
+            "emitted_ms": 6000.0,
+            "timestamp_ms": 4800.0
+          }
+        ]
+      },
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4098.156281
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4602.678959
+        }
+      ],
+      "source_flow_sha256": "0d12dfb7ef466d85a714ad3652c9dd3dc7907fd1a913e61071523d1beeb6e8be"
+    },
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125021",
+      "full_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "mask_sha256": "c7775805829ada8dca6b5b8fba637642f5288f24297ad7bdb9052c8792139d69",
+      "masked_fraction": 0.152765,
+      "person_union_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4386.01856
+        }
+      ],
+      "source_flow_sha256": "32d0fc6b0fc5913a965af4d3f186577862f4b3963640c50c60748d1925950674"
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125021",
+      "full_flow": {
+        "credit": {
+          "fn": 2,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [
+            "second",
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 6133.333333,
+              "timestamp_ms": 4933.333333
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 6133.333333,
+            "timestamp_ms": 4933.333333
+          }
+        ]
+      },
+      "mask_sha256": "df949a578c47cfe2796509dcac7aed9c418a3d656d3cb8677c7af8021f65f1fc",
+      "masked_fraction": 0.151786,
+      "person_union_flow": {
+        "credit": {
+          "fn": 2,
+          "fp": 1,
+          "matched_actors": [],
+          "missed_actors": [
+            "second",
+            "first"
+          ],
+          "tp": 0,
+          "unmatched_events": [
+            {
+              "direction": "exit",
+              "emitted_ms": 6133.333333,
+              "timestamp_ms": 4933.333333
+            }
+          ]
+        },
+        "events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 6133.333333,
+            "timestamp_ms": 4933.333333
+          }
+        ]
+      },
+      "physical_truth": [
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3875.942167
+        },
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4386.01856
+        }
+      ],
+      "source_flow_sha256": "af0bbe7b23b2ed72650f2d4feff7690c6ef32267f6255928fcad1c3217588597"
+    },
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125023",
+      "full_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "mask_sha256": "db9abb2e5517b4c9c305dfe13b5e12860579b74e5768659d84ef7d544282e9d7",
+      "masked_fraction": 0.125117,
+      "person_union_flow": {
+        "credit": {
+          "fn": 0,
+          "fp": 0,
+          "matched_actors": [],
+          "missed_actors": [],
+          "tp": 0,
+          "unmatched_events": []
+        },
+        "events": []
+      },
+      "physical_truth": [],
+      "source_flow_sha256": "715673699d1c3301d3309df81d0e5c2f5838b96d4fdd4aad8e11db0516d8f2dc"
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125023",
+      "full_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 5266.666667,
+              "error_ms": 10.119,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 6466.666667,
+            "timestamp_ms": 5266.666667
+          }
+        ]
+      },
+      "mask_sha256": "30a82b0d792395b15d85aeaf79014daaeba0be187c98428c9979aaaf150e7ceb",
+      "masked_fraction": 0.139842,
+      "person_union_flow": {
+        "credit": {
+          "fn": 1,
+          "fp": 0,
+          "matched_actors": [
+            {
+              "emitted_ms": 5266.666667,
+              "error_ms": 10.119,
+              "physical_actor": "second"
+            }
+          ],
+          "missed_actors": [
+            "first"
+          ],
+          "tp": 1,
+          "unmatched_events": []
+        },
+        "events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 6466.666667,
+            "timestamp_ms": 5266.666667
+          }
+        ]
+      },
+      "physical_truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4486.080198
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 5256.54745
+        }
+      ],
+      "source_flow_sha256": "e172cce20e62f1044194ac0a9bdb23376c6705a8b7ea9f7c39b29870470a1535"
+    }
+  ],
+  "kind": "consumed_synthetic_anonymous_person_union_flow_diagnostic_v1",
+  "limitations": "Oracle masks are not available in real RGB. Changing the model input distribution without retraining can cause a harmful domain shift. Both clip cohorts are already consumed; source score cannot select a new production model.",
+  "model_refractory_ms": 400,
+  "model_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "model_weights_changed": false,
+  "model_weights_sha256": {
+    "entry": "2e11930ab664baddd09dc70426a8cb48b75dab629ca045571b1365fe13e01a3b",
+    "exit": "946bef943bcd1fea879524b159ac6c85b413ce7dc2f097326a88cb837973731a"
+  },
+  "next_decision": "Stop this masking direction for now. Synthetic event generalization must be tested with physically varied training and whole-family validation; do not retune the gate on these consumed clips.",
+  "production_action": "none_keep_P065",
+  "real_accuracy_claim_allowed": false,
+  "reason": "On eight previously consumed synthetic clip arms and the same frozen 12x16 flow head, gating Farneback flow to the anonymous synthetic visible-person union lost two true crossings and added one false event: 3 TP / 3 FP / 7 FN compared with original 5 TP / 2 FP / 5 FN. This rejects naive mask-gated inference; it does not reject learned foreground perception or prove any real-domain improvement.",
+  "source_clips": 8,
+  "source_code_commit": "7261c479",
+  "source_families": [
+    "viewpoint-diversity-2026125017",
+    "viewpoint-diversity-2026125019",
+    "viewpoint-diversity-2026125021",
+    "viewpoint-diversity-2026125023"
+  ],
+  "source_is_consumed_not_independent": true,
+  "source_sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651",
+  "support_policy": {
+    "area_fraction_threshold": 0.01,
+    "grid": [
+      12,
+      16
+    ],
+    "prior_frame_union": true,
+    "spatial_dilate_cells": 1
+  },
+  "totals": {
+    "full_flow": {
+      "fn": 5,
+      "fp": 2,
+      "tp": 5
+    },
+    "person_union_flow": {
+      "fn": 7,
+      "fp": 3,
+      "tp": 3
+    }
+  },
+  "truths": 10,
+  "uses_synthetic_oracle_person_masks": true
+}
