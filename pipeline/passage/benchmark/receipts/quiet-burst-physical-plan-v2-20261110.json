@@ -113,7 +113,7 @@
     }
   ],
   "dependencies": {
-    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "d66819c0e75664218a5d1517e4b6276ce5e39df282422f83203c0c611ca8dbd6",
+    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
     "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
     "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
     "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a",

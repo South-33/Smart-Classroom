@@ -14,6 +14,10 @@ def test_source_bursts_are_same_side_and_real_crossings_are_separate():
         arms = quiet_burst_sources._arms(case)
         assert len(arms["positive"]) == len(arms["control"]) == 4
         assert arms["positive"][2:] == arms["control"][2:]
+        # The matched target approach must be geometrically identical until
+        # the retreat/crossing decision, not offset by a target start position.
+        assert arms["positive"][0].floor_trajectory[:3] == arms["control"][0].floor_trajectory[:3]
+        assert arms["positive"][1].floor_trajectory[:3] == arms["control"][1].floor_trajectory[:3]
         assert sorted(direction for direction, _ in stress_sources._crossings(arms["positive"])) == sorted((first, second))
         control_directions = [] if control == "both_retreat" else [first]
         assert sorted(direction for direction, _ in stress_sources._crossings(arms["control"])) == control_directions

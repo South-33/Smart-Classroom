@@ -60,14 +60,16 @@ def _person(actor_id: str, direction: str, x: float, height: float,
 
 def _arms(case: dict):
     seed = case["seed"]
-    first = _person("first", case["first_direction"], 2.1+(seed%4)*.07,
+    x_first = 2.1+(seed%4)*.07
+    x_second = 2.8-(seed%3)*.08
+    first = _person("first", case["first_direction"], x_first,
                     1.66+(seed%3)*.08, 5600., retreat=False)
-    second = _person("second", case["second_direction"], 2.8-(seed%3)*.08,
+    second = _person("second", case["second_direction"], x_second,
                      1.72+(seed%4)*.06, 5600.+case["delta_ms"], retreat=False)
-    no_first = (_person("first", case["first_direction"], first.x, first.height,
+    no_first = (_person("first", case["first_direction"], x_first, first.height,
                         5600., retreat=True) if case["control"] == "both_retreat"
                 else first)
-    no_second = _person("second", case["second_direction"], second.x,
+    no_second = _person("second", case["second_direction"], x_second,
                         second.height, 5600.+case["delta_ms"], retreat=True)
     # The two short noncrossing passes create independent bursts, not a third
     # doorway transfer. Bursts may occur before or during the actual crossing.
@@ -145,7 +147,7 @@ def render(plan_path: Path, output_path: Path) -> dict:
             spec = build_owned_world_render_spec(
                 output_dir=folder, actors=actors, fps=FPS,
                 width=SIZE[0], height=SIZE[1], clip="Walk_Loop",
-                animation_phase_seed=case["seed"], post_world_tail_ms=1150.)
+                animation_phase_seed=case["seed"], post_world_tail_ms=2700.)
             spec = slice_owned_world_render_spec(
                 spec, output_dir=folder, world_start_ms=case["start_world_ms"],
                 world_end_ms=case["end_world_ms"])
