@@ -1,0 +1,386 @@
+{
+  "audit_code_sha256": "668476df79e650592fbe9c30ea9b974ffcd439f1d22e77e29ffb6e3f622241dc",
+  "caveats": [
+    "Three camera-observed real events are not representative and have broader, differing temporal brackets than synthetic physical crossings.",
+    "Synthetic paired sources were consumed on previous model gates; this audit does not create new independent event evidence.",
+    "Farneback foreground motion can include other people; this is a camera-domain proxy, not a person silhouette or an entry location measurement.",
+    "Camera brightness, texture, geometry, actors and activity differ; horizontal concentration cannot be asserted as the unique causal source of neural misses.",
+    "No model predictions, identities, or cross-camera matching are used; no thresholds or trained weights are changed."
+  ],
+  "feature_extractor_sha256": "96acf62b251d485a6f1e0205a54b52830b34d99d0ffa980d54250a8d6f15d724",
+  "kind": "source_bound_real_vs_synthetic_fine_spatial_flow_domain_v1",
+  "median_real": {
+    "inside": {
+      "horizontal_centroid": 0.287319,
+      "left_quarter_motion_share": 0.541466,
+      "mean_magnitude": 1.042451,
+      "mean_motion_fraction": 0.358689,
+      "right_quarter_motion_share": 0.016272
+    },
+    "outside": {
+      "horizontal_centroid": 0.699735,
+      "left_quarter_motion_share": 0.060412,
+      "mean_magnitude": 0.45312,
+      "mean_motion_fraction": 0.348347,
+      "right_quarter_motion_share": 0.44782
+    }
+  },
+  "median_synthetic": {
+    "inside": {
+      "horizontal_centroid": 0.555479,
+      "left_quarter_motion_share": 0.150106,
+      "mean_magnitude": 1.914529,
+      "mean_motion_fraction": 0.399623,
+      "right_quarter_motion_share": 0.231811
+    },
+    "outside": {
+      "horizontal_centroid": 0.608072,
+      "left_quarter_motion_share": 0.079829,
+      "mean_magnitude": 1.16691,
+      "mean_motion_fraction": 0.317185,
+      "right_quarter_motion_share": 0.34379
+    }
+  },
+  "method": "Mean 12x16 Farneback motion magnitude per camera over each real source-only entry bracket versus +/-650 ms of independently authored synthetic physical entry times; horizontal centroids normalized to 0..1. Synthetic source has 11 physical entries from 20 synthetic crossings.",
+  "paired_camera_roles": [
+    "outside",
+    "inside"
+  ],
+  "production_action": "none_keep_P065",
+  "qualifies_new_school_truth": false,
+  "qualifies_real_precision_recall": false,
+  "real_freeze_sha256": "1279345b0cc972e662a6ba174f2208c672d599c22e1fa3617c9e49f29d79d031",
+  "real_reviewed_entry_brackets": [
+    {
+      "bracket_ms": [
+        4400,
+        5600
+      ],
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.151693,
+          "left_quarter_motion_share": 0.748436,
+          "mean_magnitude": 1.042451,
+          "mean_motion_fraction": 0.219361,
+          "right_quarter_motion_share": 0.000143
+        },
+        "outside": {
+          "horizontal_centroid": 0.699735,
+          "left_quarter_motion_share": 0.050828,
+          "mean_magnitude": 0.45312,
+          "mean_motion_fraction": 0.348347,
+          "right_quarter_motion_share": 0.44782
+        }
+      },
+      "probe_id": "entry_1"
+    },
+    {
+      "bracket_ms": [
+        6200,
+        7300
+      ],
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.338839,
+          "left_quarter_motion_share": 0.36817,
+          "mean_magnitude": 1.183747,
+          "mean_motion_fraction": 0.38967,
+          "right_quarter_motion_share": 0.016272
+        },
+        "outside": {
+          "horizontal_centroid": 0.56141,
+          "left_quarter_motion_share": 0.0858,
+          "mean_magnitude": 1.382552,
+          "mean_motion_fraction": 0.430208,
+          "right_quarter_motion_share": 0.217075
+        }
+      },
+      "probe_id": "entry_2"
+    },
+    {
+      "bracket_ms": [
+        7400,
+        9300
+      ],
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.287319,
+          "left_quarter_motion_share": 0.541466,
+          "mean_magnitude": 0.828655,
+          "mean_motion_fraction": 0.358689,
+          "right_quarter_motion_share": 0.039927
+        },
+        "outside": {
+          "horizontal_centroid": 0.713617,
+          "left_quarter_motion_share": 0.060412,
+          "mean_magnitude": 0.281081,
+          "mean_motion_fraction": 0.151943,
+          "right_quarter_motion_share": 0.490778
+        }
+      },
+      "probe_id": "entry_3"
+    }
+  ],
+  "real_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "real_session_id": "20261026_080724_69fa3739",
+  "synthetic_physical_entries": [
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118101",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.557699,
+          "left_quarter_motion_share": 0.154477,
+          "mean_magnitude": 1.418267,
+          "mean_motion_fraction": 0.312971,
+          "right_quarter_motion_share": 0.244493
+        },
+        "outside": {
+          "horizontal_centroid": 0.672151,
+          "left_quarter_motion_share": 0.001308,
+          "mean_magnitude": 1.24725,
+          "mean_motion_fraction": 0.366448,
+          "right_quarter_motion_share": 0.34379
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118101",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.534786,
+          "left_quarter_motion_share": 0.150106,
+          "mean_magnitude": 1.914529,
+          "mean_motion_fraction": 0.4515,
+          "right_quarter_motion_share": 0.222566
+        },
+        "outside": {
+          "horizontal_centroid": 0.693872,
+          "left_quarter_motion_share": 0.00049,
+          "mean_magnitude": 0.929838,
+          "mean_motion_fraction": 0.210417,
+          "right_quarter_motion_share": 0.352609
+        }
+      },
+      "physical_entry_ms": 5090.408039,
+      "source_name": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "family": "geometry-occlusion-2026118101",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.556836,
+          "left_quarter_motion_share": 0.15534,
+          "mean_magnitude": 1.41049,
+          "mean_motion_fraction": 0.312941,
+          "right_quarter_motion_share": 0.245215
+        },
+        "outside": {
+          "horizontal_centroid": 0.679634,
+          "left_quarter_motion_share": 0.001346,
+          "mean_magnitude": 1.16691,
+          "mean_motion_fraction": 0.365059,
+          "right_quarter_motion_share": 0.355425
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118103",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.49515,
+          "left_quarter_motion_share": 0.208763,
+          "mean_magnitude": 2.279063,
+          "mean_motion_fraction": 0.459753,
+          "right_quarter_motion_share": 0.173541
+        },
+        "outside": {
+          "horizontal_centroid": 0.600032,
+          "left_quarter_motion_share": 0.142164,
+          "mean_magnitude": 1.456683,
+          "mean_motion_fraction": 0.321961,
+          "right_quarter_motion_share": 0.395768
+        }
+      },
+      "physical_entry_ms": 4090.408053,
+      "source_name": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118107",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.459083,
+          "left_quarter_motion_share": 0.272776,
+          "mean_magnitude": 2.348163,
+          "mean_motion_fraction": 0.497503,
+          "right_quarter_motion_share": 0.161839
+        },
+        "outside": {
+          "horizontal_centroid": 0.728833,
+          "left_quarter_motion_share": 0.001446,
+          "mean_magnitude": 0.723013,
+          "mean_motion_fraction": 0.173557,
+          "right_quarter_motion_share": 0.498859
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-occlusion-independent-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118301",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.581275,
+          "left_quarter_motion_share": 0.143641,
+          "mean_magnitude": 2.26412,
+          "mean_motion_fraction": 0.442063,
+          "right_quarter_motion_share": 0.311352
+        },
+        "outside": {
+          "horizontal_centroid": 0.608072,
+          "left_quarter_motion_share": 0.063242,
+          "mean_magnitude": 1.163079,
+          "mean_motion_fraction": 0.317185,
+          "right_quarter_motion_share": 0.335991
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "family": "geometry-occlusion-2026118301",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.594108,
+          "left_quarter_motion_share": 0.131921,
+          "mean_magnitude": 2.686381,
+          "mean_motion_fraction": 0.470156,
+          "right_quarter_motion_share": 0.327259
+        },
+        "outside": {
+          "horizontal_centroid": 0.609128,
+          "left_quarter_motion_share": 0.079829,
+          "mean_magnitude": 1.003858,
+          "mean_motion_fraction": 0.260756,
+          "right_quarter_motion_share": 0.344737
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118303",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.551595,
+          "left_quarter_motion_share": 0.165217,
+          "mean_magnitude": 2.035625,
+          "mean_motion_fraction": 0.399623,
+          "right_quarter_motion_share": 0.220606
+        },
+        "outside": {
+          "horizontal_centroid": 0.459166,
+          "left_quarter_motion_share": 0.185427,
+          "mean_magnitude": 1.398388,
+          "mean_motion_fraction": 0.309415,
+          "right_quarter_motion_share": 0.168146
+        }
+      },
+      "physical_entry_ms": 4137.193075,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118305",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.555694,
+          "left_quarter_motion_share": 0.148702,
+          "mean_magnitude": 1.314909,
+          "mean_motion_fraction": 0.310687,
+          "right_quarter_motion_share": 0.231916
+        },
+        "outside": {
+          "horizontal_centroid": 0.50488,
+          "left_quarter_motion_share": 0.206528,
+          "mean_magnitude": 1.580093,
+          "mean_motion_fraction": 0.39407,
+          "right_quarter_motion_share": 0.263301
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "arm": "positive",
+      "family": "geometry-occlusion-2026118305",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.529162,
+          "left_quarter_motion_share": 0.132775,
+          "mean_magnitude": 1.051535,
+          "mean_motion_fraction": 0.351895,
+          "right_quarter_motion_share": 0.18527
+        },
+        "outside": {
+          "horizontal_centroid": 0.313332,
+          "left_quarter_motion_share": 0.406641,
+          "mean_magnitude": 1.125007,
+          "mean_motion_fraction": 0.250814,
+          "right_quarter_motion_share": 0.007869
+        }
+      },
+      "physical_entry_ms": 5212.774448,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    },
+    {
+      "arm": "control",
+      "family": "geometry-occlusion-2026118305",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.555479,
+          "left_quarter_motion_share": 0.149037,
+          "mean_magnitude": 1.315503,
+          "mean_motion_fraction": 0.311488,
+          "right_quarter_motion_share": 0.231811
+        },
+        "outside": {
+          "horizontal_centroid": 0.496868,
+          "left_quarter_motion_share": 0.21742,
+          "mean_magnitude": 1.554706,
+          "mean_motion_fraction": 0.387066,
+          "right_quarter_motion_share": 0.267199
+        }
+      },
+      "physical_entry_ms": 4400.0,
+      "source_name": "geometry-adaptive-successor-source-20261110.json"
+    }
+  ],
+  "synthetic_sources": [
+    {
+      "cache_manifest_sha256": "cca1bfe9ab438ba29b6f0f1ed3891f4c2be415f945456460d1b7cfc2746511c9",
+      "cached_fine": "manifest.json",
+      "physical_entries": 5,
+      "source": "geometry-occlusion-independent-source-20261110.json",
+      "source_sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "cache_manifest_sha256": "a7ef6466cc234e4b98767e9508c384a9338b60f241999eb05376c8362049b375",
+      "cached_fine": "manifest.json",
+      "physical_entries": 6,
+      "source": "geometry-adaptive-successor-source-20261110.json",
+      "source_sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0"
+    }
+  ]
+}
