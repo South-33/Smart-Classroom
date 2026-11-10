@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 620.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "entry",
+      "first_x": 2.72,
+      "inside_hfov_deg": 130.0,
+      "inside_yaw_deg": -38.0,
+      "name": "edge-camera-2026119101",
+      "outside_hfov_deg": 92.0,
+      "outside_yaw_deg": -8.0,
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_x": 2.92,
+      "seed": 2026119101,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": -220.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "exit",
+      "first_x": 3.08,
+      "inside_hfov_deg": 142.0,
+      "inside_yaw_deg": -46.0,
+      "name": "edge-camera-2026119103",
+      "outside_hfov_deg": 94.0,
+      "outside_yaw_deg": 6.0,
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_x": 2.61,
+      "seed": 2026119103,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 730.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "entry",
+      "first_x": 2.57,
+      "inside_hfov_deg": 118.0,
+      "inside_yaw_deg": -32.0,
+      "name": "edge-camera-2026119105",
+      "outside_hfov_deg": 90.0,
+      "outside_yaw_deg": -10.0,
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_x": 3.03,
+      "seed": 2026119105,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 550.0,
+      "end_world_ms": 8400.0,
+      "first_direction": "exit",
+      "first_x": 3.16,
+      "inside_hfov_deg": 138.0,
+      "inside_yaw_deg": -43.0,
+      "name": "edge-camera-2026119107",
+      "outside_hfov_deg": 100.0,
+      "outside_yaw_deg": 8.0,
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_x": 2.78,
+      "seed": 2026119107,
+      "split": "train",
+      "start_world_ms": 0.0
+    }
+  ],
+  "dependencies": {
+    "pipeline/passage/experiment/local_motion_transfer/edge_camera_sources.py": "2257051b10e6a2c9f9462d688d8f9cc7e6870e48a9296a93fddcdd5277c618e7",
+    "pipeline/passage/experiment/local_motion_transfer/geometry_occlusion_sources.py": "a27ce27700bcb39d21cd5ad3250d9f8677b80c5940c0a484b884d06849715b15",
+    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a"
+  },
+  "expected_crossings": 10,
+  "fps": 15.0,
+  "kind": "synthetic_camera_edge_training_plan_v1",
+  "no_real_labels_in_training": true,
+  "production_action": "none_keep_P065",
+  "purpose": "Synthetic-only camera pose and near-field movement variation; not independent model evidence",
+  "resolution": [
+    320,
+    240
+  ]
+}
