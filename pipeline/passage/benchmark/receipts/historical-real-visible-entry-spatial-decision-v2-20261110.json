@@ -1,0 +1,59 @@
+{
+  "candidate_weights_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "consumed_real_sessions": [
+    "20261026_141534_efe68902",
+    "20261027_072527_8fb4dc15"
+  ],
+  "decision": "retain_synthetic_research_candidate_only_no_real_qualification",
+  "diagnostic_receipt_sha256": "d3c50c954ebebfd6332333d5a7b2634912dd83f612769d067ad1810e46a51f68",
+  "entry_presence_probes": 2,
+  "entry_probes_with_settled_event": 1,
+  "event_probe": "20261027_072527_8fb4dc15",
+  "fixed_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "kind": "historical_prediction_blind_real_entry_presence_research_decision_v2",
+  "limitations": [
+    "Only two visually selected transfer-presence intervals from retained trigger-biased October source footage were reviewed; no non-crossing spans were fully labeled.",
+    "Other events in the paired videos remain unreviewed and cannot be called false positives or true negatives.",
+    "The selected real subset does not meet 200 blind crossings, 102 full negative minutes or 3 attended days; no real-world precision, recall, or superiority to P065 follows.",
+    "The October clips are not the untouched November 10-13 preselected clock cohort.",
+    "Video source frame cadence is not loaded Jetson inference throughput; source-frame gaps may exceed 100ms.",
+    "One-tick decoder exploration used only consumed synthetic fitting scenes and gave no event-count improvement; it is not an independent robustness or precision test.",
+    "Two probed October session clips were not fully reviewed before inference; their remaining spans are now consumed, not eligible for any future prediction-blind labeling claim."
+  ],
+  "next_action": "Restore Jetson connectivity and capture/review preselected November clock cohorts prediction-blind. Develop new synthetic geometries with near-lens occlusion and seated/no-crossing activity; require fresh independent event gate before considering any decoder/model update.",
+  "no_event_probe": "20261026_141534_efe68902",
+  "no_event_probe_peak_above_threshold_ticks": 1,
+  "no_event_probe_peak_entry_score": 0.969459,
+  "production_action": "none_keep_P065",
+  "real_event_counts_not_reported": true,
+  "real_school_qualification_passed": false,
+  "refractory_ms": 400,
+  "remediation": "The earlier local diagnostic export included event predictions outside the physically reviewed intervals. Both selected recordings are fully consumed for future independent blind claims. The active receipt retains only events inside pre-frozen probe windows; the earlier commit 7f7cc3a9 remains in Git history for provenance, but its extra events must not be used for physical scoring.",
+  "scorer_code_sha256": "137897177b5547384c2068b57d00fcc1d4fda721838c746e5b9656e69f39bbec",
+  "source_freeze_commit": "09b4eae1",
+  "source_review_freeze_sha256": "7610fa768a052428f45f001526e9e4f65c73a4013130cc518456584c0565372c",
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "synthetic_development_decoder_probe": {
+    "decision": "no observed development gain; do not change settled model using the real clip",
+    "one_active_tick": {
+      "fn": 4,
+      "fp": 0,
+      "tp": 114
+    },
+    "physical_truth_crossings": 118,
+    "scenes": 124,
+    "scope": "previously consumed synthetic fitting scenes only, not an independent gate",
+    "two_active_ticks": {
+      "fn": 4,
+      "fp": 0,
+      "tp": 114
+    }
+  },
+  "unreviewed_predictions_exported": false
+}

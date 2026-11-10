@@ -150,8 +150,7 @@ def run(output: Path) -> dict:
                               source_frame_audit=timing,
                               matched=bool(matches), matched_events=matches,
                               maximum_entry_posterior_in_window=round(float(
-                                  prediction["entry"][scored_ticks].max()), 6),
-                              settled_events_over_entire_unreviewed_clip=events))
+                                  prediction["entry"][scored_ticks].max()), 6)))
         print(f"{sid}: visible-entry matched={bool(matches)}, "
               f"peak={evaluated[-1]['maximum_entry_posterior_in_window']:.6f}", flush=True)
     passed = all(row["matched"] for row in evaluated)
@@ -167,6 +166,8 @@ def run(output: Path) -> dict:
                   probe_count=len(evaluated), evaluated=evaluated,
                   model_predictions_opened_after_source_review=True,
                   not_accuracy_metrics="Non-exhaustive source inspection; do not score FP, recall or precision",
+                  unreviewed_predictions_exported=False,
+                  consumed_real_sessions=[r["session_id"] for r in evaluated],
                   training_or_selection_on_real_allowed=False,
                   november_fresh_clock_cohort_still_blind=True,
                   production_action="none_keep_P065")

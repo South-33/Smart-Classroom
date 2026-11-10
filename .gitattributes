@@ -1,2 +1,8 @@
 # The repo deploys to Linux/Jetson; PowerShell also handles LF correctly.
 * text=auto eol=lf
+# These source-bound research receipts were SHA-frozen as raw CRLF bytes on
+# Windows before model evaluation. Retain their exact bytes on all platforms.
+pipeline/passage/benchmark/receipts/historical-real-visible-entry-*.json -text -eol
+pipeline/passage/benchmark/receipts/historical-october-local-paired-video-selection-20261110.json -text -eol
+pipeline/passage/benchmark/receipts/spatial-resolution-independent-plan-20261110.json -text -eol
+pipeline/passage/experiment/local_motion_transfer/fine-spatial-v1.json -text -eol

@@ -1,0 +1,90 @@
+{
+  "consumed_real_sessions": [
+    "20261026_141534_efe68902",
+    "20261027_072527_8fb4dc15"
+  ],
+  "evaluated": [
+    {
+      "inspected_source_frames": [
+        45,
+        48
+      ],
+      "matched": false,
+      "matched_events": [],
+      "maximum_entry_posterior_in_window": 0.969459,
+      "physical_interval_ms": [
+        2800,
+        3800
+      ],
+      "probe_direction": "entry",
+      "session_id": "20261026_141534_efe68902",
+      "source_frame_audit": {
+        "A": {
+          "distinct_frames": 232,
+          "min_pairwise_source_fps": 10.062,
+          "worst_source_gap_ms": 99.381
+        },
+        "B": {
+          "distinct_frames": 232,
+          "min_pairwise_source_fps": 10.152,
+          "worst_source_gap_ms": 98.501
+        }
+      }
+    },
+    {
+      "inspected_source_frames": [
+        84,
+        84
+      ],
+      "matched": true,
+      "matched_events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 6733.333333,
+          "timestamp_ms": 5533.333333
+        }
+      ],
+      "maximum_entry_posterior_in_window": 0.99971,
+      "physical_interval_ms": [
+        5200,
+        6400
+      ],
+      "probe_direction": "entry",
+      "session_id": "20261027_072527_8fb4dc15",
+      "source_frame_audit": {
+        "A": {
+          "distinct_frames": 263,
+          "min_pairwise_source_fps": 9.949,
+          "worst_source_gap_ms": 100.508
+        },
+        "B": {
+          "distinct_frames": 263,
+          "min_pairwise_source_fps": 9.975,
+          "worst_source_gap_ms": 100.253
+        }
+      }
+    }
+  ],
+  "fixed_refractory_ms": 400,
+  "fixed_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "frozen_model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "kind": "frozen_spatial_flow_historical_real_entry_presence_probe_v1",
+  "model_metadata_sha256": "077537cebe813edfd1659a698976b024f52e57190a5497095801e73406625844",
+  "model_predictions_opened_after_source_review": true,
+  "not_accuracy_metrics": "Non-exhaustive source inspection; do not score FP, recall or precision",
+  "november_fresh_clock_cohort_still_blind": true,
+  "probe_count": 2,
+  "production_action": "none_keep_P065",
+  "scorer_code_sha256": "137897177b5547384c2068b57d00fcc1d4fda721838c746e5b9656e69f39bbec",
+  "source_review_freeze_sha256": "7610fa768a052428f45f001526e9e4f65c73a4013130cc518456584c0565372c",
+  "source_selection_sha256": "8db090f723ede604d24271d89087d2e3a3bec893534aaf2f2d1e8b3a9d3d1899",
+  "training_or_selection_on_real_allowed": false,
+  "two_visible_entries_matched": false,
+  "unreviewed_predictions_exported": false
+}
