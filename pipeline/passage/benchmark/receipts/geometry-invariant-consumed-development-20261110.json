@@ -1,0 +1,120 @@
+{
+  "augmentations": "per-camera signed-flow-consistent horizontal image reflection and 1-cell zero-padded x/y shifts on the causal clock",
+  "batch": 48,
+  "development_passed": false,
+  "epochs": 30,
+  "fit_code_sha256": "858e9165addd7177f329afe53f9f59d976944dee2a97f1f55b556d69d0ba4f35",
+  "future_plan_sha256": "086a8135fefeecea4ed39efd3ea94d9a5e248675489a7da4315398d05e7c3c36",
+  "geometry_new_credit": {
+    "fn": 3,
+    "fp": 1,
+    "tp": 17
+  },
+  "geometry_previous_credit": {
+    "fn": 4,
+    "fp": 3,
+    "tp": 16
+  },
+  "independent_source_opened": false,
+  "independently_testable": false,
+  "kind": "consumed_synthetic_geometry_invariance_development_v1",
+  "losses": {
+    "entry": 0.501427,
+    "exit": 0.021311
+  },
+  "lr": 0.00025,
+  "metadata_sha256": "b5736e71513d5e0d9eabc2e1f6afd068a9e958bcf0c841de19e07dc381a79c6a",
+  "model_sha256s": {
+    "entry": "c48c3837e19732bdc533172ccb6fe0e3f4f201ab0ac0b3913ddf6547f47e4f21",
+    "exit": "668982d64113bd6f751b08907d16558012188f05e88eae52fa2061a0ece1588b"
+  },
+  "old_new_credit": {
+    "fn": 4,
+    "fp": 1,
+    "tp": 114
+  },
+  "old_previous_credit": {
+    "fn": 4,
+    "fp": 0,
+    "tp": 114
+  },
+  "predecessor_metadata_sha256": "591199e42f7033502e19f828a5c18378cf38a8705838b82ff00496cb67574439",
+  "predecessor_weight_sha256s": {
+    "entry": "2d63d246d2414ffa806a7925065cfac6ba6bc95e6f7253f0e7fafd3b44779701",
+    "exit": "4fd88c98530053cc62ecfa1be87248a45060e841ea7adfd64796251a55ac053c"
+  },
+  "production_action": "none_keep_P065",
+  "real_accuracy_claim_allowed": false,
+  "refractory_ms": 400.0,
+  "repeated_geometry": 3,
+  "seed": 20261191,
+  "selected_windows": 8081,
+  "source_tapes": [
+    {
+      "source": "anonymous-silhouette-source-freeze-20261109.json",
+      "source_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+      "spatial_manifest_sha256": "8e6b8f2c7f126eadb52860ed993d6a5f46a44fd2e8f1cacfdfa8af8492abb71f"
+    },
+    {
+      "source": "anonymous-silhouette-source-freeze-20261109.json",
+      "source_sha256": "b1287f1fc499996828dd80d53787d611f3706eeabe9e09d4a6caaf952326565a",
+      "spatial_manifest_sha256": "7b48198baecca974d440fdb318b181a3afd60d35da987232ac4b7fda90752463"
+    },
+    {
+      "source": "local-motion-physical-source-freeze-20261109.json",
+      "source_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7",
+      "spatial_manifest_sha256": "56346eaf7261f3af556040b3dc6dc563de3d914b58e3f0c20432648d03c59e96"
+    },
+    {
+      "source": "local-motion-physical-source-freeze-20261109.json",
+      "source_sha256": "5234d0aaaaaadce8fe5f0734f0dc0206ba03f5c46fb6e58c884d796c2e2981f7",
+      "spatial_manifest_sha256": "9989ae6e2e61b40933ce9b5140e8819b817364544c6245f49392b612b5bb4bd2"
+    },
+    {
+      "source": "local-motion-ood-source-freeze-20261109.json",
+      "source_sha256": "fd99090758fda8c81215b3fc5bc2165f789528a681eda4726d2a3c268ddda9b2",
+      "spatial_manifest_sha256": "99c0e5e4cb8ae8457bec7a47b9764992cb066b2b3860832f9114e73eba0a4c0a"
+    },
+    {
+      "source": "local-motion-route-lift-source-freeze-20261109.json",
+      "source_sha256": "90966472c53113c3c8a25bfdc5ce86e7d2a0c42fd76081522d988b0d84de3e26",
+      "spatial_manifest_sha256": "cbe1135e9d2920cbc23b0983dae667cb7af582f140aa9b601cabe6b9f1704458"
+    },
+    {
+      "source": "local-motion-two-way-source-freeze-20261110.json",
+      "source_sha256": "68ca84f79ab58812ffbc2d96a1c78e8325f8455ad8bac3a8eabc34c0dc9fea6f",
+      "spatial_manifest_sha256": "66dcff1606421fd6e27b58e57bd8b06110d61a4ecf35af3ff741c2f57a786c2b"
+    },
+    {
+      "source": "local-motion-two-way-successor-source-freeze-20261110.json",
+      "source_sha256": "9c4fd63e14cce60ccc6303f136333965b8307c3a25a8fee22d1890fcea899c40",
+      "spatial_manifest_sha256": "3ca841fa18c7d0d93e7a1f65d946d452d0842835c6dca2baa2033d414b7e069c"
+    },
+    {
+      "source": "local-motion-count-stream-source-freeze-20261110.json",
+      "source_sha256": "9f0d7d1d65725a75bb9698af453f2b3504a0a2fbbf4c280b9f662508de30b3d6",
+      "spatial_manifest_sha256": "586798951ad670ac713f394fef4af31126934ad9a6a157c2378e18e22a94766b"
+    },
+    {
+      "source": "quiet-burst-physical-source-20261110.json",
+      "source_sha256": "b4c548eff709aa752ecdb3f7fa87e945cb0fcc6a1043c85b4e083357db618c5e",
+      "spatial_manifest_sha256": "f1be436f51f5c820f7f8ea9a9d2f50ad3f5d15231bed2172ac70fb7dc8ff0b3a"
+    },
+    {
+      "source": "geometry-occlusion-independent-source-20261110.json",
+      "source_sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3",
+      "spatial_manifest_sha256": "cca1bfe9ab438ba29b6f0f1ed3891f4c2be415f945456460d1b7cfc2746511c9"
+    },
+    {
+      "source": "geometry-adaptive-successor-source-20261110.json",
+      "source_sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0",
+      "spatial_manifest_sha256": "a7ef6466cc234e4b98767e9508c384a9338b60f241999eb05376c8362049b375"
+    }
+  ],
+  "thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "training_scenes": 140,
+  "training_truths": 138
+}
