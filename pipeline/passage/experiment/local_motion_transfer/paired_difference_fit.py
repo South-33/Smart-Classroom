@@ -18,9 +18,10 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 from pipeline.passage.experiment.local_motion_transfer import (
-    edge_camera_fit, exit_head, fine_motion_gate, fine_motion_head as fine,
+    edge_camera_fit, fine_motion_gate, fine_motion_head as fine,
     geometry_adaptive_fit as previous, motion_tape,
 )
 
@@ -75,16 +76,35 @@ def contrastive_difference_loss(
     return ((observed - desired).square() * (1 + 5 * desired.abs())).mean()
 
 
-def labels(scene: fine.FineScene, direction: str) -> np.ndarray:
-    return scene.targets if direction == "entry" else exit_head.exit_targets(
-        scene.times, scene.truth)
+def labels(scene: fine.FineScene, direction: str, radius_ms: float = 200.) -> np.ndarray:
+    if not 0 < radius_ms <= 200.:
+        raise ValueError("target radius must be positive and at most 200 ms")
+    return np.asarray([
+        any(event["direction"] == direction
+            and abs(float(event["timestamp_ms"]) - tick) <= radius_ms
+            for event in scene.truth)
+        for tick in scene.times
+    ], dtype=np.float32)
+
+
+def safe_negative_mask(scene: fine.FineScene, direction: str) -> np.ndarray:
+    """Exclude ambiguity near physical events when mining hard negatives."""
+    return np.asarray([
+        not any(event["direction"] == direction
+            and abs(float(event["timestamp_ms"]) - tick) <= 300.
+            for event in scene.truth)
+        for tick in scene.times
+    ], dtype=bool)
 
 
 def passed(credit: dict, gate: dict) -> bool:
     return credit["tp"] >= gate["min_tp"] and credit["fp"] <= gate["max_fp"]
 
 
-def fit(report_path: Path, model_stem: Path) -> dict:
+def fit(report_path: Path, model_stem: Path, *, radius_ms: float = 200.,
+        hard_negative_weight: float = 0.) -> dict:
+    if not 0 < radius_ms <= 200. or not 0. <= hard_negative_weight <= 1.:
+        raise ValueError("unsupported target width or negative mining weight")
     if report_path.exists() or any(path.exists() for path in (
         model_stem.with_name(f"{model_stem.name}-{d}.pt")
         for d in ("entry", "exit")
@@ -118,7 +138,7 @@ def fit(report_path: Path, model_stem: Path) -> dict:
         torch.manual_seed(SEED + (direction == "exit"))
         net = fine.FineMotionNet().to(device)
         net.load_state_dict(base[direction]["model"].state_dict())
-        y = torch.from_numpy(np.concatenate([labels(scene, direction)[idx]
+        y = torch.from_numpy(np.concatenate([labels(scene, direction, radius_ms)[idx]
                                              for scene, idx in training]))
         positives = float(y.sum())
         if not 0 < positives < len(y):
@@ -139,8 +159,10 @@ def fit(report_path: Path, model_stem: Path) -> dict:
             # differences where only the positive arm physically crosses.
             for arms in paired:
                 pos, ctrl = arms["positive"], arms["control"]
-                target_pos = torch.from_numpy(labels(pos, direction))
-                target_ctrl = torch.from_numpy(labels(ctrl, direction))
+                target_pos = torch.from_numpy(labels(pos, direction, radius_ms))
+                target_ctrl = torch.from_numpy(labels(ctrl, direction, radius_ms))
+                negatives_pos = torch.from_numpy(safe_negative_mask(pos, direction))
+                negatives_ctrl = torch.from_numpy(safe_negative_mask(ctrl, direction))
                 for indices in torch.randperm(len(pos.window)).split(BATCH):
                     inputs = torch.from_numpy(np.concatenate([
                         pos.window[indices], ctrl.window[indices]], axis=0)).to(device)
@@ -149,6 +171,18 @@ def fit(report_path: Path, model_stem: Path) -> dict:
                     optimizer.zero_grad(set_to_none=True)
                     loss = (criterion(a, ya) + criterion(b, yb)) / 2
                     loss = loss + PAIR_LOSS_SCALE * contrastive_difference_loss(a, b, ya, yb)
+                    if hard_negative_weight:
+                        # A few high-valued false pulses in complete controls
+                        # can survive BCE dominated by easy zero windows.
+                        # Penalize the worst non-event logits, never pixels
+                        # or predictions from validation families.
+                        negative = torch.cat([
+                            a[negatives_pos[indices].to(device)],
+                            b[negatives_ctrl[indices].to(device)],
+                        ])
+                        if len(negative):
+                            worst = negative.topk(min(4, len(negative))).values
+                            loss = loss + hard_negative_weight * F.softplus(worst).mean()
                     loss.backward()
                     nn.utils.clip_grad_norm_(net.parameters(), 5.)
                     optimizer.step()
@@ -177,6 +211,7 @@ def fit(report_path: Path, model_stem: Path) -> dict:
         original_pretrained_weights={d: base[d]["model_sha256"] for d in base},
         trained_weights={d: motion_tape.digest(path) for d, path in model_paths.items()},
         seed=SEED, epochs=EPOCHS, lr=LR, batch=BATCH,
+        target_radius_ms=radius_ms, hard_negative_weight=hard_negative_weight,
         train_families=sorted(arms["positive"].family for arms in paired),
         validation_families=sorted(VALIDATION_FAMILIES),
         training_windows=len(x), training_truths=sum(len(s.truth) for s in old)
@@ -202,8 +237,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--result", required=True, type=Path)
     parser.add_argument("--model-stem", required=True, type=Path)
+    parser.add_argument("--radius-ms", type=float, default=200.)
+    parser.add_argument("--hard-negative-weight", type=float, default=0.)
     args = parser.parse_args()
-    fit(args.result, args.model_stem)
+    fit(args.result, args.model_stem, radius_ms=args.radius_ms,
+        hard_negative_weight=args.hard_negative_weight)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 import pytest
+import numpy as np
 import torch
 
 from pipeline.passage.experiment.local_motion_transfer.paired_difference_fit import (
-    contrastive_difference_loss, passed, split_pairs,
+    contrastive_difference_loss, labels, passed, safe_negative_mask, split_pairs,
 )
 
 
@@ -32,3 +33,18 @@ def test_missing_pair_cannot_be_validated():
 
     with pytest.raises(ValueError, match="twelve complete"):
         split_pairs([Scene()])
+
+
+def test_narrow_labels_separate_adjacent_same_direction_physical_events():
+    class Scene:
+        times = np.arange(4000., 5001., 1000. / 15.)
+        truth = [{"direction": "exit", "timestamp_ms": 4400.},
+                 {"direction": "exit", "timestamp_ms": 4813.}]
+
+    broad = labels(Scene(), "exit", 200.)
+    narrow = labels(Scene(), "exit", 100.)
+    between = (Scene.times > 4500) & (Scene.times < 4700)
+    assert broad[between].all()
+    assert (narrow[between] == 0).any()
+    assert (~safe_negative_mask(Scene(), "exit")).any()
+    assert labels(Scene(), "entry", 100.).sum() == 0
