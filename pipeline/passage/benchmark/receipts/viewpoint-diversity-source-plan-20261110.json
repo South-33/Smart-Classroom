@@ -1,0 +1,374 @@
+{
+  "camera_fps": 15.0,
+  "cases": [
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 771.6457,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4442.7447,
+      "first_direction": "entry",
+      "first_height": 1.67233,
+      "first_x": 2.89888,
+      "inside_hfov_deg": 109.4184,
+      "inside_yaw_deg": -19.5646,
+      "name": "viewpoint-diversity-2026125001",
+      "outside_hfov_deg": 109.8979,
+      "outside_yaw_deg": 9.4685,
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.74947,
+      "second_x": 2.84992,
+      "seed": 2026125001,
+      "side_motion_start_ms": 3236.728,
+      "side_motion_x": 3.35698,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": -616.038,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4186.318,
+      "first_direction": "exit",
+      "first_height": 1.72802,
+      "first_x": 2.55437,
+      "inside_hfov_deg": 136.5693,
+      "inside_yaw_deg": 0.3107,
+      "name": "viewpoint-diversity-2026125003",
+      "outside_hfov_deg": 86.3041,
+      "outside_yaw_deg": -14.4705,
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.97465,
+      "second_x": 2.8819,
+      "seed": 2026125003,
+      "side_motion_start_ms": 3615.6694,
+      "side_motion_x": 2.49993,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "exit"
+      ],
+      "delta_ms": -928.9525,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4273.3772,
+      "first_direction": "exit",
+      "first_height": 1.79902,
+      "first_x": 2.45423,
+      "inside_hfov_deg": 124.9989,
+      "inside_yaw_deg": 18.6702,
+      "name": "viewpoint-diversity-2026125005",
+      "outside_hfov_deg": 94.8681,
+      "outside_yaw_deg": -1.3834,
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.96965,
+      "second_x": 3.03778,
+      "seed": 2026125005,
+      "side_motion_start_ms": 3902.6291,
+      "side_motion_x": 3.46822,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 544.6198,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4731.4352,
+      "first_direction": "entry",
+      "first_height": 1.60639,
+      "first_x": 2.96187,
+      "inside_hfov_deg": 129.2583,
+      "inside_yaw_deg": 13.4532,
+      "name": "viewpoint-diversity-2026125007",
+      "outside_hfov_deg": 111.0231,
+      "outside_yaw_deg": -7.2425,
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.59863,
+      "second_x": 2.74918,
+      "seed": 2026125007,
+      "side_motion_start_ms": 2638.0567,
+      "side_motion_x": 3.07752,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": -894.5722,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4729.2092,
+      "first_direction": "entry",
+      "first_height": 1.65833,
+      "first_x": 2.86582,
+      "inside_hfov_deg": 122.3909,
+      "inside_yaw_deg": -8.0676,
+      "name": "viewpoint-diversity-2026125009",
+      "outside_hfov_deg": 98.4985,
+      "outside_yaw_deg": 4.784,
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.78657,
+      "second_x": 2.91367,
+      "seed": 2026125009,
+      "side_motion_start_ms": 3251.973,
+      "side_motion_x": 2.99208,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": -763.6734,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4317.8058,
+      "first_direction": "exit",
+      "first_height": 1.68689,
+      "first_x": 2.47916,
+      "inside_hfov_deg": 116.3882,
+      "inside_yaw_deg": 10.2934,
+      "name": "viewpoint-diversity-2026125011",
+      "outside_hfov_deg": 87.2638,
+      "outside_yaw_deg": 1.8339,
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.69545,
+      "second_x": 2.61179,
+      "seed": 2026125011,
+      "side_motion_start_ms": 2631.6906,
+      "side_motion_x": 2.44265,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "exit"
+      ],
+      "delta_ms": 766.9381,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4156.0098,
+      "first_direction": "exit",
+      "first_height": 1.81089,
+      "first_x": 2.55652,
+      "inside_hfov_deg": 116.7471,
+      "inside_yaw_deg": 14.186,
+      "name": "viewpoint-diversity-2026125013",
+      "outside_hfov_deg": 98.8663,
+      "outside_yaw_deg": -2.679,
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.9031,
+      "second_x": 3.01969,
+      "seed": 2026125013,
+      "side_motion_start_ms": 2751.2472,
+      "side_motion_x": 3.50656,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 732.6559,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4805.1356,
+      "first_direction": "entry",
+      "first_height": 1.74233,
+      "first_x": 2.70009,
+      "inside_hfov_deg": 120.2261,
+      "inside_yaw_deg": -27.7427,
+      "name": "viewpoint-diversity-2026125015",
+      "outside_hfov_deg": 97.0355,
+      "outside_yaw_deg": -14.7879,
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.77972,
+      "second_x": 2.54251,
+      "seed": 2026125015,
+      "side_motion_start_ms": 3228.0969,
+      "side_motion_x": 2.38794,
+      "split": "train",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "entry"
+      ],
+      "delta_ms": 860.3692,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4649.7699,
+      "first_direction": "entry",
+      "first_height": 1.74752,
+      "first_x": 2.79496,
+      "inside_hfov_deg": 119.4622,
+      "inside_yaw_deg": -45.3397,
+      "name": "viewpoint-diversity-2026125017",
+      "outside_hfov_deg": 109.3195,
+      "outside_yaw_deg": 16.0384,
+      "positive_directions": [
+        "entry",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.83723,
+      "second_x": 2.66589,
+      "seed": 2026125017,
+      "side_motion_start_ms": 3200.6694,
+      "side_motion_x": 2.93942,
+      "split": "development",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 496.4729,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4108.2185,
+      "first_direction": "exit",
+      "first_height": 1.92589,
+      "first_x": 2.79332,
+      "inside_hfov_deg": 119.4387,
+      "inside_yaw_deg": -36.937,
+      "name": "viewpoint-diversity-2026125019",
+      "outside_hfov_deg": 86.335,
+      "outside_yaw_deg": 17.9232,
+      "positive_directions": [
+        "exit",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.93576,
+      "second_x": 2.93078,
+      "seed": 2026125019,
+      "side_motion_start_ms": 2879.1009,
+      "side_motion_x": 3.04554,
+      "split": "development",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "second_retreat",
+      "control_directions": [
+        "exit"
+      ],
+      "delta_ms": -509.6293,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4391.6295,
+      "first_direction": "exit",
+      "first_height": 1.90264,
+      "first_x": 2.46993,
+      "inside_hfov_deg": 133.3475,
+      "inside_yaw_deg": 20.2134,
+      "name": "viewpoint-diversity-2026125021",
+      "outside_hfov_deg": 97.2163,
+      "outside_yaw_deg": -7.0234,
+      "positive_directions": [
+        "exit",
+        "exit"
+      ],
+      "second_direction": "exit",
+      "second_height": 1.88606,
+      "second_x": 2.74334,
+      "seed": 2026125021,
+      "side_motion_start_ms": 3315.0825,
+      "side_motion_x": 3.29042,
+      "split": "development",
+      "start_world_ms": 0.0
+    },
+    {
+      "control": "both_retreat",
+      "control_directions": [],
+      "delta_ms": 765.5815,
+      "end_world_ms": 8800.0,
+      "first_cross_ms": 4495.0811,
+      "first_direction": "entry",
+      "first_height": 1.58438,
+      "first_x": 2.61971,
+      "inside_hfov_deg": 124.7056,
+      "inside_yaw_deg": 19.7839,
+      "name": "viewpoint-diversity-2026125023",
+      "outside_hfov_deg": 108.9579,
+      "outside_yaw_deg": -3.9283,
+      "positive_directions": [
+        "entry",
+        "entry"
+      ],
+      "second_direction": "entry",
+      "second_height": 1.89273,
+      "second_x": 2.64046,
+      "seed": 2026125023,
+      "side_motion_start_ms": 3826.516,
+      "side_motion_x": 2.59185,
+      "split": "development",
+      "start_world_ms": 0.0
+    }
+  ],
+  "date": "2026-11-10",
+  "dependencies": {
+    "pipeline/passage/experiment/local_motion_transfer/geometry_occlusion_sources.py": "a27ce27700bcb39d21cd5ad3250d9f8677b80c5940c0a484b884d06849715b15",
+    "pipeline/passage/experiment/local_motion_transfer/quiet_burst_sources.py": "5b024030d96132a7adc269407dc27ab48985f8221f2b4f7822a2e645fe3a534e",
+    "pipeline/passage/experiment/local_motion_transfer/stress_sources.py": "d414f80e3bea8da419eed6b5e470a2201c629922d32224c02b1b13ee3631bdf9",
+    "pipeline/passage/experiment/local_motion_transfer/viewpoint_diversity_sources.py": "c449f4252a6afb4f16148aeb8b757169ee7036ebe36daaa0eb271da778c821c4",
+    "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "pipeline/passage/training/rendered_observation_blender.py": "0d259b75fbd38228ae711b1db87e35e74ad0f7df5e19e6a3ea8d05a461da472a"
+  },
+  "independent_qualification_claim_allowed": false,
+  "kind": "physically_varied_training_and_development_plan_v1",
+  "model_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "no_real_training_examples": true,
+  "original_preservation_gate": {
+    "max_fp": 1,
+    "min_tp": 112
+  },
+  "production_action": "none_keep_P065",
+  "refractory_ms": 400.0,
+  "required_development_gate": {
+    "max_fp": 0,
+    "min_tp": 8
+  },
+  "reserve_whole_physical_development_families": true,
+  "resolution": [
+    320,
+    240
+  ],
+  "total_development_truths": 10,
+  "total_train_truths": 20
+}
