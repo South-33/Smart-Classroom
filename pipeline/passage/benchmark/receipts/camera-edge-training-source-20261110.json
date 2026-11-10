@@ -1,0 +1,160 @@
+{
+  "groups": [
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "1e19d222b7cfe2dc1fbc5fc19b82d1aa69da624ae2bc89d3b0518cd908718576",
+          "manifest_sha256": "68d504c8ace93e771591a71f78bd7f991db003b4c65b36587a4bf3cce2d57ed8",
+          "scene": "edge-camera-2026119101/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "01962ed407061fc0f9a2347bd603e70072b1eda540c11470b147e59053af11e9",
+          "manifest_sha256": "930302daf450a0cc0e2e74f68af908116f8c05095770e495c5f97c0a3de8825b",
+          "scene": "edge-camera-2026119101/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 5012.774438
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "edge-camera-2026119101",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "2b17d5010f4fce22144ca301248ba7da6c685fb0d1d62a051caf36f560ea24ee",
+          "manifest_sha256": "5f81d94772dbd5b90fc2e53fae908543620ee0114b90fb0cfe2c746edf702522",
+          "scene": "edge-camera-2026119103/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "00f3edfa69389804d160beeb1e6fd6086d80cfe1e890ba907a4ea49972fcee98",
+          "manifest_sha256": "883df76292b2f5c1b80de5b4c8d22f669891b80fd4a555fcf3621a9863f866a6",
+          "scene": "edge-camera-2026119103/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "second",
+              "direction": "entry",
+              "timestamp_ms": 4170.894718
+            },
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "edge-camera-2026119103",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "f97d2ad940730fa8f9bad3a4bfba57b441572f59208894f7f5b403c90af6ddef",
+          "manifest_sha256": "02a5c4917193d847948313e486cf4dd4613b25eef8c404edf04ad6d80f593515",
+          "scene": "edge-camera-2026119105/control",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            }
+          ]
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "e2dc4626d73baffa6c0268c836f8ad0ca51574767740056e91111d755daed88d",
+          "manifest_sha256": "551677861a28ff6f23e4622c8b4e87d111dc5e7dff7a0d43f5b64f1efe275e29",
+          "scene": "edge-camera-2026119105/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "entry",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 5127.423276
+            }
+          ]
+        }
+      },
+      "control_type": "second_retreat",
+      "direction": "mixed",
+      "name": "edge-camera-2026119105",
+      "split": "train"
+    },
+    {
+      "arms": {
+        "control": {
+          "fps": 15.0,
+          "frames_sha256": "7ba74d10d709f2b2159e59615b30d18876d2504ed89c68c5e48eb5b5607e5ac7",
+          "manifest_sha256": "e8080dff77c48ea7cb475d75b11b30e965e76107f13815b6febda3b9d95f89af",
+          "scene": "edge-camera-2026119107/control",
+          "source_frames": 127,
+          "truth_events": []
+        },
+        "positive": {
+          "fps": 15.0,
+          "frames_sha256": "0ae07793217ef05975ac3e193ed96991329bd551821beeb73173bf20f3bba562",
+          "manifest_sha256": "ea8dbc4fe8a99ea308d5145e5671d2a1fce182a6aeccf0a9d69c349338c7dce5",
+          "scene": "edge-camera-2026119107/positive",
+          "source_frames": 127,
+          "truth_events": [
+            {
+              "actor_id": "first",
+              "direction": "exit",
+              "timestamp_ms": 4400.0
+            },
+            {
+              "actor_id": "second",
+              "direction": "exit",
+              "timestamp_ms": 4943.519772
+            }
+          ]
+        }
+      },
+      "control_type": "both_retreat",
+      "direction": "mixed",
+      "name": "edge-camera-2026119107",
+      "split": "train"
+    }
+  ],
+  "kind": "synthetic_doorway_flow_source_freeze_v1",
+  "production_action": "none_keep_P065",
+  "selection": "Predeclared synthetic camera-left training poses; never independent validation",
+  "source_render_plan_sha256": "050cc8bce2c75beac9b6ba5958c6b411d94ed2b3728520cf05fe054e68bc9fb8"
+}
