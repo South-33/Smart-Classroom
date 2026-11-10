@@ -1,0 +1,431 @@
+{
+  "batch": 48,
+  "code_sha256": "587cd82c4ffa58201168d6a7e17add1090a57674f98024da2a6f33780110182c",
+  "comparison": "Earlier pooled 3x3 synthetic silhouette model was rejected for under-recall. This 12x16x32 raw occupancy 3D-convolution control is a distinct temporal/spatial hypothesis but also fails transfer.",
+  "cross_camera_person_matching": false,
+  "decision": "rejected",
+  "development_passed": false,
+  "epochs": 45,
+  "failure_diagnosis": [
+    "The geometry-occlusion-2026118107 positive two-actor transfer produced no counted event (2 FN).",
+    "The geometry-occlusion-2026118307 two-exit positive pair produced only one settled exit (1 TP / 1 FN).",
+    "The camera-left 2026119107 retreat-only control produced an entry and an exit (2 FP); its positive pair also produced a wrong-direction entry (1 TP / 1 FP / 1 FN).",
+    "Oracle union foreground erases actor ownership and foreground instance separation; trained event scores are not physical trajectories. Perfect in-domain fit does not transfer across physical camera/route families."
+  ],
+  "gate": {
+    "max_fp": 0,
+    "min_tp": 5
+  },
+  "independent_source_scored": false,
+  "kind": "consumed_synthetic_anonymous_dense_mask_continuity_development_v1",
+  "limitations": "Rendered masks are oracle segmentation, not RGB inference. Validation families have been consumed in prior experiments and do not provide fresh independent support. This evaluation says nothing about school accuracy or Jetson speed.",
+  "lr": 0.0007,
+  "model_inputs": "two_camera_local_occupancy_channels",
+  "next_decision": "Retire the oracle-mask head. Before any new model work, restore current school video access and freeze independently reviewed truth. Evaluate whether camera-local physical evidence is visually observable on representative fresh crossings and fully reviewed no-crossing intervals.",
+  "production_action": "none_keep_P065",
+  "real_school_accuracy_claim_allowed": false,
+  "reason": "Perfect synthetic camera-local visible silhouette occupancy over 32 causal source ticks fit 24/24 consumed training crossings without false events, but only 2 of 6 physical crossings in three family-disjoint control/positive families with 3 false events. The predeclared 5 TP / 0 FP synthetic development gate failed. Do not spend an unseen synthetic cohort on this model.",
+  "seed": 20261211,
+  "source_hashes": [
+    {
+      "path": "geometry-occlusion-independent-source-20261110.json",
+      "sha256": "4a51d5ca6d03cfbd76bbeb0780b51e12d3cd958400d78b8d22b549f952ed68f3"
+    },
+    {
+      "path": "geometry-adaptive-successor-source-20261110.json",
+      "sha256": "2394c2c4969afc84acfb9781551ef5fd602b2638cb66d4d4ee591b9b980444c0"
+    },
+    {
+      "path": "camera-edge-training-source-20261110.json",
+      "sha256": "a07d0e22e6955dfcd1acb21dea92a4a52d982c598ed3efaff5a3a5ec9bb2cc5f"
+    }
+  ],
+  "source_masks": [
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "06aaaed3f8e88f15f3bc8d8cf5418db208db4bb565e0f573b3c557d900d31685",
+      "family": "geometry-occlusion-2026118101",
+      "manifest_sha256": "f17eb0aacbc97e9d390983ed991f15692112128716e052e0dc2595b27dbe3551",
+      "mask_sha256": "646fdbb1970c4b3520c2610ef999d058467426add30838f9c9cb09af37b76b55"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "63a4330f707e876881378abda12968e7d2ce18baa5563a5b945381e994bb3e22",
+      "family": "geometry-occlusion-2026118101",
+      "manifest_sha256": "bf52dfcd9f78ea185e193c3609c3b9911092e962f3693107a5ebc62aab2cabee",
+      "mask_sha256": "da9df8f156381d250291ec5816c2ef78f72cdabb0ce492021dc912666cecac57"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "30566092904f1530b3e5fff1e80e196e9d3882d94f03586b2f6fe1daa719fcd4",
+      "family": "geometry-occlusion-2026118103",
+      "manifest_sha256": "96deefd04620b1c3bfc8fc12d9ea859a301796a50aa1f8fe9366d07932058f67",
+      "mask_sha256": "605499fda2124c770a2a16686c380cc10693c6e5994de46f77af7f1afd113c36"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "33a8ea87a0d40a6d27ad27e73e72a2dcda4f0647132411846029984cbb6f1ced",
+      "family": "geometry-occlusion-2026118103",
+      "manifest_sha256": "20a0e49a0071d1589d13572a205e666eca0e11fb6ae9a279865d79090654137f",
+      "mask_sha256": "b62d352daf0128317de1cae68504f6b6be2d8fe6d1d84aaea5a5a5f473e6677b"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "5cb4c564921902c5867728af7a97a3a47b1db623635153f801c5222fa143c093",
+      "family": "geometry-occlusion-2026118105",
+      "manifest_sha256": "519de37a0ea8a5ac47172db2f50e06b39d8c62f009e45bafa6f8e979217a19e1",
+      "mask_sha256": "9b1693eedc1de47646d7c0844ec772ee829002d868f9e29e8bdcc838fc8406ed"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "9e1d93e95728faff8bc5b821c63998d4a2080ac7e9cc55318f1ba5d73581f3f5",
+      "family": "geometry-occlusion-2026118105",
+      "manifest_sha256": "dd1f2e157df3e2be5a0dff668e9a3e8ef07294362716aa831090c6b62cdcebf3",
+      "mask_sha256": "b2a533bad322d2e33e22b5c0f8b8bf85cbd6045cd95c15256d0c061789c1b754"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "fccffa8c23bee3485fe53d359d1eda0447ab4e180541d223de39c319d13e6bf1",
+      "family": "geometry-occlusion-2026118107",
+      "manifest_sha256": "5be23eaa0b778d9b248c664127ceb186bb1eeb2542e0b00d10dbef4147501d3d",
+      "mask_sha256": "81f5adcb788cab2f56e00bdcd9d885e1750482d2e8aa19d640784baac37e39a5"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "c2d3997386ec4d00a8863a17ce713acbbad8c3790eea8fcc7e13b460a9a72e48",
+      "family": "geometry-occlusion-2026118107",
+      "manifest_sha256": "bbacf1e9dbe17513aa0a5cc81693f04237f01b76bb094ab1cc5c533dc548ae50",
+      "mask_sha256": "525db3d2ebe0a4a36ba2b82d133068928622893f28ef23480f012f6b128973ba"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "414b84d26334431755fab69fc529240acc2e093298149f0ffc196b0095c8ecc5",
+      "family": "geometry-occlusion-2026118301",
+      "manifest_sha256": "7ef11ed22b4f81bdbb477e7eaa1936a7ff6cdaa4765810409df533a1320c70c3",
+      "mask_sha256": "4e34168658bb94ba220a22550a04a71a88a83f727552ca6d8d7053eebc6421c9"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "e656b3dff3a01976b430bd45c2e4eb0f5f268c9e385d96984a8c74c87f519a58",
+      "family": "geometry-occlusion-2026118301",
+      "manifest_sha256": "958630b96ef067cfbba02717273e81fc5062aba4ac7df6a1585e834d324a8871",
+      "mask_sha256": "186e0a37fc574d09d9836f92ccb6748885d0da9226210c5b87955a32a86d626e"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "a14c86c411f2ac2567a2cb613d413271f9255812b48d62b5f18716d5fb7e0c04",
+      "family": "geometry-occlusion-2026118303",
+      "manifest_sha256": "49df07760cf03115db828b029a48551a2e9e740e28af9dc2b17687d6712cbec6",
+      "mask_sha256": "19d04b798af4b8c77ea90b78a92220631f05cee00182b3cd5229966dafe119f1"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "dead25486fd0ebb2d73b95dc3feb7d46b805c23f8498a6c35ee46a2ed8f2a3c8",
+      "family": "geometry-occlusion-2026118303",
+      "manifest_sha256": "d7ec43e3dcd4f4ea9291e9e571cbaec0022b2f9358bdb519d6d9aaa99160fdbc",
+      "mask_sha256": "f3a892da13966328c17e996bbf73e03dc88a2c4e28b5b46c9dcae525d25913c0"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "787dc08763ddcf736ec0a90bd7eea5f89a2b25e0e2b785fab7febccf1f40f171",
+      "family": "geometry-occlusion-2026118305",
+      "manifest_sha256": "7be7473c3e69e5dcbc7d480c99503dce28024aa141568ad88d6cff333d24a14a",
+      "mask_sha256": "9f5cea7bb225158f589ad0f120de6ff9aaaeff2db16ec736b75d0c912c2feabe"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "f0c3d9fa5cfde4d50701c0224e8fca8146a8d00d8d557a4905718109720804e5",
+      "family": "geometry-occlusion-2026118305",
+      "manifest_sha256": "e1c3f57b3b24471604dbf5d9c9954abede9bd92f4e6a26ba8c9b7f470ae5bee3",
+      "mask_sha256": "7d2306af58279c0ad1ad4d30fa57aa445849ace00e14c1f1314d34ad4f6057c4"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "9c0248d5df95d1f1c7d6faf8ac955cd78cd316ed31595c3edae079c7a19764da",
+      "family": "geometry-occlusion-2026118307",
+      "manifest_sha256": "e4b10c0dba1b659491e79e3594e82dadde9f8a5316c2559e792dedb9fd5cec2a",
+      "mask_sha256": "e48ee2417919cfc2a9133653e0c01c08f85e7bb93541ca4a52d2eabaca893188"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "463551c449a989f1247485bd2b4ee90a922f8df6cdbcbaa2cf531bc052b17954",
+      "family": "geometry-occlusion-2026118307",
+      "manifest_sha256": "68a47121d2a54c6e299c1fdaf7da29653592241727acf75a9b04d55c5eb3d5a7",
+      "mask_sha256": "a118e04d58ae5653447cbf5be692bf738c326b1d4c98cbca3df1dc7ece7660c1"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "9784dd3ca3cf7a473e6d27331b255c6988d99177e111562e2a191bdf9bab2649",
+      "family": "edge-camera-2026119101",
+      "manifest_sha256": "930302daf450a0cc0e2e74f68af908116f8c05095770e495c5f97c0a3de8825b",
+      "mask_sha256": "d0fc5a4e83bf3bdc3db2c0b5858f59fa1f5fec335ab1510a4d6e6ff70dd2f71d"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "f7cba99dd728857e1719374f41f29bc124c87b12fa3a10cd0546d5186fcfac0d",
+      "family": "edge-camera-2026119101",
+      "manifest_sha256": "68d504c8ace93e771591a71f78bd7f991db003b4c65b36587a4bf3cce2d57ed8",
+      "mask_sha256": "4e02b3463d1875c59723957356d018bd2552d3170c9b7540c35f190ff88ceb3d"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "3e608f5da43381b4f7808fa297a6f75317c75604fc851dea14eeed00fcdbcc21",
+      "family": "edge-camera-2026119103",
+      "manifest_sha256": "883df76292b2f5c1b80de5b4c8d22f669891b80fd4a555fcf3621a9863f866a6",
+      "mask_sha256": "e5f0ab05c1d1ed85895d0618ca6e829225f416b0dc0511a0d58de99a943d3b59"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "50148c7dab6c97240f8957d70739d8c27bd504b62254acd6e4d4e3c0f9023ffb",
+      "family": "edge-camera-2026119103",
+      "manifest_sha256": "5f81d94772dbd5b90fc2e53fae908543620ee0114b90fb0cfe2c746edf702522",
+      "mask_sha256": "92676f2ace3a896044e01aa6aa38a9481cb6d1e8da3ee74b0697619f0415b97a"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "3c2db3349150bf93e21a9b17e9d54d941ac8f4d5b58b4be789b487c81c37a13f",
+      "family": "edge-camera-2026119105",
+      "manifest_sha256": "551677861a28ff6f23e4622c8b4e87d111dc5e7dff7a0d43f5b64f1efe275e29",
+      "mask_sha256": "9347658d1b605e0ae77903de1048f9165b4f7acbffc937e043b3cc75f70f2abf"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "45d0a47c67f69431337619a4b7679e2a8f5d26ecf47b055a42481519f65cc12d",
+      "family": "edge-camera-2026119105",
+      "manifest_sha256": "02a5c4917193d847948313e486cf4dd4613b25eef8c404edf04ad6d80f593515",
+      "mask_sha256": "97fd4fde9cd4cfb8889f47b5e600b2943a3b195f6e5aac1b5b0596554bfaa4dd"
+    },
+    {
+      "arm": "positive",
+      "dense_union_occupancy_sha256": "98f3f1e47f70232492932adbbc37cc6abbb297c252fece8f20d80008c8f699b3",
+      "family": "edge-camera-2026119107",
+      "manifest_sha256": "ea8dbc4fe8a99ea308d5145e5671d2a1fce182a6aeccf0a9d69c349338c7dce5",
+      "mask_sha256": "dcffcba98af784d27244b8082ab888a3a7d92dbb9ed368c796e3c0e91aa78e85"
+    },
+    {
+      "arm": "control",
+      "dense_union_occupancy_sha256": "15b4021ce9a5bcd358a032fd2e3cf6dec29475bf53c0f1544db1e6f35e31b757",
+      "family": "edge-camera-2026119107",
+      "manifest_sha256": "e8080dff77c48ea7cb475d75b11b30e965e76107f13815b6febda3b9d95f89af",
+      "mask_sha256": "29e24309d7122e825824f6d2c13555690fc3cf2e842022803a3cf31d068b4f8d"
+    }
+  ],
+  "source_model_selection_prohibited": true,
+  "source_type": "oracle_visible_person_union_mask_not_RGB",
+  "train_credit": {
+    "fn": 0,
+    "fp": 0,
+    "tp": 24
+  },
+  "train_truths": 24,
+  "training_families": [
+    "edge-camera-2026119101",
+    "edge-camera-2026119103",
+    "edge-camera-2026119105",
+    "geometry-occlusion-2026118101",
+    "geometry-occlusion-2026118103",
+    "geometry-occlusion-2026118105",
+    "geometry-occlusion-2026118301",
+    "geometry-occlusion-2026118303",
+    "geometry-occlusion-2026118305"
+  ],
+  "uses_actor_identifiers_as_model_features": false,
+  "validation_credit": {
+    "fn": 4,
+    "fp": 3,
+    "tp": 2
+  },
+  "validation_families": [
+    "edge-camera-2026119107",
+    "geometry-occlusion-2026118107",
+    "geometry-occlusion-2026118307"
+  ],
+  "validation_rows": [
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 2,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "first",
+          "second"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118107",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4770.533807
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118107",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 4600.0,
+            "error_ms": 200.0,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 5800.0,
+          "timestamp_ms": 4600.0
+        }
+      ],
+      "family": "geometry-occlusion-2026118307",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4812.549011
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "geometry-occlusion-2026118307",
+      "truth": []
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 1,
+        "fp": 1,
+        "matched_actors": [
+          {
+            "emitted_ms": 4466.666667,
+            "error_ms": 66.667,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [
+          "second"
+        ],
+        "tp": 1,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5333.333333,
+            "timestamp_ms": 4133.333333
+          }
+        ]
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 5333.333333,
+          "timestamp_ms": 4133.333333
+        },
+        {
+          "direction": "exit",
+          "emitted_ms": 5666.666667,
+          "timestamp_ms": 4466.666667
+        }
+      ],
+      "family": "edge-camera-2026119107",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4400.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4943.519772
+        }
+      ]
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 2,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "entry",
+            "emitted_ms": 5200.0,
+            "timestamp_ms": 4000.0
+          },
+          {
+            "direction": "exit",
+            "emitted_ms": 5666.666667,
+            "timestamp_ms": 4466.666667
+          }
+        ]
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 5200.0,
+          "timestamp_ms": 4000.0
+        },
+        {
+          "direction": "exit",
+          "emitted_ms": 5666.666667,
+          "timestamp_ms": 4466.666667
+        }
+      ],
+      "family": "edge-camera-2026119107",
+      "truth": []
+    }
+  ],
+  "validation_truths": 6,
+  "weights_sha256": {
+    "entry": "bfe31b66e589b5db7ea9a93cd83bf5795ab65bbe3570a505714e890a720389ec",
+    "exit": "e88cb32c5f56c4a4d59d0d81a0fc6015898c26659cfe1fd5e68b0d65df805695"
+  }
+}
