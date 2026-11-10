@@ -1,0 +1,272 @@
+{
+  "any_model_predictions_accessed": false,
+  "comparison_code": "pipeline.passage.experiment.local_motion_transfer.camera_edge_domain.summary",
+  "entry_truths_in_new_training": 10,
+  "independent_real_accuracy_claim_allowed": false,
+  "inside_training_left_quarter_above_half": 1,
+  "interpretation": "New geometry scenes contain some left-side inside motion but their median inside centroid and left-quarter motion still differ substantially from the three historical source-only reviewed entries. Increasing arbitrary yaw spread alone has not recreated much of the observed near-left inside-camera motion; treat as source coverage, not precision/recall or unique causal attribution.",
+  "kind": "source_only_new_geometry_training_vs_prior_three_school_entry_motion_v1",
+  "limitations": [
+    "Three historically reviewed entry brackets are too few to establish a population camera-motion distribution.",
+    "Background and incidental pedestrian flow contribute to Farneback motion.",
+    "Different physical event brackets and rendered surroundings confound the comparison.",
+    "Only eight authored physical training families are analyzed; reserved four development families remain unopened by this source-only diagnostic."
+  ],
+  "new_training_medians": {
+    "inside": {
+      "horizontal_centroid": 0.527982,
+      "left_quarter_motion_share": 0.177013,
+      "mean_magnitude": 1.353347,
+      "right_quarter_motion_share": 0.189868
+    },
+    "outside": {
+      "horizontal_centroid": 0.766643,
+      "left_quarter_motion_share": 5.1e-05,
+      "mean_magnitude": 0.526824,
+      "right_quarter_motion_share": 0.583556
+    }
+  },
+  "per_entry": [
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125001",
+      "flow_file_sha256": "f0199c0e5d5a77c470cfda9fc5113f24aa153ee778acdac47e9175c421d8b8b7",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.53096,
+          "left_quarter_motion_share": 0.165271,
+          "mean_magnitude": 2.264686,
+          "mean_motion_fraction": 0.444091,
+          "right_quarter_motion_share": 0.220364
+        },
+        "outside": {
+          "horizontal_centroid": 0.777057,
+          "left_quarter_motion_share": 0.0,
+          "mean_magnitude": 0.395841,
+          "mean_motion_fraction": 0.092229,
+          "right_quarter_motion_share": 0.611181
+        }
+      },
+      "physical_entry_ms": 4433.13679
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125001",
+      "flow_file_sha256": "0e08a82a9e8a6a265fadc16cc23c85ae14b33df19dfc99824bc5e6e5655afb7c",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.53098,
+          "left_quarter_motion_share": 0.165187,
+          "mean_magnitude": 2.265156,
+          "mean_motion_fraction": 0.443979,
+          "right_quarter_motion_share": 0.220319
+        },
+        "outside": {
+          "horizontal_centroid": 0.787826,
+          "left_quarter_motion_share": 0.0,
+          "mean_magnitude": 0.418499,
+          "mean_motion_fraction": 0.097367,
+          "right_quarter_motion_share": 0.632232
+        }
+      },
+      "physical_entry_ms": 4433.13679
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125003",
+      "flow_file_sha256": "a1036505edff3c1c1664fc5f5720a65fb6be5df650fc54dc70f580933c3fa76a",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.43249,
+          "left_quarter_motion_share": 0.224344,
+          "mean_magnitude": 1.899013,
+          "mean_motion_fraction": 0.403461,
+          "right_quarter_motion_share": 0.12353
+        },
+        "outside": {
+          "horizontal_centroid": 0.78003,
+          "left_quarter_motion_share": 0.003645,
+          "mean_magnitude": 1.397481,
+          "mean_motion_fraction": 0.318401,
+          "right_quarter_motion_share": 0.587627
+        }
+      },
+      "physical_entry_ms": 3560.49556
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125007",
+      "flow_file_sha256": "744f9d2fade0565d0d12230e6df572c6dd558693f65b53b58f320197861c1f5f",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.532872,
+          "left_quarter_motion_share": 0.189866,
+          "mean_magnitude": 0.933754,
+          "mean_motion_fraction": 0.316659,
+          "right_quarter_motion_share": 0.243209
+        },
+        "outside": {
+          "horizontal_centroid": 0.756229,
+          "left_quarter_motion_share": 0.004119,
+          "mean_magnitude": 0.608243,
+          "mean_motion_fraction": 0.160461,
+          "right_quarter_motion_share": 0.521157
+        }
+      },
+      "physical_entry_ms": 4729.978571
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125007",
+      "flow_file_sha256": "744f9d2fade0565d0d12230e6df572c6dd558693f65b53b58f320197861c1f5f",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.536626,
+          "left_quarter_motion_share": 0.159488,
+          "mean_magnitude": 1.185039,
+          "mean_motion_fraction": 0.357626,
+          "right_quarter_motion_share": 0.2503
+        },
+        "outside": {
+          "horizontal_centroid": 0.833442,
+          "left_quarter_motion_share": 5e-06,
+          "mean_magnitude": 0.379427,
+          "mean_motion_fraction": 0.079918,
+          "right_quarter_motion_share": 0.691183
+        }
+      },
+      "physical_entry_ms": 5272.20798
+    },
+    {
+      "arm": "control",
+      "family": "viewpoint-diversity-2026125009",
+      "flow_file_sha256": "5f8841f8a8eb0ba6dff97dc8c602b83c5a3846a0bb5512e334f45c9372948fd2",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.546184,
+          "left_quarter_motion_share": 0.128838,
+          "mean_magnitude": 1.501793,
+          "mean_motion_fraction": 0.44122,
+          "right_quarter_motion_share": 0.228365
+        },
+        "outside": {
+          "horizontal_centroid": 0.687926,
+          "left_quarter_motion_share": 0.0,
+          "mean_magnitude": 0.406787,
+          "mean_motion_fraction": 0.119082,
+          "right_quarter_motion_share": 0.464919
+        }
+      },
+      "physical_entry_ms": 4726.231753
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125009",
+      "flow_file_sha256": "262be75a5ef0946023931dd9378dc4bb3defb99488511abba332702a47965baf",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.525004,
+          "left_quarter_motion_share": 0.131547,
+          "mean_magnitude": 1.227526,
+          "mean_motion_fraction": 0.333946,
+          "right_quarter_motion_share": 0.159417
+        },
+        "outside": {
+          "horizontal_centroid": 0.676951,
+          "left_quarter_motion_share": 0.0,
+          "mean_magnitude": 0.529838,
+          "mean_motion_fraction": 0.235722,
+          "right_quarter_motion_share": 0.35937
+        }
+      },
+      "physical_entry_ms": 4726.231753
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125011",
+      "flow_file_sha256": "2d91405e92672000c49b923d31cd4f4420a450cb224a7031f8a6c421374696ed",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.480358,
+          "left_quarter_motion_share": 0.188754,
+          "mean_magnitude": 1.377104,
+          "mean_motion_fraction": 0.34098,
+          "right_quarter_motion_share": 0.138943
+        },
+        "outside": {
+          "horizontal_centroid": 0.805445,
+          "left_quarter_motion_share": 9.6e-05,
+          "mean_magnitude": 0.523809,
+          "mean_motion_fraction": 0.168085,
+          "right_quarter_motion_share": 0.623934
+        }
+      },
+      "physical_entry_ms": 3546.700897
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125015",
+      "flow_file_sha256": "1f2f372b9af10e2f3d8cec3eb9b4bfdedb8937ec15b4cd83c7efb60b26603c91",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.242358,
+          "left_quarter_motion_share": 0.592351,
+          "mean_magnitude": 1.085945,
+          "mean_motion_fraction": 0.252795,
+          "right_quarter_motion_share": 0.001608
+        },
+        "outside": {
+          "horizontal_centroid": 0.733205,
+          "left_quarter_motion_share": 0.028055,
+          "mean_magnitude": 1.490399,
+          "mean_motion_fraction": 0.362512,
+          "right_quarter_motion_share": 0.563418
+        }
+      },
+      "physical_entry_ms": 4802.941744
+    },
+    {
+      "arm": "positive",
+      "family": "viewpoint-diversity-2026125015",
+      "flow_file_sha256": "1f2f372b9af10e2f3d8cec3eb9b4bfdedb8937ec15b4cd83c7efb60b26603c91",
+      "motion": {
+        "inside": {
+          "horizontal_centroid": 0.285731,
+          "left_quarter_motion_share": 0.496539,
+          "mean_magnitude": 1.329591,
+          "mean_motion_fraction": 0.311151,
+          "right_quarter_motion_share": 0.001592
+        },
+        "outside": {
+          "horizontal_centroid": 0.716299,
+          "left_quarter_motion_share": 0.051268,
+          "mean_magnitude": 0.811926,
+          "mean_motion_fraction": 0.190427,
+          "right_quarter_motion_share": 0.579485
+        }
+      },
+      "physical_entry_ms": 5535.87505
+    }
+  ],
+  "prior_source_only_real_audit_sha256": "c026e72f467ecb491ea5ee31603810ecaefc7799a4d7279724f6b09a23beed76",
+  "production_action": "none_keep_P065",
+  "real_historical_medians": {
+    "inside": {
+      "horizontal_centroid": 0.287319,
+      "left_quarter_motion_share": 0.541466,
+      "mean_magnitude": 1.042451,
+      "right_quarter_motion_share": 0.016272
+    },
+    "outside": {
+      "horizontal_centroid": 0.699735,
+      "left_quarter_motion_share": 0.060412,
+      "mean_magnitude": 0.45312,
+      "right_quarter_motion_share": 0.44782
+    }
+  },
+  "real_previously_reviewed_entry_brackets": 3,
+  "source_flow_manifest_sha256": "7048e5b01a5ca18e2aadca903d307dd909ebe9f516f4dd6ee44ca4c16828d07d",
+  "source_plan_sha256": "c92a5dcdf33507c561a462fed353703d8ddb49012f77f2be4b354d2ee485eb6d",
+  "source_rgb_receipt_sha256": "22dfdf8a1231a263ed7f6beb0cf47079ad7241802ff24cb216cf01c0ca04d651",
+  "training_or_threshold_selection_on_real_predictions": false
+}
