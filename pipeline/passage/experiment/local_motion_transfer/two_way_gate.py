@@ -67,7 +67,8 @@ def _totals(rows: list[dict]) -> dict:
 
 
 def score(plan_path: Path, source_path: Path,
-          tape_path: Path, output_path: Path) -> dict:
+          tape_path: Path, output_path: Path,
+          *, frozen_models: dict | None = None) -> dict:
     if output_path.exists():
         raise FileExistsError("independent gate result is immutable")
     source_bytes = source_path.read_bytes()
@@ -95,12 +96,14 @@ def score(plan_path: Path, source_path: Path,
         if key in seen or key not in expected:
             raise ValueError("unexpected or duplicated source scene")
         seen.add(key)
-    if seen != expected or len(groups) != 8 or any(g["split"] != "holdout" for g in groups.values()):
-        raise ValueError("all eight physically frozen evaluation pairs are required")
+    if seen != expected or len(groups) != len(plan["cases"]) or (
+        any(g["split"] != "holdout" for g in groups.values())
+    ):
+        raise ValueError("all physically frozen evaluation pairs are required")
 
     torch.set_num_threads(4)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    models = _load_models(device)
+    models = _load_models(device) if frozen_models is None else frozen_models
     rows = []
     for record in tape["records"]:
         group = groups[record["family"]]
@@ -136,6 +139,11 @@ def score(plan_path: Path, source_path: Path,
                          exit_scores=[round(float(s), 6) for s in scores["exit"]]))
         print(f"scored {record['family']}/{record['arm']}: "
               f"{credit['tp']} TP, {credit['fp']} FP, {credit['fn']} FN", flush=True)
+    criterion = plan.get("predeclared_synthetic_gate",
+                         dict(min_tp=MIN_PRESERVED_TP, max_fp=MAX_PRESERVED_FP))
+    if set(criterion) != {"min_tp", "max_fp"}:
+        raise ValueError("invalid frozen synthetic event preservation policy")
+    totals = _totals(rows)
     report = dict(kind="frozen_two_way_rgb_motion_physical_event_gate_v1",
                   plan_sha256=sha256(plan_bytes).hexdigest(),
                   source_sha256=sha256(source_bytes).hexdigest(),
@@ -145,13 +153,12 @@ def score(plan_path: Path, source_path: Path,
                                  for direction, head in models.items()},
                   thresholds={direction: head["threshold"]
                               for direction, head in models.items()},
-                  counts=_totals(rows),
+                  counts=totals,
                   positive_counts=_totals([r for r in rows if r["arm"] == "positive"]),
                   control_counts=_totals([r for r in rows if r["arm"] == "control"]),
-                  predeclared_synthetic_gate=dict(min_tp=MIN_PRESERVED_TP,
-                                                  max_fp=MAX_PRESERVED_FP),
-                  gate_passed=_totals(rows)["tp"] >= MIN_PRESERVED_TP
-                  and _totals(rows)["fp"] <= MAX_PRESERVED_FP,
+                  predeclared_synthetic_gate=criterion,
+                  gate_passed=totals["tp"] >= criterion["min_tp"]
+                  and totals["fp"] <= criterion["max_fp"],
                   frozen_model_weights_and_thresholds_unchanged=True,
                   model_selection_allowed=False,
                   real_school_accuracy_claim_allowed=False,
