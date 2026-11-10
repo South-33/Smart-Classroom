@@ -1,0 +1,370 @@
+{
+  "candidate_frozen_before_new_RGB_predictions": true,
+  "candidate_refractory_ms": 400,
+  "consumed_score_receipt_sha256": "7116a851f3327ff841080092b228d9a5621eb8080b9667a870249e081c248525",
+  "decoder_code_sha256": "e2903b1baae514be10fb2ea127a08b84c518a6dd101c46b9605de60e7b4bb096",
+  "evaluation": "posthoc_consumed_scene_replay_not_independent_model_selection",
+  "fixed_decoder_counts": {
+    "fn": 1,
+    "fp": 1,
+    "tp": 15
+  },
+  "fixed_thresholds": {
+    "entry": 0.95,
+    "exit": 0.95
+  },
+  "future_independent_plan_sha256": "3e6638d654cdf9dafdca7b4d47a624a89c19faefbedd033d66848409181333c9",
+  "independent_gate_not_opened": true,
+  "kind": "consumed_only_fixed_refractory_physical_event_diagnostic_v1",
+  "model_sha256s": {
+    "entry": "5c31ce9a800ce6828c4236c5f94469553a36891e91a6ff49b399ad25ec6b3286",
+    "exit": "a94fc004ebeccfb1ca35c621afde6c3a597d70e981f6ffd9dca2301e5d2a6b4e"
+  },
+  "old_counts": {
+    "fn": 3,
+    "fp": 1,
+    "tp": 13
+  },
+  "original_refractory_ms": 1400,
+  "production_action": "none_keep_P065",
+  "rows": [
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5733.333333,
+            "error_ms": 133.333,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 6933.333334,
+          "timestamp_ms": 5733.333333
+        }
+      ],
+      "family": "spatial-burst-2026117201"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5733.333333,
+            "error_ms": 133.333,
+            "physical_actor": "first"
+          },
+          {
+            "emitted_ms": 6133.333333,
+            "error_ms": 189.814,
+            "physical_actor": "second"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 6933.333334,
+          "timestamp_ms": 5733.333333
+        },
+        {
+          "direction": "exit",
+          "emitted_ms": 7333.333334,
+          "timestamp_ms": 6133.333333
+        }
+      ],
+      "family": "spatial-burst-2026117201"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 1,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": [
+          {
+            "direction": "exit",
+            "emitted_ms": 6866.666667,
+            "timestamp_ms": 5666.666667
+          }
+        ]
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 6866.666667,
+          "timestamp_ms": 5666.666667
+        }
+      ],
+      "family": "spatial-burst-2026117203"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5800.0,
+            "error_ms": 200.0,
+            "physical_actor": "first"
+          },
+          {
+            "emitted_ms": 6666.666667,
+            "error_ms": 176.259,
+            "physical_actor": "second"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 7000.0,
+          "timestamp_ms": 5800.0
+        },
+        {
+          "direction": "entry",
+          "emitted_ms": 7866.666667,
+          "timestamp_ms": 6666.666667
+        }
+      ],
+      "family": "spatial-burst-2026117203"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 1,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [
+          "first"
+        ],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "spatial-burst-2026117205"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5600.0,
+            "error_ms": 0.0,
+            "physical_actor": "first"
+          },
+          {
+            "emitted_ms": 6200.0,
+            "error_ms": 87.42,
+            "physical_actor": "second"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "entry",
+          "emitted_ms": 6800.0,
+          "timestamp_ms": 5600.0
+        },
+        {
+          "direction": "entry",
+          "emitted_ms": 7400.0,
+          "timestamp_ms": 6200.0
+        }
+      ],
+      "family": "spatial-burst-2026117205"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5666.666667,
+            "error_ms": 66.667,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 6866.666667,
+          "timestamp_ms": 5666.666667
+        }
+      ],
+      "family": "spatial-burst-2026117207"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5600.0,
+            "error_ms": 0.0,
+            "physical_actor": "first"
+          },
+          {
+            "emitted_ms": 6600.0,
+            "error_ms": 200.0,
+            "physical_actor": "second"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 6800.0,
+          "timestamp_ms": 5600.0
+        },
+        {
+          "direction": "exit",
+          "emitted_ms": 7800.0,
+          "timestamp_ms": 6600.0
+        }
+      ],
+      "family": "spatial-burst-2026117207"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [],
+        "missed_actors": [],
+        "tp": 0,
+        "unmatched_events": []
+      },
+      "events": [],
+      "family": "spatial-burst-2026117209"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5333.333333,
+            "error_ms": 112.877,
+            "physical_actor": "second"
+          },
+          {
+            "emitted_ms": 5733.333333,
+            "error_ms": 133.333,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 6533.333334,
+          "timestamp_ms": 5333.333333
+        },
+        {
+          "direction": "entry",
+          "emitted_ms": 6933.333334,
+          "timestamp_ms": 5733.333333
+        }
+      ],
+      "family": "spatial-burst-2026117209"
+    },
+    {
+      "arm": "control",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5800.0,
+            "error_ms": 200.0,
+            "physical_actor": "first"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 1,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 7000.0,
+          "timestamp_ms": 5800.0
+        }
+      ],
+      "family": "spatial-burst-2026117211"
+    },
+    {
+      "arm": "positive",
+      "credit": {
+        "fn": 0,
+        "fp": 0,
+        "matched_actors": [
+          {
+            "emitted_ms": 5800.0,
+            "error_ms": 200.0,
+            "physical_actor": "first"
+          },
+          {
+            "emitted_ms": 6933.333333,
+            "error_ms": 133.333,
+            "physical_actor": "second"
+          }
+        ],
+        "missed_actors": [],
+        "tp": 2,
+        "unmatched_events": []
+      },
+      "events": [
+        {
+          "direction": "exit",
+          "emitted_ms": 7000.0,
+          "timestamp_ms": 5800.0
+        },
+        {
+          "direction": "entry",
+          "emitted_ms": 8133.333334,
+          "timestamp_ms": 6933.333333
+        }
+      ],
+      "family": "spatial-burst-2026117211"
+    }
+  ]
+}
