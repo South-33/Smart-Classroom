@@ -1,0 +1,101 @@
+{
+  "acquisition_bias": "retained recorder-triggered sessions; not clock-uniform attended-day coverage",
+  "days": [
+    "2026-10-26",
+    "2026-10-27"
+  ],
+  "kind": "prediction_blind_local_historical_physical_video_selection_v1",
+  "model_predictions_opened": false,
+  "physical_truth_reviewed": false,
+  "production_action": "none_keep_P065",
+  "real_accuracy_headline_allowed": false,
+  "selection": "Chronological 20th, 50th, 80th percentiles per available day after source-only requirements: complete, paired 15 FPS target, >=150 pairs, 10 to 50 seconds, zero drops",
+  "sessions": [
+    {
+      "camera_a_mp4_sha256": "4a30b7a2d0a739bdabd6463a26da89f3dc35ed84d955b76f5a1fe209fbe4fd82",
+      "camera_b_mp4_sha256": "82e58c53d98f4646e1f134aa74e6ac8947637d8d6218af04c9f2c6335d3b0859",
+      "day": "20261026",
+      "day_eligible_total": 28,
+      "dropped_pairs": 0,
+      "duration_seconds": 20.825,
+      "eligible_rank": 5,
+      "manifest_sha256": "8e2ac932c1d98f3f7dbc4067cfdb6abb821c89475e2ceb1041830d1f56b3af38",
+      "paired_samples": 312,
+      "quantile": 0.2,
+      "session_id": "20261026_080724_69fa3739",
+      "source_fps_declared": 15.0
+    },
+    {
+      "camera_a_mp4_sha256": "76abcf3f1bc72d806065522279bf8474dde5dcf5774385a027c95fec3a1d6824",
+      "camera_b_mp4_sha256": "6c947382631946dd98e011d9dd16e8b7ba326a04587fcd6f329cf0da61b38622",
+      "day": "20261026",
+      "day_eligible_total": 28,
+      "dropped_pairs": 0,
+      "duration_seconds": 33.297,
+      "eligible_rank": 14,
+      "manifest_sha256": "6deafc0e9420096ef6b24b28457297401cae617f30b1c625a0e6b34672295917",
+      "paired_samples": 498,
+      "quantile": 0.5,
+      "session_id": "20261026_095403_8ae37034",
+      "source_fps_declared": 15.0
+    },
+    {
+      "camera_a_mp4_sha256": "be3973e3a0d3e6d3d33badb90d24495760556bdf811fd53ba795cb159e0938b8",
+      "camera_b_mp4_sha256": "58cfe5c1df8be8853ab84d981e07609aac9aafe1fadcd0cae0427cf1bb6453a8",
+      "day": "20261026",
+      "day_eligible_total": 28,
+      "dropped_pairs": 0,
+      "duration_seconds": 15.494,
+      "eligible_rank": 22,
+      "manifest_sha256": "426c7af78b52ea20fe9a99d69fb30c62bf31c275a986789486df3fa2e28a2235",
+      "paired_samples": 232,
+      "quantile": 0.8,
+      "session_id": "20261026_141534_efe68902",
+      "source_fps_declared": 15.0
+    },
+    {
+      "camera_a_mp4_sha256": "ef45cef548d057c1a5eb0203fedb4a70ab24e75c4c4a607ffc5ee624a60409c2",
+      "camera_b_mp4_sha256": "37c7f80dfa87efadb2cce86bfc564eb3a7b6ab17ca40d5c393c57ffb0d9dd32e",
+      "day": "20261027",
+      "day_eligible_total": 6,
+      "dropped_pairs": 0,
+      "duration_seconds": 17.511,
+      "eligible_rank": 1,
+      "manifest_sha256": "0003e24451e373729a5c36498a7b48ecd77c6b30df6aeb63c637a92e193e63b5",
+      "paired_samples": 263,
+      "quantile": 0.2,
+      "session_id": "20261027_072527_8fb4dc15",
+      "source_fps_declared": 15.0
+    },
+    {
+      "camera_a_mp4_sha256": "b383a22b118b2468332a34a6dd4e5afeacfd15596cc6585d5f6c4992d941bd72",
+      "camera_b_mp4_sha256": "2d6c36708618d2d276d485faf2b3aaaf887f4d750f0b3bf4872a1c80384e4494",
+      "day": "20261027",
+      "day_eligible_total": 6,
+      "dropped_pairs": 0,
+      "duration_seconds": 27.53,
+      "eligible_rank": 2,
+      "manifest_sha256": "6c371790eb76ee619303c7b0714cae420de446cb11c3fd1cd27cd2660e1869e6",
+      "paired_samples": 413,
+      "quantile": 0.5,
+      "session_id": "20261027_073449_d42de538",
+      "source_fps_declared": 15.0
+    },
+    {
+      "camera_a_mp4_sha256": "c9130f96955949250e9ee9c8b89309cd994269abc727d5e792f71d69a373518f",
+      "camera_b_mp4_sha256": "6025e8aaffa4828ef25b5227c600f977e212ef317d71dfc4291b388736543299",
+      "day": "20261027",
+      "day_eligible_total": 6,
+      "dropped_pairs": 0,
+      "duration_seconds": 45.787,
+      "eligible_rank": 4,
+      "manifest_sha256": "e38a869c3f28d81c31434fb75994e97d64137714b9a58e253d83f0b781ba22ad",
+      "paired_samples": 686,
+      "quantile": 0.8,
+      "session_id": "20261027_100506_e9d1f997",
+      "source_fps_declared": 15.0
+    }
+  ],
+  "source_owner": "pipeline/recording/data",
+  "training_on_real_pixels_allowed": false
+}
