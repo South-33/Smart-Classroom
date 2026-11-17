@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "setup", "doctor", "check", "validate", "benchmark", "dashboard", "test", "verify", "web-build", "clean", "link", "passage-job", "jetson")]
+    [ValidateSet("help", "setup", "doctor", "check", "validate", "benchmark", "dashboard", "test", "verify", "web-build", "clean", "link", "passage-job", "passage-run", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -31,6 +31,8 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 $validationCommands = [ordered]@{
     "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
     "passage-evidence" = @{ Args = @("-m", "pipeline.passage.training.evidence_coverage"); Summary = "Reject Passage validation cohorts missing causal recall-risk cases before independent testing" }
+    "passage-freeze" = @{ Args = @("-m", "pipeline.passage.benchmark.freeze_guard"); Summary = "Seal a committed Passage helper before freezing; with --receipt also verify frozen bytes" }
+    "passage-experiment" = @{ Args = @("-m", "pipeline.passage.benchmark.experiment_preflight"); Summary = "One-shot read-only Passage experiment preflight: committed helper, wiring, lint/tests, freeze binding and heavy-job lock" }
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
@@ -63,7 +65,8 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link ethernet       Set Ethernet to laptop 192.168.77.1/24"
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
-    Write-Host "  .\dev.ps1 passage-job [action]  Compact Passage heavy-job/result status"
+    Write-Host "  .\dev.ps1 passage-job [action]  Passage heavy-job/result status with compact decision, summary, checks and next action"
+    Write-Host "  .\dev.ps1 passage-run --action <name> --helper <file> --receipt <freeze> --result <result> -- <command>  Guard one frozen scientific score against duplicate launch"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
     Write-Host "  .\dev.ps1 jetson deploy-status  Read the last durable deploy result without touching the Jetson"
     Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
@@ -603,7 +606,35 @@ function Invoke-PassageJobStatus {
     }
 
     $requestedAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { $null }
-    $jobAction = if ($requestedAction) { $requestedAction } elseif ($lock -and $lock.action) { [string]$lock.action } else { $null }
+    function Resolve-PassageScientificAction {
+        param([string]$Action)
+        if (-not $Action) { return $null }
+        $candidate = $Action -replace '-(?:prepare|render|run|train|fit|score)$', ''
+        if (-not (Test-Path -LiteralPath $receipts -PathType Container)) { return $candidate }
+        $matchingStem = Get-ChildItem -LiteralPath $receipts -File -Filter '*.json' |
+            ForEach-Object {
+                $name = $_.Name
+                if ($name -match '^(.*?)-(?:freeze|result)-\d{8}\.json$') { [string]$Matches[1] }
+            } |
+            Where-Object { $_ -and ($candidate -eq $_ -or $candidate.StartsWith("$_-")) } |
+            Sort-Object Length -Descending |
+            Select-Object -First 1
+        if ($matchingStem) { return [string]$matchingStem }
+        return $candidate
+    }
+    function Find-PassageResultFile {
+        param([string]$Action)
+        if (-not $Action -or -not (Test-Path -LiteralPath $receipts -PathType Container)) { return $null }
+        $escapedAction = [regex]::Escape($Action)
+        return Get-ChildItem -LiteralPath $receipts -File -Filter "$Action*.json" |
+            Where-Object { $_.Name -match "^$escapedAction(?:-result)?-\d{8}\.json$" } |
+            Sort-Object { $_.BaseName.Substring($_.BaseName.Length - 8) }, Name -Descending |
+            Select-Object -First 1
+    }
+    $canonicalRequestedAction = Resolve-PassageScientificAction $requestedAction
+    $lockAction = if ($lock -and $lock.action) { [string]$lock.action } else { $null }
+    $canonicalLockAction = Resolve-PassageScientificAction $lockAction
+    $jobAction = if ($canonicalRequestedAction) { $canonicalRequestedAction } elseif ($canonicalLockAction) { $canonicalLockAction } else { $null }
 
     $process = $null
     if ($lock -and $lock.pid) {
@@ -611,29 +642,46 @@ function Invoke-PassageJobStatus {
     }
 
     $resultFile = $null
+    $discoveredFreezeFile = $null
     if ($jobAction -and (Test-Path -LiteralPath $receipts -PathType Container)) {
-        $escapedAction = [regex]::Escape($jobAction)
-        $resultFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction*.json" |
-            Where-Object { $_.Name -match "^$escapedAction(?:-result)?-\d{8}\.json$" } |
-            Sort-Object { $_.BaseName.Substring($_.BaseName.Length - 8) }, Name -Descending |
-            Select-Object -First 1
+        $resultFile = Find-PassageResultFile $jobAction
     }
     elseif (Test-Path -LiteralPath $receipts -PathType Container) {
-        # A tooling receipt can be the newest commit without being the newest
-        # model experiment. Default to the last committed *result* receipt;
-        # keep freeze, audit-infrastructure and harness receipts discoverable
-        # by their own paths, not disguised as the current model result.
         # File times describe a checkout or copy, not when the research happened.
+        # Follow Git history and resolve the newest committed scientific experiment
+        # receipt, whether it is a completed result or a newer frozen experiment.
+        # Tooling/audit/invalidation receipts are intentionally skipped.
         $recentReceipts = & git -C $repoRoot log -n 30 --format= --name-only --diff-filter=AM -- $receiptRoot |
             Where-Object { $_ -like '*.json' } | Select-Object -Unique
         foreach ($path in $recentReceipts) {
-            if ($path -notmatch '-result-\d{8}\.json$') { continue }
+            $receiptName = [string][System.IO.Path]::GetFileName([string]$path)
+            if ($receiptName -match '-result-\d{8}\.json$') {
+                $receiptKind = 'result'
+            }
+            elseif ($receiptName -match '-freeze-\d{8}\.json$') {
+                $receiptKind = 'freeze'
+            }
+            else {
+                continue
+            }
+            $receiptStem = [string]($receiptName -replace "-$receiptKind-\d{8}\.json$", '')
             $candidatePath = Join-Path $repoRoot $path
             if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { continue }
             try {
                 $candidateJson = Get-Content -LiteralPath $candidatePath -Raw | ConvertFrom-Json
-                if ($candidateJson.decision) {
+                $isScientificResult = $receiptKind -eq 'result' -and [bool]$candidateJson.decision
+                $isScientificFreeze = $receiptKind -eq 'freeze' -and (
+                    ($candidateJson.bindings -and $candidateJson.bindings.helper_sha256) -or
+                    ([string]$candidateJson.status).StartsWith('frozen')
+                )
+                if ($isScientificResult) {
                     $resultFile = Get-Item -LiteralPath $candidatePath
+                    $jobAction = $receiptStem
+                    break
+                }
+                if ($isScientificFreeze) {
+                    $discoveredFreezeFile = Get-Item -LiteralPath $candidatePath
+                    $jobAction = $receiptStem
                     break
                 }
             }
@@ -641,16 +689,32 @@ function Invoke-PassageJobStatus {
                 continue
             }
         }
-        if ($resultFile) {
-            $name = $resultFile.BaseName
-            $jobAction = $name -replace '(?:-result)?-\d{8}$', ''
-        }
+    }
+
+    # Git history can select a newly frozen canonical action before its local
+    # result receipt is committed.  Re-scan that resolved action so a finished
+    # experiment is never reported as ready to run again.
+    if (-not $resultFile -and $jobAction) {
+        $resultFile = Find-PassageResultFile $jobAction
     }
 
     $resultSummary = $null
     if ($resultFile) {
         try {
             $result = Get-Content -LiteralPath $resultFile.FullName -Raw | ConvertFrom-Json
+            function Get-CompactPassageResultField {
+                param(
+                    [object]$Value,
+                    [int]$MaxJsonChars = 6000
+                )
+                if ($null -eq $Value) { return $null }
+                $json = $Value | ConvertTo-Json -Depth 8 -Compress
+                if ($json.Length -le $MaxJsonChars) { return $Value }
+                return [ordered]@{
+                    omitted = "field_exceeds_compact_limit"
+                    json_chars = $json.Length
+                }
+            }
             $validation = $result.validation
             $dense = if ($result.by_family) { $result.by_family.dense_crowd } else { $null }
             $acceptance = $result.acceptance
@@ -674,10 +738,14 @@ function Invoke-PassageJobStatus {
             }
             $resultSummary = [ordered]@{
                 path = $resultFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
+                receipt_bytes = $resultFile.Length
                 kind = $result.kind
                 decision = $result.decision
                 failure_stage = $result.failure_stage
                 reason = $reason
+                summary = Get-CompactPassageResultField $result.summary
+                checks = Get-CompactPassageResultField $result.checks
+                next_action = if ($result.next_action -is [string]) { $result.next_action } else { $null }
                 population = if ($population -and ($null -ne $population.supervised -or $null -ne $population.positive -or $null -ne $population.negative)) {
                     [ordered]@{ supervised = $population.supervised; positive = $population.positive; negative = $population.negative }
                 } else { $null }
@@ -718,11 +786,137 @@ function Invoke-PassageJobStatus {
     $branch = if ($gitHeader -match '^## ([^.\s]+)') { $Matches[1] } else { $null }
     $ahead = if ($gitHeader -match '\[ahead (\d+)') { [int]$Matches[1] } else { 0 }
 
+    $experimentState = $null
+    if ($jobAction) {
+        $freezeFile = $discoveredFreezeFile
+        if (-not $freezeFile -and (Test-Path -LiteralPath $receipts -PathType Container)) {
+            $freezeFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction-freeze-*.json" |
+                Sort-Object Name -Descending |
+                Select-Object -First 1
+        }
+
+        $exactExperimentStem = $jobAction.Replace('-', '_')
+        $baseExperimentStem = (($jobAction -replace '-v\d+$', '').Replace('-', '_'))
+        $helperCandidates = @(@(
+            "pipeline/passage/experiment/$exactExperimentStem/probe.py",
+            "pipeline/passage/experiment/$baseExperimentStem/probe.py"
+        ) | Select-Object -Unique)
+        $helperRelative = $helperCandidates[-1]
+        foreach ($candidate in $helperCandidates) {
+            $candidatePath = Join-Path $repoRoot ($candidate.Replace('/', '\'))
+            if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
+                $helperRelative = $candidate
+                break
+            }
+        }
+        $helperPath = Join-Path $repoRoot ($helperRelative.Replace('/', '\'))
+        $helperExists = Test-Path -LiteralPath $helperPath -PathType Leaf
+        $helperTracked = $false
+        $helperSha = $null
+        if ($helperExists) {
+            $trackedHelper = @(& git -C $repoRoot ls-files -- $helperRelative 2>$null)
+            $helperTracked = $trackedHelper.Count -gt 0
+            $helperSha = (Get-FileHash -LiteralPath $helperPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+
+        $freezeHelperSha = $null
+        $freezeTracked = $false
+        $freezeRelative = $null
+        if ($freezeFile) {
+            $freezeRelative = $freezeFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
+            $trackedFreeze = @(& git -C $repoRoot ls-files -- $freezeRelative 2>$null)
+            $freezeTracked = $trackedFreeze.Count -gt 0
+            try {
+                $freezeJson = Get-Content -LiteralPath $freezeFile.FullName -Raw | ConvertFrom-Json
+                if ($freezeJson.bindings -and $freezeJson.bindings.helper_sha256) {
+                    $freezeHelperSha = ([string]$freezeJson.bindings.helper_sha256).ToLowerInvariant()
+                }
+            }
+            catch {
+                $freezeHelperSha = $null
+            }
+        }
+
+        $helperBindingMatch = if ($freezeHelperSha -and $helperSha) { $freezeHelperSha -eq $helperSha } else { $null }
+        $sameActionRunning = $process -and $canonicalLockAction -eq $jobAction
+        $lifecycle = if ($resultFile) {
+            "finished"
+        }
+        elseif ($sameActionRunning) {
+            "running"
+        }
+        elseif ($freezeFile -and $helperBindingMatch -eq $false) {
+            "frozen_helper_drift"
+        }
+        elseif ($freezeFile) {
+            "frozen_ready"
+        }
+        elseif ($helperExists) {
+            "draft_unfrozen"
+        }
+        else {
+            "not_found"
+        }
+
+        $experimentState = [ordered]@{
+            canonical_action = $jobAction
+            lifecycle = $lifecycle
+            helper = [ordered]@{
+                path = $helperRelative
+                exists = $helperExists
+                tracked = $helperTracked
+                sha256 = $helperSha
+            }
+            freeze = if ($freezeFile) {
+                [ordered]@{
+                    path = $freezeRelative
+                    tracked = $freezeTracked
+                    helper_sha256 = $freezeHelperSha
+                    helper_binding_match = $helperBindingMatch
+                }
+            } else { $null }
+            result_path = if ($resultSummary) { $resultSummary.path } else { $null }
+        }
+    }
+
+    $disposition = "status_only"
+    $recommendedNext = "inspect_status"
+    if ($requestedAction -or $jobAction) {
+        if ($resultFile) {
+            $disposition = "read_result"
+            $recommendedNext = "read_result_before_launching_any_work"
+        }
+        elseif ($process -and $canonicalLockAction -eq $jobAction) {
+            $disposition = "follow_existing"
+            $recommendedNext = "follow_existing_job_do_not_launch_duplicate"
+        }
+        elseif ($process) {
+            $disposition = "blocked_by_other"
+            $recommendedNext = "follow_other_heavy_job_before_launching_requested_action"
+        }
+        elseif ($experimentState -and $experimentState.lifecycle -eq "frozen_helper_drift") {
+            $disposition = "binding_drift"
+            $recommendedNext = "restore_frozen_helper_or_create_a_new_freeze_before_running"
+        }
+        elseif ($experimentState -and $experimentState.lifecycle -eq "draft_unfrozen") {
+            $disposition = "freeze_before_run"
+            $recommendedNext = "preflight_helper_imports_then_freeze_scientific_contract_before_scores_or_heavy_work"
+        }
+        else {
+            $disposition = "ready_to_run"
+            $recommendedNext = "validate_frozen_binding_then_launch_one_attached_job"
+        }
+    }
+
     $payload = [ordered]@{
         branch = $branch
         ahead_of_origin_main = $ahead
         dirty_count = $dirty.Count
         dirty = @($dirty | Select-Object -First 8)
+        requested_action = $requestedAction
+        disposition = $disposition
+        recommended_next = $recommendedNext
+        experiment = $experimentState
         heavy_job = if ($lock) {
             [ordered]@{
                 action = $lock.action
@@ -737,6 +931,15 @@ function Invoke-PassageJobStatus {
         result = $resultSummary
     }
     $payload | ConvertTo-Json -Depth 6 -Compress
+}
+
+function Invoke-PassageScientificRun {
+    Require-VenvPython
+    if (-not $ActionArgs.Count) {
+        throw "Usage: .\dev.ps1 passage-run --action <name> --helper <file> --receipt <freeze> --result <result> -- <command>"
+    }
+    $arguments = @("-m", "pipeline.passage.benchmark.scientific_run") + $ActionArgs
+    Invoke-NativeChecked $venvPython $arguments "Passage scientific run was blocked or failed"
 }
 
 Push-Location $repoRoot
@@ -788,6 +991,7 @@ try {
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }
         "passage-job" { Invoke-PassageJobStatus }
+        "passage-run" { Invoke-PassageScientificRun }
         "jetson" {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {

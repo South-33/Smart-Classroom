@@ -76,9 +76,371 @@ def test_passage_job_reports_latest_committed_decision_after_file_times_change(t
         cwd=checkout, capture_output=True, text=True, timeout=15,
     )
     assert result.returncode == 0, result.stderr
-    receipt = json.loads(result.stdout)["result"]
+    payload = json.loads(result.stdout)
+    receipt = payload["result"]
     assert receipt["path"].endswith(newer.name)
     assert receipt["decision"] == "interrupted" and receipt["reason"] == newer.stem
+    assert payload["experiment"]["canonical_action"] == "second-trial"
+    assert payload["experiment"]["lifecycle"] == "finished"
+    assert payload["disposition"] == "read_result"
+
+
+def test_passage_job_without_action_prefers_newer_scientific_freeze(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+
+    old_result = receipts / "old-demo-v1-result-20261115.json"
+    old_result.write_text(json.dumps({"decision": "closed"}), encoding="utf-8")
+    subprocess.run(["git", "add", str(old_result)], cwd=checkout, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", "commit", "-qm", "old result"],
+        cwd=checkout, check=True,
+    )
+
+    helper = checkout / "pipeline/passage/experiment/new_demo/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 1\n", encoding="utf-8")
+    import hashlib
+    helper_sha = hashlib.sha256(helper.read_bytes()).hexdigest()
+    freeze = receipts / "new-demo-v1-freeze-20261116.json"
+    freeze.write_text(
+        json.dumps({"status": "frozen_before_score", "bindings": {"helper_sha256": helper_sha}}),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", "commit", "-qm", "new freeze"],
+        cwd=checkout, check=True,
+    )
+
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"), "passage-job"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["result"] is None
+    assert payload["experiment"]["canonical_action"] == "new-demo-v1"
+    assert payload["experiment"]["lifecycle"] == "frozen_ready"
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is True
+    assert payload["disposition"] == "ready_to_run"
+    assert payload["recommended_next"] == "validate_frozen_binding_then_launch_one_attached_job"
+
+
+def test_passage_job_without_action_detects_local_result_after_committed_freeze(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    helper = checkout / "pipeline/passage/experiment/demo_v3/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 'v3'\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(helper.read_bytes()).hexdigest()
+    freeze = receipts / "demo-v3-freeze-20261117.json"
+    freeze.write_text(
+        json.dumps({"status": "frozen_before_score", "bindings": {"helper_sha256": helper_sha}}),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "-c", "commit.gpgsign=false", "commit", "-qm", "freeze demo v3"],
+        cwd=checkout, check=True,
+    )
+
+    result_path = receipts / "demo-v3-result-20261117.json"
+    result_path.write_text(
+        json.dumps({"kind": "demo_v3_result", "decision": "close_demo_v3", "summary": {"tp": 9, "fp": 3}}),
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"), "passage-job"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["experiment"]["canonical_action"] == "demo-v3"
+    assert payload["experiment"]["lifecycle"] == "finished"
+    assert payload["result"]["decision"] == "close_demo_v3"
+    assert payload["result"]["summary"] == {"tp": 9, "fp": 3}
+    assert payload["disposition"] == "read_result"
+    assert payload["recommended_next"] == "read_result_before_launching_any_work"
+
+
+def test_passage_job_requested_action_reports_follow_existing(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    lock = checkout / ".codex" / "passage-heavy-job.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"pid": os.getpid(), "action": "demo-v1"}), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["requested_action"] == "demo-v1"
+    assert payload["disposition"] == "follow_existing"
+    assert payload["recommended_next"] == "follow_existing_job_do_not_launch_duplicate"
+
+
+def test_passage_job_maps_resumable_subaction_to_frozen_experiment(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    helper = checkout / "pipeline/passage/experiment/demo_v2/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 'v2'\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(helper.read_bytes()).hexdigest()
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    freeze = receipts / "demo-v2-freeze-20261117.json"
+    freeze.write_text(
+        json.dumps({"status": "frozen_before_score", "bindings": {"helper_sha256": helper_sha}}),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+    lock = checkout / ".codex" / "passage-heavy-job.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"pid": os.getpid(), "action": "demo-v2-narrow"}), encoding="utf-8")
+
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"), "passage-job"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["experiment"]["canonical_action"] == "demo-v2"
+    assert payload["experiment"]["helper"]["path"].endswith("demo_v2/probe.py")
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is True
+    assert payload["experiment"]["lifecycle"] == "running"
+    assert payload["disposition"] == "follow_existing"
+
+
+def test_passage_job_requested_action_reports_blocked_by_other(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    lock = checkout / ".codex" / "passage-heavy-job.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"pid": os.getpid(), "action": "other-v1"}), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["disposition"] == "blocked_by_other"
+    assert payload["heavy_job"]["action"] == "other-v1"
+
+
+def test_passage_job_requested_action_prefers_existing_result(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    result_path = receipts / "demo-v1-result-20261116.json"
+    result_path.write_text(json.dumps({"decision": "closed", "reason": "settled"}), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["disposition"] == "read_result"
+    assert payload["result"]["decision"] == "closed"
+
+
+def test_passage_job_surfaces_compact_scientific_result_without_large_detail(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    result_path = receipts / "demo-v1-result-20261116.json"
+    result_path.write_text(json.dumps({
+        "kind": "demo_result",
+        "decision": "close_demo",
+        "summary": {"tp": 29, "fp": 0, "by_family": {"wide": {"tp": 7}}},
+        "checks": {"positive_tp": True, "negative_fp": True},
+        "next_action": "change representation",
+        "comparisons": [{"payload": "x" * 2000} for _ in range(100)],
+    }), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    compact = payload["result"]
+    assert compact["decision"] == "close_demo"
+    assert compact["summary"]["tp"] == 29
+    assert compact["checks"] == {"positive_tp": True, "negative_fp": True}
+    assert compact["next_action"] == "change representation"
+    assert compact["receipt_bytes"] > len(result.stdout)
+    assert "comparisons" not in compact
+    assert len(result.stdout) < 10_000
+
+
+def test_passage_job_bounds_oversized_scientific_summary(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    result_path = receipts / "demo-v1-result-20261116.json"
+    result_path.write_text(json.dumps({
+        "decision": "closed",
+        "summary": {"rows": [{"value": "x" * 1000} for _ in range(20)]},
+        "checks": {"gate": True},
+    }), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    summary = json.loads(result.stdout)["result"]["summary"]
+    assert summary["omitted"] == "field_exceeds_compact_limit"
+    assert summary["json_chars"] > 6000
+    assert len(result.stdout) < 10_000
+
+
+def test_passage_job_requested_action_reports_ready_when_idle(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["disposition"] == "ready_to_run"
+    assert payload["recommended_next"] == "validate_frozen_binding_then_launch_one_attached_job"
+
+
+def test_passage_job_canonicalizes_execution_suffix_to_existing_result(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    result_path = receipts / "demo-v1-result-20261116.json"
+    result_path.write_text(json.dumps({"decision": "closed"}), encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1-prepare"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["disposition"] == "read_result"
+    assert payload["experiment"]["canonical_action"] == "demo-v1"
+    assert payload["experiment"]["lifecycle"] == "finished"
+
+
+def test_passage_job_reports_frozen_helper_binding_and_drift(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    helper = checkout / "pipeline/passage/experiment/demo/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 1\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(helper.read_bytes()).hexdigest()
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    freeze = receipts / "demo-v1-freeze-20261116.json"
+    freeze.write_text(json.dumps({"bindings": {"helper_sha256": helper_sha}}), encoding="utf-8")
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+
+    first = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert first.returncode == 0, first.stderr
+    payload = json.loads(first.stdout)
+    assert payload["experiment"]["lifecycle"] == "frozen_ready"
+    assert payload["experiment"]["helper"]["tracked"] is True
+    assert payload["experiment"]["freeze"]["tracked"] is True
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is True
+    assert payload["disposition"] == "ready_to_run"
+
+    helper.write_text("VALUE = 2\n", encoding="utf-8")
+    second = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert second.returncode == 0, second.stderr
+    payload = json.loads(second.stdout)
+    assert payload["experiment"]["lifecycle"] == "frozen_helper_drift"
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is False
+    assert payload["disposition"] == "binding_drift"
+
+
+def test_passage_job_reports_untracked_draft_without_git_error(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    helper = checkout / "pipeline/passage/experiment/demo/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 1\n", encoding="utf-8")
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v1"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["experiment"]["lifecycle"] == "draft_unfrozen"
+    assert payload["experiment"]["helper"]["exists"] is True
+    assert payload["experiment"]["helper"]["tracked"] is False
+    assert payload["disposition"] == "freeze_before_run"
+    assert payload["recommended_next"] == (
+        "preflight_helper_imports_then_freeze_scientific_contract_before_scores_or_heavy_work"
+    )
+
+
+def test_passage_job_prefers_exact_versioned_helper_when_present(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    base_helper = checkout / "pipeline/passage/experiment/demo/probe.py"
+    versioned_helper = checkout / "pipeline/passage/experiment/demo_v2/probe.py"
+    base_helper.parent.mkdir(parents=True)
+    versioned_helper.parent.mkdir(parents=True)
+    base_helper.write_text("VALUE = 'base'\n", encoding="utf-8")
+    versioned_helper.write_text("VALUE = 'v2'\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(versioned_helper.read_bytes()).hexdigest()
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    freeze = receipts / "demo-v2-freeze-20261116.json"
+    freeze.write_text(json.dumps({"bindings": {"helper_sha256": helper_sha}}), encoding="utf-8")
+    subprocess.run(["git", "add", str(base_helper), str(versioned_helper), str(freeze)], cwd=checkout, check=True)
+
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v2"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["experiment"]["helper"]["path"].endswith("demo_v2/probe.py")
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is True
+    assert payload["experiment"]["lifecycle"] == "frozen_ready"
+
+
+def test_passage_job_falls_back_to_unversioned_helper(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    helper = checkout / "pipeline/passage/experiment/demo/probe.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 'shared'\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(helper.read_bytes()).hexdigest()
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    freeze = receipts / "demo-v2-freeze-20261116.json"
+    freeze.write_text(json.dumps({"bindings": {"helper_sha256": helper_sha}}), encoding="utf-8")
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "passage-job", "demo-v2"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["experiment"]["helper"]["path"].endswith("demo/probe.py")
+    assert payload["experiment"]["freeze"]["helper_binding_match"] is True
 
 
 def test_review_catalog_returns_the_full_blind_day(tmp_path):
