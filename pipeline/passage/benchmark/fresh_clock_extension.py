@@ -45,13 +45,8 @@ def clock_minutes() -> tuple[str, ...]:
 
 
 def build() -> dict:
-    previous = json.loads(original.RECEIPT.read_bytes())
-    baseline = original.build_selection()
-    if previous != baseline:
-        raise ValueError("original preselected cohort or source contract changed")
-    policy = original._policy()
-    if policy != previous["recorder_policy"]:
-        raise ValueError("backup cohort must use same deployed audit selection policy")
+    previous = original.read_frozen_selection()
+    policy = previous["recorder_policy"]
     if (date.fromisoformat(FROZEN_ON) >= date.fromisoformat(BACKUP_DATES[0])
         or date.fromisoformat(FROZEN_ON) < date.fromisoformat(original.DATES[0])):
         raise ValueError("backup freeze date must precede future recordings")
@@ -102,7 +97,12 @@ def freeze() -> dict:
 
 def verify() -> dict:
     payload = json.loads(RECEIPT.read_bytes())
-    if payload != build():
+    current = build()
+    expected_original = payload["original_cohort_receipt_sha256"]
+    if current["original_cohort_receipt_sha256"] != expected_original:
+        if original.matches_frozen_text_sha256(original.RECEIPT, expected_original):
+            current["original_cohort_receipt_sha256"] = expected_original
+    if payload != current:
         raise ValueError("frozen backup cohort no longer matches calendar or source")
     return dict(status="predata_backup_selection_integrity_pass",
                 days=payload["preselected_provisional_school_days"],

@@ -27,3 +27,16 @@ def test_freeze_does_not_overwrite_existing_receipt(tmp_path, monkeypatch):
     monkeypatch.setattr(extension, "RECEIPT", path)
     with pytest.raises(FileExistsError, match="already frozen"):
         extension.freeze()
+
+
+def test_backup_accepts_primary_receipt_checkout_line_endings_only(tmp_path, monkeypatch):
+    lf = extension.original.RECEIPT.read_bytes().replace(b"\r\n", b"\n")
+    primary = tmp_path / "primary.json"
+    monkeypatch.setattr(extension.original, "RECEIPT", primary)
+    for raw in (lf, lf.replace(b"\n", b"\r\n")):
+        primary.write_bytes(raw)
+        assert extension.verify()["status"] == "predata_backup_selection_integrity_pass"
+
+    primary.write_bytes(lf + b" ")
+    with pytest.raises(ValueError, match="no longer matches calendar or source"):
+        extension.verify()

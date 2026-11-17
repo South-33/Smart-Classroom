@@ -34,7 +34,6 @@ def test_frozen_audit_source_and_truth_gates_remain_bound() -> None:
     frozen = json.loads(clock.RECEIPT.read_text(encoding="utf-8"))
     assert clock.verify()["status"] == "predata_selection_integrity_pass"
     assert frozen["sources"]["frozen_p065_sha256"] == clock.sha256_file(clock.P065)
-    assert frozen["sources"]["runtime_config_sha256"] == clock.sha256_file(clock.CONFIG)
     assert frozen["collection_contract"]["minimum_measured_source_fps_per_camera"] == 10.0
     assert frozen["collection_contract"]["min_confirmed_attended_school_days_for_headline"] >= 3
     assert frozen["collection_contract"]["min_independent_blind_reviewed_crossings_for_headline"] >= 200
@@ -42,3 +41,16 @@ def test_frozen_audit_source_and_truth_gates_remain_bound() -> None:
     assert frozen["production_action"] == "none_P065_retained"
     with pytest.raises(RuntimeError, match="already frozen"):
         clock.freeze()
+
+
+def test_frozen_config_accepts_checkout_line_endings_only(tmp_path, monkeypatch) -> None:
+    lf = clock.CONFIG.read_bytes().replace(b"\r\n", b"\n")
+    config = tmp_path / "config.json"
+    monkeypatch.setattr(clock, "CONFIG", config)
+    for raw in (lf, lf.replace(b"\n", b"\r\n")):
+        config.write_bytes(raw)
+        assert clock.verify()["status"] == "predata_selection_integrity_pass"
+
+    config.write_bytes(lf + b" ")
+    with pytest.raises(RuntimeError, match="differs from calendar, source or policy"):
+        clock.read_frozen_selection()

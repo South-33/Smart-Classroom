@@ -150,11 +150,30 @@ def freeze() -> dict:
     return payload
 
 
-def verify() -> dict:
+def matches_frozen_text_sha256(path: Path, expected: str) -> bool:
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    return expected in {
+        hashlib.sha256(lf).hexdigest(),
+        hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest(),
+    }
+
+
+def read_frozen_selection() -> dict:
     existing = json.loads(RECEIPT.read_text(encoding="utf-8"))
     current = build_selection()
+    expected_config = existing["sources"]["runtime_config_sha256"]
+    if current["sources"]["runtime_config_sha256"] != expected_config:
+        # The original Windows freeze hashed CRLF config bytes. Git can
+        # change line endings on checkout while preserving the same config.
+        if matches_frozen_text_sha256(CONFIG, expected_config):
+            current["sources"]["runtime_config_sha256"] = expected_config
     if existing != current:
         raise RuntimeError("frozen real clock receipt differs from calendar, source or policy")
+    return existing
+
+
+def verify() -> dict:
+    existing = read_frozen_selection()
     return {
         "status": "predata_selection_integrity_pass",
         "days": existing["preselected_provisional_school_days"],
