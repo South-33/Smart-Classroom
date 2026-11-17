@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "passage_camera_only_scope_result",
+  "date": "2026-11-17",
+  "decision": "close_additional_sensor_branch_out_of_scope",
+  "evaluation_stage": "scope_decision",
+  "reason": "Passage research and deployment use the installed cameras and existing hardware. The radar and overhead sensor approaches require additional hardware.",
+  "summary": {
+    "simulated_radar_true_positives": 20,
+    "simulated_radar_positives": 20,
+    "simulated_radar_false_accepts": 0,
+    "simulated_radar_negatives": 40,
+    "physical_radar_evaluation": "unmeasured"
+  },
+  "historical_source_revision": "aaf919d9c87cd0bea38897d083c0b2605a0c7fc4",
+  "evidence": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/doorway-mmwave-hardware-gate-v1-result-20261117.json",
+      "sha256": "54c1ff4b5147830397d8b08e063966e0f170978198c55ffe63360cbe10a38cc8"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/doorway-mmwave-capture-v2-readiness-20261117.json",
+      "sha256": "c1389b05510cf94a3f689278d0643902fd7350a8e834b35bdc57aa9c54caacba"
+    }
+  ],
+  "next_action": "Use the Passage research checkpoint to find a measurable error slice in the installed camera views. Advance the smallest camera-only experiment that can settle it.",
+  "production_action": "none_P065_retained"
+}
