@@ -1,0 +1,2815 @@
+{
+  "bindings": {
+    "development_result_sha256": "c9fa6ef664211ce005217ecdc1ecd81ef21aae6ca35acad3c0b8d6cf31a07ca7",
+    "direct_freeze_sha256": "a42048190d424280daa5a3ecd54a98bd67ba74c47e3173e318fddd76152003b5",
+    "direct_helper_sha256": "2280267882a06d74d4c16f29c123167094283ffba713c707c40c3efa33a2d854",
+    "direct_result_sha256": "22659ef53b80afabc2e1e831b5252ed8edfef9bcadcb3ab1d94d8be3dab59df9",
+    "fresh_transfer_result_sha256": "701373b2c86504182b2b2c95b6e04c7607827bb5c7a18d83f030c7a3b1a56c5b",
+    "fresh_transfer_source_sha256": "17fa953f4d710862280f66ccd1fb1ec4cab71317ee3de148c6b3decb8aaee35a",
+    "helper_sha256": "ee7cd4e084dfdbcc911a0a9735ee5ea3b21e1f33cd718a5c1b77c7bd6c3960ff",
+    "jamb_freeze_sha256": "499b96b4b7401119bed2b821052c81123900869ff115f191ed02c5ac2ef5f797",
+    "jamb_helper_sha256": "11ad0d985e8106baef56c52495f38f44dc0e65881b4888abffd49ad3e027f939",
+    "jamb_result_sha256": "8e08fef8377ef2bb0f90ad1bf1ae7d08ae79372d7721e2120a135526b1840098",
+    "motion_helper_sha256": "4de77ae21099ff899f549ec29c371a6628349aa108e132ea199f143d99476ff3",
+    "motion_result_sha256": "59d616c01bf93a9b244ee688ab125931079a6f931911578d539493562a4aa9bc",
+    "segmenter_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1"
+  },
+  "checks": {
+    "arms": true,
+    "counterflow": true,
+    "counterflow_exact": false,
+    "exact_arms": false,
+    "false_events": false,
+    "missed_events": true,
+    "observation_complete": true,
+    "positive": true,
+    "positive_exact": true,
+    "retreat": true,
+    "retreat_exact": true
+  },
+  "criterion": {
+    "arms": 8,
+    "counterflow": 3,
+    "counterflow_exact": 3,
+    "exact_arms": 8,
+    "false_events_max": 0,
+    "missed_events_max": 0,
+    "observation_complete_scenes": 8,
+    "positive": 2,
+    "positive_exact": 2,
+    "retreat": 3,
+    "retreat_exact": 3,
+    "threshold_search": false
+  },
+  "date": "2026-11-17",
+  "decision": "close_jamb_endpoint_dedupe_v1",
+  "freeze_sha256": "96edd9ec929c00941b5c53c986d4addc95ef73e99fa89b62436f0b3be805e9e5",
+  "kind": "passage_jamb_endpoint_dedupe_v1_result",
+  "next_action": "Close the current jamb-based runtime-continuity route without tuning. The physical jamb state transfers, but deployable anonymous endpoint cardinality is not safe enough; move to a different transaction/acquisition architecture.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false,
+  "runtime_candidate": false,
+  "schema_version": 1,
+  "scored": [
+    {
+      "arm": "retreat",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 212,
+        "input_rows": 212,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 23,
+        "runtime_tracks_with_jamb_pathlets": 9
+      },
+      "dedupe_edges": [
+        {
+          "distance": 0.2098550796508789,
+          "left_actor_audit": "audit:first:1.000000",
+          "left_index": 20,
+          "left_track_id": 2,
+          "right_actor_audit": "audit:first:1.000000",
+          "right_index": 22,
+          "right_track_id": 4,
+          "role": "outside",
+          "state": "departure_only"
+        }
+      ],
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_inside_extreme",
+      "group": "jamb-transfer-v1-inside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.196079730987549,
+            -2.798492431640625,
+            0.4049403965473175,
+            -3.4580371379852295
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.693513",
+          "jamb_pathlets": 5,
+          "logits": [
+            -3.1497726440429688,
+            6.140676498413086,
+            -6.130029201507568,
+            -0.5240077972412109
+          ],
+          "observations": 23,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.3515536785125732,
+            -0.7362222671508789,
+            -3.8218812942504883,
+            -1.0158113241195679
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.995360",
+          "jamb_pathlets": 3,
+          "logits": [
+            0.11034337431192398,
+            3.3768882751464844,
+            -4.3946380615234375,
+            -2.5271852016448975
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.868511",
+          "jamb_pathlets": 3,
+          "logits": [
+            -0.7484378814697266,
+            0.9066805243492126,
+            -0.5171239376068115,
+            -2.813603639602661
+          ],
+          "observations": 12,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.8862197995185852,
+            -3.21600079536438,
+            4.728168487548828,
+            -2.102768659591675
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.964341",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.998096466064453,
+            -0.2936665713787079,
+            -3.1679041385650635,
+            -4.509807586669922
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.981513",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.4101641178131104,
+            1.176339864730835,
+            -5.986082553863525,
+            -1.5178184509277344
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.999731",
+          "jamb_pathlets": 12,
+          "logits": [
+            -4.698502063751221,
+            -3.811635971069336,
+            0.24336661398410797,
+            5.6183648109436035
+          ],
+          "observations": 44,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.86546516418457,
+            -2.093863010406494,
+            -0.7696887850761414,
+            -4.431066989898682
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.989744",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.3572185039520264,
+            1.877603530883789,
+            -5.86915922164917,
+            -2.1465044021606445
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.736894130706787,
+            -0.11082112789154053,
+            -3.9484994411468506,
+            -3.596174955368042
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:0.999902",
+          "jamb_pathlets": 5,
+          "logits": [
+            -1.2583194971084595,
+            -3.8655223846435547,
+            4.3318257331848145,
+            -0.9270048141479492
+          ],
+          "observations": 16,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.995691",
+          "jamb_pathlets": 1,
+          "logits": [
+            -3.9768030643463135,
+            6.1183552742004395,
+            -5.630441188812256,
+            -0.2583811581134796
+          ],
+          "observations": 6,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.017336368560791,
+            -0.9084186553955078,
+            -3.4165000915527344,
+            -4.778903961181641
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.956000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.690664291381836,
+            1.3140393495559692,
+            -4.719573497772217,
+            -3.5832748413085938
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.3810361921787262,
+            4.485282897949219,
+            -7.0816192626953125,
+            -0.4970202147960663
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.330199241638184,
+            0.8621841073036194,
+            -3.5003585815429688,
+            -4.59763765335083
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.03970329090952873,
+            -4.175668239593506,
+            4.251473903656006,
+            -2.052297592163086
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.6632256507873535,
+            -2.5722038745880127,
+            -1.594630241394043,
+            6.507938385009766
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.9754910469055176,
+            -2.1140098571777344,
+            3.240842819213867,
+            -0.37548553943634033
+          ],
+          "observations": 12,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.841729640960693,
+            -0.6252972483634949,
+            -3.993365526199341,
+            -5.052386283874512
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 1,
+          "logits": [
+            0.2371489405632019,
+            -2.2829196453094482,
+            4.60641622543335,
+            -2.6721065044403076
+          ],
+          "observations": 5,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 213,
+        "input_rows": 213,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 24,
+        "runtime_tracks_with_jamb_pathlets": 9
+      },
+      "dedupe_edges": [
+        {
+          "distance": 1.0733063220977783,
+          "left_actor_audit": "audit:second:0.960667",
+          "left_index": 18,
+          "left_track_id": 4,
+          "right_actor_audit": "audit:second:0.999692",
+          "right_index": 20,
+          "right_track_id": 6,
+          "role": "outside",
+          "state": "approach_only"
+        },
+        {
+          "distance": 0.2098550796508789,
+          "left_actor_audit": "audit:first:1.000000",
+          "left_index": 22,
+          "left_track_id": 8,
+          "right_actor_audit": "audit:first:1.000000",
+          "right_index": 23,
+          "right_track_id": 9,
+          "role": "outside",
+          "state": "departure_only"
+        }
+      ],
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_inside_extreme",
+      "group": "jamb-transfer-v1-inside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.196079730987549,
+            -2.798492431640625,
+            0.4049403965473175,
+            -3.4580371379852295
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.999500",
+          "jamb_pathlets": 16,
+          "logits": [
+            -4.812490463256836,
+            -0.5204448103904724,
+            -4.475015163421631,
+            6.489805698394775
+          ],
+          "observations": 61,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.3515536785125732,
+            -0.7362222671508789,
+            -3.8218812942504883,
+            -1.0158113241195679
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.999974",
+          "jamb_pathlets": 3,
+          "logits": [
+            -0.8031027913093567,
+            -1.2768642902374268,
+            1.3795961141586304,
+            -2.061680793762207
+          ],
+          "observations": 11,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.897162914276123,
+            1.6940490007400513,
+            -5.4928879737854,
+            -3.631837844848633
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:0.998418",
+          "jamb_pathlets": 6,
+          "logits": [
+            -1.4354521036148071,
+            -3.582207679748535,
+            5.817737579345703,
+            -1.8616844415664673
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.044167160987854,
+            3.4803428649902344,
+            -7.032633304595947,
+            -0.9090263247489929
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.966356",
+          "jamb_pathlets": 0,
+          "logits": [
+            -5.312933921813965,
+            1.6946240663528442,
+            -2.9785232543945312,
+            2.92128849029541
+          ],
+          "observations": 3,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.978214",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.0864105224609375,
+            -0.5175958275794983,
+            -3.222996711730957,
+            -4.424770832061768
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:0.939275",
+          "jamb_pathlets": 1,
+          "logits": [
+            -4.097262859344482,
+            5.912874698638916,
+            -5.132944583892822,
+            -0.21431080996990204
+          ],
+          "observations": 6,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:0.845519",
+          "jamb_pathlets": 0,
+          "logits": [
+            0.13480305671691895,
+            3.8993613719940186,
+            -7.651548862457275,
+            -0.23914413154125214
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.955823",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.549408912658691,
+            1.4309483766555786,
+            -4.865004062652588,
+            -3.464141845703125
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.44255438446998596,
+            4.500965595245361,
+            -7.073588848114014,
+            -0.45857858657836914
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.323736667633057,
+            0.8700602650642395,
+            -3.5095558166503906,
+            -4.59173583984375
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.03970329090952873,
+            -4.175668239593506,
+            4.251473903656006,
+            -2.052297592163086
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:0.998599",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.684596538543701,
+            -2.5907862186431885,
+            -1.5897423028945923,
+            6.532771587371826
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.6142332553863525,
+            -3.279677629470825,
+            2.925867795944214,
+            -5.027283191680908
+          ],
+          "observations": 3,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:0.546182",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.430651903152466,
+            -3.100656509399414,
+            0.780346691608429,
+            -2.3106648921966553
+          ],
+          "observations": 2,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:0.960667",
+          "jamb_pathlets": 1,
+          "logits": [
+            -2.937818765640259,
+            4.956729412078857,
+            -5.498384475708008,
+            0.967266857624054
+          ],
+          "observations": 4,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:0.997183",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.834542751312256,
+            -0.574462354183197,
+            -4.038123607635498,
+            -5.018677234649658
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:0.999692",
+          "jamb_pathlets": 2,
+          "logits": [
+            -1.1790093183517456,
+            4.792346477508545,
+            -4.1727118492126465,
+            -1.6259512901306152
+          ],
+          "observations": 9,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.362692356109619,
+            0.10594817250967026,
+            -4.820275783538818,
+            -4.656198501586914
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.9754996299743652,
+            -2.114023447036743,
+            3.240854501724243,
+            -0.3754754364490509
+          ],
+          "observations": 12,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 1,
+          "logits": [
+            0.2371489405632019,
+            -2.2829196453094482,
+            4.60641622543335,
+            -2.6721065044403076
+          ],
+          "observations": 5,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "positive",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 234,
+        "input_rows": 234,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 23,
+        "runtime_tracks_with_jamb_pathlets": 7
+      },
+      "dedupe_edges": [],
+      "exact": true,
+      "expected": {
+        "entry": 2,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 2,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.032571315765381,
+            -2.565401315689087,
+            0.35496047139167786,
+            -3.434757947921753
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.001443862915039,
+            -2.2385318279266357,
+            -0.8812550902366638,
+            -3.6523406505584717
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.996302",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.608918190002441,
+            -2.13588547706604,
+            -3.317957878112793,
+            7.303842067718506
+          ],
+          "observations": 78,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.82527494430542,
+            -0.6757993102073669,
+            -3.015995740890503,
+            -4.8233323097229
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.996390",
+          "jamb_pathlets": 0,
+          "logits": [
+            2.276399850845337,
+            3.4242324829101562,
+            -6.582312107086182,
+            -2.1814138889312744
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:0.885474",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.7953121662139893,
+            5.268374919891357,
+            -5.133944034576416,
+            0.7700381278991699
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.753151",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.9655368328094482,
+            5.86115026473999,
+            -4.867904186248779,
+            -0.14903433620929718
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.997997",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.8889482021331787,
+            -4.042154788970947,
+            6.624069690704346,
+            -0.7850599884986877
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.993590",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.338419198989868,
+            4.818644046783447,
+            -2.447361946105957,
+            -1.503198266029358
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.997654",
+          "jamb_pathlets": 3,
+          "logits": [
+            -1.6872367858886719,
+            -3.5711536407470703,
+            5.835851192474365,
+            -1.5878791809082031
+          ],
+          "observations": 16,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.794303894042969,
+            -1.4531899690628052,
+            -2.359849691390991,
+            -4.938643932342529
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.958333",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.81038761138916,
+            -0.759084939956665,
+            -2.7145023345947266,
+            -1.9536410570144653
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:0.987395",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.704539775848389,
+            -1.7024058103561401,
+            -1.621500015258789,
+            -2.956918716430664
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:0.981818",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.8516979217529297,
+            -0.7482025027275085,
+            -2.887493133544922,
+            -1.9232741594314575
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:0.989458",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.5461165308952332,
+            -3.925811529159546,
+            4.932835102081299,
+            -2.322418212890625
+          ],
+          "observations": 3,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.195188999176025,
+            -1.5444536209106445,
+            -1.3597588539123535,
+            -2.9387075901031494
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:0.999980",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.785523891448975,
+            -0.5958815217018127,
+            -3.1464738845825195,
+            5.9872918128967285
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.997347",
+          "jamb_pathlets": 1,
+          "logits": [
+            -0.02241481840610504,
+            -0.38291874527931213,
+            3.7640628814697266,
+            -4.0684685707092285
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.6838852167129517,
+            5.92315673828125,
+            -5.936592102050781,
+            -0.7080748677253723
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.930211544036865,
+            0.24003572762012482,
+            -4.308897018432617,
+            -4.311836242675781
+          ],
+          "observations": 2,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.15596342086792,
+            -1.8943910598754883,
+            0.8866271376609802,
+            -4.618537425994873
+          ],
+          "observations": 3,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -2.523583173751831,
+            6.032218933105469,
+            -5.822017669677734,
+            0.2559138536453247
+          ],
+          "observations": 15,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.1168951988220215,
+            1.9169572591781616,
+            -6.830881595611572,
+            -3.017155408859253
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 231,
+        "input_rows": 231,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 17,
+        "runtime_tracks_with_jamb_pathlets": 6
+      },
+      "dedupe_edges": [],
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.032571315765381,
+            -2.565401315689087,
+            0.35496047139167786,
+            -3.434757947921753
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.001443862915039,
+            -2.2385318279266357,
+            -0.8812550902366638,
+            -3.6523406505584717
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.998584",
+          "jamb_pathlets": 17,
+          "logits": [
+            -4.612163066864014,
+            -2.294771194458008,
+            -3.1384522914886475,
+            7.314796447753906
+          ],
+          "observations": 80,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.82527494430542,
+            -0.6757993102073669,
+            -3.015995740890503,
+            -4.8233323097229
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.996390",
+          "jamb_pathlets": 0,
+          "logits": [
+            2.276399850845337,
+            3.4242324829101562,
+            -6.582312107086182,
+            -2.1814138889312744
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.998440",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.46800121665000916,
+            4.476188659667969,
+            -6.819345474243164,
+            -0.33866116404533386
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.753151",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.9655368328094482,
+            5.86115026473999,
+            -4.867904186248779,
+            -0.14903433620929718
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.997998",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.8790500164031982,
+            -4.067216396331787,
+            6.636970043182373,
+            -0.7927055954933167
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.993590",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.338419198989868,
+            4.818644046783447,
+            -2.447361946105957,
+            -1.503198266029358
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.195188999176025,
+            -1.5444536209106445,
+            -1.3597588539123535,
+            -2.9387075901031494
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:0.999980",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.782752513885498,
+            -0.5415939688682556,
+            -3.187943696975708,
+            5.964786529541016
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.997347",
+          "jamb_pathlets": 1,
+          "logits": [
+            -0.02241481840610504,
+            -0.38291874527931213,
+            3.7640628814697266,
+            -4.0684685707092285
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.6838852167129517,
+            5.92315673828125,
+            -5.936592102050781,
+            -0.7080748677253723
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.930211544036865,
+            0.24003572762012482,
+            -4.308897018432617,
+            -4.311836242675781
+          ],
+          "observations": 2,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            2.2694618701934814,
+            -2.6044442653656006,
+            1.8866726160049438,
+            -2.2438957691192627
+          ],
+          "observations": 9,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 8,
+          "logits": [
+            -3.8224122524261475,
+            3.761474370956421,
+            -5.248281955718994,
+            2.693582534790039
+          ],
+          "observations": 28,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.1168951988220215,
+            1.9169572591781616,
+            -6.830881595611572,
+            -3.017155408859253
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "closed_return"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 231,
+        "input_rows": 231,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 21,
+        "runtime_tracks_with_jamb_pathlets": 8
+      },
+      "dedupe_edges": [],
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.032571315765381,
+            -2.565401315689087,
+            0.35496047139167786,
+            -3.434757947921753
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.001443862915039,
+            -2.2385318279266357,
+            -0.8812550902366638,
+            -3.6523406505584717
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.998360",
+          "jamb_pathlets": 16,
+          "logits": [
+            -4.572855472564697,
+            -2.381810426712036,
+            -3.0391225814819336,
+            7.276752471923828
+          ],
+          "observations": 78,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.998526",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.7773160934448242,
+            6.528772830963135,
+            -5.52721643447876,
+            -2.7986907958984375
+          ],
+          "observations": 15,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.896284103393555,
+            -0.8235852122306824,
+            -2.8381271362304688,
+            -4.891858100891113
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.609409",
+          "jamb_pathlets": 0,
+          "logits": [
+            -4.402490615844727,
+            2.517144203186035,
+            0.24853436648845673,
+            0.17957691848278046
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.771704",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.9757890701293945,
+            5.8640828132629395,
+            -4.823293209075928,
+            -0.1771012544631958
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.998447",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.6487220525741577,
+            4.5224151611328125,
+            -6.788669586181641,
+            -0.23482109606266022
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.996539",
+          "jamb_pathlets": 2,
+          "logits": [
+            -5.11333703994751,
+            -2.121384859085083,
+            2.6550755500793457,
+            2.6306402683258057
+          ],
+          "observations": 9,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.994654",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.3446693420410156,
+            4.836970806121826,
+            -2.474748373031616,
+            -1.4944640398025513
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.666667",
+          "jamb_pathlets": 0,
+          "logits": [
+            -1.3318344354629517,
+            4.650174617767334,
+            -6.97580099105835,
+            0.18579405546188354
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.347602367401123,
+            2.7529423236846924,
+            -7.268103122711182,
+            -0.47270750999450684
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.204739093780518,
+            0.8458185195922852,
+            -5.401968002319336,
+            -3.1980693340301514
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 2,
+          "logits": [
+            -2.4460103511810303,
+            -3.8039019107818604,
+            4.938978672027588,
+            -1.071376085281372
+          ],
+          "observations": 8,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.545997142791748,
+            1.8935977220535278,
+            -5.741395473480225,
+            -3.3480517864227295
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.195188999176025,
+            -1.5444536209106445,
+            -1.3597588539123535,
+            -2.9387075901031494
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:0.999980",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.786871433258057,
+            -0.6055938601493835,
+            -3.140937566757202,
+            5.993034362792969
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:0.997347",
+          "jamb_pathlets": 1,
+          "logits": [
+            -0.02241481840610504,
+            -0.38291874527931213,
+            3.7640628814697266,
+            -4.0684685707092285
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.6838852167129517,
+            5.92315673828125,
+            -5.936592102050781,
+            -0.7080748677253723
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.8998894691467285,
+            0.31348884105682373,
+            -4.393261432647705,
+            -4.289442539215088
+          ],
+          "observations": 2,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 4,
+          "logits": [
+            -3.447146415710449,
+            -5.235755443572998,
+            5.604558944702148,
+            1.3639940023422241
+          ],
+          "observations": 22,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "positive",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 158,
+        "input_rows": 158,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 19,
+        "runtime_tracks_with_jamb_pathlets": 7
+      },
+      "dedupe_edges": [],
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 2
+      },
+      "false_events": 0,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 2
+      },
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.6474368572235107,
+            -0.7873738408088684,
+            0.45067107677459717,
+            -0.6547581553459167
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.0205206871032715,
+            -2.6275670528411865,
+            0.41976046562194824,
+            -3.423487424850464
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 5,
+          "logits": [
+            -3.431600570678711,
+            5.9874587059021,
+            -6.3647685050964355,
+            0.07184115797281265
+          ],
+          "observations": 30,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.278104782104492,
+            -1.8761173486709595,
+            -1.4599570035934448,
+            -2.5526294708251953
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.712977647781372,
+            5.95820951461792,
+            -4.101945877075195,
+            -2.5948755741119385
+          ],
+          "observations": 11,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.290167808532715,
+            2.7972571849823,
+            -5.739923000335693,
+            -2.876222610473633
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.364923000335693,
+            2.1734955310821533,
+            -5.742137908935547,
+            -3.4095537662506104
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.661011",
+          "jamb_pathlets": 8,
+          "logits": [
+            -4.484464645385742,
+            -3.5002801418304443,
+            -1.2663685083389282,
+            6.553031921386719
+          ],
+          "observations": 39,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            0.5684037208557129,
+            3.676591157913208,
+            -7.29925012588501,
+            -0.5671924948692322
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -2.1019859313964844,
+            -1.744470238685608,
+            4.672496318817139,
+            -1.9778577089309692
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.750574588775635,
+            -1.8865957260131836,
+            -1.50262451171875,
+            -5.097533702850342
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.762073516845703,
+            -1.987716555595398,
+            -0.7209701538085938,
+            -3.7482738494873047
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.485551834106445,
+            -0.2588290274143219,
+            -4.285646915435791,
+            -4.70155143737793
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.7019717693328857,
+            -1.6262043714523315,
+            -2.7083046436309814,
+            5.973696231842041
+          ],
+          "observations": 33,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 2,
+          "logits": [
+            1.7329763174057007,
+            0.8245534896850586,
+            -2.847227096557617,
+            -1.3141130208969116
+          ],
+          "observations": 7,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 2,
+          "logits": [
+            1.4202733039855957,
+            -2.742424249649048,
+            3.383047103881836,
+            -2.579705238342285
+          ],
+          "observations": 6,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.843564510345459,
+            0.5784234404563904,
+            -5.42920446395874,
+            -4.231443881988525
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 1,
+          "logits": [
+            -0.29025229811668396,
+            -3.9808883666992188,
+            4.306547164916992,
+            -0.9332658648490906
+          ],
+          "observations": 16,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.554105758666992,
+            2.7034237384796143,
+            -7.469326496124268,
+            -2.0650322437286377
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 166,
+        "input_rows": 166,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 27,
+        "runtime_tracks_with_jamb_pathlets": 7
+      },
+      "dedupe_edges": [],
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.6474368572235107,
+            -0.7873738408088684,
+            0.45067107677459717,
+            -0.6547581553459167
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.0205206871032715,
+            -2.6275670528411865,
+            0.41976046562194824,
+            -3.423487424850464
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 5,
+          "logits": [
+            -3.431600570678711,
+            5.9874587059021,
+            -6.3647685050964355,
+            0.07184115797281265
+          ],
+          "observations": 30,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.278104782104492,
+            -1.8761173486709595,
+            -1.4599570035934448,
+            -2.5526294708251953
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.712977647781372,
+            5.95820951461792,
+            -4.101945877075195,
+            -2.5948755741119385
+          ],
+          "observations": 11,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.290167808532715,
+            2.7972571849823,
+            -5.739923000335693,
+            -2.876222610473633
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.770203",
+          "jamb_pathlets": 0,
+          "logits": [
+            -3.648811101913452,
+            4.969356536865234,
+            -3.4889986515045166,
+            -0.10468234866857529
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.619010",
+          "jamb_pathlets": 7,
+          "logits": [
+            -4.495511531829834,
+            -3.3867428302764893,
+            -1.4461913108825684,
+            6.620314121246338
+          ],
+          "observations": 37,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            0.5684037208557129,
+            3.676591157913208,
+            -7.29925012588501,
+            -0.5671924948692322
+          ],
+          "observations": 1,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -2.1019859313964844,
+            -1.744470238685608,
+            4.672496318817139,
+            -1.9778577089309692
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.750574588775635,
+            -1.8865957260131836,
+            -1.50262451171875,
+            -5.097533702850342
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.873458",
+          "jamb_pathlets": 1,
+          "logits": [
+            -4.154423236846924,
+            1.0003526210784912,
+            -0.0350380539894104,
+            0.27976664900779724
+          ],
+          "observations": 5,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.9062573313713074,
+            -4.075070858001709,
+            5.820205211639404,
+            -2.3106014728546143
+          ],
+          "observations": 2,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.584909915924072,
+            0.37354227900505066,
+            -4.532638072967529,
+            -3.528040647506714
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.807269",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.71101450920105,
+            2.0518481731414795,
+            -6.428212642669678,
+            -2.376264810562134
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.995879",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.157463073730469,
+            1.3083257675170898,
+            -6.467393398284912,
+            -2.151440382003784
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.983713",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.6590213775634766,
+            1.9223103523254395,
+            -6.313981533050537,
+            -2.2338740825653076
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.996324",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.737209320068359,
+            -1.1014026403427124,
+            -2.4190213680267334,
+            -4.209106922149658
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.987245",
+          "jamb_pathlets": 0,
+          "logits": [
+            -2.5304958820343018,
+            4.149922847747803,
+            -2.133223295211792,
+            -2.4419586658477783
+          ],
+          "observations": 3,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.557247638702393,
+            -0.7297460436820984,
+            -2.909489393234253,
+            -2.5074758529663086
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.995810",
+          "jamb_pathlets": 0,
+          "logits": [
+            2.3977620601654053,
+            1.733458161354065,
+            -6.40065336227417,
+            -0.9378147125244141
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.991608",
+          "jamb_pathlets": 0,
+          "logits": [
+            -2.372518301010132,
+            -4.010711669921875,
+            4.827796459197998,
+            -0.5545003414154053
+          ],
+          "observations": 10,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.762073516845703,
+            -1.987716555595398,
+            -0.7209701538085938,
+            -3.7482738494873047
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.485551834106445,
+            -0.2588290274143219,
+            -4.285646915435791,
+            -4.70155143737793
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.7019717693328857,
+            -1.6262043714523315,
+            -2.7083046436309814,
+            5.973696231842041
+          ],
+          "observations": 33,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 2,
+          "logits": [
+            1.7329763174057007,
+            0.8245534896850586,
+            -2.847227096557617,
+            -1.3141130208969116
+          ],
+          "observations": 7,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 2,
+          "logits": [
+            1.4202733039855957,
+            -2.742424249649048,
+            3.383047103881836,
+            -2.579705238342285
+          ],
+          "observations": 6,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "duplicate_output_indices": 0,
+        "emitted_rows": 153,
+        "input_rows": 153,
+        "jamb_visible_roles": 1,
+        "observation_complete": true,
+        "observation_complete_roles": 2,
+        "runtime_tracks": 21,
+        "runtime_tracks_with_jamb_pathlets": 7
+      },
+      "dedupe_edges": [],
+      "exact": false,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 1,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 2,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            -0.6474368572235107,
+            -0.7873738408088684,
+            0.45067107677459717,
+            -0.6547581553459167
+          ],
+          "observations": 4,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.0205206871032715,
+            -2.6275670528411865,
+            0.41976046562194824,
+            -3.423487424850464
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 5,
+          "logits": [
+            -3.431600570678711,
+            5.9874587059021,
+            -6.3647685050964355,
+            0.07184115797281265
+          ],
+          "observations": 30,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.278104782104492,
+            -1.8761173486709595,
+            -1.4599570035934448,
+            -2.5526294708251953
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.712977647781372,
+            5.95820951461792,
+            -4.101945877075195,
+            -2.5948755741119385
+          ],
+          "observations": 11,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            3.290167808532715,
+            2.7972571849823,
+            -5.739923000335693,
+            -2.876222610473633
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.364923000335693,
+            2.1734955310821533,
+            -5.742137908935547,
+            -3.4095537662506104
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.559658050537109,
+            -0.14771580696105957,
+            -3.6608002185821533,
+            -4.645080089569092
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.998128",
+          "jamb_pathlets": 4,
+          "logits": [
+            -5.214948654174805,
+            -3.4666011333465576,
+            2.8519299030303955,
+            3.7988760471343994
+          ],
+          "observations": 15,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.991875",
+          "jamb_pathlets": 1,
+          "logits": [
+            -2.4659299850463867,
+            -3.8012001514434814,
+            6.560672283172607,
+            -1.3981953859329224
+          ],
+          "observations": 17,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:inside-passby:0.982723",
+          "jamb_pathlets": 0,
+          "logits": [
+            -1.585984706878662,
+            -4.388560771942139,
+            4.98375129699707,
+            -0.8352646827697754
+          ],
+          "observations": 13,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:inside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            4.762073516845703,
+            -1.987716555595398,
+            -0.7209701538085938,
+            -3.7482738494873047
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            7.485551834106445,
+            -0.2588290274143219,
+            -4.285646915435791,
+            -4.70155143737793
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:outside-passby:1.000000",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.700718879699707,
+            -1.6038975715637207,
+            -2.732372522354126,
+            5.972557067871094
+          ],
+          "observations": 33,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "audit:second:0.923587",
+          "jamb_pathlets": 4,
+          "logits": [
+            -0.07049044221639633,
+            3.2374353408813477,
+            -6.128102779388428,
+            0.404794842004776
+          ],
+          "observations": 12,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.568687438964844,
+            1.6185015439987183,
+            -6.838442325592041,
+            -3.197502851486206
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.912195",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.5284470319747925,
+            4.51519250869751,
+            -8.16187572479248,
+            -1.6259517669677734
+          ],
+          "observations": 2,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            5.8311591148376465,
+            1.1363600492477417,
+            -6.308082580566406,
+            -3.2673261165618896
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:first:0.997276",
+          "jamb_pathlets": 1,
+          "logits": [
+            1.2437161207199097,
+            -2.7793123722076416,
+            3.331273078918457,
+            -2.3936452865600586
+          ],
+          "observations": 5,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.722592830657959,
+            0.7320229411125183,
+            -5.7943902015686035,
+            -4.062011241912842
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "audit:second:1.000000",
+          "jamb_pathlets": 0,
+          "logits": [
+            6.546562194824219,
+            0.8518889546394348,
+            -5.8595147132873535,
+            -3.972085952758789
+          ],
+          "observations": 1,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "arms": 8,
+    "counterflow": 3,
+    "counterflow_exact": 2,
+    "dedupe_edges": 3,
+    "exact_arms": 7,
+    "false_events": 1,
+    "missed_events": 0,
+    "observation_complete_scenes": 8,
+    "positive": 2,
+    "positive_exact": 2,
+    "retreat": 3,
+    "retreat_exact": 3
+  },
+  "synthetic_only": true,
+  "training_metrics": [
+    {
+      "final_loss": 0.0016951377037912607,
+      "seed": 2026175101,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    },
+    {
+      "final_loss": 0.0014158569974824786,
+      "seed": 2026175102,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    },
+    {
+      "final_loss": 0.0010435703443363309,
+      "seed": 2026175103,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    }
+  ]
+}

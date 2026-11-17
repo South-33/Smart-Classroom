@@ -1,0 +1,1800 @@
+{
+  "bindings": {
+    "actor_mask_validator_sha256": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+    "blender_worker_sha256": "12a2837bc948540ce23d84917bdb997c03764d322145a402d9b4047e8e636b0c",
+    "curriculum_helper_sha256": "13b4e293b4a9c0312779512a797ad8161349326a2a9a381b90bd2ee98ebcbaaa",
+    "helper_sha256": "8dfe32c19db2972dd86e6532799a01c11e22eab5032f71735ea6a055a22d0ba5",
+    "jamb_freeze_sha256": "499b96b4b7401119bed2b821052c81123900869ff115f191ed02c5ac2ef5f797",
+    "jamb_helper_sha256": "11ad0d985e8106baef56c52495f38f44dc0e65881b4888abffd49ad3e027f939",
+    "jamb_result_sha256": "8e08fef8377ef2bb0f90ad1bf1ae7d08ae79372d7721e2120a135526b1840098",
+    "pathlet_helper_sha256": "e76b453c8e1540604adc94a95629c76f8c1317fae491159a4dece240f49fb5ad",
+    "rendered_observation_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "segmenter_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+    "state_helper_sha256": "8de6c17795c853868c146d2fcded5b25ba13ef57cc77959ffd27073e5dcfa663"
+  },
+  "checks": {
+    "arms": true,
+    "counterflow": true,
+    "counterflow_exact": true,
+    "exact_arms": true,
+    "false_events": true,
+    "missed_events": true,
+    "positive": true,
+    "positive_exact": true,
+    "retreat": true,
+    "retreat_exact": true
+  },
+  "criterion": {
+    "arms": 12,
+    "counterflow": 4,
+    "counterflow_exact": 4,
+    "exact_arms": 12,
+    "false_events_max": 0,
+    "missed_events_max": 0,
+    "positive": 4,
+    "positive_exact": 4,
+    "retreat": 4,
+    "retreat_exact": 4,
+    "threshold_search": false
+  },
+  "date": "2026-11-16",
+  "decision": "jamb_occlusion_fresh_transfer_supported",
+  "freeze_sha256": "cf673f43fa470800bcdaacbcc3b6be75acc3a1c19b49ce976a1d9a3646f8c622",
+  "kind": "passage_jamb_occlusion_transfer_v1_result",
+  "next_action": "Replace oracle actor grouping with the cheapest runtime-safe camera-local continuity that preserves the now-confirmed jamb state, then require broad synthetic zero-harm event transfer before any reviewed-real challenger replay.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false,
+  "runtime_candidate": false,
+  "schema_version": 1,
+  "scored": [
+    {
+      "arm": "positive",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 202,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 2,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_midfield",
+      "group": "jamb-transfer-v1-midfield",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 2,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-midfield/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 9,
+          "logits": [
+            -1.940755844116211,
+            -3.409062147140503,
+            6.670952320098877,
+            -2.2755463123321533
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 16,
+          "logits": [
+            -4.552389144897461,
+            -2.6500699520111084,
+            -2.811444044113159,
+            7.354039669036865
+          ],
+          "observations": 77,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 8,
+          "logits": [
+            -1.5918216705322266,
+            -3.5944759845733643,
+            6.4860992431640625,
+            -2.3180181980133057
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.3060526847839355,
+            6.842868804931641,
+            -7.201216220855713,
+            -1.0680822134017944
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 16,
+          "logits": [
+            -3.9701919555664062,
+            -2.8431622982025146,
+            -0.6005000472068787,
+            5.45220422744751
+          ],
+          "observations": 54,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -1.235709547996521,
+            7.089857578277588,
+            -6.871693134307861,
+            -1.4345682859420776
+          ],
+          "observations": 16,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "jamb_pathlet_tracks": 5,
+        "observed_tracks": 5,
+        "oracle_tracks": 8,
+        "raw_rows": 203,
+        "unobserved_tracks": 3
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_midfield",
+      "group": "jamb-transfer-v1-midfield",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-midfield/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 9,
+          "logits": [
+            -2.1857857704162598,
+            -3.7092883586883545,
+            6.833577632904053,
+            -2.027519941329956
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 17,
+          "logits": [
+            -4.558193683624268,
+            -2.6481573581695557,
+            -2.8127288818359375,
+            7.360237121582031
+          ],
+          "observations": 78,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.3060526847839355,
+            6.842868804931641,
+            -7.201216220855713,
+            -1.0680822134017944
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 16,
+          "logits": [
+            -3.9592018127441406,
+            -2.9367191791534424,
+            -0.4881756603717804,
+            5.425009250640869
+          ],
+          "observations": 54,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.3162708282470703,
+            -0.5261890292167664,
+            -2.173727035522461,
+            4.223514556884766
+          ],
+          "observations": 36,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 203,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_midfield",
+      "group": "jamb-transfer-v1-midfield",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-midfield/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 5,
+          "logits": [
+            -2.065544843673706,
+            -3.5884506702423096,
+            6.7598395347595215,
+            -2.1511170864105225
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 17,
+          "logits": [
+            -4.546751022338867,
+            -2.6617374420166016,
+            -2.796999216079712,
+            7.347014904022217
+          ],
+          "observations": 77,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 8,
+          "logits": [
+            -2.967500925064087,
+            7.025380611419678,
+            -6.35000467300415,
+            -1.478702425956726
+          ],
+          "observations": 17,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 4,
+          "logits": [
+            -1.3043674230575562,
+            6.840628147125244,
+            -7.1980719566345215,
+            -1.0689867734909058
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 16,
+          "logits": [
+            -3.954792022705078,
+            -2.912533760070801,
+            -0.5106997489929199,
+            5.421056270599365
+          ],
+          "observations": 54,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -2.1093344688415527,
+            -5.204737186431885,
+            6.828161239624023,
+            -0.689171314239502
+          ],
+          "observations": 18,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "positive",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 212,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 2
+      },
+      "false_events": 0,
+      "family": "transfer_inside_extreme",
+      "group": "jamb-transfer-v1-inside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 2
+      },
+      "scene": "jamb-transfer-v1-inside-extreme/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.9048960208892822,
+            6.665364742279053,
+            -6.064855575561523,
+            -1.3149253129959106
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 20,
+          "logits": [
+            -4.530344486236572,
+            -1.610642910003662,
+            -3.5675442218780518,
+            6.755210876464844
+          ],
+          "observations": 66,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 8,
+          "logits": [
+            -2.323547601699829,
+            6.6810150146484375,
+            -5.91964864730835,
+            -1.997531533241272
+          ],
+          "observations": 18,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.443535566329956,
+            -5.258100986480713,
+            7.496940612792969,
+            -1.168381690979004
+          ],
+          "observations": 18,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.66227388381958,
+            -2.5722789764404297,
+            -1.5936046838760376,
+            6.506494045257568
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.5906381607055664,
+            -5.556419849395752,
+            7.311464309692383,
+            -0.6474777460098267
+          ],
+          "observations": 20,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "jamb_pathlet_tracks": 5,
+        "observed_tracks": 5,
+        "oracle_tracks": 8,
+        "raw_rows": 212,
+        "unobserved_tracks": 3
+      },
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_inside_extreme",
+      "group": "jamb-transfer-v1-inside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 5,
+          "logits": [
+            -2.928082227706909,
+            6.691287994384766,
+            -6.086308002471924,
+            -1.3080388307571411
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 18,
+          "logits": [
+            -4.48469877243042,
+            -1.4041913747787476,
+            -3.750197172164917,
+            6.629947662353516
+          ],
+          "observations": 66,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 18,
+          "logits": [
+            -3.425002336502075,
+            -4.307318210601807,
+            0.3548727035522461,
+            4.792304992675781
+          ],
+          "observations": 37,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.439422369003296,
+            -5.256785869598389,
+            7.496809482574463,
+            -1.1722726821899414
+          ],
+          "observations": 18,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.6632256507873535,
+            -2.5722038745880127,
+            -1.594630241394043,
+            6.507938385009766
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 213,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_inside_extreme",
+      "group": "jamb-transfer-v1-inside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 4,
+          "logits": [
+            -3.0776145458221436,
+            6.691158771514893,
+            -6.197719573974609,
+            -1.1288610696792603
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 18,
+          "logits": [
+            -4.565199375152588,
+            -1.750808596611023,
+            -3.426914930343628,
+            6.825418949127197
+          ],
+          "observations": 66,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 9,
+          "logits": [
+            -1.459264874458313,
+            -3.563835859298706,
+            6.069362163543701,
+            -2.0384130477905273
+          ],
+          "observations": 20,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.4394233226776123,
+            -5.256786346435547,
+            7.4968109130859375,
+            -1.1722712516784668
+          ],
+          "observations": 18,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 17,
+          "logits": [
+            -4.731700420379639,
+            -2.555701971054077,
+            -1.5379363298416138,
+            6.495340824127197
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -1.6097339391708374,
+            7.796709060668945,
+            -7.402390956878662,
+            -1.5078531503677368
+          ],
+          "observations": 18,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    },
+    {
+      "arm": "positive",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 234,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 2,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 2,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 7,
+          "logits": [
+            -2.302114725112915,
+            -3.604210615158081,
+            6.802457809448242,
+            -1.9787753820419312
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 18,
+          "logits": [
+            -4.531296730041504,
+            -2.5551862716674805,
+            -2.8401410579681396,
+            7.308507442474365
+          ],
+          "observations": 83,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 3,
+          "logits": [
+            -1.7726179361343384,
+            -3.7385857105255127,
+            6.181268215179443,
+            -1.6911877393722534
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.0396461486816406,
+            7.038340091705322,
+            -7.393124103546143,
+            -0.5588812828063965
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.785523891448975,
+            -0.5958815217018127,
+            -3.1464738845825195,
+            5.9872918128967285
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -2.2534525394439697,
+            6.6510443687438965,
+            -6.527266025543213,
+            -0.32459309697151184
+          ],
+          "observations": 18,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "jamb_pathlet_tracks": 5,
+        "observed_tracks": 5,
+        "oracle_tracks": 8,
+        "raw_rows": 231,
+        "unobserved_tracks": 3
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 0
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 0
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 7,
+          "logits": [
+            -2.2995994091033936,
+            -3.6358585357666016,
+            6.816147327423096,
+            -1.9754228591918945
+          ],
+          "observations": 19,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 19,
+          "logits": [
+            -4.504684925079346,
+            -2.7467830181121826,
+            -2.6156957149505615,
+            7.274944305419922
+          ],
+          "observations": 84,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.0396461486816406,
+            7.038340091705322,
+            -7.393124103546143,
+            -0.5588812828063965
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.782752513885498,
+            -0.5415939688682556,
+            -3.187943696975708,
+            5.964786529541016
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 9,
+          "logits": [
+            -4.6612420082092285,
+            0.6831569671630859,
+            -3.0345704555511475,
+            4.885231018066406
+          ],
+          "observations": 37,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 231,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_outside_extreme",
+      "group": "jamb-transfer-v1-outside-extreme",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 7,
+          "logits": [
+            -2.317761182785034,
+            -3.6403121948242188,
+            6.85172700881958,
+            -1.9927655458450317
+          ],
+          "observations": 18,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 18,
+          "logits": [
+            -4.4991374015808105,
+            -2.7566282749176025,
+            -2.605240821838379,
+            7.269346714019775
+          ],
+          "observations": 83,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 4,
+          "logits": [
+            -2.4260644912719727,
+            6.898160457611084,
+            -6.117183208465576,
+            -2.065307855606079
+          ],
+          "observations": 16,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 6,
+          "logits": [
+            -2.039881706237793,
+            7.040742874145508,
+            -7.3947625160217285,
+            -0.5601639747619629
+          ],
+          "observations": 19,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 15,
+          "logits": [
+            -4.786871433258057,
+            -0.6055938601493835,
+            -3.140937566757202,
+            5.993034362792969
+          ],
+          "observations": 65,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 4,
+          "logits": [
+            -3.447146415710449,
+            -5.235755443572998,
+            5.604558944702148,
+            1.3639940023422241
+          ],
+          "observations": 22,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "positive",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 158,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 2
+      },
+      "false_events": 0,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 2
+      },
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.9216012954711914,
+            6.689327239990234,
+            -5.141120433807373,
+            -2.121598482131958
+          ],
+          "observations": 12,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 9,
+          "logits": [
+            -4.420210361480713,
+            -1.6030635833740234,
+            -4.09479284286499,
+            7.079535007476807
+          ],
+          "observations": 63,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 4,
+          "logits": [
+            -2.775608777999878,
+            6.860025405883789,
+            -5.916539669036865,
+            -1.997210144996643
+          ],
+          "observations": 13,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 5,
+          "logits": [
+            0.017099564895033836,
+            -3.7231838703155518,
+            4.356224536895752,
+            -1.443300724029541
+          ],
+          "observations": 12,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.4581758975982666,
+            -1.5947531461715698,
+            -2.289003372192383,
+            5.486544132232666
+          ],
+          "observations": 34,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 1,
+          "logits": [
+            -0.28412190079689026,
+            -3.976560592651367,
+            4.273085117340088,
+            -0.9192042946815491
+          ],
+          "observations": 16,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        }
+      ]
+    },
+    {
+      "arm": "retreat",
+      "audit": {
+        "jamb_pathlet_tracks": 5,
+        "observed_tracks": 5,
+        "oracle_tracks": 8,
+        "raw_rows": 166,
+        "unobserved_tracks": 3
+      },
+      "exact": true,
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 0,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.9216012954711914,
+            6.689327239990234,
+            -5.141120433807373,
+            -2.121598482131958
+          ],
+          "observations": 12,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 9,
+          "logits": [
+            -4.419654369354248,
+            -1.4234247207641602,
+            -4.266775131225586,
+            7.002363681793213
+          ],
+          "observations": 63,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -5.068041801452637,
+            -1.2058998346328735,
+            -2.8054263591766357,
+            5.987483978271484
+          ],
+          "observations": 31,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 5,
+          "logits": [
+            0.017099564895033836,
+            -3.7231838703155518,
+            4.356224536895752,
+            -1.443300724029541
+          ],
+          "observations": 12,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.4581758975982666,
+            -1.5947531461715698,
+            -2.289003372192383,
+            5.486544132232666
+          ],
+          "observations": 34,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        }
+      ]
+    },
+    {
+      "arm": "counterflow",
+      "audit": {
+        "jamb_pathlet_tracks": 6,
+        "observed_tracks": 6,
+        "oracle_tracks": 8,
+        "raw_rows": 153,
+        "unobserved_tracks": 2
+      },
+      "exact": true,
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "false_events": 0,
+      "family": "transfer_tight_pair",
+      "group": "jamb-transfer-v1-tight-pair",
+      "missed_events": 0,
+      "predicted": {
+        "entry": 1,
+        "exit": 1
+      },
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "track_diagnostics": [
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 3,
+          "logits": [
+            -2.9216012954711914,
+            6.689327239990234,
+            -5.141120433807373,
+            -2.121598482131958
+          ],
+          "observations": 12,
+          "predicted_state": "approach_only",
+          "role": "inside",
+          "truth_state": "approach_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 10,
+          "logits": [
+            -4.472805976867676,
+            -1.645764946937561,
+            -4.078613758087158,
+            7.203371047973633
+          ],
+          "observations": 63,
+          "predicted_state": "closed_return",
+          "role": "inside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "inside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 1,
+          "logits": [
+            -2.4659299850463867,
+            -3.8012001514434814,
+            6.560672283172607,
+            -1.3981953859329224
+          ],
+          "observations": 17,
+          "predicted_state": "departure_only",
+          "role": "inside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "first",
+          "jamb_pathlets": 2,
+          "logits": [
+            0.2553902566432953,
+            -3.4719269275665283,
+            3.6852362155914307,
+            -1.2812178134918213
+          ],
+          "observations": 9,
+          "predicted_state": "departure_only",
+          "role": "outside",
+          "truth_state": "departure_only"
+        },
+        {
+          "actor_id": "inside-passby",
+          "jamb_pathlets": 0,
+          "logits": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "observations": 0,
+          "predicted_state": "inert",
+          "role": "outside",
+          "truth_state": "inert"
+        },
+        {
+          "actor_id": "outside-passby",
+          "jamb_pathlets": 11,
+          "logits": [
+            -3.457246780395508,
+            -1.5728951692581177,
+            -2.3129892349243164,
+            5.4864678382873535
+          ],
+          "observations": 34,
+          "predicted_state": "closed_return",
+          "role": "outside",
+          "truth_state": "closed_return"
+        },
+        {
+          "actor_id": "second",
+          "jamb_pathlets": 5,
+          "logits": [
+            -1.0143210887908936,
+            3.212982416152954,
+            -6.076535701751709,
+            1.3488658666610718
+          ],
+          "observations": 14,
+          "predicted_state": "approach_only",
+          "role": "outside",
+          "truth_state": "approach_only"
+        }
+      ]
+    }
+  ],
+  "source_sha256": "17fa953f4d710862280f66ccd1fb1ec4cab71317ee3de148c6b3decb8aaee35a",
+  "summary": {
+    "arms": 12,
+    "by_family": {
+      "transfer_inside_extreme": {
+        "arms": 3,
+        "exact": 3,
+        "false_events": 0,
+        "missed_events": 0,
+        "positive": 1,
+        "positive_exact": 1
+      },
+      "transfer_midfield": {
+        "arms": 3,
+        "exact": 3,
+        "false_events": 0,
+        "missed_events": 0,
+        "positive": 1,
+        "positive_exact": 1
+      },
+      "transfer_outside_extreme": {
+        "arms": 3,
+        "exact": 3,
+        "false_events": 0,
+        "missed_events": 0,
+        "positive": 1,
+        "positive_exact": 1
+      },
+      "transfer_tight_pair": {
+        "arms": 3,
+        "exact": 3,
+        "false_events": 0,
+        "missed_events": 0,
+        "positive": 1,
+        "positive_exact": 1
+      }
+    },
+    "counterflow": 4,
+    "counterflow_exact": 4,
+    "exact_arms": 12,
+    "false_events": 0,
+    "missed_events": 0,
+    "observed_tracks": 68,
+    "overcount_arms": 0,
+    "positive": 4,
+    "positive_exact": 4,
+    "retreat": 4,
+    "retreat_exact": 4,
+    "track_state_accuracy": {
+      "approach_only": {
+        "accuracy": 1.0,
+        "correct": 20,
+        "truth": 20
+      },
+      "closed_return": {
+        "accuracy": 1.0,
+        "correct": 28,
+        "truth": 28
+      },
+      "departure_only": {
+        "accuracy": 1.0,
+        "correct": 20,
+        "truth": 20
+      },
+      "inert": {
+        "accuracy": 1.0,
+        "correct": 28,
+        "truth": 28
+      }
+    },
+    "unobserved_tracks": 28
+  },
+  "synthetic_only": true,
+  "training_metrics": [
+    {
+      "final_loss": 0.0016951377037912607,
+      "seed": 2026175101,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    },
+    {
+      "final_loss": 0.0014158569974824786,
+      "seed": 2026175102,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    },
+    {
+      "final_loss": 0.0010435703443363309,
+      "seed": 2026175103,
+      "tracks": 553,
+      "train_accuracy": 1.0
+    }
+  ]
+}

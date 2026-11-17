@@ -1,0 +1,3524 @@
+{
+  "association_contract": {
+    "actor_share_min_offline_credit": 0.98,
+    "cross_camera_identity": false,
+    "destination_post_ms": 1200.0,
+    "destination_pre_slack_ms": 300.0,
+    "mechanism": "exact synthetic-instance-multi-hypothesis-pathlets-v1 block/pathlet construction",
+    "merged_rows_required": 0,
+    "one_to_one_assignment": false,
+    "pair_overlap_slack_ms": 300.0,
+    "persistent_identity": false,
+    "side_rows_min": 2,
+    "source_post_slack_ms": 300.0,
+    "source_pre_ms": 1200.0,
+    "threshold_search": false
+  },
+  "bindings": {
+    "baseline_sha256": "4dd1e4aec3fa5a51ac5b9bf772a733375c9620c002475c917960fc0986aa54c3",
+    "helper_sha256": "c0cb0237d5dde27d8f7ed9af968f500fc27a57bc980fad48a4ace62686e860f0",
+    "mask_coverage_result_sha256": "c56e33c1c60bbd2dfac845654f358e0e716c58fbe7261773a13c36a81e7a3606",
+    "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+    "pathlet_freeze_sha256": "51ee9e2e9378c36b4ffad2ec327576e8f9cefa25d5d2e70234cf408e7514a899",
+    "pathlet_helper_sha256": "acc1fe6632089cd52b3a1bcbc8b5025fbbf6c1e1344959caa9087f7d35c7b296",
+    "pathlet_result_sha256": "8b167a2ae735c797fab8ed2ccb587288722ed556842d9d8cafea4d9da2ef8459",
+    "source_sha256": "981a6e76f6412bcebdd443569635e6cadd9348fc0254fa0f82f3429bbe016a67"
+  },
+  "checks": {
+    "entry_control_coverage": true,
+    "exit_control_false_support": true,
+    "hard_exit_coverage": true,
+    "hard_exit_family": true,
+    "ordinary_exit_coverage": true
+  },
+  "criterion": {
+    "entry_control_coverage_min": 4,
+    "exit_control_false_support_max": 0,
+    "hard_exit_coverage_min": 6,
+    "hard_exit_family_min": 2,
+    "ordinary_exit_coverage_min": 3,
+    "threshold_search": false
+  },
+  "date": "2026-11-16",
+  "decision": "mask_pathlet_transfer_supported",
+  "freeze_sha256": "3058fec617e1a87b62d139733393dbc4109653f2a3ca3caed36e12df96fe9f16",
+  "kind": "passage_fresh_exit_mask_pathlet_transfer_v1_result",
+  "next_action": "Freeze a candidate-conditioned mask-geometry scorer on independent synthetic families; keep global endpoint counting closed and do not use actor identity or world Y at runtime.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false,
+  "rows": [
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 4,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9990135635018496,
+          "source_side_rows": 2,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 4,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9805570152390962,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 4,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9977717005975894,
+          "source_side_rows": 3,
+          "source_tracklet": 27
+        }
+      ],
+      "destination_pathlets": 1,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116701",
+      "scene": "fresh-exit-crowd-2026116701/positive",
+      "source_pathlets": 3,
+      "supported": true,
+      "timestamp_ms": 1847.986718
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116701",
+      "scene": "fresh-exit-crowd-2026116701/control",
+      "source_pathlets": 5,
+      "supported": false,
+      "timestamp_ms": 1847.986718
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9946460440214159,
+          "source_side_rows": 2,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9946460440214159,
+          "source_side_rows": 2,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9946460440214159,
+          "source_side_rows": 2,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9968226206092407,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9968226206092407,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9968226206092407,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9955363003807273,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9955363003807273,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9955363003807273,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9996672766594576,
+          "source_side_rows": 3,
+          "source_tracklet": 25
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9996672766594576,
+          "source_side_rows": 3,
+          "source_tracklet": 25
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9996672766594576,
+          "source_side_rows": 3,
+          "source_tracklet": 25
+        }
+      ],
+      "destination_pathlets": 3,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116703",
+      "scene": "fresh-exit-crowd-2026116703/positive",
+      "source_pathlets": 4,
+      "supported": true,
+      "timestamp_ms": 2047.986697
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116703",
+      "scene": "fresh-exit-crowd-2026116703/control",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 2047.986697
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9959657500411658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9998266897746967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 37,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9959657500411658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9998266897746967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 37,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 4,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116703",
+      "scene": "fresh-exit-crowd-2026116703/control",
+      "source_pathlets": 2,
+      "supported": true,
+      "timestamp_ms": 2047.689762
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9996996275381473,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9974423404828143,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9974423404828143,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9974423404828143,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9996996275381473,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.994552820617574,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.994552820617574,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.994552820617574,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9996996275381473,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9977243015542536,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9977243015542536,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9977243015542536,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9996996275381473,
+          "destination_side_rows": 3,
+          "destination_tracklet": 8,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9957446808510638,
+          "source_side_rows": 3,
+          "source_tracklet": 21
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9957446808510638,
+          "source_side_rows": 3,
+          "source_tracklet": 21
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9957446808510638,
+          "source_side_rows": 3,
+          "source_tracklet": 21
+        }
+      ],
+      "destination_pathlets": 3,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116705",
+      "scene": "fresh-exit-crowd-2026116705/positive",
+      "source_pathlets": 4,
+      "supported": true,
+      "timestamp_ms": 2247.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116705",
+      "scene": "fresh-exit-crowd-2026116705/control",
+      "source_pathlets": 7,
+      "supported": false,
+      "timestamp_ms": 2247.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "ordinary_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9972299502595416,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9971400482616856,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9999830795262268,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 733.3333339999999,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 733.3333339999999,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.996953589511944,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.98314647204283,
+          "destination_side_rows": 2,
+          "destination_tracklet": 10,
+          "gap_ms": 533.3333339999999,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9841301638176638,
+          "destination_side_rows": 2,
+          "destination_tracklet": 11,
+          "gap_ms": 533.3333339999999,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9973618064355304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9989916754601946,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9999003719447397,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.999839159339481,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        }
+      ],
+      "destination_pathlets": 6,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116707",
+      "scene": "fresh-exit-crowd-2026116707/positive",
+      "source_pathlets": 7,
+      "supported": true,
+      "timestamp_ms": 1714.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116707",
+      "scene": "fresh-exit-crowd-2026116707/control",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 1714.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9908474174829552,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.99061399399712,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9866513799033658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 19,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9829217998202294,
+          "destination_side_rows": 3,
+          "destination_tracklet": 21,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9916804590091581,
+          "destination_side_rows": 3,
+          "destination_tracklet": 25,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9999115185191739,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9970021172546889,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9935071090047394,
+          "destination_side_rows": 3,
+          "destination_tracklet": 33,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 35,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9993553932101418,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9860069027611045,
+          "destination_side_rows": 2,
+          "destination_tracklet": 37,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9867905620843582,
+          "destination_side_rows": 2,
+          "destination_tracklet": 39,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9908474174829552,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.99061399399712,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9866513799033658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 19,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9829217998202294,
+          "destination_side_rows": 3,
+          "destination_tracklet": 21,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9916804590091581,
+          "destination_side_rows": 3,
+          "destination_tracklet": 25,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9999115185191739,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9970021172546889,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9935071090047394,
+          "destination_side_rows": 3,
+          "destination_tracklet": 33,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 35,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9993553932101418,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9860069027611045,
+          "destination_side_rows": 2,
+          "destination_tracklet": 37,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9867905620843582,
+          "destination_side_rows": 2,
+          "destination_tracklet": 39,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9908474174829552,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.99061399399712,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9866513799033658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 19,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9829217998202294,
+          "destination_side_rows": 3,
+          "destination_tracklet": 21,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9916804590091581,
+          "destination_side_rows": 3,
+          "destination_tracklet": 25,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9999115185191739,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9970021172546889,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9935071090047394,
+          "destination_side_rows": 3,
+          "destination_tracklet": 33,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 35,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9993553932101418,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9860069027611045,
+          "destination_side_rows": 2,
+          "destination_tracklet": 37,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9867905620843582,
+          "destination_side_rows": 2,
+          "destination_tracklet": 39,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9908474174829552,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.99061399399712,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9866513799033658,
+          "destination_side_rows": 3,
+          "destination_tracklet": 19,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9829217998202294,
+          "destination_side_rows": 3,
+          "destination_tracklet": 21,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9916804590091581,
+          "destination_side_rows": 3,
+          "destination_tracklet": 25,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9999115185191739,
+          "destination_side_rows": 3,
+          "destination_tracklet": 29,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9970021172546889,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9935071090047394,
+          "destination_side_rows": 3,
+          "destination_tracklet": 33,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 34,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 35,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9993553932101418,
+          "destination_side_rows": 3,
+          "destination_tracklet": 36,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9860069027611045,
+          "destination_side_rows": 2,
+          "destination_tracklet": 37,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9867905620843582,
+          "destination_side_rows": 2,
+          "destination_tracklet": 39,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.999623665498049,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 13,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116707",
+      "scene": "fresh-exit-crowd-2026116707/control",
+      "source_pathlets": 4,
+      "supported": true,
+      "timestamp_ms": 1714.356446
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9992069302098585,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9992069302098585,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9845701689933872,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9845701689933872,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 6,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9937888198757764,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 7,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9937888198757764,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        }
+      ],
+      "destination_pathlets": 2,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116709",
+      "scene": "fresh-exit-crowd-2026116709/positive",
+      "source_pathlets": 3,
+      "supported": true,
+      "timestamp_ms": 1981.320093
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116709",
+      "scene": "fresh-exit-crowd-2026116709/control",
+      "source_pathlets": 5,
+      "supported": false,
+      "timestamp_ms": 1981.320093
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9930108059879053,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9992429607560624,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.998560158382578,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9992429607560624,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9938233285740891,
+          "destination_side_rows": 3,
+          "destination_tracklet": 14,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9992429607560624,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9975129463068956,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9992429607560624,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9992429607560624,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9930108059879053,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9996697105109773,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.998560158382578,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9996697105109773,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9938233285740891,
+          "destination_side_rows": 3,
+          "destination_tracklet": 14,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9996697105109773,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9975129463068956,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9996697105109773,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9996697105109773,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9930108059879053,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.9985930171964564,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.998560158382578,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9985930171964564,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9938233285740891,
+          "destination_side_rows": 3,
+          "destination_tracklet": 14,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9985930171964564,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9975129463068956,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9985930171964564,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9985930171964564,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9930108059879053,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.9966202783300199,
+          "source_side_rows": 3,
+          "source_tracklet": 22
+        },
+        {
+          "destination_actor_share": 0.998560158382578,
+          "destination_side_rows": 3,
+          "destination_tracklet": 13,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.9966202783300199,
+          "source_side_rows": 3,
+          "source_tracklet": 22
+        },
+        {
+          "destination_actor_share": 0.9938233285740891,
+          "destination_side_rows": 3,
+          "destination_tracklet": 14,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9966202783300199,
+          "source_side_rows": 3,
+          "source_tracklet": 22
+        },
+        {
+          "destination_actor_share": 0.9975129463068956,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9966202783300199,
+          "source_side_rows": 3,
+          "source_tracklet": 22
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9966202783300199,
+          "source_side_rows": 3,
+          "source_tracklet": 22
+        }
+      ],
+      "destination_pathlets": 5,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116711",
+      "scene": "fresh-exit-crowd-2026116711/positive",
+      "source_pathlets": 4,
+      "supported": true,
+      "timestamp_ms": 2181.320047
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116711",
+      "scene": "fresh-exit-crowd-2026116711/control",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 2181.320047
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9940660945773233,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9871282301316431,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9940660945773233,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9871282301316431,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9940660945773233,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9871282301316431,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9940660945773233,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9871282301316431,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9940660945773233,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 733.333333,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9871282301316431,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1333.333333,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 13
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 2,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "crowd_occlusion",
+      "group": "fresh-exit-crowd-2026116711",
+      "scene": "fresh-exit-crowd-2026116711/control",
+      "source_pathlets": 5,
+      "supported": true,
+      "timestamp_ms": 2181.023095
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "ordinary_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9994954909503689,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.9957377641322016,
+          "source_side_rows": 2,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9970409051349,
+          "destination_side_rows": 3,
+          "destination_tracklet": 23,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9957377641322016,
+          "source_side_rows": 2,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9998061639852684,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9957377641322016,
+          "source_side_rows": 2,
+          "source_tracklet": 6
+        }
+      ],
+      "destination_pathlets": 3,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116801",
+      "scene": "fresh-exit-crowd-2026116801/positive",
+      "source_pathlets": 1,
+      "supported": true,
+      "timestamp_ms": 1847.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116801",
+      "scene": "fresh-exit-crowd-2026116801/control",
+      "source_pathlets": 2,
+      "supported": false,
+      "timestamp_ms": 1847.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9998893633969863,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9998893633969863,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9998893633969863,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9998893633969863,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9998893633969863,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9999900696120197,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 1133.333334,
+          "source_actor_share": 0.9999900696120197,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9999900696120197,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 0.9999900696120197,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9999900696120197,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 17
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 17
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 17
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 17
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 17
+        },
+        {
+          "destination_actor_share": 0.9991965361781904,
+          "destination_side_rows": 2,
+          "destination_tracklet": 7,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        },
+        {
+          "destination_actor_share": 0.9990836896762371,
+          "destination_side_rows": 2,
+          "destination_tracklet": 8,
+          "gap_ms": 933.3333339999999,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        },
+        {
+          "destination_actor_share": 0.9998778657919531,
+          "destination_side_rows": 3,
+          "destination_tracklet": 11,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        },
+        {
+          "destination_actor_share": 0.9996491004210795,
+          "destination_side_rows": 3,
+          "destination_tracklet": 17,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 2,
+          "destination_tracklet": 19,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 18
+        }
+      ],
+      "destination_pathlets": 5,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116803",
+      "scene": "fresh-exit-crowd-2026116803/positive",
+      "source_pathlets": 7,
+      "supported": true,
+      "timestamp_ms": 2114.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116803",
+      "scene": "fresh-exit-crowd-2026116803/control",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 2114.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9982083770478574,
+          "destination_side_rows": 3,
+          "destination_tracklet": 49,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9883064905005304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9909633110428339,
+          "destination_side_rows": 3,
+          "destination_tracklet": 59,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9982575935954792,
+          "destination_side_rows": 2,
+          "destination_tracklet": 64,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9982083770478574,
+          "destination_side_rows": 3,
+          "destination_tracklet": 49,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9883064905005304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9909633110428339,
+          "destination_side_rows": 3,
+          "destination_tracklet": 59,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9982575935954792,
+          "destination_side_rows": 2,
+          "destination_tracklet": 64,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9982083770478574,
+          "destination_side_rows": 3,
+          "destination_tracklet": 49,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9883064905005304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9909633110428339,
+          "destination_side_rows": 3,
+          "destination_tracklet": 59,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9982575935954792,
+          "destination_side_rows": 2,
+          "destination_tracklet": 64,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9982083770478574,
+          "destination_side_rows": 3,
+          "destination_tracklet": 49,
+          "gap_ms": 866.666667,
+          "source_actor_share": 0.9999317196408453,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9883064905005304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9999317196408453,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9909633110428339,
+          "destination_side_rows": 3,
+          "destination_tracklet": 59,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9999317196408453,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9982575935954792,
+          "destination_side_rows": 2,
+          "destination_tracklet": 64,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9999317196408453,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9982083770478574,
+          "destination_side_rows": 3,
+          "destination_tracklet": 49,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9883064905005304,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9909633110428339,
+          "destination_side_rows": 3,
+          "destination_tracklet": 59,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9982575935954792,
+          "destination_side_rows": 2,
+          "destination_tracklet": 64,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 4,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116803",
+      "scene": "fresh-exit-crowd-2026116803/control",
+      "source_pathlets": 5,
+      "supported": true,
+      "timestamp_ms": 2114.356446
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "ordinary_exit",
+      "compatible_pairs": [],
+      "destination_pathlets": 7,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116805",
+      "scene": "fresh-exit-crowd-2026116805/positive",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 2314.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116805",
+      "scene": "fresh-exit-crowd-2026116805/control",
+      "source_pathlets": 2,
+      "supported": false,
+      "timestamp_ms": 2314.653426
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9991225806451612,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9996740851103455,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9999529677358668,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9991225806451612,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9996740851103455,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9999529677358668,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9991225806451612,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9996740851103455,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9999529677358668,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9991225806451612,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9996740851103455,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9999529677358668,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9991225806451612,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9996740851103455,
+          "destination_side_rows": 3,
+          "destination_tracklet": 15,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9999529677358668,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 1.0,
+          "destination_side_rows": 3,
+          "destination_tracklet": 18,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        }
+      ],
+      "destination_pathlets": 4,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116807",
+      "scene": "fresh-exit-crowd-2026116807/positive",
+      "source_pathlets": 5,
+      "supported": true,
+      "timestamp_ms": 1781.320093
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116807",
+      "scene": "fresh-exit-crowd-2026116807/control",
+      "source_pathlets": 1,
+      "supported": false,
+      "timestamp_ms": 1781.320093
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 3
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 4
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 666.666667,
+          "source_actor_share": 0.9999297423887588,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 0.9999297423887588,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9999297423887588,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9999297423887588,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 533.333333,
+          "source_actor_share": 0.9999875193450152,
+          "source_side_rows": 2,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 933.333333,
+          "source_actor_share": 0.9999875193450152,
+          "source_side_rows": 2,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1133.333333,
+          "source_actor_share": 0.9999875193450152,
+          "source_side_rows": 2,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1333.333333,
+          "source_actor_share": 0.9999875193450152,
+          "source_side_rows": 2,
+          "source_tracklet": 8
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 533.333333,
+          "source_actor_share": 0.9999871715927751,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 933.333333,
+          "source_actor_share": 0.9999871715927751,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1133.333333,
+          "source_actor_share": 0.9999871715927751,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1333.333333,
+          "source_actor_share": 0.9999871715927751,
+          "source_side_rows": 2,
+          "source_tracklet": 9
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 533.333333,
+          "source_actor_share": 0.9999872773536895,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 933.333333,
+          "source_actor_share": 0.9999872773536895,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1133.333333,
+          "source_actor_share": 0.9999872773536895,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1333.333333,
+          "source_actor_share": 0.9999872773536895,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9905486102160931,
+          "destination_side_rows": 3,
+          "destination_tracklet": 55,
+          "gap_ms": 533.333333,
+          "source_actor_share": 0.9999869157900246,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9886806085176414,
+          "destination_side_rows": 3,
+          "destination_tracklet": 62,
+          "gap_ms": 933.333333,
+          "source_actor_share": 0.9999869157900246,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.992719661464258,
+          "destination_side_rows": 3,
+          "destination_tracklet": 64,
+          "gap_ms": 1133.333333,
+          "source_actor_share": 0.9999869157900246,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9934810126582279,
+          "destination_side_rows": 3,
+          "destination_tracklet": 66,
+          "gap_ms": 1333.333333,
+          "source_actor_share": 0.9999869157900246,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 4,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116807",
+      "scene": "fresh-exit-crowd-2026116807/control",
+      "source_pathlets": 9,
+      "supported": true,
+      "timestamp_ms": 1781.023113
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "hard_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.9992747546631009,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.9992747546631009,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.9992747546631009,
+          "source_side_rows": 2,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 13
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 14
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 15
+        },
+        {
+          "destination_actor_share": 0.9978800289086966,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9960307520376115,
+          "destination_side_rows": 3,
+          "destination_tracklet": 26,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        },
+        {
+          "destination_actor_share": 0.9998052959501558,
+          "destination_side_rows": 3,
+          "destination_tracklet": 38,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 16
+        }
+      ],
+      "destination_pathlets": 3,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116809",
+      "scene": "fresh-exit-crowd-2026116809/positive",
+      "source_pathlets": 7,
+      "supported": true,
+      "timestamp_ms": 2047.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "inside_retreat",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116809",
+      "scene": "fresh-exit-crowd-2026116809/control",
+      "source_pathlets": 11,
+      "supported": false,
+      "timestamp_ms": 2047.98676
+    },
+    {
+      "actor_id": "target",
+      "arm": "positive",
+      "cohort": "ordinary_exit",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9961401189689358,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 0.998136303320362,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9953906625569098,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 0.998136303320362,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.987681751347819,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 0.998136303320362,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.999910289764062,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 0.998136303320362,
+          "source_side_rows": 2,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9961401189689358,
+          "destination_side_rows": 3,
+          "destination_tracklet": 9,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.9953906625569098,
+          "destination_side_rows": 3,
+          "destination_tracklet": 10,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.987681751347819,
+          "destination_side_rows": 3,
+          "destination_tracklet": 12,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        },
+        {
+          "destination_actor_share": 0.999910289764062,
+          "destination_side_rows": 3,
+          "destination_tracklet": 16,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 11
+        }
+      ],
+      "destination_pathlets": 4,
+      "direction": "exit",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116811",
+      "scene": "fresh-exit-crowd-2026116811/positive",
+      "source_pathlets": 2,
+      "supported": true,
+      "timestamp_ms": 2247.986712
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "exit_control",
+      "compatible_pairs": [],
+      "control_type": "entry",
+      "destination_pathlets": 0,
+      "direction": "exit",
+      "expected_support": false,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116811",
+      "scene": "fresh-exit-crowd-2026116811/control",
+      "source_pathlets": 0,
+      "supported": false,
+      "timestamp_ms": 2247.986712
+    },
+    {
+      "actor_id": "target",
+      "arm": "control",
+      "cohort": "entry_control",
+      "compatible_pairs": [
+        {
+          "destination_actor_share": 0.9997508667760084,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9909989570579967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 27,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9912536443148688,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9929397496426561,
+          "destination_side_rows": 3,
+          "destination_tracklet": 31,
+          "gap_ms": 2066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 2,
+          "source_tracklet": 5
+        },
+        {
+          "destination_actor_share": 0.9997508667760084,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9909989570579967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 27,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9912536443148688,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9929397496426561,
+          "destination_side_rows": 3,
+          "destination_tracklet": 31,
+          "gap_ms": 1866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 6
+        },
+        {
+          "destination_actor_share": 0.9997508667760084,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9909989570579967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 27,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9912536443148688,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9929397496426561,
+          "destination_side_rows": 3,
+          "destination_tracklet": 31,
+          "gap_ms": 1666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 7
+        },
+        {
+          "destination_actor_share": 0.9997508667760084,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9909989570579967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 27,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9912536443148688,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9929397496426561,
+          "destination_side_rows": 3,
+          "destination_tracklet": 31,
+          "gap_ms": 1466.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 10
+        },
+        {
+          "destination_actor_share": 0.9997508667760084,
+          "destination_side_rows": 3,
+          "destination_tracklet": 24,
+          "gap_ms": 666.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9909989570579967,
+          "destination_side_rows": 3,
+          "destination_tracklet": 27,
+          "gap_ms": 866.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9912536443148688,
+          "destination_side_rows": 3,
+          "destination_tracklet": 30,
+          "gap_ms": 1066.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        },
+        {
+          "destination_actor_share": 0.9929397496426561,
+          "destination_side_rows": 3,
+          "destination_tracklet": 31,
+          "gap_ms": 1266.666667,
+          "source_actor_share": 1.0,
+          "source_side_rows": 3,
+          "source_tracklet": 12
+        }
+      ],
+      "control_type": "entry",
+      "destination_pathlets": 4,
+      "direction": "entry",
+      "expected_support": true,
+      "family": "edge_occlusion",
+      "group": "fresh-exit-crowd-2026116811",
+      "scene": "fresh-exit-crowd-2026116811/control",
+      "source_pathlets": 5,
+      "supported": true,
+      "timestamp_ms": 2247.689762
+    }
+  ],
+  "runtime_candidate": false,
+  "schema_version": 1,
+  "summary": {
+    "by_cohort": {
+      "entry_control": {
+        "supported": 6,
+        "total": 6
+      },
+      "exit_control": {
+        "supported": 0,
+        "total": 12
+      },
+      "hard_exit": {
+        "supported": 8,
+        "total": 8
+      },
+      "ordinary_exit": {
+        "supported": 3,
+        "total": 4
+      }
+    },
+    "hard_by_family": {
+      "crowd_occlusion": {
+        "supported": 5,
+        "total": 5
+      },
+      "edge_occlusion": {
+        "supported": 3,
+        "total": 3
+      }
+    },
+    "min_compatible_pair_actor_share": 0.9805570152390962,
+    "rows": 30
+  },
+  "synthetic_only": true,
+  "threshold_search": false
+}

@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "kind": "passage_raw_instance_token_event_v2_disposition",
+  "date": "2026-11-16",
+  "decision": "close_generic_unpooled_raw_instance_token_event",
+  "evaluation_stage": "fixed_consumed_synthetic_development_gate",
+  "real_failure": {
+    "reviewed_close_same_direction_misses": 12,
+    "reviewed_total_misses": 35,
+    "reviewed_duplicate_or_wrong_direction_false_events": 17,
+    "reviewed_total_false_events": 24,
+    "plausible_close_miss_fix_before_run": "9-10 of 12",
+    "first_milestone_gap_on_current_suite": "The deployed 232 TP / 24 FP / 35 FN suite needs 249 TP / 10 FP. Even perfect recovery of all 12 close misses would leave five additional TP recoveries necessary, so this mechanism cannot reach the milestone alone."
+  },
+  "measurement_adequacy": {
+    "external_arms": 40,
+    "eligible_close_positive": 10,
+    "matched_retreat_controls": 20,
+    "counterflow_controls": 10,
+    "frozen_gate": "at least 9/10 close positives, 0/30 control false accepts, and no source family losing all positives",
+    "adequate_for_intended_gain": true
+  },
+  "result": {
+    "same_direction_tp": 10,
+    "same_direction_positive": 10,
+    "negative_fp": 12,
+    "negative": 30,
+    "matched_retreat_fp": 11,
+    "counterflow_fp": 1,
+    "source_family_all_positive_loss": false,
+    "gate_pass": false
+  },
+  "lesson": "Raw pre-TrackTrack instance evidence preserves the second close traversal, but generic event-level token attention treats near-door retreat activity as another transport. The next mechanism must supervise physical transaction progress/ownership directly rather than changing token pooling, width, loss weight or threshold.",
+  "next_action": {
+    "mechanism": "direct causal transition supervision on anonymous raw-instance observations",
+    "synthetic_labels_only": "Use actor truth to label approach, opening/leave, destination arrival/completion, retreat/counterflow and close-follower multiplicity. Actor identity is forbidden as a runtime input.",
+    "runtime_inputs": "Causal raw detections, camera role, peer-relative time and runtime-visible side/geometry only.",
+    "preflight": "Before a long fit, verify held-family raw detections retain enough labeled phase evidence to distinguish crossing progress from retreat and that the 10-positive/30-control gate can measure the frozen gain.",
+    "switch_result": "Close this route if held-family phase observability makes >=9/10 positives with 0/30 false accepts unreachable, or if the fitted event gate misses that bar. Do not retune after external scores open."
+  },
+  "bindings": {
+    "result_path": "pipeline/passage/benchmark/receipts/raw-instance-token-event-v2-result-20261112.json",
+    "result_sha256": "f0db95948fb4bce0e328c392460adce48173da123991865b963e0778b5199985",
+    "side_prep_path": "pipeline/passage/benchmark/receipts/raw-instance-token-event-v2-side-prep-20261112.json",
+    "side_prep_sha256": "fe2c800e9758248381dc6bbd78a606bbc001c5fadd6eba3c0f11257175eb79e1"
+  },
+  "synthetic_only": true,
+  "reviewed_real_used_for_selection": false,
+  "fresh_real_opened": false,
+  "production_action": "none_P065_retained"
+}

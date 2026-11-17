@@ -1,0 +1,97 @@
+{
+  "bindings": {
+    "helper_sha256": "b06e10a4e53a8ce662dbf76642cc860bc239bab4f02a37856f56a44490fcd252",
+    "history_result_sha256": "78ecbb67f3ebf56ae9435d396c315e392b0db45f0299e03a7566f9f65b97557c",
+    "label_cache_digest": "0211c9870974e83c2f157b26f0d17dad389f7a843774843adecfa85bfe64eb3d",
+    "label_freeze_sha256": "541313fe1ed5c2e78f16fa10cf7d549451a1992f1f197fa7a5f906d01207718a",
+    "label_helper_sha256": "cd765ac0e03dbd6cf60f97e3253f62dfce2bba6f838f4858ac0d84b360a7e387",
+    "label_result_sha256": "21ede9a43ee835a6a771b22baeac404f6421fb3de03526ecd0875acec1029420",
+    "p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "production": {
+      "detector": {
+        "path": "pipeline/detection/models/yolo26n.pt",
+        "sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
+      },
+      "pose": {
+        "path": "pipeline/pose/models/yolo26n-pose.pt",
+        "sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9"
+      },
+      "runtime_config_sha256": "ee47ac266ac03526828a375e9a8e673ef8c56a28fbfd6f99f245b782fb1d3725",
+      "tracker": {
+        "path": "pipeline/tracking/tracktrack.yaml",
+        "sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+      }
+    },
+    "rendered_helper_sha256": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+    "scene_crossing_sha256": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+    "support_capture_helper_sha256": "4dcc6994428c552f16dd2e07e2f8dea15ddd6fbf3a82c177df0ed4b16d756004"
+  },
+  "checks": {
+    "auc": false,
+    "strict_families": false,
+    "strict_paired": false,
+    "strict_protected": true,
+    "strict_suppressible": false
+  },
+  "criterion": {
+    "held_auc_min_each_seed": 0.85,
+    "replay_arms": 40,
+    "replay_events": 67,
+    "replay_protected": 42,
+    "replay_suppressible": 25,
+    "strict_families_min_each_seed": 3,
+    "strict_paired_duplicate_wrong_min_each_seed": 6,
+    "strict_protected_max": 0,
+    "strict_suppressible_min_each_seed": 8,
+    "threshold_search": false
+  },
+  "date": "2026-11-16",
+  "decision": "close_pre_settlement_graph_redundancy_v1",
+  "freeze_sha256": "7103b2f5ebae1aa8d8441256069a6a55c031d6c224ae907a6765d7d2813190af",
+  "kind": "passage_pre_settlement_graph_redundancy_v1_result",
+  "next_action": "Close this exact anonymous pre-settlement graph representation without tuning. The precision gap still requires a materially different physical/acquisition signal or a different error stage.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false,
+  "runtime_candidate": false,
+  "schema_version": 1,
+  "seed_results": [
+    {
+      "auc": 0.6547619047619048,
+      "max_protected_score": 15.05269718170166,
+      "seed": 2026174201,
+      "strict_by_family": {
+        "viewpoint-diversity-source-freeze-20261110.json": 2
+      },
+      "strict_families": 1,
+      "strict_paired_duplicate_wrong": 1,
+      "strict_protected": 0,
+      "strict_suppressible": 2
+    },
+    {
+      "auc": 0.5671428571428572,
+      "max_protected_score": 17.117488861083984,
+      "seed": 2026174202,
+      "strict_by_family": {
+        "viewpoint-diversity-source-freeze-20261110.json": 2
+      },
+      "strict_families": 1,
+      "strict_paired_duplicate_wrong": 1,
+      "strict_protected": 0,
+      "strict_suppressible": 2
+    },
+    {
+      "auc": 0.6242857142857143,
+      "max_protected_score": 25.56578254699707,
+      "seed": 2026174203,
+      "strict_by_family": {
+        "viewpoint-diversity-source-freeze-20261110.json": 1
+      },
+      "strict_families": 1,
+      "strict_paired_duplicate_wrong": 0,
+      "strict_protected": 0,
+      "strict_suppressible": 1
+    }
+  ],
+  "source_result_sha256": "7f8a2abd9ae19619ddac8a432c8a08c6e8273f9551625580df727bdd4d11089f",
+  "synthetic_only": true
+}

@@ -1,0 +1,260 @@
+{
+  "bindings": {
+    "classroom_scene_sha256": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "curriculum_freeze_sha256": "d802209b2ebfb71f0ca8c1c0269c5199fe848fa6f8711726ce12767be5e42f30",
+    "curriculum_helper_sha256": "13b4e293b4a9c0312779512a797ad8161349326a2a9a381b90bd2ee98ebcbaaa",
+    "curriculum_source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+    "helper_sha256": "205ab861a3f9f5cbee2348fe96ff2b3a53c4640aff5c852439b9a6700e1e947e",
+    "jamb_helper_sha256": "11ad0d985e8106baef56c52495f38f44dc0e65881b4888abffd49ad3e027f939",
+    "physical_worlds_sha256": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "sidecar_result_sha256": "6eafe381e176afd55525a44e26f7a738bed626d1dde1bb35262aa540ade9f384",
+    "silhouette_helper_sha256": "07d2139193f1da00da446a7a888f435c38fd3820722a56000cd4348d33c13394",
+    "silhouette_v3_result_sha256": "9eaa5e07b8e8a41166fb89846bdfbd92060548b29d0435dcce8c6334ff797b17"
+  },
+  "comparisons": [
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-00",
+      "label": 1,
+      "prediction": 0,
+      "score": -8.17733383178711
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-00",
+      "label": 0,
+      "prediction": 0,
+      "score": -27.047882080078125
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-00",
+      "label": 0,
+      "prediction": 0,
+      "score": -11.155570030212402
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-01",
+      "label": 1,
+      "prediction": 1,
+      "score": 19.63062286376953
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-01",
+      "label": 0,
+      "prediction": 0,
+      "score": -0.5966840386390686
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-01",
+      "label": 0,
+      "prediction": 0,
+      "score": -2.5676581859588623
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-02",
+      "label": 1,
+      "prediction": 1,
+      "score": 3.5016555786132812
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-02",
+      "label": 0,
+      "prediction": 0,
+      "score": -19.62773323059082
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-02",
+      "label": 0,
+      "prediction": 0,
+      "score": -22.90899658203125
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-03",
+      "label": 1,
+      "prediction": 1,
+      "score": 16.873186111450195
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-03",
+      "label": 0,
+      "prediction": 0,
+      "score": -9.281790733337402
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-03",
+      "label": 0,
+      "prediction": 0,
+      "score": -9.491023063659668
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-04",
+      "label": 1,
+      "prediction": 1,
+      "score": 33.47420120239258
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-04",
+      "label": 0,
+      "prediction": 0,
+      "score": -31.917564392089844
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-04",
+      "label": 0,
+      "prediction": 0,
+      "score": -41.26408004760742
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-05",
+      "label": 1,
+      "prediction": 1,
+      "score": 22.868989944458008
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-05",
+      "label": 0,
+      "prediction": 0,
+      "score": -22.4071102142334
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-05",
+      "label": 0,
+      "prediction": 0,
+      "score": -27.459978103637695
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-06",
+      "label": 1,
+      "prediction": 0,
+      "score": -5.390385150909424
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-06",
+      "label": 0,
+      "prediction": 0,
+      "score": -23.479406356811523
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-06",
+      "label": 0,
+      "prediction": 0,
+      "score": -26.511167526245117
+    },
+    {
+      "arm": "positive",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-07",
+      "label": 1,
+      "prediction": 1,
+      "score": 12.775459289550781
+    },
+    {
+      "arm": "retreat",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-07",
+      "label": 0,
+      "prediction": 0,
+      "score": -10.90039348602295
+    },
+    {
+      "arm": "counterflow",
+      "family": "inside_oblique",
+      "group": "peer-curriculum-v3-inside_oblique-07",
+      "label": 0,
+      "prediction": 0,
+      "score": -5.174875736236572
+    }
+  ],
+  "criterion": {
+    "arms_required": 96,
+    "family_negative_fp_max": 0,
+    "family_positive_tp_min": 7,
+    "negative_fp_max": 0,
+    "negative_required": 64,
+    "positive_required": 32,
+    "positive_tp_min": 29,
+    "threshold_search": false
+  },
+  "date": "2026-11-17",
+  "decision": "close_calibrated_multiview_volume_v1",
+  "early_stop": true,
+  "early_stop_reason": "Frozen acceptance became mathematically impossible; remaining held families were not scored.",
+  "kind": "passage_calibrated_multiview_volume_v1_result",
+  "mathematical_bound": {
+    "acceptance_possible": true,
+    "allowed_negative_fp": 0,
+    "best_possible_positive_tp": 30,
+    "observed_negative_fp": 0,
+    "remaining_families": 3,
+    "required_positive_tp": 29
+  },
+  "next_action": "Close calibrated two-view silhouette-cone fusion without tuning. The two existing cameras do not provide source-stable transaction cardinality through this geometry; change physical acquisition/sensing or event observation rather than another ownership/set learner.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false,
+  "runtime_candidate": false,
+  "schema_version": 1,
+  "summary": {
+    "by_family": {
+      "inside_oblique": {
+        "counterflow_fp": 0,
+        "final_losses": [
+          0.0003155721933580935,
+          0.0003648345882538706,
+          0.0002927119785454124
+        ],
+        "fp": 0,
+        "negative": 16,
+        "positive": 8,
+        "retreat_fp": 0,
+        "tp": 6
+      }
+    },
+    "families_scored": 1,
+    "families_total": 4,
+    "negative_fp": 0,
+    "negative_scored": 16,
+    "positive_scored": 8,
+    "positive_tp": 6
+  },
+  "synthetic_only": true
+}
