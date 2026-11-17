@@ -1,0 +1,46 @@
+{
+  "bindings": {
+    "helper_sha256": "113602eaf931b269c2d3239e18760b61301d37b664832714abd9d01eb09ef045",
+    "recorded_source_probe_sha256": "2b0a2edcc0740496ac1630ac70543b9239a747d3ee07c63ac7938ec6cfa8c53c",
+    "recorded_source_result_sha256": "b4827e4fd0a914c435d65bc12f4be88f9951d5922bee5d0edde993d00bff388d",
+    "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "test_sha256": "13ac67bf1dd7f8174a9bd15e4d5e16e8b86f565d5016889280c4d646de7bf8f6"
+  },
+  "date": "2026-11-16",
+  "decision": "accept_reusable_source_adequacy_evaluator",
+  "expected_gain": {
+    "correctness": "Future source adequacy probes can share one verified P065/settlement/matching implementation, reducing copy-paste drift between experiments.",
+    "execution_reliability": "Use attached reusable tool sessions for heavy runs; detached background launch is no longer the default after a diversified census died at 96/108 worlds without stderr or a result receipt.",
+    "turnaround": "The representative 72-world source replay completed in about 20 seconds and returned the same close rows as the recorded bespoke probe."
+  },
+  "kind": "passage_synthetic_source_adequacy_helper_v1_validation",
+  "problem": {
+    "repeated_loss": "Source-only Passage experiments repeatedly copied P065 loading, production settlement replay, truth matching, close-FN extraction, progress reporting, and summary logic. Long scientific jobs were also sometimes launched through ephemeral background shells and could die without a result receipt.",
+    "scientific_guardrail": "The evaluator does not choose thresholds or train a candidate. Source construction and frozen acceptance criteria remain owned by each experiment.",
+    "workflow_change": "Centralize source-only P065 close-miss scoring in one reusable evaluator and keep heavy scientific runs attached to one reusable execution session instead of detached background processes."
+  },
+  "production_action": "none_P065_retained",
+  "representative_validation": {
+    "close_rows_exact_parity": true,
+    "elapsed_seconds": 20.245,
+    "focused_tests": "3 passed",
+    "reproduced": {
+      "by_direction": {
+        "entry": 1,
+        "exit": 3
+      },
+      "close_fn": 4,
+      "close_fn_over_900_ms": 4
+    },
+    "source": "retained-gap-local-multiplicity-churn-v1",
+    "style_check": "ruff unavailable in the repository virtual environment; no package was installed for this workflow-only change",
+    "summary_parity": {
+      "by_direction": true,
+      "close_fn": true,
+      "close_fn_over_900_ms": true,
+      "worlds": true
+    },
+    "worlds": 72
+  },
+  "schema_version": 1
+}
