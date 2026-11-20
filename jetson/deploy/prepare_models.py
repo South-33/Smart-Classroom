@@ -35,9 +35,10 @@ def read_oc3_counters(paths: tuple[Path, ...]) -> int:
 def _stop_process(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
-    if os.name == "posix":
+    pid = getattr(process, "pid", None)
+    if os.name == "posix" and pid is not None:
         try:
-            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
         except ProcessLookupError:
             pass
     else:
@@ -45,9 +46,9 @@ def _stop_process(process: subprocess.Popen) -> None:
     try:
         process.wait(timeout=5.0)
     except subprocess.TimeoutExpired:
-        if os.name == "posix":
+        if os.name == "posix" and pid is not None:
             try:
-                os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+                os.killpg(os.getpgid(pid), signal.SIGKILL)
             except ProcessLookupError:
                 pass
         else:
