@@ -61,7 +61,9 @@ pnpm install
 ```
 
 Run `pnpm install` from the repo root. The root manifest selects pnpm; the
-workspace file and shared lockfile cover both web apps.
+workspace file and shared lockfile cover both web apps. `dev.ps1` works in both
+Windows PowerShell and PowerShell on Linux; on Linux invoke it with, for example,
+`pwsh -NoProfile -File ./dev.ps1 doctor`.
 
 `dev.ps1 setup` automatically installs the tested CUDA PyTorch build when an
 NVIDIA GPU is available. Use `setup cpu` only when you intentionally want a

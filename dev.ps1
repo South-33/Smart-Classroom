@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-SmartCampus developer entry point for Windows.
+SmartCampus developer entry point for Windows and Linux.
 
 .EXAMPLE
 .\dev.ps1 doctor
@@ -22,9 +22,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
-$venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
+$isWindowsHost = [System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT
+$venvPython = Join-Path $repoRoot $(if ($isWindowsHost) { ".venv/Scripts/python.exe" } else { ".venv/bin/python" })
 $src = Join-Path $repoRoot "."
-$env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src }
+$pathSeparator = [System.IO.Path]::PathSeparator
+$env:PYTHONPATH = if ($env:PYTHONPATH) { "$src$pathSeparator$($env:PYTHONPATH)" } else { $src }
 
 # This catalog owns both validation dispatch and its help. Domain CLIs own
 # their subcommands, so adding a Passage action does not require editing here.
@@ -115,9 +117,10 @@ function Invoke-LocalSetup {
     }
 
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-        if (-not (Test-ExternalCommand "python")) { throw "python is not available on PATH." }
+        $pythonCommand = if (Test-ExternalCommand "python") { "python" } elseif (Test-ExternalCommand "python3") { "python3" } else { $null }
+        if (-not $pythonCommand) { throw "python/python3 is not available on PATH." }
         Write-Host "Creating .venv..."
-        Invoke-NativeChecked "python" @("-m", "venv", ".venv") "Could not create the repo virtual environment"
+        Invoke-NativeChecked $pythonCommand @("-m", "venv", ".venv") "Could not create the repo virtual environment"
     }
 
     $hasNvidia = Test-NvidiaGpu
@@ -408,7 +411,7 @@ function Invoke-Doctor {
         }
     }
     else {
-        Write-Host "Python     : MISSING - .venv\Scripts\python.exe"
+        Write-Host ("Python     : MISSING - {0}" -f $venvPython)
         $failures.Add("repo virtual environment is missing")
     }
 
@@ -422,7 +425,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("pipeline/runtime/config.json", "ui\enrollment\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("pipeline/runtime/config.json", "ui/enrollment/package.json", "backend/package.json", "jetson/deploy/jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -451,12 +454,12 @@ function Remove-DisposableCaches {
         ".pytest_cache",
         "tmp",
         "output",
-        "jetson\output",
-        "ui\enrollment\dist",
-        "ui\enrollment\output",
-        "ui\dashboard\dist",
-        "ui\dashboard\output",
-        "ui\dashboard\desktop\target"
+        "jetson/output",
+        "ui/enrollment/dist",
+        "ui/enrollment/output",
+        "ui/dashboard/dist",
+        "ui/dashboard/output",
+        "ui/dashboard/desktop/target"
     )) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
