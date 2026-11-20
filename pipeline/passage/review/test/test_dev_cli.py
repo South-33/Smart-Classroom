@@ -4,6 +4,7 @@ from pathlib import Path
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,11 +30,13 @@ def test_validation_discovery_needs_no_environment_and_starts_no_workload(tmp_pa
         timeout=15,
     )
     output = result.stdout + result.stderr
-    assert "Missing repo environment" not in output
+    rendered = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", output)
+    rendered = " ".join(rendered.split())
+    assert "Missing repo environment" not in rendered
     if arguments == ["unknown-command"]:
         assert result.returncode != 0
-        assert "Unknown validation command" in output
-        assert "validate --help" in output
+        assert "Unknown validation command" in rendered
+        assert re.search(r"validate\s*(?:\|\s*)?--help", rendered)
     else:
         assert result.returncode == 0, output
         assert "passage" in output

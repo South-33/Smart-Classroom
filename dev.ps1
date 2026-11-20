@@ -17,7 +17,10 @@ param(
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-    [string[]]$ActionArgs = @()
+    [string[]]$ActionArgs = @(),
+
+    [Alias("h")]
+    [switch]$Help
 )
 
 $ErrorActionPreference = "Stop"
@@ -970,6 +973,9 @@ try {
             }
             else {
                 @()
+            }
+            if ($Help) {
+                $validationArgs += "--help"
             }
             $commandArgs = $validationCommands[$validationAction].Args
             Invoke-NativeChecked $venvPython (@($commandArgs) + $validationArgs) "Validation command failed"
