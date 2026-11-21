@@ -819,7 +819,10 @@ def build_examples(
 
 class _SequenceDataset(Dataset):
     def __init__(self, examples: Sequence[SceneCrossingExample]) -> None:
-        self.examples = list(examples)
+        # Keep the sequence lazy. Large Passage experiments persist one compact
+        # example per scene and load it on demand; materializing the sequence
+        # here defeats that cache and can exhaust laptop RAM before training.
+        self.examples = examples
 
     def __len__(self) -> int:
         return len(self.examples)
@@ -838,7 +841,7 @@ class _TeacherLogitDataset(Dataset):
     ) -> None:
         if len(examples) != len(teacher_logits_rows):
             raise ValueError("scene crossing example/teacher-logit counts differ")
-        self.examples = list(examples)
+        self.examples = examples
         self.teacher_logits_rows = list(teacher_logits_rows)
 
     def __len__(self) -> int:

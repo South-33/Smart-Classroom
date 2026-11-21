@@ -83,6 +83,8 @@ from pipeline.passage.training.scene_crossing import (
     _event_targets_for,
     _source_preservation_kl,
     _supervision_for,
+    _SequenceDataset,
+    _TeacherLogitDataset,
     train_model,
 )
 from pipeline.passage.training.curriculum import DEFAULT_COUNTS
@@ -101,6 +103,50 @@ def test_scene_crossing_atomic_cache_save_publishes_complete_payload(tmp_path: P
     loaded = torch.load(path, map_location="cpu", weights_only=True)
     assert loaded["binding"] == payload["binding"]
     assert torch.equal(loaded["examples"][0], payload["examples"][0])
+
+
+def test_scene_crossing_datasets_preserve_lazy_example_sequence() -> None:
+    class LazyExamples:
+        def __init__(self) -> None:
+            self.loads = 0
+
+        def __len__(self) -> int:
+            return 1
+
+        def __getitem__(self, index: int) -> SceneCrossingExample:
+            if index != 0:
+                raise IndexError(index)
+            self.loads += 1
+            steps = 1
+            labels = torch.zeros((steps, len(DIRECTIONS), len(EVENT_LANES)))
+            return SceneCrossingExample(
+                world_id="lazy-example",
+                family="ordinary",
+                timestamps_ms=torch.zeros(steps, dtype=torch.float64),
+                people=torch.zeros(steps, len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM),
+                people_mask=torch.zeros(
+                    steps, len(CAMERA_ROLES), MAX_PEOPLE, dtype=torch.bool
+                ),
+                camera_meta=torch.zeros(steps, len(CAMERA_ROLES), CAMERA_META_DIM),
+                event_labels=labels,
+                event_supervision_mask=torch.ones_like(labels),
+                truth_events=(),
+                observable_event_keys=frozenset(),
+            )
+
+    examples = LazyExamples()
+    sequence_dataset = _SequenceDataset(examples)
+    teacher_dataset = _TeacherLogitDataset(
+        examples,
+        (torch.zeros(1, len(DIRECTIONS), len(EVENT_LANES)),),
+    )
+
+    assert examples.loads == 0
+    assert sequence_dataset.examples is examples
+    assert teacher_dataset.examples is examples
+    assert sequence_dataset[0].world_id == "lazy-example"
+    assert teacher_dataset[0][0].world_id == "lazy-example"
+    assert examples.loads == 2
 
 
 def test_scene_crossing_atomic_cache_save_keeps_previous_cache_on_failure(
