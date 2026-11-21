@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "recorder_timeout_recovery",
+  "date": "2026-11-21",
+  "problem": "A writer stop timed out twice on November 19. The writer later sealed sessions, but the remembered timeout kept production health failing.",
+  "change": "Clear this specific timeout after a successful sealed close. Preserve other reported errors and the original service journal entries.",
+  "verification": {
+    "automatic_recording_tests_passed": 100,
+    "recovery_test_covers": [
+      "normal close",
+      "health suspension",
+      "unrelated later error retained",
+      "failed encoder stays unhealthy"
+    ],
+    "deployed_owner": "pipeline/recording/recorder.py",
+    "deployed_sha256": "2e25c2dfab9fc8cc8439e0909be74c13eca5e1eaecf675f4dc427c4d3002baf6",
+    "engine_process_preserved": true,
+    "production_health": "pass",
+    "camera_processed_fps": {
+      "inside": 30.0,
+      "outside": 30.0
+    },
+    "recorder_source_acquisition_fps": 15.0,
+    "ordinary_background_saved_fps": 2.0,
+    "current_writer_drops": 0
+  },
+  "limits": {
+    "original_writer_delay_cause": "unknown",
+    "earlier_device_outage_cause": "unknown; previous boot journal unavailable",
+    "observed_boot_local": "2026-11-16 16:58:12 +07:00",
+    "available_journal_begins_local": "2026-11-19",
+    "inside_exposure": "endpoint warning persists; pixel usability still requires review",
+    "loaded_capacity": "unmeasured"
+  }
+}

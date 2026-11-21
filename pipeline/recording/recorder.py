@@ -1846,6 +1846,10 @@ class AutomaticRecorder:
                     # fetch ordinary background/event media without opening
                     # manifest.json or relying on a byte-stability heuristic.
                     (completed / RECORDING_COMPLETE_MARKER).touch(exist_ok=False)
+                    if self._last_error == "RuntimeError: Recording writer did not stop cleanly":
+                        # A later close can finish the same draining writer.
+                        # Its timeout is still recorded in the service journal.
+                        self._last_error = None
                 if validation_audit and recorder.error is None:
                     # This empty, model-independent sentinel is written only
                     # after the writer thread has drained and all session files

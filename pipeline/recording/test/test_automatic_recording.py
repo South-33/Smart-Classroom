@@ -2375,7 +2375,8 @@ def test_failed_writer_does_not_publish_generic_completion_marker(tmp_path):
 
 
 @pytest.mark.parametrize("suspended", [False, True])
-def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatch, suspended):
+@pytest.mark.parametrize("later_error", [None, "retention: no space"])
+def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatch, suspended, later_error):
     session = tmp_path / "recordings" / "slow-session"
     session.mkdir(parents=True)
     (session / "manifest.json").write_text(json.dumps({"metadata": {"retention_class": "background"}}))
@@ -2400,6 +2401,7 @@ def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatc
     recorder._event_group_id = "existing-group"
     assert recorder._close_session() is None
     assert recorder.recorder is writer and recorder.current_session == session
+    assert recorder._last_error == "RuntimeError: Recording writer did not stop cleanly"
     assert not (session / RECORDING_COMPLETE_MARKER).exists()
     monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", lambda *a, **kw: pytest.fail("must not replace a draining writer"))
     recorder._start_session(1.0, RETENTION_BACKGROUND)
@@ -2410,19 +2412,25 @@ def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatc
         assert recorder.mode == "suspended"
         assert recorder.recorder is writer
         writer.active = False
+        if later_error:
+            recorder._last_error = later_error
         recorder._service_mode(3.0)
         assert recorder.recorder is None and recorder.current_session is None
         assert (session / RECORDING_COMPLETE_MARKER).is_file()
         assert load_json(session)["metadata"]["ended_reason"] == "health_suspension"
+        assert recorder._last_error == later_error
         return
     recorder._enter_background(2.0)
     assert recorder.mode == "event"
     assert recorder._event_group_id == "existing-group"
     assert recorder.event_reasons == {"existing-trigger"}
     writer.active = False
+    if later_error:
+        recorder._last_error = later_error
     assert recorder._close_session() == session
     assert recorder.recorder is None and recorder.current_session is None
     assert (session / RECORDING_COMPLETE_MARKER).is_file()
+    assert recorder._last_error == later_error
 
 
 def test_validation_audit_splits_an_existing_event_without_changing_event_group(tmp_path):
