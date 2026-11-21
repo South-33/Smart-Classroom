@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "kind": "passage_fresh_school_clock_coverage_audit",
+  "date": "2026-11-21",
+  "observed_at_utc": "2026-11-21T02:54:16.651103+00:00",
+  "decision": "prioritize_blind_review_of_retained_backup_cohort",
+  "evaluation_stage": "recording_availability_and_source_cadence",
+  "by_day": {
+    "2026-11-10": {
+      "audit_starts": 25,
+      "retained": 0,
+      "sealed": 0,
+      "high_rate_eligible": 0,
+      "minimum_camera_source_fps": null,
+      "eligible_minutes": 0
+    },
+    "2026-11-11": {
+      "audit_starts": 27,
+      "retained": 7,
+      "sealed": 7,
+      "high_rate_eligible": 7,
+      "minimum_camera_source_fps": 15.001255100564276,
+      "eligible_minutes": 32.95
+    },
+    "2026-11-12": {
+      "audit_starts": 24,
+      "retained": 9,
+      "sealed": 9,
+      "high_rate_eligible": 8,
+      "minimum_camera_source_fps": 14.01613645142025,
+      "eligible_minutes": 31.53
+    },
+    "2026-11-13": {
+      "audit_starts": 24,
+      "retained": 9,
+      "sealed": 9,
+      "high_rate_eligible": 9,
+      "minimum_camera_source_fps": 14.88015211343881,
+      "eligible_minutes": 36.26
+    },
+    "2026-11-16": {
+      "audit_starts": 15,
+      "retained": 15,
+      "sealed": 15,
+      "high_rate_eligible": 15,
+      "minimum_camera_source_fps": 14.92008492042791,
+      "eligible_minutes": 74.97
+    },
+    "2026-11-17": {
+      "audit_starts": 22,
+      "retained": 22,
+      "sealed": 22,
+      "high_rate_eligible": 22,
+      "minimum_camera_source_fps": 14.999709109687496,
+      "eligible_minutes": 80.91
+    },
+    "2026-11-18": {
+      "audit_starts": 23,
+      "retained": 23,
+      "sealed": 23,
+      "high_rate_eligible": 23,
+      "minimum_camera_source_fps": 14.993361161727364,
+      "eligible_minutes": 102.69
+    },
+    "2026-11-19": {
+      "audit_starts": 24,
+      "retained": 24,
+      "sealed": 24,
+      "high_rate_eligible": 24,
+      "minimum_camera_source_fps": 14.98320134021118,
+      "eligible_minutes": 105.17
+    },
+    "2026-11-20": {
+      "audit_starts": 22,
+      "retained": 22,
+      "sealed": 22,
+      "high_rate_eligible": 22,
+      "minimum_camera_source_fps": 14.96556898753164,
+      "eligible_minutes": 100.92
+    }
+  },
+  "media_spot_check": {
+    "selection": "earliest audit session ID per backup day, before viewing pixels or model scores",
+    "videos_probed": 10,
+    "camera_dimensions": [
+      480,
+      270
+    ],
+    "paired_container_durations_match": true,
+    "full_media_decoding": "unmeasured"
+  },
+  "source_bindings": {
+    "opportunity_ledger_sha256": "f1e035896756f19fe86b941e313d55819df91392f8fe4b1c2ce03dc1df089728",
+    "source_cadence_verifier_sha256": "17253820944d8bfeb48adbad3a92a35da1df1fd905ac3567d6096abe45a08d94",
+    "detailed_local_inventory": "pipeline/passage/benchmark/output/audit-20261121/recording-coverage.json",
+    "detailed_local_inventory_sha256": "39fe0db1ddc158a291e192f83d3a7a3ce24241ca59df936a5af8920e74d19b59",
+    "recorder_before_maintenance_sha256": "92e000b80b9e51cb1dfef28e6b2ff2c0dee6a286db637bff6bf03b944277f5fa"
+  },
+  "next_review": {
+    "selection_basis": "fixed calendar days before archive pixels or per-recording score exports",
+    "diagnosis_day": "2026-11-20",
+    "reserved_confirmation_days": [
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
+      "2026-11-19"
+    ],
+    "action": "Pull and freeze prediction-blind visual truth, starting with the oldest retained sources. Open diagnosis-day P065 results only after its truth is saved. Keep confirmation-day model outputs unopened until a challenger is frozen.",
+    "source_retention": {
+      "default_audit_minimum_days": 7,
+      "protected_sessions": 106,
+      "temporary_protection_expires_at": "2026-11-28T03:03:37.315559+00:00",
+      "mechanism": "existing review lease markers",
+      "exclusive_review_claims_created": false
+    }
+  },
+  "evidence_limits": {
+    "truth_reviewed": false,
+    "school_attendance_verified": false,
+    "independent_accuracy": "unmeasured",
+    "health_status": "one engine status read returned retained event metadata; no events were joined to archive sessions or used for selection",
+    "primary_rejected_capture": "one November 12 capture had an approximately 18.8 second source gap on both cameras",
+    "recorder_update": "The recorder was updated after the cohort ended. Its original source hash remains frozen provenance; the selection verifier reports the current source mismatch separately."
+  },
+  "summary": {
+    "primary_audit_starts": 100,
+    "primary_retained": 25,
+    "primary_source_cadence_eligible": 24,
+    "backup_audit_starts": 106,
+    "backup_retained_and_sealed": 106,
+    "backup_source_cadence_eligible": 106,
+    "backup_eligible_source_minutes": 464.66,
+    "backup_minimum_camera_source_fps": 14.92008492042791,
+    "truth_reviewed": false,
+    "school_attendance_verified": false
+  },
+  "next_action": "Pull and freeze prediction-blind visual truth, starting with the oldest retained sources. Open diagnosis-day P065 results only after its truth is saved. Keep confirmation-day model outputs unopened until a challenger is frozen."
+}

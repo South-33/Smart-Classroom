@@ -54,3 +54,16 @@ def test_frozen_config_accepts_checkout_line_endings_only(tmp_path, monkeypatch)
     config.write_bytes(lf + b" ")
     with pytest.raises(RuntimeError, match="differs from calendar, source or policy"):
         clock.read_frozen_selection()
+
+
+def test_recorder_update_reports_drift_and_keeps_frozen_provenance(tmp_path, monkeypatch) -> None:
+    frozen = json.loads(clock.RECEIPT.read_bytes())
+    recorder = tmp_path / "recorder.py"
+    recorder.write_text("# later recorder maintenance\n", encoding="utf-8")
+    monkeypatch.setattr(clock, "RECORDER", recorder)
+
+    assert clock.read_frozen_selection() == frozen
+    status = clock.verify()
+    assert status["status"] == "predata_selection_integrity_pass"
+    assert status["current_recorder_matches_freeze"] is False
+    assert status["headline_accuracy_claim_allowed"] is False

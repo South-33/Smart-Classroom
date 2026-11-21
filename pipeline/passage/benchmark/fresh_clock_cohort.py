@@ -161,6 +161,9 @@ def matches_frozen_text_sha256(path: Path, expected: str) -> bool:
 def read_frozen_selection() -> dict:
     existing = json.loads(RECEIPT.read_text(encoding="utf-8"))
     current = build_selection()
+    # The source hash records the recorder used when this cohort was frozen.
+    # Later maintenance does not change the original dates or capture policy.
+    current["sources"]["recorder_source_sha256"] = existing["sources"]["recorder_source_sha256"]
     expected_config = existing["sources"]["runtime_config_sha256"]
     if current["sources"]["runtime_config_sha256"] != expected_config:
         # The original Windows freeze hashed CRLF config bytes. Git can
@@ -179,6 +182,9 @@ def verify() -> dict:
         "days": existing["preselected_provisional_school_days"],
         "clock_minute_cells": existing["clock_minute_cell_count"],
         "clock_sha256": existing["minute_cell_sha256"],
+        "current_recorder_matches_freeze": (
+            sha256_file(RECORDER) == existing["sources"]["recorder_source_sha256"]
+        ),
         "reviewed_real_truth_collected": False,
         "headline_accuracy_claim_allowed": False,
     }
