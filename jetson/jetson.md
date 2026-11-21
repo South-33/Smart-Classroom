@@ -331,7 +331,7 @@ copies of the same device messages.
 
 Recorder shutdown lets the parent drain and close its encoders before forced cleanup (`KillMode=mixed`, with the existing 10-second timeout). Benchmark clients copy these installed stop settings. A zero service exit does not prove each video closed successfully; reports inspect session state and errors. See the [Jetson shutdown check](receipts/recording-shutdown-20261008.json).
 
-Change recording policy in that config and use normal deployment. The selected recording config owns the research audit schedule and its usable-input gate. Bind research collections to the selected settings and collector source before making accuracy claims. An ordinary deployment does not require that research step. Persisted audit counters and schedules are data, not another policy source.
+Change recording policy in that config and use normal deployment. Research audits are currently enabled with the selected interval, jitter, weekday/hour scope and dimensions in `pipeline/runtime/config.json`; the recorder still requires usable Passage input before it opens an audit window. Bind research collections to the selected settings and collector source before making accuracy claims. An ordinary deployment does not require that research step. Persisted audit counters and schedules are data, not another policy source.
 
 Check recorder state with:
 

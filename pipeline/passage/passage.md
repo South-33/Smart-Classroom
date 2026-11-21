@@ -34,7 +34,7 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 
 **Real evidence.** The Jetson is reachable again and its production health check passes. Audit markers, paired files and source clocks were checked across the primary and backup selections. The primary has substantial retention losses and one long source dropout. Pixel truth, usable visual coverage and school attendance still need review. Follow the [collection path](#fresh-clock-cohort), preserving the date split above.
 
-Update this checkpoint in place. Selected receipts support the current decisions. On the laptop, `archive/passage-research-20261117` retains the earlier trial history. `archive/passage-leftovers-20261121` preserves the exact local receipts, code and synthetic smoke inputs retired in this pass. Other research worktrees retain unfinished, unscored trials.
+Update this checkpoint in place. Current code and useful cached inputs live in this checkout. The laptop's local tags `archive/passage-research-20261117`, `archive/passage-leftovers-20261121` and `archive/worktrees-before-main-20261121` retain retired source states. Full-model v5 and visual-phase transfer stopped before deciding scores; their raw logs are retained. The lazy dataset memory fix is integrated. Continue with the fresh real review above.
 
 ## Research loop
 
@@ -69,7 +69,7 @@ Record each distinct attempt in `benchmark/receipts/<mechanism>-<trial>-YYYYMMDD
 3. **What happened?** Give paired counts and the decisive slice or exact launch failure. Record the `decision` (`accepted`, `rejected`, `invalid`, or `interrupted`), `reason` and evaluation stage. Mark measurements that never ran as unmeasured.
 4. **What changes next?** Name the lesson, what would justify revisiting it, and the next best action. Link supporting evidence and discard disposable scratch.
 
-Publish changes that improve production, add a reusable research tool, preserve useful evidence, or change the next research decision. Keep synthetic trial freezes, setup, retries and intermediate results in the temporary experiment history. Fold the decisive result and its supporting evidence into one checkpoint on `main`. Preserve a separate earlier freeze for real confirmation so the evaluation order stays verifiable.
+Publish changes that improve production, add a reusable research tool, preserve useful evidence, or change the next research decision. Work on `main` in this checkout. Keep synthetic setup and retries local until the deciding result. Combine only your contiguous unpublished trial commits before pushing, and retain any referenced original revisions under a local archive tag. Preserve a separate earlier freeze for real confirmation so the evaluation order stays verifiable.
 
 ### Laptop commands
 

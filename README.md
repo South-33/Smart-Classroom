@@ -66,9 +66,9 @@ Windows PowerShell and PowerShell on Linux; on Linux invoke it with, for example
 `pwsh -NoProfile -File ./dev.ps1 doctor`.
 
 The Windows laptop is the normal interactive development checkout. South keeps an
-independent Linux clone for long-running tests and agent work. Transfer source through
-Git branches; use South-side worktrees for isolated long jobs rather than sharing one
-working tree across machines. Keep generated Passage training output local unless a
+independent Linux clone for long-running tests and agent work. Both clones use
+`main` and one working tree each. Push and pull useful checkpoints, and coordinate
+one writer at a time. Keep generated Passage training output on the laptop unless a
 specific remote job needs selected inputs.
 
 `dev.ps1 setup` automatically installs the tested CUDA PyTorch build when an
@@ -109,7 +109,7 @@ For focused work, use these entry points; each domain owns its detailed command 
 | Test one Python domain or file | `.\dev.ps1 test <path> -q` |
 | Jetson operations | `.\dev.ps1 jetson help` |
 
-Completed work lives on `main`; temporary agent worktrees are integrated and removed.
+Development and completed work use the same checkout on `main`.
 Each owner keeps its ignored generated files in `output/` and durable inputs in
 `data/`. Recordings live under `pipeline/recording/data`. Preserve
 evidence needed to reproduce a result. Generated caches and build output can be
