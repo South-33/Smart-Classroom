@@ -65,6 +65,12 @@ workspace file and shared lockfile cover both web apps. `dev.ps1` works in both
 Windows PowerShell and PowerShell on Linux; on Linux invoke it with, for example,
 `pwsh -NoProfile -File ./dev.ps1 doctor`.
 
+The Windows laptop is the normal interactive development checkout. South keeps an
+independent Linux clone for long-running tests and agent work. Transfer source through
+Git branches; use South-side worktrees for isolated long jobs rather than sharing one
+working tree across machines. Keep generated Passage training output local unless a
+specific remote job needs selected inputs.
+
 `dev.ps1 setup` automatically installs the tested CUDA PyTorch build when an
 NVIDIA GPU is available. Use `setup cpu` only when you intentionally want a
 CPU-only local environment. `doctor` warns when CPU PyTorch is used despite an

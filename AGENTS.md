@@ -2,10 +2,10 @@ This is the project's AGENTS.md.
 
 ## Working here
 
-- Develop normal code, tests, web UI, and orchestration on South by default; keep the laptop checkout as a synchronized fallback and for large ignored Passage training outputs/heavier local experiments. Measure hardware behavior and performance on the Jetson pilot.
+- Develop normal code, tests, web UI, and orchestration on the laptop by default. Use the synchronized South clone for long-running or unattended agent/test work, and keep large ignored Passage training outputs on the laptop unless a remote task explicitly needs selected inputs. Measure hardware behavior and performance on the Jetson pilot.
 - On this laptop, Windows Terminal new windows belong on the integrated BOE display (`DISPLAY2`, currently X=2560..4479), not the MSI external primary (`DISPLAY1`). Its per-user `settings.json` has `"initialPosition": "2700,120"` (verified with a new-window launch); the pre-change backup is ignored under `.codex/terminal-settings-before-laptop-placement-20261109.json`. Recheck hardware IDs and coordinates when monitor layout changes.
 - Launch background tools/training with `Start-Process -WindowStyle Hidden` and redirected logs; redirecting alone can still open a terminal window.
-- Keep both the primary South checkout and the laptop fallback on `main`, including through DevSpace or other harnesses; `main` is the only long-lived branch. Check directory, status and worktrees before writing. Preserve unrelated changes.
+- Keep the laptop and South clones on `main` when idle; use temporary feature/handoff branches and South-side worktrees for offloaded agent jobs. Check directory, status and worktrees before writing. Preserve unrelated changes.
 - Agents may use temporary worktrees and temporary branches when needed. Before finishing, merge completed work back into `main`, verify the integrated result, and remove their temporary worktrees and branches.
 - Use `dev.ps1` for common commands and `dev.ps1 jetson ...` for hardware. Machine-specific state stays ignored under `.codex/`; generated files and scratch stay in their owner's ignored `output/`, or OS temp when no owner applies. Never use `D:\Project` or a root scratch folder.
 - Move imports, config-relative paths, package/deployment readers and durable inputs together. Historical receipt paths and hashes describe the original run; do not rewrite that provenance to match a new layout.
