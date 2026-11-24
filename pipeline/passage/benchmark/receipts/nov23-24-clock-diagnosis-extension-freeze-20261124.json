@@ -1,0 +1,508 @@
+{
+  "schema_version": 1,
+  "kind": "passage_clock_diagnosis_extension_retrospective_blind_freeze",
+  "date": "2026-11-24",
+  "selection": "All recorded audit opportunities due within the same predeclared school clock windows on November 23-24. Dates selected as the first two weekdays after the November 20 diagnosis cohort, not by activity. Catalog consulted for existence and duration only before visual review. This is retrospective selection and diagnosis only, not a prospectively registered confirmation cohort.",
+  "scope": {
+    "days": [
+      "2026-11-23",
+      "2026-11-24"
+    ],
+    "windows": [
+      [
+        "08:00",
+        "11:00"
+      ],
+      [
+        "14:00",
+        "17:00"
+      ]
+    ],
+    "timezone": "Asia/Phnom_Penh",
+    "nominal_clock_minutes": 720
+  },
+  "source_bindings": {
+    "ledger_sha256": "ad44c69d4ba2789a148b0cee05ea0d383a72bc6645250c1f929ab34cc28e8523",
+    "catalog_2026-11-23_sha256": "66fc7a99f4967bf9bf95dc7a9bf1b2e8e8ee41cfc1c12e579451fafd5f328f40",
+    "catalog_2026-11-24_sha256": "d73c2ff55f957067facdc0bd298401336e3398f09b4bbe9029f79382999c7a01"
+  },
+  "by_day": {
+    "2026-11-23": {
+      "opportunities": 24,
+      "dispositions": {
+        "recording_started": 24
+      },
+      "retained_started": 24,
+      "retained_source_seconds": 7200.008,
+      "catalog_audit_not_in_selection": []
+    },
+    "2026-11-24": {
+      "opportunities": 26,
+      "dispositions": {
+        "recording_started": 26
+      },
+      "retained_started": 26,
+      "retained_source_seconds": 7799.752,
+      "catalog_audit_not_in_selection": []
+    }
+  },
+  "opportunities": [
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:572863.359358",
+      "scheduled_local": "2026-11-23T08:05:55.375+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_080600_e9e2b3c4",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.008575
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:574033.542887",
+      "scheduled_local": "2026-11-23T08:25:25.559+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_082530_aaed4d5c",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.000042
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:574994.824286",
+      "scheduled_local": "2026-11-23T08:41:26.840+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_084132_1f71910d",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.898944
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:576002.476961",
+      "scheduled_local": "2026-11-23T08:58:14.492+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_085819_595608f3",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.005511
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:576720.398876",
+      "scheduled_local": "2026-11-23T09:10:12.414+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_091017_e8d44033",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.005974
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:577417.432506",
+      "scheduled_local": "2026-11-23T09:21:49.449+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_092154_c0ec67a4",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.993877
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:578350.810177",
+      "scheduled_local": "2026-11-23T09:37:22.826+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_093727_141a497e",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.977791
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:579302.786782",
+      "scheduled_local": "2026-11-23T09:53:14.803+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_095319_968d8954",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.00792
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:580263.772253",
+      "scheduled_local": "2026-11-23T10:09:15.788+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_100920_bdf3a511",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.016768
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:581126.054871",
+      "scheduled_local": "2026-11-23T10:23:38.070+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_102343_eec3cde7",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.017397
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:582163.143998",
+      "scheduled_local": "2026-11-23T10:40:55.160+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_104100_cd8516c8",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.000745
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:594738.325813",
+      "scheduled_local": "2026-11-23T14:10:30.341+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_141035_809e073a",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.005177
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:595526.401651",
+      "scheduled_local": "2026-11-23T14:23:38.417+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_142343_7076920b",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.997884
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:596330.198862",
+      "scheduled_local": "2026-11-23T14:37:02.215+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_143707_35d8ecb9",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.981575
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:597098.869299",
+      "scheduled_local": "2026-11-23T14:49:50.885+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_144955_af7bcf7f",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.009392
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:597990.141185",
+      "scheduled_local": "2026-11-23T15:04:42.157+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_150447_157ce079",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.998735
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:598614.206543",
+      "scheduled_local": "2026-11-23T15:15:06.222+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_151511_8bbf3b18",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.016267
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:599253.590292",
+      "scheduled_local": "2026-11-23T15:25:45.606+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_152550_b16f7a94",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.987906
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:600135.111155",
+      "scheduled_local": "2026-11-23T15:40:27.127+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_154032_e882ed38",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.007213
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:600820.656229",
+      "scheduled_local": "2026-11-23T15:51:52.672+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_155157_f9d09937",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.003196
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:601943.094089",
+      "scheduled_local": "2026-11-23T16:10:35.110+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_161040_64ab493c",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.986768
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:602876.741261",
+      "scheduled_local": "2026-11-23T16:26:08.757+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_162613_2b7b286c",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.00111
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:603694.791619",
+      "scheduled_local": "2026-11-23T16:39:46.812+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_163951_2bff6a5d",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.069886
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:604440.590653",
+      "scheduled_local": "2026-11-23T16:52:12.611+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261123_165217_fb6f56e4",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.009788
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:659559.174271",
+      "scheduled_local": "2026-11-24T08:10:51.190+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_081056_ec1c33cf",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.007024
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:660234.397671",
+      "scheduled_local": "2026-11-24T08:22:06.413+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_082211_8f173c37",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.985717
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:661228.903661",
+      "scheduled_local": "2026-11-24T08:38:40.919+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_083846_f42df71b",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.001272
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:662092.283135",
+      "scheduled_local": "2026-11-24T08:53:04.299+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_085309_2b1f14e1",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.002471
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:663170.852840",
+      "scheduled_local": "2026-11-24T09:11:02.868+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_091107_a34c45d0",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.990139
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:664316.939143",
+      "scheduled_local": "2026-11-24T09:30:08.955+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_093014_a505f478",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.975208
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:665252.578718",
+      "scheduled_local": "2026-11-24T09:45:44.594+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_094549_e1109780",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.999295
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:666192.665977",
+      "scheduled_local": "2026-11-24T10:01:24.682+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_100129_5f04c5fd",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.932971
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:666977.086725",
+      "scheduled_local": "2026-11-24T10:14:29.102+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_101434_50409a1e",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.996884
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:667711.232715",
+      "scheduled_local": "2026-11-24T10:26:43.248+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_102648_c8d16a7f",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.001492
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:668516.641669",
+      "scheduled_local": "2026-11-24T10:40:08.657+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_104013_388bb91f",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.995879
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:669294.265547",
+      "scheduled_local": "2026-11-24T10:53:06.281+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_105311_628296e2",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.999487
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:680926.397089",
+      "scheduled_local": "2026-11-24T14:06:58.413+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_140703_3190c4f6",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.974581
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:681682.266255",
+      "scheduled_local": "2026-11-24T14:19:34.282+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_141939_9fc860a3",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.007883
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:682442.336630",
+      "scheduled_local": "2026-11-24T14:32:14.352+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_143219_2358432a",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.00942
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:683053.000202",
+      "scheduled_local": "2026-11-24T14:42:25.016+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_144230_9cb8688a",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.948069
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:683687.332764",
+      "scheduled_local": "2026-11-24T14:52:59.348+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_145304_1de65658",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.978173
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:684350.519524",
+      "scheduled_local": "2026-11-24T15:04:02.535+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_150407_d11cd4cb",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.004919
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:685235.542319",
+      "scheduled_local": "2026-11-24T15:18:47.558+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_151852_0f0bcfac",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.007192
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:686094.476116",
+      "scheduled_local": "2026-11-24T15:33:06.492+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_153311_4451e04b",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.019287
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:686710.432131",
+      "scheduled_local": "2026-11-24T15:43:22.448+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_154327_fe3e9beb",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.974904
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:687415.867939",
+      "scheduled_local": "2026-11-24T15:55:07.884+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_155512_398bf283",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.004386
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:688041.446147",
+      "scheduled_local": "2026-11-24T16:05:33.462+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_160538_69ffe88c",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.979663
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:688778.086322",
+      "scheduled_local": "2026-11-24T16:17:50.102+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_161755_bf10f30b",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.977433
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:689961.346395",
+      "scheduled_local": "2026-11-24T16:37:33.362+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_163738_7f3debe4",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 300.005745
+    },
+    {
+      "opportunity_id": "64923ddd-2f95-4a2b-a0b2-b5da2698e9fe:690651.276539",
+      "scheduled_local": "2026-11-24T16:49:03.292+07:00",
+      "final_disposition": "recording_started",
+      "session_id": "20261124_164908_c05659a9",
+      "retained_in_catalog": true,
+      "catalog_state": "complete",
+      "duration_seconds": 299.972933
+    }
+  ],
+  "limits": [
+    "Catalog presence is not paired-media, source-clock or visual qualification. Absent ledger rows or media cannot be negatives.",
+    "No P065 event predictions, crossing truth, activity counts, contact strata or attendance information used for selection.",
+    "Keep November 16-19 reserved for candidate confirmation. Review every retained selected session or account for missing/unreviewed intervals.",
+    "No model training or tuning uses these real sources."
+  ],
+  "decision": "additional_diagnosis_only"
+}
