@@ -1,0 +1,586 @@
+{
+  "kind": "passage_joint_physical_field_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_fixed_joint_physical_fields",
+  "scope": "96 consumed synthetic scenes, joint physical event supervision, held camera families; directional counts and physical timestamp matches, not deployed settlement",
+  "freeze_sha256": "c2e83d8fdf0a3ecd293f923d83abcc6cadad83423077285b44831c98e83837a0",
+  "result_path": "pipeline/passage/experiment/joint_physical_field/output/v1.json",
+  "result_sha256": "d2417f7110451b0274f9a6d3bd5aeb78b6e73acebbf2328e9b3946bb22250440",
+  "acceptance_pass": false,
+  "summary": {
+    "compact": {
+      "overall": {
+        "exact": 11,
+        "fp": 6,
+        "fn": 122,
+        "event_counts": {
+          "tp": 35,
+          "fp": 9,
+          "fn": 125
+        },
+        "event_precision": 0.7954545454545454,
+        "event_recall": 0.21875
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 2,
+          "fp": 3,
+          "fn": 30,
+          "event_counts": {
+            "tp": 10,
+            "fp": 3,
+            "fn": 30
+          },
+          "event_precision": 0.7692307692307693,
+          "event_recall": 0.25
+        },
+        "narrow": {
+          "exact": 0,
+          "fp": 1,
+          "fn": 39,
+          "event_counts": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 39
+          },
+          "event_precision": 0.5,
+          "event_recall": 0.025
+        },
+        "outside_oblique": {
+          "exact": 4,
+          "fp": 2,
+          "fn": 27,
+          "event_counts": {
+            "tp": 11,
+            "fp": 4,
+            "fn": 29
+          },
+          "event_precision": 0.7333333333333333,
+          "event_recall": 0.275
+        },
+        "wide": {
+          "exact": 5,
+          "fp": 0,
+          "fn": 26,
+          "event_counts": {
+            "tp": 13,
+            "fp": 1,
+            "fn": 27
+          },
+          "event_precision": 0.9285714285714286,
+          "event_recall": 0.325
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 5,
+          "fp": 0,
+          "fn": 45,
+          "event_counts": {
+            "tp": 16,
+            "fp": 3,
+            "fn": 48
+          },
+          "event_precision": 0.8421052631578947,
+          "event_recall": 0.25
+        },
+        "retreat": {
+          "exact": 6,
+          "fp": 1,
+          "fn": 26,
+          "event_counts": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 26
+          },
+          "event_precision": 0.8571428571428571,
+          "event_recall": 0.1875
+        },
+        "counterflow": {
+          "exact": 0,
+          "fp": 5,
+          "fn": 51,
+          "event_counts": {
+            "tp": 13,
+            "fp": 5,
+            "fn": 51
+          },
+          "event_precision": 0.7222222222222222,
+          "event_recall": 0.203125
+        }
+      }
+    },
+    "spatial": {
+      "overall": {
+        "exact": 7,
+        "fp": 7,
+        "fn": 126,
+        "event_counts": {
+          "tp": 32,
+          "fp": 9,
+          "fn": 128
+        },
+        "event_precision": 0.7804878048780488,
+        "event_recall": 0.2
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 0,
+          "fp": 1,
+          "fn": 35,
+          "event_counts": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 35
+          },
+          "event_precision": 0.8333333333333334,
+          "event_recall": 0.125
+        },
+        "narrow": {
+          "exact": 0,
+          "fp": 1,
+          "fn": 40,
+          "event_counts": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 40
+          },
+          "event_precision": 0.0,
+          "event_recall": 0.0
+        },
+        "outside_oblique": {
+          "exact": 3,
+          "fp": 1,
+          "fn": 28,
+          "event_counts": {
+            "tp": 12,
+            "fp": 1,
+            "fn": 28
+          },
+          "event_precision": 0.9230769230769231,
+          "event_recall": 0.3
+        },
+        "wide": {
+          "exact": 4,
+          "fp": 4,
+          "fn": 23,
+          "event_counts": {
+            "tp": 15,
+            "fp": 6,
+            "fn": 25
+          },
+          "event_precision": 0.7142857142857143,
+          "event_recall": 0.375
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 2,
+          "fp": 0,
+          "fn": 51,
+          "event_counts": {
+            "tp": 11,
+            "fp": 2,
+            "fn": 53
+          },
+          "event_precision": 0.8461538461538461,
+          "event_recall": 0.171875
+        },
+        "retreat": {
+          "exact": 5,
+          "fp": 3,
+          "fn": 25,
+          "event_counts": {
+            "tp": 7,
+            "fp": 3,
+            "fn": 25
+          },
+          "event_precision": 0.7,
+          "event_recall": 0.21875
+        },
+        "counterflow": {
+          "exact": 0,
+          "fp": 4,
+          "fn": 50,
+          "event_counts": {
+            "tp": 14,
+            "fp": 4,
+            "fn": 50
+          },
+          "event_precision": 0.7777777777777778,
+          "event_recall": 0.21875
+        }
+      }
+    }
+  },
+  "gate_checks": {
+    "compact": {
+      "exact_min": false,
+      "fp_max": false,
+      "fn_max": false,
+      "event_precision_min": false,
+      "event_recall_min": false,
+      "narrow_fn_max": false,
+      "retreat_fp_max": true
+    },
+    "spatial": {
+      "exact_min": false,
+      "fp_max": false,
+      "fn_max": false,
+      "event_precision_min": false,
+      "event_recall_min": false,
+      "narrow_fn_max": false,
+      "retreat_fp_max": false
+    }
+  },
+  "retrospective_diagnostic": {
+    "compact": {
+      "overall": {
+        "predicted_mass": 52.979853828736864,
+        "target_mass": 160,
+        "missing_count": 122,
+        "extra_count": 6,
+        "additional_timing_misses": 3,
+        "oracle_mass_timing_misses": 50
+      },
+      "by_family": {
+        "inside_oblique": {
+          "predicted_mass": 13.596239240384786,
+          "target_mass": 40,
+          "missing_count": 30,
+          "extra_count": 3,
+          "additional_timing_misses": 0,
+          "oracle_mass_timing_misses": 11
+        },
+        "narrow": {
+          "predicted_mass": 5.280543049260147,
+          "target_mass": 40,
+          "missing_count": 39,
+          "extra_count": 1,
+          "additional_timing_misses": 0,
+          "oracle_mass_timing_misses": 26
+        },
+        "outside_oblique": {
+          "predicted_mass": 16.7879332795002,
+          "target_mass": 40,
+          "missing_count": 27,
+          "extra_count": 2,
+          "additional_timing_misses": 2,
+          "oracle_mass_timing_misses": 7
+        },
+        "wide": {
+          "predicted_mass": 17.31513825959172,
+          "target_mass": 40,
+          "missing_count": 26,
+          "extra_count": 0,
+          "additional_timing_misses": 1,
+          "oracle_mass_timing_misses": 6
+        }
+      }
+    },
+    "spatial": {
+      "overall": {
+        "predicted_mass": 49.00497246760103,
+        "target_mass": 160,
+        "missing_count": 126,
+        "extra_count": 7,
+        "additional_timing_misses": 2,
+        "oracle_mass_timing_misses": 45
+      },
+      "by_family": {
+        "inside_oblique": {
+          "predicted_mass": 7.2411136501464135,
+          "target_mass": 40,
+          "missing_count": 35,
+          "extra_count": 1,
+          "additional_timing_misses": 0,
+          "oracle_mass_timing_misses": 14
+        },
+        "narrow": {
+          "predicted_mass": 4.067670528902157,
+          "target_mass": 40,
+          "missing_count": 40,
+          "extra_count": 1,
+          "additional_timing_misses": 0,
+          "oracle_mass_timing_misses": 20
+        },
+        "outside_oblique": {
+          "predicted_mass": 15.00960505780424,
+          "target_mass": 40,
+          "missing_count": 28,
+          "extra_count": 1,
+          "additional_timing_misses": 0,
+          "oracle_mass_timing_misses": 4
+        },
+        "wide": {
+          "predicted_mass": 22.686583230748234,
+          "target_mass": 40,
+          "missing_count": 23,
+          "extra_count": 4,
+          "additional_timing_misses": 2,
+          "oracle_mass_timing_misses": 7
+        }
+      }
+    }
+  },
+  "checkpoints": {
+    "compact": [
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/compact/inside_oblique/fold.json",
+        "sha256": "3ade11d54d14cb2ddef48f12bb6ac377ebd180bdf9cee9301a7ef1c0c408e50e"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/compact/narrow/fold.json",
+        "sha256": "658e6bcbf13dfa054d969278d0a3f2c8ee830b991285d0c0dea6123ff6d0b34f"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/compact/outside_oblique/fold.json",
+        "sha256": "534a37406f733816daed06456ca98d299f09e2411b7e1014bf86f0326571ff2b"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/compact/wide/fold.json",
+        "sha256": "c9f25eb49df947274fca310c7a87aacc98150144474c1d4d138f5e0568aace4e"
+      }
+    ],
+    "spatial": [
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/spatial/inside_oblique/fold.json",
+        "sha256": "0607b7aca7e0765ae910454c9f676747310002f8ce4f8d7ddd669428f0ce648e"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/spatial/narrow/fold.json",
+        "sha256": "6da12f249c95e22e965fe2571524c1e4b683e8a76d62ebeb5f0fad67d2416654"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/spatial/outside_oblique/fold.json",
+        "sha256": "bef013f34c199f9bbf95a469ac1962bcdf1ebe55eada597f0d65449e93575e03"
+      },
+      {
+        "path": "pipeline/passage/experiment/joint_physical_field/output/spatial/wide/fold.json",
+        "sha256": "b2832761d1874e3bcd7e2ecc9f8d0180908343c06d93b401c247c907393cc06b"
+      }
+    ]
+  },
+  "limitations": "Consumed synthetic held-family physical event matches at +/-500ms, not deployed settlement. Added spatial grid is per-cell maximum and summed instance fractions, not exact union or full RGB. Both models use a fixed temporal trunk and future context; failure does not rule out other joint representations. Oracle mass scaling is diagnostic only. Training-set replay is in-sample, not independent evidence. Perfect training fit establishes capacity to memorize the current corpus, not that increased data diversity alone will solve generalization.",
+  "next_action": "Change the synthetic curriculum, not the consumed-case thresholds. Design independently generated physically diverse matched crossing/retreat/counterflow scenes with randomized camera placement and visibility within installed-camera capability, actor motion and density, event phase, simultaneous same-direction crossings and hard negatives. Freeze source and disjoint training/validation groups before predictions. Keep a compact joint model as a fixed control and test whether held-layout generalization improves; if not, investigate physically normalized camera geometry or visual motion evidence. Require independent synthetic settled P065 comparison before real transfer.",
+  "production_action": "none_P065_retained",
+  "training_fit_audit": {
+    "path": "pipeline/passage/experiment/joint_physical_field/output/training-fit-audit.json",
+    "sha256": "e35a2ba4bce94bf69400867b0377811226fc6fa7980593d6fb1cdacdb9a631a7",
+    "decoded_held_event_replay_parity": true,
+    "folds": {
+      "compact": {
+        "inside_oblique": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 2,
+            "fp": 3,
+            "fn": 30,
+            "event_counts": {
+              "tp": 10,
+              "fp": 3,
+              "fn": 30
+            },
+            "event_precision": 0.7692307692307693,
+            "event_recall": 0.25
+          }
+        },
+        "narrow": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 0,
+            "fp": 1,
+            "fn": 39,
+            "event_counts": {
+              "tp": 1,
+              "fp": 1,
+              "fn": 39
+            },
+            "event_precision": 0.5,
+            "event_recall": 0.025
+          }
+        },
+        "outside_oblique": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 4,
+            "fp": 2,
+            "fn": 27,
+            "event_counts": {
+              "tp": 11,
+              "fp": 4,
+              "fn": 29
+            },
+            "event_precision": 0.7333333333333333,
+            "event_recall": 0.275
+          }
+        },
+        "wide": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 5,
+            "fp": 0,
+            "fn": 26,
+            "event_counts": {
+              "tp": 13,
+              "fp": 1,
+              "fn": 27
+            },
+            "event_precision": 0.9285714285714286,
+            "event_recall": 0.325
+          }
+        }
+      },
+      "spatial": {
+        "inside_oblique": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 0,
+            "fp": 1,
+            "fn": 35,
+            "event_counts": {
+              "tp": 5,
+              "fp": 1,
+              "fn": 35
+            },
+            "event_precision": 0.8333333333333334,
+            "event_recall": 0.125
+          }
+        },
+        "narrow": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 0,
+            "fp": 1,
+            "fn": 40,
+            "event_counts": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 40
+            },
+            "event_precision": 0.0,
+            "event_recall": 0.0
+          }
+        },
+        "outside_oblique": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 3,
+            "fp": 1,
+            "fn": 28,
+            "event_counts": {
+              "tp": 12,
+              "fp": 1,
+              "fn": 28
+            },
+            "event_precision": 0.9230769230769231,
+            "event_recall": 0.3
+          }
+        },
+        "wide": {
+          "train": {
+            "exact": 72,
+            "fp": 0,
+            "fn": 0,
+            "event_counts": {
+              "tp": 120,
+              "fp": 0,
+              "fn": 0
+            },
+            "event_precision": 1.0,
+            "event_recall": 1.0
+          },
+          "held": {
+            "exact": 4,
+            "fp": 4,
+            "fn": 23,
+            "event_counts": {
+              "tp": 15,
+              "fp": 6,
+              "fn": 25
+            },
+            "event_precision": 0.7142857142857143,
+            "event_recall": 0.375
+          }
+        }
+      }
+    }
+  }
+}
