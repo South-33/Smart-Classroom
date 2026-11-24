@@ -1,0 +1,29 @@
+{
+  "kind": "passage_body_envelope_workflow_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/envelope_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/body-envelope-workflow-v1/v1.json",
+  "bindings": {
+    "helper_sha256": "e4e0f6f570983699a6595f37c9b55e4d6f36d7e0f76f7376dfe44e9d657a773e",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\contact-lane-spacing-v1-freeze-20261125.json": "416c013d7ac93a15c78c3e8bff01e713442051eda22c54b4a24152af6150ceb9",
+      "pipeline\\passage\\benchmark\\receipts\\contact-lane-spacing-v1-result-20261125.json": "effd97746ef7fb54e75695dd76b82c542b77802951d2216c9c75092a5e2aba55",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\lane-spacing-v1\\v1.json": "962497fcc6c5e525d0299ea75962199bca9300eee2bc55b3713464a0c9c0ab86",
+      "pipeline\\passage\\benchmark\\receipts\\contact-triplet-joint-v1-freeze-20261125.json": "b6d7e2a633bb1ece7f3a754d1f06c86f536e552c67cc8e1ebef55afe0a4092b2",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-25cm\\joint-spec.json": "36e6351a2213e20164026a2a54242346b169106ea11cdef495468085d7e7e477",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\boundaries.json": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\surface-first.npz": "28cb3ee45c9385b2f2f446e76154f375f01836531c282103fab234ded3a58810",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\surface-second.npz": "299cac8ae19af422b666e5ef7e8118038a2949932d34527ee8eb68bac59999a9",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\body_envelope.py": "ee725c1974d59f5dab12c26454db259c746c26f19896b47cfffef4fe81736bd7",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_body_envelope.py": "e4fe5c7e555a431c15da0b9b29df7cab9a4d0f9a47458cec32979c639f88dc18"
+    }
+  },
+  "lane_freeze_path": "pipeline/passage/benchmark/receipts/contact-lane-spacing-v1-freeze-20261125.json",
+  "lane_freeze_sha256": "416c013d7ac93a15c78c3e8bff01e713442051eda22c54b4a24152af6150ceb9",
+  "lane_result_path": "pipeline/passage/experiment/contact_stepping/output/lane-spacing-v1/v1.json",
+  "lane_result_sha256": "962497fcc6c5e525d0299ea75962199bca9300eee2bc55b3713464a0c9c0ab86",
+  "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/joint-v1/return-25cm/joint-spec.json",
+  "spec_sha256": "36e6351a2213e20164026a2a54242346b169106ea11cdef495468085d7e7e477",
+  "margin_m": 0.01,
+  "gate": "Every cached vertex must lie inside the measured directional envelope reconstructed on both frozen paths; every exact actor and obstacle overlap record must be flagged. Report tighter per-frame AABB and global envelope false-positive counts; 100 deterministic repeated queries per path. No new source selection, no real prediction access, not collision proof for new poses."
+}
