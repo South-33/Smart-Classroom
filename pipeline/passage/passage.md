@@ -62,6 +62,8 @@ The Nov 21 coverage audit recorded temporary archive protection through Nov 28 a
 
 ### Reuse the research tools
 
+- Before repeating a mechanism, search prior decisions with `python -m pipeline.passage.benchmark.receipt_search jamb grouping --limit 10` in the repo environment. Exact-word metadata search prioritizes decisions; try alternate terms and open the returned receipt under `benchmark/receipts/` for full evidence. [Workflow qualification](benchmark/receipts/receipt-search-workflow-result-20261124.json).
+
 - Before a long frozen experiment stage, run `.\dev.ps1 validate passage-freeze --receipt PATH --helper PATH`. It verifies the exact `bindings.helper_sha256` bytes recorded at freeze time and fails before compute if concurrent edits, stale code, or a missing helper would execute under the wrong scientific contract.
 - For resumable experiments, separate expensive cache generation from a lock-free pre-fit cache audit. Before fitting, scan the complete cache, verify world identities and source-observable target counts, hash-bind every cache row into a manifest, and only then acquire the heavy-job lock for model work. Do not hold the heavy-job lock merely to finalize already-complete cached evidence.
 - For new synthetic source-adequacy gates, use `pipeline.passage.benchmark.synthetic_source_adequacy.score_p065_close_source`. Keep source construction and frozen acceptance criteria in the experiment, but reuse the shared unchanged-P065 replay, production settlement, close-miss matching and standard summaries. Its 72-world exact-parity validation is [bound here](benchmark/receipts/synthetic-source-adequacy-helper-v1-validation-20261116.json).

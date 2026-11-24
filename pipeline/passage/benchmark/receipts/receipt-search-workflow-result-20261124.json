@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "passage_receipt_search_workflow_qualification",
+  "date": "2026-11-24",
+  "decision": "accepted_read_only_research_navigation",
+  "question": "Can a concise search recover prior decisions that are not discoverable by receipt filename alone?",
+  "method": "Read current receipt JSON objects on demand; tokenize filename and selected top-level question, decision and interpretation fields. Require all query words; prioritize explicit decisions, then weighted text matches. Return bounded excerpts. No generated index, dependency or real footage.",
+  "source_revision_before": "e39e1b1926d9a1b65a45fecdcd01a436f7553b85",
+  "helper_sha256": "66ceb909bec90c6af607bc53a6d0fe569f89f530e4f06b2f292ea5b16cd684c0",
+  "trial": {
+    "receipts_scanned": 1111,
+    "explicit_decision_fields": 566,
+    "parse_errors": 0,
+    "warm_scan_seconds": [
+      0.289,
+      0.277,
+      0.295,
+      0.291
+    ],
+    "queries": [
+      {
+        "query": "jamb grouping",
+        "filename_matches": 0,
+        "metadata_matches": 2,
+        "relevant_results": [
+          "jamb-occlusion-transfer-v1-result-20261116.json",
+          "jamb-state-group-factorial-result-20261124.json"
+        ]
+      },
+      {
+        "query": "fragment state",
+        "filename_matches": 0,
+        "metadata_matches": 3,
+        "relevant_results": [
+          "jamb-state-group-factorial-result-20261124.json",
+          "episode-first-geometry-bound-result-20261124.json"
+        ],
+        "less_relevant_results": 1
+      },
+      {
+        "query": "partial box",
+        "filename_matches": 2,
+        "metadata_matches": 2,
+        "final_first_result": "partial-box-exit-reproduction-v1-result-20261108.json"
+      },
+      {
+        "query": "foreground silhouette",
+        "filename_matches": 0,
+        "metadata_matches": 0
+      }
+    ]
+  },
+  "verification": "Four focused pytest cases passed; actual CLI returned explicit result ahead of freeze and reported zero parse errors.",
+  "limits": [
+    "Warm in-process scans exclude Python startup; earlier cold parse took 9.332 seconds.",
+    "Exact token search, not semantic retrieval; synonyms and inflections need alternate queries. Top-level metadata only, not exhaustive search of measurement arrays. Read original receipts before scientific decisions.",
+    "Representative queries are known research topics; no general recall or ranking benchmark."
+  ],
+  "production_action": "none_P065_retained"
+}
