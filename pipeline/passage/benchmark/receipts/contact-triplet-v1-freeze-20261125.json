@@ -1,0 +1,78 @@
+{
+  "kind": "passage_contact_triplet_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/triplet_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/triplet-v1/v1.json",
+  "bindings": {
+    "helper_sha256": "744ff0f80a11bc30f7f26ae4d36cc730fa7001283e05da688b524479f1bd4b3a",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\corrected-motion-controls-v1-render-result-20261125.json": "94b5aba9a78a5b429dfdc2c44b0d48da64335ee1a8258f6f6b8c8c9607965365",
+      "pipeline\\passage\\benchmark\\receipts\\contact-stepping-v2-geometry-result-20261125.json": "f71abd76ae0616a7859300c99698c1973eeb3b300683d7816bf19e589daa6d98",
+      "pipeline\\passage\\benchmark\\receipts\\contact-stepping-v2-visual-result-20261125.json": "38fd8ee97d5e3f4641f1c8c7672764fd58fa21d1f7e8f03ba9e4349accc1a338",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\renderer_trial.py": "3e462abbb9496746de5a3feef029307e4fd156b904e0da6ff921f64a496c29d3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_trial.py": "834f7f904c2336f2d8442f7ac38596a3174b3e1a28858566ddb9b66d120ac1bd",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_worker.py": "5233a939c7fd8145445051a09e80bbe899b2aad454524e5ae0ccfe3a7bc20de4",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_plan.py": "a23ddd0d8dc883e09c9129f11b7b240cea3406c653225fd166aeb98d85105ab3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\contact_gate.py": "3da62d93ffcaba37b0d942f3998a1cbe2c36cc28170dbc74f8bddb5a54b8d907",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_reach_plan.py": "56d79eeb0388bfc919db459905eb7663dc602307fb2458c0a51c2e8b5d295dc8",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\render-spec.json": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\regression\\render-spec.json": "942460705c6ace32e64f5a9216059c53c13d5838f95835fbf0449e28edc550a6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\rendered\\render-manifest.json": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\shared-first\\render-spec.json": "9d9e6c6f5e7f424edc74406070a6778520c20b9d282f17dff23ef3d40b99cd36",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-25cm\\render-spec.json": "e4b0ee431d6e57c2cc579fcc038d9e81065ce326470d102ad883c3ccb7642936",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-25cm\\render-spec.json": "18e726f7bedd50b6c2ed5f204a2da7c6e3e7641925da5eb62b4a8d63b024dce2",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-25cm\\rendered\\render-manifest.json": "05bc1a173d21b8c5ee425fd2ca0c0a2aa33017fe7662fe6770ad5a3f2d3362f5",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-45cm\\render-spec.json": "4870ca48fdf42539e146495db359c5ae5c2f31b373d77a167c3b9c8532b48e43",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-45cm\\render-spec.json": "d1f7309acb3d676ead1ff1e7e800bf1aae18095acdf78431a24bc7c69abdd610",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-45cm\\rendered\\render-manifest.json": "96c5e4eec3a4043ef651e93494b9652889505108d04a7b93f988c0ac90c00d79"
+    }
+  },
+  "cases": [
+    {
+      "name": "regression",
+      "arm": "retreat",
+      "actor": "second",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-v1/regression/render-spec.json",
+      "spec_sha256": "942460705c6ace32e64f5a9216059c53c13d5838f95835fbf0449e28edc550a6",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+      "manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "expected_contact_sha256": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054",
+      "expected_schedule_sha256": "ba9932746672357e90affd5c1cd998400837337390bd202240a06a680b96b49d"
+    },
+    {
+      "name": "shared-first",
+      "arm": "retreat",
+      "actor": "first",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-v1/shared-first/render-spec.json",
+      "spec_sha256": "9d9e6c6f5e7f424edc74406070a6778520c20b9d282f17dff23ef3d40b99cd36",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+      "manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6"
+    },
+    {
+      "name": "return-25cm",
+      "arm": "return-25cm",
+      "actor": "second",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-v1/return-25cm/render-spec.json",
+      "spec_sha256": "18e726f7bedd50b6c2ed5f204a2da7c6e3e7641925da5eb62b4a8d63b024dce2",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-25cm/rendered/render-manifest.json",
+      "manifest_sha256": "05bc1a173d21b8c5ee425fd2ca0c0a2aa33017fe7662fe6770ad5a3f2d3362f5"
+    },
+    {
+      "name": "return-45cm",
+      "arm": "return-45cm",
+      "actor": "second",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-v1/return-45cm/render-spec.json",
+      "spec_sha256": "d1f7309acb3d676ead1ff1e7e800bf1aae18095acdf78431a24bc7c69abdd610",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-45cm/rendered/render-manifest.json",
+      "manifest_sha256": "96c5e4eec3a4043ef651e93494b9652889505108d04a7b93f988c0ac90c00d79"
+    }
+  ],
+  "scope": "Four distinct actor-motion cases from three consumed matched controls; exact regression on accepted retreat second actor. No pixels or fitting.",
+  "bet": "Extend the unchanged measured-rig reach search to realistic close crossings and returns as a source prerequisite for 31 reviewed two-sided misses and 17 duplicate/wrong-direction FP; unknown recovery. Strongest alternative: installed optics hide transfer even for credible gait. Do not repeatedly tune on consumed cases.",
+  "gate": "Original actor provenance, physical root XY, phase and clock unchanged; exact representative contact and schedule file hashes; all nine unchanged contact gates and finite raw evidence for all distinct motions. Failure blocks whole-triplet rendering; diagnose cause, no threshold loosening. Pass earns independent full-body review of three new motions, then installed-view qualification."
+}
