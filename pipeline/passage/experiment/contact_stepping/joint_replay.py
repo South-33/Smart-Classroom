@@ -46,7 +46,7 @@ def surface(objects):
     return points, triangles
 
 
-def main():
+def main(observe=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--spec', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -90,6 +90,8 @@ def main():
                 matches_inspection=digest==schedules[name][2][tick]['mesh_sha256'])
             if camera==0:
                 trees[name] = BVHTree.FromPolygons(vertices.tolist(),triangles,all_triangles=True)
+                if observe is not None:
+                    observe(tick,name,builds[name][-1],vertices,triangles)
         overlaps = len(trees[actor_ids[0]].overlap(trees[actor_ids[1]])) if camera==0 else None
         boundaries.append(dict(tick=tick,camera_index=camera,actors=hashes,actor_surface_overlap_pairs=overlaps))
         return {'FINISHED'}
