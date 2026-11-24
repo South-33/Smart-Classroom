@@ -1,0 +1,573 @@
+{
+  "scope": "consumed synthetic source; no fit; local grouping not event metrics",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "rows": [
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "source_sha256": "560b89000ff4066b71d5cc66dd7e165a160089ea005971a48444a5958b0251c5",
+      "frames": 178,
+      "mask_rows": 158,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 158,
+          "tracks": 18,
+          "rows": 158,
+          "known_rows": 158,
+          "dominant_rows": 145,
+          "mixed_tracks": 1,
+          "best_actor_rows": 110,
+          "complete_actor_roles": 0
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 158,
+          "tracks": 18,
+          "rows": 158,
+          "known_rows": 158,
+          "dominant_rows": 145,
+          "mixed_tracks": 1,
+          "best_actor_rows": 110,
+          "complete_actor_roles": 0
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "source_sha256": "09393f5bd9b98b9abe1c1b7bf37f97fbd4f50e5e4630300480ec837eeb8494f0",
+      "frames": 178,
+      "mask_rows": 166,
+      "stats": {
+        "motion": {
+          "actor_roles": 5,
+          "credited_rows": 156,
+          "tracks": 23,
+          "rows": 166,
+          "known_rows": 156,
+          "dominant_rows": 143,
+          "mixed_tracks": 1,
+          "best_actor_rows": 94,
+          "complete_actor_roles": 0
+        },
+        "motion_plus_points": {
+          "actor_roles": 5,
+          "credited_rows": 156,
+          "tracks": 23,
+          "rows": 166,
+          "known_rows": 156,
+          "dominant_rows": 143,
+          "mixed_tracks": 1,
+          "best_actor_rows": 94,
+          "complete_actor_roles": 0
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "source_sha256": "6ba1935c8f4272f36dd1472ccdf7fcadd86a1a574d01956441f6dee008d604ca",
+      "frames": 178,
+      "mask_rows": 153,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 142,
+          "tracks": 18,
+          "rows": 153,
+          "known_rows": 142,
+          "dominant_rows": 142,
+          "best_actor_rows": 101,
+          "complete_actor_roles": 1
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 142,
+          "tracks": 18,
+          "rows": 153,
+          "known_rows": 142,
+          "dominant_rows": 142,
+          "best_actor_rows": 101,
+          "complete_actor_roles": 1
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/positive",
+      "source_sha256": "4fb7dc628ef07442247bb5232d37ceff7ab1d49745bd8f36be9ec45b84e6d048",
+      "frames": 178,
+      "mask_rows": 212,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 210,
+          "tracks": 16,
+          "rows": 212,
+          "known_rows": 210,
+          "dominant_rows": 210,
+          "best_actor_rows": 195,
+          "complete_actor_roles": 2
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 210,
+          "tracks": 16,
+          "rows": 212,
+          "known_rows": 210,
+          "dominant_rows": 210,
+          "best_actor_rows": 195,
+          "complete_actor_roles": 2
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "source_sha256": "0afe5310578c7c3de27089aeb74c4baeba6a9df5ae98d1ca3b931513f31a2dae",
+      "frames": 178,
+      "mask_rows": 212,
+      "stats": {
+        "motion": {
+          "actor_roles": 5,
+          "credited_rows": 209,
+          "tracks": 16,
+          "rows": 212,
+          "known_rows": 209,
+          "dominant_rows": 206,
+          "mixed_tracks": 2,
+          "best_actor_rows": 180,
+          "complete_actor_roles": 2
+        },
+        "motion_plus_points": {
+          "actor_roles": 5,
+          "credited_rows": 209,
+          "tracks": 16,
+          "rows": 212,
+          "known_rows": 209,
+          "dominant_rows": 206,
+          "mixed_tracks": 2,
+          "best_actor_rows": 180,
+          "complete_actor_roles": 2
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "source_sha256": "8f447744333f8fe80487912da20d2e355f036713c439a52df01bf4fe0f76f95f",
+      "frames": 178,
+      "mask_rows": 213,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 201,
+          "tracks": 18,
+          "rows": 213,
+          "known_rows": 201,
+          "dominant_rows": 201,
+          "best_actor_rows": 159,
+          "complete_actor_roles": 2
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 201,
+          "tracks": 18,
+          "rows": 213,
+          "known_rows": 201,
+          "dominant_rows": 201,
+          "best_actor_rows": 159,
+          "complete_actor_roles": 2
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "source_sha256": "1f35ab0b7ed51c7e7a0a4b09478de03c2f6f485ba661e1b87e89cba81bcf4690",
+      "frames": 178,
+      "mask_rows": 234,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 227,
+          "tracks": 18,
+          "rows": 234,
+          "known_rows": 227,
+          "dominant_rows": 226,
+          "mixed_tracks": 1,
+          "best_actor_rows": 210,
+          "complete_actor_roles": 1
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 227,
+          "tracks": 18,
+          "rows": 234,
+          "known_rows": 227,
+          "dominant_rows": 226,
+          "mixed_tracks": 1,
+          "best_actor_rows": 210,
+          "complete_actor_roles": 1
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "source_sha256": "976d8efebc4aef9b5dcb1236d9d7f42d713046c9fabb4a089526f2b8335acaab",
+      "frames": 178,
+      "mask_rows": 231,
+      "stats": {
+        "motion": {
+          "actor_roles": 5,
+          "credited_rows": 229,
+          "tracks": 13,
+          "rows": 231,
+          "known_rows": 229,
+          "dominant_rows": 228,
+          "mixed_tracks": 1,
+          "best_actor_rows": 217,
+          "complete_actor_roles": 1
+        },
+        "motion_plus_points": {
+          "actor_roles": 5,
+          "credited_rows": 229,
+          "tracks": 13,
+          "rows": 231,
+          "known_rows": 229,
+          "dominant_rows": 228,
+          "mixed_tracks": 1,
+          "best_actor_rows": 217,
+          "complete_actor_roles": 1
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "source_sha256": "0250d86103348e62bc752d99d68a7822ec656daa7d013be753fff79f7a16ea78",
+      "frames": 178,
+      "mask_rows": 231,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 228,
+          "tracks": 20,
+          "rows": 231,
+          "known_rows": 228,
+          "dominant_rows": 228,
+          "best_actor_rows": 168,
+          "complete_actor_roles": 2
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 228,
+          "tracks": 20,
+          "rows": 231,
+          "known_rows": 228,
+          "dominant_rows": 228,
+          "best_actor_rows": 168,
+          "complete_actor_roles": 2
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/positive",
+      "source_sha256": "530c0f8b7ab5b311bbe2c2919ee0ed94adc0ad0379957ee0287c58895c148d31",
+      "frames": 178,
+      "mask_rows": 202,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 195,
+          "tracks": 21,
+          "rows": 202,
+          "known_rows": 195,
+          "dominant_rows": 181,
+          "mixed_tracks": 1,
+          "best_actor_rows": 135,
+          "complete_actor_roles": 0
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 195,
+          "tracks": 21,
+          "rows": 202,
+          "known_rows": 195,
+          "dominant_rows": 181,
+          "mixed_tracks": 1,
+          "best_actor_rows": 135,
+          "complete_actor_roles": 0
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/retreat",
+      "source_sha256": "915dabe94fe2ed7d9bb033b4dcaf1afb169319c5c2ec7c08625f5c7dba638444",
+      "frames": 178,
+      "mask_rows": 203,
+      "stats": {
+        "motion": {
+          "actor_roles": 5,
+          "credited_rows": 202,
+          "tracks": 18,
+          "rows": 203,
+          "known_rows": 202,
+          "dominant_rows": 202,
+          "best_actor_rows": 170,
+          "complete_actor_roles": 0
+        },
+        "motion_plus_points": {
+          "actor_roles": 5,
+          "credited_rows": 202,
+          "tracks": 18,
+          "rows": 203,
+          "known_rows": 202,
+          "dominant_rows": 202,
+          "best_actor_rows": 170,
+          "complete_actor_roles": 0
+        },
+        "bridges": {}
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/counterflow",
+      "source_sha256": "a3ba0725e1bb26011ce649125950c48cad47f1fd206de898aaf7c245736444b8",
+      "frames": 178,
+      "mask_rows": 203,
+      "stats": {
+        "motion": {
+          "actor_roles": 6,
+          "credited_rows": 201,
+          "tracks": 19,
+          "rows": 203,
+          "known_rows": 201,
+          "dominant_rows": 201,
+          "best_actor_rows": 183,
+          "complete_actor_roles": 0
+        },
+        "motion_plus_points": {
+          "actor_roles": 6,
+          "credited_rows": 201,
+          "tracks": 19,
+          "rows": 203,
+          "known_rows": 201,
+          "dominant_rows": 201,
+          "best_actor_rows": 183,
+          "complete_actor_roles": 0
+        },
+        "bridges": {}
+      }
+    }
+  ],
+  "summary": {
+    "motion": {
+      "actor_roles": 68,
+      "credited_rows": 2358,
+      "tracks": 218,
+      "rows": 2418,
+      "known_rows": 2358,
+      "dominant_rows": 2313,
+      "mixed_tracks": 7,
+      "best_actor_rows": 1922,
+      "complete_actor_roles": 11,
+      "purity": 0.9809160305343512,
+      "completeness": 0.81509754028838,
+      "complete_actor_fraction": 0.16176470588235295
+    },
+    "motion_plus_points": {
+      "actor_roles": 68,
+      "credited_rows": 2358,
+      "tracks": 218,
+      "rows": 2418,
+      "known_rows": 2358,
+      "dominant_rows": 2313,
+      "mixed_tracks": 7,
+      "best_actor_rows": 1922,
+      "complete_actor_roles": 11,
+      "purity": 0.9809160305343512,
+      "completeness": 0.81509754028838,
+      "complete_actor_fraction": 0.16176470588235295
+    },
+    "bridges": {}
+  },
+  "seconds": 38.49335129999963,
+  "schema_version": 1,
+  "kind": "passage_point_bridge_episode_grouping_diagnostic",
+  "date": "2026-11-24",
+  "decision": "reject_short_gap_point_bridge_for_episode_repair",
+  "evaluation_stage": "consumed_synthetic_diagnostic_only",
+  "source_revision": "2fcc7d108442d853736655b3486281e5c1ce868e",
+  "helper_sha256": "532cf545345e03e57065cd1a8a638214ec0ec51bc71207d80414b30464915d55",
+  "source_receipts": {
+    "short-gap-point-survival-information-result-20261124.json": "8364aefab703f2160083bf30c28993312ddb42c1053915a3530892f121960432",
+    "jamb-state-group-factorial-result-20261124.json": "fae4f3b03d3d568015053c1d32ef83ffa3ded168062f6e35f8dc9e7aeae17792"
+  },
+  "criterion": {
+    "min_best_track_coverage_gain": 0.1,
+    "preserve_credited_row_purity": true
+  },
+  "checks": {
+    "coverage_gain": 0.0,
+    "coverage_gate": false,
+    "purity_preserved": true
+  },
+  "method": {
+    "source": "Same 12 consumed rendered scenes and fine-tuned mask model as point-survival probe; verify all per-scene source digests equal the earlier run. No fit, real pixels or production changes.",
+    "control": "Reimplementation of archived synthetic_instance_mask_motion_assoc constant-velocity matching cost and LAP assignment with 300ms active window, 0.85 max cost, 0.75 normalized center and 2.5 area ratio limits; translated-mask IoU .55, predicted box IoU .25, center .15, area .05. Actual predicted boxes/masks, not P065 or production TrackTrack; exact parity with archived implementation not asserted.",
+    "candidate": "After baseline association, accept reciprocal best point-survival matches between disjoint track endpoints separated by 2 or 3 source frames. Use unchanged point-survival score >=.5 and >=3 votes each direction. Merge chains with no row loss. This tests supplemental post-association bridges, not replacement association.",
+    "audit": "Same synthetic detection credit as point-survival probe. Known-row purity is dominant actor observations divided by all credited observations. Coverage sums the maximum number of observations of each actor in any one track divided by all credited observations; a mixed track can contribute to multiple actors. Complete actor-camera groups have all credited rows in one track. Uncredited rows excluded from purity and completeness; mixed tracks counted separately.",
+    "topology": "Separate eight consumed runtime TrackTrack caches from prior jamb factorial, hash-verified. For each actor-camera with track-level audit share >=.98, compute maximum-weight chain of disjoint time spans with strictly increasing source frame indices using cached track observation counts as weights. Compare longest single track, oracle chains with endpoint separation 1-3 source frames, and unrestricted positive gaps. Map each cached endpoint timestamp to closest source timestamp with <.1ms tolerance. Pair census counts all same-actor pure track pairs, not necessarily adjacent. Exclude 165 rows in tracks without qualifying actor credit. This is a restricted oracle diagnostic, not an observable association or general information bound."
+  },
+  "topology": {
+    "rows": [
+      {
+        "scene": "jamb-transfer-v1-inside-extreme/retreat",
+        "cache_sha256": "0a7b2dc6063ebb252f310aae06cf1ca4ba6ffc505a83a231847ee92f6a246e90",
+        "stats": {
+          "unknown_rows": 37,
+          "actor_roles": 5,
+          "credited_rows": 175,
+          "baseline_best_rows": 143,
+          "short_best_rows": 168,
+          "any_best_rows": 170,
+          "gap_1_3_pairs": 13,
+          "gap_gt3_pairs": 27,
+          "overlap_pairs": 6
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+        "cache_sha256": "4605aa00967261ae2553726e55c30a48fc4fe1c7e3985d11d43064d8ec4f9e4e",
+        "stats": {
+          "unknown_rows": 18,
+          "actor_roles": 6,
+          "credited_rows": 195,
+          "baseline_best_rows": 177,
+          "short_best_rows": 188,
+          "any_best_rows": 193,
+          "gap_1_3_pairs": 8,
+          "gap_gt3_pairs": 11,
+          "overlap_pairs": 2
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-outside-extreme/positive",
+        "cache_sha256": "e7c5b03ebb505d18c23112be61195555b14f1aefc033fd94b42309f41f9ae03f",
+        "stats": {
+          "unknown_rows": 5,
+          "actor_roles": 6,
+          "credited_rows": 229,
+          "baseline_best_rows": 206,
+          "short_best_rows": 221,
+          "any_best_rows": 221,
+          "gap_1_3_pairs": 10,
+          "gap_gt3_pairs": 11,
+          "overlap_pairs": 9
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-outside-extreme/retreat",
+        "cache_sha256": "e1bcfde5fc80bf80ac4db4123dc92f96da2967bfbc9b1c2dae99a0ff54067dd0",
+        "stats": {
+          "unknown_rows": 2,
+          "actor_roles": 5,
+          "credited_rows": 229,
+          "baseline_best_rows": 205,
+          "short_best_rows": 214,
+          "any_best_rows": 214,
+          "gap_1_3_pairs": 6,
+          "gap_gt3_pairs": 6,
+          "overlap_pairs": 10
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+        "cache_sha256": "52a7fe01d88bc3bc41e3a8fbe442424030421d39d79179e8521a9ad997bfbc86",
+        "stats": {
+          "unknown_rows": 5,
+          "actor_roles": 6,
+          "credited_rows": 226,
+          "baseline_best_rows": 202,
+          "short_best_rows": 220,
+          "any_best_rows": 220,
+          "gap_1_3_pairs": 9,
+          "gap_gt3_pairs": 14,
+          "overlap_pairs": 6
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-tight-pair/positive",
+        "cache_sha256": "f4704b631d328057c21f3d1fb3c73ae95114f875b3e0965cca8f882f711a18ae",
+        "stats": {
+          "unknown_rows": 39,
+          "actor_roles": 6,
+          "credited_rows": 119,
+          "baseline_best_rows": 98,
+          "short_best_rows": 102,
+          "any_best_rows": 106,
+          "gap_1_3_pairs": 6,
+          "overlap_pairs": 8,
+          "gap_gt3_pairs": 20
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-tight-pair/retreat",
+        "cache_sha256": "fa7839bf4b68d00e617c26884d0ed077e0f5211b14837561cdf94b40cff61c47",
+        "stats": {
+          "unknown_rows": 45,
+          "actor_roles": 5,
+          "credited_rows": 121,
+          "baseline_best_rows": 91,
+          "short_best_rows": 97,
+          "any_best_rows": 105,
+          "gap_1_3_pairs": 17,
+          "overlap_pairs": 11,
+          "gap_gt3_pairs": 50
+        }
+      },
+      {
+        "scene": "jamb-transfer-v1-tight-pair/counterflow",
+        "cache_sha256": "cc111c9cd769a49202d77b7302974c36e77899429859c9a254857722aff30249",
+        "stats": {
+          "unknown_rows": 14,
+          "actor_roles": 6,
+          "credited_rows": 139,
+          "baseline_best_rows": 97,
+          "short_best_rows": 104,
+          "any_best_rows": 134,
+          "gap_1_3_pairs": 11,
+          "overlap_pairs": 4,
+          "gap_gt3_pairs": 27
+        }
+      }
+    ],
+    "total": {
+      "unknown_rows": 165,
+      "actor_roles": 45,
+      "credited_rows": 1433,
+      "baseline_best_rows": 1219,
+      "short_best_rows": 1314,
+      "any_best_rows": 1363,
+      "gap_1_3_pairs": 80,
+      "gap_gt3_pairs": 166,
+      "overlap_pairs": 56
+    },
+    "coverage": {
+      "baseline": 0.8506629448709002,
+      "short": 0.9169574319609212,
+      "any": 0.9511514305652478
+    }
+  },
+  "reason": "The earlier short-gap point-link gain did not improve full episode grouping. No supplemental fragment bridge accepted; 218 tracks, 7 mixed, 81.51% best-track coverage and 11/68 complete actor-camera groups unchanged. Separate oracle topology on cached TrackTrack fragments raises best-track coverage from 1219/1433 to 1314/1433 with <=3-frame nonoverlapping links, below the 10-point gain target even with perfect actor credit. Unrestricted gap chains reach 1363/1433, and 56 same-actor pairs overlap. Reject the short-gap-only repair and examine the actual long-gap, overlapping and mixed-fragment failures before new ownership training.",
+  "limitations": [
+    "All sources previously consumed; no independent synthetic holdout or real event score.",
+    "Zero bridges could reflect unavailable point evidence or failure to reach the fixed gate; candidate pair availability was not logged separately for the motion grouping run.",
+    "The topology uses a different tracker and stricter track-level credit, so its coverage is not directly comparable to the main grouping test.",
+    "Nonoverlapping chains cannot repair track overlap or mixed ownership; actor grouping across distinct visits is not valid runtime episode truth."
+  ],
+  "next_action": "Stop standalone and supplemental short-gap point linking. Audit whether longer interruption and overlapping fragments preserve distinct physical state evidence; test a representation that does not require one pure persistent track before fitting."
+}
