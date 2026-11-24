@@ -1,0 +1,19 @@
+{
+  "kind": "passage_single_mask_state_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "71063f047bdf43183e4a79bdbb3f6fd419a27861cd0892a6c4620639c95e3078",
+    "source_receipt_sha256": "bc3b91f857e8efb3f671c442bfbfcf6af9490997b0b4ff84723d0adf14058597",
+    "state_receipt_sha256": "06ab408fe7453ee7179084115a11fe9a67a3f28f5dbf60985fc5b433d8362edb",
+    "capture_helper_sha256": "f4d630325012db484694339af53c472da96ac54057be6c03e5f739d0325fdf97"
+  },
+  "scope": "12 consumed matched synthetic scenes; four held families; same full single-frame observations and oracle grouping in both arms; shape features are visible crop occupancy in four bands, horizontal center and spread; no real inputs.",
+  "criterion": {
+    "minimum_exact_gain": 2,
+    "minimum_fn_reduction": 2,
+    "maximum_fp_increase": 0,
+    "tight_pair_no_regression": true
+  },
+  "decision_rule": "If shape fails the gate, do not tune this crop profile on consumed cases; distinguish state evidence from local endpoint matching before another association fit. If it passes, require broader independent synthetic evidence including narrow-camera family before runtime transfer.",
+  "result_path": "pipeline/passage/experiment/single_mask_state_bound/output/v1.json"
+}
