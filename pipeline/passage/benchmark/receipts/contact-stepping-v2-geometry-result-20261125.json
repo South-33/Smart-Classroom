@@ -1,0 +1,144 @@
+{
+  "kind": "passage_contact_stepping_v2_geometry_result",
+  "date": "2026-11-25",
+  "decision": "await_independent_contact_gait_review",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/reach-v2/v2.json",
+  "result_sha256": "6863316d5b4a06d0903c562b1b37d08764dc00f6ca2bd8b204664ec8f18e1b31",
+  "freeze_sha256": "ce77c7181fc21c300bde86df4c764484294c99745c386041ff93bbbf47bf5429",
+  "summary": {
+    "metrics": {
+      "ticks": 89,
+      "step_bounds": [
+        20,
+        23,
+        27,
+        29,
+        31,
+        36,
+        39,
+        45,
+        48,
+        51,
+        53,
+        55,
+        61
+      ],
+      "sole_counts": {
+        "l": 33,
+        "r": 30
+      },
+      "max_root_error_m": 0.0,
+      "max_reach_error_m": 1.0525115362650337e-06,
+      "max_pelvis_drop_m": 0.0065790478098904925,
+      "max_pelvis_step_m": 0.006579006550686106,
+      "min_mesh_z_m": -9.155306179309264e-05,
+      "max_planted_lowest_z_m": 0.0004147859872318804,
+      "max_planted_step_m": 0.008160357468034937,
+      "planted_comparisons": 134,
+      "max_knee_flexion_deg": 69.22183038566716,
+      "min_ankle_separation_m": 0.1956312414766788,
+      "unsupported_ticks": 0
+    },
+    "checks": {
+      "root": true,
+      "reach": true,
+      "ground": true,
+      "contact": true,
+      "slip": true,
+      "pelvis": true,
+      "knee": true,
+      "separation": true,
+      "support": true
+    },
+    "passed": true
+  },
+  "search": {
+    "examined": 46276,
+    "start": 20,
+    "end": 61,
+    "beam": 48,
+    "cost": 0.031050244299400842,
+    "path": [
+      [
+        20,
+        23,
+        1,
+        27
+      ],
+      [
+        23,
+        27,
+        0,
+        27
+      ],
+      [
+        27,
+        29,
+        1,
+        33
+      ],
+      [
+        29,
+        31,
+        0,
+        30
+      ],
+      [
+        31,
+        36,
+        1,
+        39
+      ],
+      [
+        36,
+        39,
+        0,
+        42
+      ],
+      [
+        39,
+        45,
+        1,
+        49
+      ],
+      [
+        45,
+        48,
+        0,
+        48
+      ],
+      [
+        48,
+        51,
+        1,
+        53
+      ],
+      [
+        51,
+        53,
+        0,
+        53
+      ],
+      [
+        53,
+        55,
+        1,
+        61
+      ],
+      [
+        55,
+        61,
+        0,
+        61
+      ]
+    ]
+  },
+  "schedule_sha256": "ba9932746672357e90affd5c1cd998400837337390bd202240a06a680b96b49d",
+  "neutral_sha256": "8077f08b1cb8eb7fffeefb4d4bac941a0de2ca52d1a5f312fae6823a75e779b4",
+  "manifest_sha256": "2af11cab5e360c5a982b6ef480693f38cc9ff7c7efac2dcf69ebb18e23507e8f",
+  "contact_sha256": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054",
+  "limits": [
+    "One consumed synthetic retreat. All nine heuristic geometry checks pass, but this does not establish credible movement, dynamic balance, whole-body collision or installed-camera observability. The planner uses a finite beam and local anchor options, not proof of global optimality. No pixels or model fit."
+  ],
+  "next_action": "Replay the exact frozen schedule through inspection-only renderer; check all contact rows and physical root records against this result. Independent review must assess standing, start/stop, swing and turn before source qualification. If still implausible, diagnose visible artifact rather than relax geometry gate."
+}
