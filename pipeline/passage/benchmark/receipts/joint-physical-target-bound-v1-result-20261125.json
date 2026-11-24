@@ -1,0 +1,35 @@
+{
+  "kind": "passage_joint_physical_target_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "joint_physical_target_coverage_pass",
+  "scope": "Consumed synthetic target and observation coverage only; no learned predictions",
+  "freeze_sha256": "677b92b77ea8a254db89c32e009e8bd0293458909406076a15d2c875217992d5",
+  "result_path": "pipeline/passage/experiment/joint_physical_target_bound/output/v1.json",
+  "result_sha256": "b0e06daaf947a2cc8373f1ddd16f51aac60e459c4866f4e6899c116efd8361cc",
+  "source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+  "acceptance_pass": true,
+  "summary": {
+    "scenes": 96,
+    "paired_frames": 8544,
+    "observations": 20781,
+    "events": 160,
+    "both_empty_frames": 330,
+    "events_both_empty": 0,
+    "events_one_camera_empty": 21,
+    "same_channel_collision_units": 0
+  },
+  "max_clock_skew_ms": 0,
+  "max_quantization_error_ms": 56.680185000000165,
+  "mean_quantization_error_ms": 11.872374037499991,
+  "gate_checks": {
+    "scenes": true,
+    "paired_frames": true,
+    "observations": true,
+    "events": true,
+    "max_clock_skew_ms": true,
+    "max_quantization_error_ms_max": true
+  },
+  "limitations": "Consumed synthetic coverage only, not learned accuracy. Zero clock skew is a property of this rendered corpus, not a claim about real camera synchronization. No same-channel target collisions; include simultaneous crossings in independent synthetic evaluation. One camera having no predicted mask at physical event time does not establish prior endpoint miss causation.",
+  "next_action": "Fit a held-family joint temporal physical event field with paired native frame sets as control and a spatial mask evidence arm. Preserve integer target multiplicity and all frames, including both-empty frames; use physical event timestamps for event scoring. Require independent synthetic settled P065 comparison before real transfer.",
+  "production_action": "none_P065_retained"
+}
