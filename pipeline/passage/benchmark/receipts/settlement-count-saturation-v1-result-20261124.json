@@ -1485,5 +1485,16 @@
     "No qualifying saturation miss occurred. Do not select a count-cap variant or tune the cap on these consumed worlds."
   ],
   "next_action": "Retire this broad-source trial. Construct physically valid matched dense entry/retreat scenes with persistent visible classroom occupants (sustained population above 8), real tracker births and non-crossing churn; run the unmodified P065 source-adequacy gate before reopening any candidate. Require at least two natural expired saturation misses and saturated negative controls. If source fails again, pivot to a larger measured error pool rather than widening the count cap or adding model tokens.",
-  "production_action": "none_P065_retained"
+  "production_action": "none_P065_retained",
+  "committed_freeze_sha256": "175c22d6fb8c044b16bcc1efa5b56320d2ae31aa373e70022a3abdd68efe205b",
+  "freeze_byte_normalization": {
+    "executed_sha256": "3b4201b1c24b162691e58f6ff0e3977f69700619304097fe8c5401e71be64c9f",
+    "committed_sha256": "175c22d6fb8c044b16bcc1efa5b56320d2ae31aa373e70022a3abdd68efe205b",
+    "executed_newline": "CRLF",
+    "committed_newline": "LF",
+    "exact_transform_verified": true,
+    "json_equal": true,
+    "local_executed_copy": "experiment/settlement_count_saturation/output/executed-freeze.json",
+    "note": "Windows write_text created CRLF before evaluation. Git normalized it to LF on publication. The executed hash remains authoritative; the original bytes can be reconstructed by converting each LF in the committed freeze to CRLF. Verified no content change other than line endings."
+  }
 }
