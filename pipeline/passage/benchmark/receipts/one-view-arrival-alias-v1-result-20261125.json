@@ -1,0 +1,1109 @@
+{
+  "kind": "passage_one_view_arrival_alias_v1_result",
+  "date": "2026-11-25",
+  "decision": "exact_alias_not_established_audit_renderer_pose",
+  "result_path": "pipeline/passage/experiment/one_view_arrival/output/v1.json",
+  "result_sha256": "85bb6a193090481273ddcb39a540f880b1468c943ca8c494d2549998a5fdbae2",
+  "freeze_sha256": "be721f8be5bba6c84d3cdee3c067dd48ef0f5b553ae396a35614bc70551d364e",
+  "bindings": {
+    "helper_sha256": "78fc10f2b848f758e7281723c0a4b607ea3de8eeeef4537e4867ccf2b440ce73",
+    "draft_receipt_sha256": "a1396e9b805bffbbab31e57c77ea22c01c09483f1b261212550aa641b5185f92",
+    "files": {
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/dense_endpoint_inputs.py": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline\\passage\\benchmark\\receipts\\one-view-arrival-matched-control-preflight-20261125.json": "a1396e9b805bffbbab31e57c77ea22c01c09483f1b261212550aa641b5185f92",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\specs\\train-31\\positive\\render-spec.json": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6",
+      "pipeline\\passage\\experiment\\one_view_arrival\\output\\draft-v1\\render-spec.json": "fe34c3af1267c55c02f055526411f5fc6885e67e72ef8170700cac74a4eb6e96",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline\\passage\\training\\source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline\\passage\\experiment\\one_view_arrival\\test_probe.py": "091c53be704a417adf8b09ab749e7daf1392a9e7abd3e4d59c1c472212d18678"
+    }
+  },
+  "summary": {
+    "rgb": {
+      "rows": 178,
+      "changed_rows": 141,
+      "changed_pixels": 373730,
+      "pixels": 13670400,
+      "max_abs": 167,
+      "mean_abs": 0.11521130813046192
+    },
+    "all_owned_masks": {
+      "rows": 534,
+      "changed_rows": 40,
+      "changed_pixels": 31463,
+      "pixels": 41011200,
+      "max_abs": 255,
+      "mean_abs": 0.1956310715121723
+    },
+    "target_owned_masks": {
+      "rows": 178,
+      "changed_rows": 40,
+      "changed_pixels": 31463,
+      "pixels": 13670400,
+      "max_abs": 255,
+      "mean_abs": 0.5868932145365169
+    },
+    "pre_first_visible_rgb": {
+      "rows": 98,
+      "changed_rows": 98,
+      "changed_pixels": 209373,
+      "pixels": 7526400,
+      "max_abs": 9,
+      "mean_abs": 0.017785572562358277
+    },
+    "pre_first_visible_target_masks": {
+      "rows": 98,
+      "changed_rows": 0,
+      "changed_pixels": 0,
+      "pixels": 7526400,
+      "max_abs": 0,
+      "mean_abs": 0.0
+    },
+    "negative_target_first_visible_frame": 49,
+    "negative_target_visible_roles": [
+      "inside"
+    ]
+  },
+  "negative_source_sha256": "65328fefe228eb4a18ae7a16b4e8676c004bf8b9a24aea9019b6411ecb07ae8b",
+  "physical": {
+    "max_root_xy_error_m": 1.8027756409400194e-07,
+    "rendered_events": [
+      {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 6157.205743
+      }
+    ]
+  },
+  "negative_mask_integrity": {
+    "kind": "renderer_visible_instance_mask_integrity_v1",
+    "actor_count": 3,
+    "source_frames": 89,
+    "paired_rgb_frames": 178,
+    "actor_mask_files": 534,
+    "visible_actor_camera_frames": 125,
+    "edge_clipped_visible_instances": 122,
+    "foreground_pixels": 398262,
+    "decoded_visible_mask_sha256": "39cdacf83506f65aa90def1ea9b66a8cd73897875f5bb76c89b36946f6615d7c"
+  },
+  "post_join_audit_path": "pipeline/passage/experiment/one_view_arrival/output/post-join-audit.json",
+  "post_join_audit_sha256": "31e48f69df34d7e8a6df60e426e180f83d9167b78fdcf185a5a6efa41451e6ea",
+  "post_join_audit": {
+    "summary": {
+      "actor_geometry_equal": true,
+      "max_phase_diff_frames": 9.999999992515995e-07,
+      "max_root_diff_m": 1.200000001588819e-07,
+      "min_iou": 0.28878281622911695,
+      "median_iou": 0.49919398173025253,
+      "last": {
+        "frame": 88,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      }
+    },
+    "rows": [
+      {
+        "frame": 49,
+        "areas": [
+          797,
+          512
+        ],
+        "boxes": [
+          [
+            0,
+            173,
+            23,
+            239
+          ],
+          [
+            0,
+            174,
+            17,
+            213
+          ]
+        ],
+        "iou": 0.6424090338770388,
+        "phase_diff_frames": 9.999999974752427e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 50,
+        "areas": [
+          2430,
+          2382
+        ],
+        "boxes": [
+          [
+            0,
+            168,
+            54,
+            239
+          ],
+          [
+            0,
+            168,
+            48,
+            239
+          ]
+        ],
+        "iou": 0.826879271070615,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 51,
+        "areas": [
+          1524,
+          1489
+        ],
+        "boxes": [
+          [
+            34,
+            163,
+            76,
+            239
+          ],
+          [
+            34,
+            164,
+            71,
+            239
+          ]
+        ],
+        "iou": 0.7945205479452054,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 52,
+        "areas": [
+          151,
+          389
+        ],
+        "boxes": [
+          [
+            70,
+            221,
+            83,
+            239
+          ],
+          [
+            70,
+            215,
+            102,
+            239
+          ]
+        ],
+        "iou": 0.28878281622911695,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 53,
+        "areas": [
+          64,
+          182
+        ],
+        "boxes": [
+          [
+            68,
+            182,
+            78,
+            198
+          ],
+          [
+            59,
+            182,
+            119,
+            231
+          ]
+        ],
+        "iou": 0.30851063829787234,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 54,
+        "areas": [
+          392,
+          513
+        ],
+        "boxes": [
+          [
+            85,
+            156,
+            111,
+            190
+          ],
+          [
+            80,
+            156,
+            111,
+            190
+          ]
+        ],
+        "iou": 0.7370441458733206,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 55,
+        "areas": [
+          410,
+          595
+        ],
+        "boxes": [
+          [
+            97,
+            154,
+            126,
+            185
+          ],
+          [
+            87,
+            155,
+            123,
+            226
+          ]
+        ],
+        "iou": 0.47794117647058826,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 56,
+        "areas": [
+          526,
+          723
+        ],
+        "boxes": [
+          [
+            106,
+            153,
+            134,
+            239
+          ],
+          [
+            99,
+            153,
+            133,
+            239
+          ]
+        ],
+        "iou": 0.43894009216589863,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 1.200000001588819e-07
+      },
+      {
+        "frame": 57,
+        "areas": [
+          773,
+          936
+        ],
+        "boxes": [
+          [
+            115,
+            152,
+            140,
+            239
+          ],
+          [
+            109,
+            152,
+            137,
+            239
+          ]
+        ],
+        "iou": 0.45819112627986347,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 58,
+        "areas": [
+          920,
+          1032
+        ],
+        "boxes": [
+          [
+            122,
+            151,
+            150,
+            239
+          ],
+          [
+            118,
+            151,
+            144,
+            239
+          ]
+        ],
+        "iou": 0.47098718914845517,
+        "phase_diff_frames": 0.0,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 59,
+        "areas": [
+          1033,
+          1109
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            154,
+            239
+          ],
+          [
+            124,
+            150,
+            157,
+            239
+          ]
+        ],
+        "iou": 0.4958100558659218,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 60,
+        "areas": [
+          1318,
+          1288
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            152,
+            239
+          ]
+        ],
+        "iou": 0.5186480186480187,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 61,
+        "areas": [
+          1396,
+          1383
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.5021621621621621,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 62,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 63,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 64,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 65,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 66,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 67,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 68,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 69,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 70,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 71,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 72,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 73,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 74,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 75,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 76,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 77,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 78,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 79,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 80,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 81,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 82,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 83,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 84,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 85,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 86,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 87,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      },
+      {
+        "frame": 88,
+        "areas": [
+          1396,
+          1394
+        ],
+        "boxes": [
+          [
+            124,
+            150,
+            156,
+            239
+          ],
+          [
+            124,
+            150,
+            159,
+            239
+          ]
+        ],
+        "iou": 0.49919398173025253,
+        "phase_diff_frames": 9.999999992515995e-07,
+        "root_diff_m": 0.0
+      }
+    ]
+  },
+  "findings": [
+    "Both target actors first appear at frame 49, inside only. Every pre-first-visibility target mask is exactly equal (empty); all other actor masks are equal across the entire paired clip. Pre-visibility RGB differences are small but nonzero (max 9 channel levels, mean absolute 0.0178); exact full observation equivalence is not established.",
+    "All 40 visible target masks differ after the matched root/heading join. Actor geometry metadata is equal, maximum reported phase difference is 0.000001 animation frame, maximum root difference 0.00000012 m, yet median IoU is 0.499 and minimum 0.289. At final stationary tick root is identical, phase difference 0.000001 frame, areas 1396/1394 pixels but IoU 0.499. This discrepancy cannot be assigned to physical transfer evidence from the reported roots and nominal phases alone. The manifest reports requested phase, not actual evaluated bone/mesh state.",
+    "Reject exact alias claim, and do not fit a first-visibility arrival rule from this pair. A renderer pose-state artifact is a plausible competing explanation, not a confirmed cause."
+  ],
+  "next_action": "Use a minimal Blender evaluation-only probe on the two frozen actor configurations at matched visible ticks (e.g. 49 and 88), compare actual NLA strip time, action identity/slot, bone matrices, route transform, evaluated mesh vertices relative to physical root. Test repeatability of identical spec before attributing difference to changed prehistory. If actual poses match, inspect mask compositor/ownership and rendering determinism. Resolve the confound before another full render or fit. Then decide whether masks are sufficient or longer causal context is required.",
+  "limits": [
+    "Consumed single synthetic geometry. The already-inside negative has a stationary prefix using a frozen walk pose. No exact observation alias demonstrated; no causal claim about real cameras or actual gait. No real prediction opened or model trained."
+  ]
+}
