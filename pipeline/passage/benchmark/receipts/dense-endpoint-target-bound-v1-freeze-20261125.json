@@ -1,0 +1,21 @@
+{
+  "kind": "passage_dense_endpoint_target_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "e33f1e80f4f4b338278b93f6aee682fd1b145aff08c378b216df18ee2136eec5",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "input_helper_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087"
+  },
+  "scope": "96 consumed synthetic scenes, frozen visible endpoint indices, all predicted masks, per-actor role endpoint mass divided equally among credited masks at the selected timestamp. No fitting. Compare native timestamp mass with binary occupancy and unweighted duplicates; fixed 250, 500, 1000 ms bins are diagnostic, not tuned settings. Audit physical crossing clock offsets and same-actor handoff gaps.",
+  "criterion": {
+    "native_mass_exact": 96,
+    "native_mass_fp": 0,
+    "native_mass_fn": 0,
+    "endpoint_units": 320,
+    "observations": 20781,
+    "actor_pair_window_misses_max": 0
+  },
+  "decision_rule": "If native mass preserves all counts and actor-pair windows, establish camera-local temporal event-field training target, with sum supervision per frame and mass conservation across duplicates. If count parity alone succeeds but actor-pair windows fail, address target timing before claiming event coverage. Coarse quantization comparisons identify information loss, not decoder tuning. If mass does not preserve counts, change target. No real transfer from oracle labels.",
+  "result_path": "pipeline/passage/experiment/dense_endpoint_target_bound/output/v1.json"
+}
