@@ -1,0 +1,80 @@
+{
+  "kind": "passage_nov18_confirmation_batch12_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_negatives",
+  "selection": "Final chronological geometry-present Nov 18 recording from frozen clock cohort.",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov18_confirmation_batch12_20261125.json",
+  "manifest_sha256": "65d4d3f965c170369be448ec739f32c9c16b01b8ce987b857ac004813c0c3838",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "4b8f46a79466096c40e7dcd4a231e900d2b80de4711702bd254c4ed3f75c3ae3",
+  "sessions": [
+    {
+      "session": "20261118_164919_124d0a66",
+      "review_sha256": "c910884c5af762259e217b1c2774fb6ccafe39eece5c0352f4b0b846278f4929",
+      "safe_inspection_sha256": "fc9bad47fcba4a9da60367a18f0604572a17dbdf035b2e872b04a3b745e9d4a0",
+      "review_media_sha256": "b944fe5dd7813475e9a2b9c0d805e8ac3edfe09bbe73014fae1383c8b50b3916",
+      "source_timing_sha256": "3d6b5703ea7c295aa25120f428b538b46b79d9ec3caf557d4fa6ee61d83a26c7",
+      "source_frames": 4498,
+      "source_elapsed_seconds": 299.87313,
+      "inspected_source_frame_bounds": [
+        1,
+        4494
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 5,
+      "minimum_measured_source_fps": 14.996341953011928,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_164919_124d0a66_blind.json",
+      "truth_sha256": "683b6f38cfca0b01a7085f83bba817b7c74a2c7f878753a3e06421a058759a1f",
+      "labeled_media_seconds": 299.6,
+      "recorded_timestamp_span_seconds": 299.674,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "a1d1c0f0b77f8fdc57aaab12fbeb02ffec015b2d4784528c20fcce04f7743d11",
+        "camera_B.samples.jsonl.gz": "b4c802d0694f72419c8b4430438b0f9ac30aad26784b570b81a0f0b55192d242",
+        "report.json": "d9fc9d84ac237d6ffe3d407326f5601ead60f5f54f491e7c5e869818fac5816c"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 299.6
+  },
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261118_164919_124d0a66",
+      "kind": "corridor_passby",
+      "start_frame": 470,
+      "end_frame": 575
+    },
+    {
+      "session": "20261118_164919_124d0a66",
+      "kind": "corridor_passby",
+      "start_frame": 1288,
+      "end_frame": 1359
+    },
+    {
+      "session": "20261118_164919_124d0a66",
+      "kind": "corridor_passby",
+      "start_frame": 1876,
+      "end_frame": 1970
+    },
+    {
+      "session": "20261118_164919_124d0a66",
+      "kind": "corridor_passby",
+      "start_frame": 2728,
+      "end_frame": 2788
+    },
+    {
+      "session": "20261118_164919_124d0a66",
+      "kind": "corridor_passby",
+      "start_frame": 3155,
+      "end_frame": 3204
+    }
+  ],
+  "limits": [
+    "No predictions opened; only inspected frame bounds certified. Five nontraversal intervals, not five unique people or complete targeted negative exposure. Classroom empty, no attended instructional day established. Earlier first two Nov 17 labels retain coordinator exposure caveat."
+  ]
+}
