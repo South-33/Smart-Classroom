@@ -1,0 +1,235 @@
+{
+  "kind": "passage_single_mask_state_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "single_mask_shape_information_gate_pass",
+  "freeze_sha256": "b4851a5e6c1d3a0e4f7389ffed947ff839dc00af9df02ad28296f0a04d1869b4",
+  "result_path": "pipeline/passage/experiment/single_mask_state_bound/output/v1.json",
+  "result_sha256": "b06ff461d6d568edc5f05e663d9fc51af5317cd4da1715e30a7ddede34117fe3",
+  "scope": "12 consumed synthetic scenes; held-family, ideal grouping, directional counts not settled events",
+  "source_sha256": "bc3b91f857e8efb3f671c442bfbfcf6af9490997b0b4ff84723d0adf14058597",
+  "reference_sha256": "06ab408fe7453ee7179084115a11fe9a67a3f28f5dbf60985fc5b433d8362edb",
+  "cache_sha256": {
+    "jamb-transfer-v1-midfield/positive": "d439cd7e7e564b1f8fc867f8178e904aecce27dfdf137734fd67e3c043c21a47",
+    "jamb-transfer-v1-midfield/retreat": "b0bec457758e3c4ec287df732aa1c2682260f7491bd1e3748f3a5ed4f534a831",
+    "jamb-transfer-v1-midfield/counterflow": "32b25590489cbf92c1107fe3786eb3493422b645eccbab8ee7066753e8248369",
+    "jamb-transfer-v1-inside-extreme/positive": "10b188df068890fab902b23335886fd43606aed864d3b9985d272c06b14b497a",
+    "jamb-transfer-v1-inside-extreme/retreat": "2c34c732b1c4c67bb731972bf128ee9c73a77dc8a67d981c3d18bd0eafe399b4",
+    "jamb-transfer-v1-inside-extreme/counterflow": "19819260593bb43eac66745996794049b65f9e1fdef6d7bb071d5b4f819f765e",
+    "jamb-transfer-v1-outside-extreme/positive": "1050645c6ee26a8f5c84a676a586f07b947a43d8ba87012264080d84084fe273",
+    "jamb-transfer-v1-outside-extreme/retreat": "86093726bdb24fa04a0878a0ff03c51c053e94c6e6492bb8d9015a32baba2909",
+    "jamb-transfer-v1-outside-extreme/counterflow": "b3c2a3781c8f73248e18f25b9027f239bea80740abb35d546c17bf9cd5d6045d",
+    "jamb-transfer-v1-tight-pair/positive": "c7510ef9a10825354de9921a3ced34594f5927c519aa5e42decaa4d46bda382d",
+    "jamb-transfer-v1-tight-pair/retreat": "cf222eb93f7062d74a876cce2e5c7e2793f9969a68ba1b1f4ec910ebf60f763c",
+    "jamb-transfer-v1-tight-pair/counterflow": "6480aadc0cf69b88cb1d686e26de521f284042cb89c74446fbaa62b06c56734e"
+  },
+  "acceptance_pass": true,
+  "summary": {
+    "geometry": {
+      "exact": 6,
+      "fp": 0,
+      "fn": 7
+    },
+    "geometry_shape": {
+      "exact": 9,
+      "fp": 0,
+      "fn": 3
+    }
+  },
+  "rows": [
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/positive",
+      "family": "transfer_inside_extreme",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "family": "transfer_inside_extreme",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "family": "transfer_inside_extreme",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/positive",
+      "family": "transfer_midfield",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/retreat",
+      "family": "transfer_midfield",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/counterflow",
+      "family": "transfer_midfield",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "family": "transfer_outside_extreme",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "family": "transfer_outside_extreme",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "family": "transfer_outside_extreme",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "family": "transfer_tight_pair",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "family": "transfer_tight_pair",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "family": "transfer_tight_pair",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    }
+  ],
+  "limitations": "Consumed 12-scene diagnostic with synthetic oracle actor credit, not runtime grouping or settled event accuracy. Tight-pair is not the original narrow-camera family. Different input observations from earlier geometry tests; compare within this paired test only.",
+  "next_action": "Validate fixed single-frame silhouette profile on broader independent synthetic families including narrow camera geometry, then test runtime-feasible grouping and settled event transfer against P065. Do not tune the profile on these 12 consumed scenes.",
+  "production_action": "none_P065_retained"
+}
