@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov17_confirmation_batch05_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_corridor_negative_truth",
+  "selection": "Next two chronologically selected geometry-qualified recordings after batch 04; first deferred for inconsistent source timing, second saved with conservative tail boundary.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch05_20261125.json",
+  "manifest_sha256": "4ea78b380c506e967375c16b3bd2dca1ccf0236340ec31cb039611efe8efe60f",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "3ce33f0fdf6ba7fba511b9e700f84634ebda10306027687530ac151edbdf6669",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261117_140602_a9de3964",
+      "review_sha256": "85373aa11a36b4609adf92123d1f546cd70451afbff64933595f3ddd36eebaf7",
+      "safe_inspection_sha256": "e55a9dcbd3d3f74aba45e468c2bd70b385bc183706b66277de8305d9d7bed8e0",
+      "review_media_sha256": "8e6910f7df77014298645a37827b2c76fe68d5dfcdfd95ec3f79cdba48e955b4",
+      "source_timing_sha256": "116735a24178db9ae03f91ae0a20bff3d2ffae32692a07306a4a2f2d1bc59f98",
+      "source_frames": 1300,
+      "source_elapsed_seconds": 82.298368,
+      "inspected_source_frame_bounds": [
+        1,
+        1268
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 5,
+      "minimum_measured_source_fps": 15.784031100106382,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_140602_a9de3964_blind.json",
+      "truth_sha256": "6d1e5756bab3594d76541f519135a563a742bc5d34a5ebc4d29829138d060973",
+      "labeled_media_seconds": 84.533333,
+      "recorded_timestamp_span_seconds": 84.554,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "f5b1c49b80d1d93563461ffd4eb9c2e6dba6676628c46399e65f145bc85a102b",
+        "camera_B.samples.jsonl.gz": "1a658da6e8c539bfdb540c3f1ea704a475152c60f478d0936c07a7c8086a7b0f",
+        "report.json": "6d9930cc4f49de25865afdf54936ebf0f3a2b6ebc611dda7102c25ca56916fdf"
+      },
+      "independent_inspected_source_frame_bounds": [
+        1,
+        1299
+      ],
+      "deferred_tail_source_frame_bounds": [
+        1269,
+        1299
+      ],
+      "occupied_classroom": false
+    }
+  ],
+  "deferred": [
+    {
+      "session": "20261117_103752_4f49ce57",
+      "review_sha256": "50e8424b794c846a1ad21bfca434e984d9bc67559fae4e53248e8337c92f2668",
+      "safe_inspection_sha256": "16af5a6abe5b939e5865bbd497ffa6c707ab9723ea79fd534667227cc0981301",
+      "review_media_sha256": "6e543e36376c21711f80de25c19f3057b4a8f85476b8a9d94e3ee2c840030d31",
+      "inspected_source_frame_bounds": [
+        1,
+        20
+      ],
+      "reason": "Stationary classroom occupancy visually reviewed; source elapsed/gap clocks inconsistent. No qualified exposure or label.",
+      "clock_receipt_sha256": "e49a2988b9f28a3be8259b5bce7dfa398cf97d7b3e36656903f1774d0d3a4384"
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 84.533333,
+    "occupied_classroom_sessions": 0
+  },
+  "limits": [
+    "The coordinator conservatively excludes frames 1269-1299 because two pedestrians are in motion as the clip ends. Only frames 1-1268 certified. No settled or camera-local predictions opened.",
+    "No confirmed attended day or positive crossing. Labeled media duration differs from recorder elapsed time; both clocks retained. Earlier two recordings retain metadata exposure caveat."
+  ]
+}
