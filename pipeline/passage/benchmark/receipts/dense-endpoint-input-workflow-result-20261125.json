@@ -1,0 +1,38 @@
+{
+  "kind": "passage_dense_endpoint_input_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_shared_native_frame_adapter",
+  "bindings": {
+    "helper_sha256": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+    "target_receipt_sha256": "a0e5fde74f900a6a74b254f998be34eb0aa12e1adb138672232a5546da1fd52f",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "qualification_sha256": "b4beec0624040dafcd1c6925220154e0b799364449e8923cfd7f3bdd114d33dc"
+  },
+  "summary": {
+    "scenes": 96,
+    "frames": 17088,
+    "observations": 20781,
+    "empty_frames": 2925,
+    "approach": 160,
+    "departure": 160,
+    "max_masks_per_frame": 6,
+    "seconds": 8.862201000003552
+  },
+  "parity_scenes": [
+    "peer-curriculum-v3-outside_oblique-00/positive",
+    "peer-curriculum-v3-outside_oblique-00/retreat",
+    "peer-curriculum-v3-outside_oblique-00/counterflow",
+    "peer-curriculum-v3-narrow-00/positive",
+    "peer-curriculum-v3-narrow-00/retreat",
+    "peer-curriculum-v3-narrow-00/counterflow"
+  ],
+  "checks": {
+    "all_native_timestamp_targets_match": true,
+    "all_padding_roundtrips_match": true,
+    "all_empty_frames_retained": true,
+    "feature_parity_on_six_scenes": true
+  },
+  "focused_tests_passed": 11,
+  "limitations": "Historical consumed synthetic data; qualification checks representation and coverage, not prediction accuracy. Simultaneous same-class multiplicity verified in unit fixture only. Timed corpus load excludes cache hash index discovery. Padding width is per camera sequence, not a fixed cap; batch padding must retain the validity mask."
+}
