@@ -1,0 +1,65 @@
+{
+  "kind": "passage_renderer_phase_correction_v1_result",
+  "date": "2026-11-25",
+  "decision": "owned_strip_rejected",
+  "result_path": "pipeline/passage/experiment/renderer_phase_correction/output/v1.json",
+  "result_sha256": "826147f268021c0a71e95f5178d7a1e5eb12bb510908316dd4b9ce25dff759d8",
+  "freeze_sha256": "a3327f5fb93bd60d01ea0636a1b51014ab2e62ccb042a6f9ee53d726d30d0c63",
+  "summary": {
+    "positive": {
+      "raw_sha256": "d73bf5e0257ad77e0b0bbfec4b2c5459619ceebed544baecce2be49fa6229ebc",
+      "blender": "4.5.10 LTS",
+      "actors": {
+        "first": {
+          "max_bone_difference": 1.9906440377235413,
+          "max_vertex_difference_m": 0.5914449691772461,
+          "max_root_difference_m": 1.1920928955078125e-07,
+          "max_pose_change": 1.9905672669410706
+        },
+        "passby-0": {
+          "max_bone_difference": 1.9909499287605286,
+          "max_vertex_difference_m": 0.6075340509414673,
+          "max_root_difference_m": 5.960464477539063e-08,
+          "max_pose_change": 1.9863237142562866
+        },
+        "second": {
+          "max_bone_difference": 1.990596055984497,
+          "max_vertex_difference_m": 0.6873445510864258,
+          "max_root_difference_m": 5.960464477539063e-08,
+          "max_pose_change": 1.978323519229889
+        }
+      },
+      "passed": false
+    },
+    "negative": {
+      "raw_sha256": "e408bbfce5a64278b7f38931b230c9ffe7f02b31167555a8c19fccc9434eb46b",
+      "blender": "4.5.10 LTS",
+      "actors": {
+        "first": {
+          "max_bone_difference": 1.9906440377235413,
+          "max_vertex_difference_m": 0.5914449691772461,
+          "max_root_difference_m": 1.1920928955078125e-07,
+          "max_pose_change": 1.989773154258728
+        },
+        "passby-0": {
+          "max_bone_difference": 1.9909499287605286,
+          "max_vertex_difference_m": 0.6075340509414673,
+          "max_root_difference_m": 5.960464477539063e-08,
+          "max_pose_change": 1.9863237142562866
+        },
+        "second": {
+          "max_bone_difference": 1.990596055984497,
+          "max_vertex_difference_m": 0.6873445510864258,
+          "max_root_difference_m": 5.960464477539063e-08,
+          "max_pose_change": 1.978323519229889
+        }
+      },
+      "passed": false
+    }
+  },
+  "findings": [
+    "Single owned NLA strip with imported tracks removed, use_nla enabled and explicit full influence fails on all six actor/scenes. Maximum root-relative vertex coordinate discrepancy 0.687345 m, although all reported roots agree to within 0.00000012 m.",
+    "The sampled reference and candidate both show pose change; root accuracy or nominal movement is not a sufficient gate. This experiment does not identify which Blender NLA implementation detail causes the discrepancy. No shared renderer changed."
+  ],
+  "next_action": "Do not try another keyed NLA variant. Sample direct action bone matrix_basis at the requested phases, detach all animation and apply each actor pose independently at the world tick. Compare every actor/tick to the direct reference and sampled meshes; verify physical roots before integration. If failed, inspect channel coverage and object/shape-key animation rather than relax tolerance."
+}
