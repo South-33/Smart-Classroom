@@ -1,0 +1,13 @@
+{
+  "kind": "passage_mask_audit_evidence_workflow_trial",
+  "date": "2026-11-25",
+  "decision": "accept_shared_synthetic_audit_cache",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "helper_sha256": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+  "first_trial": {"path": "pipeline/passage/experiment/joint_diverse_curriculum/output/mask-audit-evidence-workflow-trial.json", "sha256": "3835b8f309aaf9913e59c100f0ba0bb7e94dfe01830832fa2dbb0b9b682e5886"},
+  "warmed_trial": {"path": "pipeline/passage/experiment/joint_diverse_curriculum/output/mask-audit-evidence-warmed-trial.json", "sha256": "593ce1bcc27b92f2ca5d3f02dbe69a146870ef44b3828ff2498b31a17834a604"},
+  "scope": "Six completed training scenes: all three arms of train-00 and train-29. Independent of the frozen acquisition and comparison helpers.",
+  "summary": {"exact_visibility_rows": 4272, "exact_credit_rows": 1597, "cache_bytes": 76270, "first_baseline_seconds": 9.6148857, "first_cache_build_seconds": 3.3661134, "first_cache_hit_seconds": 0.8070371, "warmed_baseline_seconds": 3.3939662, "warmed_cache_hit_seconds": 0.7738909, "warmed_speedup": 4.3856, "focused_tests_passed": 2},
+  "method": "Compare all cached flags and credit pairs against direct PNG visibility scans and historical audit_credits. Verify source bytes and observation bytes on each path. Repeat timing with warmed source files and cached read first to avoid claiming filesystem warming as a computational gain. Single OpenCV and Torch CPU thread, concurrent serial acquisition unchanged.",
+  "limitations": "Six scenes, one timed pass per order, concurrent host load. Speedup applies to repeated synthetic audit extraction, not rendering or training. Cache stores privileged synthetic actor truth, never runtime features; caller enforces split policy. Source byte verification remains mandatory. No fresh validation or real predictions opened."
+}
