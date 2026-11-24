@@ -1,0 +1,122 @@
+{
+  "kind": "passage_contact_triplet_visual_v1_result",
+  "date": "2026-11-25",
+  "decision": "all_distinct_isolated_motions_gait_qualified",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/v1.json",
+  "result_sha256": "3ed19117542216e2822743ba570b2e0e5a4ed96c6ed1e9d01ceb0502db70e6bf",
+  "freeze_sha256": "fdb08a5ec326dc28a6ed118bff072f5499fa4737338aa778cbcfd26523f185f4",
+  "review_manifest_sha256": "fd5448d8c202b6f9616887e96a695196b8dbefbc50f995c36425a9c61ecdd21e",
+  "representative_retreat_receipt_sha256": "38fd8ee97d5e3f4641f1c8c7672764fd58fa21d1f7e8f03ba9e4349accc1a338",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "cases": [
+    {
+      "id": "clip-1",
+      "motion": "return-45cm",
+      "actor": "second",
+      "expected_turn": "credible",
+      "passed": true,
+      "receipt_path": "pipeline/passage/review/output/contact-triplet-visual-v1/clip-1/receipt.json",
+      "receipt_sha256": "2d40f7f84adc6acabf51b75ad70d4f8287bae215a4ea266bb1ec6c49ecb2e7af",
+      "events_sha256": "c5e0c8dff9115270fe3973083d6b90ab04bf805364c4e62d7d84258bba7e33ca",
+      "invocation_sha256": "476f7a782c3e89f2c2e1eaeb8ae0236bcf88258ffc988f4aa64eca4780357dff",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "Full review of sequence (F 001 - F 085):\n- Stationary Start (F 001 - F 021): Credible. The mannequin is in a stable, upright resting stance facing right with hands behind its back.\n- Start & Stop Transitions (F 021 - F 025, F 053 - F 061): Credible. The initiation of motion shows natural weight shift and posture adjustment. The deceleration into the final stance is smooth with realistic dissipation of momentum.\n- Turn Gait / Direction Reversal (F 025 - F 045): Credible. The mannequin executes a smooth 180-degree pivot turn from facing right to facing left using sequential stepping and appropriate arm/torso counterbalancing.\n- Stationary End (F 061 - F 085): Credible. The mannequin remains completely stationary in a stable staggered stance facing left until the end of the clip.\n- Feet & Ground Contact Visibility: Complete. Both feet and their ground contact regions are fully in frame and visible at all times.\n- Visible Defects: None detected. No joint hyperextension, limb clipping, mesh penetration, or detachment from ground plane observed. (Note: Due to camera tracking across a featureless neutral floor, subtle foot sliding cannot be definitively established).",
+        "reviewed_all": true,
+        "start_stop_transition": "credible",
+        "stationary_end": "credible",
+        "stationary_start": "credible",
+        "turn_gait": "credible",
+        "visible_defects": []
+      },
+      "spec_sha256": "b6396bab1bc1f849bbf1f0c4209078e9ae0fe516da6bfb056fa9a33f70742933",
+      "coverage": {
+        "ticks": 89,
+        "fully_in_frame": 89,
+        "min_image_margin": 0.187264084815979,
+        "min_ground_relative_z_m": -9.150861296802759e-05,
+        "max_ground_relative_lowest_z_m": 0.0004146865685470402
+      },
+      "geometry_sha256": "afb95de1a989076d982135f6346e2b76f4de167f5cd11073a0ad2e214dfa7c4a",
+      "contact_sha256": "47d1b291c6ac6ee4af54ba02b4cb3c85534a392c9cc2a3cdf5ba454a4b2711f4",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-1/review.mp4",
+      "review_sha256": "aa4dc5b5cadceb686dfe3d92b68a05838b0221620ba237793458d2b4ecdc4031",
+      "contact_rows_exact": true
+    },
+    {
+      "id": "clip-2",
+      "motion": "shared-first",
+      "actor": "first",
+      "expected_turn": "not_applicable",
+      "passed": true,
+      "receipt_path": "pipeline/passage/review/output/contact-triplet-visual-v1/clip-2/receipt.json",
+      "receipt_sha256": "030440f2b6d20730efd81bfc0ee8bd4293f475636fe180b7141f4f4489bd3105",
+      "events_sha256": "ba0f72c29691358a8dca990f8453fba4666dcca5497326ff9be0c48d23fdac14",
+      "invocation_sha256": "56396fd31e77816cc3bb5655a6afd47088233748da17bc0cf07a3339c0bbf8aa",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The synthetic inspection video tracks an anonymous mannequin in lateral view walking along a straight path over a neutral floor. \n\nKey observations:\n1. Initial Stationary Pose (F 001 - F 021): Credible. Stable, natural upright two-footed stance with balanced weight distribution.\n2. Walking Start Transition (F 021 - F 029): Credible. Smooth initiation of forward locomotion with lowering of center of mass and knee flexion into first stride.\n3. Locomotion / Gait (F 029 - F 057): Mannequin maintains a straight-line forward walking motion with normal alternating swing and stance phases. No direction reversal occurs.\n4. Walking Stop Transition (F 057 - F 061): Credible. Smooth deceleration, bringing feet together and extending legs back to vertical.\n5. Final Stationary Pose (F 061 - F 085): Credible. Stable upright stationary stance maintained until the end of the clip.\n6. Feet and Ground Contact: Both feet and their contact with the floor are completely visible across all frames. No ground penetration, floating, mesh clipping, or joint popping is observed. As the camera tracks the subject over a featureless neutral floor, exact foot sliding cannot be established.",
+        "reviewed_all": true,
+        "start_stop_transition": "credible",
+        "stationary_end": "credible",
+        "stationary_start": "credible",
+        "turn_gait": "not_applicable",
+        "visible_defects": []
+      },
+      "spec_sha256": "8c3feccc236845e9f596855580cf10d480564d688697d6bbe43ae8566130983a",
+      "coverage": {
+        "ticks": 89,
+        "fully_in_frame": 89,
+        "min_image_margin": 0.18442973494529724,
+        "min_ground_relative_z_m": -0.00010166394349653274,
+        "max_ground_relative_lowest_z_m": 0.00046072734403423965
+      },
+      "geometry_sha256": "c614748a9dbd0df75dcdae4958c3b1846f117dc3031ea01ed21272d0e82d7ed4",
+      "contact_sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-2/review.mp4",
+      "review_sha256": "d07058403f0062944219a6112abb5147124c4dc2bf9d90c90431c79cb74562c7",
+      "contact_rows_exact": true
+    },
+    {
+      "id": "clip-3",
+      "motion": "return-25cm",
+      "actor": "second",
+      "expected_turn": "credible",
+      "passed": true,
+      "receipt_path": "pipeline/passage/review/output/contact-triplet-visual-v1/clip-3/receipt.json",
+      "receipt_sha256": "12c4af40697766bbbd7d7b585eec6814669ae2a4d09c8f364c2ef0ae733ba81c",
+      "events_sha256": "f4ea5ca4e65794f40c7b9d6ea1484720e705a2f8ff38f38bc27b55a8eca8e85a",
+      "invocation_sha256": "1302a09b61b71e25b2c43e9759efea61c11238182bcd551986e21c5e5c3b2239",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The video was reviewed in full from F 001 to F 085. Both feet and their ground contact points remain fully in-frame throughout the sequence. The mannequin starts in a stable, plausible stationary pose (F 001\u2013F 020), smoothly transitions into motion (F 021\u2013F 025), performs a coordinated 180-degree turn/direction reversal (F 026\u2013F 048), walks forward facing the opposite direction (F 049\u2013F 056), and decelerates into a stable, credible final stationary stance (F 057\u2013F 085). Because the camera tracks the mannequin across a featureless neutral floor, exact foot sliding or contact slip cannot be definitively verified; however, visible stepping cadence, leg swing, and joint articulation exhibit no popping, joint inversions, or severe artifacts.",
+        "reviewed_all": true,
+        "start_stop_transition": "credible",
+        "stationary_end": "credible",
+        "stationary_start": "credible",
+        "turn_gait": "credible",
+        "visible_defects": []
+      },
+      "spec_sha256": "419ba566e2e4669f86694acb27fbd45e4221521324f51703cfd99fb0b8f71586",
+      "coverage": {
+        "ticks": 89,
+        "fully_in_frame": 89,
+        "min_image_margin": 0.187264084815979,
+        "min_ground_relative_z_m": -9.150306141236797e-05,
+        "max_ground_relative_lowest_z_m": 0.0004147868894506246
+      },
+      "geometry_sha256": "fadc125d3994e8a2789b811026de422dca6e6b5a3fdce1ed0e9fc004defbeb75",
+      "contact_sha256": "f617a3c65b67725fd30e52ca3777c8a19b0914944e432721a37b0910d4a2906e",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-3/review.mp4",
+      "review_sha256": "045dd9e9323ac05c46098163883aa582a9cd30a828183983f9b03ca4fb852242",
+      "contact_rows_exact": true
+    }
+  ],
+  "limits": [
+    "Three independently reviewed new motions; representative retreat prior acceptance preserved. Exact contact replay and geometry framing pass. Native video tool traces confirm exact staged file read, not complete per-frame inspection; reviewer narrative frame bounds are approximate. Neutral tracking floor cannot establish exact visual sliding; use measured contact geometry. No whole-scene collision, installed-camera observability, fit or real comparison qualification."
+  ],
+  "next_action": "Complete frozen simultaneous contact geometry replay. If exact mesh/contact checks and actor surface overlap screen pass, render installed cameras under new provenance and independently qualify transfer evidence. If intersections occur, address physical clearance rather than relax gait checks. No fit until installed-view qualification."
+}
