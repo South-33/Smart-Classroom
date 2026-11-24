@@ -1,0 +1,873 @@
+{
+  "scope": "consumed synthetic source; no fit; local links not event metrics",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "rows": [
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "source_sha256": "560b89000ff4066b71d5cc66dd7e165a160089ea005971a48444a5958b0251c5",
+      "frames": 178,
+      "mask_rows": 158,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 151,
+            "rank_correct": 151,
+            "links": 117,
+            "correct": 116,
+            "anchors": 154,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 151,
+            "rank_correct": 127,
+            "anchors": 154,
+            "links": 104,
+            "correct": 104
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 144,
+            "rank_correct": 144,
+            "links": 47,
+            "correct": 46,
+            "anchors": 150,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 144,
+            "rank_correct": 115,
+            "anchors": 150,
+            "links": 84,
+            "correct": 84
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 137,
+            "rank_correct": 133,
+            "anchors": 146,
+            "links": 23,
+            "wrong": 1,
+            "correct": 22
+          },
+          "point_survival": {
+            "eligible": 137,
+            "rank_correct": 105,
+            "anchors": 146,
+            "links": 53,
+            "correct": 53
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "source_sha256": "09393f5bd9b98b9abe1c1b7bf37f97fbd4f50e5e4630300480ec837eeb8494f0",
+      "frames": 178,
+      "mask_rows": 166,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 144,
+            "rank_correct": 139,
+            "links": 104,
+            "correct": 99,
+            "anchors": 163,
+            "wrong": 1,
+            "uncertain": 4
+          },
+          "point_survival": {
+            "eligible": 144,
+            "rank_correct": 115,
+            "anchors": 163,
+            "links": 97,
+            "correct": 92,
+            "uncertain": 5
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 136,
+            "rank_correct": 129,
+            "links": 44,
+            "correct": 38,
+            "anchors": 160,
+            "wrong": 2,
+            "uncertain": 4
+          },
+          "point_survival": {
+            "eligible": 136,
+            "rank_correct": 101,
+            "anchors": 160,
+            "links": 74,
+            "correct": 70,
+            "uncertain": 4
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 127,
+            "rank_correct": 109,
+            "anchors": 157,
+            "links": 20,
+            "wrong": 2,
+            "uncertain": 1,
+            "correct": 17
+          },
+          "point_survival": {
+            "eligible": 127,
+            "rank_correct": 89,
+            "anchors": 157,
+            "links": 44,
+            "correct": 42,
+            "uncertain": 2
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "source_sha256": "6ba1935c8f4272f36dd1472ccdf7fcadd86a1a574d01956441f6dee008d604ca",
+      "frames": 178,
+      "mask_rows": 153,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 128,
+            "rank_correct": 126,
+            "links": 108,
+            "correct": 97,
+            "anchors": 150,
+            "uncertain": 11
+          },
+          "point_survival": {
+            "eligible": 128,
+            "rank_correct": 110,
+            "anchors": 150,
+            "links": 93,
+            "correct": 90,
+            "uncertain": 3
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 118,
+            "rank_correct": 113,
+            "links": 48,
+            "correct": 39,
+            "anchors": 146,
+            "wrong": 1,
+            "uncertain": 8
+          },
+          "point_survival": {
+            "eligible": 118,
+            "rank_correct": 96,
+            "anchors": 146,
+            "links": 72,
+            "correct": 69,
+            "uncertain": 3
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 114,
+            "rank_correct": 102,
+            "anchors": 142,
+            "links": 21,
+            "wrong": 1,
+            "correct": 18,
+            "uncertain": 2
+          },
+          "point_survival": {
+            "eligible": 114,
+            "rank_correct": 90,
+            "anchors": 142,
+            "links": 43,
+            "correct": 41,
+            "uncertain": 2
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/positive",
+      "source_sha256": "4fb7dc628ef07442247bb5232d37ceff7ab1d49745bd8f36be9ec45b84e6d048",
+      "frames": 178,
+      "mask_rows": 212,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 204,
+            "rank_correct": 203,
+            "anchors": 210,
+            "links": 162,
+            "correct": 162
+          },
+          "point_survival": {
+            "eligible": 204,
+            "rank_correct": 190,
+            "anchors": 210,
+            "links": 153,
+            "correct": 153
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 197,
+            "rank_correct": 182,
+            "anchors": 208,
+            "links": 79,
+            "correct": 77,
+            "wrong": 2
+          },
+          "point_survival": {
+            "eligible": 197,
+            "rank_correct": 179,
+            "anchors": 208,
+            "links": 128,
+            "correct": 128
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 191,
+            "rank_correct": 161,
+            "anchors": 205,
+            "links": 35,
+            "correct": 35
+          },
+          "point_survival": {
+            "eligible": 191,
+            "rank_correct": 168,
+            "anchors": 205,
+            "links": 105,
+            "correct": 105
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "source_sha256": "0afe5310578c7c3de27089aeb74c4baeba6a9df5ae98d1ca3b931513f31a2dae",
+      "frames": 178,
+      "mask_rows": 212,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 203,
+            "rank_correct": 199,
+            "anchors": 210,
+            "links": 160,
+            "correct": 159,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 203,
+            "rank_correct": 186,
+            "anchors": 210,
+            "links": 151,
+            "correct": 151
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 197,
+            "rank_correct": 178,
+            "anchors": 208,
+            "links": 84,
+            "correct": 81,
+            "wrong": 3
+          },
+          "point_survival": {
+            "eligible": 197,
+            "rank_correct": 175,
+            "anchors": 208,
+            "links": 128,
+            "correct": 128
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 192,
+            "rank_correct": 160,
+            "anchors": 205,
+            "links": 40,
+            "correct": 40
+          },
+          "point_survival": {
+            "eligible": 192,
+            "rank_correct": 162,
+            "anchors": 205,
+            "links": 105,
+            "correct": 105
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "source_sha256": "8f447744333f8fe80487912da20d2e355f036713c439a52df01bf4fe0f76f95f",
+      "frames": 178,
+      "mask_rows": 213,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 190,
+            "rank_correct": 188,
+            "anchors": 211,
+            "links": 165,
+            "correct": 162,
+            "uncertain": 3
+          },
+          "point_survival": {
+            "eligible": 190,
+            "rank_correct": 178,
+            "anchors": 211,
+            "links": 158,
+            "correct": 155,
+            "uncertain": 3
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 180,
+            "rank_correct": 174,
+            "anchors": 209,
+            "links": 93,
+            "correct": 92,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 180,
+            "rank_correct": 167,
+            "anchors": 209,
+            "links": 131,
+            "correct": 129,
+            "uncertain": 2
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 174,
+            "rank_correct": 162,
+            "anchors": 206,
+            "links": 40,
+            "wrong": 1,
+            "correct": 39
+          },
+          "point_survival": {
+            "eligible": 174,
+            "rank_correct": 157,
+            "anchors": 206,
+            "links": 115,
+            "correct": 113,
+            "uncertain": 2
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "source_sha256": "1f35ab0b7ed51c7e7a0a4b09478de03c2f6f485ba661e1b87e89cba81bcf4690",
+      "frames": 178,
+      "mask_rows": 234,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 215,
+            "rank_correct": 210,
+            "anchors": 232,
+            "links": 181,
+            "correct": 175,
+            "uncertain": 6
+          },
+          "point_survival": {
+            "eligible": 215,
+            "rank_correct": 197,
+            "anchors": 232,
+            "links": 173,
+            "correct": 170,
+            "uncertain": 3
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 210,
+            "rank_correct": 198,
+            "anchors": 230,
+            "links": 88,
+            "correct": 86,
+            "wrong": 1,
+            "uncertain": 1
+          },
+          "point_survival": {
+            "eligible": 210,
+            "rank_correct": 182,
+            "anchors": 230,
+            "links": 143,
+            "correct": 142,
+            "uncertain": 1
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 204,
+            "rank_correct": 185,
+            "anchors": 228,
+            "links": 52,
+            "wrong": 1,
+            "correct": 50,
+            "uncertain": 1
+          },
+          "point_survival": {
+            "eligible": 204,
+            "rank_correct": 169,
+            "anchors": 228,
+            "links": 114,
+            "correct": 114
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "source_sha256": "976d8efebc4aef9b5dcb1236d9d7f42d713046c9fabb4a089526f2b8335acaab",
+      "frames": 178,
+      "mask_rows": 231,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 223,
+            "rank_correct": 218,
+            "anchors": 229,
+            "links": 191,
+            "correct": 190,
+            "uncertain": 1
+          },
+          "point_survival": {
+            "eligible": 223,
+            "rank_correct": 206,
+            "anchors": 229,
+            "links": 183,
+            "correct": 183
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 218,
+            "rank_correct": 211,
+            "anchors": 227,
+            "links": 95,
+            "correct": 94,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 218,
+            "rank_correct": 198,
+            "anchors": 227,
+            "links": 163,
+            "correct": 163
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 213,
+            "rank_correct": 206,
+            "anchors": 225,
+            "links": 54,
+            "wrong": 1,
+            "correct": 53
+          },
+          "point_survival": {
+            "eligible": 213,
+            "rank_correct": 184,
+            "anchors": 225,
+            "links": 137,
+            "correct": 137
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "source_sha256": "0250d86103348e62bc752d99d68a7822ec656daa7d013be753fff79f7a16ea78",
+      "frames": 178,
+      "mask_rows": 231,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 219,
+            "rank_correct": 211,
+            "anchors": 229,
+            "links": 180,
+            "correct": 179,
+            "uncertain": 1
+          },
+          "point_survival": {
+            "eligible": 219,
+            "rank_correct": 198,
+            "anchors": 229,
+            "links": 172,
+            "correct": 172
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 213,
+            "rank_correct": 199,
+            "anchors": 227,
+            "links": 89,
+            "correct": 87,
+            "uncertain": 1,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 213,
+            "rank_correct": 184,
+            "anchors": 227,
+            "links": 149,
+            "correct": 149
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 207,
+            "rank_correct": 191,
+            "anchors": 225,
+            "links": 43,
+            "correct": 42,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 207,
+            "rank_correct": 172,
+            "anchors": 225,
+            "links": 123,
+            "correct": 123
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/positive",
+      "source_sha256": "530c0f8b7ab5b311bbe2c2919ee0ed94adc0ad0379957ee0287c58895c148d31",
+      "frames": 178,
+      "mask_rows": 202,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 183,
+            "rank_correct": 178,
+            "anchors": 200,
+            "links": 153,
+            "correct": 148,
+            "uncertain": 5
+          },
+          "point_survival": {
+            "eligible": 183,
+            "rank_correct": 172,
+            "anchors": 200,
+            "links": 150,
+            "correct": 144,
+            "uncertain": 6
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 179,
+            "rank_correct": 169,
+            "anchors": 198,
+            "links": 79,
+            "correct": 72,
+            "wrong": 2,
+            "uncertain": 5
+          },
+          "point_survival": {
+            "eligible": 179,
+            "rank_correct": 160,
+            "anchors": 198,
+            "links": 120,
+            "correct": 115,
+            "uncertain": 5
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 171,
+            "rank_correct": 157,
+            "anchors": 195,
+            "links": 35,
+            "wrong": 3,
+            "uncertain": 5,
+            "correct": 27
+          },
+          "point_survival": {
+            "eligible": 171,
+            "rank_correct": 145,
+            "anchors": 195,
+            "links": 103,
+            "correct": 101,
+            "uncertain": 2
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/retreat",
+      "source_sha256": "915dabe94fe2ed7d9bb033b4dcaf1afb169319c5c2ec7c08625f5c7dba638444",
+      "frames": 178,
+      "mask_rows": 203,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 194,
+            "rank_correct": 192,
+            "anchors": 201,
+            "links": 166,
+            "correct": 166
+          },
+          "point_survival": {
+            "eligible": 194,
+            "rank_correct": 184,
+            "anchors": 201,
+            "links": 160,
+            "correct": 160
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 190,
+            "rank_correct": 184,
+            "anchors": 199,
+            "links": 82,
+            "correct": 80,
+            "wrong": 2
+          },
+          "point_survival": {
+            "eligible": 190,
+            "rank_correct": 175,
+            "anchors": 199,
+            "links": 134,
+            "correct": 134
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 184,
+            "rank_correct": 178,
+            "anchors": 197,
+            "links": 27,
+            "wrong": 2,
+            "correct": 25
+          },
+          "point_survival": {
+            "eligible": 184,
+            "rank_correct": 165,
+            "anchors": 197,
+            "links": 119,
+            "correct": 119
+          }
+        }
+      }
+    },
+    {
+      "scene": "jamb-transfer-v1-midfield/counterflow",
+      "source_sha256": "a3ba0725e1bb26011ce649125950c48cad47f1fd206de898aaf7c245736444b8",
+      "frames": 178,
+      "mask_rows": 203,
+      "stats": {
+        "1": {
+          "mask_iou": {
+            "eligible": 193,
+            "rank_correct": 191,
+            "anchors": 201,
+            "links": 160,
+            "correct": 160
+          },
+          "point_survival": {
+            "eligible": 193,
+            "rank_correct": 180,
+            "anchors": 201,
+            "links": 157,
+            "correct": 157
+          }
+        },
+        "2": {
+          "mask_iou": {
+            "eligible": 186,
+            "rank_correct": 180,
+            "anchors": 199,
+            "links": 72,
+            "correct": 71,
+            "wrong": 1
+          },
+          "point_survival": {
+            "eligible": 186,
+            "rank_correct": 171,
+            "anchors": 199,
+            "links": 130,
+            "correct": 130
+          }
+        },
+        "3": {
+          "mask_iou": {
+            "eligible": 179,
+            "rank_correct": 171,
+            "anchors": 197,
+            "links": 23,
+            "correct": 23
+          },
+          "point_survival": {
+            "eligible": 179,
+            "rank_correct": 162,
+            "anchors": 197,
+            "links": 114,
+            "correct": 114
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "1": {
+      "mask_iou": {
+        "eligible": 2247,
+        "rank_correct": 2206,
+        "links": 1847,
+        "correct": 1813,
+        "anchors": 2390,
+        "wrong": 3,
+        "uncertain": 31,
+        "precision_conservative": 0.981591770438549,
+        "recall": 0.8068535825545171,
+        "rank_recall": 0.9817534490431686
+      },
+      "point_survival": {
+        "eligible": 2247,
+        "rank_correct": 2043,
+        "anchors": 2390,
+        "links": 1751,
+        "correct": 1731,
+        "uncertain": 20,
+        "precision_conservative": 0.9885779554540263,
+        "recall": 0.7703604806408545,
+        "rank_recall": 0.9092122830440588
+      }
+    },
+    "2": {
+      "mask_iou": {
+        "eligible": 2168,
+        "rank_correct": 2061,
+        "links": 900,
+        "correct": 863,
+        "anchors": 2361,
+        "wrong": 18,
+        "uncertain": 19,
+        "precision_conservative": 0.9588888888888889,
+        "recall": 0.3980627306273063,
+        "rank_recall": 0.9506457564575646
+      },
+      "point_survival": {
+        "eligible": 2168,
+        "rank_correct": 1903,
+        "anchors": 2361,
+        "links": 1456,
+        "correct": 1441,
+        "uncertain": 15,
+        "precision_conservative": 0.9896978021978022,
+        "recall": 0.6646678966789668,
+        "rank_recall": 0.8777675276752768
+      }
+    },
+    "3": {
+      "mask_iou": {
+        "eligible": 2093,
+        "rank_correct": 1915,
+        "anchors": 2328,
+        "links": 413,
+        "wrong": 13,
+        "correct": 391,
+        "uncertain": 9,
+        "precision_conservative": 0.9467312348668281,
+        "recall": 0.18681318681318682,
+        "rank_recall": 0.9149546106067845
+      },
+      "point_survival": {
+        "eligible": 2093,
+        "rank_correct": 1768,
+        "anchors": 2328,
+        "links": 1175,
+        "correct": 1167,
+        "uncertain": 8,
+        "precision_conservative": 0.9931914893617021,
+        "recall": 0.557572861920688,
+        "rank_recall": 0.84472049689441
+      }
+    },
+    "all": {
+      "mask_iou": {
+        "eligible": 6508,
+        "rank_correct": 6182,
+        "links": 3160,
+        "correct": 3067,
+        "anchors": 7079,
+        "wrong": 34,
+        "uncertain": 59,
+        "precision_conservative": 0.9705696202531645,
+        "recall": 0.4712661339889367,
+        "rank_recall": 0.9499078057775046
+      },
+      "point_survival": {
+        "eligible": 6508,
+        "rank_correct": 5714,
+        "anchors": 7079,
+        "links": 4382,
+        "correct": 4339,
+        "uncertain": 43,
+        "precision_conservative": 0.9901871291647649,
+        "recall": 0.6667178856791641,
+        "rank_recall": 0.8779963122311002
+      }
+    }
+  },
+  "seconds": 114.68699539999943,
+  "schema_version": 1,
+  "kind": "passage_short_gap_point_survival_information_probe",
+  "date": "2026-11-24",
+  "evaluation_stage": "consumed_synthetic_diagnostic_only",
+  "decision": "reject_standalone_point_continuity_retain_gap_specific_evidence",
+  "source_revision": "4b3ce16284ab6e5db781670b5a5a6de7abad59ee",
+  "helper_sha256": "2a4805b8cd99b00123eca041ea2427c6a89fb4d404321a8d3ee65b9920764764",
+  "source_receipt_sha256": "f613fe11647b2f093b442b77f5a7c447224452b2a129a790af72147f3083d2e1",
+  "frames": 2136,
+  "mask_rows": 2418,
+  "criterion": {
+    "precision_conservative_min": 0.98,
+    "recall_min": 0.8,
+    "recall_gain_vs_mask_iou_min": 0.1
+  },
+  "checks": {
+    "precision": true,
+    "recall": false,
+    "recall_gain": true
+  },
+  "method": {
+    "source": "Twelve previously consumed jamb-transfer scenes, four physical camera families, positive/retreat/counterflow arms; both camera roles. Frozen fine-tuned segmenter (same hash as endpoint-dedupe receipt), 640 input, .25 confidence, .70 NMS IoU, person class. No fitting or real input.",
+    "source_binding": "Per-scene SHA-256 over raw render-manifest bytes followed by image bytes sorted by role and source frame, then actor-mask bytes in manifest order per role. Actual retained bytes bound, not claimed original source-freeze parity.",
+    "geometry": "Raw predicted mask IoU, not the previous motion-compensated association algorithm or P065.",
+    "point_cue": "Grayscale Shi-Tomasi points inside one-pixel-eroded predicted masks, up to 64 points, quality .01, spacing 3 pixels. Pyramidal Lucas-Kanade 15x15 window, two levels, 30 iterations, .01 epsilon; propagate over intermediate adjacent frames, discard each step if forward/backward status invalid, error >1 pixel or out of bounds. Score pair by min of forward and reverse endpoint-mask votes divided by respective starting point count; require at least 3 votes each direction. No appearance embedding or cross-camera linking.",
+    "link_rule": "For offsets 1,2,3 source frames independently, reciprocal maximum score >=.5 for each mode. No track formation. Ties use deterministic input order.",
+    "audit": "A detection gets synthetic actor credit only if >=98% of its actor-mask overlap belongs to the top actor and top overlap covers >=50% of detection mask. Eligible anchors have at least one equally credited actor detection at target frame. Conservative precision treats ambiguous/uncredited accepted links as not correct. Rank recall counts eligible anchors whose highest score is positive and correct without reciprocity or .5 gate.",
+    "gate": "Predeclared aggregate local-link precision >=98%, recall >=80%, recall gain >=10 percentage points versus raw overlap; not passage event credit."
+  },
+  "reason": "At 1-3 frame offsets point survival recovers 4339/6508 eligible links versus 3067/6508 for raw overlap. Conservative precision is 99.02%, recall 66.67%, gain 19.55 points; 43 uncertain accepted links, zero known wrong links. The recall gate fails. Adjacent-frame raw overlap has higher recall; point survival improves skipped-frame precision and recall, but rank recall is lower at every offset. Do not fit a standalone point linker or transfer to real footage. Consider point evidence only as a supplemental short-gap cue if a distinct continuity mechanism merits a fresh test.",
+  "limitations": [
+    "Previously consumed synthetic scenes, no independent family holdout.",
+    "Local anchor links at different offsets overlap; 6508 eligible anchors are not independent events or unique fragments. No measured P065 error recovery.",
+    "Raw IoU is a deliberately simple control, not the deployed tracker or prior full motion matcher.",
+    "No model-derived classification or settlement result, no real selection.",
+    "First launch stopped before inference because a manually transcribed hash omitted two characters; replaced with the receipt value and verified before running."
+  ],
+  "next_action": "Use gap-specific evidence to avoid replacing adjacent-frame tracking with point survival. Before further ownership training, measure whether adding a short-gap point cue to the existing observation-complete motion association can improve complete episode grouping on a fresh source with actual close-crossing errors. Switch mechanisms if it cannot pass purity/completeness gates."
+}
