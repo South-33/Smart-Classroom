@@ -1,0 +1,58 @@
+{
+  "scope": "consumed train-31 positive arm only; no fresh validation or real data",
+  "source_spec_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-31/positive/render-spec.json",
+  "source_spec_sha256": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6",
+  "source_sha256": "a4a11db168aa358dca5bd945c70afac61961dad43ea74e65424e9f033aec8645",
+  "audit_cache_sha256": "3e5dc99932d7056cecd13951250ae9f198c9a596b80a69f4615f392b0aadbaed",
+  "source_events": [
+    {
+      "actor_id": "first",
+      "direction": "entry",
+      "timestamp_ms": 5707.205757
+    },
+    {
+      "actor_id": "second",
+      "direction": "entry",
+      "timestamp_ms": 6157.205757
+    }
+  ],
+  "source_target_first_visible_frame": 49,
+  "source_target_first_visible_ms": 6125,
+  "source_target_roles": [
+    "inside"
+  ],
+  "negative_spec_path": "pipeline/passage/experiment/one_view_arrival/output/draft-v1/render-spec.json",
+  "negative_spec_sha256": "fe34c3af1267c55c02f055526411f5fc6885e67e72ef8170700cac74a4eb6e96",
+  "negative_events": [
+    {
+      "actor_id": "second",
+      "direction": "entry",
+      "timestamp_ms": 6157.205757
+    }
+  ],
+  "join_frame": 47,
+  "join_time_ms": 5875.0,
+  "join_root_m": [
+    1.99463681,
+    0.24428635,
+    0.0
+  ],
+  "source_offset_phase": 0.6922810936442071,
+  "negative_offset_phase": 0.16390825399422715,
+  "source_stride_m": 1.02898777,
+  "maximum_post_join_phase_difference_cycles": 8.881784197001252e-16,
+  "physical_clearance": {
+    "min_wall_m": 0.28,
+    "min_pair_m": 0.7297481099999998
+  },
+  "decision": "draft_same_side_first_visibility_control",
+  "limits": [
+    "Stationary prefix at the join root with frozen walking pose. Root and heading identical from frame 47 onward; cycle phase mathematically matched using rounded rendered stride. No render of negative arm: early visibility, shadows, exact pixel equivalence, full mesh clearance and gait realism unknown. Presence before first observation must not be inferred from synthetic actor truth. No claim of observational alias until verified by rendering."
+  ],
+  "kind": "passage_one_view_arrival_matched_control_preflight",
+  "date": "2026-11-25",
+  "preflight_path": "pipeline/passage/experiment/one_view_arrival/output/draft-v1/preflight.json",
+  "preflight_sha256": "5f14fe9e340417801a21a40669d774cb62eb7401750f3f377fb475c757069612",
+  "method": "Use the consumed train-31 positive render and source-bound renderer visibility evidence. At first native frame with root at least 0.20 m inside (frame 47), clamp all earlier target samples to that root and heading. Rebase path distance to zero there; set animation phase offset to (old offset + removed path distance / rendered horizontal stride) modulo 1. Preserve all other actors and camera settings; verify sampled physical events, exact post-join root/heading history, mathematical cycle alignment, and swept disk clearance of sampled piecewise paths.",
+  "next_action": "After the existing curved-turn job completes, freeze this negative source separately and render once. Compare exact source-bound paired RGB and target masks before and after first visibility, including indirect shadows and renderer phase tolerances; distinguish identical observations from simply similar ones. If indistinguishable, do not learn an unconditional one-sided arrival rule; quantify ambiguous coverage and seek longer causal context. If distinct, identify physically usable differences before any fit."
+}
