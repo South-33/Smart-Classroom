@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "kind": "passage_diagnosis_extension_partial_truth",
+  "date": "2026-11-25",
+  "prior_receipt_sha256": "2bf46180f3817da2158c3b3ba1f65f98fe97be5e601baa468a8abe0e20c6175f",
+  "selection_receipt_sha256": "857aa22c2e2697a8587e149d88fd180a8e2dbc259e97f85c1b90233a21c80e5e",
+  "method": "Independent native-video AI adjudication of two previously deferred clock-selected recordings, with explicit installed-camera context. Saved only the reported observed source-frame bounds. No Passage predictions opened.",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "3326cacb0a2a7b5c0e68bf0c49917ee9e01e29b54a6904ea2eb116a6e0c88340",
+  "new_saved_truth": [
+    {
+      "session": "20261123_093727_141a497e",
+      "truth_sha256": "1074d324ce8bf9d078ff72d0193abd6df136c98c4f034fbcf25f2755979ee957",
+      "adjudication_sha256": "d181fe72ad43b79321c80dbf2a9ea8bcbf4e8bbb5097ecab159ffd32dd5c4899",
+      "source_frame_bounds": [
+        1,
+        4483
+      ],
+      "reviewed_media_seconds": 298.866666,
+      "truth_crossings": 0
+    },
+    {
+      "session": "20261123_095319_968d8954",
+      "truth_sha256": "33054a0c9c761f50ea07c3fec20fe246c86d3126e9ad972a9b5e8f26f27b472d",
+      "adjudication_sha256": "21437ad4cc03546dce88d0c8c7ddaefadeb2ca570b885e3c4d507b26d4dd1a16",
+      "source_frame_bounds": [
+        1,
+        4479
+      ],
+      "reviewed_media_seconds": 298.6,
+      "truth_crossings": 0
+    }
+  ],
+  "new_reviewed_media_seconds": 597.466666,
+  "cumulative_saved_negative_sessions": 7,
+  "cumulative_reviewed_media_seconds": 2086.266666,
+  "cumulative_truth_crossings": 0,
+  "limits": [
+    "Media seconds are the labeled interval lengths, not recorder elapsed source time.",
+    "Empty usable camera views establish visible no-crossing evidence, not proof of absence beyond the views or across the school day.",
+    "Diagnostic evidence only; no new attended day, no confirmation evidence, no prediction scoring or training."
+  ],
+  "decision": "retain_negative_evidence_and_prioritize_crossing_coverage"
+}
