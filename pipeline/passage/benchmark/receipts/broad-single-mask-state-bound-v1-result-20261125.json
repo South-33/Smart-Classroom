@@ -1,0 +1,1799 @@
+{
+  "kind": "passage_broad_single_mask_state_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "broad_single_mask_shape_information_gate_pass",
+  "scope": "96 consumed synthetic scenes; held-family, ideal grouping, directional counts not settled events",
+  "freeze_sha256": "80d4ea6f46ad38e387de9810562bc063ef2880bca6422cb695f802b7eec6b2d8",
+  "result_path": "pipeline/passage/experiment/broad_single_mask_state_bound/output/v1.json",
+  "result_sha256": "6b5db11db827a49fc48fbdab6061e46f26f581b5eaa9e63048b1ccc23b6925ae",
+  "gate_audit_sha256": "7b945bc72ceaf0065473a21402df3a8da1003a42e5b10dc479987ef04564a915",
+  "gate_helper_sha256": "e15557aa80dd2b0c7dbdbee8e95270e817f5f59156d497ab6dff307cc22deb05",
+  "source_sha256": "9d727f997a0fea0d3b711a7b0a25c46c77ecd28b65b579f0a0efce5943f2b2c5",
+  "reference_sha256": "b4851a5e6c1d3a0e4f7389ffed947ff839dc00af9df02ad28296f0a04d1869b4",
+  "state_cache_digest": "8c65560645c8bddbbdcf5b5d92c086f8266e49a90aa2f634c86e9f5ccc7e3c21",
+  "curriculum_source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+  "cache_sha256": {
+    "peer-curriculum-v3-wide-00/positive": "bc71ca8f349d1086077f5eae1caeb0a3788b20aca85495817968c815524836a0",
+    "peer-curriculum-v3-wide-00/retreat": "cfec4641f900dad148926a8ecd382669157a51734b1fb30f2e09169962e894a4",
+    "peer-curriculum-v3-wide-00/counterflow": "abcd6f806e0c63d0458b3d58af85ca166186cfc908ba3c0a45a50181a619c752",
+    "peer-curriculum-v3-wide-01/positive": "9a8fdefe54a2f86d1bd74c2eb133ccb462982f3979205c1b7fbe809bc1555187",
+    "peer-curriculum-v3-wide-01/retreat": "ba9a79d9dced94bffdc0daa6fc9324d82ddfd36e6ea0ecc9bb8f9279de70d46f",
+    "peer-curriculum-v3-wide-01/counterflow": "3066e655c1be68bb25b5ebb0a981d34b7ccf8b054e698e80674521585eb14a0b",
+    "peer-curriculum-v3-wide-02/positive": "215930146bafaa21454723182631f8753725a6bf838ab90a08128b0775a352ff",
+    "peer-curriculum-v3-wide-02/retreat": "153473227f84864c80acfa1ce79d8599142dc483684895fd257edff15764dcb2",
+    "peer-curriculum-v3-wide-02/counterflow": "adcc1e2e29344d3145a52cc1beb710fc41f63356349de7e041710defb8416ff5",
+    "peer-curriculum-v3-wide-03/positive": "c1e1e6ff9816f3a3ae1432c1ac739b294e7b1b193ac1d2eff834e55f486b5d95",
+    "peer-curriculum-v3-wide-03/retreat": "c2711300af6758768a5a1f2092e22fcf3a2425b51fb9f33db2ceb64b78f58361",
+    "peer-curriculum-v3-wide-03/counterflow": "233adeab63b6c294b8ca070be523b86504907fa82cae88a8cd5a967d81e9358f",
+    "peer-curriculum-v3-wide-04/positive": "4c04efec64d19000caa9cbff1e780d46024e70150dfcee659cec0ad242a1a771",
+    "peer-curriculum-v3-wide-04/retreat": "a66a832f76592a3658b3293eab3e0a8fb072bb27a653e548b05679cf89930cbd",
+    "peer-curriculum-v3-wide-04/counterflow": "ae8da5467231b6c92abef90faa4356ee53ad5168eb4806aedbddf5ea774462f5",
+    "peer-curriculum-v3-wide-05/positive": "8240bfe25b155a7d44ff84031a3ddd9b6329a23202c1c83f1314d58c74fa977e",
+    "peer-curriculum-v3-wide-05/retreat": "4b2ca1a704d2af81ccc5985e4a18d96f1395fa341dd4c06fab8b29b2d1a2d66e",
+    "peer-curriculum-v3-wide-05/counterflow": "e84a6d9a6adb379dcc59f52ccbe8b011ad948d2c641268ca6bddba1c54e1aa5a",
+    "peer-curriculum-v3-wide-06/positive": "2f013e7ca912caec2c6d0398e4225e92ffcdef82bffe74e59fdae610e182a6b6",
+    "peer-curriculum-v3-wide-06/retreat": "9b99c8fb8257aab435e1d9d382790f7cff9bc0a9a9ee5440d9f31b12b7ef1496",
+    "peer-curriculum-v3-wide-06/counterflow": "dcb4d35526144e281580958f1678afedc8691ed0791e255bdbbb2c7a919cc5c5",
+    "peer-curriculum-v3-wide-07/positive": "870ad9e1520b6260d0d45e11860ed00397d84b339df94bd256abf129c32a6ad8",
+    "peer-curriculum-v3-wide-07/retreat": "299cbff75a91e676b34f89bb88db7f4ea803bdfae71ba353d6bcccc81344e9fb",
+    "peer-curriculum-v3-wide-07/counterflow": "8a0da1310774fd1342ccc2e04bf5978266773cc11d0f11088e8d22a62075772f",
+    "peer-curriculum-v3-inside_oblique-00/positive": "489a57f5ffd93a5834c330181bea9cc289ae865a89d88a463d37fb202ae3fe58",
+    "peer-curriculum-v3-inside_oblique-00/retreat": "d17b3f802bbff26e2b770e942123623d4dce47346f399ffc4bc0e97ea506fd5e",
+    "peer-curriculum-v3-inside_oblique-00/counterflow": "99ec374df4c6d37458238d69f04cf723f80c306e8aa3b57e74c40e7c52c992e1",
+    "peer-curriculum-v3-inside_oblique-01/positive": "c9e8fdb2e490aa2d9400d8f09769503bc9833908085f90a461c777cc9f57642c",
+    "peer-curriculum-v3-inside_oblique-01/retreat": "c09d44142e73498f9d30941a566ea17dbd41be3a7767f7812a93165c39d04784",
+    "peer-curriculum-v3-inside_oblique-01/counterflow": "bb5795535bc428baa5ecf80a2e2cee0983431fc661ee62d7d9ab74445e99443c",
+    "peer-curriculum-v3-inside_oblique-02/positive": "6cc285b8fba78a597fe4c61eab258c1a8b0b9a3dae013a06de11e020440772ab",
+    "peer-curriculum-v3-inside_oblique-02/retreat": "e3549163ffe01e2e5b1b1c43caf8e52cd1e558ede7cb8260244d14ef4a249d64",
+    "peer-curriculum-v3-inside_oblique-02/counterflow": "fd122b89cd345c9f409ead5403a1c804d6975a27e8c87dc2130287fcdbedefe3",
+    "peer-curriculum-v3-inside_oblique-03/positive": "83873be6bd432fbbfc15af26ddb60cd25c280382cbc917ba0b013d5ac33dd0ef",
+    "peer-curriculum-v3-inside_oblique-03/retreat": "7d98fa46a128680e8506573700319a124680cb766d2c04a0e63496d39696822f",
+    "peer-curriculum-v3-inside_oblique-03/counterflow": "78bb12b116b0e9375dc20cbb994692eda550a9c9e1c55575024cf82a4156e885",
+    "peer-curriculum-v3-inside_oblique-04/positive": "837da6163d88d7e214dae1a470819206dbe1a40de18141c63a9908f2cabb7195",
+    "peer-curriculum-v3-inside_oblique-04/retreat": "74e8cbd9ccc6f963960ab56e5b6cd18e7ca0075d05534eec87a2bfc22716ed57",
+    "peer-curriculum-v3-inside_oblique-04/counterflow": "41ad6eb4f558099f6b3381759794759cfd936f986b7f61ce843f35a6ac3cdc85",
+    "peer-curriculum-v3-inside_oblique-05/positive": "7f7d19dded23183bc6c0cded7d2d311e17b2e6b23089a9f76970f1936a9ea52d",
+    "peer-curriculum-v3-inside_oblique-05/retreat": "dfc76f9f6c9ffab7a3001b6a7d7fd6d1827ae231bc213cf6fb8bfdd09460bd9c",
+    "peer-curriculum-v3-inside_oblique-05/counterflow": "999d428b261d4e10a4553de2ebce13e7483a87969382a90dafeaed578a65da66",
+    "peer-curriculum-v3-inside_oblique-06/positive": "e39c91bb5aa8642ddc1ad7060645b9903426ac8fe235b8d4568446e471f3e38a",
+    "peer-curriculum-v3-inside_oblique-06/retreat": "ba186500c31c976845883475bb8c506a0635d9afd59f3c6836df474906109e7b",
+    "peer-curriculum-v3-inside_oblique-06/counterflow": "bfd41b6117d4d02a589fab5ac3e5fa2b9ef7d2c3e7b00efbe95e8b9dd0e46125",
+    "peer-curriculum-v3-inside_oblique-07/positive": "ce530dc8cb9f95ec68d4e0c725e5155e1a5ac16ae424c80f5a570e3d6f08b7dc",
+    "peer-curriculum-v3-inside_oblique-07/retreat": "a34b01bd68a26b0959a2f5cd973374861a04bc97cc8c09079523659453dfc3f4",
+    "peer-curriculum-v3-inside_oblique-07/counterflow": "41698d1703e254342196df2b01184fa6253cebc77ccf945f90bd6b309279a546",
+    "peer-curriculum-v3-outside_oblique-00/positive": "01ffe28ed72348ff37f2fd3958fe27b01335fbb59c43cf99385347ef1665e499",
+    "peer-curriculum-v3-outside_oblique-00/retreat": "d67d08d65327bd7a38c02f680cbb585823a0429e019856d43045f55143898542",
+    "peer-curriculum-v3-outside_oblique-00/counterflow": "a0f73eaf1f40561284635b3a6f5edf28bcf767020b3b239b1e8c83be86cb9813",
+    "peer-curriculum-v3-outside_oblique-01/positive": "4dee5f1aacd15efef6355db74dee148ca8b2c967ed0142ab6552afac0ea09fbd",
+    "peer-curriculum-v3-outside_oblique-01/retreat": "99828e8b550a8348e9f605e122ffac9653caf2ed69adc4ef5afa7e0fcabb4755",
+    "peer-curriculum-v3-outside_oblique-01/counterflow": "ad45e75c4f0af0fac3a191a42915e3e82798c06ec948a77268c0b517e335927a",
+    "peer-curriculum-v3-outside_oblique-02/positive": "34b05e72433c7629dfd3d87274c353e88012ce81e2544ee44da50b404702fd02",
+    "peer-curriculum-v3-outside_oblique-02/retreat": "ef4a6813e13cc43beb91469c542703470184fcdcf77548ad1d5d4527b0b2549f",
+    "peer-curriculum-v3-outside_oblique-02/counterflow": "6d09735b0c4e69cd3e2fcccac734cda1cc861119f9064885915572af25c86cb5",
+    "peer-curriculum-v3-outside_oblique-03/positive": "08ccc5d728132c4e61e81167bc6c8c3f986cc64bb7ee2245285697af6bd2b31d",
+    "peer-curriculum-v3-outside_oblique-03/retreat": "eabbed4843adf9a7bb6161747047b767d28cc08fb69e9f5ba20dde8440860e35",
+    "peer-curriculum-v3-outside_oblique-03/counterflow": "a554d841261da1e5ca7dc62b63f4cd5e8ca06394d2db4e04b2dd26f8d6df72d7",
+    "peer-curriculum-v3-outside_oblique-04/positive": "d7549126370cdc1b79c2a46d2c4e5279bc200ca171d28a298c05a68969f28f19",
+    "peer-curriculum-v3-outside_oblique-04/retreat": "2a72e6f0524d03bb1049078ba1cb67effeac04577c98d34c6eb732b962a9deeb",
+    "peer-curriculum-v3-outside_oblique-04/counterflow": "494448d064f0f342632db9bb7bbb82d341f39ce95d472669dea8aeb735eafaa2",
+    "peer-curriculum-v3-outside_oblique-05/positive": "3250ef86b9a5644710276362ee2a9cd31afb068521c709c4c05bd24ea10312c0",
+    "peer-curriculum-v3-outside_oblique-05/retreat": "09cc2ed9453f7afde10f9380de1425ffc407ccf3b3186b5b7c46174060408fa2",
+    "peer-curriculum-v3-outside_oblique-05/counterflow": "f7dcfe22f7e82b8b3951e295873b9a50811f3179e7a7e700bb5b5d005f011c4a",
+    "peer-curriculum-v3-outside_oblique-06/positive": "891244a22a28015240b7b7ef941c0fe427c8776f7ac562400d159fda144fd910",
+    "peer-curriculum-v3-outside_oblique-06/retreat": "917425aca9d59c62e0c5620410b5c07b9ec839acf8c9cefdd2948ec07bc77694",
+    "peer-curriculum-v3-outside_oblique-06/counterflow": "d3da023a04c985a86c3d24831dfdb57230966039b318674291bc53e826aa765b",
+    "peer-curriculum-v3-outside_oblique-07/positive": "8ee8bad6749231377dc441504e566badf1142a0b325b1ddece9279c699408f49",
+    "peer-curriculum-v3-outside_oblique-07/retreat": "c3c198f539bdd0cc52bc94ea6181c11969665103349688f8a709d1c26c187c62",
+    "peer-curriculum-v3-outside_oblique-07/counterflow": "46a389101564eba440146310d713aca633a8ee7cdb809e4b1c7a29b4e062adbd",
+    "peer-curriculum-v3-narrow-00/positive": "7a8dec9ccded5239cdea4980be0da267ace4a386438123360430aa8d25889795",
+    "peer-curriculum-v3-narrow-00/retreat": "6a900102deb71d73e980c09f7c9619909427979c848dca6fd99c42103db04877",
+    "peer-curriculum-v3-narrow-00/counterflow": "ce6eb9359267ad1e373a23b94e30e38555be801ec04fdfb8c38ce6545211f504",
+    "peer-curriculum-v3-narrow-01/positive": "7552d6d76b70e10c168b9d24bfeef50fa1a4739d4a59a1744aa18d2d86f2629c",
+    "peer-curriculum-v3-narrow-01/retreat": "898c8258f82e0daa5296deb865f057d8383e2c88dd7466061fda21c44557d258",
+    "peer-curriculum-v3-narrow-01/counterflow": "acb2392ae393fdb6192878fe9231f5235fbcb6ae904a9e5f31b87158a38e052f",
+    "peer-curriculum-v3-narrow-02/positive": "e80e8c754deb23e50ed7a1121180f4d8ebf22caa1ad3e21c757e3cd1d39cf0fb",
+    "peer-curriculum-v3-narrow-02/retreat": "bc59e618a75d82576fdef6df2126a79f877d7671ff49fe716f563d4cff798de4",
+    "peer-curriculum-v3-narrow-02/counterflow": "ca19103afa6cbcd4676800474d066f93e5bfd0c504b468a9f6612ac7400a40aa",
+    "peer-curriculum-v3-narrow-03/positive": "917eeb54f09128dc59fa894836f8dff5f3160bf7b60a23e42f673276f38aab8e",
+    "peer-curriculum-v3-narrow-03/retreat": "49c502709e6adb67cb07f365929b358840b2d23ccae9c4154de031a515469c2b",
+    "peer-curriculum-v3-narrow-03/counterflow": "d58e9925c663de15446f25933778cc718da3712847153e891287e441837811ff",
+    "peer-curriculum-v3-narrow-04/positive": "459f68227b2a14501fca09ab9eb22e2648fb429f175ab77894ad43c8b400ec4c",
+    "peer-curriculum-v3-narrow-04/retreat": "0eee7db124460dce4968d51c1501c1960d8c6647dbd249b79a16184c0dce0c4c",
+    "peer-curriculum-v3-narrow-04/counterflow": "3eaded9d96140ba1d3e6183ec9e9f314740509acc2f8092259928a8c113ea7b1",
+    "peer-curriculum-v3-narrow-05/positive": "5aa500d7f20e413a8835d9c50be90e012abb882243eaeece048db3910c6cbdf9",
+    "peer-curriculum-v3-narrow-05/retreat": "2d87d8f733bed9b8553fc19bc3a62e64c70135a780dd2334766f9d8967cef5de",
+    "peer-curriculum-v3-narrow-05/counterflow": "bd75580692a195e14bd197fae125b7a5e87dd403ee1accb20d90b8b68ae3c38a",
+    "peer-curriculum-v3-narrow-06/positive": "1797e4b94a996fd557118442606fa998a9a801de339e443ba3514b46800391f2",
+    "peer-curriculum-v3-narrow-06/retreat": "8f2ced4ca79b8a839428df06361737de1846901e17b8b8b81700e64fd69dd334",
+    "peer-curriculum-v3-narrow-06/counterflow": "44be6c4f7cd21b7d27f2baecbdbb221b9d66315c4e559c6728df914e9c6469db",
+    "peer-curriculum-v3-narrow-07/positive": "9baf5422ca59f8c91279abd507f74fc18f883883a192204bc0ded2340699ca40",
+    "peer-curriculum-v3-narrow-07/retreat": "4775aa0186ca345c6d03517c2227acdcec59960584b745bd6b06d25d5c0d153b",
+    "peer-curriculum-v3-narrow-07/counterflow": "02c32a9581f2a01ef47c0fbbb9a3b4486efcffeaa889ef4ced653ebe7a7bc8c2"
+  },
+  "acceptance_pass": true,
+  "summary": {
+    "geometry": {
+      "overall": {
+        "exact": 82,
+        "fp": 0,
+        "fn": 15,
+        "endpoint_shortfall": 15,
+        "timing_shortfall": 0
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 12,
+          "fp": 0,
+          "fn": 13,
+          "endpoint_shortfall": 13,
+          "timing_shortfall": 0
+        },
+        "outside_oblique": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2,
+          "endpoint_shortfall": 2,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 9,
+          "endpoint_shortfall": 9,
+          "timing_shortfall": 0
+        }
+      }
+    },
+    "geometry_shape": {
+      "overall": {
+        "exact": 87,
+        "fp": 0,
+        "fn": 10,
+        "endpoint_shortfall": 10,
+        "timing_shortfall": 0
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 15,
+          "fp": 0,
+          "fn": 10,
+          "endpoint_shortfall": 10,
+          "timing_shortfall": 0
+        },
+        "outside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 4,
+          "endpoint_shortfall": 4,
+          "timing_shortfall": 0
+        }
+      }
+    }
+  },
+  "gate_actual": {
+    "exact_gain": 5,
+    "fn_reduction": 5,
+    "fp_increase": 0,
+    "narrow_exact_gain": 3,
+    "narrow_fn_increase": -3,
+    "narrow_fp_increase": 0,
+    "retreat_new_false_counts": 0
+  },
+  "gate_checks": {
+    "exact_gain_min": true,
+    "fn_reduction_min": true,
+    "fp_increase_max": true,
+    "narrow_exact_gain_min": true,
+    "narrow_fn_increase_max": true,
+    "narrow_fp_increase_max": true,
+    "retreat_new_false_counts_max": true
+  },
+  "rows": [
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-00/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-00/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-00/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-01/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-01/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-01/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-02/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-02/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-02/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-03/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-03/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-03/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-04/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-04/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-04/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-05/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-05/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-05/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-06/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-06/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-06/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-07/positive",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-07/retreat",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-inside_oblique-07/counterflow",
+      "family": "inside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-01/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-01/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-01/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-03/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-03/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-03/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-04/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-04/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-04/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-07/positive",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-07/retreat",
+      "family": "narrow",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-07/counterflow",
+      "family": "narrow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-01/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-01/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-01/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-02/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-02/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-02/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-03/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-03/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-03/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-04/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-04/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-04/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-05/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-05/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-05/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-06/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-06/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-06/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-07/positive",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-07/retreat",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-07/counterflow",
+      "family": "outside_oblique",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-00/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-00/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-00/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-01/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-01/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-01/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-02/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-02/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-02/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-03/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-03/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-03/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-04/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-04/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-04/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-05/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-05/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-05/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-06/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 2,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 2,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-06/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 0
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 0
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-06/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-07/positive",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 2
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 2
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-07/retreat",
+      "family": "wide",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 0,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 0,
+        "exit": 1
+      }
+    },
+    {
+      "scene": "peer-curriculum-v3-wide-07/counterflow",
+      "family": "wide",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry": {
+        "entry": 1,
+        "exit": 1
+      },
+      "geometry_shape": {
+        "entry": 1,
+        "exit": 1
+      }
+    }
+  ],
+  "limitations": "Consumed synthetic corpus, separate from 12 shape-development cases but not fresh holdout. Ideal synthetic actor grouping and independent held-family fits, directional count metrics only. No runtime association or settled-event comparison. Zero false counts does not establish absence of wrong event identities or times.",
+  "next_action": "Measure runtime-feasible grouping of individual mask observations with the fixed shape classifier. Preserve oracle grouping as the diagnostic control; distinguish state error from grouping and temporal matching before investing in an association learner. Require independent synthetic settled-event comparison against P065 before real transfer.",
+  "production_action": "none_P065_retained"
+}
