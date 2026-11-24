@@ -1,0 +1,22 @@
+{
+  "kind": "passage_mask_endpoint_ownership_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "e354c985675950f7b08e057a4c8e77044db3f7fe8db9ca50bf7ea6f7aefad560",
+    "runtime_result_sha256": "0d061e29517bd6ffd44b983e1019db99d183ff4131ac32d0377d3fec519d82c5",
+    "partition_helper_sha256": "90b9770451785a6550ed8d2d1026119bfff40332f7a6777928b6df9af774967d",
+    "row_helper_sha256": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+    "partition_qualification_sha256": "e6266e81b34f3c0797bdad72735ff279649958b88f13b3a81356b399361c23da"
+  },
+  "scope": "96 consumed synthetic scenes. Replayed causal runtime groups and audit-only split groups; previously saved shape state predictions reused after exact ordered span, group statistics and count parity. No fit. Actor-label dedup keeps one endpoint per credited actor, role and predicted label; owner selection uses true crossing state and ideal endpoint index to select a fragment without correcting its predicted state. Owner true state arm is an optimistic diagnostic, not a deployable method.",
+  "criterion": {
+    "naive_count_parity": true,
+    "dedup_fp_reduction_min": 69,
+    "dedup_fn_increase_max": 5,
+    "owner_predicted_fp_max": 2,
+    "owner_predicted_fn_max": 15,
+    "owner_true_fn_max": 5
+  },
+  "decision_rule": "If actor-label dedup removes at least half of false counts without major missed-count increase, prioritize duplicate capacity. Otherwise, if endpoint-bearing fragment selection retains counts with its original state, target endpoint ownership. If only true-state selection works, use endpoint-local state targets instead of whole-fragment labels. If even true-state selection misses materially, inspect representability and endpoint timing. No real transfer based on oracle counts.",
+  "result_path": "pipeline/passage/experiment/mask_endpoint_ownership_bound/output/v1.json"
+}
