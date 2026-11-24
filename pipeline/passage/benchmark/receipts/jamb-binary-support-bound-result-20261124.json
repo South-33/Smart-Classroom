@@ -1,0 +1,218 @@
+{
+  "kind": "consumed_synthetic_jamb_support_information_probe",
+  "archive": "archive/passage-research-20261117",
+  "archived_decoder_source_sha256": "f41b19b09cc10cbe14a7c0b05022fa27a9f2f7d262018a06edfcda645d6d22c0",
+  "source_receipt_sha256": "f613fe11647b2f093b442b77f5a7c447224452b2a129a790af72147f3083d2e1",
+  "frozen_pair_limits": {
+    "PAIR_MAX_GAP_MS": 3000.0,
+    "OVERLAP_SLACK_MS": 300.0
+  },
+  "summary": {
+    "baseline": {
+      "exact": 7,
+      "fp": 1,
+      "fn": 0
+    },
+    "either": {
+      "exact": 7,
+      "fp": 1,
+      "fn": 0
+    },
+    "both": {
+      "exact": 7,
+      "fp": 0,
+      "fn": 1
+    }
+  },
+  "rows": [
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 1
+        },
+        "either": {
+          "entry": 0,
+          "exit": 1
+        },
+        "both": {
+          "entry": 0,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "0a7b2dc6063ebb252f310aae06cf1ca4ba6ffc505a83a231847ee92f6a246e90"
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 1
+        },
+        "either": {
+          "entry": 1,
+          "exit": 1
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "4605aa00967261ae2553726e55c30a48fc4fe1c7e3985d11d43064d8ec4f9e4e"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "expected": {
+        "entry": 2,
+        "exit": 0
+      },
+      "counts": {
+        "baseline": {
+          "entry": 2,
+          "exit": 0
+        },
+        "either": {
+          "entry": 2,
+          "exit": 0
+        },
+        "both": {
+          "entry": 2,
+          "exit": 0
+        }
+      },
+      "cache_sha256": "e7c5b03ebb505d18c23112be61195555b14f1aefc033fd94b42309f41f9ae03f"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "expected": {
+        "entry": 1,
+        "exit": 0
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 0
+        },
+        "either": {
+          "entry": 1,
+          "exit": 0
+        },
+        "both": {
+          "entry": 1,
+          "exit": 0
+        }
+      },
+      "cache_sha256": "e1bcfde5fc80bf80ac4db4123dc92f96da2967bfbc9b1c2dae99a0ff54067dd0"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 1
+        },
+        "either": {
+          "entry": 1,
+          "exit": 1
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "52a7fe01d88bc3bc41e3a8fbe442424030421d39d79179e8521a9ad997bfbc86"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "expected": {
+        "entry": 0,
+        "exit": 2
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 2
+        },
+        "either": {
+          "entry": 0,
+          "exit": 2
+        },
+        "both": {
+          "entry": 0,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "f4704b631d328057c21f3d1fb3c73ae95114f875b3e0965cca8f882f711a18ae"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "expected": {
+        "entry": 0,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 1
+        },
+        "either": {
+          "entry": 0,
+          "exit": 1
+        },
+        "both": {
+          "entry": 0,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "fa7839bf4b68d00e617c26884d0ed077e0f5211b14837561cdf94b40cff61c47"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "expected": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 2,
+          "exit": 1
+        },
+        "either": {
+          "entry": 2,
+          "exit": 1
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "cache_sha256": "cc111c9cd769a49202d77b7302974c36e77899429859c9a254857722aff30249"
+    }
+  ],
+  "date": "2026-11-24",
+  "schema_version": 1,
+  "decision": "reject_binary_jamb_availability_gate",
+  "criterion": {
+    "required_exact": 8,
+    "fp_max": 0,
+    "fn_max": 0,
+    "no_new_fit_or_threshold_search": true
+  },
+  "interpretation": "Either-endpoint support leaves the extra entry; both-endpoint support removes it but loses one genuine exit in the matched tight-pair positive. No improvement in exact cases or total errors. Retire both binary gates, do not promote or reopen confirmation. The old jamb decoder is not the deployed P065; this is an information probe on already consumed synthetic scenes, not an accuracy claim.",
+  "production_action": "none_keep_P065",
+  "source_helper_sha256": "be559e46ff9cd3b0b6a9a8bb18d171dceb00a1272b75fb63a77f736fdda355e2",
+  "reviewed_real_used_for_selection": false
+}

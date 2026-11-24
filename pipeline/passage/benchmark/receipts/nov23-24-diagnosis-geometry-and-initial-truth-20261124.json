@@ -1,0 +1,1175 @@
+{
+  "schema_version": 1,
+  "kind": "passage_diagnosis_extension_blind_geometry_and_partial_truth",
+  "date": "2026-11-24",
+  "selection_receipt_sha256": "857aa22c2e2697a8587e149d88fd180a8e2dbc259e97f85c1b90233a21c80e5e",
+  "geometry_sample_manifest_sha256": "2c2fb1b29b0809dd803bd39e4189b89ac266647f94203952adc2a51455bec260",
+  "registration_output_sha256": "e3758ce5e51873bebd95cd4076e17f478debf5bd1fc8d74f781fc99367676356",
+  "method": "Visual inspection of three raw paired source frames in every selected session, plus SIFT static-scene approximate similarity registration of inside images against Nov 20 08:17 reference. Review clips and independent native-video AI adjudication for initial six recordings. No Passage predictions opened for extension.",
+  "registration_method": "SIFT static scene descriptors, 0.75 ratio, similarity RANSAC 2px; descriptive only, not optical calibration or tuned crossing model",
+  "by_day": {
+    "2026-11-23": {
+      "sessions": 24,
+      "paired_samples": 72,
+      "classroom_view_present_samples": 72,
+      "interior_occupants_visible_samples": 0,
+      "outside_grille_visible_samples": 72,
+      "similarity_registrations_at_least_8_inliers": 44,
+      "sample_rotation_estimate_min_deg": -0.759,
+      "sample_rotation_estimate_max_deg": 1.854
+    },
+    "2026-11-24": {
+      "sessions": 26,
+      "paired_samples": 78,
+      "classroom_view_present_samples": 78,
+      "interior_occupants_visible_samples": 0,
+      "outside_grille_visible_samples": 78,
+      "similarity_registrations_at_least_8_inliers": 38,
+      "sample_rotation_estimate_min_deg": 4.722,
+      "sample_rotation_estimate_max_deg": 7.794
+    }
+  },
+  "sample_sheets": [
+    {
+      "session": "20261123_080600_e9e2b3c4",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "8249d2e86a48049f4f54051490bde539261d9edbe801615241358291641f127c"
+    },
+    {
+      "session": "20261123_082530_aaed4d5c",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4483,
+        "a": 4483
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2241,
+          4481
+        ],
+        "a": [
+          0,
+          2241,
+          4481
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "abed900b040caca5a5ea7c1e4ac860b504ef52048408609c8af35244833dcdb5"
+    },
+    {
+      "session": "20261123_084132_1f71910d",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6fc66cf75255117315611c3bd0d9e349b9e1406b241351dfd4eb47b95f455335"
+    },
+    {
+      "session": "20261123_085819_595608f3",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4487,
+        "a": 4487
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4485
+        ],
+        "a": [
+          0,
+          2243,
+          4485
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "094eb5b8572c0ca0dc11f54301b762f46b74da3cedfe9ff511a0334ae01e0ec3"
+    },
+    {
+      "session": "20261123_091017_e8d44033",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4483,
+        "a": 4483
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2241,
+          4481
+        ],
+        "a": [
+          0,
+          2241,
+          4481
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "8b7ccde160ccf8d962c4d4c9fde63abbeb04ad989a59570ed613637cb4ede442"
+    },
+    {
+      "session": "20261123_092154_c0ec67a4",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4482,
+        "a": 4482
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2241,
+          4480
+        ],
+        "a": [
+          0,
+          2241,
+          4480
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "041ce1ef4345f37a29ab788bf5449e7b348e6d8e5abfbaa5af080261f6c2837b"
+    },
+    {
+      "session": "20261123_093727_141a497e",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "faba26e372eca5b6fb795ab0b56325d7b3a362c7bd816d4db2c5356502c4490e"
+    },
+    {
+      "session": "20261123_095319_968d8954",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4480,
+        "a": 4480
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2240,
+          4478
+        ],
+        "a": [
+          0,
+          2240,
+          4478
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "cec25d4c90a7b02a0c6d4c2c247b4dfc8a4d692c6433ad6980932185bf3f261b"
+    },
+    {
+      "session": "20261123_100920_bdf3a511",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4487,
+        "a": 4487
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4485
+        ],
+        "a": [
+          0,
+          2243,
+          4485
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ed8aabf07afd16963e763d430759f7a0b0a1aa84c25276dfafe6126741e8bcb3"
+    },
+    {
+      "session": "20261123_102343_eec3cde7",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4415,
+        "a": 4415
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2207,
+          4413
+        ],
+        "a": [
+          0,
+          2207,
+          4413
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e2e15f7445fac2892a2c9d2e000edb125ef1578ad44c625a3a935cac26a04840"
+    },
+    {
+      "session": "20261123_104100_cd8516c8",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4487,
+        "a": 4487
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4485
+        ],
+        "a": [
+          0,
+          2243,
+          4485
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "aed19d09930505e92aaad08460032c59f007b8dcc6a8cb8e1788843e9f4547af"
+    },
+    {
+      "session": "20261123_141035_809e073a",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c3c1e7f97cbcc768e0b3b2aa5be975a8df711d72b793c1fbae9db63cc0764de5"
+    },
+    {
+      "session": "20261123_142343_7076920b",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "18542ef9c4140ebf098bf484ab930ddeed0c3342befea362a71861dd81d47fa9"
+    },
+    {
+      "session": "20261123_143707_35d8ecb9",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "dd287899fabe8ea9e33250ce20e9cc27656b1dd0cb3bc62c95d6e8c0172bf255"
+    },
+    {
+      "session": "20261123_144955_af7bcf7f",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4463,
+        "a": 4463
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2231,
+          4461
+        ],
+        "a": [
+          0,
+          2231,
+          4461
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "aacfa2616c737c1d90b21a8bfd712bcdeebf3b403bcb11842152559be33dfc0a"
+    },
+    {
+      "session": "20261123_150447_157ce079",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "0df97e12e4cb1296c5aa156925cd3c7c090117265fe7fa1ef755b61c911c54b5"
+    },
+    {
+      "session": "20261123_151511_8bbf3b18",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6a474d9ee6133bb56d300432c29a0c41f5c13753c01c602714f774ecb97282bc"
+    },
+    {
+      "session": "20261123_152550_b16f7a94",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9feec1d10c2cf564af399b2e7b221725b3166b346d493aaf3af1aca36a339933"
+    },
+    {
+      "session": "20261123_154032_e882ed38",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "213a88115541a87be55d0c04604938c5d52d56a93fe22f10dd8c065a1e02f391"
+    },
+    {
+      "session": "20261123_155157_f9d09937",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "10eb9186ef948ccfd38798cffe95f0c4f47c2f2dbb37e22707e385f007286ddd"
+    },
+    {
+      "session": "20261123_161040_64ab493c",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "8c19701551897567dda0615b7060660ad0cf77557b7c760f6f82b33a302e2785"
+    },
+    {
+      "session": "20261123_162613_2b7b286c",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ba7d7ccf003e7ec4b37d964d9741abcd897d97c2e9a3e90027190b1a748caf0d"
+    },
+    {
+      "session": "20261123_163951_2bff6a5d",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e06346c0198369d3d165c9dd192574eb77ffd66a44d5128132c733f05d5c5750"
+    },
+    {
+      "session": "20261123_165217_fb6f56e4",
+      "day": "2026-11-23",
+      "frames": {
+        "b": 4483,
+        "a": 4483
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2241,
+          4481
+        ],
+        "a": [
+          0,
+          2241,
+          4481
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6fb58b0e7f4191d2be99b0071442ad1772cdc562845fd2423398ffb08df82e49"
+    },
+    {
+      "session": "20261124_081056_ec1c33cf",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "d00a2226734b8c55a2537f2757a8c75b5e83f2e81fd186a04e4b151a0ef23a3d"
+    },
+    {
+      "session": "20261124_082211_8f173c37",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "75b8d1a47f00b6f7d96afddcc61cb822a6ce9b5b983e16e99f036236266bf176"
+    },
+    {
+      "session": "20261124_083846_f42df71b",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "b22480e398a7baea20928b908e4d5d5abdc8a08fa21635f1f66e2800d47426dc"
+    },
+    {
+      "session": "20261124_085309_2b1f14e1",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4487,
+        "a": 4487
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4485
+        ],
+        "a": [
+          0,
+          2243,
+          4485
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "76fb91cb6cf98f27009ed85f32ef13c96e6461531d39f72076bd27c2cd4ddc8c"
+    },
+    {
+      "session": "20261124_091107_a34c45d0",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4490,
+        "a": 4490
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2245,
+          4488
+        ],
+        "a": [
+          0,
+          2245,
+          4488
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "3e807c7f6366eafdcbea93c852317c752b0d5a9c4bc4660d0aa54915942f8add"
+    },
+    {
+      "session": "20261124_093014_a505f478",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c81262bacae664a93ce8a08a6475537d89730d6cad92bb4cdb985e84e4cf52f7"
+    },
+    {
+      "session": "20261124_094549_e1109780",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4487,
+        "a": 4487
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4485
+        ],
+        "a": [
+          0,
+          2243,
+          4485
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "a45f26e342be739164aa7005c8e46a012dd3fdf887705c119628238099c5ab20"
+    },
+    {
+      "session": "20261124_100129_5f04c5fd",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "5a0916a753290a6c22b31a5857696560708b1987fc5d0c2ae527d0c22246ca98"
+    },
+    {
+      "session": "20261124_101434_50409a1e",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4406,
+        "a": 4406
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2203,
+          4404
+        ],
+        "a": [
+          0,
+          2203,
+          4404
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "2f73913806878a12af852520e851c59943647bb14be7918b600cb82c83c17c8b"
+    },
+    {
+      "session": "20261124_102648_c8d16a7f",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "f0e506b2da53ad62009a3b75b54dba0d6ac5c63f356c80bf9b58a5b672184618"
+    },
+    {
+      "session": "20261124_104013_388bb91f",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "2b7fefdfc7f1ca2182f1a299b6ae7aa4ad36c08ca905cdf49a5d1f73d34f1067"
+    },
+    {
+      "session": "20261124_105311_628296e2",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9381b0632f4778bd35f7d4d78b9f1bbad4d337b88bc282ef8902da7d2ace67d0"
+    },
+    {
+      "session": "20261124_140703_3190c4f6",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4488,
+        "a": 4488
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4486
+        ],
+        "a": [
+          0,
+          2244,
+          4486
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "03089409d3d91d3c52d2ce36cc477b92171bc853c244a59ba416085d1039171b"
+    },
+    {
+      "session": "20261124_141939_9fc860a3",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4484,
+        "a": 4484
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4482
+        ],
+        "a": [
+          0,
+          2242,
+          4482
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "570d5daca3428d6d1338237bf255c10c2a3f3c5ff76ea798144a75252c269ffd"
+    },
+    {
+      "session": "20261124_143219_2358432a",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ed9d359aaf879d83469a2294f27acaab493b97a3e05896559df71d63b97888a1"
+    },
+    {
+      "session": "20261124_144230_9cb8688a",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6e7ad3c6d66ff144edd167b5d1fa2eb6290287bb604ea716bc18dd9d5b61461e"
+    },
+    {
+      "session": "20261124_145304_1de65658",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "97d885ba8b445220ef840deb04a817ad9dc5f94fc44201d1686d24fc47089eb7"
+    },
+    {
+      "session": "20261124_150407_d11cd4cb",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c1d73165b87eb6f1889ee440e0db6139aa3d3b1944ca801fd2eae8f6193ac99d"
+    },
+    {
+      "session": "20261124_151852_0f0bcfac",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6a7a360a29ea0a8aec1cdfb30cf6a047f9f0469b6741d2fb8f1399d8aa7181c3"
+    },
+    {
+      "session": "20261124_153311_4451e04b",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "a1d6520573e23b280761c10fa3aadc2e99a05bee08469353835d3e8a34f836ce"
+    },
+    {
+      "session": "20261124_154327_fe3e9beb",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "65aab08cef84765bf4d25ec791d1437d54ae9393ba98993a7b1bb22897604e21"
+    },
+    {
+      "session": "20261124_155512_398bf283",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4444,
+        "a": 4444
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2222,
+          4442
+        ],
+        "a": [
+          0,
+          2222,
+          4442
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "623f1fe40236e31e6bdad98c950d1e14bef583d18890b0fbef8b5f78bbbd3887"
+    },
+    {
+      "session": "20261124_160538_69ffe88c",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "fddbbe07d0e52533386765ca0d01005e1052155d266ce80307d0b9ac339297b9"
+    },
+    {
+      "session": "20261124_161755_bf10f30b",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "94e9deba51e43c0eae14dbe57df877993bc356144fa3bab797b01444546bda0e"
+    },
+    {
+      "session": "20261124_163738_7f3debe4",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4485,
+        "a": 4485
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2242,
+          4483
+        ],
+        "a": [
+          0,
+          2242,
+          4483
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "928f9df9f96639755c883a02b63e056ffd4859ff4461a78b00123a543628f0ee"
+    },
+    {
+      "session": "20261124_164908_c05659a9",
+      "day": "2026-11-24",
+      "frames": {
+        "b": 4486,
+        "a": 4486
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2243,
+          4484
+        ],
+        "a": [
+          0,
+          2243,
+          4484
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "afbec6b26a6862ce21182844e195bb66c6336574161026cb5eef147a15550326"
+    }
+  ],
+  "initial_saved_truth": [
+    {
+      "session": "20261123_080600_e9e2b3c4",
+      "truth_sha256": "6068c88a27d11e1738dcd6ad353aa3131d357f3f883d05d7c04795713b9bb26d",
+      "reviewed_source_seconds": 293.677,
+      "truth_crossings": 0
+    },
+    {
+      "session": "20261123_084132_1f71910d",
+      "truth_sha256": "7578fab838263f8e5871e2d21b326bc7572d280a14e830e0366418bdb8a3373f",
+      "reviewed_source_seconds": 299.832,
+      "truth_crossings": 0
+    },
+    {
+      "session": "20261123_085819_595608f3",
+      "truth_sha256": "1e0d87a0bf32d5f19e3e2dc028a20df6c21488e33c18ae89db94cefea8e4599e",
+      "reviewed_source_seconds": 299.939,
+      "truth_crossings": 0
+    },
+    {
+      "session": "20261123_091017_e8d44033",
+      "truth_sha256": "e48312a0968be7f74aa52c4c0d775eefa0710f26feeef1749629e300c038aee3",
+      "reviewed_source_seconds": 299.939,
+      "truth_crossings": 0
+    },
+    {
+      "session": "20261123_092154_c0ec67a4",
+      "truth_sha256": "0af3691c74784d1702a51b374f18d028c6369d920437fc66f2f6530aef90ba5a",
+      "reviewed_source_seconds": 299.927,
+      "truth_crossings": 0
+    }
+  ],
+  "initial_reviewed_source_seconds": 1493.314,
+  "initial_deferred_full_session": "20261123_082530_aaed4d5c",
+  "limits": [
+    "All 150 sampled interior images are visibly empty, not proof that the complete sessions or school days were empty. No attended day is certified.",
+    "Grille on B and changed roll/framing on A are input-domain observations, not measured P065 failures or calibrated physical poses. Registration was not reliable at every sample, particularly in different lighting.",
+    "Five frozen negative sessions, one fully deferred session; all other sessions remain unscored and must not be counted as negatives. The initial reviewer over-deferred normal off-screen doorway geometry; three independently adjudicated reviews used explicit installed-camera context.",
+    "Nov 16-19 confirmation predictions remain unopened. No real data used to train or tune."
+  ],
+  "decision": "prioritize_positive_error_diagnosis_over_more_empty_negative_review"
+}
