@@ -1,0 +1,275 @@
+{
+  "source_receipt_sha256": "f613fe11647b2f093b442b77f5a7c447224452b2a129a790af72147f3083d2e1",
+  "scope": "consumed synthetic runtime mask tracks, no fit",
+  "audit_share_min": 0.98,
+  "summary": {
+    "baseline": {
+      "exact": 7,
+      "fp": 1,
+      "fn": 0
+    },
+    "oracle_group": {
+      "exact": 7,
+      "fp": 1,
+      "fn": 0
+    },
+    "oracle_state": {
+      "exact": 1,
+      "fp": 12,
+      "fn": 0
+    },
+    "both": {
+      "exact": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "rows": [
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 1
+        },
+        "oracle_group": {
+          "entry": 0,
+          "exit": 1
+        },
+        "oracle_state": {
+          "entry": 0,
+          "exit": 2
+        },
+        "both": {
+          "entry": 0,
+          "exit": 1
+        }
+      },
+      "source_sha256": "0a7b2dc6063ebb252f310aae06cf1ca4ba6ffc505a83a231847ee92f6a246e90",
+      "tracks": 23,
+      "pure_audit_tracks": 19
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 1
+        },
+        "oracle_group": {
+          "entry": 2,
+          "exit": 1
+        },
+        "oracle_state": {
+          "entry": 2,
+          "exit": 1
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "source_sha256": "4605aa00967261ae2553726e55c30a48fc4fe1c7e3985d11d43064d8ec4f9e4e",
+      "tracks": 24,
+      "pure_audit_tracks": 17
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "truth": {
+        "entry": 2,
+        "exit": 0
+      },
+      "counts": {
+        "baseline": {
+          "entry": 2,
+          "exit": 0
+        },
+        "oracle_group": {
+          "entry": 2,
+          "exit": 0
+        },
+        "oracle_state": {
+          "entry": 6,
+          "exit": 0
+        },
+        "both": {
+          "entry": 2,
+          "exit": 0
+        }
+      },
+      "source_sha256": "e7c5b03ebb505d18c23112be61195555b14f1aefc033fd94b42309f41f9ae03f",
+      "tracks": 23,
+      "pure_audit_tracks": 20
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "truth": {
+        "entry": 1,
+        "exit": 0
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 0
+        },
+        "oracle_group": {
+          "entry": 1,
+          "exit": 0
+        },
+        "oracle_state": {
+          "entry": 3,
+          "exit": 0
+        },
+        "both": {
+          "entry": 1,
+          "exit": 0
+        }
+      },
+      "source_sha256": "e1bcfde5fc80bf80ac4db4123dc92f96da2967bfbc9b1c2dae99a0ff54067dd0",
+      "tracks": 17,
+      "pure_audit_tracks": 16
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 1,
+          "exit": 1
+        },
+        "oracle_group": {
+          "entry": 1,
+          "exit": 1
+        },
+        "oracle_state": {
+          "entry": 3,
+          "exit": 1
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "source_sha256": "52a7fe01d88bc3bc41e3a8fbe442424030421d39d79179e8521a9ad997bfbc86",
+      "tracks": 21,
+      "pure_audit_tracks": 18
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "truth": {
+        "entry": 0,
+        "exit": 2
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 2
+        },
+        "oracle_group": {
+          "entry": 0,
+          "exit": 2
+        },
+        "oracle_state": {
+          "entry": 0,
+          "exit": 3
+        },
+        "both": {
+          "entry": 0,
+          "exit": 2
+        }
+      },
+      "source_sha256": "f4704b631d328057c21f3d1fb3c73ae95114f875b3e0965cca8f882f711a18ae",
+      "tracks": 19,
+      "pure_audit_tracks": 18
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "truth": {
+        "entry": 0,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 0,
+          "exit": 1
+        },
+        "oracle_group": {
+          "entry": 0,
+          "exit": 1
+        },
+        "oracle_state": {
+          "entry": 0,
+          "exit": 1
+        },
+        "both": {
+          "entry": 0,
+          "exit": 1
+        }
+      },
+      "source_sha256": "fa7839bf4b68d00e617c26884d0ed077e0f5211b14837561cdf94b40cff61c47",
+      "tracks": 27,
+      "pure_audit_tracks": 23
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "counts": {
+        "baseline": {
+          "entry": 2,
+          "exit": 1
+        },
+        "oracle_group": {
+          "entry": 1,
+          "exit": 1
+        },
+        "oracle_state": {
+          "entry": 1,
+          "exit": 2
+        },
+        "both": {
+          "entry": 1,
+          "exit": 1
+        }
+      },
+      "source_sha256": "cc111c9cd769a49202d77b7302974c36e77899429859c9a254857722aff30249",
+      "tracks": 21,
+      "pure_audit_tracks": 19
+    }
+  ],
+  "schema_version": 1,
+  "kind": "passage_consumed_synthetic_jamb_state_group_factorial_diagnostic",
+  "date": "2026-11-24",
+  "decision": "joint_group_state_required_not_runtime_candidate",
+  "evaluation_stage": "consumed_synthetic_diagnostic_only",
+  "source_revision": "fc1496265063d1b221cae339b03865d371cd0c14",
+  "helper_sha256": "f564bb08892f039afa5b02c76c6c47f81a343d05c7b4c0d6029c5b62b5e75fbc",
+  "method": {
+    "baseline": "Reconstruct original per-direction maximum matching with cached classifier outputs and outside same-state dedupe edges, -300 to +3000ms compatibility. Exact counts reproduce all eight original arms.",
+    "oracle_group": "Replace original grouping with synthetic audit actor within camera and predicted state, only for tracks with actor share >=0.98. Unowned/mixed tracks remain independent. Different predicted states of same actor remain distinct.",
+    "oracle_state": "Assign pure tracks full synthetic actor-side state, retain original dedupe edges only when new states agree. Not a per-fragment physical state oracle; old dedupe edges are not recomputed.",
+    "both": "Apply both substitutions. No runtime use of actor truth.",
+    "credit": "Direction count errors, not settled event-time matching."
+  },
+  "reason": "Neither isolated oracle substitution reaches zero errors. Group oracle fixes original tight-pair counterflow FP but introduces FP on inside-extreme counterflow. Repeated full-actor state labels inflate counts when fragments remain separate. Both substitutions reach 8/8 exact. This supports joint local grouping and complete episode state instead of separate fragment-state classification and deduplication.",
+  "limitations": [
+    "Eight already consumed synthetic scenes, not independent validation.",
+    "Oracle grouping is within actor and state, not physical episode segmentation; all same-actor same-state fragments are collapsed.",
+    "Oracle state provides actor-level label rather than observable per-fragment state, and original edges are not recomputed. This is a diagnostic interaction, not a rigorous attainable upper bound.",
+    "No real footage used for parameter selection; P065 not compared in this probe."
+  ],
+  "next_action": "Test a joint camera-local episode representation that consumes anonymous foreground fragments before assigning approach/departure/closed-return state. Require matched controls and actual runtime mask observations; evaluate grouping purity and completeness separately from counts before new synthetic training."
+}
