@@ -23,12 +23,13 @@ _original_place=_r._place_actor_on_current_pose
 _root_position=_r._root_position
 _actor_mask_outputs=_r._actor_mask_outputs
 _state={}
+_target_actor='second'
 
 
 def _build_actor(spec,**kw):
     before=set(bpy.data.actions)
     value=_original_build(spec,**kw)
-    if spec['actor_id']=='second':
+    if spec['actor_id']==_target_actor:
         idle=[a for a in bpy.data.actions if a not in before and
               (a.name=='Idle_Loop' or a.name.startswith('Idle_Loop.'))]
         if len(idle)!=1:
@@ -158,6 +159,8 @@ def _place_actor_on_current_pose(**kw):
 
 
 def _render_multi_actor(raw,spec):
+    global _target_actor
+    _target_actor=spec.get('renderer',{}).get('contact_actor','second')
     _r.bpy=bpy; _r._build_actor=_build_actor; _r._actor_mask_outputs=_actor_mask_outputs
     _r._sample_action_poses=_sample_action_poses; _r._place_actor_on_current_pose=_place_actor_on_current_pose
     result=_r._render_multi_actor(raw,spec)

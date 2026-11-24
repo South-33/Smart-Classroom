@@ -26,6 +26,7 @@ def _render_multi_actor(raw,spec):
     # First traverse the actual renderer loop with the neutral lower-body pose.
     # Suppress pixel and mask output in both passes; no alternate physical clock.
     folder=Path(spec['output_dir']); ref=dict(spec,output_dir=str(folder/'neutral'))
+    trial._target_actor=spec.get('renderer',{}).get('contact_actor','second')
     original=trial._original_place; geometry=[]; offsets={}
     def measure(**kw):
         root=original(**kw); arm=kw['armature']; state=trial._state.get(arm.name)
@@ -42,7 +43,7 @@ def _render_multi_actor(raw,spec):
     _r.bpy=bpy; _r._build_actor=trial._build_actor; _r._actor_mask_outputs=_actor_mask_outputs
     _r._sample_action_poses=trial._sample_action_poses; _r._place_actor_on_current_pose=measure
     _r._render_multi_actor(raw,ref)
-    samples=next(a['trajectory']['samples'] for a in spec['actors'] if a['actor_id']=='second')
+    samples=next(a['trajectory']['samples'] for a in spec['actors'] if a['actor_id']==trial._target_actor)
     assert len(geometry)==len(samples)
     (folder/'neutral_geometry.json').write_text(json.dumps(dict(rows=geometry,offsets=offsets)),encoding='utf-8')
     schedule,diagnostic=solver.solve(samples,offsets,[r['hips'] for r in geometry],[r['lengths'] for r in geometry])
