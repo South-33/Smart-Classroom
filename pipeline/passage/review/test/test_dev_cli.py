@@ -446,6 +446,50 @@ def test_passage_job_falls_back_to_unversioned_helper(tmp_path):
     assert payload["experiment"]["freeze"]["helper_binding_match"] is True
 
 
+def test_passage_job_uses_explicit_frozen_paths_and_reports_local_completion(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    helper = checkout / "pipeline/passage/experiment/shared/acquire.py"
+    helper.parent.mkdir(parents=True)
+    helper.write_text("VALUE = 1\n", encoding="utf-8")
+    helper_sha = __import__("hashlib").sha256(helper.read_bytes()).hexdigest()
+    result_path = helper.parent / "output/acquisition.json"
+    receipts = checkout / "pipeline/passage/benchmark/receipts"
+    receipts.mkdir(parents=True)
+    freeze = receipts / "demo-v2-freeze-20261116.json"
+    freeze.write_text(json.dumps({
+        "helper_path": helper.relative_to(checkout).as_posix(),
+        "result_path": result_path.relative_to(checkout).as_posix(),
+        "bindings": {"helper_sha256": helper_sha},
+    }), encoding="utf-8")
+    subprocess.run(["git", "add", str(helper), str(freeze)], cwd=checkout, check=True)
+
+    def status():
+        result = subprocess.run(
+            [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+             "passage-job", "demo-v2"],
+            cwd=checkout, capture_output=True, text=True, timeout=15,
+        )
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
+
+    ready = status()
+    assert ready["disposition"] == "ready_to_run"
+    assert ready["experiment"]["helper"]["path"] == helper.relative_to(checkout).as_posix()
+    assert ready["experiment"]["freeze"]["helper_binding_match"] is True
+
+    helper.unlink()
+    drift = status()
+    assert drift["disposition"] == "binding_drift"
+    assert drift["experiment"]["freeze"]["helper_binding_match"] is False
+
+    result_path.parent.mkdir()
+    result_path.write_text(json.dumps({"decision": "source_acquired"}), encoding="utf-8")
+    complete = status()
+    assert complete["disposition"] == "read_result"
+    assert complete["result"]["decision"] == "source_acquired"
+    assert complete["result"]["path"] == result_path.relative_to(checkout).as_posix()
+
+
 def test_review_catalog_returns_the_full_blind_day(tmp_path):
     checkout = _review_checkout(tmp_path, r'''
 function Invoke-CurrentRemotePython {

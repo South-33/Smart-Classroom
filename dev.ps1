@@ -704,6 +704,27 @@ function Invoke-PassageJobStatus {
         $resultFile = Find-PassageResultFile $jobAction
     }
 
+    $freezeFile = $discoveredFreezeFile
+    $freezeJson = $null
+    if ($jobAction -and -not $freezeFile -and (Test-Path -LiteralPath $receipts -PathType Container)) {
+        $freezeFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction-freeze-*.json" |
+            Sort-Object Name -Descending | Select-Object -First 1
+    }
+    if ($freezeFile) {
+        try {
+            $freezeJson = Get-Content -LiteralPath $freezeFile.FullName -Raw | ConvertFrom-Json
+        }
+        catch {
+            $freezeJson = $null
+        }
+        if (-not $resultFile -and $freezeJson.result_path) {
+            $localResult = Join-Path $repoRoot ([string]$freezeJson.result_path)
+            if (Test-Path -LiteralPath $localResult -PathType Leaf) {
+                $resultFile = Get-Item -LiteralPath $localResult
+            }
+        }
+    }
+
     $resultSummary = $null
     if ($resultFile) {
         try {
@@ -794,13 +815,6 @@ function Invoke-PassageJobStatus {
 
     $experimentState = $null
     if ($jobAction) {
-        $freezeFile = $discoveredFreezeFile
-        if (-not $freezeFile -and (Test-Path -LiteralPath $receipts -PathType Container)) {
-            $freezeFile = Get-ChildItem -LiteralPath $receipts -File -Filter "$jobAction-freeze-*.json" |
-                Sort-Object Name -Descending |
-                Select-Object -First 1
-        }
-
         $exactExperimentStem = $jobAction.Replace('-', '_')
         $baseExperimentStem = (($jobAction -replace '-v\d+$', '').Replace('-', '_'))
         $helperCandidates = @(@(
@@ -808,11 +822,16 @@ function Invoke-PassageJobStatus {
             "pipeline/passage/experiment/$baseExperimentStem/probe.py"
         ) | Select-Object -Unique)
         $helperRelative = $helperCandidates[-1]
-        foreach ($candidate in $helperCandidates) {
-            $candidatePath = Join-Path $repoRoot ($candidate.Replace('/', '\'))
-            if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
-                $helperRelative = $candidate
-                break
+        if ($freezeJson.helper_path) {
+            $helperRelative = [string]$freezeJson.helper_path
+        }
+        else {
+            foreach ($candidate in $helperCandidates) {
+                $candidatePath = Join-Path $repoRoot ($candidate.Replace('/', '\'))
+                if (Test-Path -LiteralPath $candidatePath -PathType Leaf) {
+                    $helperRelative = $candidate
+                    break
+                }
             }
         }
         $helperPath = Join-Path $repoRoot ($helperRelative.Replace('/', '\'))
@@ -832,18 +851,12 @@ function Invoke-PassageJobStatus {
             $freezeRelative = $freezeFile.FullName.Substring($repoRoot.Length + 1).Replace('\', '/')
             $trackedFreeze = @(& git -C $repoRoot ls-files -- $freezeRelative 2>$null)
             $freezeTracked = $trackedFreeze.Count -gt 0
-            try {
-                $freezeJson = Get-Content -LiteralPath $freezeFile.FullName -Raw | ConvertFrom-Json
-                if ($freezeJson.bindings -and $freezeJson.bindings.helper_sha256) {
-                    $freezeHelperSha = ([string]$freezeJson.bindings.helper_sha256).ToLowerInvariant()
-                }
-            }
-            catch {
-                $freezeHelperSha = $null
+            if ($freezeJson.bindings -and $freezeJson.bindings.helper_sha256) {
+                $freezeHelperSha = ([string]$freezeJson.bindings.helper_sha256).ToLowerInvariant()
             }
         }
 
-        $helperBindingMatch = if ($freezeHelperSha -and $helperSha) { $freezeHelperSha -eq $helperSha } else { $null }
+        $helperBindingMatch = if ($freezeHelperSha) { $freezeHelperSha -eq $helperSha } else { $null }
         $sameActionRunning = $process -and $canonicalLockAction -eq $jobAction
         $lifecycle = if ($resultFile) {
             "finished"
