@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov17_confirmation_batch06_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_corridor_negative_truth",
+  "selection": "Next chronologically selected geometry-qualified recording after batch 05; no activity or prediction selection.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch06_20261125.json",
+  "manifest_sha256": "a9e263edf51d5e920236d1f4b230865c70e7649cc73a2845d18d598d98c4fdbc",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "407bba91f8531055d4763672b6ce71de18ff10cf7c212eaafa815e0cda4d6dae",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261117_142409_216b6be7",
+      "review_sha256": "42fa15652337bb624c456b601d5471b0dc99bf98712479e9e64a33c447f4a26f",
+      "safe_inspection_sha256": "1c60b5c86288fa904c439d6ea23f5ff74043216fe3fb445cc281648fdb389ff3",
+      "review_media_sha256": "66137fcc0a549a77855c58568e1c010dff4fce2f04511e6733ab89e99f061b7e",
+      "source_timing_sha256": "9a642ca45ed62879d357033ab3c4efab516fd1cabf9111c215ee42cbdf4d1fd3",
+      "source_frames": 3794,
+      "source_elapsed_seconds": 248.491726,
+      "inspected_source_frame_bounds": [
+        1,
+        3762
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 2,
+      "minimum_measured_source_fps": 15.264089718625078,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_142409_216b6be7_blind.json",
+      "truth_sha256": "8c57a7d1ac2b2d087783f8dca38cf05e7fc213888807d9c34d6adcd2320bdd85",
+      "labeled_media_seconds": 250.8,
+      "recorded_timestamp_span_seconds": 250.732,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "9b1063b2de89b0e0ef96d190b0299688b5c0f7fb7fe04603c83de375c937ac9d",
+        "camera_B.samples.jsonl.gz": "a3028ce249d8af9e4ceae9618e9a17d98397637c26eef7ddf022d941cb04b711",
+        "report.json": "9e352f264bdffe8a8bb28b0acfc2479f6f21542724a98e7adf5d929d1cde113d"
+      },
+      "independent_inspected_source_frame_bounds": [
+        1,
+        3793
+      ],
+      "deferred_tail_source_frame_bounds": [
+        3763,
+        3793
+      ],
+      "occupied_classroom": false
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 250.8,
+    "occupied_classroom_sessions": 0
+  },
+  "limits": [
+    "The coordinator conservatively excludes frames 3763-3793 because a pedestrian is in motion at the end of the recording. Only frames 1-3762 certified. No predictions opened.",
+    "No confirmed attended day or positive crossing. Labeled media duration differs from recorder elapsed time; both clocks retained. Earlier two recordings retain metadata exposure caveat."
+  ]
+}
