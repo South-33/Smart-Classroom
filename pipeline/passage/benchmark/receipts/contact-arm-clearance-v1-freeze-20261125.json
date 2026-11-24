@@ -1,0 +1,96 @@
+{
+  "kind": "passage_contact_arm_clearance_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/clearance_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/arm-clearance-v1/v1.json",
+  "bindings": {
+    "helper_sha256": "dfe1ec471d0c8989bf8488cc8b97b323e25541a5ed14d3630b5de316ce9ed219",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\contact-triplet-joint-v1-freeze-20261125.json": "b6d7e2a633bb1ece7f3a754d1f06c86f536e552c67cc8e1ebef55afe0a4092b2",
+      "pipeline\\passage\\benchmark\\receipts\\contact-triplet-joint-v1-result-20261125.json": "0c4e19a77069bf90aae106643203fbe4db351f7c3a9fe9e1fc5f7635f8e4a82c",
+      "pipeline\\passage\\benchmark\\receipts\\surface-cache-workflow-v1-result-20261125.json": "e214e85ef06b3325d8597074fd022bf5794aba5d0172b5590bb868268f43e6fa",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\v1.json": "ac3432e7a73fb2967f3bbd36aeff357c17052712f6599e776fe38192e6c9167e",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline\\passage\\training\\inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\renderer_trial.py": "3e462abbb9496746de5a3feef029307e4fd156b904e0da6ff921f64a496c29d3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\joint_replay.py": "fc8963ac01e3965918654b6eb98383d37f3802202e88ab54af6eb3fe862ec32b",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\joint_gate.py": "82710dacd7c7f00ea9ac0788d0ac8fb6ac1b3594646c9a0ba6eea33fcd4a8292",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\contact_gate.py": "3da62d93ffcaba37b0d942f3998a1cbe2c36cc28170dbc74f8bddb5a54b8d907",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\arm_clearance.py": "5b30e7842cc71f2d8b2030def05a5baa50a7eecf4e90befb4301d4b8a38c81eb",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_arm_clearance.py": "56a59ac3b08cc58abed2d7c0f7eab6c5cbc86fc69a55d133ec3574399ce4b112",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_joint_probe.py": "8371b4cadd5ed55f4f120891f6d226a4ec45a087b30fff83a62044f9ca895c6d",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\retreat\\joint-spec.json": "187917afef381354df68a0ca0157de5a8ef76399dd6db87e642831532d7ed16e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\arm-clearance-v1\\retreat\\render-spec.json": "a6dfadbdf11ec1a4fd56bbbfcbe7f2c16b0622697d49690de5ad218c31a343d8",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\retreat\\geometry\\boundaries.json": "1740ff70bb1a64a929729ea25606aedab7b8f040ca307a6f6741fa15b4b4cc6c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\rendered\\render-manifest.json": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-visual-v1\\clip-2\\inspection\\geometry.json": "c614748a9dbd0df75dcdae4958c3b1846f117dc3031ea01ed21272d0e82d7ed4",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\shared-first\\geometry\\neutral_geometry.json": "a3cbbee990159e9f86c5ab57e5a48bc56a8836142b0c04f557c283091f1e38dc",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\shared-first\\geometry\\schedule.json": "d03e310e68bc4c2faa51272dc47eb4609c3a7dc23ddeb314c673209465aa7670",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\visual-v2\\inspection\\geometry.json": "ac115487e3da671f686981e5fd61d61d4b1b20cc83ce299f1693f80ace477622",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\regression\\geometry\\neutral_geometry.json": "8077f08b1cb8eb7fffeefb4d4bac941a0de2ca52d1a5f312fae6823a75e779b4",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\regression\\geometry\\schedule.json": "ba9932746672357e90affd5c1cd998400837337390bd202240a06a680b96b49d",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-25cm\\joint-spec.json": "36e6351a2213e20164026a2a54242346b169106ea11cdef495468085d7e7e477",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\arm-clearance-v1\\return-25cm\\render-spec.json": "d331aee6c206016fc8553252cb69e696c01d21ec18c639fc44c35c7a8cd23a17",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-25cm\\geometry\\boundaries.json": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-25cm\\rendered\\render-manifest.json": "05bc1a173d21b8c5ee425fd2ca0c0a2aa33017fe7662fe6770ad5a3f2d3362f5",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-visual-v1\\clip-3\\inspection\\geometry.json": "fadc125d3994e8a2789b811026de422dca6e6b5a3fdce1ed0e9fc004defbeb75",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-25cm\\geometry\\neutral_geometry.json": "4e3a04bc7d36884ab07e5c2270cc599b130f12f91860075276e46ba7d150abcf",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-25cm\\geometry\\schedule.json": "dfe0bef2f3f22249df9e0ce3a874c8af7d4d7db3e5247d2f4a9ca87f6efd6003",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-45cm\\joint-spec.json": "206aab3eccd0fa6368b65e88da8a614da14defda749b449aaa1ca6de250700b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\arm-clearance-v1\\return-45cm\\render-spec.json": "4c31e0116e766bc1bbc5d9c6123c80572ed242c1ea81529c31542ca6801082ea",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-45cm\\geometry\\boundaries.json": "0d54c262d6c3503c38babb0ba2b0042f04c964e905f8c09bdd025376ca3d54bd",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\return-45cm\\rendered\\render-manifest.json": "96c5e4eec3a4043ef651e93494b9652889505108d04a7b93f988c0ac90c00d79",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-visual-v1\\clip-1\\inspection\\geometry.json": "afb95de1a989076d982135f6346e2b76f4de167f5cd11073a0ad2e214dfa7c4a",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-45cm\\geometry\\neutral_geometry.json": "f6188a13676a3029f8f7aaa5fdd4bc208ef1464cd1c7fb830e0433c16807d8ce",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\triplet-v1\\return-45cm\\geometry\\schedule.json": "fcbb427453c013944d1dd362b2b9a1d37574ec86b43cf4fe748e7f759b8506eb"
+    }
+  },
+  "cases": [
+    {
+      "name": "retreat",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+      "manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "contact_sha256": {
+        "first": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+        "second": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054"
+      },
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/arm-clearance-v1/retreat/render-spec.json",
+      "spec_sha256": "a6dfadbdf11ec1a4fd56bbbfcbe7f2c16b0622697d49690de5ad218c31a343d8",
+      "old_boundary_path": "pipeline/passage/experiment/contact_stepping/output/joint-v1/retreat/geometry/boundaries.json",
+      "old_boundary_sha256": "1740ff70bb1a64a929729ea25606aedab7b8f040ca307a6f6741fa15b4b4cc6c"
+    },
+    {
+      "name": "return-25cm",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-25cm/rendered/render-manifest.json",
+      "manifest_sha256": "05bc1a173d21b8c5ee425fd2ca0c0a2aa33017fe7662fe6770ad5a3f2d3362f5",
+      "contact_sha256": {
+        "first": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+        "second": "f617a3c65b67725fd30e52ca3777c8a19b0914944e432721a37b0910d4a2906e"
+      },
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/arm-clearance-v1/return-25cm/render-spec.json",
+      "spec_sha256": "d331aee6c206016fc8553252cb69e696c01d21ec18c639fc44c35c7a8cd23a17",
+      "old_boundary_path": "pipeline/passage/experiment/contact_stepping/output/joint-v1/return-25cm/geometry/boundaries.json",
+      "old_boundary_sha256": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743"
+    },
+    {
+      "name": "return-45cm",
+      "manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-45cm/rendered/render-manifest.json",
+      "manifest_sha256": "96c5e4eec3a4043ef651e93494b9652889505108d04a7b93f988c0ac90c00d79",
+      "contact_sha256": {
+        "first": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+        "second": "47d1b291c6ac6ee4af54ba02b4cb3c85534a392c9cc2a3cdf5ba454a4b2711f4"
+      },
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/arm-clearance-v1/return-45cm/render-spec.json",
+      "spec_sha256": "4c31e0116e766bc1bbc5d9c6123c80572ed242c1ea81529c31542ca6801082ea",
+      "old_boundary_path": "pipeline/passage/experiment/contact_stepping/output/joint-v1/return-45cm/geometry/boundaries.json",
+      "old_boundary_sha256": "0d54c262d6c3503c38babb0ba2b0042f04c964e905f8c09bdd025376ca3d54bd"
+    }
+  ],
+  "scope": "Three consumed matched scenes; geometry only. Preserve exact roots, phases, support schedules and optics; change arm bone basis toward authored idle only inside neighbor-distance envelope.",
+  "bet": "Reduce swing of both actors near a neighbor, motivated by all 277 attributed triangle pairs in representative 25 cm return. Smoothstep from zero at >=0.95m to full idle at <=0.70m, fixed before execution. Targets source prerequisite for 31 two-sided misses and 17 duplicate/wrong-direction FP; recoverable fraction unknown. Competing explanation: physical spacing is insufficient even with neutral arm pose.",
+  "gate": "All native camera boundaries, unchanged clock/root/provenance, exact six contact files and all nine checks per actor-scene; actor surface intersection counts zero at all 267 ticks; exact mesh hashes between both camera boundaries and no mesh differences outside proximity envelope. At least one changed tick per scene. Original isolated mesh mismatches inside envelope expected, require new independently reviewed references before source acceptance. Failure rejects mechanism; inspect cause and pivot to physical clearance rather than repeat envelope sweeps. No proof of continuous/self/scenery collision or gait, no pixels or fitting."
+}
