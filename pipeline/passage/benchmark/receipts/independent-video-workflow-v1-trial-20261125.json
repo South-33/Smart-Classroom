@@ -1,0 +1,42 @@
+{
+  "kind": "passage_independent_video_workflow_trial",
+  "purpose": "One already-consumed synthetic inspection clip to qualify native tool trace and verified cache. Not a source selection or new real truth review.",
+  "prompt": "Watch @review.mp4 in full using the native video viewer. Do not run commands, read other files or edit files. This synthetic inspection-only view tracks the anonymous mannequin in XY over a neutral floor. It is slowed to half speed and F denotes source tick. Independently judge initial stationary pose, final stationary pose, walking start and stop transitions, and direction reversal as credible, implausible, or uncertain. Inspect both feet and ground contact; report visible defects and approximate frame bounds. A tracking camera over a neutral floor cannot establish exact foot sliding. Do not infer crossing truth or installed-camera observability. Distinguish clearly what can and cannot be seen.",
+  "model": "gemini-3.8-flash-medium",
+  "effort": "medium",
+  "schema": {
+    "path": "pipeline/passage/experiment/contact_stepping/output/visual-v2/visual-review/schema.json",
+    "sha256": "fa196241bd291f51cc59fd41aada13e1f55d90fcd1785e0b36ae6446541c17c1"
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/visual-v2/review.mp4",
+        "sha256": "c19c86d1395312d64186c4a9ec8e3f47889f2b472deb21f30b5416bf634fe9fd"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-stepping-v2-visual-result-20261125.json",
+          "sha256": "38fd8ee97d5e3f4641f1c8c7672764fd58fa21d1f7e8f03ba9e4349accc1a338"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/visual-v2/v2.json",
+          "sha256": "020f768e01a1ed099a6b26bf08ff544da137e48e17a9c6c13958caf18e0b2b27"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/visual-v2/visual-coordinator.json",
+          "sha256": "60b133f0c4ee04c276d17dd2e65a30755d8ed69f5ff4ec2800c6a6b7cc9a1337"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "401d34580b0be2b8ff3d7ec3f17121f449fcef36bff3778a27e329420494762c"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    }
+  ]
+}
