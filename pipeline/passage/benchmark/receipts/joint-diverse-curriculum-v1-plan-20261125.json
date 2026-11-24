@@ -1,0 +1,90 @@
+{
+  "kind": "passage_joint_diverse_curriculum_v1_source_plan",
+  "date": "2026-11-25",
+  "decision": "freeze_new_physical_source_before_rendering",
+  "plan_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "bindings": {
+    "helper_sha256": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+    "dependencies": {
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/dense_endpoint_inputs.py": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84"
+    },
+    "assets": {
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6"
+    },
+    "segmenter_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+    "compact_control_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76"
+  },
+  "summary": {
+    "train": {
+      "arms": {
+        "positive": 32,
+        "retreat": 32,
+        "counterflow": 32,
+        "negative": 8
+      },
+      "events": {
+        "entry": 80,
+        "exit": 80
+      },
+      "same_frame_positive": 4,
+      "layouts": 40
+    },
+    "validation": {
+      "arms": {
+        "positive": 12,
+        "retreat": 12,
+        "counterflow": 12,
+        "negative": 4
+      },
+      "events": {
+        "entry": 30,
+        "exit": 30
+      },
+      "same_frame_positive": 1,
+      "layouts": 16
+    }
+  },
+  "min_static_clearance_m": 0.28,
+  "min_pair_clearance_m": 0.5813431650282657,
+  "unique_physical_worlds": 144,
+  "checks": {
+    "all_specs_hash_verified": true,
+    "physical_events_reproduced": true,
+    "matched_preflight_pass": true,
+    "exact_split_layout_separation": true,
+    "exact_world_separation": true,
+    "swept_disk_clearance_pass": true,
+    "no_render_outputs_exist": true
+  },
+  "comparison": {
+    "control": "unchanged compact joint model trained on all 96 historical matched arms",
+    "matched_diversity": "same architecture and recipe trained on the 96 new matched training arms",
+    "expanded": "same architecture and recipe trained on historical 96 plus all 104 new training scenes",
+    "validation": "all 40 new validation scenes, 60 physical events; no training or tuning on validation",
+    "event_tolerance_ms": 500,
+    "gate": {
+      "event_tp_min": 56,
+      "event_fp_max": 2,
+      "event_fn_max": 4,
+      "exact_scene_min": 34,
+      "standalone_negative_fp_max": 0,
+      "simultaneous_positive_both_matched": true
+    },
+    "switch": "If neither new fit materially improves over historical control and passes gate, stop scaling this source recipe and test physically normalized or motion inputs. Any pass requires independent synthetic settled P065 comparison before real transfer."
+  },
+  "limitations": "Physical paths are scripted, with 0.20m disk clearance, not full mesh collision or optical calibration. Camera origins fixed; yaw/FOV/pitch vary within a synthetic reference envelope. Exact layout/world separation is not statistical independence; training and validation intentionally interleave optical regimes. No rendered visibility, perception, or accuracy evidence yet. Model training freeze must bind completed RGB/mask sources and observations before fitting. No production action."
+}
