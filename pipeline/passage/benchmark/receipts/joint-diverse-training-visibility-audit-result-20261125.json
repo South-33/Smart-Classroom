@@ -1,0 +1,36 @@
+{
+  "kind": "passage_joint_diverse_training_visibility_audit",
+  "date": "2026-11-25",
+  "decision": "continue_frozen_diversity_comparison",
+  "evaluation_stage": "training_only_observation_coverage_diagnostic",
+  "bindings": {
+    "helper_sha256": "27ff9a3ecc6b62555633f11938fd0afb6525763d62a454b382c9b4f9e37b6801",
+    "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca"
+  },
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/training-visibility-audit.json",
+  "result_sha256": "f2a5b6795f6cb6ebec8184b8f9bb939f4ead36c7ad539f26a2d927c07d0d4403",
+  "scope": "All three arms of train-00 and train-29, selected as the first two fully acquired matched groups, both simultaneous positive cases. Frozen training source and observation checkpoint hashes verified. No validation or real predictions opened, no fit or selection.",
+  "method": "Within the fixed compact field's +/-3875 ms receptive field around each physical crossing (or matched positive reference for retreat), count nonempty renderer-owned visible masks and predicted masks credited to the actor by the existing largest-overlap audit. Count distinct credited actors in the same frame; use the historical 0.5 and 0.98 predicted-mask actor-share levels descriptively. No credit is a runtime input.",
+  "summary": {
+    "scenes": 6,
+    "crossings": 10,
+    "retreats": 2,
+    "expected_side_windows": 24,
+    "visible_actor_camera_frames": 718,
+    "credited_actor_camera_frames_0_5": 716,
+    "credited_actor_camera_frames_0_98": 177,
+    "min_visible_frames_per_window": 28,
+    "min_credited_frames_per_window_0_5": 28,
+    "min_credited_frames_per_window_0_98": 2,
+    "unexpected_side_visible_actor_frames": 0,
+    "max_crossing_gap_ms_visible": 750,
+    "max_crossing_gap_ms_credit_0_5": 875,
+    "positive_pairs_with_distinct_credited_instances_before_and_after": 2,
+    "positive_pair_frames_credit_0_5": {
+      "train-00": {"outside_before": 28, "inside_after": 28},
+      "train-29": {"outside_before": 29, "inside_after": 30}
+    }
+  },
+  "reason": "Missing detections or complete actor fragmentation do not explain the observed training cases: both positive pairs have simultaneous distinct instance evidence, and both retreat actors have same-side return evidence. Counterflow conserves per-side target count, so count change alone cannot distinguish its directions. Physical observation gaps remain even with perfect visible masks. Proceed with the frozen diversity comparison; if it fails, prefer geometry-normalized temporal/motion evidence over another decoder threshold sweep.",
+  "limitations": "Six scripted training scenes, both with simultaneous entry positives, are not representative of all fresh layouts or real footage. Actor-share credit measures dominant overlap of a predicted mask, not pixel recall, instance AP, runtime identity or learned event accuracy. Strict 0.98 credit is much less frequent; shape fidelity remains a competing explanation. No gate opened and no claim of accuracy improvement. The full acquisition job continues unchanged."
+}
