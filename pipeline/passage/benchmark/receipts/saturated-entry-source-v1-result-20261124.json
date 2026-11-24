@@ -1,0 +1,528 @@
+{
+  "schema_version": 1,
+  "kind": "passage_saturated_entry_source_adequacy_result",
+  "date": "2026-11-24",
+  "decision": "source_adequate_for_frozen_settlement_only_development",
+  "source_revision": "bd41728b64fc90daa6d3eae86362ae351e67bdf0",
+  "freeze_sha256": "3cb21ec7a4adce2ff45180478a1234065f498cba42b30c350575cb14ef039867",
+  "helper_sha256": "321711007f17dde292d411eda2b0c5785adb2c0ffb124f34ceb2462581acc7f7",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "local_full_result_sha256": "802a70ef6a74f60675d569badd4c584f692643bc1d17d4d0b9473d5b1c3a0d95",
+  "source": "Matched physical JuPedSim entry/retreat; 20 shared classroom occupants, varied heights, two small peer motions, clear aisle; installed geometry, normal synthetic detector, TrackTrack and cadence. No alternate decoder.",
+  "criterion": {
+    "minimum_expired_saturation_witness_truths": 2,
+    "minimum_saturated_negative_worlds": 2
+  },
+  "summary": {
+    "tp": 2,
+    "fp": 1,
+    "fn": 4,
+    "witness_truths": 2,
+    "inside_saturated_samples": 1201,
+    "saturated_negative_worlds": 5,
+    "saturated_positive_worlds": 5
+  },
+  "rows": [
+    {
+      "world_id": "saturated-entry-source-v1-00-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-00-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 4961.066340645675
+        }
+      ],
+      "observable_truths": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 12,
+      "inside_saturated_samples": 61,
+      "samples": 216,
+      "inside_saturated_fraction": 0.2824074074074074,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 0,
+      "arm": "entry",
+      "seconds": 3.811240799994266,
+      "physical_sha256": "36bb8ba5a9294aa5196e9d790135d1e4f9531d64743e4b8f47dcccf64b619017",
+      "hidden_rise_count": 19
+    },
+    {
+      "world_id": "saturated-entry-source-v1-00-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "inside_max": 12,
+      "inside_saturated_samples": 73,
+      "samples": 216,
+      "inside_saturated_fraction": 0.33796296296296297,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 0,
+      "arm": "retreat",
+      "seconds": 3.6033618000001297,
+      "physical_sha256": "9a32a7e896be00067194aae034346297b0a831d1bfa8385f8112317e56dff03b",
+      "hidden_rise_count": 26
+    },
+    {
+      "world_id": "saturated-entry-source-v1-01-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-01-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 5381.964895514806
+        }
+      ],
+      "observable_truths": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "inside_max": 16,
+      "inside_saturated_samples": 147,
+      "samples": 220,
+      "inside_saturated_fraction": 0.6681818181818182,
+      "witnesses": [
+        {
+          "truth_index": 0,
+          "proposal": {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.816821,
+            "evidence_timestamp_ms": 5568.278,
+            "decision_timestamp_ms": 6333.548,
+            "observed_at_ms": 8602.588
+          },
+          "hidden_rises": [
+            {
+              "role": "inside",
+              "ms": 5467.900963665831,
+              "before": 15,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 5667.444649664002,
+              "before": 11,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 5867.581686242867,
+              "before": 10,
+              "after": 12
+            },
+            {
+              "role": "inside",
+              "ms": 6202.6338707239565,
+              "before": 10,
+              "after": 11
+            },
+            {
+              "role": "inside",
+              "ms": 6333.548329911535,
+              "before": 11,
+              "after": 12
+            },
+            {
+              "role": "inside",
+              "ms": 6600.2593461282095,
+              "before": 12,
+              "after": 13
+            },
+            {
+              "role": "inside",
+              "ms": 6802.759060408497,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 6869.92666076368,
+              "before": 14,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 7070.604919673148,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 7204.685624609569,
+              "before": 14,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 7470.096806101719,
+              "before": 15,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 7602.139363705649,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 7938.731604484993,
+              "before": 13,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 8201.433253343155,
+              "before": 13,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 8333.594821630111,
+              "before": 13,
+              "after": 15
+            }
+          ]
+        }
+      ],
+      "witness_truths": 1,
+      "pair": 1,
+      "arm": "entry",
+      "seconds": 3.72379770000407,
+      "physical_sha256": "9f0ce5ba2be9bca7b34441fa68d7793c433bc350ddee0d80bad2ec3a6eccfa61",
+      "hidden_rise_count": 48
+    },
+    {
+      "world_id": "saturated-entry-source-v1-01-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 16,
+      "inside_saturated_samples": 147,
+      "samples": 221,
+      "inside_saturated_fraction": 0.665158371040724,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 1,
+      "arm": "retreat",
+      "seconds": 3.99701990000176,
+      "physical_sha256": "a9cce2c46701f436437a8ff89ba03e4bd03561000db0d5c5d4ce6c700bac6581",
+      "hidden_rise_count": 49
+    },
+    {
+      "world_id": "saturated-entry-source-v1-02-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-02-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 4600.6851092286715
+        }
+      ],
+      "observable_truths": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "inside_max": 15,
+      "inside_saturated_samples": 148,
+      "samples": 213,
+      "inside_saturated_fraction": 0.6948356807511737,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 2,
+      "arm": "entry",
+      "seconds": 3.437979800000903,
+      "physical_sha256": "c66bdf4ae46da749d48dc898e28d648344e69a8a0862487519cc2feb3c4d3764",
+      "hidden_rise_count": 51
+    },
+    {
+      "world_id": "saturated-entry-source-v1-02-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 16,
+      "inside_saturated_samples": 148,
+      "samples": 213,
+      "inside_saturated_fraction": 0.6948356807511737,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 2,
+      "arm": "retreat",
+      "seconds": 4.160504499996023,
+      "physical_sha256": "9645882629d21b3e73a96bd754ec415f828c5030e7bd2ddb553e1d2f276b30c1",
+      "hidden_rise_count": 52
+    },
+    {
+      "world_id": "saturated-entry-source-v1-03-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-03-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 3950.1226398101285
+        }
+      ],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "inside_max": 4,
+      "inside_saturated_samples": 0,
+      "samples": 205,
+      "inside_saturated_fraction": 0.0,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 3,
+      "arm": "entry",
+      "seconds": 3.325100800000655,
+      "physical_sha256": "19a4b93b68754dd1d75cd880e3fe118c51b86c2405fd4ee8bc5884e91532687f",
+      "hidden_rise_count": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-03-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 4,
+      "inside_saturated_samples": 0,
+      "samples": 205,
+      "inside_saturated_fraction": 0.0,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 3,
+      "arm": "retreat",
+      "seconds": 3.0864237999994657,
+      "physical_sha256": "759bbfdd16ffc0df09f17a8399ce6368554b01292df681cf744670010496e89f",
+      "hidden_rise_count": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-04-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-04-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 4174.401169891768
+        }
+      ],
+      "observable_truths": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "inside_max": 17,
+      "inside_saturated_samples": 148,
+      "samples": 214,
+      "inside_saturated_fraction": 0.6915887850467289,
+      "witnesses": [
+        {
+          "truth_index": 0,
+          "proposal": {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.812765,
+            "evidence_timestamp_ms": 4371.429,
+            "decision_timestamp_ms": 5137.235,
+            "observed_at_ms": 7406.932
+          },
+          "hidden_rises": [
+            {
+              "role": "inside",
+              "ms": 4336.496416428913,
+              "before": 15,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 4469.460895568045,
+              "before": 14,
+              "after": 16
+            },
+            {
+              "role": "inside",
+              "ms": 5004.567040705015,
+              "before": 12,
+              "after": 13
+            },
+            {
+              "role": "inside",
+              "ms": 5137.235434967599,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 5338.378726856323,
+              "before": 13,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 5471.080483489832,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 5741.1372913472715,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 6073.290043509716,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 6406.622298824058,
+              "before": 11,
+              "after": 13
+            },
+            {
+              "role": "inside",
+              "ms": 6473.477034753086,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 6670.323381824261,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 6803.817248535582,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 7004.118936637231,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 7072.673902283846,
+              "before": 14,
+              "after": 15
+            },
+            {
+              "role": "inside",
+              "ms": 7207.134653561044,
+              "before": 13,
+              "after": 14
+            },
+            {
+              "role": "inside",
+              "ms": 7273.774189807862,
+              "before": 14,
+              "after": 15
+            }
+          ]
+        }
+      ],
+      "witness_truths": 1,
+      "pair": 4,
+      "arm": "entry",
+      "seconds": 3.770378699999128,
+      "physical_sha256": "7963169f14e32eec4bf5e9a79017c7d043851af80beecb9a4ebe064df33c0686",
+      "hidden_rise_count": 52
+    },
+    {
+      "world_id": "saturated-entry-source-v1-04-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 17,
+      "inside_saturated_samples": 148,
+      "samples": 214,
+      "inside_saturated_fraction": 0.6915887850467289,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 4,
+      "arm": "retreat",
+      "seconds": 3.4713967999996385,
+      "physical_sha256": "d062a34ae4fcaa6c0bf3148df0bf578e112fc8ebb401455081ac764048c0203b",
+      "hidden_rise_count": 55
+    },
+    {
+      "world_id": "saturated-entry-source-v1-05-entry",
+      "truth": [
+        {
+          "world_id": "saturated-entry-source-v1-05-entry",
+          "family": "saturated_entry_source",
+          "actor_id": "target",
+          "direction": "entry",
+          "timestamp_ms": 3847.3877830823185
+        }
+      ],
+      "observable_truths": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 10,
+      "inside_saturated_samples": 57,
+      "samples": 199,
+      "inside_saturated_fraction": 0.2864321608040201,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 5,
+      "arm": "entry",
+      "seconds": 2.72632010000234,
+      "physical_sha256": "0b606f7d32c0f0477ba308854154e3951f83223113dd8f5a30d83abda3838f83",
+      "hidden_rise_count": 22
+    },
+    {
+      "world_id": "saturated-entry-source-v1-05-retreat",
+      "truth": [],
+      "observable_truths": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "inside_max": 11,
+      "inside_saturated_samples": 124,
+      "samples": 200,
+      "inside_saturated_fraction": 0.62,
+      "witnesses": [],
+      "witness_truths": 0,
+      "pair": 5,
+      "arm": "retreat",
+      "seconds": 2.974688700000115,
+      "physical_sha256": "d77530abb47a430b94b5ac6d8e6e80754f0f9b15a835f5c54b1f46fb7eef0e12",
+      "hidden_rise_count": 38
+    }
+  ],
+  "reason": "Six physically solver-validated positive/retreat pairs, one realized target entry in each positive and zero crossings in each retreat. Actual TrackTrack population exceeds eight in five positives and five controls. Two P065 misses have same-direction expired proposals with hidden raw destination rises and no recorded eligible-window destination count arrival. This passes the source gate that failed on the prior broad 48-world curriculum.",
+  "limitations": [
+    "Source development only; both positive and negative P065 results are now consumed. No challenger evaluated here.",
+    "Hidden rises are anonymous timing-compatible witnesses, not verified actor ownership or proof of a recoverable event.",
+    "One matched pair never reaches saturation, and one of six truths is not source-observable according to the existing synthetic scorer.",
+    "Paired walker tasks and seeds are shared, but independently solved trajectories may differ through physical interaction. Geometry and seating arrangement are synthetic, not an exact reconstruction of the school."
+  ],
+  "next_action": "Compare the already-specified unclipped settlement mechanism against P065 on these consumed development pairs with identical neural scores and no per-world FP increase or lost matches. Recover both witness misses to earn fresh synthetic holdout; do not transfer directly to real footage.",
+  "production_action": "none_P065_retained"
+}
