@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "kind": "passage_fragment_topology_workflow_qualification",
+  "date": "2026-11-24",
+  "decision": "accepted_synthetic_fragment_feasibility_audit",
+  "question": "Can a cheap topology audit rule out insufficient fragment-repair horizons before perception replay or fitting?",
+  "source_revision_before": "6d43e649afe3ad93a999c028a785c7a5477cc7c0",
+  "helper_sha256": "8e700851fab99ef55b81453c31990bbea532ec7ad3a34627d4e3b718da069761",
+  "prior_receipt_sha256": "fc257b59d651ba9f3e6acc9ee0f29450fa8bc9f8ca39a80888769971dd363c2d",
+  "cache_binding_receipt_sha256": "fae4f3b03d3d568015053c1d32ef83ffa3ded168062f6e35f8dc9e7aeae17792",
+  "audit_report_sha256": "9f55100d2691f9acdad70a8ddfe6d9f41d04acbeee2cdc92b31c343b32ad55ab",
+  "scene_bindings": [
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/retreat",
+      "cache_sha256": "0a7b2dc6063ebb252f310aae06cf1ca4ba6ffc505a83a231847ee92f6a246e90",
+      "manifest_sha256": "91fab5f0f2fe441f7aa68922b43f8a86c33a38046212234aada6ddccda2f02cf"
+    },
+    {
+      "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+      "cache_sha256": "4605aa00967261ae2553726e55c30a48fc4fe1c7e3985d11d43064d8ec4f9e4e",
+      "manifest_sha256": "62263fd028fb3f374865ee61a8c1eadbab3a49aef49fa1eb84089f66d8e3855d"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/positive",
+      "cache_sha256": "e7c5b03ebb505d18c23112be61195555b14f1aefc033fd94b42309f41f9ae03f",
+      "manifest_sha256": "a31b7206b1f6a42f508dfe1f8f521b85e459e7c66775857f64aa4cde4c4f4767"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/retreat",
+      "cache_sha256": "e1bcfde5fc80bf80ac4db4123dc92f96da2967bfbc9b1c2dae99a0ff54067dd0",
+      "manifest_sha256": "9b0d1bb15c9f0c7af254e04070607169dd85ab5c7d38fb7ca49a781c62861be9"
+    },
+    {
+      "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+      "cache_sha256": "52a7fe01d88bc3bc41e3a8fbe442424030421d39d79179e8521a9ad997bfbc86",
+      "manifest_sha256": "858e08736209a292a1163418140db3741c5a23814c42a8a6e702da282bca2f97"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/positive",
+      "cache_sha256": "f4704b631d328057c21f3d1fb3c73ae95114f875b3e0965cca8f882f711a18ae",
+      "manifest_sha256": "fe5e181f783092b82aa85ba123b279b027a87ed88d9fd39a179225fa9d278c32"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/retreat",
+      "cache_sha256": "fa7839bf4b68d00e617c26884d0ed077e0f5211b14837561cdf94b40cff61c47",
+      "manifest_sha256": "4da67d02d6c677fc60ab87b4ff39af6b813ca05a51673df5825de977db9f7c40"
+    },
+    {
+      "scene": "jamb-transfer-v1-tight-pair/counterflow",
+      "cache_sha256": "cc111c9cd769a49202d77b7302974c36e77899429859c9a254857722aff30249",
+      "manifest_sha256": "821a45eacbc1d393ddf3fef8c623fd041d7b9f873f81ac8f57913c2c574f1bfe"
+    }
+  ],
+  "summary": {
+    "actor_roles": 45,
+    "credited_rows": 1433,
+    "unknown_rows": 165,
+    "single_best": 1219,
+    "chain_best": {
+      "1": 1286,
+      "2": 1312,
+      "3": 1314,
+      "5": 1317,
+      "10": 1319,
+      "15": 1322,
+      "30": 1363,
+      "any": 1363
+    },
+    "pair_gaps": {
+      "1": 64,
+      "6": 3,
+      "7": 2,
+      "overlap": 56,
+      "16": 7,
+      "17": 6,
+      "25": 6,
+      "28": 5,
+      "18": 2,
+      "64": 2,
+      "15": 3,
+      "24": 3,
+      "27": 6,
+      "63": 2,
+      "8": 6,
+      "11": 7,
+      "47": 2,
+      "3": 6,
+      "39": 7,
+      "36": 2,
+      "2": 10,
+      "5": 1,
+      "10": 3,
+      "43": 3,
+      "61": 1,
+      "84": 6,
+      "42": 4,
+      "60": 1,
+      "83": 6,
+      "23": 1,
+      "14": 4,
+      "9": 3,
+      "53": 1,
+      "52": 1,
+      "31": 4,
+      "56": 6,
+      "58": 2,
+      "85": 3,
+      "30": 3,
+      "55": 7,
+      "57": 3,
+      "29": 4,
+      "54": 6,
+      "26": 4,
+      "67": 3,
+      "68": 2,
+      "69": 1,
+      "66": 2,
+      "65": 1,
+      "37": 2,
+      "38": 2,
+      "12": 1,
+      "72": 1,
+      "71": 1,
+      "70": 1,
+      "41": 1
+    },
+    "coverage_gain": {
+      "1": 0.04675505931612003,
+      "2": 0.06489881367759945,
+      "3": 0.06629448709002093,
+      "5": 0.06838799720865317,
+      "10": 0.06978367062107467,
+      "15": 0.0718771807397069,
+      "30": 0.10048848569434753,
+      "any": 0.10048848569434753
+    }
+  },
+  "verification": {
+    "per_scene_exact_parity": 8,
+    "pytest_passed": 9,
+    "command_wall_seconds": 2.3527525
+  },
+  "reason": "Reproduces the previous manual topology calculation exactly on all eight cached scenes, then evaluates arbitrary gap horizons without inference or training. The old 10-point observation-coverage gain target is infeasible for all tested horizons through 15 frames even with perfect actor credit; 30 frames barely reaches it. Use the audit before committing compute to a nonoverlapping bridge mechanism.",
+  "limitations": [
+    "Actor credit and observed row counts are synthetic audit quantities, not runtime inputs, event truth, or measured real error recoverability.",
+    "Overlapping or mixed fragments and multiple visits require other evidence; the chain bound only measures one nonoverlapping actor-camera chain.",
+    "Manifest bytes are recorded and timestamp alignment is checked; original source-freeze equivalence is not asserted.",
+    "One measured warm command wall time includes Python startup; not a controlled benchmark against the earlier manual calculation."
+  ],
+  "production_action": "none_P065_retained"
+}

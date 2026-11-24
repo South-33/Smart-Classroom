@@ -64,6 +64,8 @@ The Nov 21 coverage audit recorded temporary archive protection through Nov 28 a
 
 ### Reuse the research tools
 
+- Before fitting fragment repair, run `python -m pipeline.passage.benchmark.fragment_topology --help` on a hash-bound synthetic track cache and render manifest. The audit measures best possible nonoverlapping chain coverage by source-frame gap, overlap counts and uncredited rows. It reproduces all eight prior topology cases in 2.35 seconds without perception replay. This is an actor-credit feasibility bound, not event accuracy. [Qualification](benchmark/receipts/fragment-topology-workflow-result-20261124.json).
+
 - Before repeating a mechanism, search prior decisions with `python -m pipeline.passage.benchmark.receipt_search jamb grouping --limit 10` in the repo environment. Exact-word metadata search prioritizes decisions; try alternate terms and open the returned receipt under `benchmark/receipts/` for full evidence. [Workflow qualification](benchmark/receipts/receipt-search-workflow-result-20261124.json).
 - Before a long frozen experiment stage, run `.\dev.ps1 validate passage-freeze --receipt PATH --helper PATH`. It verifies the exact `bindings.helper_sha256` bytes recorded at freeze time and fails before compute if concurrent edits, stale code, or a missing helper would execute under the wrong scientific contract.
 - For resumable experiments, separate expensive cache generation from a lock-free pre-fit cache audit. Before fitting, scan the complete cache, verify world identities and source-observable target counts, hash-bind every cache row into a manifest, and only then acquire the heavy-job lock for model work. Do not hold the heavy-job lock merely to finalize already-complete cached evidence.
