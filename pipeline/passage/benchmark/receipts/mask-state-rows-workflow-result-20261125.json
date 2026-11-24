@@ -1,0 +1,103 @@
+{
+  "kind": "passage_mask_state_rows_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "reuse_shared_mask_rows_for_runtime_grouping",
+  "scope": "Six consumed synthetic scenes: narrow and outside-oblique matched positive, retreat and counterflow groups. No new accuracy claims.",
+  "bindings": {
+    "helper_sha256": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+    "frozen_profile_receipt_sha256": "80d4ea6f46ad38e387de9810562bc063ef2880bca6422cb695f802b7eec6b2d8",
+    "broad_result_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "parity_helper_sha256": "6a5709b901b179899ef1114c05514afd5422844eab6e96aa1f0d47b3e1670dd5",
+    "parity_result_sha256": "e5ca3b2c41e6bbdedede8ad0a488d71595c667df506e107801ecf4d62899d673"
+  },
+  "summary": {
+    "scenes": 6,
+    "frames": 1068,
+    "runtime_rows": 1240,
+    "ideal_rows": 1214,
+    "additional_runtime_rows": 26,
+    "unknown_rows_in_representative_scenes": 0,
+    "ideal_tracks": 34,
+    "old_row_build_seconds": 1.2998712999979034,
+    "new_row_build_seconds": 1.275762000004761
+  },
+  "checks": {
+    "frozen_helper_hash_verified": true,
+    "observation_cache_hashes_verified": true,
+    "ideal_features_timestamps_labels_exact": true,
+    "both_classifier_feature_vectors_exact": true,
+    "all_runtime_mask_indices_preserved": true,
+    "runtime_rows_actor_label_free": true,
+    "focused_tests_passed": 9
+  },
+  "rows": [
+    {
+      "scene": "peer-curriculum-v3-narrow-00/positive",
+      "cache_sha256": "7a8dec9ccded5239cdea4980be0da267ace4a386438123360430aa8d25889795",
+      "frames": 178,
+      "runtime_rows": 164,
+      "ideal_rows": 160,
+      "unknown_rows": 0,
+      "tracks": 6,
+      "old_seconds": 0.1660995999991428,
+      "new_seconds": 0.15928279999934603
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/retreat",
+      "cache_sha256": "6a900102deb71d73e980c09f7c9619909427979c848dca6fd99c42103db04877",
+      "frames": 178,
+      "runtime_rows": 172,
+      "ideal_rows": 167,
+      "unknown_rows": 0,
+      "tracks": 5,
+      "old_seconds": 0.1702134000006481,
+      "new_seconds": 0.17461110000294866
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/counterflow",
+      "cache_sha256": "ce6eb9359267ad1e373a23b94e30e38555be801ec04fdfb8c38ce6545211f504",
+      "frames": 178,
+      "runtime_rows": 168,
+      "ideal_rows": 163,
+      "unknown_rows": 0,
+      "tracks": 6,
+      "old_seconds": 0.18368249999912223,
+      "new_seconds": 0.1793394000051194
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/positive",
+      "cache_sha256": "01ffe28ed72348ff37f2fd3958fe27b01335fbb59c43cf99385347ef1665e499",
+      "frames": 178,
+      "runtime_rows": 244,
+      "ideal_rows": 238,
+      "unknown_rows": 0,
+      "tracks": 6,
+      "old_seconds": 0.26127139999880455,
+      "new_seconds": 0.2485893999983091
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/retreat",
+      "cache_sha256": "d67d08d65327bd7a38c02f680cbb585823a0429e019856d43045f55143898542",
+      "frames": 178,
+      "runtime_rows": 245,
+      "ideal_rows": 243,
+      "unknown_rows": 0,
+      "tracks": 5,
+      "old_seconds": 0.26218010000593495,
+      "new_seconds": 0.268224100000225
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/counterflow",
+      "cache_sha256": "a0f73eaf1f40561284635b3a6f5edf28bcf767020b3b239b1e8c83be86cb9813",
+      "frames": 178,
+      "runtime_rows": 247,
+      "ideal_rows": 243,
+      "unknown_rows": 0,
+      "tracks": 6,
+      "old_seconds": 0.25642429999425076,
+      "new_seconds": 0.24571519999881275
+    }
+  ],
+  "limitations": "No segmentation or association fit. All six representative scenes have credited predictions; uncredited prediction retention is checked with a synthetic unit fixture. Row-building time excludes cache verification and is comparable, not a demonstrated speed gain. The benefit is exact paired inputs and explicit partition checks.",
+  "next_action": "Use observation_rows and audit_credits separately on verified data. Use ideal_tracks for the unchanged oracle arm and runtime_tracks for an exact partition of the same mask indices. Keep audit credit outside runtime grouping and fit against the frozen classifier procedure."
+}
