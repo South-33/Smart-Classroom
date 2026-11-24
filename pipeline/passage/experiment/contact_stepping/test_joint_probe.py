@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline.passage.experiment.contact_stepping.joint_probe import boundary_diagnostics
+from pipeline.passage.experiment.contact_stepping.joint_gate import boundary_diagnostics
 
 
 def test_boundary_diagnostics_detects_overlap_and_mesh_change():
