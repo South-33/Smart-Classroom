@@ -1,0 +1,36 @@
+{
+  "kind": "passage_confirmation_source_clock_inconsistency",
+  "date": "2026-11-25",
+  "decision": "defer_qualified_exposure_until_source_clock_reconciliation",
+  "session": "20261117_103752_4f49ce57",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "safe_inspection_sha256": "16af5a6abe5b939e5865bbd497ffa6c707ab9723ea79fd534667227cc0981301",
+  "review_media_sha256": "6e543e36376c21711f80de25c19f3057b4a8f85476b8a9d94e3ee2c840030d31",
+  "source_timing_sha256": "640ec8e7a9322d02fcc693aecb9b386ae77f7ce260374a59b490e8e4ad0fd6b8",
+  "source_frames_per_camera": 23,
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 23,
+        "max_source_gap_ms": 299.999,
+        "measured_fps": 247.021704225194,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 23,
+        "max_source_gap_ms": 368.2639999999999,
+        "measured_fps": 247.021704225194,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 0.089061,
+    "verified": true
+  },
+  "reason": "The reported maximum interframe gap for each camera exceeds the entire recorder elapsed time. The reported 247 FPS is therefore not evidence of usable real-time cadence; the existing eligibility check passes this case despite inconsistent clock spans. Preserve the clock-selected session and any visual review, but do not certify exposure, attendance, or promotion cadence from it until the clock basis is reconciled. No predictions opened.",
+  "limits": "This establishes a metadata inconsistency, not a verified source clock failure mechanism or absence of crossing. Do not extrapolate to all recordings or change the frozen selection."
+}
