@@ -27,6 +27,22 @@ def test_trace_rejects_wrong_path_and_forbidden_tools(tmp_path):
         review.trace_review(trace(video,status='ERROR'),video)
 
 
+def test_current_read_file_trace_requires_exact_path_and_completed_call(tmp_path):
+    video=tmp_path/'review.mp4'
+    rows=[dict(event='step_update',step_update=dict(state=state,step_type='tool',tool_name='read_file',step_index=1,
+        tool_info=dict(parameters=dict(Path=str(video))))) for state in ('ACTIVE','DONE')]
+    rows.append(dict(event='result',result=dict(status='SUCCESS',structured_output=dict(reviewed_all=True))))
+    raw=lambda events: '\n'.join(json.dumps(e) for e in events)
+    assert review.trace_review(raw(rows),video)[1]['video_view_calls']==1
+    with pytest.raises(ValueError,match='completed video read missing'):
+        review.trace_review(raw([rows[0],rows[-1]]),video)
+    with pytest.raises(ValueError,match='different file'):
+        review.trace_review(raw(rows),tmp_path/'other'/'review.mp4')
+    bad=dict(event='step_update',step_update=dict(state='ACTIVE',step_type='tool',tool_name='run_command'))
+    with pytest.raises(ValueError,match='forbidden'):
+        review.trace_review(raw([bad,*rows]),video)
+
+
 def test_batch_binds_inputs_and_reuses_verified_receipt(tmp_path,monkeypatch):
     source=tmp_path/'source.mp4'; source.write_bytes(b'video')
     schema=tmp_path/'schema.json'; schema.write_text('{}',encoding='utf-8')

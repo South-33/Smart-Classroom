@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import time
 
-from pipeline.passage.review.evaluate import _agy, _parse_events, _trajectory
+from pipeline.passage.review.evaluate import _agy, _parse_events
 from pipeline.passage.training.source_binding import sha256_file
 
 
@@ -51,16 +51,27 @@ def _inputs(manifest_path):
 
 def trace_review(raw, expected_video):
     events, result = _parse_events(raw)
-    trajectory = _trajectory(events)
     if not result or result.get('status') != 'SUCCESS' or not isinstance(result.get('structured_output'), dict):
         raise ValueError('no successful structured review')
-    if not trajectory['video_view_calls'] or trajectory['forbidden_tool_calls']:
-        raise ValueError('native video view missing or forbidden tool used')
     expected = Path(expected_video).resolve()
-    for tool in trajectory['tool_calls']:
-        parameters = tool.get('parameters') or {}
-        if tool['name'] != 'view_file' or Path(parameters.get('AbsolutePath', '')).resolve() != expected:
+    completed = []
+    for event in events:
+        step = event.get('step_update') or {}
+        if event.get('event') != 'step_update' or step.get('step_type') != 'tool':
+            continue
+        info = step.get('tool_info') or {}
+        name = step.get('tool_name') or info.get('name')
+        key = {'view_file':'AbsolutePath','read_file':'Path'}.get(name)
+        if key is None:
+            raise ValueError('forbidden tool used')
+        viewed = (info.get('parameters') or {}).get(key)
+        if not viewed or not Path(viewed).is_absolute() or Path(viewed).resolve() != expected:
             raise ValueError('reviewer opened a different file')
+        if step.get('state') == 'DONE':
+            completed.append(dict(name=name,step_index=step.get('step_index'),path=str(expected)))
+    if not completed:
+        raise ValueError('completed video read missing')
+    trajectory = dict(tool_calls=completed,video_view_calls=len(completed),forbidden_tool_calls=[])
     return result['structured_output'], trajectory
 
 
@@ -69,6 +80,9 @@ def verify_case(folder, case, manifest_digest, schema_digest):
     expected = dict(manifest_sha256=manifest_digest, video_sha256=case['video']['sha256'], schema_sha256=schema_digest)
     if any(receipt.get(k) != v for k,v in expected.items()):
         raise ValueError('cached review bindings differ')
+    invocation = folder/'invocation.json'
+    if sha256_file(invocation) != receipt['invocation_sha256'] or json.loads(invocation.read_bytes()) != dict(**expected,workspace_video=receipt['workspace_video']):
+        raise ValueError('cached invocation differs')
     raw = folder/'events.ndjson'
     if sha256_file(raw) != receipt['events_sha256'] or sha256_file(folder/'stderr.log') != receipt['stderr_sha256']:
         raise ValueError('cached review output changed')
@@ -89,6 +103,8 @@ def run_case(output, case, manifest, digest, schema):
         shutil.copyfile(source,video); shutil.copyfile(schema,local_schema)
         if sha256_file(video)!=case['video']['sha256'] or sha256_file(local_schema)!=manifest['schema']['sha256']:
             raise ValueError('review workspace copy differs')
+        _write(folder/'invocation.json',dict(manifest_sha256=digest,video_sha256=case['video']['sha256'],
+            schema_sha256=manifest['schema']['sha256'],workspace_video=str(video)))
         command=[_agy(),'-p',manifest['prompt'],'--model',manifest['model'],'--effort',manifest['effort'],
                  '--json-schema','schema.json','--output-format','stream-json','--disable-slash-commands','--print-timeout','7m']
         started=time.perf_counter()
@@ -100,6 +116,7 @@ def run_case(output, case, manifest, digest, schema):
         review,trajectory=trace_review((folder/'events.ndjson').read_text(encoding='utf-8-sig'),video)
         receipt=dict(manifest_sha256=digest,video_sha256=case['video']['sha256'],schema_sha256=manifest['schema']['sha256'],
             workspace_video=str(video),events_sha256=sha256_file(folder/'events.ndjson'),stderr_sha256=sha256_file(folder/'stderr.log'),
+            invocation_sha256=sha256_file(folder/'invocation.json'),
             model=manifest['model'],effort=manifest['effort'],wall_seconds=time.perf_counter()-started,review=review,trajectory=trajectory)
     _bound(case['video']); _bound(manifest['schema'])
     for binding in case.get('evidence',[]): _bound(binding)
