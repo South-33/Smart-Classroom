@@ -1,0 +1,80 @@
+{
+  "kind": "passage_nov18_confirmation_batch05_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_negatives",
+  "selection": "Next two chronological geometry-present Nov 18 recordings from frozen clock cohort.",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov18_confirmation_batch05_20261125.json",
+  "manifest_sha256": "734c3dd435fb23657ed3e99444ebbef167aea425708b569dbbfcfafc906807cb",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "b3e84cb4674406f94408f3582887993ca694f7aada6bba8995315bafd6d237e6",
+  "sessions": [
+    {
+      "session": "20261118_101009_ca17ef91",
+      "review_sha256": "9b46144e3a1681135cad2202e3d7872f10011a98c747c47fe914888066e1edfb",
+      "safe_inspection_sha256": "bf9079c1f9f83ee76bfd9c9c92b3ae17e569ef3e8057d586f68bb3f474766aa3",
+      "review_media_sha256": "deee9066031d66899237e91a8cf13f8a2c46d3375f603f4aceea9e41975039a1",
+      "source_timing_sha256": "e269c00b2725cd07e0dd0f21692d97ed33ed6983dc7c5b8601f44a69446f7fcd",
+      "source_frames": 4498,
+      "source_elapsed_seconds": 299.806074,
+      "inspected_source_frame_bounds": [
+        1,
+        4494
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 1,
+      "minimum_measured_source_fps": 14.999696103555259,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_101009_ca17ef91_blind.json",
+      "truth_sha256": "6dec20dd20a5fc2f3399005ac6853abbb5199d73c43dc8b7e505d0709b29bbec",
+      "labeled_media_seconds": 299.6,
+      "recorded_timestamp_span_seconds": 299.614,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "38d44eba53a6ea0f988fc2edfc31b4932f41bf14ecac4abb14f2c4936939333c",
+        "camera_B.samples.jsonl.gz": "a80a1b88dbc5792d826eaa3184e64783dfa1113c2e0897e95a38b16815168608",
+        "report.json": "63da6aeed2bf03e01e38b20bada577dcf62dcad9daaf577ffab6779259344555"
+      }
+    },
+    {
+      "session": "20261118_102940_bebc91ab",
+      "review_sha256": "ae6a61be44cbdcd5175a2ac94fbb3a38048acd807cf688d74805f294bef46be7",
+      "safe_inspection_sha256": "1c88aa574d7c47e555451e0918274b15a5b964cfb475d861e51590c973aa4098",
+      "review_media_sha256": "7e72d66cafb34f82d7a80d1c79455556243d3cebedf5e576802a6d38c377adf2",
+      "source_timing_sha256": "08de346f8cd4d152981ed1720be62d5513d19367a14ab09526f8242c9c655409",
+      "source_frames": 4500,
+      "source_elapsed_seconds": 299.911604,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 15.001086786892047,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_102940_bebc91ab_blind.json",
+      "truth_sha256": "5cc7bb411bcb084b9f24007d85dc7f750f489d7dbb1a5b73c05e78b4e1d1c979",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.78,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "2de46418ca034082c1646e6edcc3a8246b57f4280147a257853216ba8e2ee9b9",
+        "camera_B.samples.jsonl.gz": "47dd856aa7b3a137fb19db9861c5f15ea06b108bb3d12ecb6164ae8ff55d9e92",
+        "report.json": "a351d55cc83b74ae2bdf43c6618d33e18152e25724e7bf4ac04045d93ed533f1"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 599.466666
+  },
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261118_101009_ca17ef91",
+      "start_frame": 3399,
+      "end_frame": 3440
+    }
+  ],
+  "limits": [
+    "No predictions opened; only inspected frame bounds certified. Quiet exposure is not targeted hard-negative coverage. No attended instructional day established. Earlier first two Nov 17 labels retain coordinator exposure caveat."
+  ]
+}
