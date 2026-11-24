@@ -1,0 +1,44 @@
+{
+  "kind": "passage_temporal_transfer_oracle_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/temporal_transfer_state/probe.py",
+  "result_path": "pipeline/passage/experiment/temporal_transfer_state/output/v1.json",
+  "bindings": {
+    "helper_sha256": "fd6be1205a2967de49788cec5a8f2ff6b7983bdd9aab7d39a153f39b86992a12",
+    "files": {
+      "pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+      "pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-result-20261125.json": "ef093459997eba8f30b9868dffa4ce0a545c0add046502e343b020184444be93",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compare.py": "492fb1c656775ac2b193636339eed8d9d2003a7677453d3a8122f63c36ceef21",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/benchmark/mask_audit_evidence.py": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/temporal_transfer_state/test_probe.py": "b990d05390834f8392564dc04d3366b3c527ccd0d96187ed1025ba1c385115a7"
+    }
+  },
+  "scope": {
+    "training_only_scenes": 104,
+    "truth_events": 160,
+    "folds": {
+      "0": 26,
+      "1": 26,
+      "2": 26,
+      "3": 26
+    },
+    "fold_rule": "Hold out group integer suffix modulo 4 (complete camera stratum, including all matched arms and negative scenes); consumed training evidence only."
+  },
+  "methods": {
+    "role": "Exclusive camera role transition at midpoint, privileged majority-mask actor association.",
+    "frame": "Per-tick two-camera 39-feature mask blocks; normalized world rays, clipping flags, old shape features and confidence; estimate clipped physical signed Y in [-1,1] m.",
+    "temporal": "Same features at offsets -4,-2,0,2,4 native ticks (125 ms); absence zero padded; supported at any of those taps. No absolute time, actor identity, root or nominal height as input. Both fits use fixed 64x64 GELU MLP, weighted MSE, 40 epochs, seed17, AdamW, CPU.",
+    "decoder": "Zero sign changes at linearly interpolated native time, skip unsupported ticks; actor-and-direction one-to-one matches within +/-500ms. No debounce or threshold search."
+  },
+  "gate": "Temporal TP >= role TP; temporal FP < role FP; zero FP on train-05 retreat second actor and standalone negatives; temporal total FP+FN < single-frame FP+FN.",
+  "next_action": "If pass, qualify matched true return cases and test non-oracle anonymous association. If fail, audit which evidence is missing before new model fits. No real transfer or reuse of consumed validation as independent evidence.",
+  "limits": [
+    "Privileged actor association, synthetic camera parameters, noncausal 0.5 s lookahead and scripted single crossings. Temporal and frame support windows differ by design. No actual camera calibration or runtime grouping established. No fresh validation opened by this diagnostic.",
+    "All hyperparameters and gate set before fitting; diagnostic not a deployable counter."
+  ]
+}
