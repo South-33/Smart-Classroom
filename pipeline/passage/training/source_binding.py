@@ -8,11 +8,13 @@ implementation shared by installed replay and synthetic runtime matrices.
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from typing import Mapping
 
 
 ROOT = Path(__file__).resolve().parents[3]
+_EXCLUDED_SOURCE_PARTS = {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
 
 
 def sha256_file(path: Path) -> str:
@@ -54,6 +56,19 @@ def require_stable_artifact_bindings(
             )
 
 
+def _source_paths(roots: tuple[Path, ...]) -> set[Path]:
+    paths: set[Path] = set()
+    for root in roots:
+        for directory, subdirs, files in os.walk(root, followlinks=False):
+            # Prune generated data before walking it, not after stat'ing each file.
+            subdirs[:] = [name for name in subdirs if name not in _EXCLUDED_SOURCE_PARTS]
+            for name in files:
+                path = Path(directory) / name
+                if path.suffix in {".py", ".yaml", ".yml"} and path.is_file():
+                    paths.add(path)
+    return paths
+
+
 def source_bindings(
     root: Path = ROOT,
     *,
@@ -64,27 +79,12 @@ def source_bindings(
     smartcampus = root / "pipeline"
     if scored_runtime_only:
         roots = (root / "pipeline/passage", smartcampus / "tracking", smartcampus / "detection")
-        paths = {
-            path
-            for source_root in roots
-            if source_root.exists()
-            for path in source_root.rglob("*")
-            if path.is_file()
-            and path.suffix in {".py", ".yaml", ".yml"}
-            and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
-        }
+        paths = _source_paths(roots)
         shared_types = smartcampus / "runtime/types.py"
         if shared_types.is_file():
             paths.add(shared_types)
     else:
-        paths = {
-            path
-            for source_root in (smartcampus,)
-            for path in source_root.rglob("*")
-            if path.is_file()
-            and path.suffix in {".py", ".yaml", ".yml"}
-            and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
-        }
+        paths = _source_paths((smartcampus,))
         paths.update(root / name for name in ("pipeline/runtime/config.json", "dev.ps1"))
     return {
         path.relative_to(root).as_posix(): sha256_file(path)

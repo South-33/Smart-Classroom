@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "passage_source_binding_traversal_workflow_improvement",
+  "date": "2026-11-24",
+  "decision": "accepted",
+  "evaluation_stage": "laptop_validation_workflow_only",
+  "reason": "Profiling a consumed recording found nearly all replay wall time in source bindings, which recursively walked excluded generated data before checking the path. Prune excluded directories before traversal and retain the same file contents, scopes and integrity checks.",
+  "source_revision_before": "29dcf3620da0da983cf52e1f2400bf6d0471d491",
+  "source_after_sha256": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+  "bindings": {
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/manifest.json": "7aafc92c82d5f87da809a936123cb86edf9f0cd1f46fc25750958e0fa248ecc4",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/p065.json": "66c59622f22836f1f85154e39038c8b85d8fc9dba506fe5bf64dc477f17ba8d4",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/workflow-profile-result.json": "b9a589a4a4ed08d01135c18d2c2aea12d6dd19ee34fcc81d90af66ddef5b55e9",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/workflow-profile-after.json": "7e8a9862b34d5eb71e405ae564704b2026d8515d32a82ccd74f3249d7831b2cb",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/workflow-full-suite-after.json": "34540228198fc56d4952d5f9bb90b226676872d2bbaa687c8f050ae6b249b985",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/workflow-replay.prof": "a88e7a115cdf57c6ee64fff13aa6c4056115c81f1197403f19452fefb871e1de",
+    "pipeline/passage/benchmark/output/blind-diagnosis-20261124/workflow-replay-after.prof": "958b47d62944a4b5811c3985c3182f3315a8a3f3616cc84e2d2e3e48d9bc708f"
+  },
+  "profile": {
+    "session": "20261120_141312_e38e5878",
+    "method": "One cProfile run before and after, same already-scored session, manifest, P065 model and laptop. Wall time excludes Python startup.",
+    "before_wall_seconds": 107.0601571,
+    "after_wall_seconds": 1.0398178,
+    "source_binding_cumulative_seconds_before": 106.014,
+    "source_binding_cumulative_seconds_after": 0.141,
+    "before_is_file_calls": 978126,
+    "report_parity": "exact except runtime.inference_seconds"
+  },
+  "scope_parity": {
+    "method": "Compare exact path-to-SHA256 mappings against old rglob inclusion predicate on current checkout, with suffix and exclusion checks before stat in reference measurement.",
+    "scored_runtime_only": {
+      "bindings": 71,
+      "reference_seconds": 2.1120625,
+      "pruned_seconds": 0.0504118,
+      "exact": true
+    },
+    "full": {
+      "bindings": 166,
+      "reference_seconds": 2.5285326,
+      "pruned_seconds": 0.0939337,
+      "exact": true
+    }
+  },
+  "suite_replay": {
+    "sessions": 22,
+    "elapsed_seconds": 25.8817209,
+    "overall": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "truth_events": 0,
+      "emitted_events": 2,
+      "unlabelled_emitted_events": 2,
+      "ambiguous_emitted_events": 0,
+      "precision_on_reviewed_event_coverage": null,
+      "recall": null,
+      "f1": null
+    },
+    "exact_parity_fields": [
+      "metrics",
+      "event_outcomes",
+      "observation_diagnostics",
+      "score_diagnostics",
+      "support_diagnostics",
+      "missed_truth_event_ids",
+      "ground_truth_sha256",
+      "overall",
+      "failures"
+    ],
+    "previous_suite_wall_seconds": "not measured in this trial"
+  },
+  "verification": {
+    "test_source_binding.py": 2,
+    "test_installed_benchmark.py": 21,
+    "test_freeze_guard.py": 10,
+    "total_passed": 33
+  },
+  "reproduce": "Use benchmark_installed_scene_crossing_suite with frozen November 20 manifest and explicit P065 model; for all 22 sessions set max_sessions=22. Compare to p065.json with the fields above. No confirmation data opened.",
+  "limits": [
+    "Single-session profiled timing is not a general throughput estimate; filesystem cache and profiler affect wall time.",
+    "No model training, new accuracy claim or Jetson measurement.",
+    "Initial full-suite API invocation exceeded its default 16-session cap; explicit max_sessions=22 rerun completed."
+  ],
+  "next_action": "Use the normal benchmark path for research cycles; no new checkpoint layer needed for this measured bottleneck."
+}

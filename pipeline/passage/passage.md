@@ -79,6 +79,8 @@ Publish changes that improve production, add a reusable research tool, preserve 
 .\dev.ps1 validate passage bench --help
 ~~~
 
+Laptop replay now prunes excluded generated-data directories before source hashing; the source-binding scope is unchanged. The 22-session Nov 20 replay completed in 25.88 seconds with exact diagnostic parity. [Workflow measurement](benchmark/receipts/source-binding-traversal-workflow-result-20261124.json).
+
 For a full comparison, snapshot the canonical manifest before new review saves can change it. Freeze the selection and bind the audited labels and source observations in the receipt. To score a subset, pass the same repeated `--session ID` arguments to all three commands, or use a snapshot with only the selected rows. Relative paths in a snapshot still resolve from the repo root.
 
 ~~~powershell
