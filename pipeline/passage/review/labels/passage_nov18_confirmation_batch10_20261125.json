@@ -1,0 +1,38 @@
+{
+  "sessions": [
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/passage/review/labels/passage_20261118_155526_ad1ad35c_blind.json",
+      "session_id": "20261118_155526_ad1ad35c",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source",
+        "independent_audit"
+      ],
+      "split": "heldout",
+      "trace_dir": "pipeline/passage/review/data/reviews/20261118_155526_ad1ad35c/observations"
+    },
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/passage/review/labels/passage_20261118_161042_18b236d8_blind.json",
+      "session_id": "20261118_161042_18b236d8",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source",
+        "independent_audit"
+      ],
+      "split": "heldout",
+      "trace_dir": "pipeline/passage/review/data/reviews/20261118_161042_18b236d8/observations"
+    }
+  ]
+}
