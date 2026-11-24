@@ -1,0 +1,124 @@
+{
+  "kind": "passage_contact_triplet_independent_review",
+  "purpose": "Frozen independent full-body gait qualification of three distinct geometry-qualified motions; no installed-view truth or counter selection.",
+  "prompt": "Watch @review.mp4 in full using the native video viewer. Do not run commands, read other files or edit files. This synthetic inspection-only view tracks the anonymous mannequin in XY over a neutral floor. It is slowed to half speed and F denotes source tick. Independently judge initial stationary pose, final stationary pose, walking start and stop transitions, and direction reversal as credible, implausible, or uncertain. Inspect both feet and ground contact; report visible defects and approximate frame bounds. A tracking camera over a neutral floor cannot establish exact foot sliding. Do not infer crossing truth or installed-camera observability. Distinguish clearly what can and cannot be seen. If the clip has no direction reversal, use not_applicable for turn_gait; do not require a reversal in a straight walking motion. Judge only visible behavior, not expected behavior.",
+  "model": "gemini-3.8-flash-medium",
+  "effort": "medium",
+  "schema": {
+    "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/review-schema.json",
+    "sha256": "fd1583caf545a88e4750f0aba0d7e283afc380e203a02ae18b52098054bf2238"
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-1/review.mp4",
+        "sha256": "aa4dc5b5cadceb686dfe3d92b68a05838b0221620ba237793458d2b4ecdc4031"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-triplet-visual-v1-freeze-20261125.json",
+          "sha256": "fdb08a5ec326dc28a6ed118bff072f5499fa4737338aa778cbcfd26523f185f4"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/v1.json",
+          "sha256": "3ed19117542216e2822743ba570b2e0e5a4ed96c6ed1e9d01ceb0502db70e6bf"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-1/result.json",
+          "sha256": "0ffebc8c8047e86fb2bb7cd96f5406236b459f8b435826aa10c664613c43f352"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-1/inspection/geometry.json",
+          "sha256": "afb95de1a989076d982135f6346e2b76f4de167f5cd11073a0ad2e214dfa7c4a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-1/inspection/intercepted-loop/contacts.json",
+          "sha256": "47d1b291c6ac6ee4af54ba02b4cb3c85534a392c9cc2a3cdf5ba454a4b2711f4"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    },
+    {
+      "id": "clip-2",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-2/review.mp4",
+        "sha256": "d07058403f0062944219a6112abb5147124c4dc2bf9d90c90431c79cb74562c7"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-triplet-visual-v1-freeze-20261125.json",
+          "sha256": "fdb08a5ec326dc28a6ed118bff072f5499fa4737338aa778cbcfd26523f185f4"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/v1.json",
+          "sha256": "3ed19117542216e2822743ba570b2e0e5a4ed96c6ed1e9d01ceb0502db70e6bf"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-2/result.json",
+          "sha256": "d64ee65f20b54434320273700e8da6eeb0dd83c164e13c5e856f2a33c70dc90f"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-2/inspection/geometry.json",
+          "sha256": "c614748a9dbd0df75dcdae4958c3b1846f117dc3031ea01ed21272d0e82d7ed4"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-2/inspection/intercepted-loop/contacts.json",
+          "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    },
+    {
+      "id": "clip-3",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-3/review.mp4",
+        "sha256": "045dd9e9323ac05c46098163883aa582a9cd30a828183983f9b03ca4fb852242"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-triplet-visual-v1-freeze-20261125.json",
+          "sha256": "fdb08a5ec326dc28a6ed118bff072f5499fa4737338aa778cbcfd26523f185f4"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/v1.json",
+          "sha256": "3ed19117542216e2822743ba570b2e0e5a4ed96c6ed1e9d01ceb0502db70e6bf"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-3/result.json",
+          "sha256": "11337f3004e5c005fecd666c7233cb1ca33970c7b93babcf705c87e1a401511a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-3/inspection/geometry.json",
+          "sha256": "fadc125d3994e8a2789b811026de422dca6e6b5a3fdce1ed0e9fc004defbeb75"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/clip-3/inspection/intercepted-loop/contacts.json",
+          "sha256": "f617a3c65b67725fd30e52ca3777c8a19b0914944e432721a37b0910d4a2906e"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    }
+  ]
+}
