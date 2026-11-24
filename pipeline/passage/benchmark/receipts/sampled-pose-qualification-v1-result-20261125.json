@@ -1,0 +1,132 @@
+{
+  "kind": "passage_sampled_pose_qualification_v1_result",
+  "date": "2026-11-25",
+  "decision": "sampled_pose_qualified",
+  "result_path": "pipeline/passage/experiment/sampled_pose_qualification/output/v1.json",
+  "result_sha256": "8921b91fa47847b5bf252225377449be9f38963527625045784246eebe73cb56",
+  "freeze_sha256": "9ab58ee3681e6b94e962c1a18342ae5bd57e1fff2f6aeea0dcb1bf82a8515378",
+  "summary": {
+    "already-inside": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3403038382530212
+        },
+        "second": {
+          "max_bone_difference": 9.5367431640625e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.4286740720272064
+        },
+        "passby-0": {
+          "max_bone_difference": 7.152557373046875e-07,
+          "max_vertex_difference_m": 5.364418029785156e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3295108377933502
+        }
+      },
+      "passed": true,
+      "raw_sha256": "652d54a110656a0729a9c6127b86e7cb453615ed54f08ba6fb43c934a8613663",
+      "blender": "4.5.10 LTS",
+      "timings": {
+        "setup_seconds": 3.130516899997019,
+        "reference_seconds": 1.1065744000006816,
+        "mechanisms": {
+          "sampled_basis": 0.5345656999998027
+        }
+      }
+    },
+    "retreat": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.748603820800781e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3954347670078278
+        }
+      },
+      "passed": true,
+      "raw_sha256": "f65f0aa14e23922877daa77e73c8bb0821ebfc448dfa50543619500d62c9ad0d",
+      "blender": "4.5.10 LTS",
+      "timings": {
+        "setup_seconds": 1.5460069999971893,
+        "reference_seconds": 0.8289085999931558,
+        "mechanisms": {
+          "sampled_basis": 0.3742733999970369
+        }
+      }
+    },
+    "return-25cm": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.152557373046875e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3983681499958038
+        }
+      },
+      "passed": true,
+      "raw_sha256": "686fd05583f80288178c13068fdf1386b25db7e661b55b41ddbaa4e5cac73321",
+      "blender": "4.5.10 LTS",
+      "timings": {
+        "setup_seconds": 1.5390555000049062,
+        "reference_seconds": 0.6286220000038156,
+        "mechanisms": {
+          "sampled_basis": 0.32977129999926547
+        }
+      }
+    },
+    "return-45cm": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.748603820800781e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3848033547401428
+        }
+      },
+      "passed": true,
+      "raw_sha256": "7fdaf168c013881f37c9d7150fe6f682c7070bf9bee905b893bb1f3d99ef84a6",
+      "blender": "4.5.10 LTS",
+      "timings": {
+        "setup_seconds": 1.546132100003888,
+        "reference_seconds": 0.6490976999994018,
+        "mechanisms": {
+          "sampled_basis": 0.32658339999761665
+        }
+      }
+    }
+  },
+  "totals": {
+    "actor_scenes": 9,
+    "native_pose_samples": 801,
+    "mesh_samples": 72,
+    "max_bone_difference": 9.5367431640625e-07,
+    "max_vertex_difference_m": 5.960464477539062e-07,
+    "max_root_difference_m": 0.0
+  },
+  "limits": [
+    "Render-free qualification of sampled basis in the unchanged renderer setup. No integration, RGB, gait/contact, event score or real transfer claim."
+  ],
+  "next_action": "Replace NLA time evaluation in the multi-actor renderer with direct bone basis sampling and detached world-tick application; independently compare actual render-loop state against direct action on all five sources before new renders."
+}
