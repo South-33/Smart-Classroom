@@ -1,0 +1,208 @@
+{
+  "kind": "passage_geometry_endpoint_capacity_diagnostic",
+  "date": "2026-11-25",
+  "decision": "prioritize_local_state_over_relaxed_timing",
+  "scope": "Consumed 96-scene full-observation geometry classifier with ideal synthetic grouping; directional count deficits, not settled-event metrics. Unrestricted endpoint capacity is an upper bound, not a deployable decoder.",
+  "bindings": {
+    "source_receipt_sha256": "941bc0a57c3e4f907d272e2ede9ca0df674aedaedd2aff0250f3c9f561e8b24a",
+    "source_result_sha256": "1649ae75feb66af4ea9d462eb9c7c92c6a81bd832465aead9c0db79714153c6f",
+    "helper_sha256": "c752c616840c30e7c7a55ac24e3b9731019e69a33fa7b55d1667c14d81096439"
+  },
+  "source_result_path": "pipeline/passage/experiment/observation_selection_bound/output/v1.json",
+  "summary": {
+    "fn": 15,
+    "endpoint_shortfall": 15,
+    "timing_shortfall": 0
+  },
+  "by_family": {
+    "inside_oblique": {
+      "fn": 0,
+      "endpoint_shortfall": 0,
+      "timing_shortfall": 0
+    },
+    "narrow": {
+      "fn": 13,
+      "endpoint_shortfall": 13,
+      "timing_shortfall": 0
+    },
+    "outside_oblique": {
+      "fn": 2,
+      "endpoint_shortfall": 2,
+      "timing_shortfall": 0
+    },
+    "wide": {
+      "fn": 0,
+      "endpoint_shortfall": 0,
+      "timing_shortfall": 0
+    }
+  },
+  "miss_rows": [
+    {
+      "scene": "peer-curriculum-v3-narrow-01/counterflow",
+      "family": "narrow",
+      "direction": "entry",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/counterflow",
+      "family": "narrow",
+      "direction": "entry",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-03/retreat",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-03/counterflow",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-04/positive",
+      "family": "narrow",
+      "direction": "entry",
+      "truth": 2,
+      "predicted": 1,
+      "unrestricted_endpoint_capacity": 1,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-04/counterflow",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/positive",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 2,
+      "predicted": 1,
+      "unrestricted_endpoint_capacity": 1,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/retreat",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/counterflow",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/retreat",
+      "family": "narrow",
+      "direction": "entry",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/counterflow",
+      "family": "narrow",
+      "direction": "entry",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/counterflow",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-07/counterflow",
+      "family": "narrow",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-01/counterflow",
+      "family": "outside_oblique",
+      "direction": "exit",
+      "truth": 1,
+      "predicted": 0,
+      "unrestricted_endpoint_capacity": 0,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-03/positive",
+      "family": "outside_oblique",
+      "direction": "exit",
+      "truth": 2,
+      "predicted": 1,
+      "unrestricted_endpoint_capacity": 1,
+      "fn": 1,
+      "endpoint_shortfall": 1,
+      "timing_shortfall": 0
+    }
+  ],
+  "next_action": "Finish the already running frozen broader single-mask state comparison. If shape fails, inspect the state confusion rather than widen endpoint matching windows.",
+  "limitations": "Ignores timing only in a count upper bound. Does not prove that a timing change is harmless, nor attribute all real P065 misses to the classifier."
+}
