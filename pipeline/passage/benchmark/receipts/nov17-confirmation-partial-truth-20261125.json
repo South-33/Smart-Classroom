@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov17_confirmation_partial_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_unscored_occupied_negative_truth",
+  "selection": "First two geometry-qualified November 17 sessions in chronological order from original clock-selected cohort; no activity or prediction selection.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_partial_20261125.json",
+  "manifest_sha256": "905c4509372a55bfee2e7ad501b3374df5ba15b987d6eb11891a88f51c996e92",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "ef6aa27ad00c5bc0192d04e2741c1b03740098d8ffa4c9741536086e07b29365",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261117_090835_39b3e217",
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_090835_39b3e217_blind.json",
+      "truth_sha256": "09a86398681a04ad6c774c0fd0fa45ed5e5aede3b39191a0dd7959425ae383c7",
+      "review_sha256": "1b2c0e9b64f2c42719eb2a14009359134fcdfecd213085921f5390acd7f2a37c",
+      "review_media_sha256": "4397f91af60ebfb8c1305632a96c17a5aa274071d08933b88c669120f502e6e1",
+      "source_timing_sha256": "a36e57e4bbcacd2e8093a5c74f64d46745fd371a6d5d6cff9241ddda4d41ab28",
+      "source_frames": 3671,
+      "source_elapsed_seconds": 240.210743,
+      "inspected_source_frame_bounds": [
+        1,
+        3669
+      ],
+      "labeled_media_seconds": 244.6,
+      "recorded_timestamp_span_seconds": 244.825,
+      "truth_crossings": 0,
+      "occupied_classroom": true,
+      "nontraversal_review_intervals": 7,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "d25ef3a6e401d6a35ff8abdab031b4b808a32bc566a0f514bc7a5fa4db47e816",
+        "camera_B.samples.jsonl.gz": "2521d901885812ef3e83cb10f89983a1e4ab6ca28151ab303bf62fb2ebcd7130",
+        "report.json": "d7ba46e6e2811f0e6096a6d46ec9a2d3747f0e29ad46b439bc6144091168e6d2"
+      }
+    },
+    {
+      "session": "20261117_092511_bbbe05d4",
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_092511_bbbe05d4_blind.json",
+      "truth_sha256": "68d37a8592a73be66c35ceea2ca9e51952476e77098c8197deab8206cbb894be",
+      "review_sha256": "486624a918e9ec19f4a956f629d9b43a1a48b209fa44dcec0faf8448d1dafd78",
+      "review_media_sha256": "c15ae516c3bc316d0cd276dda1b872f33fe0f63804cbfae07cf3d3be499b20a2",
+      "source_timing_sha256": "0a9ead7ceb042c15a53fedc6f4fa03b2700d56a82d3c1d22ec7cf464200a7948",
+      "source_frames": 902,
+      "source_elapsed_seconds": 55.681569,
+      "inspected_source_frame_bounds": [
+        1,
+        901
+      ],
+      "labeled_media_seconds": 60.066666,
+      "recorded_timestamp_span_seconds": 60.322,
+      "truth_crossings": 0,
+      "occupied_classroom": true,
+      "nontraversal_review_intervals": 2,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "02a6aefc24e10b43b5289035c1396eb3065e9723f4de36b8cd54b5f827b8066b",
+        "camera_B.samples.jsonl.gz": "ca5628190cb8461f1d636f9d67781f6d04d3808ad25fbcad6b13584cf568f70d",
+        "report.json": "5fd48a4445061c76c52ba86e2a776da817683dcb5b154884a2559a3e8c1591c9"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 304.666666,
+    "source_elapsed_seconds": 295.892312,
+    "occupied_classroom_sessions": 2
+  },
+  "limits": [
+    "No settled P065 or challenger outputs opened. A coordinator package inspection inadvertently printed camera-local track/contact metadata; it was not used for selection or truth. Independent video reviewer received only the standard review clip. Preserve this deviation; do not treat as pristine coordinator-blind confirmation without checking eligibility.",
+    "Only inspected source-frame bounds are certified. Labeled media seconds are not recorder elapsed seconds. Occupancy is observed in two clips, not a confirmed attended-day certification.",
+    "Standard save initially appended diagnostic manifest rows; isolate these two in a separate heldout manifest and keep default diagnostic manifest unchanged. Do not score until candidate is frozen and confirmation truth and eligibility are resolved."
+  ]
+}
