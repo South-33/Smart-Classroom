@@ -1,0 +1,481 @@
+{
+  "schema_version": 1,
+  "kind": "passage_saturated_entry_holdout_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_safety_regression",
+  "source_revision": "7ec25d6d",
+  "freeze_sha256": "3418bdf6850d35be0e0f54d020b9f80b06e773847438cf544270c279c1521315",
+  "helper_sha256": "6ca09e2218846c1c712ba9d51963abb48ec442027a9d9b9d0aa851981724e3d5",
+  "local_result_sha256": "985f2979241f53777bebcd4eaf1ee902f2e41a93023db6072f0992ffc455a47d",
+  "local_result_path": "pipeline/passage/experiment/saturated_entry_holdout/output/v1.json",
+  "summary": {
+    "baseline": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 3
+    },
+    "candidate": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 2
+    },
+    "worlds": 7,
+    "planned_worlds": 22,
+    "recovered_witnesses": 1,
+    "witness_truths": 1,
+    "saturated_negative_worlds": 3,
+    "saturated_churn_worlds": 0
+  },
+  "checks": {
+    "all_evaluated_worlds_exact_score_and_input_parity": true,
+    "no_lost_baseline_matches": true,
+    "per_world_fp_nonincrease": false,
+    "full_holdout_evaluated": false
+  },
+  "failure_stage": "settlement_safety",
+  "reason": "One dense retreat control (fresh layout 3, 20 maximum raw classroom tracks) has zero truth crossings and zero P065 events but one challenger FP. Identical neural scores; count-only change enables a false settled event. Recovery of one earlier witness is not sufficient to override the frozen safety stop.",
+  "rows": [
+    {
+      "world_id": "saturated_entry_holdout-v1-00-retreat",
+      "arm": "retreat",
+      "seed": 20261125070,
+      "physical_sha256": "d850cd1a3c24e6e66412e4b8df7c7c2fb3f60f05bff27d5ebc0c0f7fe6d176b6",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "7b70136ffc1ba1ba4e420d4001e9d722122ec12a675b9d79794531d0898974d0",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 7,
+        "inside_saturated_samples": 0,
+        "support_decisions": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "support_decisions": []
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-00-entry",
+      "arm": "entry",
+      "seed": 20261125070,
+      "physical_sha256": "4a1249abefd87e1a880dd5247a9c21f74bfe2bae4a6648794dbcb9ec0315e9e6",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "5da01f0209a162bd2aeef86a531646570f6f7f0e8c192a020b88f2581dd82b8e",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 8,
+        "inside_saturated_samples": 0,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.726707,
+            "evidence_timestamp_ms": 4838.703,
+            "decision_timestamp_ms": 5604.972,
+            "observed_at_ms": 5604.972
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.726707,
+            "evidence_timestamp_ms": 4838.703,
+            "decision_timestamp_ms": 5604.972,
+            "observed_at_ms": 7868.68
+          }
+        ]
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.726707,
+            "evidence_timestamp_ms": 4838.703,
+            "decision_timestamp_ms": 5604.972,
+            "observed_at_ms": 5604.972
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.726707,
+            "evidence_timestamp_ms": 4838.703,
+            "decision_timestamp_ms": 5604.972,
+            "observed_at_ms": 7868.68
+          }
+        ]
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-01-retreat",
+      "arm": "retreat",
+      "seed": 20261125071,
+      "physical_sha256": "ae977286b64bebe6c44de681e2e9ef7359f25def9acb4197f1ec4c8045c4294c",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "d634bc0b8de12f18c1818c0a5ffdee87b83c792207d33afe5d2636afa61e3668",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 18,
+        "inside_saturated_samples": 148,
+        "support_decisions": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "support_decisions": []
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-01-entry",
+      "arm": "entry",
+      "seed": 20261125071,
+      "physical_sha256": "309ed7af45aa45a56a424d66113b1dee884e87acf6ac888c1084e101361a3c59",
+      "parity": true,
+      "recovered_witnesses": 1,
+      "score_sha256": "885662aa2ca2e95af4c1b8ce66038d26adb04c01a8ac805c11cb2d9c14bccd1f",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "witnesses": [
+          {
+            "truth_index": 0,
+            "proposal": {
+              "status": "expired",
+              "lane": "primary",
+              "direction": "entry",
+              "confidence": 0.730193,
+              "evidence_timestamp_ms": 5434.549,
+              "decision_timestamp_ms": 6201.432,
+              "observed_at_ms": 8467.216
+            },
+            "hidden_rises": [
+              {
+                "role": "inside",
+                "ms": 5134.970773339678,
+                "before": 14,
+                "after": 15
+              },
+              {
+                "role": "inside",
+                "ms": 5200.923549469105,
+                "before": 15,
+                "after": 16
+              },
+              {
+                "role": "inside",
+                "ms": 5333.90871636512,
+                "before": 14,
+                "after": 15
+              },
+              {
+                "role": "inside",
+                "ms": 5467.174692241111,
+                "before": 14,
+                "after": 17
+              },
+              {
+                "role": "inside",
+                "ms": 5669.675823779275,
+                "before": 13,
+                "after": 16
+              },
+              {
+                "role": "inside",
+                "ms": 5804.515018958752,
+                "before": 9,
+                "after": 10
+              },
+              {
+                "role": "inside",
+                "ms": 5936.110969871297,
+                "before": 10,
+                "after": 12
+              },
+              {
+                "role": "inside",
+                "ms": 6068.115672800858,
+                "before": 12,
+                "after": 13
+              },
+              {
+                "role": "inside",
+                "ms": 6334.456598829504,
+                "before": 10,
+                "after": 11
+              },
+              {
+                "role": "inside",
+                "ms": 6400.3803265104725,
+                "before": 11,
+                "after": 13
+              },
+              {
+                "role": "inside",
+                "ms": 6603.696288437563,
+                "before": 9,
+                "after": 16
+              },
+              {
+                "role": "inside",
+                "ms": 7000.10251118301,
+                "before": 14,
+                "after": 15
+              },
+              {
+                "role": "inside",
+                "ms": 7067.557177062473,
+                "before": 15,
+                "after": 17
+              },
+              {
+                "role": "inside",
+                "ms": 7403.1879767030705,
+                "before": 14,
+                "after": 15
+              },
+              {
+                "role": "inside",
+                "ms": 7934.2220064072135,
+                "before": 13,
+                "after": 14
+              },
+              {
+                "role": "inside",
+                "ms": 8067.760755724344,
+                "before": 13,
+                "after": 16
+              },
+              {
+                "role": "inside",
+                "ms": 8201.590381956517,
+                "before": 14,
+                "after": 15
+              },
+              {
+                "role": "inside",
+                "ms": 8267.884089392664,
+                "before": 15,
+                "after": 16
+              }
+            ]
+          }
+        ],
+        "witness_truths": 1,
+        "inside_max": 17,
+        "inside_saturated_samples": 148,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.730193,
+            "evidence_timestamp_ms": 5434.549,
+            "decision_timestamp_ms": 6201.432,
+            "observed_at_ms": 6201.432
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.730193,
+            "evidence_timestamp_ms": 5434.549,
+            "decision_timestamp_ms": 6201.432,
+            "observed_at_ms": 8467.216
+          }
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "support_decisions": [
+          {
+            "status": "confirmed",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.730193,
+            "evidence_timestamp_ms": 5434.549,
+            "decision_timestamp_ms": 6201.432,
+            "observed_at_ms": 6201.432,
+            "source_departure_ms": 4867.725,
+            "destination_arrival_ms": 5134.971,
+            "source_to_evidence_gap_ms": 566.825,
+            "extended_source_history": false
+          }
+        ]
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-02-retreat",
+      "arm": "retreat",
+      "seed": 20261125072,
+      "physical_sha256": "8420c6576d34bf7e323189aaff5d1729ccaffa0965d078e77180065473096e6f",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "658eca345ee90e280374648b089ad7ebad1874b51d1e057a93f848c0d6a411c9",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 11,
+        "inside_saturated_samples": 129,
+        "support_decisions": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "support_decisions": []
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-02-entry",
+      "arm": "entry",
+      "seed": 20261125072,
+      "physical_sha256": "3e6d247d37a068656737fe63c0b4f329e6e66f0e27ebe93ea34ddc3340dedfa6",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "20c25cb822cae751e0249de5aaacb2ec16afe1994cd471a09ee333d5d037c1be",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 11,
+        "inside_saturated_samples": 106,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.728929,
+            "evidence_timestamp_ms": 4303.536,
+            "decision_timestamp_ms": 5073.438,
+            "observed_at_ms": 5073.438
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.728929,
+            "evidence_timestamp_ms": 4303.536,
+            "decision_timestamp_ms": 5073.438,
+            "observed_at_ms": 7337.153
+          }
+        ]
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.728929,
+            "evidence_timestamp_ms": 4303.536,
+            "decision_timestamp_ms": 5073.438,
+            "observed_at_ms": 5073.438
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.728929,
+            "evidence_timestamp_ms": 4303.536,
+            "decision_timestamp_ms": 5073.438,
+            "observed_at_ms": 7337.153
+          }
+        ]
+      }
+    },
+    {
+      "world_id": "saturated_entry_holdout-v1-03-retreat",
+      "arm": "retreat",
+      "seed": 20261125073,
+      "physical_sha256": "c049e92fb26d9bad6736a85c3f597f87f5cd2754fdd73e7cc953c34eafd090ab",
+      "parity": true,
+      "recovered_witnesses": 0,
+      "score_sha256": "ca9c131ca10d5f1ccc40918d2ef6a271bb55882e68f63876d08d86e56e848222",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "witnesses": [],
+        "witness_truths": 0,
+        "inside_max": 20,
+        "inside_saturated_samples": 145,
+        "support_decisions": [
+          {
+            "status": "deferred",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.466613,
+            "evidence_timestamp_ms": 3969.926,
+            "decision_timestamp_ms": 4737.113,
+            "observed_at_ms": 4737.113
+          },
+          {
+            "status": "expired",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.466613,
+            "evidence_timestamp_ms": 3969.926,
+            "decision_timestamp_ms": 4737.113,
+            "observed_at_ms": 7006.283
+          }
+        ]
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "support_decisions": [
+          {
+            "status": "confirmed",
+            "lane": "primary",
+            "direction": "entry",
+            "confidence": 0.466613,
+            "evidence_timestamp_ms": 3969.926,
+            "decision_timestamp_ms": 4737.113,
+            "observed_at_ms": 4737.113,
+            "source_departure_ms": 3536.721,
+            "destination_arrival_ms": 3804.695,
+            "source_to_evidence_gap_ms": 433.206,
+            "extended_source_history": false
+          }
+        ]
+      }
+    }
+  ],
+  "next_action": "Retire unrestricted count intervention; no historical transfer or tuning on consumed holdout. Return to larger duplicate/wrong-direction and close-count scope; test a distinct camera-visible state or ownership cue before further fitting.",
+  "production_action": "none"
+}
