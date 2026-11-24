@@ -1,0 +1,236 @@
+{
+  "kind": "passage_gait_transition_v1_result",
+  "date": "2026-11-25",
+  "decision": "stationary_idle_improves_but_transition_and_turn_rejected",
+  "result_path": "pipeline/passage/experiment/gait_transition/output/v1/v1.json",
+  "result_sha256": "5fc2601630fd39e0a5880b65f39af82e93c0e91e9ca4804c08239e9c9d964ee6",
+  "freeze_sha256": "e30e4a89272b069a10ee5c8000974c13ba71430323c21a9f1d76e812820c5444",
+  "summary": {
+    "baseline": {
+      "coverage": {
+        "ticks": 89,
+        "fully_in_frame": 89,
+        "min_image_margin": 0.1947408765554428,
+        "min_ground_relative_z_m": -0.021849334239959717,
+        "max_ground_relative_lowest_z_m": 0.001811447087675333
+      },
+      "root_xy_error_m": 0.0,
+      "geometry_sha256": "79f974d8928876707f1cd74b820d362e7a2ebf0e7248fcb3deb5c8632c3a5274",
+      "foot_sha256": "bf855fb17106168c0a849970b06b69b56c2c8862095fb8e5694f70b491b59787",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/gait_transition/output/v1/baseline/review.mp4",
+      "review_sha256": "0dad2337180fd6279b657eb387146095aeb5baf644d86fa7b282c72dfdd685e6",
+      "stationary_start": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.11024019122123718,
+            0.11024019122123718
+          ],
+          "head_xy_span_m": 0.0
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.1294984519481659,
+            0.1294984519481659
+          ],
+          "head_xy_span_m": 0.0
+        }
+      },
+      "stationary_end": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.0932830199599266,
+            0.0932830199599266
+          ],
+          "head_xy_span_m": 0.0
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.1907080113887787,
+            0.1907080113887787
+          ],
+          "head_xy_span_m": 0.0
+        }
+      },
+      "turn": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.09312032908201218,
+            0.27222415804862976
+          ],
+          "head_xy_span_m": 0.2932470316123945
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.12072158604860306,
+            0.30743709206581116
+          ],
+          "head_xy_span_m": 0.599754033373295
+        }
+      },
+      "start_unique_meshes": 1,
+      "end_unique_meshes": 1,
+      "stationary_lowest_z_m": -0.021849334239959717
+    },
+    "candidate": {
+      "coverage": {
+        "ticks": 89,
+        "fully_in_frame": 89,
+        "min_image_margin": 0.18725986778736115,
+        "min_ground_relative_z_m": -0.027349265292286873,
+        "max_ground_relative_lowest_z_m": 0.001811447087675333
+      },
+      "root_xy_error_m": 0.0,
+      "geometry_sha256": "1a8d3a37b0d00774f62406dce40248b35047017c7e022ea7b49e7954ec1dc133",
+      "foot_sha256": "4ef85e9bc85f6d571e3a3b7ef4c228480f2a9df700d6bce355f2b2bc0d6c3beb",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/gait_transition/output/v1/candidate/review.mp4",
+      "review_sha256": "325ffdb4599016c0098b8767eb9840deb3cfcba7cc391ffffc8736c68cb0423c",
+      "stationary_start": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.0928756594657898,
+            0.09288877993822098
+          ],
+          "head_xy_span_m": 2.95148334578036e-06
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.09337177127599716,
+            0.09338513016700745
+          ],
+          "head_xy_span_m": 3.881173275971343e-06
+        }
+      },
+      "stationary_end": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.0928756594657898,
+            0.09288877993822098
+          ],
+          "head_xy_span_m": 2.7829688858816033e-06
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.09337177127599716,
+            0.09338513016700745
+          ],
+          "head_xy_span_m": 3.881173275971343e-06
+        }
+      },
+      "turn": {
+        "foot_l": {
+          "head_z_range_m": [
+            0.09312032908201218,
+            0.27222415804862976
+          ],
+          "head_xy_span_m": 0.2932470316123945
+        },
+        "foot_r": {
+          "head_z_range_m": [
+            0.12072158604860306,
+            0.30743709206581116
+          ],
+          "head_xy_span_m": 0.599754033373295
+        }
+      },
+      "start_unique_meshes": 20,
+      "end_unique_meshes": 20,
+      "stationary_lowest_z_m": -9.515149577055126e-05
+    }
+  },
+  "visual_coordinator_sha256": "c7bd6ca42418152f5fb168026eaf57ff9d45106827f80a2b7dbc3ad070bac11c",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "visual_reviews": [
+    {
+      "clip": "clip-1",
+      "arm": "candidate",
+      "review_sha256": "325ffdb4599016c0098b8767eb9840deb3cfcba7cc391ffffc8736c68cb0423c",
+      "schema_sha256": "fa196241bd291f51cc59fd41aada13e1f55d90fcd1785e0b36ae6446541c17c1",
+      "raw_sha256": "a1d31fcc07253ee1af8984f0cfec804c6723785a1270fec617a4e4e0114a03e6",
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "Reviewed review.mp4 in full from F 001 to F 085. Initial stationary pose (F 001 - F 021) and final stationary pose (F 057 - F 085) are credible and balanced. Walking start transition (F 021 - F 029) is credible. Walking stop transition (F 045 - F 057) is implausible due to an abnormal crouch/knee flexion dip at F 049. Turn gait / direction reversal (F 033 - F 041) is implausible due to an abrupt 180-degree root spin in ~8 frames with tight leg crossing. Feet and floor contact remain fully within camera framing throughout, though exact foot sliding cannot be determined due to the featureless floor and XY tracking camera.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "credible",
+        "stationary_start": "credible",
+        "turn_gait": "implausible",
+        "visible_defects": [
+          "Abrupt bilateral knee flexion / crouch dip during stopping deceleration (F 047 - F 053, peak at F 049)",
+          "Unnatural rapid 180-degree direction reversal / root spin with leg crossing (F 033 - F 041)",
+          "Contralateral foot self-occlusion in initial profile view (F 001 - F 025)"
+        ]
+      }
+    },
+    {
+      "clip": "clip-2",
+      "arm": "baseline",
+      "review_sha256": "0dad2337180fd6279b657eb387146095aeb5baf644d86fa7b282c72dfdd685e6",
+      "schema_sha256": "fa196241bd291f51cc59fd41aada13e1f55d90fcd1785e0b36ae6446541c17c1",
+      "raw_sha256": "efeb6a875d33b1b44ea23744170574d6ab22a3963e91fd57b00fe5c129163839",
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "Full inspection of review.mp4 (F 001 - F 085). Both feet and ground contact are fully in frame against the floor with contact shadows. Initial and final stationary intervals are completely frozen in dynamic mid-stride poses with no postural sway or natural resting posture. Start/stop transitions are abrupt without deceleration or gathering of feet. The direction reversal contains an unnatural squat/knee-buckling artifact around F 045-F 051. Due to the tracking camera and featureless neutral ground plane, exact foot sliding cannot be verified.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "implausible",
+        "stationary_start": "implausible",
+        "turn_gait": "implausible",
+        "visible_defects": [
+          "Frozen mid-stride initial pose (F 001 - F 021)",
+          "Abrupt start without preparatory weight transfer (F 021 - F 025)",
+          "Unnatural deep crouch / knee buckling during direction reversal (F 045 - F 051)",
+          "Abrupt stop directly freezing in mid-stride (F 057 - F 061)",
+          "Frozen mid-stride terminal pose without settling or foot-gathering (F 061 - F 085)"
+        ]
+      }
+    }
+  ],
+  "turn_mesh_equality_ticks": [
+    35,
+    45
+  ],
+  "minimum_z_ticks": {
+    "baseline": 56,
+    "candidate": 26
+  },
+  "low_ankle_turn_proxy": [
+    {
+      "tick": 40,
+      "head_z_m": 0.09312032908201218,
+      "head_xy_step_m": 0.06608009886713069
+    },
+    {
+      "tick": 41,
+      "head_z_m": 0.09327954798936844,
+      "head_xy_step_m": 0.0764370388149661
+    },
+    {
+      "tick": 42,
+      "head_z_m": 0.09321753680706024,
+      "head_xy_step_m": 0.04413396035150619
+    },
+    {
+      "tick": 43,
+      "head_z_m": 0.09325531125068665,
+      "head_xy_step_m": 0.033846254540441774
+    },
+    {
+      "tick": 44,
+      "head_z_m": 0.09319998323917389,
+      "head_xy_step_m": 0.025997783937541118
+    },
+    {
+      "tick": 45,
+      "head_z_m": 0.09590227156877518,
+      "head_xy_step_m": 0.025481446626189657
+    }
+  ],
+  "findings": [
+    "Both arms preserve source roots and nominal phases, all 89 meshes are in frame. Baseline inspection RGB video hash exactly reproduces the prior inspection. Idle blend improves stationary geometry: 1 to 20 unique meshes in each hold, max stationary floor penetration 21.849 to 0.095 mm; ankle XY motion <=3.9 micrometres. Independent review confirms both standing holds and walking start credible in candidate.",
+    "Candidate peak floor penetration worsens from 21.849 to 27.349 mm at tick 26; final stop and reversal judged implausible. Candidate and control turn meshes are identical at ticks 35-45 by design. Left low ankle moves 25-76 mm per tick at ticks 40-45 while head Z stays about 93-96 mm. Ankle displacement is a proxy, not direct proof of foot sole sliding."
+  ],
+  "limits": [
+    "Single consumed synthetic actor and physical path; no accuracy or real transfer inference. Reviewers report entire video but their narrative frame bounds are approximate (F001-F085 vs 0-88 native tick labels); do not use narrative frame bounds as exact contact truth. Both reviewers cannot judge exact sliding over neutral XY-tracking floor. Whole-source gait qualification failed, no installed-view render or fit authorized. Idle asset can serve as stationary reference, not an accepted transition algorithm."
+  ],
+  "next_action": "Replace distance-only gait timing with contact-constrained stepping: derive world foot/ball support targets and stance/swing timing from displacement plus heading change, test analytic two-bone leg IK or compatible authored turning clip on the same retreat. Check foot contact slip/penetration and leg reach at all native ticks before independent inspection. Preserve physical root path, yaw and installed optics initially; if unreachable, change trajectory timing/turn radius while preserving event contract and matched controls. Do not tune three-tick blend repeatedly. Target 31 two-sided historical misses and 17 false events via future association, not this source gate. Historical trial source recoverable at 3baf90c1."
+}
