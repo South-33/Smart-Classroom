@@ -1,0 +1,1122 @@
+{
+  "kind": "passage_contact_body_paths_v1_result",
+  "date": "2026-11-25",
+  "decision": "await_independent_gait_review",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/v1.json",
+  "result_sha256": "8e43b4b4aef44edb1d974424d1b72d087a9189422e3abe4d09bfb2a92661285a",
+  "freeze_sha256": "fe818b7669f0289c2867af8336b45c3495a5fc3747655ad96dd7847833d5fbc3",
+  "cases": {
+    "retreat": {
+      "spec_sha256": "5057b79a7896774f57f1cf84c48b1d3571bf93351d7f27c4ed1a8ee9a35cbaa8",
+      "neutral_manifest_sha256": "6c3b878210db1b1dee75117e5d43d3125df68a41c80c18788ac4e2bf4c38b005",
+      "schedules": {
+        "first": {
+          "schedule_sha256": "9e653e0cc08e82ba7df3ee44b91a41c3682b425008b00ea2d4cf2bab3d35ac67",
+          "neutral_sha256": "688b1755c377bd215a571bfb6875083504e2a6898d0a63ec56e9a01f8f914292",
+          "diagnostic": {
+            "examined": 15349,
+            "start": 9,
+            "end": 43,
+            "beam": 48,
+            "cost": 0.03748537248652537,
+            "path": [
+              [
+                9,
+                14,
+                1,
+                17
+              ],
+              [
+                14,
+                17,
+                0,
+                17
+              ],
+              [
+                17,
+                19,
+                1,
+                21
+              ],
+              [
+                19,
+                21,
+                0,
+                21
+              ],
+              [
+                21,
+                23,
+                1,
+                25
+              ],
+              [
+                23,
+                25,
+                0,
+                25
+              ],
+              [
+                25,
+                27,
+                1,
+                29
+              ],
+              [
+                27,
+                29,
+                0,
+                29
+              ],
+              [
+                29,
+                31,
+                1,
+                33
+              ],
+              [
+                31,
+                33,
+                0,
+                33
+              ],
+              [
+                33,
+                35,
+                1,
+                37
+              ],
+              [
+                35,
+                37,
+                0,
+                43
+              ],
+              [
+                37,
+                43,
+                1,
+                43
+              ]
+            ]
+          },
+          "found": true
+        },
+        "second": {
+          "schedule_sha256": "00d2da0d52d4c5e0a23dd464c87a43e89ba5d057aa3d2dd3626951cf7eea53bb",
+          "neutral_sha256": "ea0bc4597a0f79ad12456d70b1b5ef831a7601a09460a1722d0ad9fb736137c1",
+          "diagnostic": {
+            "examined": 34992,
+            "start": 12,
+            "end": 50,
+            "beam": 48,
+            "cost": 0.03571295404271511,
+            "path": [
+              [
+                12,
+                18,
+                1,
+                20
+              ],
+              [
+                18,
+                20,
+                0,
+                20
+              ],
+              [
+                20,
+                22,
+                1,
+                24
+              ],
+              [
+                22,
+                24,
+                0,
+                22
+              ],
+              [
+                24,
+                27,
+                1,
+                30
+              ],
+              [
+                27,
+                30,
+                0,
+                30
+              ],
+              [
+                30,
+                32,
+                1,
+                35
+              ],
+              [
+                32,
+                35,
+                0,
+                35
+              ],
+              [
+                35,
+                37,
+                1,
+                41
+              ],
+              [
+                37,
+                40,
+                0,
+                40
+              ],
+              [
+                40,
+                42,
+                1,
+                45
+              ],
+              [
+                42,
+                45,
+                0,
+                50
+              ],
+              [
+                45,
+                50,
+                1,
+                50
+              ]
+            ]
+          },
+          "found": true
+        }
+      },
+      "manifest_sha256": "c8c775bac982fbc775f0ab4ab79ba37113d93438f313064587627c72e1434484",
+      "boundary_sha256": "fe576699455b9bb212a08a75f9852b2d6862e7f8e76ea38516df205a945a9e3a",
+      "contacts": {
+        "first": {
+          "sha256": "58072248064626a50ea467cf3cbad78e7b06d9c7cc88a15548a8a72962cc3687",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                9,
+                14,
+                17,
+                19,
+                21,
+                23,
+                25,
+                27,
+                29,
+                31,
+                33,
+                35,
+                37,
+                43
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.2909085017778602e-06,
+              "max_pelvis_drop_m": 0.005926842472257832,
+              "max_pelvis_step_m": 0.00518897769214921,
+              "min_mesh_z_m": -0.00010154561459785327,
+              "max_planted_lowest_z_m": 0.00046075083082541823,
+              "max_planted_step_m": 0.008622936300887833,
+              "planted_comparisons": 139,
+              "max_knee_flexion_deg": 67.22492361913818,
+              "min_ankle_separation_m": 0.3650033904205432,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "104271e012b5c643c5951dfe86c4c5e34652e5a00b168c43ac2406651d66580d",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                12,
+                18,
+                20,
+                22,
+                24,
+                27,
+                30,
+                32,
+                35,
+                37,
+                40,
+                42,
+                45,
+                50
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 9.386548845782055e-07,
+              "max_pelvis_drop_m": 0.006579043680175478,
+              "max_pelvis_step_m": 0.006579000542326852,
+              "min_mesh_z_m": -9.149278048425913e-05,
+              "max_planted_lowest_z_m": 0.00041480534127913415,
+              "max_planted_step_m": 0.011495806038657864,
+              "planted_comparisons": 138,
+              "max_knee_flexion_deg": 70.6911059110908,
+              "min_ankle_separation_m": 0.09130851551699073,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "actor_overlap_ticks": [],
+      "scenery_overlap_rows": [],
+      "camera_boundaries": 178,
+      "decision": "await_independent_gait_review"
+    },
+    "return-25cm": {
+      "spec_sha256": "de9f419322f10822e8bd9e93af15207712dd3bae4fd6ea7e1f6ffd615f09d5cc",
+      "neutral_manifest_sha256": "995b68a0468f10e9f4519331a4895808a83aa5fa02454bbfdfc468f83407809a",
+      "schedules": {
+        "first": {
+          "schedule_sha256": "9e653e0cc08e82ba7df3ee44b91a41c3682b425008b00ea2d4cf2bab3d35ac67",
+          "neutral_sha256": "688b1755c377bd215a571bfb6875083504e2a6898d0a63ec56e9a01f8f914292",
+          "diagnostic": {
+            "examined": 15349,
+            "start": 9,
+            "end": 43,
+            "beam": 48,
+            "cost": 0.03748537248652537,
+            "path": [
+              [
+                9,
+                14,
+                1,
+                17
+              ],
+              [
+                14,
+                17,
+                0,
+                17
+              ],
+              [
+                17,
+                19,
+                1,
+                21
+              ],
+              [
+                19,
+                21,
+                0,
+                21
+              ],
+              [
+                21,
+                23,
+                1,
+                25
+              ],
+              [
+                23,
+                25,
+                0,
+                25
+              ],
+              [
+                25,
+                27,
+                1,
+                29
+              ],
+              [
+                27,
+                29,
+                0,
+                29
+              ],
+              [
+                29,
+                31,
+                1,
+                33
+              ],
+              [
+                31,
+                33,
+                0,
+                33
+              ],
+              [
+                33,
+                35,
+                1,
+                37
+              ],
+              [
+                35,
+                37,
+                0,
+                43
+              ],
+              [
+                37,
+                43,
+                1,
+                43
+              ]
+            ]
+          },
+          "found": true
+        },
+        "second": {
+          "schedule_sha256": "72716e28710e9008bfd94fada5fc3ed6843f2fbb52586dc99c9dfc2426aed2a1",
+          "neutral_sha256": "bbd7e4cbef93cda4ae89de1b90160f91afd060c7466e410e26c3afec3f135bcf",
+          "diagnostic": {
+            "examined": 35033,
+            "start": 12,
+            "end": 55,
+            "beam": 48,
+            "cost": 0.04306531024683112,
+            "path": [
+              [
+                12,
+                18,
+                1,
+                20
+              ],
+              [
+                18,
+                20,
+                0,
+                20
+              ],
+              [
+                20,
+                22,
+                1,
+                24
+              ],
+              [
+                22,
+                24,
+                0,
+                22
+              ],
+              [
+                24,
+                27,
+                1,
+                30
+              ],
+              [
+                27,
+                29,
+                0,
+                29
+              ],
+              [
+                29,
+                31,
+                1,
+                33
+              ],
+              [
+                31,
+                33,
+                0,
+                33
+              ],
+              [
+                33,
+                35,
+                1,
+                38
+              ],
+              [
+                35,
+                38,
+                0,
+                38
+              ],
+              [
+                38,
+                40,
+                1,
+                44
+              ],
+              [
+                40,
+                43,
+                0,
+                43
+              ],
+              [
+                43,
+                45,
+                1,
+                47
+              ],
+              [
+                45,
+                47,
+                0,
+                47
+              ],
+              [
+                47,
+                49,
+                1,
+                55
+              ],
+              [
+                49,
+                55,
+                0,
+                55
+              ]
+            ]
+          },
+          "found": true
+        }
+      },
+      "manifest_sha256": "bfb63f0a815d50782ae7169b6c53c5f99a91e166c466a46313ee13f2cabc429e",
+      "boundary_sha256": "fb852f58fcda6b21fe5c32bdef2ab1b73f5079f9fc6da2b0d172ccb2166aad77",
+      "contacts": {
+        "first": {
+          "sha256": "58072248064626a50ea467cf3cbad78e7b06d9c7cc88a15548a8a72962cc3687",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                9,
+                14,
+                17,
+                19,
+                21,
+                23,
+                25,
+                27,
+                29,
+                31,
+                33,
+                35,
+                37,
+                43
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.2909085017778602e-06,
+              "max_pelvis_drop_m": 0.005926842472257832,
+              "max_pelvis_step_m": 0.00518897769214921,
+              "min_mesh_z_m": -0.00010154561459785327,
+              "max_planted_lowest_z_m": 0.00046075083082541823,
+              "max_planted_step_m": 0.008622936300887833,
+              "planted_comparisons": 139,
+              "max_knee_flexion_deg": 67.22492361913818,
+              "min_ankle_separation_m": 0.3650033904205432,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "fa6c52fa222082bd28c9b380b9855128b76e194b8c38160321343512bfd4f1f0",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                12,
+                18,
+                20,
+                22,
+                24,
+                27,
+                29,
+                31,
+                33,
+                35,
+                38,
+                40,
+                43,
+                45,
+                47,
+                49,
+                55
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.1095112841717175e-06,
+              "max_pelvis_drop_m": 0.006579043680175478,
+              "max_pelvis_step_m": 0.006579000542326852,
+              "min_mesh_z_m": -9.153676364803687e-05,
+              "max_planted_lowest_z_m": 0.00041480251820757985,
+              "max_planted_step_m": 0.011023842197783561,
+              "planted_comparisons": 131,
+              "max_knee_flexion_deg": 70.6911059110908,
+              "min_ankle_separation_m": 0.09004126024014619,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "actor_overlap_ticks": [],
+      "scenery_overlap_rows": [],
+      "camera_boundaries": 178,
+      "decision": "await_independent_gait_review"
+    },
+    "return-45cm": {
+      "spec_sha256": "83d01d7eb1455b03f4136ef35063ea538bec86e2d32b699f12430407e56cea74",
+      "neutral_manifest_sha256": "511be6e639a5636982dce1430f50b27e94042ea3994d0b8a251f80f4e3e48aee",
+      "schedules": {
+        "first": {
+          "schedule_sha256": "9e653e0cc08e82ba7df3ee44b91a41c3682b425008b00ea2d4cf2bab3d35ac67",
+          "neutral_sha256": "688b1755c377bd215a571bfb6875083504e2a6898d0a63ec56e9a01f8f914292",
+          "diagnostic": {
+            "examined": 15349,
+            "start": 9,
+            "end": 43,
+            "beam": 48,
+            "cost": 0.03748537248652537,
+            "path": [
+              [
+                9,
+                14,
+                1,
+                17
+              ],
+              [
+                14,
+                17,
+                0,
+                17
+              ],
+              [
+                17,
+                19,
+                1,
+                21
+              ],
+              [
+                19,
+                21,
+                0,
+                21
+              ],
+              [
+                21,
+                23,
+                1,
+                25
+              ],
+              [
+                23,
+                25,
+                0,
+                25
+              ],
+              [
+                25,
+                27,
+                1,
+                29
+              ],
+              [
+                27,
+                29,
+                0,
+                29
+              ],
+              [
+                29,
+                31,
+                1,
+                33
+              ],
+              [
+                31,
+                33,
+                0,
+                33
+              ],
+              [
+                33,
+                35,
+                1,
+                37
+              ],
+              [
+                35,
+                37,
+                0,
+                43
+              ],
+              [
+                37,
+                43,
+                1,
+                43
+              ]
+            ]
+          },
+          "found": true
+        },
+        "second": {
+          "schedule_sha256": "12e447504a9685d216725eeada957c84b35843dc7def2170ec3df24ed7d00993",
+          "neutral_sha256": "689505379587acdab9bc3211231aea73b2bb9bfd2357ee5cf6ea7d117b7c6ba5",
+          "diagnostic": {
+            "examined": 35810,
+            "start": 12,
+            "end": 58,
+            "beam": 48,
+            "cost": 0.04759920184985366,
+            "path": [
+              [
+                12,
+                18,
+                1,
+                20
+              ],
+              [
+                18,
+                20,
+                0,
+                20
+              ],
+              [
+                20,
+                22,
+                1,
+                24
+              ],
+              [
+                22,
+                24,
+                0,
+                22
+              ],
+              [
+                24,
+                27,
+                1,
+                30
+              ],
+              [
+                27,
+                30,
+                0,
+                30
+              ],
+              [
+                30,
+                32,
+                1,
+                34
+              ],
+              [
+                32,
+                34,
+                0,
+                34
+              ],
+              [
+                34,
+                36,
+                1,
+                39
+              ],
+              [
+                36,
+                39,
+                0,
+                39
+              ],
+              [
+                39,
+                41,
+                1,
+                45
+              ],
+              [
+                41,
+                44,
+                0,
+                44
+              ],
+              [
+                44,
+                46,
+                1,
+                48
+              ],
+              [
+                46,
+                48,
+                0,
+                48
+              ],
+              [
+                48,
+                50,
+                1,
+                53
+              ],
+              [
+                50,
+                53,
+                0,
+                58
+              ],
+              [
+                53,
+                58,
+                1,
+                58
+              ]
+            ]
+          },
+          "found": true
+        }
+      },
+      "manifest_sha256": "a49d2fd6a4de13262b1f54d8564844ff5069b44062acac26e62a9765c2acdfad",
+      "boundary_sha256": "e56c59e5d08e057e411838418c8f80062286451ea18cff8d32763b42b742a5b0",
+      "contacts": {
+        "first": {
+          "sha256": "58072248064626a50ea467cf3cbad78e7b06d9c7cc88a15548a8a72962cc3687",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                9,
+                14,
+                17,
+                19,
+                21,
+                23,
+                25,
+                27,
+                29,
+                31,
+                33,
+                35,
+                37,
+                43
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.2909085017778602e-06,
+              "max_pelvis_drop_m": 0.005926842472257832,
+              "max_pelvis_step_m": 0.00518897769214921,
+              "min_mesh_z_m": -0.00010154561459785327,
+              "max_planted_lowest_z_m": 0.00046075083082541823,
+              "max_planted_step_m": 0.008622936300887833,
+              "planted_comparisons": 139,
+              "max_knee_flexion_deg": 67.22492361913818,
+              "min_ankle_separation_m": 0.3650033904205432,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "3fddfcb1a884f70c81c8b9a313de8a18360ccba868665144204dd5380272f9ee",
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                12,
+                18,
+                20,
+                22,
+                24,
+                27,
+                30,
+                32,
+                34,
+                36,
+                39,
+                41,
+                44,
+                46,
+                48,
+                50,
+                53,
+                58
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 9.657056180250436e-07,
+              "max_pelvis_drop_m": 0.006579043680175478,
+              "max_pelvis_step_m": 0.006579000542326852,
+              "min_mesh_z_m": -9.149278048425913e-05,
+              "max_planted_lowest_z_m": 0.00041480251820757985,
+              "max_planted_step_m": 0.010886267470887003,
+              "planted_comparisons": 127,
+              "max_knee_flexion_deg": 70.85839403065283,
+              "min_ankle_separation_m": 0.09130844066630726,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "actor_overlap_ticks": [],
+      "scenery_overlap_rows": [],
+      "camera_boundaries": 178,
+      "decision": "await_independent_gait_review"
+    }
+  },
+  "physical_cases": [
+    {
+      "name": "retreat",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/render-spec.json",
+      "spec_sha256": "5057b79a7896774f57f1cf84c48b1d3571bf93351d7f27c4ed1a8ee9a35cbaa8",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            33,
+            "second",
+            "partition_left"
+          ],
+          [
+            37,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            38,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            39,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": -0.1,
+      "entry_gap_ms": null,
+      "return_gap_ms": null
+    },
+    {
+      "name": "return-25cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-25cm/render-spec.json",
+      "spec_sha256": "de9f419322f10822e8bd9e93af15207712dd3bae4fd6ea7e1f6ffd615f09d5cc",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4223.089236
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5346.581038
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            36,
+            "second",
+            "partition_left"
+          ],
+          [
+            40,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            41,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": 0.25,
+      "entry_gap_ms": 1723.0892359999998,
+      "return_gap_ms": 1123.4918020000005
+    },
+    {
+      "name": "return-45cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-45cm/render-spec.json",
+      "spec_sha256": "83d01d7eb1455b03f4136ef35063ea538bec86e2d32b699f12430407e56cea74",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4223.089236
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5711.021582
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            37,
+            "second",
+            "partition_left"
+          ],
+          [
+            41,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            42,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            43,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": 0.45,
+      "entry_gap_ms": 1723.0892359999998,
+      "return_gap_ms": 1487.9323460000005
+    }
+  ],
+  "totals": {
+    "native_scene_ticks": 267,
+    "native_actor_ticks": 534,
+    "camera_boundaries": 534,
+    "contact_checks_passed": 54,
+    "actor_overlap_ticks": 0,
+    "scenery_overlap_records": 0,
+    "max_root_error_m": 0.0,
+    "max_planted_step_m": 0.011495806038657864
+  },
+  "limits": [
+    "Native-tick actor surface and explicit obstacle-box intersection screen; not continuous-time, self-collision or full containment proof. All six actor-scene contact checks pass, shared first actor exact schedule/contact/mesh identity across arms. New motion identities and 1.723s entry gap; does not cover the prior invalid 52ms event gap. No independent gait or installed-view qualification, fitting or real prediction access."
+  ],
+  "next_action": "Replay four distinct motions using frozen schedules and exact joint contact and mesh evidence in full-body inspection. Independently review before installed rendering. If optics remain ambiguous, pivot to causal context and fragment association."
+}
