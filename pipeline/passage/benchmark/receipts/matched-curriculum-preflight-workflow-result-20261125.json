@@ -1,0 +1,28 @@
+{
+  "kind": "passage_matched_curriculum_preflight_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_prediction_blind_physical_spec_preflight",
+  "bindings": {
+    "helper_sha256": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+    "qualification_sha256": "f7d0a2c9346c020c496b94ce5cb0aa2aba4495c0a719ead990b83547aae637ba",
+    "source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009"
+  },
+  "summary": {
+    "groups": 32,
+    "arms": 96,
+    "events": 160,
+    "layouts": 32,
+    "max_event_time_difference_ms": 2.700000004551839e-05,
+    "seconds": 1.053214500003378,
+    "focused_tests_passed": 10
+  },
+  "checks": {
+    "physical_direction_and_actor_parity": true,
+    "matched_fixed_actors": true,
+    "exact_layout_split_separation": true,
+    "exact_world_separation": true,
+    "simultaneous_multiplicity_fixture": true,
+    "invalid_plan_tests_pass": true
+  },
+  "limitations": "Qualification uses retained historical render specs and comparison to frozen rendered physical truth, not new renders. Exact sampled physical world and optical layout fingerprints reject exact reuse, not near-duplicates or statistical dependence. Doorway-plane interpolation does not validate obstacle collisions, actor-body overlap, pixel visibility, or renderer fidelity; retain renderer and physical-world validation. Applies to matched first/second positive/retreat/counterflow triples; standalone hard-negative groups need their own truth contracts. No model fitting or accuracy claim."
+}
