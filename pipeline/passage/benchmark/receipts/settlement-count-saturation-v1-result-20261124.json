@@ -1,0 +1,1489 @@
+{
+  "schema_version": 1,
+  "kind": "passage_settlement_count_saturation_isolated_development_result",
+  "date": "2026-11-24",
+  "decision": "source_inadequate_no_candidate_qualification",
+  "source_revision": "77060dc5e14df558e7d7e374e45226d472ec127f",
+  "freeze_sha256": "3b4201b1c24b162691e58f6ff0e3977f69700619304097fe8c5401e71be64c9f",
+  "helper_sha256": "52899aa561db4c40b4cc5889b1c8491644f4bc6467e4416f1d93e64a456e9081",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "result_sha256": "a957482abb726ce2849e289723443dc3bbca6e335f6e3df1f3e76db88eb28e2d",
+  "source": {
+    "seed": 2026112487,
+    "split": "settlement-count-saturation-v1-development",
+    "counts": {
+      "ordinary": 8,
+      "crowded": 8,
+      "mirrored_crowded": 0,
+      "reverse_edge_negative": 8,
+      "slow_out_and_back": 0,
+      "archive_failure_per_pattern": 0,
+      "near_jamb_transfer": 0,
+      "inside_edge_entry_transfer": 0,
+      "multi_crossing": 0,
+      "continuous_stream": 0,
+      "local_multiplicity": 0,
+      "handoff_robustness": 0,
+      "dense_crowd": 24,
+      "tangential_edge_transfer": 0
+    }
+  },
+  "method": "Replace settlement min(MAX_PEOPLE, count) only with the existing raw live count. Preserve P065 model, 8-token inputs, count-edge policy, all thresholds, peak decoder and clocks.",
+  "criterion": {
+    "minimum_recovered_saturation_witness_truths": 2,
+    "minimum_saturated_negative_worlds": 2,
+    "per_world_fp_nonincrease": true,
+    "no_lost_baseline_matched_truths": true,
+    "score_trace_exact_parity": true
+  },
+  "summary": {
+    "baseline": {
+      "tp": 41,
+      "fp": 19,
+      "fn": 7
+    },
+    "candidate": {
+      "tp": 41,
+      "fp": 19,
+      "fn": 7
+    },
+    "worlds": 48,
+    "frozen_worlds": 48,
+    "witness_misses": 0,
+    "recovered_witnesses": 0,
+    "saturated_negative_worlds": 3,
+    "saturated_worlds": 8
+  },
+  "by_family": {
+    "ordinary": {
+      "worlds": 8,
+      "saturated_worlds": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "witness_misses": 0
+    },
+    "crowded": {
+      "worlds": 8,
+      "saturated_worlds": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "tp": 10,
+      "fp": 1,
+      "fn": 1,
+      "witness_misses": 0
+    },
+    "reverse_edge_negative": {
+      "worlds": 8,
+      "saturated_worlds": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "tp": 0,
+      "fp": 2,
+      "fn": 0,
+      "witness_misses": 0
+    },
+    "dense_crowd": {
+      "worlds": 24,
+      "saturated_worlds": 8,
+      "saturated_role_samples": 1057,
+      "hidden_rises": 315,
+      "tp": 28,
+      "fp": 16,
+      "fn": 5,
+      "witness_misses": 0
+    }
+  },
+  "checks": {
+    "score_trace_parity_worlds": 48,
+    "per_world_confusion_and_matched_truth_index_parity": 48,
+    "no_lost_baseline_matches": true,
+    "no_per_world_fp_increase": true,
+    "saturated_negative_gate": true,
+    "minimum_target_witnesses": false,
+    "minimum_recovered_witnesses": false
+  },
+  "rows": [
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0000",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "90846f783929eabf1974bc2b95f1d953bf0e003718539eeb009affdf62eacd70",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 1.0176218999986304
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0001",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "96745fda8c4ffc94f391baea3121b9346b3d7350ad6e30af1bf323a66dc8fa3d",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7006322000015643
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0002",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "27afded588d40ecb87f7f6856967aea80ac0a589e5a339eaceead7eb406a2127",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6112218999987817
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0003",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "d94add5ee75656d270ee72d5740743007be9e0875f869aa5b3df3ca76e62ab10",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6626452000054996
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0004",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "a4f704d0820b49799ba7d11b2c3466a04a9c366d195139d73be2a596f45de020",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7463730000017677
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0005",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "468804495103544d2607bd7c7c77c2e08bd99e175714d0ba59c4256384c9653a",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6876533999966341
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0006",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "1e84266e340e6a7d567ed90be2c2d1b199d33e0725a5dfb3ed347175858ff0b3",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6584497000003466
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-ordinary-0007",
+      "family": "ordinary",
+      "pattern": "",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "49775a8e43913b04209da8400c5ba3ac0a7d1a09cb490d227ef73d1766883ca1",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6107069999998203
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0000",
+      "family": "crowded",
+      "pattern": "opposite_close",
+      "truth_count": 2,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "5adae71dd90a084b6eb2b83fba81d22bf0dd00626fd5c9fc3871776ef201d86c",
+      "baseline": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.8800062000009348
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0001",
+      "family": "crowded",
+      "pattern": "double_entry_close",
+      "truth_count": 2,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "bcc096ab5c2679efee8e6de0ff5e80ba29fa02f752f88b8e1babb6a5099a3ed6",
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.8492378000009921
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0002",
+      "family": "crowded",
+      "pattern": "entry_hall_passby",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "5f924fc2788bd9e6a89a8cb99e389eab108f5b5d81d4a769433f6e10f0f513e4",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.8048858000038308
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0003",
+      "family": "crowded",
+      "pattern": "exit_inside_passby",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "e0145967c2cf0d65dc075e0d3b59fe47da4fae57d9361853bd6f1f30526c17f1",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.8576845000061439
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0004",
+      "family": "crowded",
+      "pattern": "dual_passby_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "28dd98b84dde2e5541c3fc6f61257726446758c77c1df5f97d218b0450480f68",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7527846000011778
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0005",
+      "family": "crowded",
+      "pattern": "entry_retreat_close",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "6760f8de07ca12bb01441097711bf09c3d3e8c885fc031f68132fb23f617c3fc",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6489704999985406
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0006",
+      "family": "crowded",
+      "pattern": "opposite_close",
+      "truth_count": 2,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "6fbe864b212338325bcf9620c2ccf7f7f5472ebf45e295f841d8e612e186affb",
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.9267132999957539
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-crowded-0007",
+      "family": "crowded",
+      "pattern": "double_entry_close",
+      "truth_count": 2,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "8aae9fbeddf4bb530d10aaab5475d00ecc2a3e48c917739b9320213da6d04bf6",
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7792241999995895
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0000",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "a9c23e39f92b7a0427f29913a941892c43fd3746471c74ec1f3f755e977d4dba",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7250047999987146
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0001",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "4aa34244a9d7de142bb112ee81a16860be50c1be097f80edc4de3ab7131c2542",
+      "baseline": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6710753000006662
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0002",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "c81cfa8b0a3dc1f1281774112b1119338d4b947287cb0cbf44f9c52fa5d30e90",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.6737675999975181
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0003",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "b0a8b019a8dc1420581433d20137ab06f050f9ef04ef7deaa3c3800fce1215fc",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7927188000030583
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0004",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "ea66aeae2a16035223dc5b52c653a6cc343b34e10cf30ba680a27c1f8bb062f2",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.9234243000028073
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0005",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "7446bc0bdb25fbf033c68dba14d1a8ac93d8d37c55b960784efc019738380058",
+      "baseline": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7630346000005375
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0006",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "ebc43077f71680249951db0e4633ea352d6977447e1b4063ed5e73dc5b157685",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.7845075000004726
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-reverse-edge-negative-0007",
+      "family": "reverse_edge_negative",
+      "pattern": "reverse_edge_linger_pair_negative",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "ab3b1c0360aee3f8ba5121717bcf6a73c9a951fb49e60f40a53acccd25628d31",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 0.8545039000018733
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0000",
+      "family": "dense_crowd",
+      "pattern": "dense_entry",
+      "truth_count": 1,
+      "saturated_role_samples": 184,
+      "hidden_rises": 64,
+      "score_trace_sha256": "1274f23f18cfec26ed793e5953decbda543295f53592ad68bb37ee20d9d32467",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 16.295881299993198
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0001",
+      "family": "dense_crowd",
+      "pattern": "dense_exit",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "5390dd1b87f192efe8a778c4b2cbfc1827b8ea58fcce02ccdbd5c8154baf392e",
+      "baseline": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 6.0952804000044125
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0002",
+      "family": "dense_crowd",
+      "pattern": "dense_double_entry",
+      "truth_count": 2,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "727a2ab51458767d69dd9170e74dc0a2bf01622975746ee50a6c18e3d4be5fda",
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 5.5864989000037895
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0003",
+      "family": "dense_crowd",
+      "pattern": "dense_double_exit",
+      "truth_count": 2,
+      "saturated_role_samples": 21,
+      "hidden_rises": 8,
+      "score_trace_sha256": "24c01d486dc67c76fca74bfb47bbe337652be6574b5c7f259545e1720fa50e65",
+      "baseline": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "candidate": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0,
+          1
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 12.54646920000232
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0004",
+      "family": "dense_crowd",
+      "pattern": "dense_counterflow",
+      "truth_count": 1,
+      "saturated_role_samples": 165,
+      "hidden_rises": 40,
+      "score_trace_sha256": "243990e9ba0ee258ca50487d4af76944f1adefdd4c7392373852780b9b39782a",
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 9.531352099998912
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0005",
+      "family": "dense_crowd",
+      "pattern": "dense_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "a3f8a7386ddeac739a0d9851f5bc0b37dd953926846b6ec2849c75b3da02f32b",
+      "baseline": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 13.040575200000603
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0006",
+      "family": "dense_crowd",
+      "pattern": "dense_shuttle",
+      "truth_count": 8,
+      "saturated_role_samples": 9,
+      "hidden_rises": 4,
+      "score_trace_sha256": "7eaf8c4a12969abde82a64388f6614346d919d33a728fc1f78b5feeabd776953",
+      "baseline": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 3,
+        "matched": [
+          0,
+          1,
+          2,
+          3,
+          5
+        ]
+      },
+      "candidate": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 3,
+        "matched": [
+          0,
+          1,
+          2,
+          3,
+          5
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 10.755487199996423
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0007",
+      "family": "dense_crowd",
+      "pattern": "dense_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "44c928bb1aab3793e5e53923d73d92bddcf299b88673c3e6d53274cbe483fd3a",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 4.95108700000128
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0008",
+      "family": "dense_crowd",
+      "pattern": "dense_entry",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "6d4c6f76e2497666acca3a9aebec368bfcef5b1f791226f7026be97c582b9d19",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 4.634108400001423
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0009",
+      "family": "dense_crowd",
+      "pattern": "dense_exit",
+      "truth_count": 1,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "515477d7e13c1adaed52340c0787a3d69df06406a2efb286531b637ec68db734",
+      "baseline": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "matched": [
+          0
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 10.13569290000305
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0010",
+      "family": "dense_crowd",
+      "pattern": "dense_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 35,
+      "hidden_rises": 15,
+      "score_trace_sha256": "a1e9be61a77cead177228f35f6e8f2c7540a0679c5724f1c5d7e367e296804ea",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 10.23638669999491
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0011",
+      "family": "dense_crowd",
+      "pattern": "dense_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "adc05d6d5661cddf3995bf696f88bf3eff0b94acb6f851c5aeed9f3cd495d79d",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 5.972146000000066
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0012",
+      "family": "dense_crowd",
+      "pattern": "dense_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 281,
+      "hidden_rises": 72,
+      "score_trace_sha256": "617d1d643d3febdd67146ba17a06e2b37b5ea3b956a5e655a4697ec9372733cb",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 16.619479399996635
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0013",
+      "family": "dense_crowd",
+      "pattern": "dense_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "3064929f60d29d7b664c1f45b6b78f0946799b2f3f32ec83375def92750d30a7",
+      "baseline": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 9.041782599997532
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0014",
+      "family": "dense_crowd",
+      "pattern": "dense_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "7c1cc7929fa3ab3b5e2c0411b7bc6420709b814c0ebb553974967df80c101645",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 5.067182999999204
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0015",
+      "family": "dense_crowd",
+      "pattern": "dense_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 339,
+      "hidden_rises": 106,
+      "score_trace_sha256": "12ca8aaa52d4b515da64ce08ae7e4a9d6bc5dfd88f1a206af1e343d6b3023648",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 10.637978300001123
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0016",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_exit",
+      "truth_count": 4,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "42964b3d6df3dcb5d75337b1a079997a252db91046b96e9ccf41c947b226024f",
+      "baseline": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "candidate": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 6.401946099998895
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0017",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_exit",
+      "truth_count": 4,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "d7ecad8d973db60b7f5fb16ea4e409acb086bd4213918b4674334a2069a7b832",
+      "baseline": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "matched": [
+          0,
+          1,
+          3
+        ]
+      },
+      "candidate": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "matched": [
+          0,
+          1,
+          3
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 7.847618600004353
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0018",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "4a98d90326ed2ef982309c7600edca52bedf3d6cdcca5777791db93893dab28f",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 4.731500900001265
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0019",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "e2177ff9f48d0e4b849c642a4404b0b84ffccdf65e26e6083b36433a3dcaf247",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 7.147949300000619
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0020",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_exit",
+      "truth_count": 4,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "178106824e4358cd6912e77143d18c90985c1d2d238378565d7f55403f73dfe6",
+      "baseline": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "candidate": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 7.1777925999995205
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0021",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_exit",
+      "truth_count": 4,
+      "saturated_role_samples": 23,
+      "hidden_rises": 6,
+      "score_trace_sha256": "2641780bc6b08f9bcabe01365cd628fe0715e2064c0b0de3593ae1daf5499cfb",
+      "baseline": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "candidate": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 0,
+        "matched": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 8.447884899993369
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0022",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_turnback",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "99322899c34692aa803de8ec0a75a365565838b44f3794b0a1d529e881246951",
+      "baseline": {
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 9.06015219999972
+    },
+    {
+      "world_id": "settlement-count-saturation-v1-development-dense-crowd-0023",
+      "family": "dense_crowd",
+      "pattern": "dense_sequential_no_crossing",
+      "truth_count": 0,
+      "saturated_role_samples": 0,
+      "hidden_rises": 0,
+      "score_trace_sha256": "833a11c5ed12f346f9bb9b088b9157228a53aca183a6f78c825d5038f2bee876",
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "matched": []
+      },
+      "witness_misses": [],
+      "gained": [],
+      "lost": [],
+      "gained_witnesses": [],
+      "seconds": 6.649736200000916
+    }
+  ],
+  "reason": "The isolated raw-count settlement intervention retains exactly the same P065 neural scores and per-world settled counts/matched truth indices in all 48 fresh synthetic development worlds. Eight dense worlds have saturated samples (three zero-truth controls), but none has a missed truth with a timing-compatible expired proposal, no destination count arrival in its support window, and a hidden destination raw-count rise. The test is inactive on the deciding mechanism, despite raw count differences. It cannot qualify a real transfer or establish that removing the cap is ineffective.",
+  "limitations": [
+    "Frozen synthetic development, not independent holdout or real accuracy evaluation. Actual real cap-loss diagnosis motivated source design only.",
+    "Exact score trace and matched truth index parity, not proof of identical emitted event timestamps or support assignments.",
+    "Timing-compatible witness rule uses the existing 3000ms synthetic association tolerance and recorded support history; it does not prove same-actor edge ownership.",
+    "No qualifying saturation miss occurred. Do not select a count-cap variant or tune the cap on these consumed worlds."
+  ],
+  "next_action": "Retire this broad-source trial. Construct physically valid matched dense entry/retreat scenes with persistent visible classroom occupants (sustained population above 8), real tracker births and non-crossing churn; run the unmodified P065 source-adequacy gate before reopening any candidate. Require at least two natural expired saturation misses and saturated negative controls. If source fails again, pivot to a larger measured error pool rather than widening the count cap or adding model tokens.",
+  "production_action": "none_P065_retained"
+}
