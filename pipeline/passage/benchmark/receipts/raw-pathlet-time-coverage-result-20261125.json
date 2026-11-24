@@ -1,0 +1,168 @@
+{
+  "kind": "passage_raw_pathlet_time_coverage_diagnostic",
+  "date": "2026-11-25",
+  "decision": "replace_three_frame_pathlet_prerequisite_in_next_information_test",
+  "scope": "96 consumed synthetic scenes; timestamp overlap only, not pixel parity, association accuracy or settled events. No real data.",
+  "bindings": {
+    "helper_sha256": "4bfd18a279b0e653075c990841fe9ddbbf07f256bea956b99c2deafc2251fcc5",
+    "original_jamb_freeze_sha256": "499b96b4b7401119bed2b821052c81123900869ff115f191ed02c5ac2ef5f797",
+    "cache_digests": {
+      "absolute_mask": "df378c6d8adb4afa94ab6405865ad9bb877664b03d84df3f9d97ba64304fda20",
+      "pathlet": "f7513ecdb94a891b10343246903202ca6f5f089e81778065a091a65d32c663b8",
+      "state": "8c65560645c8bddbbdcf5b5d92c086f8266e49a90aa2f634c86e9f5ccc7e3c21"
+    },
+    "curriculum_source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+    "curriculum_freeze_sha256": "d802209b2ebfb71f0ca8c1c0269c5199fe848fa6f8711726ce12767be5e42f30"
+  },
+  "source_revisions": {
+    "jamb_freeze": "bb7bc39d66cb045c8c4e2590cda56ac29ba3f6cb",
+    "curriculum_source": "801a7fd658f71c420e17399bb584884c918ad4b6",
+    "curriculum_freeze": "d0d3b1eb71af957af89ead78d44798393c5de1e1",
+    "curriculum_freeze_line_endings": "crlf"
+  },
+  "peer_window_ms": 3300,
+  "interior_definition": "Within peer window minus one source-frame interval; every centered three-frame pathlet containing an interior frame can meet the midpoint window. Actor state cache supplies observed timestamps, not runtime grouping.",
+  "results": {
+    "0.5": {
+      "path": "pipeline/passage/benchmark/output/blind-diagnosis-20261124/raw-pathlet-time-coverage-0.5.json",
+      "sha256": "dbea30ac6b56362da0daa7c2e11f3ce1166aa7698ad35689befd71192233aac1",
+      "all": {
+        "interior_window_observations": 14793,
+        "interior_window_covered": 13227,
+        "actor_roles": 553,
+        "observations": 20079,
+        "covered": 13750,
+        "no_pathlets": 13,
+        "first_covered": 47,
+        "last_covered": 153,
+        "complete": 12,
+        "pathlet_frames_not_in_state_cache": 32
+      },
+      "summary": {
+        "approach_only": {
+          "interior_window_observations": 2376,
+          "interior_window_covered": 1850,
+          "actor_roles": 160,
+          "observations": 2548,
+          "covered": 1871,
+          "no_pathlets": 1,
+          "first_covered": 6,
+          "last_covered": 37,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 13
+        },
+        "closed_return": {
+          "interior_window_observations": 9741,
+          "interior_window_covered": 9073,
+          "actor_roles": 224,
+          "observations": 14630,
+          "covered": 9535,
+          "no_pathlets": 0,
+          "first_covered": 3,
+          "last_covered": 27,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 8
+        },
+        "departure_only": {
+          "interior_window_observations": 2658,
+          "interior_window_covered": 2304,
+          "actor_roles": 160,
+          "observations": 2883,
+          "covered": 2344,
+          "no_pathlets": 3,
+          "first_covered": 38,
+          "last_covered": 89,
+          "complete": 12,
+          "pathlet_frames_not_in_state_cache": 11
+        },
+        "inert": {
+          "interior_window_observations": 18,
+          "interior_window_covered": 0,
+          "actor_roles": 9,
+          "observations": 18,
+          "covered": 0,
+          "no_pathlets": 9,
+          "first_covered": 0,
+          "last_covered": 0,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 0
+        }
+      },
+      "excluded": {
+        "pathlets": 18
+      }
+    },
+    "0.98": {
+      "path": "pipeline/passage/benchmark/output/blind-diagnosis-20261124/raw-pathlet-time-coverage-0.98.json",
+      "sha256": "417f8c319131500e739aa3d3625de8b5570f334d35184e83ac27671e24094645",
+      "all": {
+        "interior_window_observations": 14793,
+        "interior_window_covered": 12665,
+        "actor_roles": 553,
+        "observations": 20079,
+        "covered": 13161,
+        "no_pathlets": 15,
+        "first_covered": 24,
+        "last_covered": 133,
+        "complete": 8,
+        "pathlet_frames_not_in_state_cache": 0
+      },
+      "summary": {
+        "approach_only": {
+          "interior_window_observations": 2376,
+          "interior_window_covered": 1670,
+          "actor_roles": 160,
+          "observations": 2548,
+          "covered": 1686,
+          "no_pathlets": 2,
+          "first_covered": 5,
+          "last_covered": 17,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 0
+        },
+        "closed_return": {
+          "interior_window_observations": 9741,
+          "interior_window_covered": 8803,
+          "actor_roles": 224,
+          "observations": 14630,
+          "covered": 9249,
+          "no_pathlets": 0,
+          "first_covered": 2,
+          "last_covered": 27,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 0
+        },
+        "departure_only": {
+          "interior_window_observations": 2658,
+          "interior_window_covered": 2192,
+          "actor_roles": 160,
+          "observations": 2883,
+          "covered": 2226,
+          "no_pathlets": 4,
+          "first_covered": 17,
+          "last_covered": 89,
+          "complete": 8,
+          "pathlet_frames_not_in_state_cache": 0
+        },
+        "inert": {
+          "interior_window_observations": 18,
+          "interior_window_covered": 0,
+          "actor_roles": 9,
+          "observations": 18,
+          "covered": 0,
+          "no_pathlets": 9,
+          "first_covered": 0,
+          "last_covered": 0,
+          "complete": 0,
+          "pathlet_frames_not_in_state_cache": 0
+        }
+      },
+      "excluded": {
+        "pathlets": 674
+      }
+    }
+  },
+  "interpretation": "At historical share threshold 0.5, 13227 of 14793 interior timestamps survive; approach only 1850 of 2376. At strict 0.98, 12665 survive, approach 1670. Full-span losses include intentional peer-window clipping. Thirty-two lower-purity pathlet timestamps do not match state-cache timestamps; no unmatched at 0.98. This does not prove missing pixels or causality. The full pathlet gate and purity effects are not separable from timestamp census alone.",
+  "next_action": "Reacquire one-frame predicted-mask rasters with source timestamps and synthetic audit credit on matched crossing/retreat cases. Compare state classification with oracle grouping using all observed rows versus identical rows restricted to surviving pathlet times, holding the classifier and family split fixed. Then require runtime-feasible grouping and independent synthetic settled P065 comparison before real transfer.",
+  "production_action": "none_P065_retained"
+}
