@@ -1,0 +1,584 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov20_blind_diagnosis_truth_freeze",
+  "date": "2026-11-24",
+  "candidate_output_opened_before_truth": false,
+  "scope": "all 22 cadence-eligible Nov 20 recordings from fixed backup cohort; Nov 16-19 output unopened",
+  "method": "Independent native-video AI visual review of complete paired clips slowed 4x; host checked geometry, selected motion peaks and uncertain transitions; no P065 or challenger event predictions opened. Full negative intervals only where crossing absence is certifiable. Boundary movements and two possible cleaning transitions deferred; severe outside exposure loss deferred.",
+  "model": "gemini-3.8-flash-medium",
+  "manifest_path": "pipeline/passage/benchmark/output/blind-diagnosis-20261124/manifest.json",
+  "manifest_sha256": "7aafc92c82d5f87da809a936123cb86edf9f0cd1f46fc25750958e0fa248ecc4",
+  "totals": {
+    "sessions": 22,
+    "source_elapsed_seconds": 6055.364,
+    "reviewed_source_seconds": 5979.465,
+    "source_frames": 90968,
+    "reviewed_frames": 89572,
+    "truth_crossings": 0,
+    "observed_nontraversal_episodes": 36,
+    "sessions_with_deferred_frames": 5
+  },
+  "confirmation": "Three Nov 16 geometry-unusable clips independently reviewed and deferred; remaining confirmation truth pending; no confirmation outputs opened.",
+  "sessions": [
+    {
+      "session_id": "20261120_081712_9f9329a7",
+      "source_frames": 4498,
+      "reviewed_frames": 4498,
+      "reviewed_source_seconds": 299.934,
+      "source_elapsed_seconds": 299.836264,
+      "negative_intervals": [
+        [
+          0,
+          4497
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_081712_9f9329a7_blind.json",
+      "truth_sha256": "b5fe4b41a28c1ab5de7e759b78b9989c1e1e88784eb401f393084c4e63a3ae99",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "9aaf19fab786a11c13403b0952dbc33eac0291b111839340a5ef1849ba412500",
+        "camera_B.samples.jsonl.gz": "a5cd161bad3e73ac118c4300ed1c0f0066c0d5724ac3ff050754ee74806b0eea",
+        "report.json": "8bddc02ff6f23410da1211ad276845fe9b4d8d88ac5bc73ed96d787eb9ae5484"
+      }
+    },
+    {
+      "session_id": "20261120_082749_267a92e6",
+      "source_frames": 4494,
+      "reviewed_frames": 4494,
+      "reviewed_source_seconds": 299.932,
+      "source_elapsed_seconds": 299.885919,
+      "negative_intervals": [
+        [
+          0,
+          4493
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_082749_267a92e6_blind.json",
+      "truth_sha256": "1c507daa6153a64e5e6f5ef8fca87503e85f64c7b38b4910cf3979c7362e4e3a",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "236c36de2c33e5de80ae609ebdcee2d996477524775c16f3bcb5f1822442a5ec",
+        "camera_B.samples.jsonl.gz": "776e5b4cd807248e9680c841710b808c6727e5b1ce5a263cdac183b722e73d51",
+        "report.json": "ef5d6eb44f42e32e0b6c944faeec0770d2a3123843714f1d85137687e3e495c5"
+      }
+    },
+    {
+      "session_id": "20261120_084549_9c988cad",
+      "source_frames": 4497,
+      "reviewed_frames": 4497,
+      "reviewed_source_seconds": 299.939,
+      "source_elapsed_seconds": 299.800761,
+      "negative_intervals": [
+        [
+          0,
+          4496
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 1,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_084549_9c988cad_blind.json",
+      "truth_sha256": "81c9bbd23a59fb5985bf85e669a128ed130977109a792d5f183409929b60706d",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "97b1528301498e5c0140cb017303ae073d1d9aaec4d1789850151fb9a89a6639",
+        "camera_B.samples.jsonl.gz": "027c41baa3dd45cae4453648950bae077f84f37664e8a3cf93589b4cf01ae86b",
+        "report.json": "d988e46204a8acbf3d8f13d2be149d214dd378ff5cd5e4c65c7198b493bccbe0"
+      }
+    },
+    {
+      "session_id": "20261120_085604_609dd9f8",
+      "source_frames": 4037,
+      "reviewed_frames": 4010,
+      "reviewed_source_seconds": 267.513,
+      "source_elapsed_seconds": 265.349492,
+      "negative_intervals": [
+        [
+          0,
+          4009
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 2,
+      "uncertainties": [
+        {
+          "start_frame": 4010,
+          "end_frame": 4036,
+          "reason": "Clipped observation at video end: person moves left-to-right along outside corridor towards the doorway area when recording terminates at F 4036."
+        }
+      ],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_085604_609dd9f8_blind.json",
+      "truth_sha256": "627e1e7051ad111a56d237dad04298151a1ec4c50750991cd4c99eb65b335429",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "197fa6b05e65b52eb5a398f50fa8bfacd0de4f006441016877780dfc1b6461be",
+        "camera_B.samples.jsonl.gz": "58eda3991c018311942a5d692d6ae6895eda0af0f9ffbe40806cc78cb792156b",
+        "report.json": "299dc10f1f7e2de9acb0c3f5c348297ef425c03cdeda58bf7c42a2965df1dbc1"
+      }
+    },
+    {
+      "session_id": "20261120_091512_024816e2",
+      "source_frames": 4497,
+      "reviewed_frames": 4497,
+      "reviewed_source_seconds": 299.919,
+      "source_elapsed_seconds": 299.893457,
+      "negative_intervals": [
+        [
+          0,
+          4496
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_091512_024816e2_blind.json",
+      "truth_sha256": "77628e4b2fe6673fe67734dcadc96c9811b67f56d6b1ab7f82df215a225523b3",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "6a8cf3520997796e3398fb67dd9c6abf0c91574fba54e9802bfee1f4b4114510",
+        "camera_B.samples.jsonl.gz": "fd53fcef4658b86cf0c49ba32019eb6d6e6931e3abdc3fbd2870161f91212b7a",
+        "report.json": "3e0f0c9a8e8d38bddee5196bfd19b568f548d319c740ef4ff73fd1b2540cf0da"
+      }
+    },
+    {
+      "session_id": "20261120_092902_508473cb",
+      "source_frames": 4491,
+      "reviewed_frames": 3235,
+      "reviewed_source_seconds": 215.846,
+      "source_elapsed_seconds": 299.797107,
+      "negative_intervals": [
+        [
+          0,
+          3009
+        ],
+        [
+          3025,
+          3249
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "partial",
+      "observed_nontraversal_episodes": 4,
+      "uncertainties": [
+        {
+          "start_frame": 3013,
+          "end_frame": 3024,
+          "reason": "Person disappears from the outside view and appears inside the classroom without observable continuous transition across the doorway threshold."
+        },
+        {
+          "start_frame": 3253,
+          "end_frame": 4490,
+          "reason": "Severe overexposure and whiteout washout on the outside (left) camera, substantially impairing corridor visibility."
+        },
+        {
+          "start_frame": 3286,
+          "end_frame": 3313,
+          "reason": "Person disappears from the inside view and subsequently appears outside without observable continuous transition across the doorway threshold."
+        }
+      ],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_092902_508473cb_blind.json",
+      "truth_sha256": "96288460fa94d779a4d64c5b50cbb07dada61e509397fda79c44b7019cfe25a6",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "b0f90eeb1167c3cecf93020206f58f55ae5883df125eb545f541812fa514407b",
+        "camera_B.samples.jsonl.gz": "953ff755b2cf482fc25276f4f2d535a6a2d516f5734b5d1a46d34628cdc6bd6b",
+        "report.json": "6e542178c1ff3da7de229588b71fc2b4f029ca9c26619440433d66d00e5fcef1"
+      }
+    },
+    {
+      "session_id": "20261120_094340_c6ff7131",
+      "source_frames": 4493,
+      "reviewed_frames": 4493,
+      "reviewed_source_seconds": 299.944,
+      "source_elapsed_seconds": 299.816245,
+      "negative_intervals": [
+        [
+          0,
+          4492
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 4,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_094340_c6ff7131_blind.json",
+      "truth_sha256": "76d0c75ac8496b37e6cf4af1f018514ee91e2c72466cb7ab197ec43356b6e139",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "21c1ed9b9ee8784eeaaddeac9dd67ee8e059606ae910ad316ec157e067d48f69",
+        "camera_B.samples.jsonl.gz": "bac205b2bb9f29628c3a57e68ee381c69662a1f0bd4412a4eac2122088afdafd",
+        "report.json": "dce958541df84342b49ef38dc3be092967d36a5d09cf80a37a0890c26e501a36"
+      }
+    },
+    {
+      "session_id": "20261120_100253_3e1a47c8",
+      "source_frames": 4491,
+      "reviewed_frames": 4491,
+      "reviewed_source_seconds": 299.935,
+      "source_elapsed_seconds": 299.833544,
+      "negative_intervals": [
+        [
+          0,
+          4490
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_100253_3e1a47c8_blind.json",
+      "truth_sha256": "cab87295fa647809635a4c1f4eb1a99ac5db25323c27ec7efacf3607dbd727f7",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "e0dfc51e2185b794e923274350c47deef19f6ce26228e1f9996126bdaee19040",
+        "camera_B.samples.jsonl.gz": "c1df348af5792e8a486392b506ef6fb9507277493cb4ee1aab9b1939dacf3d18",
+        "report.json": "73c50ad643eccbea3ec3aadd2b7ab05ad413635a58a1ac87f3f399d73bb74dfe"
+      }
+    },
+    {
+      "session_id": "20261120_101808_45874426",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.939,
+      "source_elapsed_seconds": 299.886935,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 2,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_101808_45874426_blind.json",
+      "truth_sha256": "de2cb35e329950c75f8dba3f21d28f103284f7fa138dc7e8f30f96d153d03c21",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "21f8748f9d37fee24991357215a05cd50a93a67f9161681d638869a7bf886664",
+        "camera_B.samples.jsonl.gz": "06ba6e509d042e49f2d7496a0f3605c240243acdab4336424f5f42405ddc437c",
+        "report.json": "8d2b870f349ab4211d9de0efa103913a55f335909757b8dd8f3e370f1f0a267c"
+      }
+    },
+    {
+      "session_id": "20261120_102922_5634646c",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.917,
+      "source_elapsed_seconds": 299.864507,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 1,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_102922_5634646c_blind.json",
+      "truth_sha256": "4dc6809286c5f12f5016c63b6b5e88ef0bcbe0ed8a51186af0cb6b8c82c0bdcc",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "6561967ed641cd38f642977a4ce95c54c10937b41cf45f606c4ef8fd628ed731",
+        "camera_B.samples.jsonl.gz": "f7e1508d3980e734d593ec5b9b96b14300f333b21c1e18da2eda08b172340ea1",
+        "report.json": "af08b5f0ce329d313c7f4d6215186d0620da1ff5beebe246e2659fa787500819"
+      }
+    },
+    {
+      "session_id": "20261120_104827_bf7db0b6",
+      "source_frames": 4490,
+      "reviewed_frames": 4490,
+      "reviewed_source_seconds": 299.909,
+      "source_elapsed_seconds": 299.870431,
+      "negative_intervals": [
+        [
+          0,
+          4489
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 2,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_104827_bf7db0b6_blind.json",
+      "truth_sha256": "5fcab6c2f5f4cfb14024fccc7ca897a058a2597a4100acfafd87603b7d98a980",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "8af36fcbc6fe0d1384683a2e42e72e6d6688b83e5f3aec0c0eba1b1d1e7f72f6",
+        "camera_B.samples.jsonl.gz": "f7da8ff9371545ee819716b95a6c073e134b94531abc214f8bb28f4cb6ddd15d",
+        "report.json": "0a3f4ca11ecc4e981f109285420759e929736a5368ff7694b84ec170a563e738"
+      }
+    },
+    {
+      "session_id": "20261120_141312_e38e5878",
+      "source_frames": 1114,
+      "reviewed_frames": 1066,
+      "reviewed_source_seconds": 71.053,
+      "source_elapsed_seconds": 70.245014,
+      "negative_intervals": [
+        [
+          0,
+          1065
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 1,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_141312_e38e5878_blind.json",
+      "truth_sha256": "bbdba3fbc858b70adeefb5327437b3d3b9831a964dced602709ae80b6639e979",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "19da4d46271d3a20a00acbac5310cef0483d3914e0ae5c382ff9ad5447a82e66",
+        "camera_B.samples.jsonl.gz": "fe5432491cce9107eca8613bf8323eed704d539ab399fc16ce87989726dd5d51",
+        "report.json": "b11034e2cb4e038da31245f9292a6fc80699ee773dafc69557ca8aeb46b09281"
+      }
+    },
+    {
+      "session_id": "20261120_143017_67b5854b",
+      "source_frames": 4489,
+      "reviewed_frames": 4489,
+      "reviewed_source_seconds": 299.904,
+      "source_elapsed_seconds": 299.888364,
+      "negative_intervals": [
+        [
+          0,
+          4488
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_143017_67b5854b_blind.json",
+      "truth_sha256": "ad708383662dc453b23a75292e023b8cd17ca346059b76c780c8dd135b28a1a2",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "686c1ff6a0d279b88ffc3fd543d3ffef251e54bc1886c503d863c4c7806b5150",
+        "camera_B.samples.jsonl.gz": "2ecb3dd2b876eb7ab64e2a7ede2721a8a96b90bfc8370ba855d40e46937b4bf3",
+        "report.json": "853a6ed33b08f7816e799fae3f7e154ed6caea6e27f0ea2a446cccc90b9a91a7"
+      }
+    },
+    {
+      "session_id": "20261120_144835_2d3d8a6e",
+      "source_frames": 4493,
+      "reviewed_frames": 4493,
+      "reviewed_source_seconds": 299.93,
+      "source_elapsed_seconds": 299.864084,
+      "negative_intervals": [
+        [
+          0,
+          4492
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_144835_2d3d8a6e_blind.json",
+      "truth_sha256": "1839af86dfee4c1199bff6355d9bc5ffa408a202dabce8f74cf99ff2bf964158",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "d14e981b627acd3c77edd8377fb4be005f6f92354ef984558796e85bafd1c3ae",
+        "camera_B.samples.jsonl.gz": "1956bb6a4e69702c9d966739c6df26e96dbaa0a92f3b39150a34610da708e1d0",
+        "report.json": "a8e52a53b207937b7716a50c238fe35774d7f7c8a0638d6ec80275fb873b643e"
+      }
+    },
+    {
+      "session_id": "20261120_152459_c0e92be3",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.945,
+      "source_elapsed_seconds": 299.881075,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_152459_c0e92be3_blind.json",
+      "truth_sha256": "eeae7b6ef1be5bf7327febcc5df95e215cc91e5b0ed708d4b8cecb86dc07d817",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "a97faec0508a08e5d0d688b22fef5e85bc3809a166665bde4a995c7b63b56ce9",
+        "camera_B.samples.jsonl.gz": "38a857be9a7da9bdf46f1bc4c303d372f51131833de374aa0876e52cecd7ce2f",
+        "report.json": "3491d07c953000aa9b8f4df95a5bd24a30bc79e71f2d797c8a9a5e4824ecc331"
+      }
+    },
+    {
+      "session_id": "20261120_153607_ccf2bd36",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.935,
+      "source_elapsed_seconds": 299.88673,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 5,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_153607_ccf2bd36_blind.json",
+      "truth_sha256": "8b1ddf20b43b9630d08368227292595d9b7a74935f02e27e2de46863629dc6a5",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "bf8a87bcaace374d77d99853ff7097202377345fa44b2b69a39e777997fa4522",
+        "camera_B.samples.jsonl.gz": "cf665f89216b4d56b89928ec6912a57b400a04d20f9fb1087404c9ac90f01472",
+        "report.json": "2064dcf577dd4714c92778f252e37b426065b5944a3320ab9aa27ac551d5f84e"
+      }
+    },
+    {
+      "session_id": "20261120_155345_83769a89",
+      "source_frames": 843,
+      "reviewed_frames": 808,
+      "reviewed_source_seconds": 53.867,
+      "source_elapsed_seconds": 52.089152,
+      "negative_intervals": [
+        [
+          0,
+          807
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 1,
+      "uncertainties": [
+        {
+          "start_frame": 808,
+          "end_frame": 841,
+          "reason": "Two individuals walk along the exterior walkway toward the doorway area, but the video cuts off at F 841 while they are still in motion outside, leaving the outcome clipped and unobservable."
+        }
+      ],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_155345_83769a89_blind.json",
+      "truth_sha256": "7f777a88cd9e06ee0ffc089bc191f827b3a0a2b10d158813e3a06b6559160b07",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "2447fff56f537aa7628367be54afcd482364cf4c01a0972419364cb8594bdbcd",
+        "camera_B.samples.jsonl.gz": "ba09f97b766944a825739d66739cb292f6a080c93af4cb8a8959be3d62aa7cb5",
+        "report.json": "4f8fc3f6904646168dc1aabbecaeb4df78569a285f0c601b0753c744ce457406"
+      }
+    },
+    {
+      "session_id": "20261120_150723_974e9c33",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.944,
+      "source_elapsed_seconds": 299.85455,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 4,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_150723_974e9c33_blind.json",
+      "truth_sha256": "305409f5db8e1100e3e0c54115dd4e54e575ff3d92c2ddc77681eb6b81b1a90e",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "70bdfb195b9c1fcb39a1c2b72b24452f7b7b05353ee7539eaece673abebe71f4",
+        "camera_B.samples.jsonl.gz": "2f0dcf059da5cc6e5fd7c86c80e05d51fbfd9863c4681fc5873323206391a3ff",
+        "report.json": "317779d248d0aff352fd9df79b821b6b4631ee9466b6cba957440687e20e2d43"
+      }
+    },
+    {
+      "session_id": "20261120_160809_e0b4121e",
+      "source_frames": 4492,
+      "reviewed_frames": 4492,
+      "reviewed_source_seconds": 299.908,
+      "source_elapsed_seconds": 299.934792,
+      "negative_intervals": [
+        [
+          0,
+          4491
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 0,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_160809_e0b4121e_blind.json",
+      "truth_sha256": "5fc955b64220f7c2ad28dde5aaa9b1242d9ecce7b6d60f3aa46acee83b8ef71d",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "7cf2ee729ffba2c8bdc9c5ac26e153719b299ac99f19c7edbaa954f596724fa1",
+        "camera_B.samples.jsonl.gz": "21d6ee2b4bc72d89d3ac1c56ef3d2f34f7290e76dcacc6365f1c173d78e75ca1",
+        "report.json": "b0b411752636e4d5170c56b55f14776cdb8bdffb2a19e6a443c9e433c4c36644"
+      }
+    },
+    {
+      "session_id": "20261120_163716_aa177d2a",
+      "source_frames": 4489,
+      "reviewed_frames": 4489,
+      "reviewed_source_seconds": 299.928,
+      "source_elapsed_seconds": 299.864983,
+      "negative_intervals": [
+        [
+          0,
+          4488
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 1,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_163716_aa177d2a_blind.json",
+      "truth_sha256": "ea91465831cd86a967f295db2b0a1683ef86e7b2c1615098c1b3909e42761348",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "177cd6470c413805c1917e4d364251c887dc27377dccb7da3613fdcdbabb1e05",
+        "camera_B.samples.jsonl.gz": "4e8aace1d9797c98bda517e6bd7cf5f385886774bcfce8a69762bf15f96fe493",
+        "report.json": "91b11df729ec07a8b5839ffd029c5e08d824027185ab967fe39b5ff8f65a5be9"
+      }
+    },
+    {
+      "session_id": "20261120_162614_b285f0ba",
+      "source_frames": 4490,
+      "reviewed_frames": 4490,
+      "reviewed_source_seconds": 299.915,
+      "source_elapsed_seconds": 299.83767,
+      "negative_intervals": [
+        [
+          0,
+          4489
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 3,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_162614_b285f0ba_blind.json",
+      "truth_sha256": "da7a9ba68b85926c37a72a87ba8cf2875cb6ffd6989e49985cb4d80c4e8935f2",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "4e1d266fa1095d671fafd92d6cdcf6a42b2b6a008df3076a9fb6fbe8a61a7b78",
+        "camera_B.samples.jsonl.gz": "89911898160b44f54a78000a0764c7154c2e89e0ac35d4256423f6fe01531345",
+        "report.json": "532c5713a8ee325f30abb911892840a9925e4b95812993435b1c32360414002a"
+      }
+    },
+    {
+      "session_id": "20261120_164941_71ca791f",
+      "source_frames": 4110,
+      "reviewed_frames": 4080,
+      "reviewed_source_seconds": 272.409,
+      "source_elapsed_seconds": 270.183277,
+      "negative_intervals": [
+        [
+          0,
+          4079
+        ]
+      ],
+      "truth_crossings": 0,
+      "review_quality": "usable",
+      "observed_nontraversal_episodes": 5,
+      "uncertainties": [],
+      "truth_path": "pipeline/passage/review/labels/passage_20261120_164941_71ca791f_blind.json",
+      "truth_sha256": "0c8606e972c0ab812b3b513ffae9d3eeeaa02d959528951f5be493c3d6e733bd",
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "cc0633bafb8391ac096a553ddb5e7c285b015755ef6fa281c5d59e5ae6187b50",
+        "camera_B.samples.jsonl.gz": "d887e6cd50cf56c0b026d21d70bc7438b04d9ac406693f4e91698b87bea14d5c",
+        "report.json": "e444007a604f9ea87ca46154d59a6d533a2f5ea09c2ce23399a072377f722ca8"
+      }
+    }
+  ]
+}
