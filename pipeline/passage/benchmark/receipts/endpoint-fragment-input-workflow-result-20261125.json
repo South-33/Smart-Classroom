@@ -1,0 +1,90 @@
+{
+  "kind": "passage_endpoint_fragment_input_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "reuse_hash_bound_historical_endpoint_evidence",
+  "bindings": {
+    "helper_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087",
+    "qualification_helper_sha256": "dd7ae69ce172cee4cb7004080b672dd32689c334fc93cc2b01a985d435d5df2e",
+    "qualification_result_sha256": "3b307d92e309631d82f99b2517bc4d07b14cb2bee643fb7b5374849a1f425d8f",
+    "coverage_result_sha256": "e8640e1e7e048e9504fdcb57b07b846059f16e65b44fcfe651d9f992cba28245",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99"
+  },
+  "summary": {
+    "scenes": 6,
+    "observations": 1240,
+    "fragments": 115,
+    "old_seconds": 24.720918699989852,
+    "new_seconds": 0.43148569999902975,
+    "speedup": 57.29255616129443,
+    "focused_tests_passed": 11
+  },
+  "full_coverage": {
+    "scenes": 96,
+    "observations": 20781,
+    "fragments": 2183,
+    "approach": 160,
+    "departure": 160,
+    "negative": 1863,
+    "seconds": 8.801440800001728
+  },
+  "rows": [
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/positive",
+      "rows": 244,
+      "fragments": 21,
+      "owned": 4,
+      "old_seconds": 5.696422599998186,
+      "new_seconds": 0.08735300000262214
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/retreat",
+      "rows": 245,
+      "fragments": 14,
+      "owned": 2,
+      "old_seconds": 3.7230257999981404,
+      "new_seconds": 0.08642289999988861
+    },
+    {
+      "scene": "peer-curriculum-v3-outside_oblique-00/counterflow",
+      "rows": 247,
+      "fragments": 20,
+      "owned": 4,
+      "old_seconds": 4.113620699994499,
+      "new_seconds": 0.07953529999940656
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/positive",
+      "rows": 164,
+      "fragments": 19,
+      "owned": 4,
+      "old_seconds": 3.8728805999999167,
+      "new_seconds": 0.06408099999680417
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/retreat",
+      "rows": 172,
+      "fragments": 21,
+      "owned": 2,
+      "old_seconds": 3.475779299995338,
+      "new_seconds": 0.056290699998498894
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/counterflow",
+      "rows": 168,
+      "fragments": 20,
+      "owned": 4,
+      "old_seconds": 3.8391897000037716,
+      "new_seconds": 0.057802800001809373
+    }
+  ],
+  "checks": {
+    "exact_track_features": true,
+    "exact_timestamps": true,
+    "exact_endpoint_targets": true,
+    "source_credit_reproduced": true,
+    "all_96_source_and_partition_hashes_verified": true,
+    "inputs_without_audit_labels": true
+  },
+  "limitations": "Historical consumed evidence only. The direct reader verifies retained observation and partition bytes rather than revalidating current RGB or sidecar files. Use source-verifying loaders for fresh acquisition. The six-scene timing includes original source verification, credit and feature construction; excludes cache index discovery. No claim of model accuracy or production performance. Pure groups and ownership targets use synthetic oracle evidence."
+}
