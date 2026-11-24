@@ -1,0 +1,60 @@
+{
+  "kind": "passage_frozen_source_clock_consistency_audit",
+  "date": "2026-11-25",
+  "decision": "retain_frozen_cohort_with_one_known_timing_deferral",
+  "coverage_receipt_sha256": "9d894b12c0b146fe71ef980ca214173f65f10469691ac5c4891bc78aae0d1bf7",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "inventory_path": "pipeline/passage/benchmark/output/audit-20261121/recording-coverage.json",
+  "inventory_sha256": "39fe0db1ddc158a291e192f83d3a7a3ce24241ca59df936a5af8920e74d19b59",
+  "method": "Match all geometry-selected sessions to the existing frozen cadence inventory by session ID, timing digest, elapsed seconds and per-camera distinct frame counts. Check each maximum source gap is finite, nonnegative and no greater than the recorder elapsed span.",
+  "checked_recordings": 106,
+  "checked_camera_records": 212,
+  "by_day": {
+    "2026-11-16": {
+      "checked": 15,
+      "contradictions": 0,
+      "geometry_present_without_detected_contradiction": 0
+    },
+    "2026-11-17": {
+      "checked": 22,
+      "contradictions": 1,
+      "geometry_present_without_detected_contradiction": 17
+    },
+    "2026-11-18": {
+      "checked": 23,
+      "contradictions": 0,
+      "geometry_present_without_detected_contradiction": 23
+    },
+    "2026-11-19": {
+      "checked": 24,
+      "contradictions": 0,
+      "geometry_present_without_detected_contradiction": 24
+    },
+    "2026-11-20": {
+      "checked": 22,
+      "contradictions": 0,
+      "geometry_present_without_detected_contradiction": 22
+    }
+  },
+  "contradictions": [
+    {
+      "session": "20261117_103752_4f49ce57",
+      "day": "2026-11-17",
+      "geometry": "classroom_view_present",
+      "source_seconds": 0.089061,
+      "contradictory_cameras": [
+        "A",
+        "B"
+      ],
+      "source_timing_sha256": "640ec8e7a9322d02fcc693aecb9b386ae77f7ce260374a59b490e8e4ad0fd6b8",
+      "max_source_gap_ms": {
+        "A": 299.999,
+        "B": 368.2639999999999
+      }
+    }
+  ],
+  "limits": [
+    "This is a metadata consistency audit, not reconciliation of source clock domains or a general cadence qualification. No footage or predictions opened; no new truth.",
+    "One reserved confirmation recording remains deferred. The other 64 geometry-present confirmation recordings have no contradiction of this specific form, not necessarily complete usable visual truth. No change to frozen membership."
+  ]
+}
