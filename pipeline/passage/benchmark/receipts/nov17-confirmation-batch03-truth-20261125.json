@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov17_confirmation_batch03_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_additional_unscored_occupied_negative_truth",
+  "selection": "Fourth geometry-qualified Nov 17 recording in chronological order; no activity or prediction selection.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "prior_partial_truth_receipt_sha256": "d2848751724bc3fa4e2ac9912bbaf02269a39d06390b5443a141d4fe000db1df",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch03_20261125.json",
+  "manifest_sha256": "0f5606a03951ec694b2adbd43dc60a2763d1a7b8d7ca559a62dfd344b1c5b2e2",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "37d2c02d28c7e3d3717b0e016cd5b01b1222f17168a2c2692f43565c172f9593",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261117_095518_2dec040e",
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_095518_2dec040e_blind.json",
+      "truth_sha256": "6eacd8aa47b03cbf7b958b03e0d0aab1b1c97a2d26ed3b6bb53085ac3fd3dd06",
+      "review_sha256": "1eaf9d786cfe57a580b4fba9da09fb66132391d2826a0cabf7b2efe1202d3db0",
+      "safe_inspection_sha256": "78968e1d89fbb0a346c1874b7864f1ea1f863daa1b3e52f19a83d6a1ddced6c7",
+      "review_media_sha256": "ad3293280a8d58f30756e4c828f5d30fd7f23f80701f1c2458bba0ed2092b78a",
+      "source_timing_sha256": "6d1b9ef49f2357ff9e7ec700992e189ff090f34daa1a755d0106d7dd3a60baea",
+      "source_frames": 4500,
+      "source_elapsed_seconds": 299.877826,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.802,
+      "truth_crossings": 0,
+      "occupied_classroom": true,
+      "nontraversal_review_intervals": 2,
+      "minimum_measured_source_fps": 15.002776497385971,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "65b88e80292197b9e63afd9822589683d4d8a37b32f9b98d44acc9b73cf3b5ea",
+        "camera_B.samples.jsonl.gz": "696655806071cdf0a2eab2bda605addd7c7bc0b297504e665b59f50554c276da",
+        "report.json": "52cdb29008fdcb25a45cde832a23a6724cc3c74b01f286e0e1c922e7ac64e244"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 299.866666,
+    "occupied_classroom_sessions": 1
+  },
+  "limits": [
+    "Only reviewed source frames 1 through 4498 certified; no inference about unseen physical movement. Occupied clip is not attended-day certification. No settled or camera-local predictions opened during review coordination; clip hash verified through safe inspection. No candidate scoring.",
+    "The earlier two recordings retain their separate coordinator metadata-exposure caveat. Preserve prior manifest bytes; do not overwrite earlier batch manifests."
+  ]
+}
