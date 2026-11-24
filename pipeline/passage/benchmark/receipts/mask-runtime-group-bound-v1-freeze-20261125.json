@@ -1,0 +1,24 @@
+{
+  "kind": "passage_mask_runtime_group_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "a025ce6bf40c04d98b49c150bdc5b5c42c5f4e5bdad19832261e1ae7ec60b73a",
+    "broad_result_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "row_helper_sha256": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+    "capture_helper_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "sidecar_helper_sha256": "d5f07ed288721971bf1139521597c3ab343642cfe0f13c44a31142804b2f0435",
+    "motion_reference_sha256": "532cf545345e03e57065cd1a8a638214ec0ec51bc71207d80414b30464915d55"
+  },
+  "scope": "96 consumed synthetic scenes with exact cached predictions and held-family ideal-trained geometry/shape classifiers. Same classifier within each feature arm, evaluated on ideal groups, unchanged causal motion grouping, and audit-only split of mixed groups. No actor information enters runtime grouping.",
+  "criterion": {
+    "ideal_per_scene_parity": true,
+    "runtime_shape_exact_gain_min": 4,
+    "runtime_shape_fn_reduction_min": 4,
+    "runtime_shape_fp_increase_max": 0,
+    "runtime_shape_fp_max": 2,
+    "runtime_shape_extra_fn_vs_ideal_max": 5,
+    "runtime_shape_new_retreat_false_counts_max": 0
+  },
+  "decision_rule": "If runtime clears gate, test independent synthetic settled events. Otherwise inspect audit-split effect, per-actor coverage and endpoint shortfall. If oracle splitting does not remove false events, do not train a mere link-purity learner; measure fragmentation/deduplication and fragment-state information separately before selecting a new mechanism. No real transfer from consumed count results.",
+  "result_path": "pipeline/passage/experiment/mask_runtime_group_bound/output/v1.json"
+}
