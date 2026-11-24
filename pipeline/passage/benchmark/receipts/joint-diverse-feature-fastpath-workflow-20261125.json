@@ -1,0 +1,13 @@
+{
+  "kind": "passage_joint_diverse_feature_fastpath_workflow_trial",
+  "date": "2026-11-25",
+  "decision": "retain_frozen_feature_extractor_and_serial_acquisition",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/feature-fastpath-workflow-trial.json",
+  "result_sha256": "33d32747904b958d3f3728d42ac333e90045d46f7e50bd5ed6fe965ee4b5c96c",
+  "acquisition_snapshot": {"scenes": 28, "render_median_s": 43.51832835, "render_total_s": 1245.3073324, "source_to_observation_checkpoint_median_s": 1.593459725, "source_to_observation_checkpoint_total_s": 55.807140589},
+  "method": "For all masks in the six completed training arms of train-00 and train-29, verify source and observation bindings. Compare the frozen mask_feature to an isolated implementation replacing numpy.nonzero with cv2.boundingRect on the boolean mask viewed as uint8 and cv2.countNonZero on its crop. Preserve the geometry formula, raster interpolation, shape bands and output dtype. Time feature extraction only and require torch.equal for every feature tensor. Single CPU and OpenCV thread; acquisition continued.",
+  "summary": {"masks": 1597, "exact_feature_tensors": 1597, "baseline_s": 0.4807863998794346, "alternative_s": 0.19093550001707627, "speedup": 2.518056883},
+  "interpretation": "A faster bounding-box extraction is possible, but the absolute gain on this task is small. Do not modify a hash-bound dependency or add another loader for this micro-optimization. Rendering dominates the measured phases. The source-to-observation checkpoint interval excludes pre-source validation and is not an isolated inference benchmark. Do not change renderer settings or start competing heavy jobs mid-acquisition. Revisit optimization only after a new scientific protocol or measured runtime bottleneck warrants it.",
+  "limitations": "One timed pass per implementation, six training scenes, shared host load. No full-pipeline throughput comparison, fresh validation, model fitting or production changes. Exact equivalence is demonstrated on the sampled masks only."
+}
