@@ -1,0 +1,223 @@
+{
+  "kind": "passage_curved_return_qualification_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_visual_turn_qualification",
+  "result_path": "pipeline/passage/experiment/curved_return_qualification/output/v1.json",
+  "result_sha256": "5ecfefddbc71ad83a3fe501992e1540f1866c351dbde3238ebdae54f20fab736",
+  "freeze_sha256": "af57df43aadbb86efa8c18840a085eb8cb8458d0a9e6085fcbda5408661b6292",
+  "bindings": {
+    "helper_sha256": "52fedd33c267515a582ea1f73ad80fd0bb5d1918874d55a7eeb730491ca61cc9",
+    "plan_sha256": "14fa3848f9c6b8e55e67818ea406e19459d73c70df0607d97b6943b0c0a5fe0f",
+    "files": {
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/dense_endpoint_inputs.py": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\joint_diverse_curriculum\\acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\joint_diverse_curriculum\\plan.py": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+      "pipeline\\passage\\benchmark\\receipts\\joint-return-training-draft-preflight-20261125.json": "85ef15c7df9010481d846afc2de308b9555670ee0f677715c8f749fa68420c34",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\return-draft-v1\\plan.json": "219aaa8db0b2b6f1d87fd721101fd05ad82f8e3f30292375fc855651d201e625",
+      "pipeline\\passage\\benchmark\\receipts\\joint-diverse-acquisition-v1-freeze-20261125.json": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+      "pipeline\\passage\\benchmark\\receipts\\joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline\\passage\\training\\source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline\\passage\\experiment\\curved_return_qualification\\test_probe.py": "c79be6c97260884e653d93c3e3295e5882a4d6d62f9ca7750847b70fcc94f8ad",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/retreat/render-spec.json": "ebf119d2c8ca2c4579f8b621c248504a0769b8e4c984f36421834e286339d6b6",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-25cm/render-spec.json": "17d606c6ce69e0e634a965bc2db76c1a5f28667066623e015021fcfe971bcf24",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-45cm/render-spec.json": "c7773bd1fa240dac0b69feda6119f94372eda1ff04251ae4e536cdba91e97b22"
+    }
+  },
+  "summary": {
+    "rendered_arms": 3,
+    "physical_events": 7,
+    "paired_rgb_frames": 534,
+    "mask_files": 1068,
+    "edge_clipped_visible_instances": 531,
+    "visible_actor_camera_frames": 533,
+    "completed_visual_reviews": 3,
+    "qualified_visual_reviews": 0
+  },
+  "rendered_rows": [
+    {
+      "group": "train-05-return",
+      "arm": "retreat",
+      "source_sha256": "c3e3b8b171200b5a98f525e4dc01248dd245b73817b5093793933acd85ecbe6e",
+      "physical": {
+        "max_root_xy_error_m": 1.3453624061035485e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457799
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 176,
+        "edge_clipped_visible_instances": 176,
+        "foreground_pixels": 644016,
+        "decoded_visible_mask_sha256": "d602d480dc1fee180cd1dc8f1f2a5c7bffb94454e9286c4cc610d8444e982aa4"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO---IIIIIIIOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/retreat/review.mp4",
+      "review_sha256": "2c5559a16cd31de60b63dcaa9afc82967f9430a0f46b2f88312ce98e347b601a",
+      "render_seconds": 49.6480733999997
+    },
+    {
+      "group": "train-05-return",
+      "arm": "return-25cm",
+      "source_sha256": "1852c286631f1562d60ffcc6c73d7fc6e66d6a2776d22177f97af6a28aba4d94",
+      "physical": {
+        "max_root_xy_error_m": 1.5999999991578306e-07,
+        "rendered_events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4505.405914
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457799
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5509.509696
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 179,
+        "edge_clipped_visible_instances": 177,
+        "foreground_pixels": 660078,
+        "decoded_visible_mask_sha256": "273a328aa8ce0a232a1d30e7d1819dfc7bf6feddd954bcc3df39e4acccdad811"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOBIIIIIIIIIII-OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-25cm/review.mp4",
+      "review_sha256": "f514e42449997c58e433cad88eed9a5cbc1df75fb4f37c59c7f8eb371c74ded2",
+      "render_seconds": 36.77530310000293
+    },
+    {
+      "group": "train-05-return",
+      "arm": "return-45cm",
+      "source_sha256": "00ac3b7409986492d98b1013f4b24ee70b4390dc3804dde50443dc73386d5eeb",
+      "physical": {
+        "max_root_xy_error_m": 1.4035668829156428e-07,
+        "rendered_events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4360.961352
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457799
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5653.954278
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 178,
+        "edge_clipped_visible_instances": 178,
+        "foreground_pixels": 657747,
+        "decoded_visible_mask_sha256": "a4bffbea3d4005a5714d79151681fd5d7a81d8401f2cc8250174bc461754e98c"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOBIIII-IIIIIIII-OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+      "review_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-45cm/review.mp4",
+      "review_sha256": "bb69a2ef58e878efd55b9243bcd43c6166b36122817f34012ca523482dcd7e21",
+      "render_seconds": 36.39269169999898
+    }
+  ],
+  "visual_coordinator_manifest_sha256": "f59709623396e361a9a20fa9fb3cd2d47a84359ad9b5305ffe85b0b5dddd6b76",
+  "visual_reviewer_model": "gemini-3.8-flash-medium",
+  "visual_reviews": [
+    {
+      "arm": "retreat",
+      "clip": "clip-1",
+      "raw_sha256": "8235c12476490f65bf97e8efb99e5bc2b1cc09f372b66e2658ab5b3baab14264",
+      "review_sha256": "2c5559a16cd31de60b63dcaa9afc82967f9430a0f46b2f88312ce98e347b601a",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "The reversing actor approaches in the left (outside) camera view from 00:00 to ~00:08 alongside another mannequin. Throughout the entire video, the actor's lower legs, feet, and floor contact are clipped out of the frame below the bottom boundary and occluded by the foreground structure. Between ~00:08 and 00:12, the reversing actor exits the field of view near the doorway/camera boundary. The actor never appears in the right (inside) camera view. At ~00:12, the actor reappears in the left view already oriented away and walking back down the corridor until 00:21. Because the rotational reversal occurs entirely off-screen/in the occlusion zone, the turn is not visible. Because feet and contact points are clipped, gait, foot sliding, and ground mesh penetration cannot be evaluated directly from pixels and are marked uncertain. Because threshold crossing/retreat motion cannot be observed during the occlusion, transfer evidence is classified as ambiguous per the qualification criteria.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "not_visible",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    },
+    {
+      "arm": "return-25cm",
+      "clip": "clip-2",
+      "raw_sha256": "c0b304b861e589e7345ae99034e04d98342c3a7fba3786d7c31579a0834899fa",
+      "review_sha256": "f514e42449997c58e433cad88eed9a5cbc1df75fb4f37c59c7f8eb371c74ded2",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "Assessment of reversing actor in review.mp4:\n\n1. Turn Visibility: The turn itself is not visible (not_visible). Between 00:08 and 00:10, the actor approaches the doorway facing forward and briefly appears in the inside (right) camera. At 00:11, the actor vanishes completely from both camera views. By 00:12, the actor reappears in the outside (left) camera already facing away and retreating. The actual rotation/reversal occurs entirely while out of frame.\n\n2. Feet and Ground Contact: Feet and ground contact are not visible (not_visible) through the turn and subsequent retreat, being continuously cropped below the bottom edge of the frame.\n\n3. Gait, Foot Sliding, and Mesh Penetration: Because the lower limbs and feet are cropped out throughout the encounter, and the actor disappears across the transition frames (00:10-00:12), gait dynamics, foot sliding, and ground/mesh penetration cannot be verified from pixels alone and are marked uncertain.\n\n4. Transfer Evidence: Classed as ambiguous. Although the actor briefly appears in the inside view at 00:10 before returning outside at 00:12, the threshold crossing and turn are occluded by the doorway boundary and frame edges. Following the rule that a camera switch alone does not establish crossing and motion hidden by boundaries cannot be inferred, evidence for a completed return pair versus an unverified edge artifact remains ambiguous.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "not_visible",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    },
+    {
+      "arm": "return-45cm",
+      "clip": "clip-3",
+      "raw_sha256": "4b9ac8ecf4d6b353c21d53ca83b07901d6695286b436b645d0240129a3b660be",
+      "review_sha256": "bb69a2ef58e878efd55b9243bcd43c6166b36122817f34012ca523482dcd7e21",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "The reversing actor approaches the doorway from the outside (left view) alongside another mannequin. As it nears the threshold (00:08\u201300:12), severe camera framing cutoffs and occlusion occur: its lower body and feet are completely below the bottom edge of the frame throughout the reversal, making ground contact and foot mechanics not visible. The turn itself is only partially visible (upper torso and head briefly seen near the inner camera boundary at 00:10 while pivoting), with significant near-plane frustum clipping and doorway boundary occlusion. Because feet are out of frame, gait continuity and foot sliding or ground penetration cannot be judged and are uncertain. Furthermore, per instructions that camera switching alone does not prove crossing and hidden motion cannot be inferred, the transfer evidence is ambiguous.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "partial",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    }
+  ],
+  "findings": [
+    "All three render arms pass root/event and mask integrity. The physically noncrossing second actor in the retreat arm has seven consecutive inside-only owned-mask ticks; camera-role reversal is not physical transfer even with a smoother turning path.",
+    "The first two independent pixel reviews report hidden feet/contact and ambiguous transfer; the retreat reviewer misses the inside-only visibility shown by owned masks. Thus the reviewer is not a replacement for synthetic ownership truth. The full frozen visual gate is unreachable regardless of the third review.",
+    "Do not acquire or fit this triplet as qualified turn motion. Rendered root agreement does not validate gait. Camera clipping is an information limitation, not a reason to declare the hidden movement a crossing."
+  ],
+  "next_action": "Finish the already-running one-view exact-mask/RGB alias test. If pursuing a different return source, use a separately qualified turn/contact animation or a synthetic inspection-only full-body viewpoint to audit gait without feeding that viewpoint to the counter; require evidence of distinguishable installed-view observations before training. Preserve rapid genuine returns; do not tune a time veto.",
+  "limits": [
+    "Training-only source qualification; physical root clearance is not full mesh clearance. Three curved scenes in one camera layout do not establish general identifiability. No model trained or scored, no real predictions opened. A failed visual review is not a proof of exact observation equivalence."
+  ]
+}
