@@ -1,0 +1,302 @@
+{
+  "kind": "passage_contact_lane_spacing_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_lane_shift_in_cached_screen",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/lane-spacing-v1/v1.json",
+  "result_sha256": "962497fcc6c5e525d0299ea75962199bca9300eee2bc55b3713464a0c9c0ab86",
+  "freeze_sha256": "416c013d7ac93a15c78c3e8bff01e713442051eda22c54b4a24152af6150ceb9",
+  "query_sha256": "0d6a664c63e514e5c023e0337627a7d22eebab21196941ae890568febdd4399d",
+  "shift_first_m": 0.1,
+  "root_clearance": {
+    "first": {
+      "min_wall_distance_m": 0.21744801999999994,
+      "min_x": 2.85255188,
+      "max_x": 2.85255188
+    },
+    "second": {
+      "min_wall_distance_m": 0.2100010000000001,
+      "min_x": 1.840001,
+      "max_x": 2.140001
+    }
+  },
+  "summary": {
+    "baseline": {
+      "actor_overlap_ticks": [
+        {
+          "tick": 25,
+          "pairs": 116
+        },
+        {
+          "tick": 37,
+          "pairs": 161
+        }
+      ],
+      "scenery_records": 91,
+      "scenery_groups": [
+        {
+          "actor": "first",
+          "obstacle": "hallway_opposite_wall",
+          "ticks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "max_interior_vertices": 92,
+          "max_triangle_pairs": 82
+        },
+        {
+          "actor": "second",
+          "obstacle": "hallway_opposite_wall",
+          "ticks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88
+          ],
+          "max_interior_vertices": 19,
+          "max_triangle_pairs": 22
+        },
+        {
+          "actor": "first",
+          "obstacle": "fixed_glass",
+          "ticks": [
+            36,
+            37,
+            38
+          ],
+          "max_interior_vertices": 378,
+          "max_triangle_pairs": 476
+        },
+        {
+          "actor": "second",
+          "obstacle": "partition_left",
+          "ticks": [
+            42,
+            43,
+            44,
+            45,
+            46,
+            47
+          ],
+          "max_interior_vertices": 3144,
+          "max_triangle_pairs": 331
+        }
+      ],
+      "max_lateral_projection_overlap_m": 0.11018848419189453
+    },
+    "shifted": {
+      "actor_overlap_ticks": [],
+      "scenery_records": 92,
+      "scenery_groups": [
+        {
+          "actor": "first",
+          "obstacle": "hallway_opposite_wall",
+          "ticks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "max_interior_vertices": 92,
+          "max_triangle_pairs": 82
+        },
+        {
+          "actor": "second",
+          "obstacle": "hallway_opposite_wall",
+          "ticks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88
+          ],
+          "max_interior_vertices": 19,
+          "max_triangle_pairs": 22
+        },
+        {
+          "actor": "first",
+          "obstacle": "fixed_glass",
+          "ticks": [
+            36,
+            37,
+            38,
+            39
+          ],
+          "max_interior_vertices": 477,
+          "max_triangle_pairs": 579
+        },
+        {
+          "actor": "second",
+          "obstacle": "partition_left",
+          "ticks": [
+            42,
+            43,
+            44,
+            45,
+            46,
+            47
+          ],
+          "max_interior_vertices": 3144,
+          "max_triangle_pairs": 331
+        }
+      ],
+      "max_lateral_projection_overlap_m": 0.010188484191894442
+    }
+  },
+  "findings": [
+    "The unchanged poses at +0.10m first actor X remove both actor intersections (116 and 161 pairs). But baseline already intersects explicit hallway opposite wall (28 first +54 second actor ticks), fixed glass (3 first ticks), and left partition (6 second ticks, max 3144 interior vertices). Shift worsens first glass intersection to four ticks. Root clearance stays >=0.21m and cannot qualify articulated bodies. Cached torso centers near roots, no evidence of gross root-placement error.",
+    "The prior actor-pair and isolated inspection checks lacked scenery: the entire previous triplet remains unqualified. Do not keep tuning arm swing or lane translation on this source."
+  ],
+  "limits": [
+    "One consumed 25cm return; rigid X shift of cached surface geometry only, not a new source or rerender. Eight explicit above-floor static boxes; no furniture in reference scene; no continuous-time, self collision, floor contact or obstacle containment proof. Counts are triangle pairs or interior mesh vertices, not penetration depth or volume. One fixed candidate fails, not proof all possible paths fail. No training or real prediction access."
+  ],
+  "next_action": "Generate new matched physical controls with body-envelope-aware route planning from the qualified pose extents, not 0.20m root disks. Start with interior corridor home positions, centrally routed sequential close crossings and retreat/true-return paths; allow revised close-event gap and turn radius while preserving distinct event directions/counts and matched optical parameters. Use swept body envelopes as conservative preflight, then exact simultaneous actor/scenery geometry at native ticks before video review. If matched close passage is still unobservable after credible source qualification, pivot to finite contextual association. Do not require 52ms simultaneous entry on this invalid pair; freeze a new close gap based on physical clearance rather than fit predictions. Target downstream 31 two-sided reviewed misses and 17 false-event errors; no direct accuracy gain."
+}
