@@ -1,0 +1,1478 @@
+{
+  "kind": "passage_mask_runtime_group_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_whole_fragment_state_and_purity_only_repair",
+  "scope": "96 consumed synthetic directional counts; same fixed ideal-trained classifier evaluated on oracle, causal runtime and oracle-split runtime groups; no settled events",
+  "freeze_sha256": "8277dda576a98cbdf116d5796bad9b8acb58a6d154633c486b48e96be7568d72",
+  "result_path": "pipeline/passage/experiment/mask_runtime_group_bound/output/v1.json",
+  "result_sha256": "b1b65e5516334252cb1625d11b9eb38fb0bdd2ec81af32298aef711a35b8c2df",
+  "gate_audit_sha256": "a75ce9642ffecd75a672321a1f1e52d93bccbce96f8bfd6bc3cf6a66eff36e66",
+  "gate_helper_sha256": "4ae040edfad2dde3391fedbab665ad6c3602efda4eed8828eaa6edc989399c35",
+  "reference_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+  "state_cache_digest": "8c65560645c8bddbbdcf5b5d92c086f8266e49a90aa2f634c86e9f5ccc7e3c21",
+  "acceptance_pass": false,
+  "summary": {
+    "geometry_ideal": {
+      "overall": {
+        "exact": 82,
+        "fp": 0,
+        "fn": 15,
+        "endpoint_shortfall": 15,
+        "timing_shortfall": 0
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 12,
+          "fp": 0,
+          "fn": 13,
+          "endpoint_shortfall": 13,
+          "timing_shortfall": 0
+        },
+        "outside_oblique": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2,
+          "endpoint_shortfall": 2,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 9,
+          "endpoint_shortfall": 9,
+          "timing_shortfall": 0
+        }
+      }
+    },
+    "geometry_runtime": {
+      "overall": {
+        "exact": 26,
+        "fp": 89,
+        "fn": 19,
+        "endpoint_shortfall": 11,
+        "timing_shortfall": 8
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 8,
+          "fp": 22,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 2,
+          "fp": 25,
+          "fn": 9,
+          "endpoint_shortfall": 6,
+          "timing_shortfall": 3
+        },
+        "outside_oblique": {
+          "exact": 9,
+          "fp": 15,
+          "fn": 6,
+          "endpoint_shortfall": 4,
+          "timing_shortfall": 2
+        },
+        "wide": {
+          "exact": 7,
+          "fp": 27,
+          "fn": 4,
+          "endpoint_shortfall": 1,
+          "timing_shortfall": 3
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 9,
+          "fp": 34,
+          "fn": 4,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 1
+        },
+        "retreat": {
+          "exact": 9,
+          "fp": 32,
+          "fn": 5,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 2
+        },
+        "counterflow": {
+          "exact": 8,
+          "fp": 23,
+          "fn": 10,
+          "endpoint_shortfall": 5,
+          "timing_shortfall": 5
+        }
+      }
+    },
+    "geometry_oracle_split": {
+      "overall": {
+        "exact": 27,
+        "fp": 105,
+        "fn": 16,
+        "endpoint_shortfall": 8,
+        "timing_shortfall": 8
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 9,
+          "fp": 21,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 3,
+          "fp": 27,
+          "fn": 7,
+          "endpoint_shortfall": 4,
+          "timing_shortfall": 3
+        },
+        "outside_oblique": {
+          "exact": 9,
+          "fp": 22,
+          "fn": 6,
+          "endpoint_shortfall": 4,
+          "timing_shortfall": 2
+        },
+        "wide": {
+          "exact": 6,
+          "fp": 35,
+          "fn": 3,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 3
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 9,
+          "fp": 43,
+          "fn": 4,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 1
+        },
+        "retreat": {
+          "exact": 10,
+          "fp": 34,
+          "fn": 5,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 2
+        },
+        "counterflow": {
+          "exact": 8,
+          "fp": 28,
+          "fn": 7,
+          "endpoint_shortfall": 2,
+          "timing_shortfall": 5
+        }
+      }
+    },
+    "shape_ideal": {
+      "overall": {
+        "exact": 87,
+        "fp": 0,
+        "fn": 10,
+        "endpoint_shortfall": 10,
+        "timing_shortfall": 0
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 15,
+          "fp": 0,
+          "fn": 10,
+          "endpoint_shortfall": 10,
+          "timing_shortfall": 0
+        },
+        "outside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3,
+          "endpoint_shortfall": 3,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 4,
+          "endpoint_shortfall": 4,
+          "timing_shortfall": 0
+        }
+      }
+    },
+    "shape_runtime": {
+      "overall": {
+        "exact": 14,
+        "fp": 138,
+        "fn": 3,
+        "endpoint_shortfall": 2,
+        "timing_shortfall": 1
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 1,
+          "fp": 41,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 2,
+          "fp": 29,
+          "fn": 3,
+          "endpoint_shortfall": 2,
+          "timing_shortfall": 1
+        },
+        "outside_oblique": {
+          "exact": 4,
+          "fp": 40,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 7,
+          "fp": 28,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 5,
+          "fp": 49,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 5,
+          "fp": 38,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 4,
+          "fp": 51,
+          "fn": 3,
+          "endpoint_shortfall": 2,
+          "timing_shortfall": 1
+        }
+      }
+    },
+    "shape_oracle_split": {
+      "overall": {
+        "exact": 14,
+        "fp": 160,
+        "fn": 1,
+        "endpoint_shortfall": 0,
+        "timing_shortfall": 1
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 1,
+          "fp": 42,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "narrow": {
+          "exact": 4,
+          "fp": 30,
+          "fn": 1,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 1
+        },
+        "outside_oblique": {
+          "exact": 3,
+          "fp": 49,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "wide": {
+          "exact": 6,
+          "fp": 39,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 5,
+          "fp": 55,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "retreat": {
+          "exact": 4,
+          "fp": 45,
+          "fn": 0,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 0
+        },
+        "counterflow": {
+          "exact": 5,
+          "fp": 60,
+          "fn": 1,
+          "endpoint_shortfall": 0,
+          "timing_shortfall": 1
+        }
+      }
+    }
+  },
+  "gate_actual": {
+    "ideal_per_scene_parity": true,
+    "runtime_shape_exact_gain": -12,
+    "runtime_shape_fn_reduction": 16,
+    "runtime_shape_fp_increase": 49,
+    "runtime_shape_fp": 138,
+    "runtime_shape_extra_fn_vs_ideal": -7,
+    "runtime_shape_new_retreat_false_counts": 22
+  },
+  "gate_checks": {
+    "ideal_per_scene_parity": true,
+    "runtime_shape_exact_gain_min": false,
+    "runtime_shape_fn_reduction_min": true,
+    "runtime_shape_fp_increase_max": false,
+    "runtime_shape_fp_max": false,
+    "runtime_shape_extra_fn_vs_ideal_max": true,
+    "runtime_shape_new_retreat_false_counts_max": false
+  },
+  "group_stats": {
+    "runtime_groups": 2052,
+    "mixed_groups": 121,
+    "unknown_rows": 3,
+    "known_rows": 20778,
+    "dominant_rows": 20094,
+    "best_actor_rows": 14754,
+    "actor_roles": 553,
+    "complete_actor_roles": 56,
+    "split_groups": 2183
+  },
+  "scene_group_stats": {
+    "peer-curriculum-v3-wide-00/positive": {
+      "runtime_groups": 20,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 227,
+      "dominant_rows": 222,
+      "best_actor_rows": 164,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-wide-00/retreat": {
+      "runtime_groups": 13,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 227,
+      "dominant_rows": 227,
+      "best_actor_rows": 154,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 13
+    },
+    "peer-curriculum-v3-wide-00/counterflow": {
+      "runtime_groups": 16,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 227,
+      "dominant_rows": 224,
+      "best_actor_rows": 165,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-wide-01/positive": {
+      "runtime_groups": 20,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 237,
+      "dominant_rows": 236,
+      "best_actor_rows": 178,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-wide-01/retreat": {
+      "runtime_groups": 20,
+      "mixed_groups": 4,
+      "unknown_rows": 0,
+      "known_rows": 236,
+      "dominant_rows": 231,
+      "best_actor_rows": 152,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-wide-01/counterflow": {
+      "runtime_groups": 21,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 242,
+      "dominant_rows": 224,
+      "best_actor_rows": 170,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-wide-02/positive": {
+      "runtime_groups": 21,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 219,
+      "dominant_rows": 200,
+      "best_actor_rows": 133,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-wide-02/retreat": {
+      "runtime_groups": 18,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 219,
+      "dominant_rows": 218,
+      "best_actor_rows": 136,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-wide-02/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 217,
+      "dominant_rows": 216,
+      "best_actor_rows": 156,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-wide-03/positive": {
+      "runtime_groups": 23,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 230,
+      "dominant_rows": 206,
+      "best_actor_rows": 161,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-wide-03/retreat": {
+      "runtime_groups": 22,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 228,
+      "dominant_rows": 215,
+      "best_actor_rows": 161,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-wide-03/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 231,
+      "dominant_rows": 216,
+      "best_actor_rows": 166,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-wide-04/positive": {
+      "runtime_groups": 25,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 240,
+      "dominant_rows": 238,
+      "best_actor_rows": 172,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 26
+    },
+    "peer-curriculum-v3-wide-04/retreat": {
+      "runtime_groups": 15,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 237,
+      "dominant_rows": 237,
+      "best_actor_rows": 183,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 15
+    },
+    "peer-curriculum-v3-wide-04/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 237,
+      "dominant_rows": 237,
+      "best_actor_rows": 176,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-wide-05/positive": {
+      "runtime_groups": 19,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 229,
+      "dominant_rows": 229,
+      "best_actor_rows": 194,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-wide-05/retreat": {
+      "runtime_groups": 23,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 228,
+      "dominant_rows": 227,
+      "best_actor_rows": 170,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-wide-05/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 231,
+      "dominant_rows": 213,
+      "best_actor_rows": 153,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-wide-06/positive": {
+      "runtime_groups": 27,
+      "mixed_groups": 1,
+      "unknown_rows": 1,
+      "known_rows": 244,
+      "dominant_rows": 228,
+      "best_actor_rows": 155,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 29
+    },
+    "peer-curriculum-v3-wide-06/retreat": {
+      "runtime_groups": 25,
+      "mixed_groups": 1,
+      "unknown_rows": 1,
+      "known_rows": 246,
+      "dominant_rows": 229,
+      "best_actor_rows": 158,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 27
+    },
+    "peer-curriculum-v3-wide-06/counterflow": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 1,
+      "known_rows": 247,
+      "dominant_rows": 230,
+      "best_actor_rows": 173,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 26
+    },
+    "peer-curriculum-v3-wide-07/positive": {
+      "runtime_groups": 18,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 213,
+      "dominant_rows": 211,
+      "best_actor_rows": 148,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 20
+    },
+    "peer-curriculum-v3-wide-07/retreat": {
+      "runtime_groups": 17,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 214,
+      "dominant_rows": 212,
+      "best_actor_rows": 138,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-wide-07/counterflow": {
+      "runtime_groups": 13,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 208,
+      "dominant_rows": 197,
+      "best_actor_rows": 158,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 15
+    },
+    "peer-curriculum-v3-inside_oblique-00/positive": {
+      "runtime_groups": 19,
+      "mixed_groups": 3,
+      "unknown_rows": 0,
+      "known_rows": 216,
+      "dominant_rows": 206,
+      "best_actor_rows": 166,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-inside_oblique-00/retreat": {
+      "runtime_groups": 12,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 215,
+      "dominant_rows": 213,
+      "best_actor_rows": 203,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 14
+    },
+    "peer-curriculum-v3-inside_oblique-00/counterflow": {
+      "runtime_groups": 13,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 212,
+      "dominant_rows": 210,
+      "best_actor_rows": 171,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 14
+    },
+    "peer-curriculum-v3-inside_oblique-01/positive": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 207,
+      "dominant_rows": 206,
+      "best_actor_rows": 159,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-inside_oblique-01/retreat": {
+      "runtime_groups": 23,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 206,
+      "dominant_rows": 205,
+      "best_actor_rows": 142,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-inside_oblique-01/counterflow": {
+      "runtime_groups": 20,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 208,
+      "dominant_rows": 206,
+      "best_actor_rows": 153,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-inside_oblique-02/positive": {
+      "runtime_groups": 28,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 212,
+      "dominant_rows": 212,
+      "best_actor_rows": 143,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 28
+    },
+    "peer-curriculum-v3-inside_oblique-02/retreat": {
+      "runtime_groups": 26,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 211,
+      "dominant_rows": 203,
+      "best_actor_rows": 125,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 28
+    },
+    "peer-curriculum-v3-inside_oblique-02/counterflow": {
+      "runtime_groups": 31,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 210,
+      "dominant_rows": 210,
+      "best_actor_rows": 144,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 31
+    },
+    "peer-curriculum-v3-inside_oblique-03/positive": {
+      "runtime_groups": 21,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 209,
+      "dominant_rows": 209,
+      "best_actor_rows": 157,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-inside_oblique-03/retreat": {
+      "runtime_groups": 23,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 211,
+      "dominant_rows": 211,
+      "best_actor_rows": 144,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-inside_oblique-03/counterflow": {
+      "runtime_groups": 21,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 209,
+      "dominant_rows": 208,
+      "best_actor_rows": 148,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-inside_oblique-04/positive": {
+      "runtime_groups": 23,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 217,
+      "dominant_rows": 217,
+      "best_actor_rows": 179,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-inside_oblique-04/retreat": {
+      "runtime_groups": 14,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 216,
+      "dominant_rows": 216,
+      "best_actor_rows": 202,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 14
+    },
+    "peer-curriculum-v3-inside_oblique-04/counterflow": {
+      "runtime_groups": 24,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 219,
+      "dominant_rows": 219,
+      "best_actor_rows": 170,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-inside_oblique-05/positive": {
+      "runtime_groups": 27,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 243,
+      "dominant_rows": 243,
+      "best_actor_rows": 172,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 27
+    },
+    "peer-curriculum-v3-inside_oblique-05/retreat": {
+      "runtime_groups": 26,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 243,
+      "dominant_rows": 242,
+      "best_actor_rows": 171,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 27
+    },
+    "peer-curriculum-v3-inside_oblique-05/counterflow": {
+      "runtime_groups": 30,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 238,
+      "dominant_rows": 224,
+      "best_actor_rows": 151,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 32
+    },
+    "peer-curriculum-v3-inside_oblique-06/positive": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 226,
+      "dominant_rows": 209,
+      "best_actor_rows": 142,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-inside_oblique-06/retreat": {
+      "runtime_groups": 20,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 228,
+      "dominant_rows": 228,
+      "best_actor_rows": 142,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 20
+    },
+    "peer-curriculum-v3-inside_oblique-06/counterflow": {
+      "runtime_groups": 27,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 231,
+      "dominant_rows": 224,
+      "best_actor_rows": 157,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 29
+    },
+    "peer-curriculum-v3-inside_oblique-07/positive": {
+      "runtime_groups": 22,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 211,
+      "dominant_rows": 211,
+      "best_actor_rows": 159,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-inside_oblique-07/retreat": {
+      "runtime_groups": 17,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 208,
+      "dominant_rows": 208,
+      "best_actor_rows": 160,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 17
+    },
+    "peer-curriculum-v3-inside_oblique-07/counterflow": {
+      "runtime_groups": 18,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 209,
+      "dominant_rows": 209,
+      "best_actor_rows": 168,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 18
+    },
+    "peer-curriculum-v3-outside_oblique-00/positive": {
+      "runtime_groups": 18,
+      "mixed_groups": 3,
+      "unknown_rows": 0,
+      "known_rows": 244,
+      "dominant_rows": 230,
+      "best_actor_rows": 192,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-outside_oblique-00/retreat": {
+      "runtime_groups": 12,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 245,
+      "dominant_rows": 227,
+      "best_actor_rows": 196,
+      "actor_roles": 5,
+      "complete_actor_roles": 2,
+      "split_groups": 14
+    },
+    "peer-curriculum-v3-outside_oblique-00/counterflow": {
+      "runtime_groups": 19,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 247,
+      "dominant_rows": 246,
+      "best_actor_rows": 194,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 20
+    },
+    "peer-curriculum-v3-outside_oblique-01/positive": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 229,
+      "dominant_rows": 224,
+      "best_actor_rows": 180,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-outside_oblique-01/retreat": {
+      "runtime_groups": 26,
+      "mixed_groups": 3,
+      "unknown_rows": 0,
+      "known_rows": 232,
+      "dominant_rows": 221,
+      "best_actor_rows": 159,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 29
+    },
+    "peer-curriculum-v3-outside_oblique-01/counterflow": {
+      "runtime_groups": 20,
+      "mixed_groups": 3,
+      "unknown_rows": 0,
+      "known_rows": 233,
+      "dominant_rows": 214,
+      "best_actor_rows": 173,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-outside_oblique-02/positive": {
+      "runtime_groups": 26,
+      "mixed_groups": 6,
+      "unknown_rows": 0,
+      "known_rows": 242,
+      "dominant_rows": 211,
+      "best_actor_rows": 142,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 32
+    },
+    "peer-curriculum-v3-outside_oblique-02/retreat": {
+      "runtime_groups": 26,
+      "mixed_groups": 5,
+      "unknown_rows": 0,
+      "known_rows": 247,
+      "dominant_rows": 219,
+      "best_actor_rows": 121,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 33
+    },
+    "peer-curriculum-v3-outside_oblique-02/counterflow": {
+      "runtime_groups": 28,
+      "mixed_groups": 4,
+      "unknown_rows": 0,
+      "known_rows": 240,
+      "dominant_rows": 231,
+      "best_actor_rows": 160,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 32
+    },
+    "peer-curriculum-v3-outside_oblique-03/positive": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 234,
+      "dominant_rows": 218,
+      "best_actor_rows": 169,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-outside_oblique-03/retreat": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 237,
+      "dominant_rows": 236,
+      "best_actor_rows": 158,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-outside_oblique-03/counterflow": {
+      "runtime_groups": 25,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 237,
+      "dominant_rows": 237,
+      "best_actor_rows": 167,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-outside_oblique-04/positive": {
+      "runtime_groups": 16,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 231,
+      "dominant_rows": 212,
+      "best_actor_rows": 180,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 18
+    },
+    "peer-curriculum-v3-outside_oblique-04/retreat": {
+      "runtime_groups": 12,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 232,
+      "dominant_rows": 213,
+      "best_actor_rows": 183,
+      "actor_roles": 5,
+      "complete_actor_roles": 2,
+      "split_groups": 14
+    },
+    "peer-curriculum-v3-outside_oblique-04/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 236,
+      "dominant_rows": 229,
+      "best_actor_rows": 175,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-outside_oblique-05/positive": {
+      "runtime_groups": 21,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 243,
+      "dominant_rows": 226,
+      "best_actor_rows": 192,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-outside_oblique-05/retreat": {
+      "runtime_groups": 26,
+      "mixed_groups": 4,
+      "unknown_rows": 0,
+      "known_rows": 245,
+      "dominant_rows": 229,
+      "best_actor_rows": 168,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 30
+    },
+    "peer-curriculum-v3-outside_oblique-05/counterflow": {
+      "runtime_groups": 23,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 249,
+      "dominant_rows": 242,
+      "best_actor_rows": 159,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-outside_oblique-06/positive": {
+      "runtime_groups": 26,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 227,
+      "dominant_rows": 210,
+      "best_actor_rows": 148,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 28
+    },
+    "peer-curriculum-v3-outside_oblique-06/retreat": {
+      "runtime_groups": 18,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 219,
+      "dominant_rows": 201,
+      "best_actor_rows": 146,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 20
+    },
+    "peer-curriculum-v3-outside_oblique-06/counterflow": {
+      "runtime_groups": 20,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 222,
+      "dominant_rows": 204,
+      "best_actor_rows": 165,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-outside_oblique-07/positive": {
+      "runtime_groups": 21,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 232,
+      "dominant_rows": 232,
+      "best_actor_rows": 171,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-outside_oblique-07/retreat": {
+      "runtime_groups": 29,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 235,
+      "dominant_rows": 234,
+      "best_actor_rows": 153,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 30
+    },
+    "peer-curriculum-v3-outside_oblique-07/counterflow": {
+      "runtime_groups": 19,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 228,
+      "dominant_rows": 228,
+      "best_actor_rows": 164,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-00/positive": {
+      "runtime_groups": 19,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 164,
+      "dominant_rows": 164,
+      "best_actor_rows": 122,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-00/retreat": {
+      "runtime_groups": 21,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 172,
+      "dominant_rows": 172,
+      "best_actor_rows": 114,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-narrow-00/counterflow": {
+      "runtime_groups": 19,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 168,
+      "dominant_rows": 167,
+      "best_actor_rows": 125,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 20
+    },
+    "peer-curriculum-v3-narrow-01/positive": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 194,
+      "dominant_rows": 193,
+      "best_actor_rows": 135,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-narrow-01/retreat": {
+      "runtime_groups": 22,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 195,
+      "dominant_rows": 181,
+      "best_actor_rows": 124,
+      "actor_roles": 5,
+      "complete_actor_roles": 1,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-narrow-01/counterflow": {
+      "runtime_groups": 20,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 197,
+      "dominant_rows": 183,
+      "best_actor_rows": 133,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 21
+    },
+    "peer-curriculum-v3-narrow-02/positive": {
+      "runtime_groups": 27,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 174,
+      "dominant_rows": 170,
+      "best_actor_rows": 116,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 28
+    },
+    "peer-curriculum-v3-narrow-02/retreat": {
+      "runtime_groups": 27,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 175,
+      "dominant_rows": 171,
+      "best_actor_rows": 103,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 28
+    },
+    "peer-curriculum-v3-narrow-02/counterflow": {
+      "runtime_groups": 17,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 166,
+      "dominant_rows": 163,
+      "best_actor_rows": 128,
+      "actor_roles": 6,
+      "complete_actor_roles": 2,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-03/positive": {
+      "runtime_groups": 23,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 181,
+      "dominant_rows": 181,
+      "best_actor_rows": 133,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-narrow-03/retreat": {
+      "runtime_groups": 19,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 179,
+      "dominant_rows": 179,
+      "best_actor_rows": 125,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-03/counterflow": {
+      "runtime_groups": 17,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 180,
+      "dominant_rows": 169,
+      "best_actor_rows": 139,
+      "actor_roles": 6,
+      "complete_actor_roles": 3,
+      "split_groups": 18
+    },
+    "peer-curriculum-v3-narrow-04/positive": {
+      "runtime_groups": 22,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 208,
+      "dominant_rows": 206,
+      "best_actor_rows": 149,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 24
+    },
+    "peer-curriculum-v3-narrow-04/retreat": {
+      "runtime_groups": 18,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 207,
+      "dominant_rows": 207,
+      "best_actor_rows": 142,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 18
+    },
+    "peer-curriculum-v3-narrow-04/counterflow": {
+      "runtime_groups": 20,
+      "mixed_groups": 3,
+      "unknown_rows": 0,
+      "known_rows": 207,
+      "dominant_rows": 194,
+      "best_actor_rows": 147,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-narrow-05/positive": {
+      "runtime_groups": 24,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 196,
+      "dominant_rows": 186,
+      "best_actor_rows": 139,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 25
+    },
+    "peer-curriculum-v3-narrow-05/retreat": {
+      "runtime_groups": 27,
+      "mixed_groups": 2,
+      "unknown_rows": 0,
+      "known_rows": 197,
+      "dominant_rows": 190,
+      "best_actor_rows": 123,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 29
+    },
+    "peer-curriculum-v3-narrow-05/counterflow": {
+      "runtime_groups": 18,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 188,
+      "dominant_rows": 170,
+      "best_actor_rows": 135,
+      "actor_roles": 6,
+      "complete_actor_roles": 1,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-06/positive": {
+      "runtime_groups": 18,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 168,
+      "dominant_rows": 167,
+      "best_actor_rows": 126,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 19
+    },
+    "peer-curriculum-v3-narrow-06/retreat": {
+      "runtime_groups": 21,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 170,
+      "dominant_rows": 169,
+      "best_actor_rows": 107,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-narrow-06/counterflow": {
+      "runtime_groups": 23,
+      "mixed_groups": 0,
+      "unknown_rows": 0,
+      "known_rows": 170,
+      "dominant_rows": 170,
+      "best_actor_rows": 120,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    },
+    "peer-curriculum-v3-narrow-07/positive": {
+      "runtime_groups": 21,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 173,
+      "dominant_rows": 160,
+      "best_actor_rows": 123,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-narrow-07/retreat": {
+      "runtime_groups": 21,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 176,
+      "dominant_rows": 163,
+      "best_actor_rows": 113,
+      "actor_roles": 5,
+      "complete_actor_roles": 0,
+      "split_groups": 22
+    },
+    "peer-curriculum-v3-narrow-07/counterflow": {
+      "runtime_groups": 22,
+      "mixed_groups": 1,
+      "unknown_rows": 0,
+      "known_rows": 178,
+      "dominant_rows": 173,
+      "best_actor_rows": 116,
+      "actor_roles": 6,
+      "complete_actor_roles": 0,
+      "split_groups": 23
+    }
+  },
+  "limitations": "Consumed synthetic directional counts, not settled event metrics. Audit splitting separates credited actors but does not reconnect fragments or remove duplicate masks. Previous output lacks exact group membership; replay with the bound observations and indexed partition cache.",
+  "next_action": "Measure endpoint ownership and duplicate capacity on the same runtime partition before fitting a fragment-local state model. Reproduce prior group statistics and ordered track spans. Compare naive endpoints, oracle actor-role deduplication and endpoint-bearing fragment selection; preserve retreat controls.",
+  "production_action": "none_P065_retained"
+}
