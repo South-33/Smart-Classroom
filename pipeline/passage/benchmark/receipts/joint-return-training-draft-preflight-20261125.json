@@ -1,0 +1,28 @@
+{
+  "kind": "passage_joint_return_training_draft_preflight",
+  "date": "2026-11-25",
+  "decision": "preserve_unrendered_matched_return_controls_for_future_temporal_settlement_test",
+  "source_plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "draft_plan_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/return-draft-v1/plan.json",
+  "draft_plan_sha256": "219aaa8db0b2b6f1d87fd721101fd05ad82f8e3f30292375fc855651d201e625",
+  "draft_helper_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/return-draft-preflight.py",
+  "draft_helper_sha256": "4610de31e4c894c722895f6a5e9ec098ca2b16a25a5b7867b676c60d1a0a4b21",
+  "scope": "Four existing training layouts (train-03, train-05, train-10, train-12), three matched arms each. Reconstruct original actors and camera geometry from the bound plan. Preserve the first actor and nuisance actors. The second actor approaches from its original side, turns 0.10 m before the plane or traverses it by 0.25/0.45 m and returns. Common approach/departure paths, clock and animation seed; excursion follows a sampled cosine path. No fresh validation or real predictions opened.",
+  "checks": "Verify original frozen specs, identical camera/render settings and fixed actors across arms, identical second-actor physical samples outside the excursion (accumulated animation path distance may differ), sampled physical events and event order, exact swept piecewise-linear disk clearance using existing plan.clearance, and second-actor speed cap of 1.5 m/s. Publish only after all checks pass.",
+  "summary": {
+    "layouts": 4,
+    "distinct_specs": 12,
+    "retreat_scenes": 4,
+    "return_scenes": 8,
+    "second_actor_true_return_events": 16,
+    "all_true_events": 28,
+    "return_gap_ms_min": 976.294688,
+    "return_gap_ms_max": 1207.939015,
+    "minimum_wall_clearance_m": 0.28,
+    "minimum_actor_center_separation_m": 0.5832698453443128,
+    "maximum_second_actor_speed_m_s": 1.1889019343057567,
+    "rendered_scenes": 0
+  },
+  "interpretation": "The frozen diversity curriculum does not exercise repeated true crossings by one actor. Retain matched return controls as a source draft for the temporal settlement fallback, rather than select a reversal-suppression threshold from the consumed retreat. Freeze a separate source/measurement contract before rendering or scoring, qualify turn animation and visibility, and reserve new layouts for independent evaluation. Do not change the 144-scene acquisition or comparison gate.",
+  "limitations": "Training layouts reused intentionally, not independent evidence. Physical preflight only: renderer motion, turning realism, observed visibility and predicted masks have not been verified. Root heading may change abruptly at the turn; a walking-loop animation is not a qualified turn model. These drafts do not cover the entire range of rapid returns, in particular the 187.5 ms false side-switch pair. No claim of event accuracy, runtime benefit, or real transfer."
+}
