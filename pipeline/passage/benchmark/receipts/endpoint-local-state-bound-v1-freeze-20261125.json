@@ -1,0 +1,23 @@
+{
+  "kind": "passage_endpoint_local_state_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "0be48eef10b570b2361536d7e0cfdc470677fe96a6b4ae3802e80806ff12987e",
+    "input_helper_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087",
+    "input_qualification_sha256": "0826ce122c42e559015cfebdd63c8d50eab78d4d4939cf7f51b918f8f82e678c",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99"
+  },
+  "scope": "96 consumed synthetic scenes, 2183 oracle split fragments, explicit endpoint ownership targets. Hold out each camera family; same fixed feature and count functions as prior runtime test. Three seeded 64 GELU MLP fits per feature arm, 100 full-batch epochs, AdamW .003, weight decay .01, training-only normalization and square-root inverse-frequency class weights, mean logits argmax. No threshold sweep.",
+  "criterion": {
+    "exact_min": 80,
+    "fp_max": 4,
+    "fn_max": 15,
+    "endpoint_precision_each_min": 0.9,
+    "endpoint_recall_each_min": 0.9,
+    "narrow_fn_max": 10,
+    "retreat_fp_max": 1
+  },
+  "decision_rule": "If either arm passes all criteria, test on unsplit runtime groups and independently rendered synthetic settled events. If neither passes, do not tune class weights or thresholds on consumed families; inspect ownership ambiguity and test context or a different observation target. Shape increment is measured separately; prefer geometry if both pass and shape offers no meaningful benefit.",
+  "result_path": "pipeline/passage/experiment/endpoint_local_state_bound/output/v1.json"
+}
