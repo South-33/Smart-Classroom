@@ -1,0 +1,19 @@
+{
+  "kind": "passage_joint_diverse_training_side_sequence_oracle",
+  "date": "2026-11-25",
+  "decision": "retain_ordered_side_evidence_but_require_transfer_state",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/training-side-sequence-oracle.json",
+  "result_sha256": "cf7fe3a468a9ad2594d9f9ea795901480c410d4ad94421b3cdb608f6c5580127",
+  "scope": "All three arms of completed training groups train-00 through train-12 and train-29, 42 scenes, 70 true crossings, 14 target retreats and 81 nuisance actor instances. No fresh validation or real predictions.",
+  "method": "Verify the frozen plan, specs, source and observation cache hashes and checkpoint membership. For each synthetic actor, collect visible camera roles at every native 125 ms tick from renderer-owned masks or predicted masks credited by maximum owned-mask overlap (share >=0.5 or >=0.98 of predicted mask area). Skip empty and dual-role ticks; emit a crossing at the midpoint between the last exclusive observation of one role and first exclusive observation of the other. No truth timestamp, learned threshold or physical coordinate enters decoding. Match direction and time within 500 ms using privileged actor ownership; each actor has at most one true event. Report count-only matches separately in raw output.",
+  "summary": {
+    "owned": {"tp": 70, "fp": 2, "fn": 0, "exact_scenes": 41, "retreat_fp": 2, "nuisance_fp": 0, "median_error_ms": 106.041286, "max_error_ms": 225.613921},
+    "credit50": {"tp": 70, "fp": 2, "fn": 0, "exact_scenes": 41, "retreat_fp": 2, "nuisance_fp": 0, "median_error_ms": 96.4636825, "max_error_ms": 225.407967},
+    "credit98": {"tp": 70, "fp": 2, "fn": 0, "exact_scenes": 41, "retreat_fp": 2, "nuisance_fp": 0, "median_error_ms": 85.71074, "max_error_ms": 385.41572}
+  },
+  "failure": {"group": "train-05", "arm": "retreat", "actor": "second", "truth": [], "all_levels_predictions": [{"direction": "entry", "timestamp_ms": 4875, "gap_ms": 250}, {"direction": "exit", "timestamp_ms": 5062.5, "gap_ms": 125}]},
+  "true_transition_gap_ms": {"median_all_levels": 375, "max_all_levels": 1875},
+  "interpretation": "Ordered camera-side evidence retains all 70 crossings with oracle association on these training scenes, including counterflow and close pairs. However, one retreat changes exclusive visible camera side twice even with perfect rendered masks. A physical transfer state must distinguish brief opposite-side exposure from completed travel. Do not use camera side as physical side, do not suppress close opposite events with an arbitrary time threshold, and do not treat oracle association as an available runtime input. The frozen diversity comparison remains unchanged; if it fails, test clipping-aware transfer state and anonymous episode association jointly, with this retreat as a training diagnostic.",
+  "limitations": "Completion-ordered training-only subset, scripted single-crossing actors, privileged cross-camera actor ownership, no standalone negative scenes or repeated genuine round trips. This is a particular oracle decoder, not a bound over all possible models and not settled real accuracy. No threshold fitted from this audit."
+}
