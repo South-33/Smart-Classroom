@@ -1,0 +1,25 @@
+{
+  "kind": "passage_joint_physical_field_static_occupied_audit",
+  "date": "2026-11-25",
+  "decision": "reject_occupancy_only_settlement_as_sufficient",
+  "source_result_sha256": "d2417f7110451b0274f9a6d3bd5aeb78b6e73acebbf2328e9b3946bb22250440",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/training-static-occupied-audit.json",
+  "result_sha256": "b2d33c83beabe88f49a0dd68bfdb9b284038c7d54ffc6869d9977e71d496b906",
+  "scope": "Four historical compact held-family ensembles, all 12 weights; all three arms of train-00 and train-29, fixed paired ticks 0, 44, 88 (18 occupied snapshots, 72 model/snapshot combinations). Training-only observation diagnostics, no fitting or fresh validation access.",
+  "method": "Verify plan, scene/checkpoint/cache/source bytes using compare.fresh_record, and historical result, helper, freeze, fold and weight hashes. For each fixed snapshot repeat its 19-feature mask tensor and validity mask at 63 ticks, apply each stored normalization, use zero unused compact grid, and evaluate center tick 31 on CPU. Average three seed rates; assert finite positive values. Static repeated observations contain no temporal crossing. Project cumulative half-up counts over 48960 steady ticks (102 minutes at 8 Hz). Raw output records each source binding, snapshot, mask count, rate and projected directional counts.",
+  "summary": {
+    "occupied_snapshots": 18,
+    "model_snapshot_combinations": 72,
+    "combinations_with_projected_false_events": 35,
+    "maximum_projected_false_events": 311,
+    "by_family": {
+      "inside_oblique": {"positive_combinations": 7, "max_events": 311},
+      "narrow": {"positive_combinations": 10, "max_events": 56},
+      "outside_oblique": {"positive_combinations": 8, "max_events": 236},
+      "wide": {"positive_combinations": 10, "max_events": 156}
+    }
+  },
+  "interpretation": "Empty-input gating alone is insufficient: occupied stationary evidence can sustain a positive event rate and unbounded accumulation. If a diverse fit passes the unchanged source gate, test settlement with finite motion-supported episodes, including long occupied negatives and crossing visibility gaps, rather than occupancy-triggered resets alone. Do not tune settlement on this audit. If source generalization fails, change representation first.",
+  "limitations": "Artificial frozen observation snapshots, not physically rendered long stationary clips; projected steady counts, not measured streaming or real-world FP. No claim that the new diverse fits have the same rates, or that motion gating alone solves moving retreats."
+}
