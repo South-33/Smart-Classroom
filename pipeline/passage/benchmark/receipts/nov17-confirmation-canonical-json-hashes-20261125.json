@@ -1,0 +1,73 @@
+{
+  "kind": "passage_confirmation_canonical_json_hashes",
+  "date": "2026-11-25",
+  "source_commit": "4ff77930",
+  "decision": "preserve_original_byte_receipts_and_bind_canonical_git_bytes",
+  "method": "Compare exact local bytes with original receipt hash and committed Git blob bytes; require replacing CRLF with LF to reproduce committed bytes exactly and parsed JSON equality. Preserve original files and receipts. On another checkout verify canonical_git_sha256 against LF bytes and original receipt hash against original local bytes or deterministic CRLF reconstruction for rows marked line_endings_only_difference.",
+  "receipts": [
+    {
+      "receipt": "pipeline/passage/benchmark/receipts/nov17-confirmation-batch02-truth-20261125.json",
+      "receipt_sha256": "d2848751724bc3fa4e2ac9912bbaf02269a39d06390b5443a141d4fe000db1df",
+      "files": [
+        {
+          "path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch02_20261125.json",
+          "original_receipt_sha256": "00c1a33fd1570b6145ef2c2c282d89e5b104e960cad7bb73a86d5b7c068cc71b",
+          "canonical_git_sha256": "bc3df6c826624bfcd89ca3b58f31dc15bc363318bef40b1b9672cc7a25ae4448",
+          "line_endings_only_difference": true
+        },
+        {
+          "path": "pipeline/passage/review/labels/passage_20261117_093845_b8d965b7_blind.json",
+          "original_receipt_sha256": "973edceb4924ba713ed095f73259af265c925e0ce58b282faecf54f4a6565c54",
+          "canonical_git_sha256": "1ca9447eeaa8ff9111d6910ccafefeff1769c348581d7fb9d6f61138f3b5b6ab",
+          "line_endings_only_difference": true
+        }
+      ]
+    },
+    {
+      "receipt": "pipeline/passage/benchmark/receipts/nov17-confirmation-batch03-truth-20261125.json",
+      "receipt_sha256": "301b9e582c2e1548e167ab51564c2291bb9bb773f83b048baa67e78f6185296b",
+      "files": [
+        {
+          "path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch03_20261125.json",
+          "original_receipt_sha256": "0f5606a03951ec694b2adbd43dc60a2763d1a7b8d7ca559a62dfd344b1c5b2e2",
+          "canonical_git_sha256": "ca691bd6c1fcc5a964df4af156a37cbc25030d69c32568b1f3129242b56a1b1d",
+          "line_endings_only_difference": true
+        },
+        {
+          "path": "pipeline/passage/review/labels/passage_20261117_095518_2dec040e_blind.json",
+          "original_receipt_sha256": "6eacd8aa47b03cbf7b958b03e0d0aab1b1c97a2d26ed3b6bb53085ac3fd3dd06",
+          "canonical_git_sha256": "bc9abf0c8227766297ef8bcb140e5faad6471feef74453b920af07fda0022d99",
+          "line_endings_only_difference": true
+        }
+      ]
+    },
+    {
+      "receipt": "pipeline/passage/benchmark/receipts/nov17-confirmation-partial-truth-20261125.json",
+      "receipt_sha256": "2a55f4d8f778cedebe3f1af842dafa39b12237de0f9c5397e16ad9fc82956cb0",
+      "files": [
+        {
+          "path": "pipeline/passage/review/labels/passage_nov17_confirmation_partial_20261125.json",
+          "original_receipt_sha256": "905c4509372a55bfee2e7ad501b3374df5ba15b987d6eb11891a88f51c996e92",
+          "canonical_git_sha256": "905c4509372a55bfee2e7ad501b3374df5ba15b987d6eb11891a88f51c996e92",
+          "line_endings_only_difference": false
+        },
+        {
+          "path": "pipeline/passage/review/labels/passage_20261117_090835_39b3e217_blind.json",
+          "original_receipt_sha256": "09a86398681a04ad6c774c0fd0fa45ed5e5aede3b39191a0dd7959425ae383c7",
+          "canonical_git_sha256": "886f1de7c4365be5d61a8a831f2a59fabac6227360134bd7edbc864c2d171aac",
+          "line_endings_only_difference": true
+        },
+        {
+          "path": "pipeline/passage/review/labels/passage_20261117_092511_bbbe05d4_blind.json",
+          "original_receipt_sha256": "68d37a8592a73be66c35ceea2ca9e51952476e77098c8197deab8206cbb894be",
+          "canonical_git_sha256": "bd1634f03cb9a7c5ee02edc4a296bab34d2f4bc46cad0bbd32013f17561fa91f",
+          "line_endings_only_difference": true
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Only JSON line endings differ; no truth or split changes. Original local observation/media hashes remain exact-byte bindings; do not normalize binary data.",
+    "Future truth receipts should hash LF-normalized JSON bytes before committing, and verify staged blob hashes."
+  ]
+}

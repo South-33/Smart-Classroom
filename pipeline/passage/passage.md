@@ -271,7 +271,7 @@ For the reserved Nov 16–19 confirmation cohort, pull only IDs from the frozen 
 .\dev.ps1 jetson passage-review save --decisions FILE --heldout-manifest pipeline/passage/review/labels/NEW_HELDOUT_BATCH.json
 ~~~
 
-The target must already exist beside the diagnostic manifest and contain only heldout rows. Initialize a new batch with an empty `sessions` array; do not append to a manifest already hash-bound by a truth receipt. The save rejects incoming sessions already in the diagnostic manifest, including a second check under the local wiring lock. This is explicit routing, not a cohort-membership or prediction-access guard: verify frozen membership and do not score until candidate and truth eligibility are frozen. [Workflow qualification](benchmark/receipts/heldout-review-routing-workflow-20261125.json).
+The target must already exist beside the diagnostic manifest and contain only heldout rows. Initialize a new batch with an empty `sessions` array; do not append to a manifest already hash-bound by a truth receipt. Normalize saved JSON to LF before binding new receipts and verify staged blob hashes. Earlier Windows-byte receipts remain valid via the [canonical JSON hash mapping](benchmark/receipts/nov17-confirmation-canonical-json-hashes-20261125.json). The save rejects incoming sessions already in the diagnostic manifest, including a second check under the local wiring lock. This is explicit routing, not a cohort-membership or prediction-access guard: verify frozen membership and do not score until candidate and truth eligibility are frozen. [Workflow qualification](benchmark/receipts/heldout-review-routing-workflow-20261125.json).
 
 ### Labels and saving
 
