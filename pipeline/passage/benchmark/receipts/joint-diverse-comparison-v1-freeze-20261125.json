@@ -1,0 +1,30 @@
+{
+  "kind": "passage_joint_diverse_comparison_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "492fb1c656775ac2b193636339eed8d9d2003a7677453d3a8122f63c36ceef21",
+    "control_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+    "historical_freeze_sha256": "c2e83d8fdf0a3ecd293f923d83abcc6cadad83423077285b44831c98e83837a0",
+    "acquisition_freeze_sha256": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+    "acquisition_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9"
+  },
+  "helper_path": "pipeline/passage/experiment/joint_diverse_curriculum/compare.py",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison.json",
+  "comparison": {
+    "control": "unchanged compact joint model trained on all 96 historical matched arms",
+    "matched_diversity": "same architecture and recipe trained on the 96 new matched training arms",
+    "expanded": "same architecture and recipe trained on historical 96 plus all 104 new training scenes",
+    "validation": "all 40 new validation scenes, 60 physical events; no training or tuning on validation",
+    "event_tolerance_ms": 500,
+    "gate": {
+      "event_tp_min": 56,
+      "event_fp_max": 2,
+      "event_fn_max": 4,
+      "exact_scene_min": 34,
+      "standalone_negative_fp_max": 0,
+      "simultaneous_positive_both_matched": true
+    },
+    "switch": "If neither new fit materially improves over historical control and passes gate, stop scaling this source recipe and test physically normalized or motion inputs. Any pass requires independent synthetic settled P065 comparison before real transfer."
+  },
+  "scope": "Exact recovered compact control; three frozen training sources, same 40 validation scenes."
+}

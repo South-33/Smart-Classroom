@@ -1,0 +1,44 @@
+{
+  "kind": "passage_joint_diverse_acquisition_v1_result",
+  "date": "2026-11-25",
+  "decision": "source_acquired",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "result_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "freeze_sha256": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+  "helper_sha256": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+  "comparison_freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+  "splits": {
+    "train": {
+      "scenes": 104,
+      "events": 160,
+      "arms": {
+        "positive": 32,
+        "retreat": 32,
+        "counterflow": 32,
+        "negative": 8
+      },
+      "paired_rgb_frames": 18512,
+      "actor_mask_files": 73692,
+      "predicted_masks": 24202
+    },
+    "validation": {
+      "scenes": 40,
+      "events": 60,
+      "arms": {
+        "positive": 12,
+        "retreat": 12,
+        "counterflow": 12,
+        "negative": 4
+      },
+      "paired_rgb_frames": 7120,
+      "actor_mask_files": 27412,
+      "predicted_masks": 9215
+    }
+  },
+  "max_root_xy_error_m": 3.6055512757216297e-07,
+  "limits": [
+    "All 144 manifest rows agree with frozen specs and scene checkpoints; all observation cache byte hashes checked. Acquisition validated rendered roots and visible masks. Full source-byte and cache provenance verification occurs again at comparison load. No validation scores opened or fitted yet.",
+    "This qualifies synthetic source evidence, not accuracy or real transfer."
+  ]
+}
