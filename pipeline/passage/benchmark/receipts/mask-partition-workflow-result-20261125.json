@@ -1,0 +1,73 @@
+{
+  "kind": "passage_mask_partition_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_indexed_runtime_partitions",
+  "bindings": {
+    "helper_sha256": "90b9770451785a6550ed8d2d1026119bfff40332f7a6777928b6df9af774967d",
+    "trial_helper_sha256": "b6b1c1611bf6ea43615a5030ab3e94c884dd211c40bcbebbf54afa00c575cc44",
+    "trial_result_sha256": "24093d6c8823b1778a24bb7bbf47ef5355be4e7463f4faac3b3379ab1586ce7e",
+    "runtime_result_sha256": "b1b65e5516334252cb1625d11b9eb38fb0bdd2ec81af32298aef711a35b8c2df"
+  },
+  "algorithm": {
+    "helper_sha256": "a025ce6bf40c04d98b49c150bdc5b5c42c5f4e5bdad19832261e1ae7ec60b73a",
+    "entrypoint": "motion_groups",
+    "opencv": "5.0.0",
+    "numpy": "2.5.4",
+    "ultralytics": "8.4.173",
+    "lap": "0.5.13",
+    "torch": "2.14.1+cu130",
+    "opencv_threads": 1
+  },
+  "summary": {
+    "scenes": 3,
+    "rows": 504,
+    "groups": 59,
+    "bytes": 16372,
+    "cold_seconds": 0.30669339999440126,
+    "hit_seconds": 0.0051921999984188005,
+    "speedup": 59.06810217013977,
+    "focused_tests_passed": 8
+  },
+  "rows": [
+    {
+      "scene": "peer-curriculum-v3-narrow-00/positive",
+      "observation_sha256": "7a8dec9ccded5239cdea4980be0da267ace4a386438123360430aa8d25889795",
+      "partition_sha256": "2a37b4e7dc3f72f339e2b739ec637b88c58080506c75eca0e581f9658151632d",
+      "partition_path": "pipeline/passage/benchmark/output/mask-partitions/1c3be81448a1b283f17cc798981ff3bc6ff8612530985666a6622f9e54cc8dcf.json",
+      "rows": 164,
+      "groups": 19,
+      "cold_seconds": 0.16932039999664994,
+      "hit_seconds": 0.001695899998594541,
+      "bytes": 5442
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/retreat",
+      "observation_sha256": "6a900102deb71d73e980c09f7c9619909427979c848dca6fd99c42103db04877",
+      "partition_sha256": "a0fce602b4849f0b5235f6abd7a290e061118aec6589a82c19bced4c50b549de",
+      "partition_path": "pipeline/passage/benchmark/output/mask-partitions/c8662bb2c85a1606eb5bf539963534af4647bfb864061dd80fe957d9f7c8cc7a.json",
+      "rows": 172,
+      "groups": 21,
+      "cold_seconds": 0.07162129999778699,
+      "hit_seconds": 0.001640199996472802,
+      "bytes": 5471
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-00/counterflow",
+      "observation_sha256": "ce6eb9359267ad1e373a23b94e30e38555be801ec04fdfb8c38ce6545211f504",
+      "partition_sha256": "fe2e281983bdbdfeee19ab47e7b2a3b61ff9c84739284c9c8d6b390f36fecd7a",
+      "partition_path": "pipeline/passage/benchmark/output/mask-partitions/4e308b2a92a6079cbd5fb24a9eedcb5fb2eacaae809fc40988573bf84940321c.json",
+      "rows": 168,
+      "groups": 19,
+      "cold_seconds": 0.06575169999996433,
+      "hit_seconds": 0.0018561000033514574,
+      "bytes": 5459
+    }
+  ],
+  "checks": {
+    "exact_cache_roundtrip": true,
+    "prior_group_statistics_parity": true,
+    "prior_track_spans_parity": true,
+    "all_observations_preserved": true
+  },
+  "limitations": "Three matched synthetic scenes; prior output did not preserve indices, so original membership equality cannot be established directly. The frozen association was replayed, prior summaries and ordered track spans match. Timing covers partition construction/read, not source verification, feature extraction or full pipeline. Caller must supply verified observation data and a complete algorithm binding. No accuracy improvement claimed."
+}
