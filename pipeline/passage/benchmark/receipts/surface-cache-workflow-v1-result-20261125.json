@@ -1,0 +1,169 @@
+{
+  "kind": "passage_surface_cache_workflow_v1_result",
+  "date": "2026-11-25",
+  "decision": "accept_surface_cache_workflow",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/v1.json",
+  "result_sha256": "11316ec4943bcb2a190c45cd9396bca2492be81e4f63568915994ee89e724fe8",
+  "freeze_sha256": "1267c040f0bd502fd8cff96ae7d431331793ebca027f59a12e5f7a9d5f84f3de",
+  "capture_seconds": 15.98167470000044,
+  "query_wall_seconds": [
+    2.5597263000017847,
+    2.3193977999981144
+  ],
+  "minimum_speedup_vs_capture": 6.243509198616,
+  "query_compute_seconds": [
+    1.5318562000029488,
+    1.6407794000042486
+  ],
+  "cache_files": {
+    "surface-first.npz": {
+      "sha256": "28cb3ee45c9385b2f2f446e76154f375f01836531c282103fab234ded3a58810",
+      "bytes": 19024628
+    },
+    "surface-second.npz": {
+      "sha256": "299cac8ae19af422b666e5ef7e8118038a2949932d34527ee8eb68bac59999a9",
+      "bytes": 19024628
+    }
+  },
+  "boundary_sha256": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+  "queries": [
+    {
+      "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/query-1.json",
+      "sha256": "03eeca9f995945443b229992e9db82906b8eefdbd85cf58d2a41aefeaa1f8da1"
+    },
+    {
+      "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/query-2.json",
+      "sha256": "3c43d27763301a8d44b1802aa36d350408303b5cfe1c7bb01d42074a2d243aef"
+    }
+  ],
+  "diagnostics": {
+    "ticks": 89,
+    "actor_mesh_hashes": 178,
+    "overlap_counts_exact": true,
+    "overlaps": [
+      {
+        "tick": 25,
+        "pairs": 116,
+        "group_pairs": [
+          {
+            "first": "lowerarm_l",
+            "second": "lowerarm_r",
+            "count": 61
+          },
+          {
+            "first": "lowerarm_l",
+            "second": "upperarm_r",
+            "count": 27
+          },
+          {
+            "first": "thumb_01_l",
+            "second": "lowerarm_r",
+            "count": 16
+          },
+          {
+            "first": "hand_l",
+            "second": "lowerarm_r",
+            "count": 12
+          }
+        ],
+        "triangle_bounds": {
+          "first": {
+            "min_m": [
+              2.4028160572052,
+              -1.3566150665283203,
+              0.8192745447158813
+            ],
+            "max_m": [
+              2.4817490577697754,
+              -1.1520103216171265,
+              1.1323938369750977
+            ],
+            "triangles": 56
+          },
+          "second": {
+            "min_m": [
+              2.3816256523132324,
+              -1.3471615314483643,
+              0.842080295085907
+            ],
+            "max_m": [
+              2.477141857147217,
+              -1.1572831869125366,
+              1.1335910558700562
+            ],
+            "triangles": 58
+          }
+        }
+      },
+      {
+        "tick": 37,
+        "pairs": 161,
+        "group_pairs": [
+          {
+            "first": "index_01_l",
+            "second": "hand_r",
+            "count": 55
+          },
+          {
+            "first": "lowerarm_l",
+            "second": "lowerarm_r",
+            "count": 46
+          },
+          {
+            "first": "hand_l",
+            "second": "hand_r",
+            "count": 32
+          },
+          {
+            "first": "hand_l",
+            "second": "lowerarm_r",
+            "count": 17
+          },
+          {
+            "first": "thumb_01_l",
+            "second": "lowerarm_r",
+            "count": 9
+          },
+          {
+            "first": "thumb_01_l",
+            "second": "hand_r",
+            "count": 2
+          }
+        ],
+        "triangle_bounds": {
+          "first": {
+            "min_m": [
+              2.430267333984375,
+              -0.04507872834801674,
+              0.7978689670562744
+            ],
+            "max_m": [
+              2.4854366779327393,
+              0.15657946467399597,
+              1.0589081048965454
+            ],
+            "triangles": 100
+          },
+          "second": {
+            "min_m": [
+              2.4116454124450684,
+              -0.04677501693367958,
+              0.7885475754737854
+            ],
+            "max_m": [
+              2.482569456100464,
+              0.17327971756458282,
+              1.0471800565719604
+            ],
+            "triangles": 48
+          }
+        }
+      }
+    ],
+    "query_seconds": 1.5318562000029488
+  },
+  "limits": [
+    "One consumed scene; two repeat queries in the same session. Capture includes cache construction; not a controlled speed comparison against the earlier no-cache replay. No runtime accuracy gain claimed. Cache stores evaluated surfaces only and cannot replace a fresh pose evaluation for changed motion. Dominant skin groups and bounds of intersecting triangles are proxies, not penetration depth, volume or continuous-time collision. Original joint worker bytes recoverable at dd7779df."
+  ],
+  "next_action": "Use cached dominant skin group attribution to choose one clearance mechanism on the matched triplet. Run new pose/contact and collision geometry checks before spending video review or rendering installed views; unchanged prior source rejection remains."
+}
