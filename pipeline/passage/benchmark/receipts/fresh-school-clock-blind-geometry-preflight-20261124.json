@@ -1,0 +1,2733 @@
+{
+  "schema_version": 1,
+  "kind": "passage_fresh_school_clock_blind_geometry_preflight",
+  "date": "2026-11-24",
+  "decision": "retain_original_scope_and_flag_nonqualified_geometry",
+  "evaluation_stage": "prediction_blind_visual_coverage_preflight",
+  "source_revision": "c2a3b40ab22dc7c44a03b92622b8df17e9fec6fc",
+  "bindings": {
+    "original_coverage_receipt": "fresh-school-clock-coverage-audit-result-20261121.json",
+    "local_inventory_sha256": "39fe0db1ddc158a291e192f83d3a7a3ce24241ca59df936a5af8920e74d19b59",
+    "geometry_sample_manifest_sha256": "9345fbe78970a17cd0cf3423aee3fbf9ce3d35c90a5974c44f23fdc84a476799",
+    "sample_extraction_script_sha256": "d4f081b6ee90ab75c1f7d0828213d05cbcd3d3625362f19a240e4ab3631a55eb",
+    "historical_reference_sheet_sha256": "acaaedc85a4b23b7e010cad12c7362f5cc2b029507661bc776003f7227594bd1"
+  },
+  "method": {
+    "selection": "all 106 originally frozen and cadence-eligible backup recordings; no activity or model output used",
+    "source_inputs": "sealed raw camera_b.mp4 (outside) and camera_a.mp4 (inside), not model predictions or observation tapes",
+    "sample_positions": "source video decoded frame 0, floor(frame_count/2), and frame_count-2, per camera; 318 synchronized index pairs",
+    "visual_review": "host visual inspection of every paired sample, grouped chronologically. Compared inside classroom visibility with a consumed historical classroom reference.",
+    "decoding": "OpenCV VideoCapture seek/read; 320x180 per camera; per-session three-pair JPEG sheet SHA256 retained below"
+  },
+  "by_day": {
+    "2026-11-16": {
+      "source_eligible": 15,
+      "source_eligible_seconds": 4498.196969,
+      "inside_view_missing_at_all_samples": 15,
+      "inside_view_missing_session_seconds": 4498.196969,
+      "classroom_view_present_at_all_samples": 0,
+      "classroom_view_present_session_seconds": 0.0
+    },
+    "2026-11-17": {
+      "source_eligible": 22,
+      "source_eligible_seconds": 4854.68549,
+      "inside_view_missing_at_all_samples": 4,
+      "inside_view_missing_session_seconds": 1199.459654,
+      "classroom_view_present_at_all_samples": 18,
+      "classroom_view_present_session_seconds": 3655.225836
+    },
+    "2026-11-18": {
+      "source_eligible": 23,
+      "source_eligible_seconds": 6161.629322,
+      "inside_view_missing_at_all_samples": 0,
+      "inside_view_missing_session_seconds": 0.0,
+      "classroom_view_present_at_all_samples": 23,
+      "classroom_view_present_session_seconds": 6161.629322
+    },
+    "2026-11-19": {
+      "source_eligible": 24,
+      "source_eligible_seconds": 6310.470356,
+      "inside_view_missing_at_all_samples": 0,
+      "inside_view_missing_session_seconds": 0.0,
+      "classroom_view_present_at_all_samples": 24,
+      "classroom_view_present_session_seconds": 6310.470356
+    },
+    "2026-11-20": {
+      "source_eligible": 22,
+      "source_eligible_seconds": 6055.364353,
+      "inside_view_missing_at_all_samples": 0,
+      "inside_view_missing_session_seconds": 0.0,
+      "classroom_view_present_at_all_samples": 22,
+      "classroom_view_present_session_seconds": 6055.364353
+    }
+  },
+  "summary": {
+    "recordings": 106,
+    "sampled_pairs": 318,
+    "decode_failures": 0,
+    "inside_view_missing_recordings": 19,
+    "classroom_view_present_recordings": 87,
+    "confirmation_recordings_with_classroom_view_at_samples": 65,
+    "diagnosis_recordings_with_classroom_view_at_samples": 22
+  },
+  "finding": "At all three sampled positions in every Nov 16 recording and the first four Nov 17 recordings, camera A shows a narrow wall/window/corridor strip rather than the classroom interior. Nov 16 camera B also shows a prominent grille. From the 09:08 Nov 17 recording onward, all sampled A views show the room interior. The physical cause is unverified; the sample result is not a full-span coverage guarantee.",
+  "limits": [
+    "Three snapshots per recording establish sampled geometry only, not full-span review, crossing labels, no-crossing truth, or school attendance.",
+    "The 19 flagged recordings remain in the frozen denominator as coverage limits; do not score their unreviewed time as negatives. Do not silently discard them or count all their duration as definitively unusable.",
+    "November 17-18 samples show visible classroom occupancy; independent attended-day criteria and event counts remain unmeasured.",
+    "No P065 or challenger outputs opened on Nov 16-20. No parameter selection or real training."
+  ],
+  "next_action": "Review the complete usable spans of the fixed November 20 diagnosis selection, save truth before scoring; preserve November 16-19 predictions unopened. Defer nonobservable intervals. If diagnosis has too few events, report the gap and do not consume confirmation to select a challenger.",
+  "sessions": [
+    {
+      "day": "2026-11-16",
+      "session": "20261116_081022_4e4bab38",
+      "frames": {
+        "b": 4475,
+        "a": 4475
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2237,
+          4473
+        ],
+        "a": [
+          0,
+          2237,
+          4473
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ff5ee0ba6357539c8d51b8c4d6a3f3685b03c4d231fccab8336c8f9430014622",
+      "source_timing_sha256": "0bdaa311ca93888921097cced561d3dff42e31a8316ae96644b72619df30fb12",
+      "source_seconds": 299.860309,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_082638_bd6c9238",
+      "frames": {
+        "b": 4478,
+        "a": 4478
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2239,
+          4476
+        ],
+        "a": [
+          0,
+          2239,
+          4476
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9bcc49d3bd9861e0cd129f7dcb01271faa9355671de9c78822ff993882c596b1",
+      "source_timing_sha256": "e4d503e015c57e54725f522d82c12e4af195229df65f1536b68c92c0a346bca5",
+      "source_seconds": 299.833344,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_084408_e0b12d45",
+      "frames": {
+        "b": 4482,
+        "a": 4482
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2241,
+          4480
+        ],
+        "a": [
+          0,
+          2241,
+          4480
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "fb97bd694e5dfc4c3808dd81821c13eb09f94e66e2b106f7e6c5040f583573d3",
+      "source_timing_sha256": "3134a3d38f3a9013af002da7383189b82734184febc9100ad84e39664fa511c5",
+      "source_seconds": 299.894767,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_090336_95caf059",
+      "frames": {
+        "b": 4475,
+        "a": 4475
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2237,
+          4473
+        ],
+        "a": [
+          0,
+          2237,
+          4473
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "201b74512a8407e774fbfb0847a4b751b9140d7af95649f4e54879fcae18a4c2",
+      "source_timing_sha256": "3113f0786d6954110b213872b3b82beb277712e442145c9bd1bcf52e116517d2",
+      "source_seconds": 299.864245,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_101546_0f5bac39",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e05ddcf14046d2bf2b36327cfc9887d9aea98c1b441433b4cc54aa24ea81e493",
+      "source_timing_sha256": "aee756dd1d70d11cc23e37a46393fdbe1480e7aa213bec77db1ff3a7276b01f1",
+      "source_seconds": 299.875965,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_102649_2cea2a5d",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "213702764ffa2d4577a5719574455ce2bf267a3dfb1e4c496be5c1c67b410575",
+      "source_timing_sha256": "4108f9a30b30601dec1071388a1732a0c7b1e9711d787ee0fe313894380a608d",
+      "source_seconds": 299.938513,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_104603_b7474eea",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "77d82139c00538fe4f697cd6d857d827e7a39a147a41142d7b770c798742d923",
+      "source_timing_sha256": "a3066c4abd672d17a0f2115746893f69ab445d1e807271623c96745d8c406db6",
+      "source_seconds": 299.830619,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_140220_5dde75e0",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "d06aed5970e2365fec8be60b8b777f8eb1bb1cc0237df5e117d893d1f83b4bf1",
+      "source_timing_sha256": "de3450bc153c0e768b0e1910b5926659a4f8009fa593f5d9e880bdf96029c54b",
+      "source_seconds": 299.942535,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_142158_1654b9f3",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "16585c0b0a5baecafa1dec97e92979a9aa10a0af8d14099788adc5f1fca94ce9",
+      "source_timing_sha256": "131d1b4f5bb2f799227a17f4fffc5dee989caae72e54f0e5becc4d742b8c4f0f",
+      "source_seconds": 299.879344,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_143612_85349295",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "694067d64a681f9f68b10da1411c500eea12ed6152c445e8bc93c5d271ee1a9e",
+      "source_timing_sha256": "fd2f121c52da505041913df7baeaf3ad23603727b6f663bbc9ed9bb1e1161eb1",
+      "source_seconds": 299.942335,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_145038_9f610294",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6ec47f603e490911390cab6e7c46bdb7cad9644f2fdbf22f88ddcdb483a8d920",
+      "source_timing_sha256": "990dd22a8f2f7ac9134ecc7fff777f1fdf49837ad7d45f7256c37a096980faa0",
+      "source_seconds": 299.856892,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_152557_1f48f649",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "de24d368f0902a84f1c9e31fb375e38c5906b64dbdbf06e227e472d3d3c17984",
+      "source_timing_sha256": "c3f794daa64396ec8c2c2e78adf3d4a38b5e1d368fb40be0443de6e660a68434",
+      "source_seconds": 299.906095,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_161901_adf5f289",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "b1debae3f701dd5e0208a33ab3c27a12a99217e1ef53abfc8bc1d1442cd014f5",
+      "source_timing_sha256": "3424c08c499422ee24736fc972908fa45ebd0110cab89a23fd4d5e84924c5d93",
+      "source_seconds": 299.879234,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_163900_4c411d2a",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c09f6082e8e6a6dd461d515db32996677cb1ffeb6b5c4c002fb69421c20577d0",
+      "source_timing_sha256": "6af2059c68deabb348dd7faf7d5b636c90607699e420a18b89d0e8cb0c397673",
+      "source_seconds": 299.816352,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-16",
+      "session": "20261116_164920_bba7ec39",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "7358768d7c1c23c2dfe425800b46bed5d7862091d7e618db07460898df5b142e",
+      "source_timing_sha256": "7f39b07f3f872d3252858438e5513e323432502b709a89840ffa9c4d5bb4860b",
+      "source_seconds": 299.87642,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_081027_969a03af",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "483a9b2d0e482cfa1cdacc4113f360a21c435b393c3654271a6c84a419997af3",
+      "source_timing_sha256": "164624b5bdb9aa9679a03827e5be4edd565632d2a51b2a0676f03a4599e6a934",
+      "source_seconds": 299.927553,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_082416_9be4fcd0",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "74d9faa5a71489acf8adce44e6ca99e73979f332eea56e06876a510e043e04ce",
+      "source_timing_sha256": "abe0b793e6184d7bcbd4ef49752cf2b8661ebcdc18998cf8a24b053cd19a21af",
+      "source_seconds": 299.873191,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_083601_751766e7",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "46445e7ccc3addd471e66e083ebbb7b460ec0b6ee0ec93e05ec4dbfa0eb374f9",
+      "source_timing_sha256": "e5b32424f1c1e71329c8616783d4c095fe5a5f8a927bfa15dab5052e247c1aa4",
+      "source_seconds": 299.853151,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_085112_78d24bf6",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1d2f206668bfc0fc89010dd8af78f73c0339af37c102fe26c2470b20cf31864a",
+      "source_timing_sha256": "6eed426ecc0bd471c8389d5ef22d2983b404e9a2cf58e4cd25b62b9fd20a7eba",
+      "source_seconds": 299.805759,
+      "visual_geometry_at_three_samples": "inside_view_missing"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_090835_39b3e217",
+      "frames": {
+        "b": 3671,
+        "a": 3671
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1835,
+          3669
+        ],
+        "a": [
+          0,
+          1835,
+          3669
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "7bb71b7222a5bca3a176415032f3abfc2071961ba23dc0f6f8e4f007d84e4f4f",
+      "source_timing_sha256": "a36e57e4bbcacd2e8093a5c74f64d46745fd371a6d5d6cff9241ddda4d41ab28",
+      "source_seconds": 240.210743,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_092511_bbbe05d4",
+      "frames": {
+        "b": 902,
+        "a": 902
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          451,
+          900
+        ],
+        "a": [
+          0,
+          451,
+          900
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "8bc5315c6b48b776cc2509598ad1948b0ef157f53b11a72830b10ece92832509",
+      "source_timing_sha256": "0a9ead7ceb042c15a53fedc6f4fa03b2700d56a82d3c1d22ec7cf464200a7948",
+      "source_seconds": 55.681569,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_093845_b8d965b7",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "aec76d6762fc5e54a7d4f1f73fb9caec3a213d64cfeb08fc12043cf2d22d698b",
+      "source_timing_sha256": "4c41dfe78c9de972e0b86663dceb8742a6fe88b26d7567c1f9f3ce4b01b31faa",
+      "source_seconds": 299.837751,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_095518_2dec040e",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6eb350beef5b161dbe5d9766b0f34ff0a1053f2d9756a18fcb786c74a3fba9c4",
+      "source_timing_sha256": "6d1b9ef49f2357ff9e7ec700992e189ff090f34daa1a755d0106d7dd3a60baea",
+      "source_seconds": 299.877826,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_101250_730f2097",
+      "frames": {
+        "b": 2650,
+        "a": 2650
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1325,
+          2648
+        ],
+        "a": [
+          0,
+          1325,
+          2648
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9244913c37643b68ec46abdc952531427515fe7463067971ff0f5e05d26e7ca2",
+      "source_timing_sha256": "bad5a149459fb6769ba34b0cb8fcab936d0a0a34411e7e258dcd7817ddbbcad4",
+      "source_seconds": 172.077366,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_102315_582a07ff",
+      "frames": {
+        "b": 177,
+        "a": 177
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          88,
+          175
+        ],
+        "a": [
+          0,
+          88,
+          175
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ead617cc8981b7ec1bb19e767c42c05b9bf9ece627056b7769aa47645d5ff044",
+      "source_timing_sha256": "d3fa3abc9210484e66751bea826064f652531b27269e61ce43bd7bea33d0daf4",
+      "source_seconds": 7.56933,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_103752_4f49ce57",
+      "frames": {
+        "b": 23,
+        "a": 23
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          11,
+          21
+        ],
+        "a": [
+          0,
+          11,
+          21
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "f8a6627ba65259c6f4f3ace54115f2dc22c0a9208575b1330c15ec0749b2cda8",
+      "source_timing_sha256": "640ec8e7a9322d02fcc693aecb9b386ae77f7ce260374a59b490e8e4ad0fd6b8",
+      "source_seconds": 0.089061,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_140602_a9de3964",
+      "frames": {
+        "b": 1300,
+        "a": 1300
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          650,
+          1298
+        ],
+        "a": [
+          0,
+          650,
+          1298
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c17c2a5e2ff2f5ec37394cf1404400ce18ccfcb4ddab23aa0fe0ae5797408dfa",
+      "source_timing_sha256": "116735a24178db9ae03f91ae0a20bff3d2ffae32692a07306a4a2f2d1bc59f98",
+      "source_seconds": 82.298368,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_142409_216b6be7",
+      "frames": {
+        "b": 3794,
+        "a": 3794
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1897,
+          3792
+        ],
+        "a": [
+          0,
+          1897,
+          3792
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "20623e3b7408e515094e85b09ecc3306a1f15bb2d724df4b219ba52cb3fc83f9",
+      "source_timing_sha256": "9a642ca45ed62879d357033ab3c4efab516fd1cabf9111c215ee42cbdf4d1fd3",
+      "source_seconds": 248.491726,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_144406_04363397",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "578abe63b9ec36717b56ceb480ee0cdcdb242590ee202ae362183e7f73400b99",
+      "source_timing_sha256": "09669fea23fc893452e806737ff355e7e387b610c1ba5ce1f6a786a3f86895df",
+      "source_seconds": 299.844258,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_145819_fa305142",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "706f699aec41796bde84805be0ef05cf41342d45913e37f4ad6e2c96e3841094",
+      "source_timing_sha256": "8660c8f45fe78422c0f2304246aae84503c7833a01158823055f34ee982c5250",
+      "source_seconds": 299.800368,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_150844_95c3a55a",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9f778513d91cd4b82451c7985d6d9abb65d63c0aac860c897bad5d8c6980c44c",
+      "source_timing_sha256": "9adfe29534a1b344b400e653f28d3933bd7e36989491f33cabe35c9f80f99973",
+      "source_seconds": 299.87192,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_152830_598d2502",
+      "frames": {
+        "b": 3033,
+        "a": 3033
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1516,
+          3031
+        ],
+        "a": [
+          0,
+          1516,
+          3031
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "575b65744ef4ad20d7d9d10f4f37a1ef2c0041c3cc9cf62606ad901e1e9f3c2e",
+      "source_timing_sha256": "3b102d00f35642bb8940f8a7e53c2c2768435d2db5963315fe24b475e1846949",
+      "source_seconds": 197.996333,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_154536_8812acd9",
+      "frames": {
+        "b": 2220,
+        "a": 2220
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1110,
+          2218
+        ],
+        "a": [
+          0,
+          1110,
+          2218
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "db24362511d68e96f89b0adddd28f6370875e289934592db5cf06d521b3c6c63",
+      "source_timing_sha256": "f0d5b57048735f3bb188b7cd5b1dddf6da292d63f6f1d45da0a3b940c439ad8d",
+      "source_seconds": 143.711088,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_155624_dcdc9afb",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "78bf9325f252db49f28bc99aff1db3ad504d8030bc6ec475279fdd6df113a68c",
+      "source_timing_sha256": "d30192b96c97dfb8b1bf20031a8a37ccfbdacc688c830dd8bed1cd9d76324780",
+      "source_seconds": 299.893042,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_161612_d0cbde5b",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e4076775a269bc77c3ac14f7fcb9a1bfa6e85346b73d79a43f847b94da1c86dc",
+      "source_timing_sha256": "88ee3224280b0c439d2c12b579d1f03f7f40fdf8a52bc40e947eec7e7d9cf147",
+      "source_seconds": 299.894626,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_163056_7740e81b",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1f58f2c7e659b8541135e553d553a595ff7c4a23c943bb5786eb45f3f73f31c5",
+      "source_timing_sha256": "3b35c095c965d8c996a127628c1031ccfe1a5c4e3e9f58a9eea237e97ef8e426",
+      "source_seconds": 299.872482,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-17",
+      "session": "20261117_164736_5f0c831f",
+      "frames": {
+        "b": 1688,
+        "a": 1688
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          844,
+          1686
+        ],
+        "a": [
+          0,
+          844,
+          1686
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "bac3b65bca41e58c215dd23781034d6b4f5fc3f4b898b365312341a07a2d1e35",
+      "source_timing_sha256": "172b058ce780eacb6dad22afd624d9d5a1c1001be56e4b704ebd709e780f663b",
+      "source_seconds": 108.207979,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_080630_9234d1d6",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "f5f36baa50042136808bf6a3de62a3cbbf0573c9e885e0c2dc4af1d10f4abdef",
+      "source_timing_sha256": "8a66cf952ac0ec59853ee0352c5c558587b9048932267861aebaf86fc6f9fe75",
+      "source_seconds": 299.838322,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_082328_3c910f5a",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ef5a90c86b5255a6bcb1ed58696c383fc7d648b272ab0a79bfb842fd56339915",
+      "source_timing_sha256": "9faa55c8acf97e69a32db944fab886cb925e95aec0584ce073f3782b89c2da2e",
+      "source_seconds": 299.843903,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_083348_e26f7881",
+      "frames": {
+        "b": 4501,
+        "a": 4501
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4499
+        ],
+        "a": [
+          0,
+          2250,
+          4499
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "0b9d7d3ba30a5651c922dc929ae71c89f863d045d417ddc163c639c7c111830e",
+      "source_timing_sha256": "083bf98d38f17b26950f2cbcdfc234bfee7d4746f98705905ef23e8a3714de31",
+      "source_seconds": 299.976915,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_084554_37a4b206",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1117752003dcd6e1f46f784f5b045b91ae20fc71b2f76f7ccfd42d7760ef5581",
+      "source_timing_sha256": "a19f3b4b624dd2e09cb8aadbd1298951487c5c6265fffa11c92ca352617f6e68",
+      "source_seconds": 299.94238,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_090000_fa9e9200",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "a9dc7eb98efeaac552ce4787d96d367fc6e1802a9fd406f7d25bb1e2144976c7",
+      "source_timing_sha256": "5d1ac807cc8b08828b1d1107744494ebefc85c07a1430128abbc2da8a71189ed",
+      "source_seconds": 299.896036,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_091649_154d7220",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "fb62eeb7adb2664c254fdc57413047e9431292359c59b32e73eb1fa82f90f51b",
+      "source_timing_sha256": "da85fa3503459d71f2a010e8b8a89b02d96a2eba6f623c235ef6c8a649070384",
+      "source_seconds": 299.873897,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_093335_af612090",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "2814fe6747d52213bf75751cf197c08d61b39341700b86ffd411ac18adae8872",
+      "source_timing_sha256": "d57d240ce16ea685e817c29e4a62df8ae346081176c396501417ca9baa404739",
+      "source_seconds": 299.874146,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_095233_cfb37fb6",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1603d12767bffd78ffaeefce7d58572afdd4f5a3cce50019cf03576745a24b71",
+      "source_timing_sha256": "c2c48def9a800b44a8b4478b95afe5c1ab4c6918fd102a0c342065b02d27844f",
+      "source_seconds": 299.872079,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_101009_ca17ef91",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "01ae08e04888c30f434aa677b7942feac7fab7365ed0493380c695a5029df2db",
+      "source_timing_sha256": "e269c00b2725cd07e0dd0f21692d97ed33ed6983dc7c5b8601f44a69446f7fcd",
+      "source_seconds": 299.806074,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_102940_bebc91ab",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1593703b7e27146ce47d98342c20ffe16df7b08a24176131683a40d1e2b8c8a7",
+      "source_timing_sha256": "08de346f8cd4d152981ed1720be62d5513d19367a14ab09526f8242c9c655409",
+      "source_seconds": 299.911604,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_104013_310d1047",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "a12f43b3a46b48e50e0acb0f185c0d58dfa1f567d3f0d36044a74c6d5eac4591",
+      "source_timing_sha256": "62858db009c6ea60fa4b40d29141b8d9d6dd8163676495a336e4d12a0a652dec",
+      "source_seconds": 299.837006,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_140857_0b65b234",
+      "frames": {
+        "b": 2324,
+        "a": 2324
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1162,
+          2322
+        ],
+        "a": [
+          0,
+          1162,
+          2322
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "38427a3a9def28bde2d7c2b567bff5e732c3abb0ac19e594657c352ff0c5fb01",
+      "source_timing_sha256": "450c4aa882fc3dca6d18ece30efe0caf386b9171cb3451afc5bcb2d9b1b62b85",
+      "source_seconds": 150.627167,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_142224_a67ffaf9",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6a362977698e1254fb9a8b9de4289988c905e2f6d1a64765830c73179f64e334",
+      "source_timing_sha256": "bcf48956f905ff3356f375b4250735da6a2a6a212516008ea548f74c43e6253f",
+      "source_seconds": 299.868729,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_143815_aa191876",
+      "frames": {
+        "b": 251,
+        "a": 251
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          125,
+          249
+        ],
+        "a": [
+          0,
+          125,
+          249
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "94090c09bb8ce1ede464b3f04b43d1b07944aa90b7bbf819f88244eb9a84bd5f",
+      "source_timing_sha256": "754cc9364e55d3a963f5d3e4976752b2dca96741983546090633d2fe5cf41a99",
+      "source_seconds": 12.594269,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_145459_1884d093",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "3716792f98e6ee740119520c59bf06cd449bf521f6f546faeb6c03662bc79d15",
+      "source_timing_sha256": "72b3297177877a29c6fc9b9147998e82109433e707515370cddb91c0e98ae4b6",
+      "source_seconds": 299.932747,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_150910_9f1acd62",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "12ee01da4922a22fa62ae977d718e08090fe87b52a5b5eed6bdc6dfdcb17005d",
+      "source_timing_sha256": "505957b3672e2903a9ceda1a23eb4178a11d425565d2705c9397854f89f09674",
+      "source_seconds": 299.859703,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_152533_15b2d578",
+      "frames": {
+        "b": 76,
+        "a": 76
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          38,
+          74
+        ],
+        "a": [
+          0,
+          38,
+          74
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "3ead451e9023f02c7c6d6e7003fee994be9b633658cb0ed57394ba0185159286",
+      "source_timing_sha256": "ed061220e7cabb26c9e7a2373b14edac9583ee1a772c2c6734dc96f26f870146",
+      "source_seconds": 0.767871,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_154120_6f843c09",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "45e7314764e8159becfffae3462c92461c11bd3ba7a5c94085ba6fd5c60009eb",
+      "source_timing_sha256": "a28d9a8b883ab997bee4f8fb0af6f2e0d540710602be5c28357ba55d2704b2a9",
+      "source_seconds": 299.933478,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_155526_ad1ad35c",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "41e93a1fbc727861f491b31e2fa76aa3568e75f5e81f49b9a1f59ac630429310",
+      "source_timing_sha256": "b9f9308262527c1749ee3f83431097498eafcceaf0b1bde725964f1174a9a496",
+      "source_seconds": 299.882486,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_161042_18b236d8",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "88ff15ce2eb9d0a952d54012f99bc36cf28d69749f68c013e62b94517db271f6",
+      "source_timing_sha256": "9bae54f493dbb0a4fb2f8193fedd7e3a1fcb5b2714efa220c6afff6d15794dff",
+      "source_seconds": 299.840969,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_162135_748ae869",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6dd1fbc9016eda142dfa5f841bc952e0005c21996d39c498d3b29d00a2d09cd8",
+      "source_timing_sha256": "6e655fdacee6cdfd7e98512b0d57b7fa4e3e69dce23772369569779add177b5e",
+      "source_seconds": 299.90243,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_163203_34886edc",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "30b200dce6308943d01d49e06e576a8e53ed845c62dc46b35d4f269a07db5745",
+      "source_timing_sha256": "69a6f2f204a099dc8fbd991d9204c4955668fad8421833b7c36e5fc2f44d19ea",
+      "source_seconds": 299.873981,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-18",
+      "session": "20261118_164919_124d0a66",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e09431bb7c611b13a1dacb5b4609b8629c70c6adfa9f2dcfac730592caa53638",
+      "source_timing_sha256": "3d6b5703ea7c295aa25120f428b538b46b79d9ec3caf557d4fa6ee61d83a26c7",
+      "source_seconds": 299.87313,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_080856_9364f3d2",
+      "frames": {
+        "b": 4500,
+        "a": 4500
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2250,
+          4498
+        ],
+        "a": [
+          0,
+          2250,
+          4498
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "f9988f083e03c2deb7afd40f848c267e9eac134e9c0c1197e8ec61dafd993312",
+      "source_timing_sha256": "b09b02889af52ee4b66a9a9fcca755593662ffb40b8614e783590ed77cac73ca",
+      "source_seconds": 299.867375,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_082041_d026dbc4",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "09e2e32d1aead6558ea77fcdf6241261857035cd4750abb39c2e225b5123a325",
+      "source_timing_sha256": "b7fe0f227b31a5e531ac201be6103b2dcea712c958023491a7253a3b62c55eb5",
+      "source_seconds": 299.902184,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_083737_df03e158",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "4722c10ccab80a2c022c8b8504eb1d449a707006357ed23904bf47ca96401263",
+      "source_timing_sha256": "54e036d182266156ee430c789f0c9e75cdbcb2dc16287c09cc3c277a82218315",
+      "source_seconds": 299.904499,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_085720_377815ee",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "70b13323f6e988804e8062d2118ce655c415583f5415045963c0db2919d2d2d6",
+      "source_timing_sha256": "aff0df3dd80e7a689e56d450254d91cadabf5ea4aca1c7a88a22e47fbcb5441b",
+      "source_seconds": 299.872709,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_090815_970518c6",
+      "frames": {
+        "b": 4499,
+        "a": 4499
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4497
+        ],
+        "a": [
+          0,
+          2249,
+          4497
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "0dc6406855789a5e093879517b8adab3f976a7bbc2f714537ac47f7f64403123",
+      "source_timing_sha256": "6b359361183392aaf523f8ed003efe6b62fb88218a3bcb9ecb3d1017a1689eb0",
+      "source_seconds": 299.932015,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_092701_148b9163",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "4b6efa3629d8946b954fa38757c7988d5ad5075e38bf6365fbede2a948b4c39d",
+      "source_timing_sha256": "4eb07851d687ccad02a41e1b620b6e25a3ebe7a6713522102b724b6821d83e0a",
+      "source_seconds": 299.806468,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_093915_0212a993",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "de125343b4155c8825323b528cdfa76d6ef21d9588a12cd48e079866e18e023b",
+      "source_timing_sha256": "267f0c759566165867734b962790d1e0dc61e8d1a01533ee7807e4a6dd1f59d6",
+      "source_seconds": 299.80846,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_095003_a76239c4",
+      "frames": {
+        "b": 948,
+        "a": 948
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          474,
+          946
+        ],
+        "a": [
+          0,
+          474,
+          946
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "b010ba36ea475f1bc848b1ba4fe9846fd9d762e49fd2fb7aefb864b26b5e7b2b",
+      "source_timing_sha256": "b2c16b4d3cd241c61e0bc60f5ecdfb37fa6020988d8c5d041e8b7d42f9b724c3",
+      "source_seconds": 58.913995,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_100457_d9b4ee73",
+      "frames": {
+        "b": 1862,
+        "a": 1862
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          931,
+          1860
+        ],
+        "a": [
+          0,
+          931,
+          1860
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e102d8ec31343c5f332c2aa56d1ff402ae8a32db0d3d5a7758e333b50e7f1a36",
+      "source_timing_sha256": "cab5e06119437942ea01aa7e47148045bd7269df2f4d998eb02b61f64749d520",
+      "source_seconds": 120.052497,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_102256_6c79d8b2",
+      "frames": {
+        "b": 4285,
+        "a": 4285
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2142,
+          4283
+        ],
+        "a": [
+          0,
+          2142,
+          4283
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "34097d6e71d2ebe89f8499a67392817398ba8117379ea5dfafd014c95144e9a4",
+      "source_timing_sha256": "6be8430dd8ff3e0c39702ebe998b9b8f1cca5aefb3f5b6a4c2bc86b3af8defa6",
+      "source_seconds": 281.651468,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_103758_d8f07b44",
+      "frames": {
+        "b": 3088,
+        "a": 3088
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1544,
+          3086
+        ],
+        "a": [
+          0,
+          1544,
+          3086
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ae93c68a8dcfa084db0bb7488fb6716339456d15418ee429a8ad2d224b12393b",
+      "source_timing_sha256": "85e6e6e1fc8e52c083b51808fa9917ff76c81f424745f731b37ad5c3a9aa5649",
+      "source_seconds": 201.702206,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_105042_633e59cf",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "d84e842daad1ccc57c6bff03d5dd80f500661afb2cf73d1a940a6c4ae403d551",
+      "source_timing_sha256": "a7d0b01ea248c213f59190282228f66a15e794c03d2632523fe486f9b3821780",
+      "source_seconds": 299.839818,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_140913_4e268e91",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "65b9f2a27185a4d1d32d606874f997832ceeb3460c5683598338e96a77e30718",
+      "source_timing_sha256": "02678c502717ce0de56c9c8125818bc7cf94fc250c78fad5f5c61a84ab1bdf5b",
+      "source_seconds": 299.894912,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_142021_7938ebcd",
+      "frames": {
+        "b": 748,
+        "a": 748
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          374,
+          746
+        ],
+        "a": [
+          0,
+          374,
+          746
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "5dc3115325e9fdc18ce631ca5109cfaebd8289aa4dfb16745a118d4b0489430a",
+      "source_timing_sha256": "3efc2f15bd0c93ad5211feff19298bb63cc5a9f0baeb32b45f2cfeacc887957f",
+      "source_seconds": 45.918027,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_143539_3fcc2ca0",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "d9742c73d9792b2be04ff059b026366f95c4c276f6d918f14282539dba851dec",
+      "source_timing_sha256": "4e12038e60f4eb763c70f42fedc0b1089fc3b19f482d5e3536699147d49864ce",
+      "source_seconds": 299.870042,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_145433_846959eb",
+      "frames": {
+        "b": 4494,
+        "a": 4494
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2247,
+          4492
+        ],
+        "a": [
+          0,
+          2247,
+          4492
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e56129578dd3db360cc46602fd2f1db72d333ef8e4ae7cd8dbbdf6f841428270",
+      "source_timing_sha256": "2e8d0ebf63313ecbe06ef1d0affe6e3e24d006cce5299308cd846e39fe920e25",
+      "source_seconds": 299.86916,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_150537_e4a6892d",
+      "frames": {
+        "b": 3124,
+        "a": 3124
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          1562,
+          3122
+        ],
+        "a": [
+          0,
+          1562,
+          3122
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "0b1bff024495a4238711b086ce3f731cacaf965d9462781f09543ef53a7db3f1",
+      "source_timing_sha256": "e4109fe28199ed665bb06b372eaece697e1cbfd75ffc86e540eefb1390cedd28",
+      "source_seconds": 204.568152,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_151629_f3953ae2",
+      "frames": {
+        "b": 4495,
+        "a": 4495
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2247,
+          4493
+        ],
+        "a": [
+          0,
+          2247,
+          4493
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "163cac25fb3d5148330bf9c972a5a69b4fcbab99c01e9c142f606c4e35da4ed0",
+      "source_timing_sha256": "14302f3d7fb4b1427edbb8de2575d6448e21f4c6245ac032abc721336145fa3b",
+      "source_seconds": 299.87024,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_153521_af1fcb63",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "38114c818d4288ebf1e6a0af468a025933ed9ba41b58864c3c5a47e474598467",
+      "source_timing_sha256": "8d79741a04da39894e129c25c3cdefeff9cb3b9ffbf0e4e478a285c831c1f9b6",
+      "source_seconds": 299.835606,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_154932_731f8e2a",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "df5be419748fd59e4d059e1d018cbdd7ff575d7e3e999e976e4bae51b64e7b22",
+      "source_timing_sha256": "928ae4ed66fbacddbf98c66b0c62ebcd968b39096b83fab381fed0d8914fe951",
+      "source_seconds": 299.938965,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_160445_d5f1ed18",
+      "frames": {
+        "b": 4495,
+        "a": 4495
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2247,
+          4493
+        ],
+        "a": [
+          0,
+          2247,
+          4493
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "a205fd1f3152fe09245ebf8b072bcf58e21be8a0a3fe459fd2fea805b53dd0df",
+      "source_timing_sha256": "5eb83806398120f0ea5ad0164bb49ed407671a2506a384e702052df02e5bf63e",
+      "source_seconds": 299.833808,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_161813_9460b8a7",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "79e41a1fdb8c94aad0c9d921e2832fd43b526ff33017b643df0006a1ef4c2378",
+      "source_timing_sha256": "733e409fee339cfbf8593541e97b23726cc70d5470b959036ad200d633cca6c1",
+      "source_seconds": 299.839972,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_163200_b3f094aa",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ccc550682e3e12c33172d7d541337e2e66584ca85c2a04232d9f486b29a13f57",
+      "source_timing_sha256": "eed88c23a8cef9d333e00c7d3bedac756d7954e640e648a84a7534ac315721dd",
+      "source_seconds": 299.940507,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-19",
+      "session": "20261119_164717_70570121",
+      "frames": {
+        "b": 4496,
+        "a": 4496
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4494
+        ],
+        "a": [
+          0,
+          2248,
+          4494
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "83c0230fefdc4f9759b524804f4266ffd9bf3ea1a5191f6279340b8c27e9831c",
+      "source_timing_sha256": "134553c3be2998b1c868c5c30d8c3eee6a88f7383558e59e1f173b4505e3a687",
+      "source_seconds": 299.837271,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_081712_9f9329a7",
+      "frames": {
+        "b": 4498,
+        "a": 4498
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2249,
+          4496
+        ],
+        "a": [
+          0,
+          2249,
+          4496
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "02652c639dd317d73b44fc2ee8d095fc3b31529ef2c61a8d792aeaeeceeb1b4b",
+      "source_timing_sha256": "bc2f272d3e43339818b053100836cad15474eeb19545af069f4b66d4d6a13053",
+      "source_seconds": 299.836264,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_082749_267a92e6",
+      "frames": {
+        "b": 4494,
+        "a": 4494
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2247,
+          4492
+        ],
+        "a": [
+          0,
+          2247,
+          4492
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "38e84bddfc3010f96e87af008b4fc1b078b1eea970111b1c97968f76af000a9c",
+      "source_timing_sha256": "1724915ca2f850638f1fbb86a72666124417af07fb78971ee2dd592439cbb02c",
+      "source_seconds": 299.885919,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_084549_9c988cad",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "2d8ef32109dfd8f55db829abd479d794fd0e001408f1f8c1de720a606cef3734",
+      "source_timing_sha256": "b475ac4d29b4e9afcf0a2d3ff3e2aef1f6e2c666dc7133a0dd9119d800469c6f",
+      "source_seconds": 299.800761,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_085604_609dd9f8",
+      "frames": {
+        "b": 4037,
+        "a": 4037
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2018,
+          4035
+        ],
+        "a": [
+          0,
+          2018,
+          4035
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "af23c17401f07bf60ab2a93721369e3d6221edd0bcfa44915acb48089ce92d55",
+      "source_timing_sha256": "fe963fbb86dce2d6ee415b0ab41568e21759b1e7863fbdedb7f8204dc3d60b7e",
+      "source_seconds": 265.349492,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_091512_024816e2",
+      "frames": {
+        "b": 4497,
+        "a": 4497
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2248,
+          4495
+        ],
+        "a": [
+          0,
+          2248,
+          4495
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "6732475a394c036bbaa6217cc9427e2fd27b198b7e1294b7829ee1e005940187",
+      "source_timing_sha256": "858187802abadbfa67c554ef1b5fd5ba57059a07411503952e156de2242d2aff",
+      "source_seconds": 299.893457,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_092902_508473cb",
+      "frames": {
+        "b": 4491,
+        "a": 4491
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2245,
+          4489
+        ],
+        "a": [
+          0,
+          2245,
+          4489
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "7a9df394f56ca6d0a24803c9534edefd2f7f8d43f8dddf38939b6b50488a2e9c",
+      "source_timing_sha256": "6196d853c11bfb04f8eb06b3f209713316db1bd934da8ca4b18a233d7dcecd0a",
+      "source_seconds": 299.797107,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_094340_c6ff7131",
+      "frames": {
+        "b": 4493,
+        "a": 4493
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4491
+        ],
+        "a": [
+          0,
+          2246,
+          4491
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9edf0b852c53086c5dd3d9301e6fb8cb2895f94a8337d885a0143b7e097f45ba",
+      "source_timing_sha256": "25c08af1fe8619f953fc6ef0ecc97daf74eacb8dd93e1e4c9e4ef6ff7bc14b42",
+      "source_seconds": 299.816245,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_100253_3e1a47c8",
+      "frames": {
+        "b": 4491,
+        "a": 4491
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2245,
+          4489
+        ],
+        "a": [
+          0,
+          2245,
+          4489
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "2f154ff7c475bad1498fd5ce669c067e6a9074a20708d5250fee726212e7e7ed",
+      "source_timing_sha256": "a7d9cf52713a4ead8433254e777a2319c51aca3d04acda348a03fc38a7b2844b",
+      "source_seconds": 299.833544,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_101808_45874426",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "cecadda5a66d2fedb90ebb070c50f7fb045476e73fa2b0d9ac8d4ba875fa454d",
+      "source_timing_sha256": "ecb8167c9354c4d6b83f4b94a8d64e407fd42f0d067a51610f58e132ded6ca64",
+      "source_seconds": 299.886935,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_102922_5634646c",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "ed037e40a75b1b9571fa2f09015591f104a97f3493ea18b8484f19fefe377e71",
+      "source_timing_sha256": "15d75c60f92f758e7274eae078460a4e6069511e180aac8e8f79b10a5721f36c",
+      "source_seconds": 299.864507,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_104827_bf7db0b6",
+      "frames": {
+        "b": 4490,
+        "a": 4490
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2245,
+          4488
+        ],
+        "a": [
+          0,
+          2245,
+          4488
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "b70b230b9d7abedd56693713c31d50b8720300d7aa2565c27d221001d875cca4",
+      "source_timing_sha256": "4ae108d9254d9e46f2702708fa8556abd37e682817ee62b01694e22416faa41a",
+      "source_seconds": 299.870431,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_141312_e38e5878",
+      "frames": {
+        "b": 1114,
+        "a": 1114
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          557,
+          1112
+        ],
+        "a": [
+          0,
+          557,
+          1112
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "cf63144d17ff6c6a79d0ab9111fe8e598d4571e55a47d8d6473b9474b4e6f66f",
+      "source_timing_sha256": "2db137d3f1e64d1b51c5a2f0ffe9920e1ce4465dca8d50abe813e13c5f4ea9c1",
+      "source_seconds": 70.245014,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_143017_67b5854b",
+      "frames": {
+        "b": 4489,
+        "a": 4489
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4487
+        ],
+        "a": [
+          0,
+          2244,
+          4487
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "9ce9a800faf4961b71da9c1aac5cf3a547f022af8691ece43fc0b38e59f4839e",
+      "source_timing_sha256": "ecd208234de9b99b9d9db2212848f8f3ac99b72e7326d32087761aae83bad981",
+      "source_seconds": 299.888364,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_144835_2d3d8a6e",
+      "frames": {
+        "b": 4493,
+        "a": 4493
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4491
+        ],
+        "a": [
+          0,
+          2246,
+          4491
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "bf03c49cbc287997d3e8f83850d02a1df7c323be18af67cd261317ee7af04a88",
+      "source_timing_sha256": "b8075037bbf4ebe31de63b30d1348081c9450094754dcc2f6f11b2270fbe8592",
+      "source_seconds": 299.864084,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_150723_974e9c33",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "1f2569096c72c8e42fc0a06e633b81657d97f613d2561f967bee78a22f122769",
+      "source_timing_sha256": "d88a15fe380421f09c3ebd20afee98bf789ef2eef3fa6555e826a18ffd4fff4a",
+      "source_seconds": 299.85455,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_152459_c0e92be3",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "874231caff4294a3aa2ba108d401d66875a65e633d40a1ffee9d18140ef7bd05",
+      "source_timing_sha256": "2c013fc612c710c934556b5baab8da1e257509a19dbf3da95c3805719bd524c8",
+      "source_seconds": 299.881075,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_153607_ccf2bd36",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c73c3298a40a5824cdc2808f4f6fc49952b9f99d55cc07bce5846da7ee85a917",
+      "source_timing_sha256": "a9c548080905f37dfd845cf86a0ce7b6f5b2dc88b44467f3ee4f543edec03e1d",
+      "source_seconds": 299.88673,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_155345_83769a89",
+      "frames": {
+        "b": 843,
+        "a": 843
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          421,
+          841
+        ],
+        "a": [
+          0,
+          421,
+          841
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "e123f7885300cc1afd044153d633bbdf7393e74a49f5f2fb9182dbe5f1ea7724",
+      "source_timing_sha256": "389a0388f527148cd150ca6e6f1ea793a54549f7828e7642df6e980af2614ae7",
+      "source_seconds": 52.089152,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_160809_e0b4121e",
+      "frames": {
+        "b": 4492,
+        "a": 4492
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2246,
+          4490
+        ],
+        "a": [
+          0,
+          2246,
+          4490
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "60137dd21e329081de2c97e774171fcf85f937e8cbcff87547e818a6e351bc0a",
+      "source_timing_sha256": "236331c0f6edd60fa9cceabbc3b0e2f7698d0297eefaadc8f4950da99e259ce6",
+      "source_seconds": 299.934792,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_162614_b285f0ba",
+      "frames": {
+        "b": 4490,
+        "a": 4490
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2245,
+          4488
+        ],
+        "a": [
+          0,
+          2245,
+          4488
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "c1be3cb1a1a433df4243c346b513804ed201e5ae6b8b06dd51f3a41c7373af2d",
+      "source_timing_sha256": "bf47be6f345a8d3f304115e4410db4524e6867291cccc508f927642bd92d34b1",
+      "source_seconds": 299.83767,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_163716_aa177d2a",
+      "frames": {
+        "b": 4489,
+        "a": 4489
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2244,
+          4487
+        ],
+        "a": [
+          0,
+          2244,
+          4487
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "33acbed49aea2cc273b019509d89cdd2a4e5e33157ac3f47f14a757094d09ef2",
+      "source_timing_sha256": "e07fc69f615a05e1514620ba94af805185419c7044463a20f39b95122453ec06",
+      "source_seconds": 299.864983,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    },
+    {
+      "day": "2026-11-20",
+      "session": "20261120_164941_71ca791f",
+      "frames": {
+        "b": 4110,
+        "a": 4110
+      },
+      "sample_indices": {
+        "b": [
+          0,
+          2055,
+          4108
+        ],
+        "a": [
+          0,
+          2055,
+          4108
+        ]
+      },
+      "errors": [],
+      "sheet_sha256": "236d6810e4195e259b1c54dd86f5e09ac04a817b301433c5c8615b80fb5dc142",
+      "source_timing_sha256": "050265c2f1f8cd2d8cb549fe49c20d664e14a1a9b7b55f3aa6df1e2418db28d3",
+      "source_seconds": 270.183277,
+      "visual_geometry_at_three_samples": "classroom_view_present"
+    }
+  ]
+}
