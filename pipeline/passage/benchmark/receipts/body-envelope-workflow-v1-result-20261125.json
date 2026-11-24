@@ -1,0 +1,81 @@
+{
+  "kind": "passage_body_envelope_workflow_v1_result",
+  "date": "2026-11-25",
+  "decision": "accept_measured_envelope_preflight",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/body-envelope-workflow-v1/v1.json",
+  "result_sha256": "6ba30b389c8474589ceac47036d1a12477413c70b787f834bbaa1a9bf2675028",
+  "freeze_sha256": "90ab11a66fa40a58cfdcb9c708c2a44774df873e17cdf1c9b09da8bbda78f013",
+  "envelopes": {
+    "first": {
+      "min_m": [
+        -0.3388709068298339,
+        -0.39599410045349126,
+        -0.00010166394349653274
+      ],
+      "max_m": [
+        0.3954186034202576,
+        0.38518198978698726,
+        1.789233684539795
+      ],
+      "samples": 89
+    },
+    "second": {
+      "min_m": [
+        -0.3798142929828325,
+        -0.36631084783172607,
+        -9.150306141236797e-05
+      ],
+      "max_m": [
+        0.42952055131561284,
+        0.47593522339725036,
+        1.6096426248550415
+      ],
+      "samples": 89
+    }
+  },
+  "serialized_envelope_bytes": 333,
+  "measure_seconds": 0.13972479999938514,
+  "checks": {
+    "baseline": {
+      "stats": {
+        "actor": {
+          "exact_hits": 2,
+          "tight_box_hits": 39,
+          "envelope_hits": 43,
+          "missed_exact": 0
+        },
+        "scenery": {
+          "exact_hits": 91,
+          "tight_box_hits": 92,
+          "envelope_hits": 107,
+          "missed_exact": 0
+        }
+      },
+      "mean_query_seconds": 0.0004734410000673961
+    },
+    "shifted": {
+      "stats": {
+        "actor": {
+          "exact_hits": 0,
+          "tight_box_hits": 1,
+          "envelope_hits": 42,
+          "missed_exact": 0
+        },
+        "scenery": {
+          "exact_hits": 92,
+          "tight_box_hits": 92,
+          "envelope_hits": 114,
+          "missed_exact": 0
+        }
+      },
+      "mean_query_seconds": 0.00046866400007274935
+    }
+  },
+  "verified_exact_overlap_records": 185,
+  "missed_exact": 0,
+  "repeat_queries": 200,
+  "limits": [
+    "One consumed 25cm return and rigid shifted variant; not a source-selection or counter accuracy test. Bounds contain all sampled vertices at native ticks under the tested rigid transformations; new IK, animation, body scale and between-tick motion may exceed the measured envelope. Conservative world AABBs produce many actor false positives (42 for shifted case with zero actual hits), so potential overlaps are diagnostics, not definitive rejections. Query timings exclude cache extraction and are not a controlled speed comparison with Blender. No real predictions accessed."
+  ],
+  "next_action": "Use measure/world_bounds/screen in proposed-path generation to identify safe home positions and central doorway clearance from measured directional extents, with a 1cm screening margin. Prefer zero scenery warnings and avoid simultaneous close body overlap where practical; if conservative actor flags remain, check exact surfaces rather than discard plausible routes. Re-evaluate actual contact and actor/scenery geometry before review or installed rendering."
+}
