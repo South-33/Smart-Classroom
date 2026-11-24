@@ -1,0 +1,39 @@
+{
+  "kind": "passage_contact_stepping_v2_visual_result",
+  "date": "2026-11-25",
+  "decision": "representative_retreat_gait_qualified",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/visual-v2/v2.json",
+  "result_sha256": "020f768e01a1ed099a6b26bf08ff544da137e48e17a9c6c13958caf18e0b2b27",
+  "freeze_sha256": "09dec7e9f05635f344b90d8cae862ea1e27e5fc745d2bf5b4fdcba40b7665104",
+  "geometry_receipt_sha256": "f71abd76ae0616a7859300c99698c1973eeb3b300683d7816bf19e589daa6d98",
+  "geometry_sha256": "ac115487e3da671f686981e5fd61d61d4b1b20cc83ce299f1693f80ace477622",
+  "contact_sha256": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054",
+  "coverage": {
+    "ticks": 89,
+    "fully_in_frame": 89,
+    "min_image_margin": 0.187264084815979,
+    "min_ground_relative_z_m": -9.155306179309264e-05,
+    "max_ground_relative_lowest_z_m": 0.00041470813448540866
+  },
+  "review_sha256": "c19c86d1395312d64186c4a9ec8e3f47889f2b472deb21f30b5416bf634fe9fd",
+  "visual_coordinator_sha256": "60b133f0c4ee04c276d17dd2e65a30755d8ed69f5ff4ec2800c6a6b7cc9a1337",
+  "review_raw_sha256": "e60051b9a2e2751cd70ef24b6c66deebc44b04ecf734f525b3575f8a8d8a24a5",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "review": {
+    "feet_contact_visible": "complete",
+    "notes": "Video reviewed in full (F 001 to F 085). The synthetic tracking camera keeps both feet and the ground plane fully in frame throughout the sequence. Stationary start (F 001\u2013F 017), walking initiation (F 021\u2013F 029), direction reversal/turn gait (F 033\u2013F 049), deceleration to stop (F 053\u2013F 057), and final stationary split stance (F 061\u2013F 085) are all kinematically credible with smooth weight transfers and no joint inversions, mesh penetration, or abrupt pops. Exact foot sliding/skating cannot be confirmed due to the featureless neutral ground plane and moving tracking camera.",
+    "reviewed_all": true,
+    "start_stop_transition": "credible",
+    "stationary_end": "credible",
+    "stationary_start": "credible",
+    "turn_gait": "credible",
+    "visible_defects": []
+  },
+  "findings": [
+    "Exact contact schedule and contact file hash reproduced in inspection replay; all 89 meshes fully in frame, physical actor/root/clock records unchanged. All nine frozen geometry checks passed. Independent review judges standing at both ends, start/stop and turn gait credible, complete feet/ground framing, no visible defects."
+  ],
+  "limits": [
+    "One consumed synthetic retreat, second actor only. Reviewer narrative bounds F001-F085 are approximate despite reviewed_all; not exact native labels. XY tracking and featureless floor preclude exact visual slip judgment; measured low weighted sole points provide separate geometry checks. Not a whole-body collision, dynamic balance, installed-camera visibility or real accuracy qualification. No training yet. Other actors and matched returns still need qualification."
+  ],
+  "next_action": "Apply unchanged reach-aware schedule search and contact gates to both genuine-return controls. Independently inspect each accepted target motion and the shared first actor (plus any nuisance movement); preserve all original event truth and camera parameters. Then generate new installed-view identities, verify physical/mask integrity and independently evaluate transfer visibility. If corrected installed views remain insufficient, change observation/context rather than fit an ambiguous counter."
+}
