@@ -1,0 +1,785 @@
+{
+  "kind": "passage_endpoint_context_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_compact_fragment_context_change_observation_target",
+  "scope": "Consumed synthetic pure split fragments; same local classifier with anonymous or oracle same-actor context; held camera families; directional counts only",
+  "freeze_sha256": "3c00dd8fd9e9bbeea466f43b5e2e6942ab821946ab1267e73fe894a107fa8734",
+  "result_path": "pipeline/passage/experiment/endpoint_context_bound/output/v1.json",
+  "result_sha256": "a4d8549cc55b5b7284c475a1c28e3759a7a8b3457da889408ecb2a1fca7d2cc4",
+  "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+  "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+  "acceptance_pass": false,
+  "summary": {
+    "local": {
+      "overall": {
+        "exact": 41,
+        "fp": 13,
+        "fn": 65,
+        "confusion": [
+          [
+            1643,
+            125,
+            95
+          ],
+          [
+            51,
+            104,
+            5
+          ],
+          [
+            44,
+            12,
+            104
+          ]
+        ],
+        "endpoint_precision": [
+          0.4315352697095436,
+          0.5098039215686274
+        ],
+        "endpoint_recall": [
+          0.65,
+          0.65
+        ]
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 13,
+          "fp": 0,
+          "fn": 13,
+          "confusion": [
+            [
+              440,
+              18,
+              14
+            ],
+            [
+              11,
+              29,
+              0
+            ],
+            [
+              14,
+              0,
+              26
+            ]
+          ],
+          "endpoint_precision": [
+            0.6170212765957447,
+            0.65
+          ],
+          "endpoint_recall": [
+            0.725,
+            0.65
+          ]
+        },
+        "narrow": {
+          "exact": 8,
+          "fp": 8,
+          "fn": 21,
+          "confusion": [
+            [
+              336,
+              71,
+              47
+            ],
+            [
+              18,
+              22,
+              0
+            ],
+            [
+              10,
+              10,
+              20
+            ]
+          ],
+          "endpoint_precision": [
+            0.21359223300970873,
+            0.29850746268656714
+          ],
+          "endpoint_recall": [
+            0.55,
+            0.5
+          ]
+        },
+        "outside_oblique": {
+          "exact": 12,
+          "fp": 4,
+          "fn": 12,
+          "confusion": [
+            [
+              453,
+              19,
+              23
+            ],
+            [
+              9,
+              29,
+              2
+            ],
+            [
+              10,
+              1,
+              29
+            ]
+          ],
+          "endpoint_precision": [
+            0.5918367346938775,
+            0.5370370370370371
+          ],
+          "endpoint_recall": [
+            0.725,
+            0.725
+          ]
+        },
+        "wide": {
+          "exact": 8,
+          "fp": 1,
+          "fn": 19,
+          "confusion": [
+            [
+              414,
+              17,
+              11
+            ],
+            [
+              13,
+              24,
+              3
+            ],
+            [
+              10,
+              1,
+              29
+            ]
+          ],
+          "endpoint_precision": [
+            0.5714285714285714,
+            0.6744186046511628
+          ],
+          "endpoint_recall": [
+            0.6,
+            0.725
+          ]
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 13,
+          "fp": 4,
+          "fn": 25,
+          "confusion": [
+            [
+              556,
+              40,
+              29
+            ],
+            [
+              16,
+              46,
+              2
+            ],
+            [
+              16,
+              6,
+              42
+            ]
+          ],
+          "endpoint_precision": [
+            0.5,
+            0.5753424657534246
+          ],
+          "endpoint_recall": [
+            0.71875,
+            0.65625
+          ]
+        },
+        "retreat": {
+          "exact": 21,
+          "fp": 5,
+          "fn": 10,
+          "confusion": [
+            [
+              560,
+              47,
+              39
+            ],
+            [
+              9,
+              22,
+              1
+            ],
+            [
+              9,
+              2,
+              21
+            ]
+          ],
+          "endpoint_precision": [
+            0.30985915492957744,
+            0.3442622950819672
+          ],
+          "endpoint_recall": [
+            0.6875,
+            0.65625
+          ]
+        },
+        "counterflow": {
+          "exact": 7,
+          "fp": 4,
+          "fn": 30,
+          "confusion": [
+            [
+              527,
+              38,
+              27
+            ],
+            [
+              26,
+              36,
+              2
+            ],
+            [
+              19,
+              4,
+              41
+            ]
+          ],
+          "endpoint_precision": [
+            0.46153846153846156,
+            0.5857142857142857
+          ],
+          "endpoint_recall": [
+            0.5625,
+            0.640625
+          ]
+        }
+      }
+    },
+    "anonymous": {
+      "overall": {
+        "exact": 31,
+        "fp": 4,
+        "fn": 78,
+        "confusion": [
+          [
+            1751,
+            68,
+            44
+          ],
+          [
+            54,
+            104,
+            2
+          ],
+          [
+            53,
+            2,
+            105
+          ]
+        ],
+        "endpoint_precision": [
+          0.5977011494252874,
+          0.695364238410596
+        ],
+        "endpoint_recall": [
+          0.65,
+          0.65625
+        ]
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 10,
+          "fp": 0,
+          "fn": 18,
+          "confusion": [
+            [
+              452,
+              8,
+              12
+            ],
+            [
+              13,
+              27,
+              0
+            ],
+            [
+              11,
+              0,
+              29
+            ]
+          ],
+          "endpoint_precision": [
+            0.7714285714285715,
+            0.7073170731707317
+          ],
+          "endpoint_recall": [
+            0.675,
+            0.725
+          ]
+        },
+        "narrow": {
+          "exact": 3,
+          "fp": 2,
+          "fn": 28,
+          "confusion": [
+            [
+              401,
+              40,
+              13
+            ],
+            [
+              21,
+              19,
+              0
+            ],
+            [
+              24,
+              2,
+              14
+            ]
+          ],
+          "endpoint_precision": [
+            0.3114754098360656,
+            0.5185185185185185
+          ],
+          "endpoint_recall": [
+            0.475,
+            0.35
+          ]
+        },
+        "outside_oblique": {
+          "exact": 10,
+          "fp": 2,
+          "fn": 13,
+          "confusion": [
+            [
+              467,
+              14,
+              14
+            ],
+            [
+              9,
+              30,
+              1
+            ],
+            [
+              6,
+              0,
+              34
+            ]
+          ],
+          "endpoint_precision": [
+            0.6818181818181818,
+            0.6938775510204082
+          ],
+          "endpoint_recall": [
+            0.75,
+            0.85
+          ]
+        },
+        "wide": {
+          "exact": 8,
+          "fp": 0,
+          "fn": 19,
+          "confusion": [
+            [
+              431,
+              6,
+              5
+            ],
+            [
+              11,
+              28,
+              1
+            ],
+            [
+              12,
+              0,
+              28
+            ]
+          ],
+          "endpoint_precision": [
+            0.8235294117647058,
+            0.8235294117647058
+          ],
+          "endpoint_recall": [
+            0.7,
+            0.7
+          ]
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 5,
+          "fp": 1,
+          "fn": 33,
+          "confusion": [
+            [
+              591,
+              19,
+              15
+            ],
+            [
+              20,
+              42,
+              2
+            ],
+            [
+              21,
+              1,
+              42
+            ]
+          ],
+          "endpoint_precision": [
+            0.6774193548387096,
+            0.711864406779661
+          ],
+          "endpoint_recall": [
+            0.65625,
+            0.65625
+          ]
+        },
+        "retreat": {
+          "exact": 18,
+          "fp": 3,
+          "fn": 12,
+          "confusion": [
+            [
+              598,
+              31,
+              17
+            ],
+            [
+              8,
+              24,
+              0
+            ],
+            [
+              8,
+              1,
+              23
+            ]
+          ],
+          "endpoint_precision": [
+            0.42857142857142855,
+            0.575
+          ],
+          "endpoint_recall": [
+            0.75,
+            0.71875
+          ]
+        },
+        "counterflow": {
+          "exact": 8,
+          "fp": 0,
+          "fn": 33,
+          "confusion": [
+            [
+              562,
+              18,
+              12
+            ],
+            [
+              26,
+              38,
+              0
+            ],
+            [
+              24,
+              0,
+              40
+            ]
+          ],
+          "endpoint_precision": [
+            0.6785714285714286,
+            0.7692307692307693
+          ],
+          "endpoint_recall": [
+            0.59375,
+            0.625
+          ]
+        }
+      }
+    },
+    "oracle": {
+      "overall": {
+        "exact": 59,
+        "fp": 0,
+        "fn": 40,
+        "confusion": [
+          [
+            1795,
+            28,
+            40
+          ],
+          [
+            22,
+            138,
+            0
+          ],
+          [
+            25,
+            0,
+            135
+          ]
+        ],
+        "endpoint_precision": [
+          0.8313253012048193,
+          0.7714285714285715
+        ],
+        "endpoint_recall": [
+          0.8625,
+          0.84375
+        ]
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 17,
+          "fp": 0,
+          "fn": 8,
+          "confusion": [
+            [
+              466,
+              3,
+              3
+            ],
+            [
+              6,
+              34,
+              0
+            ],
+            [
+              2,
+              0,
+              38
+            ]
+          ],
+          "endpoint_precision": [
+            0.918918918918919,
+            0.926829268292683
+          ],
+          "endpoint_recall": [
+            0.85,
+            0.95
+          ]
+        },
+        "narrow": {
+          "exact": 8,
+          "fp": 0,
+          "fn": 17,
+          "confusion": [
+            [
+              423,
+              9,
+              22
+            ],
+            [
+              11,
+              29,
+              0
+            ],
+            [
+              9,
+              0,
+              31
+            ]
+          ],
+          "endpoint_precision": [
+            0.7631578947368421,
+            0.5849056603773585
+          ],
+          "endpoint_recall": [
+            0.725,
+            0.775
+          ]
+        },
+        "outside_oblique": {
+          "exact": 14,
+          "fp": 0,
+          "fn": 11,
+          "confusion": [
+            [
+              482,
+              5,
+              8
+            ],
+            [
+              2,
+              38,
+              0
+            ],
+            [
+              9,
+              0,
+              31
+            ]
+          ],
+          "endpoint_precision": [
+            0.8837209302325582,
+            0.7948717948717948
+          ],
+          "endpoint_recall": [
+            0.95,
+            0.775
+          ]
+        },
+        "wide": {
+          "exact": 20,
+          "fp": 0,
+          "fn": 4,
+          "confusion": [
+            [
+              424,
+              11,
+              7
+            ],
+            [
+              3,
+              37,
+              0
+            ],
+            [
+              5,
+              0,
+              35
+            ]
+          ],
+          "endpoint_precision": [
+            0.7708333333333334,
+            0.8333333333333334
+          ],
+          "endpoint_recall": [
+            0.925,
+            0.875
+          ]
+        }
+      },
+      "by_arm": {
+        "positive": {
+          "exact": 17,
+          "fp": 0,
+          "fn": 17,
+          "confusion": [
+            [
+              604,
+              6,
+              15
+            ],
+            [
+              6,
+              58,
+              0
+            ],
+            [
+              13,
+              0,
+              51
+            ]
+          ],
+          "endpoint_precision": [
+            0.90625,
+            0.7727272727272727
+          ],
+          "endpoint_recall": [
+            0.90625,
+            0.796875
+          ]
+        },
+        "retreat": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 8,
+          "confusion": [
+            [
+              618,
+              12,
+              16
+            ],
+            [
+              5,
+              27,
+              0
+            ],
+            [
+              4,
+              0,
+              28
+            ]
+          ],
+          "endpoint_precision": [
+            0.6923076923076923,
+            0.6363636363636364
+          ],
+          "endpoint_recall": [
+            0.84375,
+            0.875
+          ]
+        },
+        "counterflow": {
+          "exact": 18,
+          "fp": 0,
+          "fn": 15,
+          "confusion": [
+            [
+              573,
+              10,
+              9
+            ],
+            [
+              11,
+              53,
+              0
+            ],
+            [
+              8,
+              0,
+              56
+            ]
+          ],
+          "endpoint_precision": [
+            0.8412698412698413,
+            0.8615384615384616
+          ],
+          "endpoint_recall": [
+            0.828125,
+            0.875
+          ]
+        }
+      }
+    }
+  },
+  "gate_checks": {
+    "local": {
+      "exact_min": false,
+      "fp_max": false,
+      "fn_max": false,
+      "endpoint_precision_each_min": false,
+      "endpoint_recall_each_min": false,
+      "narrow_fn_max": false,
+      "retreat_fp_max": false
+    },
+    "anonymous": {
+      "exact_min": false,
+      "fp_max": true,
+      "fn_max": false,
+      "endpoint_precision_each_min": false,
+      "endpoint_recall_each_min": false,
+      "narrow_fn_max": false,
+      "retreat_fp_max": false
+    },
+    "oracle": {
+      "exact_min": false,
+      "fp_max": true,
+      "fn_max": false,
+      "endpoint_precision_each_min": false,
+      "endpoint_recall_each_min": false,
+      "narrow_fn_max": false,
+      "retreat_fp_max": true
+    }
+  },
+  "local_prediction_parity": true,
+  "limitations": "Consumed synthetic oracle split directional counts; same-actor context is unavailable in production. Fixed nearest-mask bins do not bound all possible temporal representations. No claim about real settled events. Lookahead is three seconds.",
+  "next_action": "Change the unit of prediction from fragmented track ownership to a camera-local event field: supervise approach/departure evidence on individual mask observations and local time windows, with explicit same-side retreat and internal-fragment negatives. First audit target representability and duplicate timestamp credit using the bound mask indices, and measure a physically meaningful dense event representation before fitting. Avoid another compact fragment context or threshold sweep. Require independent synthetic settled-event comparison against P065 before real transfer.",
+  "production_action": "none_P065_retained"
+}
