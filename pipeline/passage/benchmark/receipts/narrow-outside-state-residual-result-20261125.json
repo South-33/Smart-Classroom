@@ -1,0 +1,313 @@
+{
+  "kind": "passage_narrow_outside_state_residual_diagnostic",
+  "date": "2026-11-25",
+  "decision": "prioritize_short_visible_crossing_state_evidence",
+  "scope": "Consumed synthetic ideal-group shape predictions, directional-count misses only. No retraining or real evidence.",
+  "bindings": {
+    "broad_result_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "source_result_sha256": "6b5db11db827a49fc48fbdab6061e46f26f581b5eaa9e63048b1ccc23b6925ae",
+    "helper_sha256": "da297a3abfea360f81184fbc894dae920e386a44fb411b90aba80494aece6d2b"
+  },
+  "source_result_path": "pipeline/passage/experiment/broad_single_mask_state_bound/output/v1.json",
+  "summary": {
+    "missed_counts": 10,
+    "miss_scenes": 9,
+    "outside_crossing_state_errors_in_miss_scenes": 10,
+    "first_actor_errors": 9,
+    "first_actor_observation_range": [
+      7,
+      10
+    ],
+    "outside_state_observation_counts": {
+      "1": {
+        "correct": [
+          13,
+          13,
+          13,
+          14,
+          14,
+          14,
+          14,
+          15,
+          15,
+          15,
+          15,
+          15,
+          15,
+          15
+        ],
+        "incorrect": [
+          7,
+          7,
+          8,
+          8,
+          8,
+          9
+        ]
+      },
+      "2": {
+        "correct": [
+          11,
+          12,
+          12,
+          13,
+          14,
+          14,
+          15,
+          15,
+          16,
+          16,
+          16,
+          17,
+          17,
+          17,
+          18,
+          19
+        ],
+        "incorrect": [
+          10,
+          10,
+          10,
+          17
+        ]
+      }
+    }
+  },
+  "rows": [
+    {
+      "scene": "peer-curriculum-v3-narrow-02/positive",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 2,
+          "observations": 8
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 2,
+          "observations": 8
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/retreat",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 7
+        },
+        {
+          "role": "outside",
+          "actor": "second",
+          "truth": 3,
+          "pred": 2,
+          "observations": 33
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 7
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-02/counterflow",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 8
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 8
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/positive",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/retreat",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "inside",
+          "actor": "second",
+          "truth": 3,
+          "pred": 1,
+          "observations": 33
+        },
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-05/counterflow",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 2,
+          "pred": 1,
+          "observations": 10
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/positive",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 9
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 9
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/retreat",
+      "fn": 1,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 8
+        },
+        {
+          "role": "outside",
+          "actor": "second",
+          "truth": 3,
+          "pred": 2,
+          "observations": 34
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 8
+        }
+      ]
+    },
+    {
+      "scene": "peer-curriculum-v3-narrow-06/counterflow",
+      "fn": 2,
+      "state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 7
+        },
+        {
+          "role": "outside",
+          "actor": "second",
+          "truth": 2,
+          "pred": 0,
+          "observations": 17
+        }
+      ],
+      "outside_crossing_state_errors": [
+        {
+          "role": "outside",
+          "actor": "first",
+          "truth": 1,
+          "pred": 0,
+          "observations": 7
+        },
+        {
+          "role": "outside",
+          "actor": "second",
+          "truth": 2,
+          "pred": 0,
+          "observations": 17
+        }
+      ]
+    }
+  ],
+  "limitations": "Association of count deficits with state errors is diagnostic, not a per-event temporal match. The repeated arms share physical configurations; nine first-actor errors are not nine independent worlds. Short length is correlated with the errors, not a causal finding or threshold recommendation.",
+  "next_action": "Complete the active runtime grouping comparison first; then stress short outside-camera episodes on independently generated synthetic cases if local state remains the limiting mechanism."
+}
