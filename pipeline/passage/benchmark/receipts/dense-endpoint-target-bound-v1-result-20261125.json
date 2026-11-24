@@ -1,0 +1,110 @@
+{
+  "kind": "passage_dense_endpoint_target_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "native_timestamp_endpoint_mass_coverage_pass",
+  "scope": "96 consumed synthetic scenes; oracle target representability, not learned predictions or settled events",
+  "freeze_sha256": "d21a2763556e44c0111b002fb06f84d71508ccf6d01aa0a35df8fbd6cfb59570",
+  "result_path": "pipeline/passage/experiment/dense_endpoint_target_bound/output/v1.json",
+  "result_sha256": "afd0a20c7e2a1b4085c92d7e99f4e9b13f42a587975fee6cb0a0bde02cb99526",
+  "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+  "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+  "source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+  "acceptance_pass": true,
+  "summary": {
+    "unit_mass": {
+      "exact": 96,
+      "fp": 0,
+      "fn": 0
+    },
+    "binary_timestamp": {
+      "exact": 96,
+      "fp": 0,
+      "fn": 0
+    },
+    "all_duplicates_positive": {
+      "exact": 95,
+      "fp": 1,
+      "fn": 0
+    },
+    "mass_250ms": {
+      "exact": 96,
+      "fp": 0,
+      "fn": 0
+    },
+    "binary_250ms": {
+      "exact": 96,
+      "fp": 0,
+      "fn": 0
+    },
+    "mass_500ms": {
+      "exact": 91,
+      "fp": 0,
+      "fn": 5
+    },
+    "binary_500ms": {
+      "exact": 91,
+      "fp": 0,
+      "fn": 5
+    },
+    "mass_1000ms": {
+      "exact": 95,
+      "fp": 0,
+      "fn": 1
+    },
+    "binary_1000ms": {
+      "exact": 94,
+      "fp": 0,
+      "fn": 2
+    }
+  },
+  "stats": {
+    "observations": 20781,
+    "positive_masks": 355,
+    "endpoint_units": 320,
+    "duplicate_endpoint_masks": 35,
+    "duplicate_credited_rows": 699,
+    "simultaneous_same_class_units": 0,
+    "actor_pair_window_misses": 0
+  },
+  "physical_offset_quantiles_ms": {
+    "source_offset_ms": [
+      -1375.0,
+      -1000.0,
+      -250.0,
+      68.31981629999984,
+      163.9123679999998
+    ],
+    "destination_offset_ms": [
+      -389.893607,
+      -250.74468155,
+      80.16295949999994,
+      625.0,
+      1125.0
+    ],
+    "gap_ms": [
+      -250.0,
+      -125.0,
+      250.0,
+      1625.0,
+      2125.0
+    ],
+    "midpoint_offset_ms": [
+      -437.5,
+      -327.7987585999999,
+      -90.86187000000018,
+      62.5,
+      125.0
+    ]
+  },
+  "gate_checks": {
+    "native_mass_exact": true,
+    "native_mass_fp": true,
+    "native_mass_fn": true,
+    "endpoint_units": true,
+    "observations": true,
+    "actor_pair_window_misses_max": true
+  },
+  "limitations": "Oracle target coverage on consumed synthetic scenes, not a learned model or settled event result. Native timestamp binary occupancy also recovers every count; there are no simultaneous same-class endpoint units at the native rate in this cohort. The 1000ms binary arm loses an additional count relative to mass. Coarse bin effects depend on phase and timing-window boundaries, not a monotonic resolution bound. Same-actor gap coverage is not runtime association accuracy.",
+  "next_action": "Train a camera-local native-rate temporal set-to-count field using per-frame mask observation features, with framewise endpoint mass targets and explicit zero frames; compare against a frame-local control, use held-family fits, and decode mass with a frozen count-conserving rule. Do not use actor credit or fragment membership in inference. Require independent synthetic settled P065 comparison before real transfer. Add simultaneous/near-simultaneous endpoint stress cases to the independent synthetic source.",
+  "production_action": "none_P065_retained"
+}
