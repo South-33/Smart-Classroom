@@ -1,0 +1,39 @@
+{
+  "kind": "passage_contact_stepping_v2_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/reach_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/reach-v2/v2.json",
+  "bindings": {
+    "helper_sha256": "82d911adb69a2d02b4d867a60ec0f55bcd8c549ffca1a090b64f8b0cfaf52ede",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\gait-transition-v1-result-20261125.json": "634f17f946da635df09a99792bdcbddafddf7de5e984c16642a65491dbd59c06",
+      "pipeline\\passage\\benchmark\\receipts\\gait-transition-v1-freeze-20261125.json": "e30e4a89272b069a10ee5c8000974c13ba71430323c21a9f1d76e812820c5444",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\render-spec.json": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\rendered\\render-manifest.json": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline\\passage\\training\\assets\\human-motion\\catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\renderer_trial.py": "248a4075b13dddd305ec8ee8ad3b3fb1ee3f6466c83ae5b3f975ecc4d4cd06a4",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_plan.py": "6cd3fab2ad1d15e0602a5f1a004162c231f2f186654211b043b7e7f07054fe1e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\geometry_worker.py": "da53c8c9a5c4e265960a94061f122752a39a9db93287f0b1ba67c6a000e48b11",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline\\passage\\benchmark\\receipts\\contact-stepping-v1-freeze-20261125.json": "79059ae62858721c22c8430617b5fadca7883232eea85810aa426d8688478bff",
+      "pipeline\\passage\\benchmark\\receipts\\contact-stepping-v1-result-20261125.json": "c2517622fa98f0a8ae11a53be767503ad1dd6833ea8a0df453415681ff23576a",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\probe.py": "58406e3c94350fbab5b9355256108f7be43edadc29a5b919f427317caf216289",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_plan.py": "a23ddd0d8dc883e09c9129f11b7b240cea3406c653225fd166aeb98d85105ab3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_trial.py": "16de82564fb11912f764ae46eb7e5a0d5cc9eb7eab39c97f8283773434c9a7cd",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_worker.py": "5233a939c7fd8145445051a09e80bbe899b2aad454524e5ae0ccfe3a7bc20de4",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_reach_plan.py": "56d79eeb0388bfc919db459905eb7663dc602307fb2458c0a51c2e8b5d295dc8"
+    }
+  },
+  "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/render-spec.json",
+  "spec_sha256": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+  "original_manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+  "original_manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+  "scope": "One consumed retreat; measure actual neutral rig hip paths, solve bounded support schedule, replay unchanged v1 IK and contact measurements. No images, fit or real predictions.",
+  "bet": "Reach-aware planning rather than fixed stride timing; permit stationary root preparation/recovery. Target downstream 31 two-sided reviewed misses and 17 duplicate/wrong-direction FP, recoverable fraction unknown. Competing explanation: original physical clock/path cannot support credible foot timing. No schedule found is a bounded-search rejection, not impossibility proof.",
+  "gate": "All 89 ticks, both camera boundaries, original root XY/phase/clock unchanged; max root error 0.1 mm, ankle target reach error 5 mm, min mesh Z >= -10 mm, planted sole lowest Z <= 10 mm, successive planted sole vertex displacement <= 15 mm, pelvis drop <= 120 mm and per-tick change <= 50 mm, knee flexion <= 100 deg, ankle separation >= 80 mm, no unsupported tick. Heuristic engineering screens, not biomechanical proof. Pass enables separate full-body visual review; fail blocks pixels and fitting. Sole sample membership fixed from low idle vertices with majority foot/ball weights.",
+  "search": "Beam 48 per tick; both lead feet; alternating 2-6 tick swings; anchor poses from nearby root ticks -3/+4, terminal stance; preparatory 4 ticks and recovery 5; swing travel <=0.65 m, lift 0.10 m, pelvis drop <=0.12 m, step change <=0.045 m, ankle separation >=0.08 m. Penalize pelvis drop and changes, step count and travel. No further sweep. Reuse all nine unchanged v1 contact gates. Passing geometry earns independent full-body gait review; failure changes planning representation or matched physical timing, not a repeat stride-length sweep."
+}
