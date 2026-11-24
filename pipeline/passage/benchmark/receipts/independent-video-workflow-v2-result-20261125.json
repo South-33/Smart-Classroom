@@ -1,0 +1,56 @@
+{
+  "kind": "passage_independent_video_workflow_trial_result",
+  "date": "2026-11-25",
+  "decision": "accept_bound_native_video_trace_and_verified_reuse",
+  "trial_manifest_sha256": "30619a4915681bfaaf3f0ef2b40092e1f28edd762de1833a290dc5de8b9eb601",
+  "first_trial_manifest_sha256": "46ee0ba3d3fef4fffb6c35676f87a8cb991e1eec459b908ed14eeaffcffdd57f",
+  "first_trial_trace_sha256": "f8061710adfce5417a2469111276f6d4934c80a0b87148bf986caa4ed7c4d309",
+  "first_trial_decision": "rejected_legacy_tool_name_mismatch_preserved",
+  "helper_sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312",
+  "test_sha256": "fd04bbb28ae77db3e67c26dba1240ac9cf17e54305ddd0e9e60f4b102b4a4310",
+  "receipt_path": "pipeline/passage/review/output/independent-video-workflow-v2/clip-1/receipt.json",
+  "receipt_sha256": "f5b0aa463ba0307417748a04a2a9939083b19c1548f726a850d33915fd55fccc",
+  "invocation_sha256": "aa9071ac72a641115404b0445fc1ffdef4701e94492ba5a012ad738987276d5e",
+  "events_sha256": "b2456ca181e407adc3a036f9336c359355629e52ae88b9eee012b0a7b636e941",
+  "video_sha256": "0dad2337180fd6279b657eb387146095aeb5baf644d86fa7b282c72dfdd685e6",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "native_completed_reads": 1,
+  "forbidden_tool_calls": 0,
+  "live_wall_seconds": 139.3163110999958,
+  "cache_seconds": 0.01809079999657115,
+  "verify_seconds": 0.01273340000625467,
+  "new_reviews_on_reuse": 0,
+  "review_agreement": {
+    "stationary_start": {
+      "previous": "implausible",
+      "trial": "implausible",
+      "agree": true
+    },
+    "stationary_end": {
+      "previous": "implausible",
+      "trial": "implausible",
+      "agree": true
+    },
+    "start_stop_transition": {
+      "previous": "implausible",
+      "trial": "implausible",
+      "agree": true
+    },
+    "turn_gait": {
+      "previous": "implausible",
+      "trial": "credible",
+      "agree": false
+    }
+  },
+  "verification": {
+    "focused_tests_passed": 3,
+    "static_analysis": "passed",
+    "actual_review_trace": "exact staged path, read_file(Path), completed, structured SUCCESS",
+    "cache_and_verify": "identical result and receipt hash; no reviewer call"
+  },
+  "limits": [
+    "Workflow calibration only, two already-consumed synthetic clips. V1 rejected because CLI now reports read_file(Path) instead of view_file(AbsolutePath); revised parser accepts exact observed trace, but V1 remains rejected because it lacked an invocation receipt.",
+    "The baseline repeated review agrees on three of four gait categories, differs on turn credibility. Preserve earlier rejection and geometry; do not select source based on a repeat reviewer. Structured answer and tool trace do not prove every frame was inspected or provide a security sandbox. No real footage or predictions accessed.",
+    "Live stream-json review latency was higher than the earlier JSON-only qualified example; no reviewer speed gain claimed. Gain is traceable review binding and verified cache reuse, not a new model or accuracy gain. Failed or incomplete cases keep evidence and require a new explicitly bound output path. No changes to real blind-review pipeline."
+  ]
+}
