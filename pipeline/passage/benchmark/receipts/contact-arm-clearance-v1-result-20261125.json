@@ -1,0 +1,2738 @@
+{
+  "kind": "passage_contact_arm_clearance_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_arm_clearance",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/arm-clearance-v1/v1.json",
+  "result_sha256": "ddbb0be41e885980fb388ab50f06f6f75ac9955d497f88bb2d74047b49ab2be1",
+  "freeze_sha256": "4a0e4652ecd18514b14c23fa0569c3a58c807378bbc000cad6a669952e85aa1a",
+  "prior_joint_receipt_sha256": "0c4e19a77069bf90aae106643203fbe4db351f7c3a9fe9e1fc5f7635f8e4a82c",
+  "cases": [
+    {
+      "name": "retreat",
+      "geometry": {
+        "spec_sha256": "a6dfadbdf11ec1a4fd56bbbfcbe7f2c16b0622697d49690de5ad218c31a343d8",
+        "manifest_sha256": "e873b66175f83888ab710ccc840d7c7d6ad94142e4d93942575ba0143903d562",
+        "boundary_sha256": "d19afe476c01503cc1b313c95da0cef11adff365d1947718675ad8ee8601f8b6",
+        "camera_boundaries": 178,
+        "actor_mesh_comparisons": 356,
+        "contacts": {
+          "first": {
+            "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  23,
+                  28,
+                  30,
+                  32,
+                  34,
+                  36,
+                  38,
+                  40,
+                  42,
+                  44,
+                  46,
+                  48,
+                  50,
+                  52,
+                  54,
+                  60
+                ],
+                "sole_counts": {
+                  "l": 31,
+                  "r": 28
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.4354699347963686e-06,
+                "max_pelvis_drop_m": 0.005926837394724327,
+                "max_pelvis_step_m": 0.005926819823779073,
+                "min_mesh_z_m": -0.00010166394349653274,
+                "max_planted_lowest_z_m": 0.00046072734403423965,
+                "max_planted_step_m": 0.008866661037675168,
+                "planted_comparisons": 136,
+                "max_knee_flexion_deg": 67.48227653583616,
+                "min_ankle_separation_m": 0.36666255742549736,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          },
+          "second": {
+            "sha256": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  20,
+                  23,
+                  27,
+                  29,
+                  31,
+                  36,
+                  39,
+                  45,
+                  48,
+                  51,
+                  53,
+                  55,
+                  61
+                ],
+                "sole_counts": {
+                  "l": 33,
+                  "r": 30
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.0525115362650337e-06,
+                "max_pelvis_drop_m": 0.0065790478098904925,
+                "max_pelvis_step_m": 0.006579006550686106,
+                "min_mesh_z_m": -9.155306179309264e-05,
+                "max_planted_lowest_z_m": 0.0004147859872318804,
+                "max_planted_step_m": 0.008160357468034937,
+                "planted_comparisons": 134,
+                "max_knee_flexion_deg": 69.22183038566716,
+                "min_ankle_separation_m": 0.1956312414766788,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          }
+        },
+        "mesh_differences": [
+          {
+            "tick": 0,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 0,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          }
+        ],
+        "surface_overlap_ticks": [
+          {
+            "tick": 25,
+            "pairs": 291
+          },
+          {
+            "tick": 26,
+            "pairs": 168
+          },
+          {
+            "tick": 31,
+            "pairs": 273
+          },
+          {
+            "tick": 32,
+            "pairs": 420
+          }
+        ],
+        "decision": "reject_joint_geometry"
+      },
+      "envelope": {
+        "active_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "changed_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "unexpected_changed_ticks": []
+      },
+      "passed": false
+    },
+    {
+      "name": "return-25cm",
+      "geometry": {
+        "spec_sha256": "d331aee6c206016fc8553252cb69e696c01d21ec18c639fc44c35c7a8cd23a17",
+        "manifest_sha256": "2aec118b6b5940ad75772ea1d4e8d2878d4f836fde82f8e19c817e12825a45ca",
+        "boundary_sha256": "42279066b3454e5128d784c2ee5e27f6dbd4cdd92af4d85758446d4da42d6ddb",
+        "camera_boundaries": 178,
+        "actor_mesh_comparisons": 356,
+        "contacts": {
+          "first": {
+            "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  23,
+                  28,
+                  30,
+                  32,
+                  34,
+                  36,
+                  38,
+                  40,
+                  42,
+                  44,
+                  46,
+                  48,
+                  50,
+                  52,
+                  54,
+                  60
+                ],
+                "sole_counts": {
+                  "l": 31,
+                  "r": 28
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.4354699347963686e-06,
+                "max_pelvis_drop_m": 0.005926837394724327,
+                "max_pelvis_step_m": 0.005926819823779073,
+                "min_mesh_z_m": -0.00010166394349653274,
+                "max_planted_lowest_z_m": 0.00046072734403423965,
+                "max_planted_step_m": 0.008866661037675168,
+                "planted_comparisons": 136,
+                "max_knee_flexion_deg": 67.48227653583616,
+                "min_ankle_separation_m": 0.36666255742549736,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          },
+          "second": {
+            "sha256": "f617a3c65b67725fd30e52ca3777c8a19b0914944e432721a37b0910d4a2906e",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  20,
+                  23,
+                  27,
+                  29,
+                  31,
+                  33,
+                  37,
+                  43,
+                  46,
+                  49,
+                  51,
+                  53,
+                  56,
+                  61
+                ],
+                "sole_counts": {
+                  "l": 33,
+                  "r": 30
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.0172157386467464e-06,
+                "max_pelvis_drop_m": 0.01126935667220097,
+                "max_pelvis_step_m": 0.01126935667220097,
+                "min_mesh_z_m": -9.150306141236797e-05,
+                "max_planted_lowest_z_m": 0.0004147868894506246,
+                "max_planted_step_m": 0.012005385487302558,
+                "planted_comparisons": 134,
+                "max_knee_flexion_deg": 69.38455173457892,
+                "min_ankle_separation_m": 0.09629050780531807,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          }
+        },
+        "mesh_differences": [
+          {
+            "tick": 0,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 0,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 40,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 40,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 41,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 41,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          }
+        ],
+        "surface_overlap_ticks": [
+          {
+            "tick": 25,
+            "pairs": 291
+          },
+          {
+            "tick": 26,
+            "pairs": 168
+          },
+          {
+            "tick": 31,
+            "pairs": 28
+          },
+          {
+            "tick": 32,
+            "pairs": 281
+          },
+          {
+            "tick": 33,
+            "pairs": 288
+          },
+          {
+            "tick": 34,
+            "pairs": 210
+          },
+          {
+            "tick": 35,
+            "pairs": 279
+          },
+          {
+            "tick": 36,
+            "pairs": 295
+          },
+          {
+            "tick": 39,
+            "pairs": 10
+          }
+        ],
+        "decision": "reject_joint_geometry"
+      },
+      "envelope": {
+        "active_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "changed_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "unexpected_changed_ticks": []
+      },
+      "passed": false
+    },
+    {
+      "name": "return-45cm",
+      "geometry": {
+        "spec_sha256": "4c31e0116e766bc1bbc5d9c6123c80572ed242c1ea81529c31542ca6801082ea",
+        "manifest_sha256": "938e32f97fa36941c5085e6f28fe96c38ece1788ec26eedae32b74b6aa8e5e7b",
+        "boundary_sha256": "b54350b6eb7422dbabd988e98ae4c541d791a13c6301f44780945e5f93569cd3",
+        "camera_boundaries": 178,
+        "actor_mesh_comparisons": 356,
+        "contacts": {
+          "first": {
+            "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  23,
+                  28,
+                  30,
+                  32,
+                  34,
+                  36,
+                  38,
+                  40,
+                  42,
+                  44,
+                  46,
+                  48,
+                  50,
+                  52,
+                  54,
+                  60
+                ],
+                "sole_counts": {
+                  "l": 31,
+                  "r": 28
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.4354699347963686e-06,
+                "max_pelvis_drop_m": 0.005926837394724327,
+                "max_pelvis_step_m": 0.005926819823779073,
+                "min_mesh_z_m": -0.00010166394349653274,
+                "max_planted_lowest_z_m": 0.00046072734403423965,
+                "max_planted_step_m": 0.008866661037675168,
+                "planted_comparisons": 136,
+                "max_knee_flexion_deg": 67.48227653583616,
+                "min_ankle_separation_m": 0.36666255742549736,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          },
+          "second": {
+            "sha256": "47d1b291c6ac6ee4af54ba02b4cb3c85534a392c9cc2a3cdf5ba454a4b2711f4",
+            "exact": true,
+            "summary": {
+              "metrics": {
+                "ticks": 89,
+                "step_bounds": [
+                  20,
+                  26,
+                  28,
+                  30,
+                  32,
+                  35,
+                  37,
+                  43,
+                  46,
+                  48,
+                  51,
+                  53,
+                  56,
+                  61
+                ],
+                "sole_counts": {
+                  "l": 33,
+                  "r": 30
+                },
+                "max_root_error_m": 0.0,
+                "max_reach_error_m": 1.000155460509648e-06,
+                "max_pelvis_drop_m": 0.0065790478098904925,
+                "max_pelvis_step_m": 0.006579006550686106,
+                "min_mesh_z_m": -9.150861296802759e-05,
+                "max_planted_lowest_z_m": 0.0004147382569499314,
+                "max_planted_step_m": 0.014308472139039321,
+                "planted_comparisons": 133,
+                "max_knee_flexion_deg": 70.23140725023316,
+                "min_ankle_separation_m": 0.11352685499923366,
+                "unsupported_ticks": 0
+              },
+              "checks": {
+                "root": true,
+                "reach": true,
+                "ground": true,
+                "contact": true,
+                "slip": true,
+                "pelvis": true,
+                "knee": true,
+                "separation": true,
+                "support": true
+              },
+              "passed": true
+            }
+          }
+        },
+        "mesh_differences": [
+          {
+            "tick": 0,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 0,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 1,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 2,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 3,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 4,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 5,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 6,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 7,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 8,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 9,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 10,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 11,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 12,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 13,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 14,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 15,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 16,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 17,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 18,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 19,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 20,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 21,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 22,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 23,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 24,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 25,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 26,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 27,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 28,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 29,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 30,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 31,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 32,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 33,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 34,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 35,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 36,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 37,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 38,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 39,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 40,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 40,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 41,
+            "camera_index": 0,
+            "actors": [
+              "first",
+              "second"
+            ]
+          },
+          {
+            "tick": 41,
+            "camera_index": 1,
+            "actors": [
+              "first",
+              "second"
+            ]
+          }
+        ],
+        "surface_overlap_ticks": [
+          {
+            "tick": 25,
+            "pairs": 291
+          },
+          {
+            "tick": 26,
+            "pairs": 168
+          },
+          {
+            "tick": 33,
+            "pairs": 8
+          },
+          {
+            "tick": 34,
+            "pairs": 12
+          },
+          {
+            "tick": 35,
+            "pairs": 97
+          },
+          {
+            "tick": 36,
+            "pairs": 287
+          },
+          {
+            "tick": 37,
+            "pairs": 224
+          },
+          {
+            "tick": 38,
+            "pairs": 407
+          },
+          {
+            "tick": 39,
+            "pairs": 101
+          }
+        ],
+        "decision": "reject_joint_geometry"
+      },
+      "envelope": {
+        "active_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "changed_ticks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "unexpected_changed_ticks": []
+      },
+      "passed": false
+    }
+  ],
+  "totals": {
+    "native_scene_ticks": 267,
+    "prior_overlap_ticks": 4,
+    "candidate_overlap_ticks": 22,
+    "exact_contact_files": 6,
+    "contact_gates_passed": 54,
+    "unexpected_changed_ticks": 0
+  },
+  "findings": [
+    "All six contact files remain byte exact and every contact gate passes; physical manifests and mesh hashes at both camera boundaries remain consistent. No changed native tick outside proximity envelope. Reduced arm swing toward the idle pose increases intersections from 4 to 22 scene ticks across the matched triplet. Reject the mechanism; the idle pose is not a safe clearance reference."
+  ],
+  "limits": [
+    "Three consumed controls only; no new visual qualification or pixels, no real score. Dominant skin groups diagnosed prior intersections only; does not prove new overlaps are exclusively arms. Surface checks at native ticks do not establish continuous-time, self or scenery collision. No training."
+  ],
+  "next_action": "Use original surface cache to measure lateral spacing feasibility with qualified unchanged poses. Bound translations by walkable geometry and root/event constraints; do not search arm blend parameters. If the original rig sizes and geometry cannot fit the close-event contract, change matched physical timing/radius or choose a new credible motion pair without weakening truth or optical geometry. Requalify any new source, joint geometry first."
+}
