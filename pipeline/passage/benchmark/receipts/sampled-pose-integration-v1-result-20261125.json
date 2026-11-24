@@ -1,0 +1,136 @@
+{
+  "kind": "passage_sampled_pose_integration_v1_result",
+  "date": "2026-11-25",
+  "decision": "integrated_pose_qualified",
+  "result_path": "pipeline/passage/experiment/sampled_pose_qualification/output/integration-v1/v1.json",
+  "result_sha256": "53a883e4502f66e7ae81b131dcc9dd1a882fb3b3aebf0105a44b1bb4da89544d",
+  "freeze_sha256": "2c9284e94511780a85e817142edae63a9b8c1b7be7ab4a64a9434e7482436198",
+  "renderer_sha256": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+  "summary": {
+    "crossing": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.400762140750885
+        },
+        "second": {
+          "max_bone_difference": 9.5367431640625e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.4286740720272064
+        },
+        "passby-0": {
+          "max_bone_difference": 7.152557373046875e-07,
+          "max_vertex_difference_m": 5.364418029785156e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3295108377933502
+        }
+      },
+      "passed": true,
+      "raw_sha256": "968ccd3d36bd95063f400c2b707a9dc9d701b24738e13d4663f477f5783a1050",
+      "camera_calls": 178,
+      "blender": "4.5.10 LTS"
+    },
+    "already-inside": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3403038382530212
+        },
+        "second": {
+          "max_bone_difference": 9.5367431640625e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.4286740720272064
+        },
+        "passby-0": {
+          "max_bone_difference": 7.152557373046875e-07,
+          "max_vertex_difference_m": 5.364418029785156e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3295108377933502
+        }
+      },
+      "passed": true,
+      "raw_sha256": "f0c4a8f1d14f7ba351d7511e38a52a8d0a39d27ebb8e7c4d1aabffa2235cc239",
+      "camera_calls": 178,
+      "blender": "4.5.10 LTS"
+    },
+    "retreat": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.748603820800781e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3954347670078278
+        }
+      },
+      "passed": true,
+      "raw_sha256": "85a8e46a2470c5c28160b24942b92ff960b4d32be0fde8906d845d79a66bcacc",
+      "camera_calls": 178,
+      "blender": "4.5.10 LTS"
+    },
+    "return-25cm": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.152557373046875e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3983681499958038
+        }
+      },
+      "passed": true,
+      "raw_sha256": "14aceb903a327ffd3650810a278ba6a3b2520a08463cc3e1cab0dd64f0409e62",
+      "camera_calls": 178,
+      "blender": "4.5.10 LTS"
+    },
+    "return-45cm": {
+      "actors": {
+        "first": {
+          "max_bone_difference": 6.556510925292969e-07,
+          "max_vertex_difference_m": 5.960464477539062e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3519175946712494
+        },
+        "second": {
+          "max_bone_difference": 7.748603820800781e-07,
+          "max_vertex_difference_m": 4.76837158203125e-07,
+          "max_root_difference_m": 0.0,
+          "max_pose_change": 1.3848033547401428
+        }
+      },
+      "passed": true,
+      "raw_sha256": "869d2bcb02a15279fc184065499a49bb922974c76c9e79ebdee43faa1951c0f3",
+      "camera_calls": 178,
+      "blender": "4.5.10 LTS"
+    }
+  },
+  "totals": {
+    "actor_scenes": 12,
+    "native_pose_samples": 1068,
+    "mesh_samples": 96,
+    "camera_boundaries": 890,
+    "max_bone_difference": 9.5367431640625e-07,
+    "max_vertex_difference_m": 5.960464477539062e-07,
+    "max_root_difference_m": 0.0
+  },
+  "limits": [
+    "Actual corrected multi-actor renderer loop, with pixel calls and mask file creation intercepted; direct reference uses old renderer bytes and direct action evaluation. No actual RGB, gait/contact, event score or real transfer claim. Single-actor rendering unchanged."
+  ],
+  "next_action": "Render all five controls with new output paths and bound spec identities. Verify root truth, owned mask integrity and independent visual evidence before using corrected motion sources. Compare complete paired arrival RGB and masks; quantify observable differences before fitting."
+}
