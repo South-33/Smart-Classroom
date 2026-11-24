@@ -1,0 +1,119 @@
+{
+  "kind": "passage_nov18_confirmation_batch03_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_second_exit_and_bounded_negatives",
+  "selection": "Next two chronological geometry-present Nov 18 recordings from frozen clock cohort; no activity or prediction selection.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov18_confirmation_batch03_20261125.json",
+  "manifest_sha256": "187bb512fd50666dd1e9889435598593baad0437c0dd868a44e028f00abed9af",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "9e007345e69276faf265b5bd787f5fa8de4d705985e7ccb9e8fff5327f66d4a4",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261118_090000_fa9e9200",
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_090000_fa9e9200_blind.json",
+      "truth_sha256": "62a6853d657e54bd3d02c2c1da4ce55369083e83f2261ecff7bdbd65662269d7",
+      "review_sha256": "8be9dc5057da16d9bf6c56c278ec4e7415713a98cb3d6bce21b4548205d25491",
+      "safe_inspection_sha256": "3ee3abae951d74134b9467c5a04c4ced31350e8059a1648ea427770ec4effc22",
+      "review_media_sha256": "06a97e1016fe2edd0a114c0af98aaf00a3e769dba9ad2cff2c095761867a844e",
+      "source_timing_sha256": "5d1ac807cc8b08828b1d1107744494ebefc85c07a1430128abbc2da8a71189ed",
+      "source_frames": 4499,
+      "source_elapsed_seconds": 299.896036,
+      "minimum_measured_source_fps": 14.998531024264688,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "saved_decisions": [
+        {
+          "truth": "no_crossing",
+          "start_frame": 1,
+          "end_frame": 1718
+        },
+        {
+          "truth": "exit",
+          "start_frame": 1719,
+          "end_frame": 1753
+        },
+        {
+          "truth": "no_crossing",
+          "start_frame": 1754,
+          "end_frame": 4498
+        }
+      ],
+      "truth_crossings": 1,
+      "negative_interval_count": 2,
+      "labeled_media_seconds": 297.533333,
+      "recorded_negative_timestamp_span_seconds": 297.469,
+      "nontraversal_review_intervals": 1,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "198d0b52cc12eb081051b0f172e49ce3cb7309fde22c92637d669df67a4259e2",
+        "camera_B.samples.jsonl.gz": "86b89b1e9aee318e7f20cbf2dc78d46714fa092180e39f63f3854ec5e93518da",
+        "report.json": "be5e717efc5854fdf19d9e4508273e9eddd5eccd75b731e7dae49abd22252ee9"
+      }
+    },
+    {
+      "session": "20261118_091649_154d7220",
+      "review_sha256": "0f616922b3d54f2370350210ae82f535d6099cc57e8a57887c63189b7418cc06",
+      "safe_inspection_sha256": "405b806194b7cc9b0414d30152df55d571343f9bd6e12c28e55e34c933787471",
+      "review_media_sha256": "f10f632d8e16884b65a521c5b501d06bb9f07406ae38dee95bd3399462b28c08",
+      "source_timing_sha256": "da85fa3503459d71f2a010e8b8a89b02d96a2eba6f623c235ef6c8a649070384",
+      "source_frames": 4500,
+      "source_elapsed_seconds": 299.873897,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 2,
+      "minimum_measured_source_fps": 15.002973066375297,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_091649_154d7220_blind.json",
+      "truth_sha256": "2868e1163b09657e7fded47aa6793f5154fc40179a341a6e166996d12352fc15",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.806,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "220c5106ab8d82fe1509bd71c71b18786d1b5cb629ea93cb01772f379f25efea",
+        "camera_B.samples.jsonl.gz": "9949de7e9f087e8744efdb999c74654f33f7300ac9ccf39ede8c8d4263de0e61",
+        "report.json": "b7d308c108208afc6476d8f78eeaffdd4ec29bf298d52368f7d2e1b86b14f5b5"
+      }
+    }
+  ],
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261118_090000_fa9e9200",
+      "intervals": [
+        {
+          "end_frame": 1040,
+          "reason": "Pedestrian corridor pass-by outside along balcony railing from right to left without entering or approaching doorway.",
+          "start_frame": 976
+        }
+      ]
+    },
+    {
+      "session": "20261118_091649_154d7220",
+      "intervals": [
+        {
+          "end_frame": 1040,
+          "reason": "Person walks in from the left along the outside balcony corridor, stops and lingers by the railing, then walks away to the right along the corridor; does not enter the classroom.",
+          "start_frame": 1003
+        },
+        {
+          "end_frame": 2585,
+          "reason": "Person walks in from the left along the outside balcony corridor, pauses near the railing, then turns and exits to the right along the corridor; does not enter the classroom.",
+          "start_frame": 2529
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 1,
+    "labeled_media_seconds": 597.399999
+  },
+  "limits": [
+    "Independent visual review; no confirmation predictions opened. Only frames 1-4498 certified in each recording. No confirmed attended day.",
+    "Negative media seconds include quiet spans; activity intervals are reviewer-reported bounds, not fully reviewed targeted hard-negative minutes. Earlier Nov 17 first two labels retain coordinator metadata exposure caveat."
+  ]
+}
