@@ -1,0 +1,50 @@
+{
+  "kind": "passage_independent_video_workflow_trial",
+  "purpose": "End-to-end verification of revised trace adapter and cache on previously consumed rejected synthetic baseline. No new source selection or real truth.",
+  "prompt": "Watch @review.mp4 in full using the native video viewer. Do not run commands, read other files or edit files. This synthetic inspection-only view tracks the anonymous mannequin in XY over a neutral floor. It is slowed to half speed and F denotes source tick. Independently judge initial stationary pose, final stationary pose, walking start and stop transitions, and direction reversal as credible, implausible, or uncertain. Inspect both feet and ground contact; report visible defects and approximate frame bounds. A tracking camera over a neutral floor cannot establish exact foot sliding. Do not infer crossing truth or installed-camera observability. Distinguish clearly what can and cannot be seen.",
+  "model": "gemini-3.8-flash-medium",
+  "effort": "medium",
+  "schema": {
+    "path": "pipeline/passage/experiment/gait_transition/output/v1/visual-review/clip-2/schema.json",
+    "sha256": "fa196241bd291f51cc59fd41aada13e1f55d90fcd1785e0b36ae6446541c17c1"
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/gait_transition/output/v1/baseline/review.mp4",
+        "sha256": "0dad2337180fd6279b657eb387146095aeb5baf644d86fa7b282c72dfdd685e6"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/gait-transition-v1-result-20261125.json",
+          "sha256": "634f17f946da635df09a99792bdcbddafddf7de5e984c16642a65491dbd59c06"
+        },
+        {
+          "path": "pipeline/passage/experiment/gait_transition/output/v1/v1.json",
+          "sha256": "5fc2601630fd39e0a5880b65f39af82e93c0e91e9ca4804c08239e9c9d964ee6"
+        },
+        {
+          "path": "pipeline/passage/experiment/gait_transition/output/v1/visual-review/coordinator.json",
+          "sha256": "c7bd6ca42418152f5fb168026eaf57ff9d45106827f80a2b7dbc3ad070bac11c"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/independent-video-workflow-v1-trial-20261125.json",
+          "sha256": "46ee0ba3d3fef4fffb6c35676f87a8cb991e1eec459b908ed14eeaffcffdd57f"
+        },
+        {
+          "path": "pipeline/passage/review/output/independent-video-workflow-v1/clip-1/events.ndjson",
+          "sha256": "f8061710adfce5417a2469111276f6d4934c80a0b87148bf986caa4ed7c4d309"
+        }
+      ]
+    }
+  ]
+}
