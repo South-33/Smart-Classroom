@@ -1,0 +1,24 @@
+{
+  "kind": "passage_joint_physical_field_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+    "target_receipt_sha256": "45bcb7969df566e168230ba8ee326bd9b06485975fae15876ce6474b1336dddc",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "input_helper_sha256": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+    "historical_loader_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087"
+  },
+  "scope": "96 consumed synthetic scenes, 8544 paired native frames, 20781 predicted masks, 160 physical events. Same camera-local permutation invariant compact mask sum/max/count encoding in both arms; spatial arm adds per-camera 12x16 cell maximum and summed instance occupancy, 48-channel MLP. Joint temporal trunk 64 channels, five residual kernel 3 convs dilations 1/2/4/8/16, +/-3.875s. Three seeds 17/29/43, 120 epochs AdamW .001 wd .01, batch24, training-only feature normalization, grad clip5, Poisson NLL plus .5 sequence mass smooth L1. Final epoch mean rates; cumulative half-up integer mass decoder, including co-timed events. One-to-one direction-specific matches within +/-500ms of physical truth. No actor identity, fragment membership, absolute clock or held-family targets in features. All frames retained, including both-empty frames. This is a joint supervision experiment, not a production settlement test.",
+  "criterion": {
+    "exact_min": 80,
+    "fp_max": 4,
+    "fn_max": 15,
+    "event_precision_min": 0.96,
+    "event_recall_min": 0.93,
+    "narrow_fn_max": 10,
+    "retreat_fp_max": 1
+  },
+  "decision_rule": "Either arm must pass every criterion before an independent synthetic settled P065 comparison. Prefer compact if both pass with no meaningful spatial gain. If neither passes, diagnose timing versus count error and whether spatial input improves the deciding cases. Change the evidence or synthetic diversity rather than tune on these consumed families. No real transfer from consumed-case directional counts.",
+  "result_path": "pipeline/passage/experiment/joint_physical_field/output/v1.json"
+}
