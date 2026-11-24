@@ -23,7 +23,8 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def inspect_negative(base: Path, session: str, geometry: dict, *, require_cached: bool = False) -> tuple[dict, dict]:
+def inspect_negative(base: Path, session: str, geometry: dict, *, require_cached: bool = False,
+                     end_frame: int | None = None) -> tuple[dict, dict]:
     """Return the exact bounded negative decision and its receipt-ready evidence."""
     require(geometry["session"] == session and geometry["visual_geometry_at_three_samples"] == "classroom_view_present",
             "session not geometry-qualified")
@@ -52,6 +53,19 @@ def inspect_negative(base: Path, session: str, geometry: dict, *, require_cached
             "invalid inspected frame bounds")
     require(bounds["start_frame"] == 0 and bounds["end_frame"] + 1 == geometry["frames"]["a"] == geometry["frames"]["b"],
             "clip does not cover frozen source frame extent")
+    cadence = item["source_cadence"]
+    elapsed = cadence["elapsed_seconds"]
+    require(cadence["verified"] is True and math.isfinite(elapsed) and elapsed > 0 and
+            elapsed == geometry["source_seconds"], "source elapsed clock differs from frozen geometry")
+    cameras = cadence["cameras"]
+    require(set(cameras) == {"A", "B"} and all(
+        c["verified"] is True and c["distinct_source_frames"] == geometry["frames"][k.lower()]
+        and math.isfinite(c["max_source_gap_ms"]) and 0 <= c["max_source_gap_ms"] <= elapsed * 1000
+        for k, c in cameras.items()), "inconsistent source clock or frame extent")
+    inspected_end = end
+    if end_frame is not None:
+        require(type(end_frame) is int and start < end_frame < end, "tail exclusion must shorten inspected interval")
+        end = end_frame
     decision = dict(session_id=session, media=clip["media"], reviewed_media=[clip["media"]],
                     decisions=[dict(truth="no_crossing", start_frame=start, end_frame=end)])
     evidence = dict(session=session, review_sha256=sha256_file(raw), safe_inspection_sha256=sha256_file(safe),
@@ -62,6 +76,9 @@ def inspect_negative(base: Path, session: str, geometry: dict, *, require_cached
                     minimum_measured_source_fps=item["minimum_measured_source_fps"])
     require(math.isfinite(evidence["minimum_measured_source_fps"]) and evidence["minimum_measured_source_fps"] >= 10,
             "source cadence below audit floor")
+    if end_frame is not None:
+        evidence.update(independent_inspected_source_frame_bounds=[start, inspected_end],
+                        deferred_tail_source_frame_bounds=[end + 1, inspected_end])
     return decision, evidence
 
 
@@ -93,12 +110,16 @@ def saved_evidence(row: dict, decision: dict, evidence: dict) -> dict:
 
 
 def batch(base: Path, geometry_path: Path, diagnostic: Path, sessions: list[str],
-          *, manifest: Path | None = None, decisions: Path | None = None, diagnostic_sha256: str | None = None) -> dict:
+          *, manifest: Path | None = None, decisions: Path | None = None, diagnostic_sha256: str | None = None,
+          end_frames: dict[str, int] | None = None) -> dict:
     require(bool(sessions) and len(set(sessions)) == len(sessions), "missing or duplicate session IDs")
+    end_frames = end_frames or {}
+    require(set(end_frames) <= set(sessions), "tail exclusion for unselected session")
     diagnostic_digest = sha256_file(diagnostic)
     require(not set(sessions) & {r["session_id"] for r in read(diagnostic)["sessions"]}, "diagnostic overlap")
     geometry = {r["session"]: r for r in read(geometry_path)["sessions"]}
-    checked = [inspect_negative(base, sid, geometry[sid], require_cached=manifest is None) for sid in sessions]
+    checked = [inspect_negative(base, sid, geometry[sid], require_cached=manifest is None,
+                                end_frame=end_frames.get(sid)) for sid in sessions]
     payload = {"sessions": [d for d, _ in checked]}
     if manifest is None:
         return payload
@@ -122,15 +143,20 @@ def main():
     parser.add_argument("--geometry", type=Path, required=True)
     parser.add_argument("--diagnostic", type=Path, required=True)
     parser.add_argument("--session", action="append", required=True)
+    parser.add_argument("--end-frame", action="append", nargs=2, metavar=("SESSION", "FRAME"), default=[],
+                        help="explicit coordinator-approved earlier negative endpoint; retain inspected and deferred bounds")
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--diagnostic-sha256")
     args = parser.parse_args()
     if (args.manifest is None) != (args.decisions is None) or (args.manifest is None) != (args.diagnostic_sha256 is None):
         parser.error("post-save verification requires --manifest, --decisions and --diagnostic-sha256 together")
+    end_frames = {sid: int(frame) for sid, frame in args.end_frame}
+    if len(end_frames) != len(args.end_frame):
+        parser.error("duplicate --end-frame session")
     print(json.dumps(batch(args.review_root, args.geometry, args.diagnostic, args.session,
                            manifest=args.manifest, decisions=args.decisions,
-                           diagnostic_sha256=args.diagnostic_sha256), indent=2))
+                           diagnostic_sha256=args.diagnostic_sha256, end_frames=end_frames), indent=2))
 
 
 if __name__ == "__main__":

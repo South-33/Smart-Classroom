@@ -1,0 +1,27 @@
+{
+  "kind": "passage_blind_negative_boundary_clock_workflow",
+  "date": "2026-11-25",
+  "decision": "reuse_explicit_tail_cutoff_and_source_clock_consistency_check",
+  "helper_sha256": "5baa55269ca3727de6c4e593a150bda6420be0fe86c72866b452b69a4c9c1a7e",
+  "test_sha256": "9f24245c6a23d86048b97889ddd2e6ecea22b6672a638f57fc1b8a960734a93f",
+  "representative_receipts": {
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-batch04-truth-20261125.json": "e4ec989e6ca5045737d388df5298fd7de061968a460add227f680474df4134a7",
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-batch05-truth-20261125.json": "4cca26264e51d595b178c61c4ccf6c1c28307c614809dce62bb844166557d4c1",
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-batch06-truth-20261125.json": "c41b9f6a0440d7337d5673ba623d9ff232286674b223bc2617fda006f6a435ec"
+  },
+  "deferred_clock_receipt_sha256": "e49a2988b9f28a3be8259b5bce7dfa398cf97d7b3e36656903f1774d0d3a4384",
+  "verification": {
+    "saved_recordings": 4,
+    "matched_session_fields": 68,
+    "matched_labeled_media_seconds": 523.533333,
+    "explicit_tail_exclusions": 2,
+    "inconsistent_real_recordings_rejected": 1,
+    "elapsed_seconds": 0.0791121,
+    "focused_tests_passed": 8,
+    "static_analysis": "passed"
+  },
+  "limits": [
+    "Read-only replay of previously saved real evidence and fixture tests; no new labels or production changes. The caller chooses a conservative endpoint and records the reason; this is not automatic motion adjudication.",
+    "Rejects obvious elapsed/gap or frame extent contradictions, not all timing errors. No changes to frozen acquisition or comparison."
+  ]
+}

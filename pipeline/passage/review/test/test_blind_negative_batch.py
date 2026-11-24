@@ -21,6 +21,9 @@ def example(tmp_path):
     safe = base / f"safe-inspect-{sid}.json"
     raw = folder / "raw.json"
     _write(safe, {"session_id": sid, "independent_audit_eligible": True, "reviewed_media": [media],
+                  "source_cadence": {"verified": True, "elapsed_seconds": 10.0,
+                                     "cameras": {k: {"verified": True, "distinct_source_frames": 150,
+                                                     "max_source_gap_ms": 100.0} for k in "AB"}},
                   "minimum_measured_source_fps": 15.0, "clips": [{"media": media, "video": str(cached),
                     "sha256": sha256_file(retained), "bounds": {"start_frame": 0, "end_frame": 149}}]})
     _write(raw, {"status": "SUCCESS", "structured_output": {"reviewed_all": True, "view_quality": "usable",
@@ -89,3 +92,40 @@ def test_reject_changed_media_or_diagnostic_membership(example):
     _write(diagnostic, {"sessions": [{"session_id": ids[0]}]})
     with pytest.raises(ValueError, match="diagnostic overlap"):
         batch(base, geometry, diagnostic, ids)
+
+
+def test_reject_inconsistent_source_clock(example):
+    base, geometry, diagnostic, ids, *_ = example
+    safe = base / f"safe-inspect-{ids[0]}.json"
+    item = json.loads(safe.read_bytes())
+    item["source_cadence"]["cameras"]["B"]["max_source_gap_ms"] = 10001
+    _write(safe, item)
+    with pytest.raises(ValueError, match="inconsistent source clock"):
+        batch(base, geometry, diagnostic, ids)
+    item["source_cadence"]["elapsed_seconds"] = 11.0
+    _write(safe, item)
+    with pytest.raises(ValueError, match="source elapsed clock differs"):
+        batch(base, geometry, diagnostic, ids)
+
+
+def test_explicit_tail_exclusion(example):
+    base, geometry, diagnostic, ids, manifest, decisions, label, *_ = example
+    cutoff = {ids[0]: 120}
+    for bad in ({ids[0]: 149}, {ids[0]: 1}, {"other": 120}):
+        with pytest.raises(ValueError, match="tail exclusion"):
+            batch(base, geometry, diagnostic, ids, end_frames=bad)
+    payload = batch(base, geometry, diagnostic, ids, end_frames=cutoff)
+    assert payload["sessions"][0]["decisions"][0]["end_frame"] == 120
+    _write(decisions, payload)
+    truth = json.loads(label.read_bytes())
+    interval = truth["hard_negative_intervals"][0]
+    interval["end_seconds"] = 8.0
+    interval["details"]["review_timing"]["source_end_frame"] = 120
+    _write(label, truth)
+    kwargs = dict(manifest=manifest, decisions=decisions, diagnostic_sha256=sha256_file(diagnostic))
+    with pytest.raises(ValueError, match="save decisions differ"):
+        batch(base, geometry, diagnostic, ids, **kwargs)
+    result = batch(base, geometry, diagnostic, ids, end_frames=cutoff, **kwargs)["sessions"][0]
+    assert result["independent_inspected_source_frame_bounds"] == [1, 148]
+    assert result["inspected_source_frame_bounds"] == [1, 120]
+    assert result["deferred_tail_source_frame_bounds"] == [121, 148]
