@@ -1,0 +1,21 @@
+{
+  "kind": "passage_observation_selection_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "771dc065e0095a990a06b98ee2a60f5e6e19e1337854d27a09adcb4563d5f659",
+    "coverage_receipt_sha256": "9d727f997a0fea0d3b711a7b0a25c46c77ecd28b65b579f0a0efce5943f2b2c5"
+  },
+  "scope": "96 consumed synthetic ideal-group scenes; geometry only, same feature definitions, four held camera families, fixed three seeds and 100 epochs per model; independent fit for each observation selection.",
+  "arms": [
+    "full",
+    "interior",
+    "pathlet_interior"
+  ],
+  "criterion": {
+    "minimum_exact_gain_interior_vs_pathlet": 4,
+    "maximum_fp_increase": 0,
+    "minimum_fn_reduction": 2
+  },
+  "decision_rule": "If the interior arm meets the gate, test individual silhouette raster evidence; if not, timestamp selection alone is insufficient under this geometry classifier. No real transfer based on this diagnostic.",
+  "result_path": "pipeline/passage/experiment/observation_selection_bound/output/v1.json"
+}
