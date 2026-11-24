@@ -1,0 +1,42 @@
+{
+  "kind": "passage_gait_transition_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/gait_transition/probe.py",
+  "result_path": "pipeline/passage/experiment/gait_transition/output/v1/v1.json",
+  "bindings": {
+    "helper_sha256": "553750f44368ed4fbce1732d338e7ba645566067dd225f0b210ffcf1219efdd8",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\inspection-view-workflow-v1-result-20261125.json": "efab53c54c8c586425bb040ef204b36e301fcb59081c100e83d2c9d5270637e3",
+      "pipeline\\passage\\benchmark\\receipts\\inspection-view-workflow-v1-freeze-20261125.json": "f5f530d5561614fde526fa9832b69f2258daa5d7266a76a39efa0fc7b4b002f8",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\render-spec.json": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\gait_transition\\output\\v1\\candidate-spec.json": "1340f06bfdb43069d50ebe37bc689caec0c8f35f9c13d686615b4ce46053665b",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\rendered\\render-manifest.json": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline\\passage\\training\\inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline\\passage\\training\\inspection_view.py": "5f164796213b8fa96ee8dc7ad563b7a372294e6248ecb591cec2c864910cfcfc",
+      "pipeline\\passage\\training\\assets\\human-motion\\catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\gait_transition\\renderer_trial.py": "74d9a648efbed802006e41630160c084ddce07c4b1eb21cde88eb9e354354fa7",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\gait_transition\\test_probe.py": "585a4cd4ed58136edb3765dc9497bdbef08e0426769467334b98918643fc074b",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6"
+    }
+  },
+  "cases": [
+    {
+      "name": "baseline",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/render-spec.json",
+      "spec_sha256": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13"
+    },
+    {
+      "name": "candidate",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/gait_transition/output/v1/candidate-spec.json",
+      "spec_sha256": "1340f06bfdb43069d50ebe37bc689caec0c8f35f9c13d686615b4ce46053665b"
+    }
+  ],
+  "original_manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+  "original_manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+  "scope": "One consumed corrected retreat, second actor, paired inspection-only renders; no training, real predictions, or installed-view change.",
+  "bet": "Replace frozen mid-stride holds with genuine authored idle and three-tick smooth start/stop blends; preserve walking during the turn. Source quality prerequisite for two-sided fragment association targeting 31/35 historical misses and 17 duplicate/wrong-direction FP, recoverable fraction unknown. Strongest competing explanation: straight walking action is intrinsically inadequate for tight curved turns.",
+  "gate": "All 89 mesh samples fully in frame; original XY roots within 1e-4 m and all nominal phases/timestamps unchanged; complete foot trajectories; candidate uses idle during stationary ticks and unchanged walk action on turn ticks 35-45. Compare unique stationary meshes and world ankle motion, ground-relative mesh minimum. Independent visual review of paired clips must find improved credible standing/start-stop and no introduced visible defects to retain blend; whole source requires credible turn and contact, otherwise reject source and switch to turn/contact-aware mechanism. Ankle head positions are proxies, not planted sole contact."
+}
