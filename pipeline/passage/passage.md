@@ -21,9 +21,15 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 
 ## Research checkpoint
 
-**Active bet: source diversity.** Test whether diverse camera layouts improve the unchanged compact joint model, targeting 17 duplicate/wrong-direction FP and 12 close-crossing FN in P065's reviewed errors. The [frozen plan](benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json) has 104 new training scenes (96 matched, 8 standalone negatives; 160 events) and 40 validation scenes (60 events). All 144 specs and swept-disk checks passed. [Rendering qualification](benchmark/receipts/joint-diverse-acquisition-qualification-v1-result-20261125.json) passed three crowded matched arms. Do not regenerate or select scenes based on predictions. Acquire all 144 before fitting. Compare historical 96, new matched 96, and expanded 200 training scenes on identical validation scenes. No accuracy improvement claimed.
+**Active bet: clipping-aware temporal transfer evidence.** The source-diversity comparison completed and failed its frozen gate. It targeted 17 duplicate/wrong-direction FP and 12 close-crossing FN in P065's reviewed errors. The [frozen plan](benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json) acquired 104 training and 40 validation scenes (160/60 events); [render qualification](benchmark/receipts/joint-diverse-acquisition-qualification-v1-result-20261125.json) and [acquisition result](benchmark/receipts/joint-diverse-acquisition-v1-result-20261125.json) bind the physical and observation evidence. [Comparison freeze](benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json) / [comparison result](benchmark/receipts/joint-diverse-comparison-v1-result-20261125.json).
 
-**Decision gate:** at least 56 TP, at most 2 FP and 4 FN, at least 34/40 exact scenes, zero standalone-negative FP and both simultaneous positive events matched within the frozen ±500 ms tolerance. If diversity fails, test physically normalized temporal or motion evidence instead of another threshold sweep. A passing fit must clear continuous-negative settlement tests and independent synthetic settled-event comparison against P065 before frozen real transfer.
+| Training source | TP / FP / FN | Exact scenes / 40 | Standalone negative FP | Simultaneous TP / 2 |
+| --- | --- | --- | --- | --- |
+| Historical 96 | 0 / 0 / 60 | 4 | 0 | 0 |
+| Diverse matched 96 | 20 / 4 / 40 | 8 | 1 | 2 |
+| Expanded 200 | 18 / 2 / 42 | 7 | 1 | 1 |
+
+The unchanged gate required TP >= 56, FP <= 2, FN <= 4, exact >= 34, zero standalone-negative FP and both simultaneous events matched within 500 ms. No arm passed. Source diversity helped relative to the historical compact arm but did not solve the problem; additional volume did not improve recall. Do not transfer these models to real footage or repeat the same fit. Use consumed training evidence to test whether clipping-aware motion and anonymous episode association recover physical transfer state; qualify matched true returns and reserve independent layouts for a successor. A successor must clear continuous-negative settlement and an independent synthetic settled comparison against P065 before frozen real transfer.
 
 **Decision evidence:** these diagnostics use consumed historical or completed training scenes, not fresh validation. Reuse `benchmark.mask_audit_evidence` for visibility/credit audits; keep privileged actor truth outside model inputs.
 
@@ -35,53 +41,19 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 | [Floor projection](benchmark/receipts/joint-diverse-training-floor-projection-audit-20261125.json): near the partition, owned/predicted mask bottoms have median longitudinal errors of 1.27/1.24 m. [Upper silhouette](benchmark/receipts/joint-diverse-training-upper-silhouette-projection-audit-20261125.json): privileged height/lateral-plane projections give 0.11–0.13 m median errors on nine scenes, but both misclassify the deciding retreat's opposite-view exposure and do not improve signed-side error over camera role. | Reject single-frame projected side as sufficient transfer state. Prefer clipping-aware temporal evidence; include repeated genuine reversals. Synthetic camera assumptions only, not installed calibration. |
 | [Empty-rate](benchmark/receipts/joint-physical-field-v1-empty-rate-audit-20261125.json) / [static occupied](benchmark/receipts/joint-physical-field-v1-static-occupied-audit-20261125.json): historical unbounded rates project 17–61 compact and 0–35 spatial false events per 102 empty minutes; 35/72 occupied snapshot/ensemble pairs project false events (max 311). | A passing fit needs finite motion-supported settlement and continuous synthetic empty/occupied negatives, genuine crossing gaps and moving retreats. Projections, not real replay. No arbitrary clip resets or tuning from consumed audits. |
 
-### Resume the active experiment
+### Resume research
 
-From the Laptop repository root, check the lock before launching anything:
-
-~~~powershell
-.\dev.ps1 passage-job joint-diverse-acquisition-v1
-.\.venv\Scripts\python.exe -m pipeline.passage.experiment.joint_diverse_curriculum.compare --prepare
-~~~
-
-`--prepare` counts source/observation checkpoints until acquisition completes, then verifies the committed comparison helper and exact manifest membership, binds five hashes and writes the comparison freeze. It never fits or overwrites a freeze; if one already exists, inspect it and use `passage-job joint-diverse-comparison-v1` instead. Actual source and mask bytes are verified during loading.
-
-If status says `follow_existing`, inspect the existing owner's logs rather than launch another process. The latest redirected logs can be found with:
+The diversity comparison is closed. Check its result and lock before launching anything:
 
 ~~~powershell
-$out = 'pipeline/passage/experiment/joint_diverse_curriculum/output'
-$log = Get-ChildItem -LiteralPath $out -Filter 'acquisition-resume-*.stdout.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($log) {
-    Get-Content -LiteralPath $log.FullName -Tail 10
-    Get-Content -LiteralPath ($log.FullName.Replace('.stdout.log', '.stderr.log')) -Tail 10
-}
+.\dev.ps1 passage-job joint-diverse-comparison-v1
 ~~~
 
-If `read_result`, inspect the result before any further launch. Only if `ready_to_run` and no heavy owner is active, resume acquisition using the [acquisition freeze](benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json):
+The raw result is `experiment/joint_diverse_curriculum/output/comparison.json` relative to Passage; per-arm `comparison/<arm>/result.json` and seed weights are under the same output directory. Retain all checkpoints and frozen inputs. Do not rerun a completed experiment. The previous acquisition and comparison launch commands are recoverable from `git show cf959425:pipeline/passage/passage.md`; the [acquisition freeze](benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json) and [preparation qualification](benchmark/receipts/joint-diverse-comparison-preparation-workflow-20261125.json) retain the exact contracts. The interrupted acquisition resumed under the scientific guard and completed all 144 scenes. [Measured optimization trial](benchmark/receipts/joint-diverse-feature-fastpath-workflow-20261125.json): the faster bit-identical feature extraction saved too little to justify changing frozen dependencies.
 
-~~~powershell
-$base = 'pipeline/passage/experiment/joint_diverse_curriculum'
-$h = "$base/acquire.py"
-$f = 'pipeline/passage/benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json'
-$r = "$base/output/acquisition.json"
-.\dev.ps1 validate passage-experiment --helper $h --receipt $f
-if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
-$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
-$log = "$base/output/acquisition-resume-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-Start-Process -FilePath $python -ArgumentList @('-m','pipeline.passage.benchmark.scientific_run','--action','joint-diverse-acquisition-v1','--helper',$h,'--receipt',$f,'--result',$r,'--',$python,'-m','pipeline.passage.experiment.joint_diverse_curriculum.acquire','--result',$r) -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -RedirectStandardOutput "$log.stdout.log" -RedirectStandardError "$log.stderr.log" -PassThru
-~~~
+For the next experiment, use `passage-job ACTION`, run the helper and receipt preflight with `dev.ps1 validate passage-experiment`, commit the freeze, and start only one guarded scientific job. The direct guarded Python `Start-Process` method in the historical handoff survives attached-session interruptions; use its stdout/stderr logs and `heavy_job.process_tree` to check actual child activity. Tree CPU time is a live snapshot, not an epoch count, and can decrease when children exit. [Live workflow trial](benchmark/receipts/passage-job-process-tree-workflow-20261125.json).
 
-This uses the same scientific guard as `passage-run`. The attached run stopped after 721.6 s without traceback; 17 checkpoints survived. A separate PowerShell `-File dev.ps1 ... --` launch failed argument parsing; direct guarded Python resumed successfully. Check the lock owner and stdout/stderr, not just the launcher PID. `passage-job` now reports a best-effort live `heavy_job.process_tree` snapshot with elapsed time, descendant PIDs, summed live CPU time and memory. Compare successive snapshots when logs are silent. The lock owner waits on its child; its CPU alone is misleading. Tree telemetry is not an epoch count, omits exited processes, and is null if unavailable. [Live workflow trial](benchmark/receipts/passage-job-process-tree-workflow-20261125.json). The resumed process completed all 144 scenes. [Acquisition result](benchmark/receipts/joint-diverse-acquisition-v1-result-20261125.json) binds the complete manifest, physical truth and observation hashes. The [comparison freeze](benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json) is published; check its job status before fitting. [Workflow trial](benchmark/receipts/joint-diverse-comparison-preparation-workflow-20261125.json).
-
-After `--prepare` publishes the comparison freeze, run:
-
-~~~powershell
-$base = 'pipeline/passage/experiment/joint_diverse_curriculum'
-$f = 'pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json'
-.\dev.ps1 validate passage-experiment --helper "$base/compare.py" --test "$base/test_compare.py" --receipt $f
-~~~
-
-On a passing preflight, commit and push the freeze, then launch with the same guarded runner: action `joint-diverse-comparison-v1`, helper `$base/compare.py`, receipt `$f`, result `$base/output/comparison.json`, child module `pipeline.passage.experiment.joint_diverse_curriculum.compare` (no child `--result` flag). Check status before launch. Preserve the exact `compact_control.py` bytes and completed evidence. [Measured optimization trial](benchmark/receipts/joint-diverse-feature-fastpath-workflow-20261125.json): rendering dominates the measured acquisition phases; a bit-identical faster feature extractor saves too little to justify changing a frozen dependency.
+Pending confirmation handoff: the first two clock-selected Nov 18 recordings (`20261118_080630_9234d1d6`, `20261118_082328_3c910f5a`) have safe inspection files and nonempty independent raw review results in `review/output/blind-20261124/`. Read and adjudicate those reviews before further pulls; no truth saved yet. Preserve the original cohort and keep confirmation predictions unopened.
 
 **Fresh curriculum handoff:** use active training primitives, not imports from retired trials.
 

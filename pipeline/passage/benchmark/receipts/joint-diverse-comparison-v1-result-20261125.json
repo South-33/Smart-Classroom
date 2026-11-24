@@ -1,0 +1,166 @@
+{
+  "kind": "passage_joint_diverse_comparison_v1_result",
+  "date": "2026-11-25",
+  "decision": "gate_failed_change_evidence",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison.json",
+  "result_sha256": "5bbd199b9f648714152cae8b659b0910a40d587b874c6a7706d7dcc67feecfdb",
+  "freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+  "bindings": {
+    "helper_sha256": "492fb1c656775ac2b193636339eed8d9d2003a7677453d3a8122f63c36ceef21",
+    "control_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+    "historical_freeze_sha256": "c2e83d8fdf0a3ecd293f923d83abcc6cadad83423077285b44831c98e83837a0",
+    "acquisition_freeze_sha256": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+    "acquisition_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9"
+  },
+  "results": {
+    "historical_96": {
+      "summary": {
+        "exact": 4,
+        "fp": 0,
+        "fn": 60,
+        "event_counts": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 60
+        },
+        "event_precision": 0.0,
+        "event_recall": 0.0,
+        "standalone_negative_fp": 0,
+        "simultaneous_tp": 0,
+        "checks": {
+          "tp": false,
+          "fp": true,
+          "fn": false,
+          "exact": false,
+          "standalone_negative": true,
+          "simultaneous": false
+        },
+        "passed": false
+      },
+      "checkpoint": "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\comparison\\historical_96\\result.json",
+      "checkpoint_sha256": "f36eb701c2ca6dfe4ad5c5bca75d2a04c3520584a559910fc8c7ac48f04988e9",
+      "weight_bindings": [
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/historical_96/seed-17.pt",
+          "sha256": "7b4399b4a33cff84ae50cbb371e79f235be51e1d07d10a23e3a41354cce87056"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/historical_96/seed-29.pt",
+          "sha256": "b0d884bf8b772832bfba2e903443d65557160452e9a7733c33ae2649f3645486"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/historical_96/seed-43.pt",
+          "sha256": "e961d9b1612cc871d156bd227a87959757799bcbe5f9cd4b00536fb49d0780e8"
+        }
+      ],
+      "run_binding": {
+        "freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+        "torch": "2.14.1+cu130",
+        "device": "cuda:0"
+      }
+    },
+    "matched_96": {
+      "summary": {
+        "exact": 8,
+        "fp": 4,
+        "fn": 40,
+        "event_counts": {
+          "tp": 20,
+          "fp": 4,
+          "fn": 40
+        },
+        "event_precision": 0.8333333333333334,
+        "event_recall": 0.3333333333333333,
+        "standalone_negative_fp": 1,
+        "simultaneous_tp": 2,
+        "checks": {
+          "tp": false,
+          "fp": false,
+          "fn": false,
+          "exact": false,
+          "standalone_negative": false,
+          "simultaneous": true
+        },
+        "passed": false
+      },
+      "checkpoint": "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\comparison\\matched_96\\result.json",
+      "checkpoint_sha256": "1d7198bb9c0abce18c6dc65358795933a9fc71547cc0f10806880665ffacee83",
+      "weight_bindings": [
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/matched_96/seed-17.pt",
+          "sha256": "875f675828b592b2d652c42c9c98869f6e4c6f4d14f917026b94e8c37bf47298"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/matched_96/seed-29.pt",
+          "sha256": "4da00ff3cff3e09c56f02896fc60de31d213498a79c89acc2c55a94a23ed808d"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/matched_96/seed-43.pt",
+          "sha256": "04c3482060cad6a36cdc9bc53e8b4268e9ac73d3aa7f48841e326309597c8edb"
+        }
+      ],
+      "run_binding": {
+        "freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+        "torch": "2.14.1+cu130",
+        "device": "cuda:0"
+      }
+    },
+    "expanded_200": {
+      "summary": {
+        "exact": 7,
+        "fp": 2,
+        "fn": 42,
+        "event_counts": {
+          "tp": 18,
+          "fp": 2,
+          "fn": 42
+        },
+        "event_precision": 0.9,
+        "event_recall": 0.3,
+        "standalone_negative_fp": 1,
+        "simultaneous_tp": 1,
+        "checks": {
+          "tp": false,
+          "fp": true,
+          "fn": false,
+          "exact": false,
+          "standalone_negative": false,
+          "simultaneous": false
+        },
+        "passed": false
+      },
+      "checkpoint": "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\comparison\\expanded_200\\result.json",
+      "checkpoint_sha256": "0516f49a2e035e63cce0dd905eb5da351ff6d7bb0cd5b500b846dc9fbf3078f8",
+      "weight_bindings": [
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/expanded_200/seed-17.pt",
+          "sha256": "5e30e4cf918624c4b5188ed02caca7c516150fec6f435ccf65f60e84c4334389"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/expanded_200/seed-29.pt",
+          "sha256": "900741334671e03ca10f2dbe8d6044effc1087b7d27464b1469c8bdbab40f04f"
+        },
+        {
+          "path": "pipeline/passage/experiment/joint_diverse_curriculum/output/comparison/expanded_200/seed-43.pt",
+          "sha256": "4c0ccba083ef5be180565badef338a5a065436336292b8895304e8f10146acca"
+        }
+      ],
+      "run_binding": {
+        "freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+        "torch": "2.14.1+cu130",
+        "device": "cuda:0"
+      }
+    }
+  },
+  "passed": [],
+  "guard_stdout_sha256": "2ebf23aef22aac440a30c3c97e29a0ccb1f184ebbcdeb569e9f4113f752326b4",
+  "validation": {
+    "scenes": 40,
+    "truth_events": 60
+  },
+  "next_action": "Reject source diversity alone as sufficient for this compact field. Test clipping-aware temporal transfer evidence on synthetic training scenes; use new independent validation for any successor. No real transfer or another volume/threshold sweep.",
+  "limits": [
+    "Verified three checkpoint hashes, nine seed-weight hashes, frozen input bindings and reproduced saved-row aggregate summaries without refitting. This is a synthetic event-rate comparison, not a settled P065 comparison.",
+    "The comparison consumes its validation population; do not use it as fresh independent confirmation of a later candidate. No real predictions opened."
+  ]
+}
