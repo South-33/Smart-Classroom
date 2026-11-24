@@ -1,0 +1,136 @@
+{
+  "kind": "passage_curved_return_qualification_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/curved_return_qualification/probe.py",
+  "result_path": "pipeline/passage/experiment/curved_return_qualification/output/v1.json",
+  "bindings": {
+    "helper_sha256": "52fedd33c267515a582ea1f73ad80fd0bb5d1918874d55a7eeb730491ca61cc9",
+    "plan_sha256": "14fa3848f9c6b8e55e67818ea406e19459d73c70df0607d97b6943b0c0a5fe0f",
+    "files": {
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/dense_endpoint_inputs.py": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\joint_diverse_curriculum\\acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\joint_diverse_curriculum\\plan.py": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+      "pipeline\\passage\\benchmark\\receipts\\joint-return-training-draft-preflight-20261125.json": "85ef15c7df9010481d846afc2de308b9555670ee0f677715c8f749fa68420c34",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\return-draft-v1\\plan.json": "219aaa8db0b2b6f1d87fd721101fd05ad82f8e3f30292375fc855651d201e625",
+      "pipeline\\passage\\benchmark\\receipts\\joint-diverse-acquisition-v1-freeze-20261125.json": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+      "pipeline\\passage\\benchmark\\receipts\\joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline\\passage\\training\\source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline\\passage\\experiment\\curved_return_qualification\\test_probe.py": "c79be6c97260884e653d93c3e3295e5882a4d6d62f9ca7750847b70fcc94f8ad",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/retreat/render-spec.json": "ebf119d2c8ca2c4579f8b621c248504a0769b8e4c984f36421834e286339d6b6",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-25cm/render-spec.json": "17d606c6ce69e0e634a965bc2db76c1a5f28667066623e015021fcfe971bcf24",
+      "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-45cm/render-spec.json": "c7773bd1fa240dac0b69feda6119f94372eda1ff04251ae4e536cdba91e97b22"
+    }
+  },
+  "scope": {
+    "group": "train-05-return",
+    "split": "train",
+    "arms": [
+      {
+        "group": "train-05-return",
+        "arm": "retreat",
+        "split": "train",
+        "events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.45779
+          }
+        ],
+        "clearance": {
+          "min_wall_m": 0.2312487182532043,
+          "min_pair_m": 0.6125508776371369
+        },
+        "max_speed_m_s": 1.1,
+        "max_heading_step_deg": 22.500001222289022,
+        "return_gap_ms": null,
+        "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/retreat/render-spec.json",
+        "spec_sha256": "ebf119d2c8ca2c4579f8b621c248504a0769b8e4c984f36421834e286339d6b6"
+      },
+      {
+        "group": "train-05-return",
+        "arm": "return-25cm",
+        "split": "train",
+        "events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4505.405915
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.45779
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5509.509666
+          }
+        ],
+        "clearance": {
+          "min_wall_m": 0.21000100000000008,
+          "min_pair_m": 0.6125508776371369
+        },
+        "max_speed_m_s": 1.1,
+        "max_heading_step_deg": 33.75001250056958,
+        "return_gap_ms": 1004.1037509999996,
+        "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-25cm/render-spec.json",
+        "spec_sha256": "17d606c6ce69e0e634a965bc2db76c1a5f28667066623e015021fcfe971bcf24"
+      },
+      {
+        "group": "train-05-return",
+        "arm": "return-45cm",
+        "split": "train",
+        "events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4360.961326
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.45779
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5653.954254
+          }
+        ],
+        "clearance": {
+          "min_wall_m": 0.21000100000000008,
+          "min_pair_m": 0.6125508776371369
+        },
+        "max_speed_m_s": 1.1,
+        "max_heading_step_deg": 39.375020720384484,
+        "return_gap_ms": 1292.9929280000006,
+        "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-45cm/render-spec.json",
+        "spec_sha256": "c7773bd1fa240dac0b69feda6119f94372eda1ff04251ae4e536cdba91e97b22"
+      }
+    ],
+    "excursion_window_ms": [
+      3757.4577909129757,
+      6257.457790912976
+    ]
+  },
+  "bet": "Motion-supported completion may reduce duplicate/wrong-direction counts and preserve close crossings. Real diagnostic pools: 17 FP and 12 FN, not guaranteed gains. Strongest alternative: clipped and missing observations cannot distinguish physical traversal from retreat or fragmented motion, even with oracle grouping.",
+  "gate": "Render all three exact arms; physical root and event agreement and visible instance-mask integrity must pass. Separately inspect synchronized native frames in temporal order for credible curved gait, foot contact, no implausible mesh penetration or sliding, and visible evidence of retreat/return motion; defer or reject if hidden or ambiguous. Require the target turn to be visually qualified, not merely present in renderer truth. If failed, change the source or observation representation before another fit. If passed, test source-bound segmentation and motion-supported completion on training-only controls, including one-sided arrival negatives. No model fit or score in this run.",
+  "limits": [
+    "Walk loop along a curved root path, no dedicated turning animation; source realism not established by clearance or root agreement. Common excursion duration but different speed and path length by arm. This is source qualification, not independent validation or an accuracy result."
+  ]
+}
