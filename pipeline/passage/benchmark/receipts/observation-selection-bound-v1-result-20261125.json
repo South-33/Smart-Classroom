@@ -1,0 +1,159 @@
+{
+  "kind": "passage_observation_selection_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "observation_selection_information_gate_pass",
+  "freeze_sha256": "563d1f623add6eb36304ed5c743e83a58a87e244b1220fb74d982e0668d5c529",
+  "result_sha256": "1649ae75feb66af4ea9d462eb9c7c92c6a81bd832465aead9c0db79714153c6f",
+  "result_path": "pipeline/passage/experiment/observation_selection_bound/output/v1.json",
+  "scope": "consumed synthetic ideal-group geometry selection ablation, independent models per arm; truth peer anchors for diagnostic only",
+  "cache_digests": {
+    "absolute_mask": "df378c6d8adb4afa94ab6405865ad9bb877664b03d84df3f9d97ba64304fda20",
+    "pathlet": "f7513ecdb94a891b10343246903202ca6f5f089e81778065a091a65d32c663b8",
+    "state": "8c65560645c8bddbbdcf5b5d92c086f8266e49a90aa2f634c86e9f5ccc7e3c21"
+  },
+  "source_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+  "acceptance_pass": true,
+  "summary": {
+    "full": {
+      "summary": {
+        "exact": 82,
+        "fp": 0,
+        "fn": 15
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0
+        },
+        "narrow": {
+          "exact": 12,
+          "fp": 0,
+          "fn": 13
+        },
+        "outside_oblique": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2
+        },
+        "wide": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "by_arm": {
+        "counterflow": {
+          "exact": 24,
+          "fp": 0,
+          "fn": 9
+        },
+        "positive": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3
+        },
+        "retreat": {
+          "exact": 29,
+          "fp": 0,
+          "fn": 3
+        }
+      }
+    },
+    "interior": {
+      "summary": {
+        "exact": 78,
+        "fp": 0,
+        "fn": 19
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2
+        },
+        "narrow": {
+          "exact": 13,
+          "fp": 0,
+          "fn": 12
+        },
+        "outside_oblique": {
+          "exact": 21,
+          "fp": 0,
+          "fn": 3
+        },
+        "wide": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "by_arm": {
+        "counterflow": {
+          "exact": 23,
+          "fp": 0,
+          "fn": 10
+        },
+        "positive": {
+          "exact": 25,
+          "fp": 0,
+          "fn": 7
+        },
+        "retreat": {
+          "exact": 30,
+          "fp": 0,
+          "fn": 2
+        }
+      }
+    },
+    "pathlet_interior": {
+      "summary": {
+        "exact": 71,
+        "fp": 0,
+        "fn": 28
+      },
+      "by_family": {
+        "inside_oblique": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 2
+        },
+        "narrow": {
+          "exact": 14,
+          "fp": 0,
+          "fn": 12
+        },
+        "outside_oblique": {
+          "exact": 18,
+          "fp": 0,
+          "fn": 7
+        },
+        "wide": {
+          "exact": 17,
+          "fp": 0,
+          "fn": 7
+        }
+      },
+      "by_arm": {
+        "counterflow": {
+          "exact": 22,
+          "fp": 0,
+          "fn": 12
+        },
+        "positive": {
+          "exact": 21,
+          "fp": 0,
+          "fn": 12
+        },
+        "retreat": {
+          "exact": 28,
+          "fp": 0,
+          "fn": 4
+        }
+      }
+    }
+  },
+  "next_action": "Test single-frame predicted silhouettes with ideal synthetic actor grouping; retain observations that cannot form three-frame pathlets. Require a fresh synthetic settled-event comparison and runtime-feasible grouping before any real transfer.",
+  "limitations": "Count-only diagnostic, independent fit per arm, synthetic peer anchor and actor assignment are oracle inputs. No comparison to deployed settled event metrics. Geometry-only result isolates selection, not raster content.",
+  "production_action": "none_P065_retained"
+}
