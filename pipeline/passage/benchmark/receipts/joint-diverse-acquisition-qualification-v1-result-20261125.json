@@ -1,0 +1,33 @@
+{
+  "kind": "passage_joint_diverse_acquisition_qualification_v1_result",
+  "date": "2026-11-25",
+  "decision": "qualification_pass_acquire_frozen_curriculum",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/qualification.json",
+  "result_sha256": "8bec0e264f4e9f943cbd139a87c3c7a2e564ec0a721e7b0d848ecc7424754e4c",
+  "bindings": {
+    "helper_sha256": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+    "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca"
+  },
+  "summary": {
+    "group": "train-29",
+    "scenes": 3,
+    "physical_events": 5,
+    "camera_frames": 534,
+    "actor_mask_files": 3204,
+    "visible_actor_camera_frames": 1083,
+    "predicted_masks": 1080,
+    "max_root_xy_error_m": 0.00000018867962290663802,
+    "simultaneous_positive_target_mass": 2,
+    "renderer_total_seconds": 174.24619569999523
+  },
+  "checks": {
+    "frozen_spec_hashes": true,
+    "rendered_truth": true,
+    "visible_mask_integrity": true,
+    "source_bound_observations": true,
+    "fresh_compact_input_smoke": true
+  },
+  "interpretation": "Sampled RGB contact sheet shows the intended matched before/after differences; the two crossing actors can be out of view at the physical crossing frame. Valid source and prediction cache coverage are not evidence of segmentation accuracy or real transfer.",
+  "next_action": "Acquire all 144 frozen scenes with scene checkpoints, including the three already qualified arms; bind acquisition.json before fitting the exact recovered compact control on historical 96, new matched 96, and expanded 200 training scenes against the same 40 validation scenes.",
+  "production_action": "none_P065_retained"
+}
