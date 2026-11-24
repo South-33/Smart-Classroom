@@ -1,0 +1,1832 @@
+{
+  "schema_version": 1,
+  "kind": "passage_historical_actual_settlement_attempt_diagnostic",
+  "date": "2026-11-24",
+  "decision": "separate_expired_proposals_prioritize_isolated_count_cap_test",
+  "source_revision": "5f6960f6200d6c70b7994ef063adc7b0974b0dcc",
+  "helper_sha256": "2b61c5e09e63484a2ec7018f4ffe784117df328d7f5e19994e8259fdd8d38414",
+  "matcher_source_sha256": "3934d4903467b714e172770de777c24f3aee33252f6a11744c96e2090565166b",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+  "full_local_trace_sha256": "1372dfb1e91dbfed19bafd5ec37c38d321030ead22c95411a22f10d909d2d63e",
+  "source_receipt_sha256": "53dc58cbd08a44fafe210561d47dd8dc23ffe4f10239ce5f1127f6b80d8cf133",
+  "method": "Laptop only. Observe the original _cross_camera_support_pair and _record_support function execution with Python line tracing scoped to these calls; read actual in-window edge filtering, remaining capacity, ordering and veto branches, and drained local lifecycle edges with raw and capped counts. Return the original results unchanged. Match historical expired proposals by direction, confidence, evidence time and decision/expiry interval. Seven target sessions plus four shortest (inference_total, then session ID) other aggregate sessions containing a TP and reviewed negatives. Verify exact parity for stored per-session metric fields except derived F1, event outcomes, missed IDs, score/support/observation diagnostics and runtime fields except inference_seconds. No real parameters selected or candidate evaluated.",
+  "summary": {
+    "sessions": 11,
+    "parity_sessions": 11,
+    "attempts": 418,
+    "target_attempts": 230,
+    "expired_proposals": 7,
+    "cause_counts": {
+      "no_in_window_destination": 3,
+      "motion_veto": 2,
+      "destination_capacity_consumed": 2
+    },
+    "metrics": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 7,
+      "unlabelled_emitted_events": 3
+    },
+    "elapsed_seconds": 8.780661299999338,
+    "hidden_raw_count_rise_cases": 2,
+    "early_destination_case": 1
+  },
+  "session_summaries": [
+    {
+      "session": "20260923_083353_8a514ddc",
+      "role": "target",
+      "truth_sha256": "d450ebcf918167ea7dc7c3d4822b8362a1142f58cd37117734bd898db16753f3",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_destination": 33
+      }
+    },
+    {
+      "session": "20260928_152835_778c690d",
+      "role": "target",
+      "truth_sha256": "9adf98b28785217976a6a349b00b15b949ca7e1c0437a74087a55f42327dc5af",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": 0.666667,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 0.5,
+        "tp": 1,
+        "truth_events": 2,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_source": 32,
+        "accepted": 1,
+        "motion_veto": 33
+      }
+    },
+    {
+      "session": "20260929_082205_ad0ff099",
+      "role": "target",
+      "truth_sha256": "fb28a4df88f485f95736cb8fda9abfd1e59948f2d86ce6a3d8e823631b9397c4",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_destination": 32
+      }
+    },
+    {
+      "session": "20261005_152424_5f99520e",
+      "role": "target",
+      "truth_sha256": "db4ed65fb4b21b4bab5f6ca286a4c6a7ccea9589cb47455491e72b28db8a423e",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "motion_veto": 33
+      }
+    },
+    {
+      "session": "20261005_164556_bc8a1c23",
+      "role": "target",
+      "truth_sha256": "838d17586f1e55e13881aebc2c0c44adf8f2a15337bb43cc82ffbbce55867de9",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 1,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_destination": 23,
+        "accepted": 1,
+        "destination_capacity_consumed": 32
+      }
+    },
+    {
+      "session": "20261005_171914_bebe12f5",
+      "role": "target",
+      "truth_sha256": "b972c0d788c0d638559a00fdd5891c4a25b5315f4d0f8848cdcd4db319b9191e",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 1,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_destination": 63,
+        "accepted": 1,
+        "destination_capacity_consumed": 33
+      }
+    },
+    {
+      "session": "20261105_073819_8e1d2510",
+      "role": "target",
+      "truth_sha256": "e1d23bbdf2ee58c57d798e3e2bfb580b7fde4aeb3660545dda75aa546647c25a",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 0,
+        "f1": null,
+        "fn": 1,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": null,
+        "recall": 0.0,
+        "tp": 0,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "no_in_window_destination": 34
+      }
+    },
+    {
+      "session": "20261102_144351_d3a3d033",
+      "role": "control",
+      "truth_sha256": "5914fa4e833886cf2d58b70adc11c2eda6071957b0e986c4789a56145a068b79",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "accepted": 1
+      }
+    },
+    {
+      "session": "20261102_141656_b6f7b723",
+      "role": "control",
+      "truth_sha256": "729dc563136308592ed7e8a5fbb6adeed5e0e29e29e22a8ee9351dfff118fa63",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 2,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 1,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "accepted": 2,
+        "no_in_window_destination": 28
+      }
+    },
+    {
+      "session": "20261102_141526_71d39be0",
+      "role": "control",
+      "truth_sha256": "51c746fd919560da43ab0cf429f2fdc453bce57e854d7d6bd68ed3ed771fe933",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "accepted": 1,
+        "no_in_window_destination": 34
+      }
+    },
+    {
+      "session": "20260923_073724_9ebf650c",
+      "role": "control",
+      "truth_sha256": "d24636b982ff2d24469667a78832e8cb0481d59ebcd9ce3da8170d16f26d3066",
+      "metrics": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 0,
+        "emitted_events": 1,
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision_on_reviewed_event_coverage": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "wrong_direction": 0
+      },
+      "parity": true,
+      "reason_counts": {
+        "accepted": 1
+      }
+    }
+  ],
+  "target_proposals": [
+    {
+      "session": "20260923_083353_8a514ddc",
+      "truth_sha256": "d450ebcf918167ea7dc7c3d4822b8362a1142f58cd37117734bd898db16753f3",
+      "previous_destination_owners": [],
+      "event": "entry-00000067-00002133",
+      "proposal": {
+        "direction": "entry",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.661365,
+        "evidence_timestamp_ms": 1172.149,
+        "decision_timestamp_ms": 1905.555
+      },
+      "expired_at_ms": 4205.822,
+      "attempt_count": 33,
+      "reasons": {
+        "no_in_window_destination": 33
+      },
+      "last_attempt": {
+        "direction": "entry",
+        "evidence_ms": 1172.149,
+        "now_ms": 4139.508,
+        "confidence": 0.661365,
+        "filters": [
+          {
+            "in_window": 4,
+            "available": 4,
+            "edges": [
+              [
+                5,
+                401.567,
+                2,
+                2
+              ],
+              [
+                6,
+                538.304,
+                1,
+                1
+              ],
+              [
+                7,
+                670.798,
+                1,
+                1
+              ],
+              [
+                8,
+                871.236,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "first_attempt": {
+        "direction": "entry",
+        "evidence_ms": 1172.149,
+        "now_ms": 1905.555,
+        "confidence": 0.661365,
+        "filters": [
+          {
+            "in_window": 4,
+            "available": 4,
+            "edges": [
+              [
+                5,
+                401.567,
+                2,
+                2
+              ],
+              [
+                6,
+                538.304,
+                1,
+                1
+              ],
+              [
+                7,
+                670.798,
+                1,
+                1
+              ],
+              [
+                8,
+                871.236,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "outside",
+          "track_id": 1648,
+          "start_frame": 1,
+          "end_frame": 12
+        },
+        {
+          "camera": "inside",
+          "track_id": 2999,
+          "start_frame": 0,
+          "end_frame": 68
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 3,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 1647,
+          "endpoint_vh_750": 0.0,
+          "kind": "departure",
+          "origin": "masked_one_for_one_local_replacement",
+          "role": "outside",
+          "timestamp_ms": 204.336
+        },
+        {
+          "capacity": 2,
+          "edge_id": 5,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 401.567
+        },
+        {
+          "capacity": 1,
+          "edge_id": 6,
+          "endpoint_abs_normalized_vx_750": 0.160627,
+          "endpoint_observed_span_ms": 441.458,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 1645,
+          "endpoint_vh_750": -0.417806,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 538.304
+        },
+        {
+          "capacity": 1,
+          "edge_id": 7,
+          "endpoint_abs_normalized_vx_750": 0.04627,
+          "endpoint_observed_span_ms": 466.419,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 1648,
+          "endpoint_vh_750": 1.423348,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 670.798
+        },
+        {
+          "capacity": 1,
+          "edge_id": 8,
+          "endpoint_abs_normalized_vx_750": 0.032709,
+          "endpoint_observed_span_ms": 733.536,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 1648,
+          "endpoint_vh_750": 0.964461,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 871.236
+        }
+      ],
+      "destination_arrivals": [],
+      "settled_outcomes": [],
+      "raw_inside_rises_hidden_by_cap": [
+        {
+          "role": "inside",
+          "ms": 838.169,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 16,
+          "previous_raw_count": 14,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 1872.149,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 11,
+          "previous_raw_count": 10,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 1970.887,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 11,
+          "previous_raw_count": 10,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 3205.131,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 9,
+          "previous_raw_count": 8,
+          "arrivals": [],
+          "departures": []
+        }
+      ],
+      "earlier_inside_arrivals": []
+    },
+    {
+      "session": "20260928_152835_778c690d",
+      "truth_sha256": "9adf98b28785217976a6a349b00b15b949ca7e1c0437a74087a55f42327dc5af",
+      "previous_destination_owners": [],
+      "event": "entry-00275000-00276600",
+      "proposal": {
+        "direction": "entry",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.811606,
+        "evidence_timestamp_ms": 278555.942,
+        "decision_timestamp_ms": 279322.64
+      },
+      "expired_at_ms": 281593.428,
+      "attempt_count": 33,
+      "reasons": {
+        "motion_veto": 33
+      },
+      "last_attempt": {
+        "direction": "entry",
+        "evidence_ms": 278555.942,
+        "now_ms": 281526.273,
+        "confidence": 0.811606,
+        "filters": [
+          {
+            "in_window": 1,
+            "available": 1,
+            "edges": [
+              [
+                26,
+                278254.706,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                27,
+                278455.111,
+                1,
+                1
+              ],
+              [
+                29,
+                278721.392,
+                1,
+                1
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "motion_veto": 2
+        },
+        "veto_pairs": [
+          [
+            "motion_veto",
+            26,
+            27
+          ],
+          [
+            "motion_veto",
+            26,
+            29
+          ]
+        ],
+        "pair": null,
+        "reason": "motion_veto"
+      },
+      "first_attempt": {
+        "direction": "entry",
+        "evidence_ms": 278555.942,
+        "now_ms": 279322.64,
+        "confidence": 0.811606,
+        "filters": [
+          {
+            "in_window": 1,
+            "available": 1,
+            "edges": [
+              [
+                26,
+                278254.706,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                27,
+                278455.111,
+                1,
+                1
+              ],
+              [
+                29,
+                278721.392,
+                1,
+                1
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "motion_veto": 2
+        },
+        "veto_pairs": [
+          [
+            "motion_veto",
+            26,
+            27
+          ],
+          [
+            "motion_veto",
+            26,
+            29
+          ]
+        ],
+        "pair": null,
+        "reason": "motion_veto"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "outside",
+          "track_id": 6,
+          "start_frame": 4096,
+          "end_frame": 4128
+        },
+        {
+          "camera": "inside",
+          "track_id": 14,
+          "start_frame": 4132,
+          "end_frame": 4181
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 26,
+          "endpoint_abs_normalized_vx_750": 1.540269,
+          "endpoint_observed_span_ms": 2199.44,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 6,
+          "endpoint_vh_750": -1.864069,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 278254.706
+        }
+      ],
+      "destination_arrivals": [
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 27,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 14,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "inside",
+          "timestamp_ms": 278455.111
+        },
+        {
+          "capacity": 1,
+          "edge_id": 29,
+          "kind": "arrival",
+          "role": "inside",
+          "timestamp_ms": 278721.392
+        }
+      ],
+      "settled_outcomes": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 178846.596,
+          "evidence_ids": [
+            "20260928_152835_778c690d:joint-scene:primary:0:0"
+          ],
+          "evidence_timestamps_ms": [
+            178078.736
+          ],
+          "matched_truth_event_id": "exit-00176000-00177067",
+          "negative_matches": [],
+          "outcome": "tp",
+          "positive_matches": [
+            "exit-00176000-00177067"
+          ],
+          "review_edge_tolerance_ms": 66.666667,
+          "settlement": "joint_scene",
+          "status": "positive_candidate",
+          "wrong_direction_matches": []
+        }
+      ]
+    },
+    {
+      "session": "20260929_082205_ad0ff099",
+      "truth_sha256": "fb28a4df88f485f95736cb8fda9abfd1e59948f2d86ce6a3d8e823631b9397c4",
+      "previous_destination_owners": [],
+      "event": "entry-00002533-00004400",
+      "proposal": {
+        "direction": "entry",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.68202,
+        "evidence_timestamp_ms": 3632.675,
+        "decision_timestamp_ms": 4376.586
+      },
+      "expired_at_ms": 6666.445,
+      "attempt_count": 32,
+      "reasons": {
+        "no_in_window_destination": 32
+      },
+      "last_attempt": {
+        "direction": "entry",
+        "evidence_ms": 3632.675,
+        "now_ms": 6599.502,
+        "confidence": 0.68202,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                2,
+                2633.933,
+                1,
+                1
+              ],
+              [
+                4,
+                2877.104,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "first_attempt": {
+        "direction": "entry",
+        "evidence_ms": 3632.675,
+        "now_ms": 4376.586,
+        "confidence": 0.68202,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                2,
+                2633.933,
+                1,
+                1
+              ],
+              [
+                4,
+                2877.104,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "outside",
+          "track_id": 70,
+          "start_frame": 1,
+          "end_frame": 40
+        },
+        {
+          "camera": "inside",
+          "track_id": 690,
+          "start_frame": 58,
+          "end_frame": 90
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 2,
+          "endpoint_abs_normalized_vx_750": 0.061186,
+          "endpoint_observed_span_ms": 2566.469,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 70,
+          "endpoint_vh_750": 0.068406,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 2633.933
+        },
+        {
+          "capacity": 1,
+          "edge_id": 4,
+          "endpoint_abs_normalized_vx_750": 0.219251,
+          "endpoint_observed_span_ms": 2799.41,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 70,
+          "endpoint_vh_750": -1.039444,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 2877.104
+        }
+      ],
+      "destination_arrivals": [],
+      "settled_outcomes": [],
+      "raw_inside_rises_hidden_by_cap": [
+        {
+          "role": "inside",
+          "ms": 3575.475,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 15,
+          "previous_raw_count": 14,
+          "arrivals": [],
+          "departures": [
+            {
+              "id": 656,
+              "ms": 3575.475
+            }
+          ]
+        },
+        {
+          "role": "inside",
+          "ms": 3976.047,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 14,
+          "previous_raw_count": 13,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 4042.892,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 16,
+          "previous_raw_count": 14,
+          "arrivals": [
+            {
+              "id": 690,
+              "ms": 4042.892
+            }
+          ],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 4567.739,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 14,
+          "previous_raw_count": 13,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 4712.211,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 12,
+          "previous_raw_count": 11,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 5412.507,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 11,
+          "previous_raw_count": 10,
+          "arrivals": [],
+          "departures": []
+        },
+        {
+          "role": "inside",
+          "ms": 5978.93,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 9,
+          "previous_raw_count": 8,
+          "arrivals": [],
+          "departures": [
+            {
+              "id": 685,
+              "ms": 5978.93
+            }
+          ]
+        },
+        {
+          "role": "inside",
+          "ms": 6045.711,
+          "previous_count": 8,
+          "live_count": 8,
+          "delta": 0,
+          "raw_count": 10,
+          "previous_raw_count": 9,
+          "arrivals": [
+            {
+              "id": 691,
+              "ms": 6045.711
+            }
+          ],
+          "departures": []
+        }
+      ],
+      "earlier_inside_arrivals": []
+    },
+    {
+      "session": "20261005_152424_5f99520e",
+      "truth_sha256": "db4ed65fb4b21b4bab5f6ca286a4c6a7ccea9589cb47455491e72b28db8a423e",
+      "previous_destination_owners": [],
+      "event": "entry-00001333-00002400",
+      "proposal": {
+        "direction": "entry",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.78737,
+        "evidence_timestamp_ms": 2142.578,
+        "decision_timestamp_ms": 2909.218
+      },
+      "expired_at_ms": 5176.13,
+      "attempt_count": 33,
+      "reasons": {
+        "motion_veto": 33
+      },
+      "last_attempt": {
+        "direction": "entry",
+        "evidence_ms": 2142.578,
+        "now_ms": 5109.102,
+        "confidence": 0.78737,
+        "filters": [
+          {
+            "in_window": 1,
+            "available": 1,
+            "edges": [
+              [
+                3,
+                1910.285,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 3,
+            "available": 3,
+            "edges": [
+              [
+                2,
+                1910.285,
+                1,
+                1
+              ],
+              [
+                5,
+                2242.877,
+                1,
+                1
+              ],
+              [
+                7,
+                2842.578,
+                1,
+                1
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "motion_veto": 3
+        },
+        "veto_pairs": [
+          [
+            "motion_veto",
+            3,
+            2
+          ],
+          [
+            "motion_veto",
+            3,
+            5
+          ],
+          [
+            "motion_veto",
+            3,
+            7
+          ]
+        ],
+        "pair": null,
+        "reason": "motion_veto"
+      },
+      "first_attempt": {
+        "direction": "entry",
+        "evidence_ms": 2142.578,
+        "now_ms": 2909.218,
+        "confidence": 0.78737,
+        "filters": [
+          {
+            "in_window": 1,
+            "available": 1,
+            "edges": [
+              [
+                3,
+                1910.285,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 3,
+            "available": 3,
+            "edges": [
+              [
+                2,
+                1910.285,
+                1,
+                1
+              ],
+              [
+                5,
+                2242.877,
+                1,
+                1
+              ],
+              [
+                7,
+                2842.578,
+                1,
+                1
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "motion_veto": 3
+        },
+        "veto_pairs": [
+          [
+            "motion_veto",
+            3,
+            2
+          ],
+          [
+            "motion_veto",
+            3,
+            5
+          ],
+          [
+            "motion_veto",
+            3,
+            7
+          ]
+        ],
+        "pair": null,
+        "reason": "motion_veto"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "outside",
+          "track_id": 1,
+          "start_frame": 0,
+          "end_frame": 26
+        },
+        {
+          "camera": "inside",
+          "track_id": 13,
+          "start_frame": 33,
+          "end_frame": 83
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 3,
+          "endpoint_abs_normalized_vx_750": 4.548423,
+          "endpoint_observed_span_ms": 1832.089,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 1,
+          "endpoint_vh_750": -2.386967,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 1910.285
+        }
+      ],
+      "destination_arrivals": [
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 2,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 13,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "inside",
+          "timestamp_ms": 1910.285
+        },
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 5,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 14,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "inside",
+          "timestamp_ms": 2242.877
+        },
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 7,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 15,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "inside",
+          "timestamp_ms": 2842.578
+        }
+      ],
+      "settled_outcomes": []
+    },
+    {
+      "session": "20261005_164556_bc8a1c23",
+      "truth_sha256": "838d17586f1e55e13881aebc2c0c44adf8f2a15337bb43cc82ffbbce55867de9",
+      "previous_destination_owners": [
+        {
+          "direction": "exit",
+          "evidence_ms": 1136.303,
+          "now_ms": 3499.185,
+          "confidence": 0.519554,
+          "filters": [
+            {
+              "in_window": 2,
+              "available": 2,
+              "edges": [
+                [
+                  2,
+                  305.171,
+                  1,
+                  1
+                ],
+                [
+                  3,
+                  770.527,
+                  1,
+                  1
+                ]
+              ]
+            },
+            {
+              "in_window": 1,
+              "available": 1,
+              "edges": [
+                [
+                  7,
+                  3499.185,
+                  1,
+                  1
+                ]
+              ]
+            }
+          ],
+          "branches": {},
+          "veto_pairs": [],
+          "pair": [
+            770.52735,
+            3,
+            3499.184831,
+            7
+          ],
+          "reason": "accepted"
+        }
+      ],
+      "event": "exit-00002867-00003933",
+      "proposal": {
+        "direction": "exit",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.63664,
+        "evidence_timestamp_ms": 3673.161,
+        "decision_timestamp_ms": 4441.174
+      },
+      "expired_at_ms": 6732.295,
+      "attempt_count": 32,
+      "reasons": {
+        "destination_capacity_consumed": 32
+      },
+      "last_attempt": {
+        "direction": "exit",
+        "evidence_ms": 3673.161,
+        "now_ms": 6632.429,
+        "confidence": 0.63664,
+        "filters": [
+          {
+            "in_window": 3,
+            "available": 2,
+            "edges": [
+              [
+                2,
+                305.171,
+                1,
+                1
+              ],
+              [
+                3,
+                770.527,
+                1,
+                0
+              ],
+              [
+                5,
+                2103.359,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 1,
+            "available": 0,
+            "edges": [
+              [
+                7,
+                3499.185,
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "destination_capacity_consumed"
+      },
+      "first_attempt": {
+        "direction": "exit",
+        "evidence_ms": 3673.161,
+        "now_ms": 4441.174,
+        "confidence": 0.63664,
+        "filters": [
+          {
+            "in_window": 3,
+            "available": 2,
+            "edges": [
+              [
+                2,
+                305.171,
+                1,
+                1
+              ],
+              [
+                3,
+                770.527,
+                1,
+                0
+              ],
+              [
+                5,
+                2103.359,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 1,
+            "available": 0,
+            "edges": [
+              [
+                7,
+                3499.185,
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "destination_capacity_consumed"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "inside",
+          "track_id": 60,
+          "start_frame": 0,
+          "end_frame": 49
+        },
+        {
+          "camera": "outside",
+          "track_id": 30,
+          "start_frame": 52,
+          "end_frame": 69
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 2,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 59,
+          "endpoint_vh_750": 0.0,
+          "kind": "departure",
+          "role": "inside",
+          "timestamp_ms": 305.171
+        },
+        {
+          "capacity": 1,
+          "edge_id": 3,
+          "endpoint_abs_normalized_vx_750": 0.121772,
+          "endpoint_observed_span_ms": 700.68,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 51,
+          "endpoint_vh_750": -0.104333,
+          "kind": "departure",
+          "role": "inside",
+          "timestamp_ms": 770.527
+        },
+        {
+          "capacity": 1,
+          "edge_id": 5,
+          "endpoint_abs_normalized_vx_750": 1.153512,
+          "endpoint_observed_span_ms": 1135.322,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 61,
+          "endpoint_vh_750": -0.269277,
+          "kind": "departure",
+          "role": "inside",
+          "timestamp_ms": 2103.359
+        }
+      ],
+      "destination_arrivals": [
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 7,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 30,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "outside",
+          "timestamp_ms": 3499.185
+        }
+      ],
+      "settled_outcomes": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 3499.185,
+          "evidence_ids": [
+            "20261005_164556_bc8a1c23:joint-scene:primary:0:0"
+          ],
+          "evidence_timestamps_ms": [
+            1136.303
+          ],
+          "negative_matches": [],
+          "outcome": "unlabelled",
+          "positive_matches": [],
+          "review_edge_tolerance_ms": 66.666667,
+          "settlement": "joint_scene",
+          "status": "unlabelled",
+          "wrong_direction_matches": []
+        }
+      ]
+    },
+    {
+      "session": "20261005_171914_bebe12f5",
+      "truth_sha256": "b972c0d788c0d638559a00fdd5891c4a25b5315f4d0f8848cdcd4db319b9191e",
+      "previous_destination_owners": [
+        {
+          "direction": "exit",
+          "evidence_ms": 6693.833,
+          "now_ms": 9633.267,
+          "confidence": 0.492534,
+          "filters": [
+            {
+              "in_window": 1,
+              "available": 1,
+              "edges": [
+                [
+                  1,
+                  4765.674,
+                  1,
+                  1
+                ]
+              ]
+            },
+            {
+              "in_window": 1,
+              "available": 1,
+              "edges": [
+                [
+                  4,
+                  9633.267,
+                  1,
+                  1
+                ]
+              ]
+            }
+          ],
+          "branches": {},
+          "veto_pairs": [],
+          "pair": [
+            4765.674341,
+            1,
+            9633.267191,
+            4
+          ],
+          "reason": "accepted"
+        }
+      ],
+      "event": "exit-00009200-00010267",
+      "proposal": {
+        "direction": "exit",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.682953,
+        "evidence_timestamp_ms": 9599.423,
+        "decision_timestamp_ms": 10366.079
+      },
+      "expired_at_ms": 12635.056,
+      "attempt_count": 33,
+      "reasons": {
+        "destination_capacity_consumed": 33
+      },
+      "last_attempt": {
+        "direction": "exit",
+        "evidence_ms": 9599.423,
+        "now_ms": 12567.904,
+        "confidence": 0.682953,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 1,
+            "edges": [
+              [
+                1,
+                4765.674,
+                1,
+                0
+              ],
+              [
+                3,
+                9464.91,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 1,
+            "available": 0,
+            "edges": [
+              [
+                4,
+                9633.267,
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "destination_capacity_consumed"
+      },
+      "first_attempt": {
+        "direction": "exit",
+        "evidence_ms": 9599.423,
+        "now_ms": 10366.079,
+        "confidence": 0.682953,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 1,
+            "edges": [
+              [
+                1,
+                4765.674,
+                1,
+                0
+              ],
+              [
+                3,
+                9464.91,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 1,
+            "available": 0,
+            "edges": [
+              [
+                4,
+                9633.267,
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "destination_capacity_consumed"
+      },
+      "reviewed_fragments": [
+        {
+          "camera": "inside",
+          "track_id": 92,
+          "start_frame": 88,
+          "end_frame": 140
+        },
+        {
+          "camera": "outside",
+          "track_id": 56,
+          "start_frame": 144,
+          "end_frame": 160
+        }
+      ],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 1,
+          "endpoint_abs_normalized_vx_750": 0.068343,
+          "endpoint_observed_span_ms": 3104.076,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 92,
+          "endpoint_vh_750": 0.035031,
+          "kind": "departure",
+          "role": "inside",
+          "timestamp_ms": 4765.674
+        },
+        {
+          "capacity": 1,
+          "edge_id": 3,
+          "endpoint_abs_normalized_vx_750": 0.079112,
+          "endpoint_observed_span_ms": 3136.807,
+          "endpoint_slot_id": "A",
+          "endpoint_track_id": 92,
+          "endpoint_vh_750": 0.261882,
+          "kind": "departure",
+          "role": "inside",
+          "timestamp_ms": 9464.91
+        }
+      ],
+      "destination_arrivals": [
+        {
+          "birth_backed": true,
+          "capacity": 1,
+          "edge_id": 4,
+          "endpoint_abs_normalized_vx_750": 0.0,
+          "endpoint_observed_span_ms": 0.0,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 56,
+          "endpoint_vh_750": 0.0,
+          "kind": "arrival",
+          "role": "outside",
+          "timestamp_ms": 9633.267
+        }
+      ],
+      "settled_outcomes": [
+        {
+          "direction": "exit",
+          "emitted_at_ms": 9633.267,
+          "evidence_ids": [
+            "20261005_171914_bebe12f5:joint-scene:primary:0:0"
+          ],
+          "evidence_timestamps_ms": [
+            6693.833
+          ],
+          "negative_matches": [],
+          "outcome": "unlabelled",
+          "positive_matches": [],
+          "review_edge_tolerance_ms": 66.666667,
+          "settlement": "joint_scene",
+          "status": "unlabelled",
+          "wrong_direction_matches": []
+        }
+      ]
+    },
+    {
+      "session": "20261105_073819_8e1d2510",
+      "truth_sha256": "e1d23bbdf2ee58c57d798e3e2bfb580b7fde4aeb3660545dda75aa546647c25a",
+      "previous_destination_owners": [],
+      "event": "entry-00002000-00003067",
+      "proposal": {
+        "direction": "entry",
+        "status": "deferred",
+        "lane": "primary",
+        "confidence": 0.755125,
+        "evidence_timestamp_ms": 3099.23,
+        "decision_timestamp_ms": 3865.715
+      },
+      "expired_at_ms": 6131.998,
+      "attempt_count": 34,
+      "reasons": {
+        "no_in_window_destination": 34
+      },
+      "last_attempt": {
+        "direction": "entry",
+        "evidence_ms": 3099.23,
+        "now_ms": 6065.298,
+        "confidence": 0.755125,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                1,
+                2199.333,
+                1,
+                1
+              ],
+              [
+                3,
+                2332.635,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "first_attempt": {
+        "direction": "entry",
+        "evidence_ms": 3099.23,
+        "now_ms": 3865.715,
+        "confidence": 0.755125,
+        "filters": [
+          {
+            "in_window": 2,
+            "available": 2,
+            "edges": [
+              [
+                1,
+                2199.333,
+                1,
+                1
+              ],
+              [
+                3,
+                2332.635,
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "in_window": 0,
+            "available": 0,
+            "edges": []
+          }
+        ],
+        "branches": {
+          "destination_unavailable": 1
+        },
+        "veto_pairs": [],
+        "pair": null,
+        "reason": "no_in_window_destination"
+      },
+      "reviewed_fragments": [],
+      "source_departures": [
+        {
+          "capacity": 1,
+          "edge_id": 1,
+          "endpoint_abs_normalized_vx_750": 0.05533,
+          "endpoint_observed_span_ms": 2132.691,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 86,
+          "endpoint_vh_750": 0.193498,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 2199.333
+        },
+        {
+          "capacity": 1,
+          "edge_id": 3,
+          "endpoint_abs_normalized_vx_750": 0.028405,
+          "endpoint_observed_span_ms": 2266.443,
+          "endpoint_slot_id": "B",
+          "endpoint_track_id": 86,
+          "endpoint_vh_750": 0.197135,
+          "kind": "departure",
+          "role": "outside",
+          "timestamp_ms": 2332.635
+        }
+      ],
+      "destination_arrivals": [],
+      "settled_outcomes": [],
+      "raw_inside_rises_hidden_by_cap": [],
+      "earlier_inside_arrivals": [
+        {
+          "role": "inside",
+          "ms": 2632.946,
+          "previous_count": 0,
+          "live_count": 1,
+          "delta": 1,
+          "raw_count": 1,
+          "previous_raw_count": 0,
+          "arrivals": [
+            {
+              "id": 87,
+              "ms": 2620.615
+            }
+          ],
+          "departures": []
+        }
+      ]
+    }
+  ],
+  "reason": "The missing-destination group is not homogeneous: two crowded clips hold the settlement count at 8 while raw population increases; in 20260929_082205_ad0ff099 the reviewed inside track 690 birth at 4042.892ms raises raw count 14->16 with capped delta zero. The other crowded target has raw rises but no subject-credit birth in the window. The third has inside arrival at 2632.946ms, 466.284ms before the 3099.230ms peak, outside the installed 350ms lower slack. Two entry proposals repeatedly hit the actual source-motion veto, and two exits repeatedly find their only destination edge consumed by an earlier accepted proposal with an unlabelled emission. The earlier owner uses source 3 (track 51 rather than reviewed track 60) in one case, and source 1 (track 92 but much earlier than reviewed fragment) in the other. Do not label unreviewed earlier emissions false or assume reassigning support recovers truth.",
+  "limitations": [
+    "Selected historical sessions, not independent accuracy or intervention. The trace observer is source-bound and offline only.",
+    "A raw count rise can come from unrelated local tracks or reacquisition; only one target rise is tied to the reviewed subject birth.",
+    "No attempt reason proves that removing a veto or reallocating capacity would be safe. Earlier emitted events outside reviewed truth are unlabelled.",
+    "Two setup runs stopped on AST nested-branch classification and evaluator-vs-aggregate metric schema differences. Corrected harness before all 11 sessions passed parity."
+  ],
+  "next_action": "Test settlement-only unclipped live counts on fresh synthetic crowded and negative worlds with unchanged 8-token neural inputs, thresholds and decoder. Earlier cap16 model-input trials are not a clean isolation. Require actual saturation coverage, at least +2 TP with no FP increase or lost baseline matches; reject on any safety regression. If no synthetic target reproduction, improve source before testing candidate transfer.",
+  "production_action": "none_P065_retained"
+}
