@@ -1,0 +1,75 @@
+{
+  "kind": "passage_nov18_confirmation_batch09_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_negatives",
+  "selection": "Next two chronological geometry-present Nov 18 recordings from frozen clock cohort.",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov18_confirmation_batch09_20261125.json",
+  "manifest_sha256": "4ffaded62d43f5363260755db2dc16fd75a0b5b1b20609a931e40cb76e0aebe4",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "ea9f2993acda5cfa3e1f0b172ee2b97997daf74db743981a1580c8c07a0cd7b0",
+  "sessions": [
+    {
+      "session": "20261118_152533_15b2d578",
+      "review_sha256": "0f40a4333f1b10db28f4b987c342b7c4ba438b0396489ab47deb2527651257bf",
+      "safe_inspection_sha256": "0a2ad39b1917997798da43152726ce92ad7042af2b35ed1b4d3bfc9c13599c96",
+      "review_media_sha256": "8b33795c82be110a1e41d472a45688164a8f2d9768c1f85777ea7f48fc1dd4b2",
+      "source_timing_sha256": "ed061220e7cabb26c9e7a2373b14edac9583ee1a772c2c6734dc96f26f870146",
+      "source_frames": 76,
+      "source_elapsed_seconds": 0.767871,
+      "inspected_source_frame_bounds": [
+        1,
+        73
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 97.67265595392976,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_152533_15b2d578_blind.json",
+      "truth_sha256": "340b04553981f0e61bb2f226ce96d1526b667c860c3c5c8f7850fffd1e20bec2",
+      "labeled_media_seconds": 4.866666,
+      "recorded_timestamp_span_seconds": 5.033,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "27fa9b807f569e4c0b7c208bae00909538baf7976e3d92883a494576dadc514e",
+        "camera_B.samples.jsonl.gz": "b39446b58d5881afddc947c451356b0fe369b4fbbfc632eb6691b8963f66233c",
+        "report.json": "51cc0a8f19342d10bb35331b3e989c5cc0aafb41908f3296985af5f433c5646c"
+      }
+    },
+    {
+      "session": "20261118_154120_6f843c09",
+      "review_sha256": "d41b482b2870be901f9691bffc657a9500fc1813e5dc40345f66294320c91a2a",
+      "safe_inspection_sha256": "d5c20964c7306b9edb30a4edf2f20543b76aa8f0da8797729eaca6f031f9456c",
+      "review_media_sha256": "17af29543183bb156830b64c86d16025276caf992c6ac04091aad8f1bc6d4265",
+      "source_timing_sha256": "a28d9a8b883ab997bee4f8fb0af6f2e0d540710602be5c28357ba55d2704b2a9",
+      "source_frames": 4499,
+      "source_elapsed_seconds": 299.933478,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 14.996658692431794,
+      "truth_path": "pipeline/passage/review/labels/passage_20261118_154120_6f843c09_blind.json",
+      "truth_sha256": "b18129ddf0f95495614bd772986c6e0cbd67b79e8550ec120806bb9f3275683c",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.861,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "49faab76cbf0d541471cf12ef800b003f4dd565ed966c4d8ddeb3a96d674cf6d",
+        "camera_B.samples.jsonl.gz": "b2bd31bccdaf68a391a63fbd65a1ebdcc885d9af1f503f2a0958bde5289330d2",
+        "report.json": "3b31654aa9e5b0dc7187dbe9beb87fccd21a594154e45aa55e1482116cedea5c"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 304.733332
+  },
+  "observed_hard_negative_activity": [],
+  "limits": [
+    "Both reviews find empty scenes; no targeted hard-negative minutes or attended instructional day. No predictions opened; only inspected frame bounds certified. Earlier first two Nov 17 labels retain coordinator exposure caveat.",
+    "First recording has elapsed time 0.767871 s versus 4.866666 s labeled media and 5.033 s source timestamp span, with implausible computed 97.67 FPS. Retain bounded no-crossing frame truth only; exclude duration and cadence from calibrated promotion evidence pending reconciliation."
+  ]
+}
