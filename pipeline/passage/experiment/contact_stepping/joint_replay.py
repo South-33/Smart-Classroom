@@ -46,7 +46,7 @@ def surface(objects):
     return points, triangles
 
 
-def main(observe=None):
+def main(observe=None, pose_transform=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--spec', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -96,7 +96,10 @@ def main(observe=None):
         boundaries.append(dict(tick=tick,camera_index=camera,actors=hashes,actor_surface_overlap_pairs=overlaps))
         return {'FINISHED'}
     r.bpy = inspection.Proxy(bpy,ops=inspection.Proxy(bpy.ops,render=inspection.Proxy(bpy.ops.render,render=boundary)))
-    r._build_actor = build; r._sample_action_poses = trial._sample_action_poses
+    def sample(**kw):
+        poses = trial._sample_action_poses(**kw)
+        return poses if pose_transform is None else pose_transform(trial,spec,poses,kw)
+    r._build_actor = build; r._sample_action_poses = sample
     r._place_actor_on_current_pose = place; r._actor_mask_outputs = lambda *_a, **_kw: []
     manifest = r._render_multi_actor(raw,spec)
     count = len(manifest['samples']); assert len(boundaries)==count*len(spec['cameras'])
