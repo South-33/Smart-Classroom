@@ -1,0 +1,23 @@
+{
+  "kind": "passage_endpoint_context_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "d4f34405e0e5c967f23ffb82ef72f3e4618d916a9d3131745d41e74f8c26ab6e",
+    "local_result_receipt_sha256": "e99fb666f05a9c3a684a4c80d4f4d06d7dc8c556d1e70ff7d7e5825b78f0c024",
+    "input_helper_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99"
+  },
+  "scope": "Same 96 consumed synthetic scenes, same 2183 oracle split fragments, held camera families, same fixed MLP fit, targets and decoder. Local shape control must reproduce every prediction. Context: nearest mask by center distance normalized by height in six 500ms bins before and after each fragment, with presence, time, distance and 18 mask features. Oracle arm restricts candidate masks to credited actor; anonymous arm uses all same-camera masks. No absolute scene time or actor IDs as features. Future context requires 3s lookahead; not a production latency claim.",
+  "criterion": {
+    "exact_min": 80,
+    "fp_max": 4,
+    "fn_max": 15,
+    "endpoint_precision_each_min": 0.9,
+    "endpoint_recall_each_min": 0.9,
+    "narrow_fn_max": 10,
+    "retreat_fp_max": 1
+  },
+  "decision_rule": "If anonymous passes, move to unsplit runtime grouping and independent synthetic settled P065 comparison. If only oracle passes, address contextual association. If neither passes, reject this representation and test a different observation target rather than threshold or weight tuning. Report paired changes even if no arm passes.",
+  "result_path": "pipeline/passage/experiment/endpoint_context_bound/output/v1.json"
+}
