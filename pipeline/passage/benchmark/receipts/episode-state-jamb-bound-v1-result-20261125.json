@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "kind": "passage_episode_state_jamb_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "close_approximate_jamb_summary_aggregation",
+  "freeze_sha256": "c74271700e4557c91622b5fc7b5005ee35560c6a5cf239bf8b33a0dba9279d0f",
+  "result_path": "pipeline/passage/experiment/episode_state_jamb_bound/output/v1.json",
+  "result_sha256": "4232a7b5ff2e684f6692bc8aed86e8c497bd052b6cf482c29d2258759baebaa9",
+  "geometry_prior_exact_row_parity": true,
+  "scope": "consumed synthetic leave-one-physical-family-out; ideal grouping diagnostic, no settled P065 comparison",
+  "results": {
+    "geometry": {
+      "summary": {
+        "intact_oracle": {
+          "exact": 3,
+          "fp": 0,
+          "fn": 6
+        },
+        "runtime_fragments": {
+          "exact": 1,
+          "fp": 15,
+          "fn": 4
+        },
+        "oracle_grouped_runtime": {
+          "exact": 4,
+          "fp": 2,
+          "fn": 4
+        }
+      },
+      "rows": [
+        {
+          "family": "transfer_inside_extreme",
+          "scene": "jamb-transfer-v1-inside-extreme/retreat",
+          "truth": {
+            "entry": 0,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 0,
+              "exit": 3
+            },
+            "oracle_grouped_runtime": {
+              "entry": 0,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_inside_extreme",
+          "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 2,
+              "exit": 2
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/positive",
+          "truth": {
+            "entry": 2,
+            "exit": 0
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 2,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 3,
+              "exit": 1
+            },
+            "oracle_grouped_runtime": {
+              "entry": 2,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/retreat",
+          "truth": {
+            "entry": 1,
+            "exit": 0
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 1,
+              "exit": 2
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 1
+            },
+            "runtime_fragments": {
+              "entry": 1,
+              "exit": 1
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/positive",
+          "truth": {
+            "entry": 0,
+            "exit": 2
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 2,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 0,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/retreat",
+          "truth": {
+            "entry": 0,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 3,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 3,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 0
+            }
+          }
+        }
+      ]
+    },
+    "geometry_jamb": {
+      "summary": {
+        "intact_oracle": {
+          "exact": 5,
+          "fp": 0,
+          "fn": 4
+        },
+        "runtime_fragments": {
+          "exact": 0,
+          "fp": 19,
+          "fn": 4
+        },
+        "oracle_grouped_runtime": {
+          "exact": 4,
+          "fp": 2,
+          "fn": 4
+        }
+      },
+      "rows": [
+        {
+          "family": "transfer_inside_extreme",
+          "scene": "jamb-transfer-v1-inside-extreme/retreat",
+          "truth": {
+            "entry": 0,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 1
+            },
+            "runtime_fragments": {
+              "entry": 0,
+              "exit": 3
+            },
+            "oracle_grouped_runtime": {
+              "entry": 0,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_inside_extreme",
+          "scene": "jamb-transfer-v1-inside-extreme/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 1
+            },
+            "runtime_fragments": {
+              "entry": 2,
+              "exit": 2
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/positive",
+          "truth": {
+            "entry": 2,
+            "exit": 0
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 2,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 4,
+              "exit": 1
+            },
+            "oracle_grouped_runtime": {
+              "entry": 2,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/retreat",
+          "truth": {
+            "entry": 1,
+            "exit": 0
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 3,
+              "exit": 1
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_outside_extreme",
+          "scene": "jamb-transfer-v1-outside-extreme/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 1
+            },
+            "runtime_fragments": {
+              "entry": 2,
+              "exit": 1
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 1
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/positive",
+          "truth": {
+            "entry": 0,
+            "exit": 2
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 2,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 0,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/retreat",
+          "truth": {
+            "entry": 0,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 0,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 3,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 0
+            }
+          }
+        },
+        {
+          "family": "transfer_tight_pair",
+          "scene": "jamb-transfer-v1-tight-pair/counterflow",
+          "truth": {
+            "entry": 1,
+            "exit": 1
+          },
+          "counts": {
+            "intact_oracle": {
+              "entry": 1,
+              "exit": 0
+            },
+            "runtime_fragments": {
+              "entry": 4,
+              "exit": 0
+            },
+            "oracle_grouped_runtime": {
+              "entry": 1,
+              "exit": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "sources": {
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0000.pt": "4ccb4ae4ac16ffe4fcb9ea9afffd8c17ea8a7120f09a9a72344d525c0c90e8b0",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0001.pt": "e08bf474f0190babdaf0d1f043b1b1219b41ac2f82faf8d8daab20a5260bdb89",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0002.pt": "c8c7e383951e299bda774f5eecefcbab43a1f17ada53fd86f055262ea66a2af3",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0003.pt": "fb17b3b1d49a96222d43dfaa59f54c0f5cd5ffea6ef939fc7a2eba41b4d33cf4",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0004.pt": "c3c4d9a5a1037cce93bca3130bfe64a9c642de9e00257377963302ff32f32719",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0005.pt": "2ce730b4e93f5acc0a459abf61fa17b0e769ea134fb27d0e87ab2391a5a9f9ca",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0006.pt": "970d35f300be6828b48014082bdbc56e64c592977b452357b502259afd619bb6",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0007.pt": "221acab852b37fee7d946502a6e4358d41bc982c3b4d4dd21d8dd97429be8cb5",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0008.pt": "116ad43a8a5c64917275c979367eb5cc3da9e1b8616b662f44fd0c91f5f65d64",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0009.pt": "5b8282861cc596c35a8779f63dcc3b52f5bf261c8ed271eab1dc705b9e971b8c",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0010.pt": "0e5b31e6382e7d0f15346d1b998bcf98f5e32584110054a5db6978d295bafd36",
+    "pipeline/passage/experiment/jamb_occlusion_transfer/output/v1/scenes/scene-0011.pt": "dcf05fa6f44350a769236036bd67df16e2ef76bf495b550dc9bc2b4d5c42de75",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0004.pt": "0a7b2dc6063ebb252f310aae06cf1ca4ba6ffc505a83a231847ee92f6a246e90",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0005.pt": "4605aa00967261ae2553726e55c30a48fc4fe1c7e3985d11d43064d8ec4f9e4e",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0006.pt": "e7c5b03ebb505d18c23112be61195555b14f1aefc033fd94b42309f41f9ae03f",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0007.pt": "e1bcfde5fc80bf80ac4db4123dc92f96da2967bfbc9b1c2dae99a0ff54067dd0",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0008.pt": "52a7fe01d88bc3bc41e3a8fbe442424030421d39d79179e8521a9ad997bfbc86",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0009.pt": "f4704b631d328057c21f3d1fb3c73ae95114f875b3e0965cca8f882f711a18ae",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0010.pt": "fa7839bf4b68d00e617c26884d0ed077e0f5211b14837561cdf94b40cff61c47",
+    "pipeline/passage/experiment/jamb_endpoint_dedupe/output/v1/holdout/scene-0011.pt": "cc111c9cd769a49202d77b7302974c36e77899429859c9a254857722aff30249"
+  },
+  "next_action": "Do not train an association learner on this representation. Inspect raw timestamped silhouette evidence before summary compression, distinguishing loss of temporal evidence from classifier capacity. The intact improvement does not carry to ideally grouped runtime observations; approximate aggregation cannot establish an impossibility bound for raw pathlets.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used_for_selection": false
+}
