@@ -1,0 +1,1416 @@
+{
+  "kind": "passage_temporal_transfer_oracle_v1_result",
+  "date": "2026-11-25",
+  "decision": "transfer_state_gate_failed",
+  "scope": "104 consumed training scenes, 160 crossings; four held-out camera strata; actor association oracle; no fresh validation or real predictions.",
+  "result_path": "pipeline/passage/experiment/temporal_transfer_state/output/v1.json",
+  "error_audit_path": "pipeline/passage/experiment/temporal_transfer_state/output/v1-error-audit.json",
+  "error_audit_sha256": "e1af8a0ac724613b8cb1c9103a45d02dc9d69e6ee4d64dea5c76aa918d55437b",
+  "result_sha256": "1233ffc00c26d42aa8d18fcaba2070771f3b6c9130ab377a937447b11bf2c682",
+  "freeze_sha256": "59087fbd1464bcdd664ed0daaa8e8b9d45ba5849581b847a4c715894cdf90f04",
+  "summary": {
+    "role": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "exact_scenes": 99,
+      "standalone_negative_fp": 2,
+      "deciding_retreat_fp": 2
+    },
+    "frame": {
+      "tp": 157,
+      "fp": 24,
+      "fn": 3,
+      "exact_scenes": 90,
+      "standalone_negative_fp": 2,
+      "deciding_retreat_fp": 2
+    },
+    "temporal": {
+      "tp": 157,
+      "fp": 8,
+      "fn": 3,
+      "exact_scenes": 97,
+      "standalone_negative_fp": 4,
+      "deciding_retreat_fp": 0
+    }
+  },
+  "errors": {
+    "role": [
+      {
+        "group": "train-05",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "entry",
+            4875.0
+          ],
+          [
+            "exit",
+            5062.5
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-31",
+        "arm": "positive",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "retreat",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "counterflow",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-negative-06",
+        "arm": "negative",
+        "fold": 2,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            4562.5
+          ],
+          [
+            "entry",
+            4687.5
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      }
+    ],
+    "frame": [
+      {
+        "group": "train-00",
+        "arm": "retreat",
+        "fold": 0,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "entry",
+            6470.196435802229
+          ],
+          [
+            "exit",
+            6519.016659458522
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-00",
+        "arm": "counterflow",
+        "fold": 0,
+        "actor": "second",
+        "truth": [
+          [
+            "exit",
+            6233.46917
+          ]
+        ],
+        "predicted": [
+          [
+            "exit",
+            6019.4201984248
+          ],
+          [
+            "entry",
+            6491.8550689029025
+          ],
+          [
+            "exit",
+            6502.8364309273165
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-05",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "entry",
+            4963.237699940161
+          ],
+          [
+            "exit",
+            5013.135635333443
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-09",
+        "arm": "positive",
+        "fold": 1,
+        "actor": "first",
+        "truth": [
+          [
+            "exit",
+            4360.415719
+          ]
+        ],
+        "predicted": [
+          [
+            "exit",
+            4222.461707803958
+          ],
+          [
+            "entry",
+            4306.083492395761
+          ],
+          [
+            "exit",
+            4401.520683137341
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-09",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "first",
+        "truth": [
+          [
+            "exit",
+            4360.415719
+          ]
+        ],
+        "predicted": [
+          [
+            "exit",
+            4222.461707803958
+          ],
+          [
+            "entry",
+            4306.083492395761
+          ],
+          [
+            "exit",
+            4401.520683137341
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-17",
+        "arm": "positive",
+        "fold": 1,
+        "actor": "second",
+        "truth": [
+          [
+            "exit",
+            5850.758814
+          ]
+        ],
+        "predicted": [
+          [
+            "exit",
+            5725.501582293011
+          ],
+          [
+            "entry",
+            5796.44605633761
+          ],
+          [
+            "exit",
+            5907.946095168615
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-17",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            5742.091695438041
+          ],
+          [
+            "entry",
+            5770.5601080246215
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-25",
+        "arm": "positive",
+        "fold": 1,
+        "actor": "second",
+        "truth": [
+          [
+            "exit",
+            3859.7288
+          ]
+        ],
+        "predicted": [
+          [
+            "exit",
+            3728.3735163148112
+          ],
+          [
+            "entry",
+            3837.2825860374246
+          ],
+          [
+            "exit",
+            3886.808052740742
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-25",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            3726.906905001791
+          ],
+          [
+            "entry",
+            3799.3258127699974
+          ],
+          [
+            "exit",
+            3976.055621166485
+          ],
+          [
+            "entry",
+            4006.699497169648
+          ]
+        ],
+        "tp": 0,
+        "fp": 4,
+        "fn": 0
+      },
+      {
+        "group": "train-02",
+        "arm": "positive",
+        "fold": 2,
+        "actor": "second",
+        "truth": [
+          [
+            "entry",
+            4999.592678
+          ]
+        ],
+        "predicted": [
+          [
+            "entry",
+            4865.627899695945
+          ],
+          [
+            "exit",
+            4886.38686679018
+          ],
+          [
+            "entry",
+            5064.586301104515
+          ]
+        ],
+        "tp": 1,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-negative-06",
+        "arm": "negative",
+        "fold": 2,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            4563.025033413662
+          ],
+          [
+            "entry",
+            4720.466349356483
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-31",
+        "arm": "positive",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "retreat",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "counterflow",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      }
+    ],
+    "temporal": [
+      {
+        "group": "train-28",
+        "arm": "retreat",
+        "fold": 0,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            4714.824636525378
+          ],
+          [
+            "entry",
+            4897.05653396228
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-negative-00",
+        "arm": "negative",
+        "fold": 0,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            5838.838425202681
+          ],
+          [
+            "entry",
+            5902.839307102011
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-negative-04",
+        "arm": "negative",
+        "fold": 0,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            5826.582585958349
+          ],
+          [
+            "entry",
+            5922.450016810644
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-25",
+        "arm": "retreat",
+        "fold": 1,
+        "actor": "second",
+        "truth": [],
+        "predicted": [
+          [
+            "exit",
+            3990.476872219282
+          ],
+          [
+            "entry",
+            4004.339160350316
+          ]
+        ],
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      {
+        "group": "train-31",
+        "arm": "positive",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "retreat",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "group": "train-31",
+        "arm": "counterflow",
+        "fold": 3,
+        "actor": "first",
+        "truth": [
+          [
+            "entry",
+            5707.205757
+          ]
+        ],
+        "predicted": [],
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      }
+    ]
+  },
+  "visibility_audit": [
+    {
+      "group": "train-05",
+      "arm": "retreat",
+      "actor": "second",
+      "physical_y_range_m": [
+        -1.2699999809265137,
+        -0.10704278945922852
+      ],
+      "credited_role_events": [
+        [
+          "entry",
+          4875.0
+        ],
+        [
+          "exit",
+          5062.5
+        ]
+      ],
+      "owned_role_events": [
+        [
+          "entry",
+          4875.0
+        ],
+        [
+          "exit",
+          5062.5
+        ]
+      ],
+      "credited_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO----OOO-IOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+      "owned_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO--OOO-IOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO",
+      "local_samples": [
+        {
+          "t_ms": 4250,
+          "y_m": -0.9317,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4375,
+          "y_m": -0.778,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4500,
+          "y_m": -0.6242,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 4625,
+          "y_m": -0.4704,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 4750,
+          "y_m": -0.3431,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 4875,
+          "y_m": -0.2251,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5000,
+          "y_m": -0.107,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": -0.211,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": -0.329,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": -0.4521,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": -0.6059,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": -0.7596,
+          "credited": "O",
+          "owned": "O"
+        }
+      ]
+    },
+    {
+      "group": "train-25",
+      "arm": "retreat",
+      "actor": "second",
+      "physical_y_range_m": [
+        0.11352909356355667,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIBIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 3250,
+          "y_m": 0.7144,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 3375,
+          "y_m": 0.5679,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 3500,
+          "y_m": 0.4215,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 3625,
+          "y_m": 0.308,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 3750,
+          "y_m": 0.1972,
+          "credited": "B",
+          "owned": "B"
+        },
+        {
+          "t_ms": 3875,
+          "y_m": 0.1135,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4000,
+          "y_m": 0.2243,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4125,
+          "y_m": 0.335,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4250,
+          "y_m": 0.4573,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4375,
+          "y_m": 0.6037,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4500,
+          "y_m": 0.7502,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4625,
+          "y_m": 0.8966,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-28",
+      "arm": "retreat",
+      "actor": "second",
+      "physical_y_range_m": [
+        0.1317468285560608,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII-------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII-------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 4000,
+          "y_m": 0.8376,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4125,
+          "y_m": 0.7116,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4250,
+          "y_m": 0.5856,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4375,
+          "y_m": 0.4596,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4500,
+          "y_m": 0.3391,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4625,
+          "y_m": 0.2488,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4750,
+          "y_m": 0.1585,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 4875,
+          "y_m": 0.1317,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5000,
+          "y_m": 0.222,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": 0.3123,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": 0.4223,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": 0.5482,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": 0.6742,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-31",
+      "arm": "positive",
+      "actor": "first",
+      "physical_y_range_m": [
+        -1.2699999809265137,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "-------------------------------------------------III--IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "-------------------------------------------------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 5000,
+          "y_m": -1.0296,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": -0.8476,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": -0.6656,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": -0.4836,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": -0.3017,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": -0.1197,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5750,
+          "y_m": 0.0623,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5875,
+          "y_m": 0.2443,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6000,
+          "y_m": 0.4263,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6125,
+          "y_m": 0.6083,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6250,
+          "y_m": 0.7902,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-31",
+      "arm": "retreat",
+      "actor": "first",
+      "physical_y_range_m": [
+        -1.2699999809265137,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "-------------------------------------------------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "-------------------------------------------------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 5000,
+          "y_m": -1.0296,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": -0.8476,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": -0.6656,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": -0.4836,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": -0.3017,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": -0.1197,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5750,
+          "y_m": 0.0623,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5875,
+          "y_m": 0.2443,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6000,
+          "y_m": 0.4263,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6125,
+          "y_m": 0.6083,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6250,
+          "y_m": 0.7902,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-31",
+      "arm": "counterflow",
+      "actor": "first",
+      "physical_y_range_m": [
+        -1.2699999809265137,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "-------------------------------------------------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "-------------------------------------------------IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 5000,
+          "y_m": -1.0296,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": -0.8476,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": -0.6656,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": -0.4836,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": -0.3017,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": -0.1197,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5750,
+          "y_m": 0.0623,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5875,
+          "y_m": 0.2443,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6000,
+          "y_m": 0.4263,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6125,
+          "y_m": 0.6083,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6250,
+          "y_m": 0.7902,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-negative-00",
+      "arm": "negative",
+      "actor": "second",
+      "physical_y_range_m": [
+        0.12181749194860458,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII---IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII---IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 5125,
+          "y_m": 0.8714,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": 0.7214,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": 0.5714,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": 0.4214,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": 0.3068,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5750,
+          "y_m": 0.1925,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5875,
+          "y_m": 0.1218,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6000,
+          "y_m": 0.2361,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6125,
+          "y_m": 0.3504,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6250,
+          "y_m": 0.4786,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6375,
+          "y_m": 0.6286,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6500,
+          "y_m": 0.7786,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-negative-04",
+      "arm": "negative",
+      "actor": "second",
+      "physical_y_range_m": [
+        0.11680102348327637,
+        2.4000000953674316
+      ],
+      "credited_role_events": [],
+      "owned_role_events": [],
+      "credited_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII---IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII--IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 5125,
+          "y_m": 0.8779,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": 0.7279,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5375,
+          "y_m": 0.5779,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5500,
+          "y_m": 0.4279,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5625,
+          "y_m": 0.3118,
+          "credited": "-",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5750,
+          "y_m": 0.1975,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 5875,
+          "y_m": 0.1168,
+          "credited": "-",
+          "owned": "-"
+        },
+        {
+          "t_ms": 6000,
+          "y_m": 0.2311,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6125,
+          "y_m": 0.3454,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6250,
+          "y_m": 0.4721,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6375,
+          "y_m": 0.6221,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 6500,
+          "y_m": 0.7721,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    },
+    {
+      "group": "train-negative-06",
+      "arm": "negative",
+      "actor": "second",
+      "physical_y_range_m": [
+        0.1470654010772705,
+        2.4000000953674316
+      ],
+      "credited_role_events": [
+        [
+          "exit",
+          4562.5
+        ],
+        [
+          "entry",
+          4687.5
+        ]
+      ],
+      "owned_role_events": [
+        [
+          "exit",
+          4562.5
+        ],
+        [
+          "entry",
+          4687.5
+        ]
+      ],
+      "credited_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIOIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "owned_roles": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIOIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "local_samples": [
+        {
+          "t_ms": 3875,
+          "y_m": 0.9882,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4000,
+          "y_m": 0.8382,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4125,
+          "y_m": 0.6882,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4250,
+          "y_m": 0.5382,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4375,
+          "y_m": 0.3958,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4500,
+          "y_m": 0.2815,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4625,
+          "y_m": 0.1672,
+          "credited": "O",
+          "owned": "O"
+        },
+        {
+          "t_ms": 4750,
+          "y_m": 0.1471,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 4875,
+          "y_m": 0.2614,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5000,
+          "y_m": 0.3756,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5125,
+          "y_m": 0.5118,
+          "credited": "I",
+          "owned": "I"
+        },
+        {
+          "t_ms": 5250,
+          "y_m": 0.6618,
+          "credited": "I",
+          "owned": "I"
+        }
+      ]
+    }
+  ],
+  "gate_checks": {
+    "no_role_tp_loss": true,
+    "fewer_fp_than_role": false,
+    "zero_deciding_retreat_fp": true,
+    "zero_standalone_negative_fp": false,
+    "fewer_total_errors_than_frame": true
+  },
+  "findings": [
+    "The temporal model removes both role-oracle false pairs (train-05 retreat and train-negative-06) but creates four different pairs on non-crossing second actors. All four remain physically inside, with minimum root Y 0.1135 to 0.1317 m; neither credited nor owned masks switch exclusive roles. False opposite pairs are 13.9 to 182.2 ms apart. Three occur during a detector visibility gap and one during continuous credited inside visibility following a dual-view tick. This is sign-regression/settlement failure, not missing actor association.",
+    "All methods miss exactly the same first actor in the three train-31 matched arms: no renderer-owned or credited outside observation at any tick, and first owned inside observation at 6125 ms (physical entry 5707.206 ms). This is one repeated geometry case, not three independent mechanisms. Post-entry single-view motion may still carry evidence, but a two-sided sequence cannot recover it.",
+    "Role-oracle false pairs also occur on renderer-owned masks. No tracking improvement alone removes them. No arbitrary time veto selected; the genuine return drafts do not yet cover every short false-pair gap."
+  ],
+  "next_action": "Reject zero-crossing sign decoder and the temporal fit as a candidate. Before any new fit, qualify matched true-return and retreat observations including turning animation; compare motion-supported completion evidence across visible, clipped and unsupported intervals, including one-sided crossing and matched non-crossing first-visibility controls. Require a synthetic oracle sufficiency bound before anonymous association or an independent synthetic gate. Do not infer unseen side from absence alone.",
+  "limits": [
+    "Consumed training-only diagnostic, privileged actor grouping, 0.5 s lookahead, no regression trace or calibration audit beyond published event and visibility rows. Four false pairs do not establish a general minimum crossing separation. No evidence of improved settled real accuracy or runtime capacity."
+  ]
+}
