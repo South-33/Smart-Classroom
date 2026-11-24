@@ -114,9 +114,15 @@ def capture(folder: Path, rows: list[dict], model_path: Path) -> dict:
 
 def observe(folder: Path, model: Path, expected_source: str, expected_model: str,
             cache: Path = CACHE) -> tuple[dict, bool, Path]:
+    rows, source = source_rows(folder, expected_source)
+    return observe_verified(folder, rows, source, model, expected_model, cache)
+
+
+def observe_verified(folder: Path, rows: list[dict], source: str, model: Path,
+                     expected_model: str, cache: Path = CACHE) -> tuple[dict, bool, Path]:
+    """Internal cache path for already verified synthetic sources."""
     import torch
     import ultralytics
-    rows, source = source_rows(folder, expected_source)
     if sha256_file(model) != expected_model:
         raise ValueError("model binding mismatch")
     binding = dict(source_sha256=source, model_sha256=expected_model,

@@ -1,0 +1,44 @@
+{
+  "kind": "passage_mask_sidecar_observations_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_verified_sidecar_capture",
+  "scene": "peer-curriculum-v3-narrow-00/positive",
+  "source_receipt_revision": "801a7fd658f71c420e17399bb584884c918ad4b6",
+  "source_receipt_sha256": "e3aad2c3ab7c92a1edfb061491c601c10659a234f16a773d8edbf495237ac009",
+  "original_manifest_sha256": "02af0593c36ff67fcf0fc15a4f59f0a0622c663c43604e50624e85746025fdf6",
+  "original_frames_sha256": "91c7e5f5d17a57642dccd214c061f94ec6e248a41376c95b301ae28caeebc1c2",
+  "sidecar_helper_sha256": "d5f07ed288721971bf1139521597c3ab343642cfe0f13c44a31142804b2f0435",
+  "binding": {
+    "batch": 16,
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+    "opencv": "5.0.0",
+    "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "settings": {
+      "classes": [
+        0
+      ],
+      "conf": 0.25,
+      "device": 0,
+      "imgsz": 640,
+      "iou": 0.7,
+      "stream": false,
+      "verbose": false
+    },
+    "source_sha256": "37d92332632d732b7895886602ee0be4938d0dd540972ef0f5b88e9208dfe668",
+    "torch": "2.14.1+cu130",
+    "ultralytics": "8.4.173"
+  },
+  "cache_path": "pipeline/passage/benchmark/output/mask-observations/591eda54c22bf9e4e36a0d0bf4e8b0900ef0f68519b799d05b681ade1cca28ee.npz",
+  "cache_sha256": "7a8dec9ccded5239cdea4980be0da267ace4a386438123360430aa8d25889795",
+  "cache_bytes": 34992,
+  "frames": 178,
+  "mask_rows": 164,
+  "truth_mask_files": 712,
+  "cold_seconds": 10.14736420000554,
+  "hit_seconds": 0.8290134999988368,
+  "speedup": 12.240288246234565,
+  "focused_tests_passed": 7,
+  "limitations": "One synthetic narrow-camera scene. Historical sidecar integrity flag checked, current mask bytes bound; no independent historical mask-pixel parity claim. Sidecar source digest is newly defined. The shared producer file changed, so the old cache keys remain preserved but are not automatic hits under the new producer hash. No accuracy claim."
+}
