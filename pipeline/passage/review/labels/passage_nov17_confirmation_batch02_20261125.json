@@ -1,0 +1,23 @@
+{
+  "purpose": "Reserved Nov 17 clock-selected confirmation batch 02; do not score before candidate and truth eligibility are frozen.",
+  "schema_version": 1,
+  "sessions": [
+    {
+      "aggregate_metrics": true,
+      "evidence_origin": "recorded_person_metadata",
+      "ground_truth": "pipeline/passage/review/labels/passage_20261117_093845_b8d965b7_blind.json",
+      "session_id": "20261117_093845_b8d965b7",
+      "source_tags": [
+        "field",
+        "reviewed",
+        "blind_review",
+        "candidate_output_hidden",
+        "hard_negative",
+        "native_rate_source",
+        "independent_audit"
+      ],
+      "split": "heldout",
+      "trace_dir": "pipeline/passage/review/data/reviews/20261117_093845_b8d965b7/observations"
+    }
+  ]
+}
