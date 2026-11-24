@@ -1,0 +1,118 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_blind_diagnosis_control_result",
+    "date":  "2026-11-24",
+    "decision":  "accepted",
+    "evaluation_stage":  "diagnosis_only",
+    "reason":  "P065 control replay complete with no confirmed crossing positives or false positives. Not an accuracy or promotion result.",
+    "bindings":  {
+                     "pipeline/passage/benchmark/receipts/nov20-blind-diagnosis-truth-freeze-20261124.json":  "fcd5c539d93e4fde5ad6e955f68d872f6961beb45947afd7533042cba4db7a9b",
+                     "pipeline/passage/benchmark/output/blind-diagnosis-20261124/manifest.json":  "7aafc92c82d5f87da809a936123cb86edf9f0cd1f46fc25750958e0fa248ecc4",
+                     "pipeline/passage/benchmark/output/blind-diagnosis-20261124/audit.json":  "70bd8c974600d508d8d59e11ee36cf79460e5762923dfe121505c59591d51ce7",
+                     "pipeline/passage/benchmark/output/blind-diagnosis-20261124/p065.json":  "66c59622f22836f1f85154e39038c8b85d8fc9dba506fe5bf64dc477f17ba8d4",
+                     "pipeline/passage/benchmark/output/blind-diagnosis-20261124/observation-census.json":  "e3f391d3c58ed6006bbbfe3e097606b81376b150c203dc969f9e25051cdb22f4"
+                 },
+    "control_model_sha256":  "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "launcher":  "dev.ps1 validate passage bench --manifest pipeline/passage/benchmark/output/blind-diagnosis-20261124/manifest.json --report pipeline/passage/benchmark/output/blind-diagnosis-20261124/p065.json",
+    "audit":  {
+                  "valid":  true,
+                  "warnings":  [
+
+                               ],
+                  "errors":  [
+
+                             ],
+                  "aggregate_hard_negative_intervals":  23
+              },
+    "coverage":  {
+                     "sessions":  22,
+                     "source_elapsed_seconds":  6055.364,
+                     "reviewed_source_seconds":  5979.465,
+                     "source_frames":  90968,
+                     "reviewed_frames":  89572,
+                     "truth_crossings":  0,
+                     "observed_nontraversal_episodes":  36,
+                     "sessions_with_deferred_frames":  5
+                 },
+    "metrics":  {
+                    "ambiguous_emitted_events":  0,
+                    "duplicates":  0,
+                    "emitted_events":  2,
+                    "f1":  null,
+                    "fn":  0,
+                    "fp":  0,
+                    "precision_on_reviewed_event_coverage":  null,
+                    "recall":  null,
+                    "tp":  0,
+                    "truth_events":  0,
+                    "unlabelled_emitted_events":  2,
+                    "wrong_direction":  0
+                },
+    "unlabelled":  [
+                       {
+                           "session_id":  "20261120_092902_508473cb",
+                           "event_outcomes":  [
+                                                  {
+                                                      "direction":  "entry",
+                                                      "emitted_at_ms":  202530.018,
+                                                      "evidence_ids":  [
+                                                                           "20261120_092902_508473cb:joint-scene:primary:0:0"
+                                                                       ],
+                                                      "evidence_timestamps_ms":  [
+                                                                                     201763.206
+                                                                                 ],
+                                                      "negative_matches":  [
+
+                                                                           ],
+                                                      "outcome":  "unlabelled",
+                                                      "positive_matches":  [
+
+                                                                           ],
+                                                      "review_edge_tolerance_ms":  66.666667,
+                                                      "settlement":  "joint_scene",
+                                                      "status":  "unlabelled",
+                                                      "wrong_direction_matches":  [
+
+                                                                                  ]
+                                                  },
+                                                  {
+                                                      "direction":  "exit",
+                                                      "emitted_at_ms":  221123.227,
+                                                      "evidence_ids":  [
+                                                                           "20261120_092902_508473cb:joint-scene:primary:1:0"
+                                                                       ],
+                                                      "evidence_timestamps_ms":  [
+                                                                                     219625.138
+                                                                                 ],
+                                                      "negative_matches":  [
+
+                                                                           ],
+                                                      "outcome":  "unlabelled",
+                                                      "positive_matches":  [
+
+                                                                           ],
+                                                      "review_edge_tolerance_ms":  66.666667,
+                                                      "settlement":  "joint_scene",
+                                                      "status":  "unlabelled",
+                                                      "wrong_direction_matches":  [
+
+                                                                                  ]
+                                                  }
+                                              ]
+                       }
+                   ],
+    "observation_census":  {
+                               "frames_per_camera":  90968,
+                               "tracked_person_frames_A":  115,
+                               "tracked_person_frames_B":  3242,
+                               "raw_detection_frames_A":  1144,
+                               "raw_detection_frames_B":  3580,
+                               "paired_track_frame_indices":  0
+                           },
+    "limitations":  [
+                        "No confirmed positives; both emissions lie outside certified truth in the cleaning recording. Do not infer TP or FP or revise frozen truth from predictions.",
+                        "Replay uses recorded anonymous observations and original cadence, not loaded Jetson throughput.",
+                        "No confirmation predictions opened."
+                    ],
+    "next":  "Use consumed historical crossing errors for the next physical-signal diagnostic; preserve confirmation and new diagnosis cohort separation."
+}
