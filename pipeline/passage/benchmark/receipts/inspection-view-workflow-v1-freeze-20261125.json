@@ -1,0 +1,31 @@
+{
+  "kind": "passage_inspection_view_workflow_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/inspection_view/probe.py",
+  "result_path": "pipeline/passage/experiment/inspection_view/output/v1/v1.json",
+  "bindings": {
+    "helper_sha256": "337e1c1fad8769702d0e95ba50d92150f0f95e9bf1e5593b442a2ed55d3ee2f8",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\corrected-motion-controls-v1-render-result-20261125.json": "94b5aba9a78a5b429dfdc2c44b0d48da64335ee1a8258f6f6b8c8c9607965365",
+      "pipeline\\passage\\benchmark\\receipts\\corrected-motion-controls-v1-freeze-20261125.json": "f874d40f8b0e525159a72be8029b7275b2775451ea30951ae5936e17cb9e1dd5",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\render-spec.json": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\retreat\\rendered\\render-manifest.json": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\inspection_view\\worker.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\inspection_view\\test_probe.py": "3dce2bce8643c3bb847036936e388f1bfd76e9f0385688aed38fdf6efd27dcdf",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\visual-qualification\\clip-2\\raw.json": "f1c8b3e6a87fd235caff02dd2e2cbbf871440b816da82254e53f3766d0042eaf",
+      "pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\corrected-v1\\visual-qualification\\clip-2\\review.mp4": "11b63735d64f9dcc8ec33a219fed779bff864db80b97c2da1cf3a7ed253bb0fb"
+    }
+  },
+  "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/render-spec.json",
+  "spec_sha256": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+  "actor": "second",
+  "original_manifest_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/rendered/render-manifest.json",
+  "original_manifest_sha256": "e278a560af05f2b21bcc3ea834c5ea43edbb32f575dfad37a33d6f8ffe313da6",
+  "scope": "One consumed corrected curved retreat. Inspection only, not installed observation, no fit or real predictions.",
+  "gate": "All native frames, every mesh vertex strictly within image, exact vertex coordinates before/after diagnostic render, original source phase/root/actor manifest unchanged. Independent pixel review must be able to judge foot contact and gait during turn rather than uncertain solely from clipping. No requirement of credible gait; a visible flaw is informative. Reject if geometry or review remains unqualified.",
+  "baseline": "Installed-view corrected retreat review reported turn and foot contact not visible, gait uncertain, transfer ambiguous."
+}
