@@ -1,0 +1,50 @@
+{
+  "kind": "passage_inspection_view_workflow_v1_result",
+  "date": "2026-11-25",
+  "decision": "inspection_view_workflow_accepted_source_gait_rejected",
+  "result_path": "pipeline/passage/experiment/inspection_view/output/v1/v1.json",
+  "result_sha256": "eb6fb8bdd111689ddc176fa815e31ceed8e1c4eb41edcbaa0ee588cecb6aaf5a",
+  "freeze_sha256": "f5f530d5561614fde526fa9832b69f2258daa5d7266a76a39efa0fc7b4b002f8",
+  "geometry_sha256": "79f974d8928876707f1cd74b820d362e7a2ebf0e7248fcb3deb5c8632c3a5274",
+  "summary": {
+    "ticks": 89,
+    "fully_in_frame": 89,
+    "min_image_margin": 0.1947408765554428,
+    "min_ground_relative_z_m": -0.021849334239959717,
+    "max_ground_relative_lowest_z_m": 0.001811447087675333
+  },
+  "render_and_encode_wall_seconds": 28.952153400001407,
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "visual_coordinator_sha256": "4901f5051aa153f9e4436db61202da9129d113e5ffa8586350780160b40fc357",
+  "review_sha256": "0dad2337180fd6279b657eb387146095aeb5baf644d86fa7b282c72dfdd685e6",
+  "review_raw_sha256": "dbf2b76036b4d445f8d5460b7055e11568d35abbc2a69cbf1d53f686991d2624",
+  "review": {
+    "feet_contact_visible": "complete",
+    "gait": "implausible",
+    "notes": "The mannequin is completely frozen in a mid-stride pose from F 001 to F 025 and again from F 061 to F 085. The turn occurs between F 029 and F 057 with abrupt rotation and stiff kinematics (e.g., awkward leg positioning at F 045 and abrupt plant at F 049) rather than a continuous natural gait cycle. Both feet and floor contact are continuously visible in frame without clipping. Floor penetration is not visible, but sliding is uncertain because the neutral ground plane lacks texture and the tracking camera cancels XY translation.",
+    "reviewed_all": true,
+    "turn_visible": "complete",
+    "visible_penetration_or_sliding": "uncertain"
+  },
+  "ground_diagnostic": {
+    "ticks_below_nominal_floor": 42,
+    "ticks_below_minus_2cm": 34,
+    "held_terminal_ticks": [
+      56,
+      88
+    ]
+  },
+  "retained_worker": "pipeline/passage/training/inspection_view_blender.py",
+  "retained_worker_sha256": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+  "retained_gate": "pipeline/passage/training/inspection_view.py",
+  "retained_gate_sha256": "5f164796213b8fa96ee8dc7ad563b7a372294e6248ecb591cec2c864910cfcfc",
+  "historical_helper_commit": "e40f52bc",
+  "findings": [
+    "The installed-view reviewer could not see contact or rotation; the inspection-only reviewer sees both throughout, judges gait implausible, and identifies frozen mid-stride start/end poses and stiff turning. All 89 meshes project fully in frame, minimum image margin 0.194741; exact mesh coordinates before/after render and source manifest samples/actors agree.",
+    "Minimum evaluated mesh Z is -0.021849 m relative to the nominal floor, maintained at held pose ticks 56?88. This is independent geometry evidence, not a reviewer-observed penetration or a calibrated slip measurement. The original source is not gait-qualified."
+  ],
+  "limits": [
+    "One consumed synthetic scene and actor; no claim for other motions or real camera visibility. Inspection-only view removes occluding scene geometry and other actors, tracks XY and uses a neutral untextured floor; the reviewer cannot verify horizontal sliding, and visible penetration is uncertain. A fixed world camera or textured ground plus per-foot world contact measurements may be needed. Do not expose inspection images or privileged geometry as model inputs. No model fit or real prediction access."
+  ],
+  "next_action": "Use the retained worker as a separate source-quality gate before installed-camera observability. Correct stationary pose transitions and turn/contact kinematics on synthetic data first; verify gait in inspection views, then qualify installed-view transfer separately. Use new source identities after motion changes, preserve frozen observations. Reuse the worker with --renderer RENDERER --spec SPEC --output NEW_DIR --actor ACTOR after Blender --python WORKER --; coverage validates every native tick. Historical launcher recoverable at e40f52bc."
+}

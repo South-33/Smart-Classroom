@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline.passage.experiment.inspection_view.probe import coverage
+from pipeline.passage.training.inspection_view import coverage
 
 
 def test_coverage_rejects_missing_or_clipped_evidence():
