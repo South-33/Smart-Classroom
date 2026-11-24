@@ -29,6 +29,8 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 
 [Historical joint-field capacity audit](benchmark/receipts/joint-physical-field-v1-capacity-audit-20261125.json) reproduces all saved held-family events: compact 122/125 misses lack decoded capacity; spatial 126/128. Privileged exact scene/direction mass correction still leaves 50/45 misses respectively (compact narrow 26/40). Low mass and wrong temporal allocation both matter. Continue the frozen diversity test; if it fails, change evidence rather than fit a mass multiplier. No fresh validation opened.
 
+[Historical empty-rate audit](benchmark/receipts/joint-physical-field-v1-empty-rate-audit-20261125.json) verified all 24 saved weights and measured positive stationary rates on paired all-empty input. Unbounded cumulative settlement projects 17–61 compact and 0–35 spatial false events in 102 steady minutes (not real replay). The diversity gate remains unchanged; a pass needs bounded episode settlement and continuous synthetic empty/occupied-negative tests, including genuine crossing gaps, before settled P065 comparison. Do not use arbitrary clip resets or tune from the consumed audit.
+
 ### Resume the active experiment
 
 From the Laptop repository root, check the lock before launching anything:

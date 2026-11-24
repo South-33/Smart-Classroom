@@ -1,0 +1,22 @@
+{
+  "kind": "passage_joint_physical_field_empty_rate_audit",
+  "date": "2026-11-25",
+  "decision": "require_continuous_negative_gate_before_transfer",
+  "source_receipt": "pipeline/passage/benchmark/receipts/joint-physical-field-v1-result-20261125.json",
+  "source_result_sha256": "d2417f7110451b0274f9a6d3bd5aeb78b6e73acebbf2328e9b3946bb22250440",
+  "helper_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+  "scope": "Eight historical held-family ensembles, all 24 weight files. Synthetic all-empty observation tensor only; no new training, validation or real prediction access.",
+  "method": "Verify source result, freeze, recovered model helper, all eight fold records and all 24 weights against saved hashes. On CPU with one Torch thread, load each exact JointField state, use 127 paired ticks at 8 Hz, one padded mask per camera (all validity flags false), zero occupancy grid and stored feature normalization. Average the three seed rates. Assert finite positive center rates and constant interior rates at ticks 31 through 95 inclusive (rtol 1e-5, atol 1e-9). Project an ideal steady interior stream without resets: first half-mass crossing = ceil(0.5 / rate) / 8 seconds; count at 102 minutes = floor(48960 * rate + 0.5). Entry then exit in each pair.",
+  "rows": [
+    {"mode":"compact","family":"inside_oblique","per_tick":[0.00036306711263023317,0.0008738511824049056],"first_half_mass_seconds":[172.25,71.625],"steady_102min_events":[18,43]},
+    {"mode":"compact","family":"narrow","per_tick":[0.00014229056250769645,0.00020460122323129326],"first_half_mass_seconds":[439.25,305.5],"steady_102min_events":[7,10]},
+    {"mode":"compact","family":"outside_oblique","per_tick":[0.0001205044100061059,0.0004778622242156416],"first_half_mass_seconds":[518.75,130.875],"steady_102min_events":[6,23]},
+    {"mode":"compact","family":"wide","per_tick":[0.00012168203829787672,0.0005123582086525857],"first_half_mass_seconds":[513.75,122.0],"steady_102min_events":[6,25]},
+    {"mode":"spatial","family":"inside_oblique","per_tick":[0.00020202859013807029,0.0005167230265215039],"first_half_mass_seconds":[309.375,121.0],"steady_102min_events":[10,25]},
+    {"mode":"spatial","family":"narrow","per_tick":[2.5678882593638264e-06,4.8092356337292586e-06],"first_half_mass_seconds":[24339.125,12995.875],"steady_102min_events":[0,0]},
+    {"mode":"spatial","family":"outside_oblique","per_tick":[1.8571937516753678e-06,2.123193371517118e-05],"first_half_mass_seconds":[33653.0,2943.75],"steady_102min_events":[0,1]},
+    {"mode":"spatial","family":"wide","per_tick":[1.2656521903409157e-05,4.114887269679457e-05],"first_half_mass_seconds":[4938.25,1519.0],"steady_102min_events":[1,2]}
+  ],
+  "interpretation": "The unchanged decoder integrates any positive stationary background indefinitely. Compact projections are 17–61 events per 102 minutes; spatial 0–35. This is a structural settlement failure, independent of actor geometry. Preserve the frozen diversity comparison as a test of source generalization, not a streaming qualification. If a fit passes, establish bounded episode settlement with synthetic continuous empty and occupied-negative evidence, including gaps near true crossings, before independent settled P065 comparison. Do not tune from this consumed historical audit or reset at arbitrary clip boundaries.",
+  "limitations": "Projected counts for a hypothetical uninterrupted steady stream, not observed false events in real footage or a measured streaming replay. Ignores initial/final padding, occlusion, nuisance detections, and any future settlement logic. The old weights are not the not-yet-trained diverse candidates."
+}
