@@ -1,0 +1,521 @@
+{
+  "kind": "passage_contact_triplet_joint_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_joint_geometry",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/joint-v1/v1.json",
+  "result_sha256": "ac3432e7a73fb2967f3bbd36aeff357c17052712f6599e776fe38192e6c9167e",
+  "freeze_sha256": "b6d7e2a633bb1ece7f3a754d1f06c86f536e552c67cc8e1ebef55afe0a4092b2",
+  "isolated_visual_receipt_sha256": "1ac046e772aeedafb30c720b089f8b3f879ed04f978ba3c50902170aa21d7c37",
+  "cases": [
+    {
+      "name": "retreat",
+      "spec_sha256": "187917afef381354df68a0ca0157de5a8ef76399dd6db87e642831532d7ed16e",
+      "manifest_sha256": "4502edffc8091e6a79825ffc294d7dfd3afd37abd97ab29d2280af55c943e2fa",
+      "boundary_sha256": "1740ff70bb1a64a929729ea25606aedab7b8f040ca307a6f6741fa15b4b4cc6c",
+      "camera_boundaries": 178,
+      "actor_mesh_comparisons": 356,
+      "contacts": {
+        "first": {
+          "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                23,
+                28,
+                30,
+                32,
+                34,
+                36,
+                38,
+                40,
+                42,
+                44,
+                46,
+                48,
+                50,
+                52,
+                54,
+                60
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.4354699347963686e-06,
+              "max_pelvis_drop_m": 0.005926837394724327,
+              "max_pelvis_step_m": 0.005926819823779073,
+              "min_mesh_z_m": -0.00010166394349653274,
+              "max_planted_lowest_z_m": 0.00046072734403423965,
+              "max_planted_step_m": 0.008866661037675168,
+              "planted_comparisons": 136,
+              "max_knee_flexion_deg": 67.48227653583616,
+              "min_ankle_separation_m": 0.36666255742549736,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "05d79d8b28c769a9cc8069e23d14045f70d388abfa36f0f6456a5e5e8b75f054",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                20,
+                23,
+                27,
+                29,
+                31,
+                36,
+                39,
+                45,
+                48,
+                51,
+                53,
+                55,
+                61
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.0525115362650337e-06,
+              "max_pelvis_drop_m": 0.0065790478098904925,
+              "max_pelvis_step_m": 0.006579006550686106,
+              "min_mesh_z_m": -9.155306179309264e-05,
+              "max_planted_lowest_z_m": 0.0004147859872318804,
+              "max_planted_step_m": 0.008160357468034937,
+              "planted_comparisons": 134,
+              "max_knee_flexion_deg": 69.22183038566716,
+              "min_ankle_separation_m": 0.1956312414766788,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "mesh_differences": [],
+      "surface_overlap_ticks": [
+        {
+          "tick": 25,
+          "pairs": 116
+        }
+      ],
+      "decision": "reject_joint_geometry"
+    },
+    {
+      "name": "return-25cm",
+      "spec_sha256": "36e6351a2213e20164026a2a54242346b169106ea11cdef495468085d7e7e477",
+      "manifest_sha256": "998be032d6a88cf2ee2e4e2adee645e753d581d4e9e76d412f9c2d12349260cd",
+      "boundary_sha256": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+      "camera_boundaries": 178,
+      "actor_mesh_comparisons": 356,
+      "contacts": {
+        "first": {
+          "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                23,
+                28,
+                30,
+                32,
+                34,
+                36,
+                38,
+                40,
+                42,
+                44,
+                46,
+                48,
+                50,
+                52,
+                54,
+                60
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.4354699347963686e-06,
+              "max_pelvis_drop_m": 0.005926837394724327,
+              "max_pelvis_step_m": 0.005926819823779073,
+              "min_mesh_z_m": -0.00010166394349653274,
+              "max_planted_lowest_z_m": 0.00046072734403423965,
+              "max_planted_step_m": 0.008866661037675168,
+              "planted_comparisons": 136,
+              "max_knee_flexion_deg": 67.48227653583616,
+              "min_ankle_separation_m": 0.36666255742549736,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "f617a3c65b67725fd30e52ca3777c8a19b0914944e432721a37b0910d4a2906e",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                20,
+                23,
+                27,
+                29,
+                31,
+                33,
+                37,
+                43,
+                46,
+                49,
+                51,
+                53,
+                56,
+                61
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.0172157386467464e-06,
+              "max_pelvis_drop_m": 0.01126935667220097,
+              "max_pelvis_step_m": 0.01126935667220097,
+              "min_mesh_z_m": -9.150306141236797e-05,
+              "max_planted_lowest_z_m": 0.0004147868894506246,
+              "max_planted_step_m": 0.012005385487302558,
+              "planted_comparisons": 134,
+              "max_knee_flexion_deg": 69.38455173457892,
+              "min_ankle_separation_m": 0.09629050780531807,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "mesh_differences": [],
+      "surface_overlap_ticks": [
+        {
+          "tick": 25,
+          "pairs": 116
+        },
+        {
+          "tick": 37,
+          "pairs": 161
+        }
+      ],
+      "decision": "reject_joint_geometry"
+    },
+    {
+      "name": "return-45cm",
+      "spec_sha256": "206aab3eccd0fa6368b65e88da8a614da14defda749b449aaa1ca6de250700b6",
+      "manifest_sha256": "c90396833f8653edbe773e6605bbcf6c826d834e5e910cfbca4abe7ef0ddb2a7",
+      "boundary_sha256": "0d54c262d6c3503c38babb0ba2b0042f04c964e905f8c09bdd025376ca3d54bd",
+      "camera_boundaries": 178,
+      "actor_mesh_comparisons": 356,
+      "contacts": {
+        "first": {
+          "sha256": "4cf965fe7ef2cb822a7b8866c1ef23abb6991b6aec8b7f12f9583b8db0e62a7f",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                23,
+                28,
+                30,
+                32,
+                34,
+                36,
+                38,
+                40,
+                42,
+                44,
+                46,
+                48,
+                50,
+                52,
+                54,
+                60
+              ],
+              "sole_counts": {
+                "l": 31,
+                "r": 28
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.4354699347963686e-06,
+              "max_pelvis_drop_m": 0.005926837394724327,
+              "max_pelvis_step_m": 0.005926819823779073,
+              "min_mesh_z_m": -0.00010166394349653274,
+              "max_planted_lowest_z_m": 0.00046072734403423965,
+              "max_planted_step_m": 0.008866661037675168,
+              "planted_comparisons": 136,
+              "max_knee_flexion_deg": 67.48227653583616,
+              "min_ankle_separation_m": 0.36666255742549736,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        },
+        "second": {
+          "sha256": "47d1b291c6ac6ee4af54ba02b4cb3c85534a392c9cc2a3cdf5ba454a4b2711f4",
+          "exact": true,
+          "summary": {
+            "metrics": {
+              "ticks": 89,
+              "step_bounds": [
+                20,
+                26,
+                28,
+                30,
+                32,
+                35,
+                37,
+                43,
+                46,
+                48,
+                51,
+                53,
+                56,
+                61
+              ],
+              "sole_counts": {
+                "l": 33,
+                "r": 30
+              },
+              "max_root_error_m": 0.0,
+              "max_reach_error_m": 1.000155460509648e-06,
+              "max_pelvis_drop_m": 0.0065790478098904925,
+              "max_pelvis_step_m": 0.006579006550686106,
+              "min_mesh_z_m": -9.150861296802759e-05,
+              "max_planted_lowest_z_m": 0.0004147382569499314,
+              "max_planted_step_m": 0.014308472139039321,
+              "planted_comparisons": 133,
+              "max_knee_flexion_deg": 70.23140725023316,
+              "min_ankle_separation_m": 0.11352685499923366,
+              "unsupported_ticks": 0
+            },
+            "checks": {
+              "root": true,
+              "reach": true,
+              "ground": true,
+              "contact": true,
+              "slip": true,
+              "pelvis": true,
+              "knee": true,
+              "separation": true,
+              "support": true
+            },
+            "passed": true
+          }
+        }
+      },
+      "mesh_differences": [],
+      "surface_overlap_ticks": [
+        {
+          "tick": 25,
+          "pairs": 116
+        }
+      ],
+      "decision": "reject_joint_geometry"
+    }
+  ],
+  "overlap_details": [
+    {
+      "scene": "retreat",
+      "tick": 25,
+      "pairs": 116,
+      "timestamp_ms": 3125.0,
+      "root_distance_m": 0.6170401446417563,
+      "roots_m": {
+        "first": [
+          2.75255188,
+          -1.27,
+          0.0
+        ],
+        "second": [
+          2.140001,
+          -1.19570357,
+          0.0
+        ]
+      },
+      "headings": {
+        "first": [
+          0.0,
+          0.88746596
+        ],
+        "second": [
+          0.0,
+          0.77
+        ]
+      }
+    },
+    {
+      "scene": "return-25cm",
+      "tick": 25,
+      "pairs": 116,
+      "timestamp_ms": 3125.0,
+      "root_distance_m": 0.6170401446417563,
+      "roots_m": {
+        "first": [
+          2.75255188,
+          -1.27,
+          0.0
+        ],
+        "second": [
+          2.140001,
+          -1.19570357,
+          0.0
+        ]
+      },
+      "headings": {
+        "first": [
+          0.0,
+          0.88746596
+        ],
+        "second": [
+          0.0,
+          0.77
+        ]
+      }
+    },
+    {
+      "scene": "return-25cm",
+      "tick": 37,
+      "pairs": 161,
+      "timestamp_ms": 4625.0,
+      "root_distance_m": 0.6125815272927582,
+      "roots_m": {
+        "first": [
+          2.75255188,
+          0.07382055,
+          0.0
+        ],
+        "second": [
+          2.140001,
+          0.07994811,
+          0.0
+        ]
+      },
+      "headings": {
+        "first": [
+          0.0,
+          0.38253404
+        ],
+        "second": [
+          0.0,
+          0.6
+        ]
+      }
+    },
+    {
+      "scene": "return-45cm",
+      "tick": 25,
+      "pairs": 116,
+      "timestamp_ms": 3125.0,
+      "root_distance_m": 0.6170401446417563,
+      "roots_m": {
+        "first": [
+          2.75255188,
+          -1.27,
+          0.0
+        ],
+        "second": [
+          2.140001,
+          -1.19570357,
+          0.0
+        ]
+      },
+      "headings": {
+        "first": [
+          0.0,
+          0.88746596
+        ],
+        "second": [
+          0.0,
+          0.77
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "camera_boundaries": 534,
+    "actor_mesh_comparisons": 1068,
+    "mesh_differences": 0,
+    "exact_contact_files": 6,
+    "contact_gates_passed": 54,
+    "native_scene_ticks": 267,
+    "surface_overlap_ticks": 4,
+    "scenes_rejected": 3
+  },
+  "findings": [
+    "All six simultaneous contact files exactly match independent geometry results; all 1,068 evaluated mesh hashes and vertex counts match isolated inspections. Physical root/phase/clock manifests unchanged. Four native scene ticks show actor surface triangle overlap. Shared approach tick 25 has 116 pairs in each scene; return-25cm tick 37 has 161. Root separations at overlaps are 0.6126?0.6170 m, so root disk clearance alone does not qualify articulated bodies. Pair counts are not penetration depths or collision volumes."
+  ],
+  "limits": [
+    "Discrete evaluated actor-pair surface intersection screen, not proof of volumetric penetration, containment, continuous-time or scenery collision. No intersecting body-region classification yet. All isolated gait verdicts remain qualified; whole-scene sources rejected, no installed RGB/masks or fit authorized. No real predictions opened."
+  ],
+  "next_action": "Localize intersecting triangles and dominant skin groups in the frozen failing ticks, including world bounds and overlap extent. Compare unchanged qualified poses with physically plausible lateral clearance or a minimal contact-aware upper-body separation if arms are the cause. Preserve matched event count/direction, close entry timing, return/retreat contrast and installed cameras; new source identities and independent requalification for changed motions. Freeze a single mechanism after diagnosis; do not sweep gait parameters or relax collision gate. If physically plausible matched controls remain optically ambiguous, pivot to contextual association."
+}
