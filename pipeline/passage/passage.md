@@ -23,7 +23,7 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 
 **Active bet: source diversity.** Test whether diverse camera layouts improve the unchanged compact joint model, targeting 17 duplicate/wrong-direction FP and 12 close-crossing FN in P065's reviewed errors. The [frozen plan](benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json) has 104 new training scenes (96 matched, 8 standalone negatives; 160 events) and 40 validation scenes (60 events). All 144 specs and swept-disk checks passed. [Rendering qualification](benchmark/receipts/joint-diverse-acquisition-qualification-v1-result-20261125.json) passed three crowded matched arms. Do not regenerate or select scenes based on predictions. Acquire all 144 before fitting. Compare historical 96, new matched 96, and expanded 200 training scenes on identical validation scenes. No accuracy improvement claimed.
 
-**Decision gate:** at least 56 TP, at most 2 FP and 4 FN, at least 34/40 exact scenes, zero standalone-negative FP and both simultaneous positive events matched within the frozen ±500 ms tolerance. A pass earns independent synthetic settled-event comparison against P065, then frozen real transfer. If diversity fails, test physically normalized temporal or motion evidence instead of another threshold sweep. Continuous-negative exposure is also required before transfer: the cumulative-mass decoder can integrate small background rates across long intervals; short clips do not establish reliability.
+**Decision gate:** at least 56 TP, at most 2 FP and 4 FN, at least 34/40 exact scenes, zero standalone-negative FP and both simultaneous positive events matched within the frozen ±500 ms tolerance. If diversity fails, test physically normalized temporal or motion evidence instead of another threshold sweep. A passing fit must clear continuous-negative settlement tests and independent synthetic settled-event comparison against P065 before frozen real transfer.
 
 [Training-only visibility audit](benchmark/receipts/joint-diverse-training-visibility-audit-result-20261125.json) weakens complete observation loss: 716/718 visible actor-camera frames retain majority-credited predicted masks (177 at 0.98 share); both simultaneous positive pairs retain distinct masks before/after, and both retreats return to the original side. Counterflow conserves per-side count. Shape fidelity and cross-layout interpretation remain unresolved. Recover the completed audit helper at `git show dd23e53c:pipeline/passage/experiment/joint_diverse_curriculum/visibility_audit.py`; preserve its raw output.
 
@@ -42,7 +42,18 @@ From the Laptop repository root, check the lock before launching anything:
 
 `--prepare` counts source/observation checkpoints until acquisition completes, then verifies the committed comparison helper and exact manifest membership, binds five hashes and writes the comparison freeze. It never fits or overwrites a freeze; if one already exists, inspect it and use `passage-job joint-diverse-comparison-v1` instead. Actual source and mask bytes are verified during loading.
 
-If status says `follow_existing`, follow the existing owner's logs in `experiment/joint_diverse_curriculum/output/`. If `read_result`, inspect the result before any further launch. Only if `ready_to_run` and no heavy owner is active, resume acquisition using the [acquisition freeze](benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json):
+If status says `follow_existing`, inspect the existing owner's logs rather than launch another process. The latest redirected logs can be found with:
+
+~~~powershell
+$out = 'pipeline/passage/experiment/joint_diverse_curriculum/output'
+$log = Get-ChildItem -LiteralPath $out -Filter 'acquisition-resume-*.stdout.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($log) {
+    Get-Content -LiteralPath $log.FullName -Tail 10
+    Get-Content -LiteralPath ($log.FullName.Replace('.stdout.log', '.stderr.log')) -Tail 10
+}
+~~~
+
+If `read_result`, inspect the result before any further launch. Only if `ready_to_run` and no heavy owner is active, resume acquisition using the [acquisition freeze](benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json):
 
 ~~~powershell
 $base = 'pipeline/passage/experiment/joint_diverse_curriculum'
@@ -58,7 +69,15 @@ Start-Process -FilePath $python -ArgumentList @('-m','pipeline.passage.benchmark
 
 This uses the same scientific guard as `passage-run`. The attached run stopped after 721.6 s without traceback; 17 checkpoints survived. A separate PowerShell `-File dev.ps1 ... --` launch failed argument parsing; direct guarded Python resumed successfully. Check the lock owner and stdout/stderr, not just the launcher PID. Long-run survival remains unverified. [Workflow trial](benchmark/receipts/joint-diverse-comparison-preparation-workflow-20261125.json).
 
-After `--prepare` publishes the comparison freeze, preflight `compare.py` with `test_compare.py` and that receipt, commit and push the freeze, then launch the comparison using the same guarded runner with these substitutions: action `joint-diverse-comparison-v1`, helper `$base/compare.py`, freeze `benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json`, result `$base/output/comparison.json`, child module `pipeline.passage.experiment.joint_diverse_curriculum.compare` (no child `--result` flag). Check status before launch. Preserve the exact `compact_control.py` bytes and completed evidence.
+After `--prepare` publishes the comparison freeze, run:
+
+~~~powershell
+$base = 'pipeline/passage/experiment/joint_diverse_curriculum'
+$f = 'pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json'
+.\dev.ps1 validate passage-experiment --helper "$base/compare.py" --test "$base/test_compare.py" --receipt $f
+~~~
+
+On a passing preflight, commit and push the freeze, then launch with the same guarded runner: action `joint-diverse-comparison-v1`, helper `$base/compare.py`, receipt `$f`, result `$base/output/comparison.json`, child module `pipeline.passage.experiment.joint_diverse_curriculum.compare` (no child `--result` flag). Check status before launch. Preserve the exact `compact_control.py` bytes and completed evidence. [Measured optimization trial](benchmark/receipts/joint-diverse-feature-fastpath-workflow-20261125.json): rendering dominates the measured acquisition phases; a bit-identical faster feature extractor saves too little to justify changing a frozen dependency.
 
 **Fresh curriculum handoff:** use active training primitives, not imports from retired trials.
 
