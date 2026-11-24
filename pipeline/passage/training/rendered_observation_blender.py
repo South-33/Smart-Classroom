@@ -262,33 +262,29 @@ def _place_actor_on_trajectory(
     return _root_position(armature, root_bone)
 
 
-def _configure_animated_action_time(
+def _sample_action_poses(
     *,
     armature,
     action,
     phases: list[float],
     timeline_frames: list[int],
-) -> None:
-    """Drive one imported action at phases keyed on the owned world timeline."""
+) -> list[dict]:
+    """Evaluate the selected action directly, independently of the world clock."""
     if len(phases) != len(timeline_frames) or not phases:
         raise RuntimeError("animation phases and timeline frames must be non-empty and aligned")
     if any(b <= a for a, b in zip(timeline_frames, timeline_frames[1:])):
         raise RuntimeError("animation timeline frames must be strictly increasing")
-    armature.animation_data_create()
-    armature.animation_data.action = None
-    track = armature.animation_data.nla_tracks.new()
-    track.name = f"PassagePhase_{armature.name}"
-    start_frame = int(timeline_frames[0])
-    end_frame = int(timeline_frames[-1])
-    strip = track.strips.new(action.name, start_frame, action)
-    strip.frame_start = float(start_frame)
-    strip.frame_end = float(max(start_frame + 1, end_frame))
-    strip.action_frame_start = float(action.frame_range[0])
-    strip.action_frame_end = float(action.frame_range[1])
-    strip.use_animated_time = True
-    for timeline_frame, phase in zip(timeline_frames, phases, strict=True):
-        strip.strip_time = float(phase)
-        strip.keyframe_insert(data_path="strip_time", frame=float(timeline_frame))
+    animation = armature.animation_data_create()
+    for track in list(animation.nla_tracks):
+        animation.nla_tracks.remove(track)
+    animation.use_nla = False
+    animation.action = action
+    poses = []
+    for phase in phases:
+        _frame_set(bpy.context.scene, phase)
+        poses.append({bone.name: bone.matrix_basis.copy() for bone in armature.pose.bones})
+    armature.animation_data_clear()
+    return poses
 
 
 def _place_actor_on_current_pose(
@@ -299,7 +295,7 @@ def _place_actor_on_current_pose(
     stride: Vector,
     sample: dict,
 ) -> Vector:
-    """Place one actor after its independent NLA phase has been evaluated."""
+    """Place one actor after its independent sampled pose has been applied."""
     target = Vector(tuple(float(value) for value in sample["position_m"]))
     heading = Vector((float(sample["heading_xy"][0]), float(sample["heading_xy"][1])))
     if heading.length <= 1e-9:
@@ -535,7 +531,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
             int(sample.get("world_source_frame", sample["source_frame"]))
             for sample in trajectory_samples
         ]
-        _configure_animated_action_time(
+        poses = _sample_action_poses(
             armature=armature,
             action=action,
             phases=phases,
@@ -552,6 +548,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 "trajectory_samples": trajectory_samples,
                 "renderable_actor_objects": renderable_actor_objects,
                 "phases": phases,
+                "poses": poses,
                 "timeline_frames": timeline_frames,
             }
         )
@@ -567,7 +564,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 "actor_geometry": actor_geometry,
                 "root_stride_m": [round(float(value), 8) for value in stride],
                 "trajectory_animation_phase": "path_distance_over_scaled_root_stride",
-                "animation_phase_evaluation": "keyframed_strip_time_on_world_frame",
+                "animation_phase_evaluation": "direct_action_sampled_bone_basis_on_world_frame",
                 "animation_phase_offset_fraction": phase_offset_fraction,
                 "trajectory": {
                     key: value
@@ -599,6 +596,11 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         if any(int(actor["timeline_frames"][source_frame]) != timeline_frame for actor in actors[1:]):
             raise RuntimeError("multi-actor render world timeline is not shared")
         scene.frame_set(timeline_frame)
+        for actor in actors:
+            pose = actor["poses"][source_frame]
+            for bone in actor["armature"].pose.bones:
+                bone.matrix_basis = pose[bone.name]
+        bpy.context.view_layer.update()
         frame_actors = []
         for actor in actors:
             sample = actor["trajectory_samples"][source_frame]
