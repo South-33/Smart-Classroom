@@ -271,7 +271,21 @@ For the reserved Nov 16–19 confirmation cohort, pull only IDs from the frozen 
 .\dev.ps1 jetson passage-review save --decisions FILE --heldout-manifest pipeline/passage/review/labels/NEW_HELDOUT_BATCH.json
 ~~~
 
-The target must already exist beside the diagnostic manifest and contain only heldout rows. Initialize a new batch with an empty `sessions` array; do not append to a manifest already hash-bound by a truth receipt. Normalize saved JSON to LF before binding new receipts and verify staged blob hashes. Earlier Windows-byte receipts remain valid via the [canonical JSON hash mapping](benchmark/receipts/nov17-confirmation-canonical-json-hashes-20261125.json). The save rejects incoming sessions already in the diagnostic manifest, including a second check under the local wiring lock. This is explicit routing, not a cohort-membership or prediction-access guard: verify frozen membership and do not score until candidate and truth eligibility are frozen. [Workflow qualification](benchmark/receipts/heldout-review-routing-workflow-20261125.json).
+The target must already exist beside the diagnostic manifest and contain only heldout rows. Initialize a new batch with an empty `sessions` array; do not append to a manifest already hash-bound by a truth receipt. The review writer emits LF JSON; verify staged blob hashes when binding receipts. Earlier Windows-byte receipts remain valid via the [canonical JSON hash mapping](benchmark/receipts/nov17-confirmation-canonical-json-hashes-20261125.json). The save rejects incoming sessions already in the diagnostic manifest, including a second check under the local wiring lock. This is explicit routing, not a cohort-membership or prediction-access guard: verify frozen membership and do not score until candidate and truth eligibility are frozen. [Workflow qualification](benchmark/receipts/heldout-review-routing-workflow-20261125.json).
+
+For independently adjudicated, single-clip, negative-only batches, reuse `review.blind_negative_batch` instead of writing a new verification script. After safe inspection and independent video review, pass the frozen geometry receipt, diagnostic manifest and each explicitly selected session. The helper prints bounded decisions without saving or opening predictions:
+
+~~~powershell
+$review = 'pipeline/passage/review'
+$base = "$review/output/blind-20261124"
+$geometry = 'pipeline/passage/benchmark/receipts/fresh-school-clock-blind-geometry-preflight-20261124.json'
+$diagnostic = "$review/labels/passage_current_real_benchmark.json"
+$argsForBatch = @('--review-root',$base,'--geometry',$geometry,'--diagnostic',$diagnostic,'--session','SESSION_ID')
+$before = (Get-FileHash -LiteralPath $diagnostic).Hash.ToLower()
+.\.venv\Scripts\python.exe -m pipeline.passage.review.blind_negative_batch @argsForBatch
+~~~
+
+Repeat `--session ID` for each selected recording. Save the printed JSON as the decisions file, initialize a separate heldout manifest and use the normal heldout save above. Run the same helper with `--manifest FILE --decisions FILE --diagnostic-sha256 $before` to verify the saved truth and print receipt-ready hashes, bounds and totals. Add the independent reviewer/selection/provenance limitations to the receipt and verify staged blob hashes before committing. This shortcut rejects positives, uncertainty, changed media, incomplete geometry extent and diagnostic overlap; it does not certify that the coordinator selected the correct cohort or avoided predictions. Preserve the independent raw review and safe inspection files. [Representative trial](benchmark/receipts/blind-negative-batch-workflow-20261125.json).
 
 ### Labels and saving
 

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "passage_blind_negative_batch_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "reuse_read_only_negative_batch_preparation_and_verification",
+  "representative_receipt": "pipeline/passage/benchmark/receipts/nov17-confirmation-batch04-truth-20261125.json",
+  "representative_receipt_sha256": "e4ec989e6ca5045737d388df5298fd7de061968a460add227f680474df4134a7",
+  "helper_sha256": "bd5db51d9216cb1b0716207eb58ae732baa6644eba0b4b15c0655f39492669a9",
+  "writer_sha256": "133cc79c83260d355d5d5eb49cbf5043f0f7f1e07cf83a93be66150d1e5e2aab",
+  "test_sha256": "09de282c393131bb515a8f508ee402e64fd731dcd2697b118c9bbf92f2bd4fd8",
+  "matched_session_fields": 32,
+  "matched_totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 188.2
+  },
+  "verification_elapsed_seconds": 0.017622,
+  "focused_tests_passed": 11,
+  "test_selection": "blind_negative_batch or batch_save_preserves or heldout_save_checks or review_pull_reuses or inline_review_save",
+  "limitations": [
+    "Read-only replay of an already completed two-session batch; new pre-save preparation tested using representative fixture, not a new real save. No claim about real model accuracy.",
+    "Explicit single-clip negative-only workflow; positive or uncertain reviews need explicit decisions. Coordinator remains responsible for frozen cohort selection and prediction blindness.",
+    "Prior receipts are unchanged. The shared JSON writer now writes LF to prevent newline-induced receipt mismatches on Windows."
+  ]
+}
