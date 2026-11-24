@@ -1,0 +1,18 @@
+{
+  "kind": "passage_joint_diverse_training_floor_projection_audit",
+  "date": "2026-11-25",
+  "decision": "reject_visible_mask_bottom_as_direct_floor_position",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/training-floor-projection-audit.json",
+  "result_sha256": "f146e855032216fa13db2d631f86a10e1213a73a00e3fc5243dd95739d204bd5",
+  "scope": "All three arms of train-00 and train-29, first and second target actors, both cameras. Renderer-owned visible masks and best majority-credited predicted masks. No fresh validation or real prediction access.",
+  "method": "Verify frozen plan/specs, source bytes and observation cache hashes. For each nonempty visible target mask use the median column of its bottommost occupied row, pixel-center convention. Construct the perspective ray using the specified camera forward, horizontal FOV, square pixels, world-up camera basis, origin and render dimensions; intersect z=0. Compare estimated Y with actual rendered root Y; flag bottom and side image clipping. For predicted masks, attribute by maximum renderer-mask overlap divided by predicted mask area, keep highest share per actor/frame at share >= 0.5. Near-plane subset has absolute root Y <= 0.5 m. This tests a specific bottom-ray estimator, not all geometry-normalized representations.",
+  "summary": {
+    "owned_all": {"observations": 1042, "bottom_clipped": 959, "median_abs_y_error_m": 0.594187503, "p90_abs_y_error_m": 1.626490706, "within_0_1m": 6},
+    "predicted_all": {"observations": 1040, "bottom_clipped": 956, "median_abs_y_error_m": 0.594187503, "p90_abs_y_error_m": 1.600224892, "within_0_1m": 5},
+    "owned_near_plane": {"observations": 52, "bottom_clipped": 41, "side_clipped": 44, "median_abs_y_error_m": 1.268944953, "p90_abs_y_error_m": 1.747973999, "within_0_1m": 0},
+    "predicted_near_plane": {"observations": 50, "bottom_clipped": 39, "side_clipped": 26, "median_abs_y_error_m": 1.237732967, "p90_abs_y_error_m": 1.646828405, "within_0_1m": 0}
+  },
+  "interpretation": "Even renderer-owned visible masks cannot supply reliable bottom-ray floor positions near the partition on these scenes. Similar owned and predicted errors implicate framing/truncation in addition to any detector shape error. If diversity fails, prefer clipping-aware angular/shape-motion evidence across time and cameras rather than treating visible-mask bottoms as feet. The unchanged diversity comparison remains the active bet.",
+  "limitations": "Six scripted training scenes, two layouts, oracle association for predicted-mask diagnosis. Root position is not an individual foot contact point. Analytic perspective model follows the spec and renderer setup but was not independently compared against Blender projection matrices in this audit. No installed optical calibration claim or real accuracy result."
+}
