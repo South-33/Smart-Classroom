@@ -1,0 +1,74 @@
+{
+    "kind":  "passage_nov18_confirmation_batch02_truth",
+    "date":  "2026-11-25",
+    "decision":  "reserve_bounded_empty_classroom_negatives",
+    "selection":  "Next two chronological geometry-present Nov 18 recordings from frozen clock cohort; no activity or prediction selection.",
+    "adjudication_helper_sha256":  "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+    "reviewer_model":  "gemini-3.8-flash-medium",
+    "geometry_receipt_sha256":  "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+    "manifest_path":  "pipeline/passage/review/labels/passage_nov18_confirmation_batch02_20261125.json",
+    "manifest_sha256":  "0dd6fc3b2076a53e16841b2481d5a7524bf1293263076706264cf5b0d5492bf1",
+    "diagnostic_manifest_sha256":  "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "save_decisions_sha256":  "e3ed36cf13881f87a3bba6c15982d791b3a2c54d336dd5109c00c754049d6658",
+    "sessions":  [
+                     {
+                         "session":  "20261118_083348_e26f7881",
+                         "review_sha256":  "66c9501ce6608590c5b5aac46328d200208b1a6ae6e232d34f758f8182b8c571",
+                         "safe_inspection_sha256":  "f87365590aaa89ad531043c0427daa2bdb8cc11ad384ccc00c358fd4069851b5",
+                         "review_media_sha256":  "56652ebe8cb4f4e92cc2bb1d6712a1aafb4af10b3e6a431ea958923ec2968749",
+                         "source_timing_sha256":  "083bf98d38f17b26950f2cbcdfc234bfee7d4746f98705905ef23e8a3714de31",
+                         "source_frames":  4501,
+                         "source_elapsed_seconds":  299.976915,
+                         "inspected_source_frame_bounds":  [
+                                                               1,
+                                                               4498
+                                                           ],
+                         "truth_crossings":  0,
+                         "nontraversal_review_intervals":  0,
+                         "minimum_measured_source_fps":  15.001154338826371,
+                         "truth_path":  "pipeline/passage/review/labels/passage_20261118_083348_e26f7881_blind.json",
+                         "truth_sha256":  "eedfc304de820035df3bf6366f1598270c6cfd0c9cd5fbea11f1e2e439a5cf0e",
+                         "labeled_media_seconds":  299.866666,
+                         "recorded_timestamp_span_seconds":  299.796,
+                         "observation_sha256":  {
+                                                    "camera_A.samples.jsonl.gz":  "d80c6511579aa9531bb98f43fa2ab4a60e1dae25263dcb142ff38d5e28bf30b4",
+                                                    "camera_B.samples.jsonl.gz":  "400bf7dfc141129d7420cb7a0b563be5a510c0d0898095225bce283f769bed6f",
+                                                    "report.json":  "529e8440d7814633706d1b49f3692a930c7e9d08d4d1e778abd94e51645f3d68"
+                                                }
+                     },
+                     {
+                         "session":  "20261118_084554_37a4b206",
+                         "review_sha256":  "64574f9e13ef0d5322ade2802551316d92594e1dc8c6f7ee4bf7a9c10557f0de",
+                         "safe_inspection_sha256":  "06a36fd26bd1a7ba4f8f47adf12a85a37d9570e739d12ac29dcc6f04fe7fc94f",
+                         "review_media_sha256":  "04c9bd0b1d1398dd40344534b8ea5652754c80de1852797109b30359ddbc0d8a",
+                         "source_timing_sha256":  "a19f3b4b624dd2e09cb8aadbd1298951487c5c6265fffa11c92ca352617f6e68",
+                         "source_frames":  4500,
+                         "source_elapsed_seconds":  299.94238,
+                         "inspected_source_frame_bounds":  [
+                                                               1,
+                                                               4498
+                                                           ],
+                         "truth_crossings":  0,
+                         "nontraversal_review_intervals":  0,
+                         "minimum_measured_source_fps":  14.999547579771821,
+                         "truth_path":  "pipeline/passage/review/labels/passage_20261118_084554_37a4b206_blind.json",
+                         "truth_sha256":  "399c15ad82eadbcf25a7089c65c79b0dcb922153fabf8dc960dd843bba3716fc",
+                         "labeled_media_seconds":  299.866666,
+                         "recorded_timestamp_span_seconds":  299.806,
+                         "observation_sha256":  {
+                                                    "camera_A.samples.jsonl.gz":  "4d3c2b69c31656416b3f8a1fe6bd7202020d333e0f20990a2bd436b3bb45a38c",
+                                                    "camera_B.samples.jsonl.gz":  "2787f37e400808a770c6253d2edf635d947ade5b18314c14a8724bacac6fd208",
+                                                    "report.json":  "7e86743abf9516ba459db8278bf72a8cb082a3a3968d5430e8efb88c2f69507f"
+                                                }
+                     }
+                 ],
+    "totals":  {
+                   "sessions":  2,
+                   "truth_crossings":  0,
+                   "labeled_media_seconds":  599.733332
+               },
+    "limits":  [
+                   "Native video review of source frames 1-4498 in both sessions; no visible people or crossings. Frames outside those bounds not certified. No confirmation predictions opened.",
+                   "Quiet negative exposure only; zero additional targeted hard-negative activity or confirmed attended days. Earlier first two Nov 17 labels retain coordinator metadata exposure caveat."
+               ]
+}
