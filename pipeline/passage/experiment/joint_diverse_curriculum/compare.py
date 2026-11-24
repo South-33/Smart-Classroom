@@ -1,6 +1,7 @@
 """Compare three training sources using the exact historical compact field."""
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import torch
 from torch.nn import functional as F
 
 from pipeline.passage.benchmark.dense_endpoint_inputs import frame_inputs, pad_camera
+from pipeline.passage.benchmark.freeze_guard import verify_helper_preflight
 from pipeline.passage.benchmark.mask_observations import read_cache, source_rows
 from pipeline.passage.experiment.joint_diverse_curriculum import compact_control as control
 from pipeline.passage.experiment.joint_diverse_curriculum.acquire import (
@@ -73,7 +75,26 @@ def fresh_record(row, acquired, bindings):
                 grid=torch.zeros((89, 2, 384)))
 
 
-def load(freeze):
+def index_acquisition(plan, receipt, acquisition):
+    """Check the completed manifest against the frozen scene checkpoints."""
+    if acquisition["decision"] != "source_acquired" or acquisition["plan_sha256"] != receipt["plan_sha256"]:
+        raise ValueError("source acquisition decision or plan differs")
+    by_scene = {(r["group"], r["arm"]): r for r in acquisition["rows"]}
+    expected = {(r["group"], r["arm"]) for r in plan["rows"]}
+    if len(acquisition["rows"]) != len(plan["rows"]) or set(by_scene) != expected:
+        raise ValueError("incomplete or duplicate acquisition")
+    for row in plan["rows"]:
+        acquired = by_scene[(row["group"], row["arm"])]
+        checkpoint = Path(row["spec_path"]).parent / "observation.json"
+        if (acquired != json.loads(checkpoint.read_bytes()) or
+                acquired["split"] != row["split"] or
+                acquired["source"]["spec_sha256"] != row["spec_sha256"] or
+                acquired["model_sha256"] != receipt["bindings"]["segmenter_sha256"]):
+            raise ValueError(f"acquisition checkpoint differs: {checkpoint}")
+    return by_scene
+
+
+def bound_sources(freeze):
     bindings = freeze["bindings"]
     for path, key in ((Path(control.__file__), "control_sha256"),
                       (control.FREEZE, "historical_freeze_sha256"),
@@ -89,15 +110,51 @@ def load(freeze):
         raise ValueError("historical input loader differs")
     acquisition = read_bound(ACQUISITION, bindings["acquisition_sha256"])
     acquisition_freeze = read_bound(ACQUISITION_FREEZE, bindings["acquisition_freeze_sha256"])
-    if (acquisition["decision"] != "source_acquired" or
-            acquisition["plan_sha256"] != receipt["plan_sha256"] or
-            acquisition["bindings"]["helper_sha256"] != acquisition_freeze["bindings"]["helper_sha256"] or
+    if (acquisition["bindings"]["helper_sha256"] != acquisition_freeze["bindings"]["helper_sha256"] or
             sha256_file(OUT.parent / "acquire.py") != acquisition_freeze["bindings"]["helper_sha256"]):
         raise ValueError("source acquisition binding differs")
-    by_scene = {(r["group"], r["arm"]): r for r in acquisition["rows"]}
-    expected = {(r["group"], r["arm"]) for r in plan["rows"]}
-    if len(acquisition["rows"]) != 144 or set(by_scene) != expected:
+    if len(plan["rows"]) != 144:
         raise ValueError("incomplete acquisition")
+    return receipt, plan, index_acquisition(plan, receipt, acquisition)
+
+
+def prepare():
+    """Report readiness or publish the comparison freeze; never fit a model."""
+    if FREEZE.exists():
+        raise FileExistsError(FREEZE)
+    if not ACQUISITION.exists():
+        receipt, plan = verify_plan()
+        counts = {"source": 0, "observation": 0}
+        for row in plan["rows"]:
+            directory = Path(row["spec_path"]).parent
+            counts["source"] += (directory / "source.json").is_file()
+            counts["observation"] += (directory / "observation.json").is_file()
+        return dict(decision="waiting_for_acquisition", total=len(plan["rows"]),
+                    checkpoint_counts=counts, plan_sha256=receipt["plan_sha256"])
+    helper = Path(__file__)
+    guard = verify_helper_preflight(helper, require_committed=True)
+    if not guard["valid"]:
+        raise ValueError(f"comparison helper preflight failed: {guard}")
+    bindings = dict(helper_sha256=sha256_file(helper),
+                    control_sha256=sha256_file(Path(control.__file__)),
+                    historical_freeze_sha256=sha256_file(control.FREEZE),
+                    acquisition_freeze_sha256=sha256_file(ACQUISITION_FREEZE),
+                    acquisition_sha256=sha256_file(ACQUISITION))
+    freeze = dict(kind="passage_joint_diverse_comparison_v1_freeze", date="2026-11-25",
+                  bindings=bindings, helper_path=(OUT.parent / "compare.py").as_posix(),
+                  result_path=RESULT.as_posix())
+    receipt, _, by_scene = bound_sources(freeze)
+    freeze["comparison"] = receipt["comparison"]
+    freeze["scope"] = "Exact recovered compact control; three frozen training sources, same 40 validation scenes."
+    # Refuse to overwrite a receipt if another preparation won the race.
+    with FREEZE.open("x", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(freeze, indent=2) + "\n")
+    return dict(decision="comparison_frozen", scenes=len(by_scene),
+                freeze_path=FREEZE.as_posix(), freeze_sha256=sha256_file(FREEZE))
+
+
+def load(freeze):
+    receipt, plan, by_scene = bound_sources(freeze)
     historical = control.load()
     fresh = [fresh_record(row, by_scene[(row["group"], row["arm"])], receipt["bindings"])
              for row in plan["rows"]]
@@ -141,6 +198,11 @@ def evaluate(rows, test, gate):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prepare", action="store_true", help="report acquisition progress or freeze the comparison without fitting")
+    if parser.parse_args().prepare:
+        print(json.dumps(prepare(), sort_keys=True), flush=True)
+        return
     if RESULT.exists():
         raise FileExistsError(RESULT)
     freeze = json.loads(FREEZE.read_bytes())

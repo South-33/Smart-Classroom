@@ -1,0 +1,22 @@
+{
+  "kind": "passage_joint_diverse_comparison_preparation_workflow",
+  "date": "2026-11-25",
+  "decision": "accepted",
+  "reason": "Replace manual five-hash freeze preparation and separate checkpoint counts with one checked command. Reject incomplete, duplicate or changed checkpoint membership before publishing the comparison contract.",
+  "evaluation_stage": "workflow_only",
+  "command": "python -m pipeline.passage.experiment.joint_diverse_curriculum.compare --prepare",
+  "summary": {
+    "focused_tests_passed": 4,
+    "live_prepare_seconds": 2.4355173,
+    "live_checkpoint_count": 17,
+    "frozen_scene_count": 144,
+    "real_training_checkpoints_verified": 6,
+    "checkpoint_trial_seconds_including_plan_verification": 0.195,
+    "missing_checkpoint_rejected": true,
+    "duplicate_checkpoint_rejected": true,
+    "attached_run_interrupted_seconds": 721.616,
+    "completed_scenes_preserved": 17
+  },
+  "limitations": "Actual full acquisition is incomplete; end-to-end freeze publication with all 144 real checkpoints is unmeasured. The focused tests cover publication and rejection with fixtures; the live preparation and membership checks used real training checkpoints. Attached run stopped without a Python traceback, so its cause is unconfirmed. Hidden guarded restart reused the completed scenes; survival past the earlier interruption duration is unverified. No validation scores, real predictions, model fitting or production change.",
+  "next_action": "Use the existing acquisition job and the single preparation command; retain the unchanged comparison gate and full byte verification before fitting."
+}
