@@ -647,6 +647,47 @@ function Invoke-PassageJobStatus {
         $process = Get-Process -Id ([int]$lock.pid) -ErrorAction SilentlyContinue
     }
 
+    # The lock owner waits on the scientific child. Its CPU time alone does not
+    # show progress. Report a best-effort live tree snapshot, not an epoch count.
+    $processTree = $null
+    if ($process) {
+        try {
+            $snapshot = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate -ErrorAction Stop)
+            $rootNode = $snapshot | Where-Object { $_.ProcessId -eq $process.Id } | Select-Object -First 1
+            if ($rootNode) {
+                $nodes = @($rootNode)
+                $seen = @{}; $seen[[int]$rootNode.ProcessId] = $true
+                for ($i = 0; $i -lt $nodes.Count; $i++) {
+                    $parent = $nodes[$i]
+                    foreach ($child in $snapshot) {
+                        if ($child.ParentProcessId -eq $parent.ProcessId -and
+                            $child.CreationDate -ge $parent.CreationDate -and
+                            -not $seen.ContainsKey([int]$child.ProcessId)) {
+                            $seen[[int]$child.ProcessId] = $true
+                            $nodes += $child
+                        }
+                    }
+                }
+                $live = @(foreach ($node in $nodes) {
+                    $member = Get-Process -Id ([int]$node.ProcessId) -ErrorAction SilentlyContinue
+                    if ($member -and [math]::Abs(($member.StartTime - $node.CreationDate).TotalSeconds) -lt 1) { $member }
+                })
+                if ($live | Where-Object { $_.Id -eq $process.Id }) {
+                    $processTree = [ordered]@{
+                        elapsed_seconds = [math]::Round(((Get-Date) - $process.StartTime).TotalSeconds, 1)
+                        descendant_pids = @($live | Where-Object { $_.Id -ne $process.Id } | ForEach-Object { $_.Id })
+                        live_cpu_seconds = [math]::Round([double]($live | Measure-Object CPU -Sum).Sum, 1)
+                        live_working_set_mb = [math]::Round([double]($live | Measure-Object WorkingSet64 -Sum).Sum / 1MB, 1)
+                    }
+                }
+            }
+        }
+        catch {
+            # Missing CIM or a process exiting mid-snapshot must not alter the
+            # lock disposition. Null means tree telemetry is unavailable.
+        }
+    }
+
     $resultFile = $null
     $discoveredFreezeFile = $null
     if ($jobAction -and (Test-Path -LiteralPath $receipts -PathType Container)) {
@@ -943,9 +984,10 @@ function Invoke-PassageJobStatus {
                 alive = $null -ne $process
                 cpu_seconds = if ($process) { [math]::Round([double]$process.CPU, 1) } else { $null }
                 working_set_mb = if ($process) { [math]::Round([double]$process.WorkingSet64 / 1MB, 1) } else { $null }
+                process_tree = $processTree
             }
         } else {
-            [ordered]@{ action = $null; pid = $null; alive = $false; cpu_seconds = $null; working_set_mb = $null }
+            [ordered]@{ action = $null; pid = $null; alive = $false; cpu_seconds = $null; working_set_mb = $null; process_tree = $null }
         }
         result = $resultSummary
     }

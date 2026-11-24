@@ -190,6 +190,38 @@ def test_passage_job_requested_action_reports_follow_existing(tmp_path):
     assert payload["recommended_next"] == "follow_existing_job_do_not_launch_duplicate"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows CIM process tree telemetry")
+def test_passage_job_reports_live_descendant_work(tmp_path):
+    checkout = _review_checkout(tmp_path, "")
+    lock = checkout / ".codex" / "passage-heavy-job.lock"
+    lock.parent.mkdir(parents=True)
+    # A waiting Python parent with a live grandchild, as in the actual guard.
+    code = ("import subprocess,sys; "
+            "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(20)']); "
+            "print(p.pid,flush=True); p.wait()")
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) as owner:
+        try:
+            child_pid = int(owner.stdout.readline())
+            lock.write_text(json.dumps({"pid": owner.pid, "action": "demo-v1"}), encoding="utf-8")
+            result = subprocess.run(
+                [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+                 "passage-job", "demo-v1"], cwd=checkout, capture_output=True, text=True, timeout=15,
+            )
+            assert result.returncode == 0, result.stderr
+            payload = json.loads(result.stdout)
+            job = payload["heavy_job"]
+            tree = job["process_tree"]
+            assert payload["disposition"] == "follow_existing"
+            assert child_pid in tree["descendant_pids"]
+            assert tree["live_working_set_mb"] >= job["working_set_mb"]
+            assert tree["live_cpu_seconds"] >= job["cpu_seconds"]
+            assert tree["elapsed_seconds"] >= 0
+        finally:
+            # The fixture child is bounded and exits on its own. Do not kill
+            # a reused PID or use recursive shell process termination.
+            owner.wait(timeout=25)
+
+
 def test_passage_job_maps_resumable_subaction_to_frozen_experiment(tmp_path):
     checkout = _review_checkout(tmp_path, "")
     helper = checkout / "pipeline/passage/experiment/demo_v2/probe.py"

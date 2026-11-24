@@ -1,0 +1,31 @@
+{
+  "kind": "passage_job_process_tree_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_advisory_process_tree_telemetry",
+  "representative_action": "joint-diverse-comparison-v1",
+  "comparison_freeze_sha256": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+  "samples": [
+    {
+      "elapsed_seconds": 423.5,
+      "owner_cpu_seconds": 1.7,
+      "live_tree_cpu_seconds": 92.3,
+      "descendant_count": 2,
+      "live_tree_working_set_mb": 327.8
+    },
+    {
+      "elapsed_seconds": 451.6,
+      "owner_cpu_seconds": 1.7,
+      "live_tree_cpu_seconds": 96.6,
+      "descendant_count": 2,
+      "live_tree_working_set_mb": 301.1
+    }
+  ],
+  "first_status_seconds": 1.263178,
+  "focused_tests_passed": 17,
+  "focused_tests_deselected": 10,
+  "static_analysis": "passed",
+  "limits": [
+    "Read-only Windows CIM process-tree snapshot. Live CPU sum may decrease when children exit, memory is summed working sets not unique resident bytes, and neither estimates remaining work or identifies fit phase. No scientific lock or frozen experiment changes.",
+    "No timing speedup claimed; eliminates separate process-tree diagnostic calls when logs are silent."
+  ]
+}
