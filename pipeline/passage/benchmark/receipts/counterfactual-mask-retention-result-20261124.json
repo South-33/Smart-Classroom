@@ -1,0 +1,599 @@
+{
+  "scope": "consumed synthetic counterfactual pixel diagnostic; not event metrics",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "rows": [
+    {
+      "family": "jamb-transfer-v1-inside-extreme",
+      "comparison": "positive/retreat",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "4fb7dc628ef07442247bb5232d37ceff7ab1d49745bd8f36be9ec45b84e6d048",
+        "retreat": "0afe5310578c7c3de27089aeb74c4baeba6a9df5ae98d1ca3b931513f31a2dae"
+      },
+      "render_spec_sha256": {
+        "positive": "8fca84e211e7546b973f75f6b7624f5830b423a2020ed337fc0940bd2170f365",
+        "retreat": "47a2a786073d97956d7b5ad934954336cde508a0ee0b5e74b38d054124ad454e"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 90658,
+          "retained_signed_pixels": 88821,
+          "raw_luma_diff_on_truth_pixels": 74001,
+          "pred_diff_pixels": 90401,
+          "target_attributed_truth_pixels": 90605,
+          "target_mask_diff_pixels": 97760,
+          "wrong_sign_pixels": 1,
+          "identical_truth_frames": 67,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 22,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 53114,
+          "retained_signed_pixels": 51345,
+          "raw_luma_diff_on_truth_pixels": 39980,
+          "pred_diff_pixels": 52653,
+          "target_attributed_truth_pixels": 53114,
+          "target_mask_diff_pixels": 53114,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 69,
+          "identical_truth_frames_pred_diff": 2,
+          "substantial_frames": 20,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 143772,
+        "retained_signed_pixels": 140166,
+        "raw_luma_diff_on_truth_pixels": 113981,
+        "pred_diff_pixels": 143054,
+        "target_attributed_truth_pixels": 143719,
+        "target_mask_diff_pixels": 150874,
+        "wrong_sign_pixels": 1,
+        "identical_truth_frames": 136,
+        "identical_truth_frames_pred_diff": 2,
+        "substantial_frames": 42,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9749186211501544,
+        "signed_precision": 0.9798118193129867,
+        "raw_luma_visibility": 0.7927899730128258
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-inside-extreme",
+      "comparison": "positive/counterflow",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "4fb7dc628ef07442247bb5232d37ceff7ab1d49745bd8f36be9ec45b84e6d048",
+        "counterflow": "8f447744333f8fe80487912da20d2e355f036713c439a52df01bf4fe0f76f95f"
+      },
+      "render_spec_sha256": {
+        "positive": "8fca84e211e7546b973f75f6b7624f5830b423a2020ed337fc0940bd2170f365",
+        "counterflow": "c1d3c3011ae64967c1682632d30be09ba13daa129e99082d2b2dc2d04966db6e"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 168585,
+          "retained_signed_pixels": 164472,
+          "raw_luma_diff_on_truth_pixels": 132182,
+          "pred_diff_pixels": 168145,
+          "target_attributed_truth_pixels": 168347,
+          "target_mask_diff_pixels": 190037,
+          "wrong_sign_pixels": 16,
+          "identical_truth_frames": 52,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 37,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 108942,
+          "retained_signed_pixels": 105225,
+          "raw_luma_diff_on_truth_pixels": 81948,
+          "pred_diff_pixels": 108059,
+          "target_attributed_truth_pixels": 108934,
+          "target_mask_diff_pixels": 108956,
+          "wrong_sign_pixels": 5,
+          "identical_truth_frames": 52,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 37,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 277527,
+        "retained_signed_pixels": 269697,
+        "raw_luma_diff_on_truth_pixels": 214130,
+        "pred_diff_pixels": 276204,
+        "target_attributed_truth_pixels": 277281,
+        "target_mask_diff_pixels": 298993,
+        "wrong_sign_pixels": 21,
+        "identical_truth_frames": 104,
+        "identical_truth_frames_pred_diff": 0,
+        "substantial_frames": 74,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9717865288782713,
+        "signed_precision": 0.9764413259764522,
+        "raw_luma_visibility": 0.7715645684924349
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-midfield",
+      "comparison": "positive/retreat",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "530c0f8b7ab5b311bbe2c2919ee0ed94adc0ad0379957ee0287c58895c148d31",
+        "retreat": "915dabe94fe2ed7d9bb033b4dcaf1afb169319c5c2ec7c08625f5c7dba638444"
+      },
+      "render_spec_sha256": {
+        "positive": "83ab31b8d50e7fa2b9b6fe88254589234b7196b9a41c7ffd001092541e791f8c",
+        "retreat": "bf6e473cced2a7f46896f33162b8b5dea5ef5ec53d690b249964d462e22a5398"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 81230,
+          "retained_signed_pixels": 78134,
+          "raw_luma_diff_on_truth_pixels": 66500,
+          "pred_diff_pixels": 82733,
+          "target_attributed_truth_pixels": 80939,
+          "target_mask_diff_pixels": 105466,
+          "wrong_sign_pixels": 21,
+          "identical_truth_frames": 70,
+          "identical_truth_frames_pred_diff": 2,
+          "substantial_frames": 19,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 63641,
+          "retained_signed_pixels": 61132,
+          "raw_luma_diff_on_truth_pixels": 43108,
+          "pred_diff_pixels": 62354,
+          "target_attributed_truth_pixels": 63641,
+          "target_mask_diff_pixels": 63641,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 68,
+          "identical_truth_frames_pred_diff": 1,
+          "substantial_frames": 21,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 144871,
+        "retained_signed_pixels": 139266,
+        "raw_luma_diff_on_truth_pixels": 109608,
+        "pred_diff_pixels": 145087,
+        "target_attributed_truth_pixels": 144580,
+        "target_mask_diff_pixels": 169107,
+        "wrong_sign_pixels": 21,
+        "identical_truth_frames": 138,
+        "identical_truth_frames_pred_diff": 3,
+        "substantial_frames": 40,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9613104071898447,
+        "signed_precision": 0.9598792448668729,
+        "raw_luma_visibility": 0.7565903458939333
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-midfield",
+      "comparison": "positive/counterflow",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "530c0f8b7ab5b311bbe2c2919ee0ed94adc0ad0379957ee0287c58895c148d31",
+        "counterflow": "a3ba0725e1bb26011ce649125950c48cad47f1fd206de898aaf7c245736444b8"
+      },
+      "render_spec_sha256": {
+        "positive": "83ab31b8d50e7fa2b9b6fe88254589234b7196b9a41c7ffd001092541e791f8c",
+        "counterflow": "1b28bce4a8010c2889a53233002681777ce091de76c9709fd5336e56d9c5ab44"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 161790,
+          "retained_signed_pixels": 156639,
+          "raw_luma_diff_on_truth_pixels": 128142,
+          "pred_diff_pixels": 163600,
+          "target_attributed_truth_pixels": 161439,
+          "target_mask_diff_pixels": 197085,
+          "wrong_sign_pixels": 25,
+          "identical_truth_frames": 53,
+          "identical_truth_frames_pred_diff": 1,
+          "substantial_frames": 36,
+          "substantial_frames_under_half_retained": 1
+        },
+        "worst_frames": [
+          {
+            "source_frame": 47,
+            "truth_pixels": 410,
+            "retained_pixels": 175,
+            "target_attributed_pixels": 396,
+            "raw_luma_changed_pixels": 386
+          }
+        ]
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 134318,
+          "retained_signed_pixels": 129654,
+          "raw_luma_diff_on_truth_pixels": 91593,
+          "pred_diff_pixels": 131743,
+          "target_attributed_truth_pixels": 134318,
+          "target_mask_diff_pixels": 134318,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 54,
+          "identical_truth_frames_pred_diff": 1,
+          "substantial_frames": 35,
+          "substantial_frames_under_half_retained": 1,
+          "substantial_frames_zero_retained": 1
+        },
+        "worst_frames": [
+          {
+            "source_frame": 48,
+            "truth_pixels": 187,
+            "retained_pixels": 0,
+            "target_attributed_pixels": 187,
+            "raw_luma_changed_pixels": 181
+          }
+        ]
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 296108,
+        "retained_signed_pixels": 286293,
+        "raw_luma_diff_on_truth_pixels": 219735,
+        "pred_diff_pixels": 295343,
+        "target_attributed_truth_pixels": 295757,
+        "target_mask_diff_pixels": 331403,
+        "wrong_sign_pixels": 25,
+        "identical_truth_frames": 107,
+        "identical_truth_frames_pred_diff": 2,
+        "substantial_frames": 71,
+        "substantial_frames_under_half_retained": 2,
+        "substantial_frames_zero_retained": 1,
+        "retention": 0.9668533102786822,
+        "signed_precision": 0.9693576621081251,
+        "raw_luma_visibility": 0.7420772150701771
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-outside-extreme",
+      "comparison": "positive/retreat",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "1f35ab0b7ed51c7e7a0a4b09478de03c2f6f485ba661e1b87e89cba81bcf4690",
+        "retreat": "976d8efebc4aef9b5dcb1236d9d7f42d713046c9fabb4a089526f2b8335acaab"
+      },
+      "render_spec_sha256": {
+        "positive": "1af58403c169b99037d4af16bbe02c6780bbd6b1b91d1c393135c1d21ec8e3a9",
+        "retreat": "e3cb41319c7a0893299c95f5820e1952364b6d5e7e2ff4379ce2e048fa58d4a1"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 107624,
+          "retained_signed_pixels": 104265,
+          "raw_luma_diff_on_truth_pixels": 87161,
+          "pred_diff_pixels": 106641,
+          "target_attributed_truth_pixels": 107588,
+          "target_mask_diff_pixels": 113030,
+          "wrong_sign_pixels": 46,
+          "identical_truth_frames": 70,
+          "identical_truth_frames_pred_diff": 2,
+          "substantial_frames": 19,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 79232,
+          "retained_signed_pixels": 76860,
+          "raw_luma_diff_on_truth_pixels": 54876,
+          "pred_diff_pixels": 78109,
+          "target_attributed_truth_pixels": 79232,
+          "target_mask_diff_pixels": 79232,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 67,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 22,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 186856,
+        "retained_signed_pixels": 181125,
+        "raw_luma_diff_on_truth_pixels": 142037,
+        "pred_diff_pixels": 184750,
+        "target_attributed_truth_pixels": 186820,
+        "target_mask_diff_pixels": 192262,
+        "wrong_sign_pixels": 46,
+        "identical_truth_frames": 137,
+        "identical_truth_frames_pred_diff": 2,
+        "substantial_frames": 41,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9693293231151261,
+        "signed_precision": 0.9803788903924222,
+        "raw_luma_visibility": 0.7601414993363874
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-outside-extreme",
+      "comparison": "positive/counterflow",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "1f35ab0b7ed51c7e7a0a4b09478de03c2f6f485ba661e1b87e89cba81bcf4690",
+        "counterflow": "0250d86103348e62bc752d99d68a7822ec656daa7d013be753fff79f7a16ea78"
+      },
+      "render_spec_sha256": {
+        "positive": "1af58403c169b99037d4af16bbe02c6780bbd6b1b91d1c393135c1d21ec8e3a9",
+        "counterflow": "3a54f4dfdefa5780db45af704268f98d804251ccaf2fb466eaa7093556fe4163"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 200151,
+          "retained_signed_pixels": 194291,
+          "raw_luma_diff_on_truth_pixels": 160200,
+          "pred_diff_pixels": 198649,
+          "target_attributed_truth_pixels": 200052,
+          "target_mask_diff_pixels": 218084,
+          "wrong_sign_pixels": 46,
+          "identical_truth_frames": 54,
+          "identical_truth_frames_pred_diff": 2,
+          "substantial_frames": 35,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 165883,
+          "retained_signed_pixels": 161406,
+          "raw_luma_diff_on_truth_pixels": 118352,
+          "pred_diff_pixels": 163411,
+          "target_attributed_truth_pixels": 165883,
+          "target_mask_diff_pixels": 165883,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 52,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 37,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 366034,
+        "retained_signed_pixels": 355697,
+        "raw_luma_diff_on_truth_pixels": 278552,
+        "pred_diff_pixels": 362060,
+        "target_attributed_truth_pixels": 365935,
+        "target_mask_diff_pixels": 383967,
+        "wrong_sign_pixels": 46,
+        "identical_truth_frames": 106,
+        "identical_truth_frames_pred_diff": 2,
+        "substantial_frames": 72,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9717594540397887,
+        "signed_precision": 0.98242556482351,
+        "raw_luma_visibility": 0.7610003442303174
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-tight-pair",
+      "comparison": "positive/retreat",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "560b89000ff4066b71d5cc66dd7e165a160089ea005971a48444a5958b0251c5",
+        "retreat": "09393f5bd9b98b9abe1c1b7bf37f97fbd4f50e5e4630300480ec837eeb8494f0"
+      },
+      "render_spec_sha256": {
+        "positive": "2b788e8459f0d9e43beb2c5e7e15f7306e033748eae2caf320bbc8889d123881",
+        "retreat": "7608d8304491cbed51a43ede4eba558e2676c24370c6a428f0911962198a8d97"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 53396,
+          "retained_signed_pixels": 50987,
+          "raw_luma_diff_on_truth_pixels": 43868,
+          "pred_diff_pixels": 54522,
+          "target_attributed_truth_pixels": 53135,
+          "target_mask_diff_pixels": 69382,
+          "wrong_sign_pixels": 24,
+          "identical_truth_frames": 71,
+          "identical_truth_frames_pred_diff": 3,
+          "substantial_frames": 18,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 52370,
+          "retained_signed_pixels": 49687,
+          "raw_luma_diff_on_truth_pixels": 33349,
+          "pred_diff_pixels": 50714,
+          "target_attributed_truth_pixels": 52370,
+          "target_mask_diff_pixels": 52370,
+          "wrong_sign_pixels": 0,
+          "identical_truth_frames": 73,
+          "identical_truth_frames_pred_diff": 0,
+          "substantial_frames": 16,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 105766,
+        "retained_signed_pixels": 100674,
+        "raw_luma_diff_on_truth_pixels": 77217,
+        "pred_diff_pixels": 105236,
+        "target_attributed_truth_pixels": 105505,
+        "target_mask_diff_pixels": 121752,
+        "wrong_sign_pixels": 24,
+        "identical_truth_frames": 144,
+        "identical_truth_frames_pred_diff": 3,
+        "substantial_frames": 34,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9518559839646011,
+        "signed_precision": 0.9566498156524383,
+        "raw_luma_visibility": 0.7300739368038879
+      }
+    },
+    {
+      "family": "jamb-transfer-v1-tight-pair",
+      "comparison": "positive/counterflow",
+      "changed_actors": [
+        "second"
+      ],
+      "source_sha256": {
+        "positive": "560b89000ff4066b71d5cc66dd7e165a160089ea005971a48444a5958b0251c5",
+        "counterflow": "6ba1935c8f4272f36dd1472ccdf7fcadd86a1a574d01956441f6dee008d604ca"
+      },
+      "render_spec_sha256": {
+        "positive": "2b788e8459f0d9e43beb2c5e7e15f7306e033748eae2caf320bbc8889d123881",
+        "counterflow": "8a65a7a2d1d33db470ec1d122fb7f24178e43acdce2a90b08989c9d7ddb904f8"
+      },
+      "inside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 133534,
+          "retained_signed_pixels": 130274,
+          "raw_luma_diff_on_truth_pixels": 109279,
+          "pred_diff_pixels": 134172,
+          "target_attributed_truth_pixels": 133241,
+          "target_mask_diff_pixels": 153544,
+          "wrong_sign_pixels": 15,
+          "identical_truth_frames": 59,
+          "identical_truth_frames_pred_diff": 6,
+          "substantial_frames": 30,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "outside": {
+        "counts": {
+          "frames": 89,
+          "truth_diff_pixels": 88299,
+          "retained_signed_pixels": 83689,
+          "raw_luma_diff_on_truth_pixels": 57329,
+          "pred_diff_pixels": 86133,
+          "target_attributed_truth_pixels": 88262,
+          "target_mask_diff_pixels": 94618,
+          "wrong_sign_pixels": 7,
+          "identical_truth_frames": 59,
+          "identical_truth_frames_pred_diff": 1,
+          "substantial_frames": 30,
+          "substantial_frames_under_half_retained": 0
+        },
+        "worst_frames": []
+      },
+      "combined": {
+        "frames": 178,
+        "truth_diff_pixels": 221833,
+        "retained_signed_pixels": 213963,
+        "raw_luma_diff_on_truth_pixels": 166608,
+        "pred_diff_pixels": 220305,
+        "target_attributed_truth_pixels": 221503,
+        "target_mask_diff_pixels": 248162,
+        "wrong_sign_pixels": 22,
+        "identical_truth_frames": 118,
+        "identical_truth_frames_pred_diff": 7,
+        "substantial_frames": 60,
+        "substantial_frames_under_half_retained": 0,
+        "retention": 0.9645228617924294,
+        "signed_precision": 0.9712126370259413,
+        "raw_luma_visibility": 0.7510514666438267
+      }
+    }
+  ],
+  "seconds": 39.973388300000806,
+  "schema_version": 1,
+  "kind": "passage_matched_counterfactual_mask_retention_diagnostic",
+  "date": "2026-11-24",
+  "evaluation_stage": "consumed_synthetic_diagnostic_only",
+  "decision": "deprioritize_segmenter_coverage_on_matched_synthetic_source",
+  "source_revision": "f1d0a6dc08a04fb94218ce355f42ad8555fa7a16",
+  "helper_sha256": "bdaf1b7c1ee8041270a40f31e79fdd148b8a259a5915c4aa79a82eae350b2501",
+  "prior_source_receipt_sha256": "8364aefab703f2160083bf30c28993312ddb42c1053915a3530892f121960432",
+  "criterion": {
+    "deprioritize_perception_if_comparisons_with_at_least_90_percent_retention": 7,
+    "perception_loss_viable_if_comparisons_at_most_60_percent_retention": 3
+  },
+  "summary": {
+    "frames": 1424,
+    "truth_diff_pixels": 1742767,
+    "retained_signed_pixels": 1686881,
+    "raw_luma_diff_on_truth_pixels": 1321868,
+    "pred_diff_pixels": 1732039,
+    "target_attributed_truth_pixels": 1741100,
+    "target_mask_diff_pixels": 1896520,
+    "wrong_sign_pixels": 206,
+    "identical_truth_frames": 990,
+    "identical_truth_frames_pred_diff": 21,
+    "substantial_frames": 434,
+    "substantial_frames_under_half_retained": 2,
+    "substantial_frames_zero_retained": 1,
+    "retention": 0.9679326037272912,
+    "signed_precision": 0.9739278388073248,
+    "raw_luma_visibility": 0.7584880824573795,
+    "comparisons_at_least_90_percent_retention": 8,
+    "comparisons_at_most_60_percent_retention": 0
+  },
+  "method": {
+    "source": "Same 12 consumed renders, four camera families and three arms, exact scene digests matched to prior point-survival run. Compare positive versus retreat and positive versus counterflow within each family. Render spec cameras and all other actor objects identical; only second actor changes. Record exact spec hashes.",
+    "perception": "Frozen fine-tuned segmentation model, input 640, confidence .25, NMS .70, person class; nearest-neighbor predicted mask resize and union within frame and camera.",
+    "credit": "Synthetic visible actor-mask union U; for matched arms A and B use U_A minus U_B and U_B minus U_A as signed foreground differences. Credit predicted union differences only with correct sign at same pixel and frame. Pixel-mass retention and precision, not event accuracy. Luma absolute difference >=8 is a separate diagnostic, not a signal used to infer masks. Count substantial frame differences >=32 pixels and retention under half."
+  },
+  "reason": "All eight matched comparisons preserve >=90% of distinguishing foreground pixel mass. The measured differentiating silhouette geometry is not generally lost at segmentation on this synthetic source, even though episode grouping and state fail. Prioritize a track-independent structured temporal state representation over another segmenter fit.",
+  "limitations": [
+    "Consumed synthetic rendered source, not independent or real footage.",
+    "Pixel-mass weighting can hide small critical fragments or direction cues. High silhouette retention is not a proof that event labels can be inferred from anonymous masks.",
+    "Counterfactual pairing is diagnostic only; the alternate world is never a runtime input.",
+    "Fine-tuned segmentation model, not P065 box detector; no inference about deployed perception coverage on real footage.",
+    "Luma changes may reflect shading or occlusion; no raw pixel learner or settled event comparison tested."
+  ],
+  "next_action": "Test a track-independent representation supervised by synthetic physical state and matched counterfactual arms, rather than generic pooled occupancy or further tracker repair."
+}
