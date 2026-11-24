@@ -1,0 +1,155 @@
+{
+  "kind": "passage_contact_lane_spacing_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/lane_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/lane-spacing-v1/v1.json",
+  "bindings": {
+    "helper_sha256": "ba1e6fa8eb0a6ea41536c11838f0ba8d8712566d62bca477e733e5a200de9118",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\contact-triplet-joint-v1-freeze-20261125.json": "b6d7e2a633bb1ece7f3a754d1f06c86f536e552c67cc8e1ebef55afe0a4092b2",
+      "pipeline\\passage\\benchmark\\receipts\\surface-cache-workflow-v1-result-20261125.json": "e214e85ef06b3325d8597074fd022bf5794aba5d0172b5590bb868268f43e6fa",
+      "pipeline\\passage\\benchmark\\receipts\\contact-arm-clearance-v1-result-20261125.json": "e12433df9576aec9e35139ac10f5be655c3f56f7b8b27cf94bea92f6e5bb3a82",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\return-25cm\\joint-spec.json": "36e6351a2213e20164026a2a54242346b169106ea11cdef495468085d7e7e477",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\boundaries.json": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\surface-first.npz": "28cb3ee45c9385b2f2f446e76154f375f01836531c282103fab234ded3a58810",
+      "pipeline\\passage\\experiment\\contact_stepping\\output\\surface-cache-v1\\geometry\\surface-second.npz": "299cac8ae19af422b666e5ef7e8118038a2949932d34527ee8eb68bac59999a9",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\lane_spacing.py": "ef681299d1b27f58c9f3a4160eace91865ed6fd2165161585832a5c2ecf3ca5e",
+      "pipeline\\passage\\training\\classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline\\passage\\training\\crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    }
+  },
+  "cache": {
+    "first": {
+      "path": "pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/geometry/surface-first.npz",
+      "sha256": "28cb3ee45c9385b2f2f446e76154f375f01836531c282103fab234ded3a58810"
+    },
+    "second": {
+      "path": "pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/geometry/surface-second.npz",
+      "sha256": "299cac8ae19af422b666e5ef7e8118038a2949932d34527ee8eb68bac59999a9"
+    }
+  },
+  "boundary_path": "pipeline/passage/experiment/contact_stepping/output/surface-cache-v1/geometry/boundaries.json",
+  "boundary_sha256": "311441a7cdc6a91e4b08c05fe06182b24b6d92ddf2b8d0d3cda9e8b14e931743",
+  "shift_first_m": 0.1,
+  "root_clearance": {
+    "first": {
+      "min_wall_distance_m": 0.21744801999999994,
+      "min_x": 2.85255188,
+      "max_x": 2.85255188
+    },
+    "second": {
+      "min_wall_distance_m": 0.2100010000000001,
+      "min_x": 1.840001,
+      "max_x": 2.140001
+    }
+  },
+  "obstacles": [
+    {
+      "id": "classroom_back_wall",
+      "min_m": [
+        -4.0,
+        7.75,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "classroom_left_wall",
+      "min_m": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "max_m": [
+        -3.75,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "classroom_right_wall",
+      "min_m": [
+        3.75,
+        0.0,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        8.0,
+        2.7
+      ]
+    },
+    {
+      "id": "door_header",
+      "min_m": [
+        1.63,
+        -0.125,
+        2.3499999
+      ],
+      "max_m": [
+        3.25,
+        0.125,
+        2.7
+      ]
+    },
+    {
+      "id": "fixed_glass",
+      "min_m": [
+        3.0699999,
+        0.125,
+        0.0
+      ],
+      "max_m": [
+        3.25,
+        0.137,
+        2.3499999
+      ]
+    },
+    {
+      "id": "hallway_opposite_wall",
+      "min_m": [
+        -4.0,
+        -1.8,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        -1.55,
+        2.7
+      ]
+    },
+    {
+      "id": "partition_left",
+      "min_m": [
+        -4.0,
+        -0.125,
+        0.0
+      ],
+      "max_m": [
+        1.63,
+        0.125,
+        2.7
+      ]
+    },
+    {
+      "id": "partition_right",
+      "min_m": [
+        3.25,
+        -0.125,
+        0.0
+      ],
+      "max_m": [
+        4.0,
+        0.125,
+        2.7
+      ]
+    }
+  ],
+  "scope": "Cache-only original 25cm return geometry; unchanged poses, second actor, Y paths and native clock. Test one +0.10m translation of first actor, within 0.107448m available doorway lane, retaining 0.21m root margin. No new source, render, real prediction or fitting.",
+  "gate": "All 178 cached mesh hashes and all 89 baseline overlap counts reproduced. Candidate zero actor overlap and zero explicit above-floor obstacle triangle overlap/interior vertex counts. Discrete screen, not continuous-time, containment of obstacle in actor, self or floor collision proof; any pass earns actual new source requalification only. Fail rejects this particular rigid lane shift, not impossibility of every spacing. Target prerequisite to 31 two-sided FN and 17 false-event errors; attributable fraction unknown. No sweep."
+}
