@@ -1,0 +1,249 @@
+{
+  "kind": "passage_corrected_motion_controls_v1_render_result",
+  "date": "2026-11-25",
+  "decision": "exact_owned_mask_alias_rgb_differs_turn_review_pending",
+  "result_path": "pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/v1.json",
+  "result_sha256": "9a93dd71726bad6a6c6c1917951774846ceb1c5558c243d9d4504330692923e2",
+  "freeze_sha256": "f874d40f8b0e525159a72be8029b7275b2775451ea30951ae5936e17cb9e1dd5",
+  "summary": {
+    "rgb": {
+      "rows": 178,
+      "changed_rows": 95,
+      "changed_pixels": 206436,
+      "pixels": 13670400,
+      "max_abs": 10,
+      "mean_abs": 0.009677210127965042
+    },
+    "all_masks": {
+      "rows": 534,
+      "changed_rows": 0,
+      "changed_pixels": 0,
+      "pixels": 41011200,
+      "max_abs": 0,
+      "mean_abs": 0.0
+    },
+    "target_masks": {
+      "rows": 178,
+      "changed_rows": 0,
+      "changed_pixels": 0,
+      "pixels": 13670400,
+      "max_abs": 0,
+      "mean_abs": 0.0
+    },
+    "other_masks": {
+      "rows": 356,
+      "changed_rows": 0,
+      "changed_pixels": 0,
+      "pixels": 27340800,
+      "max_abs": 0,
+      "mean_abs": 0.0
+    },
+    "prejoin_rgb": {
+      "rows": 94,
+      "changed_rows": 94,
+      "changed_pixels": 206435,
+      "pixels": 7219200,
+      "max_abs": 10,
+      "mean_abs": 0.01832488364361702
+    },
+    "postjoin_rgb": {
+      "rows": 84,
+      "changed_rows": 1,
+      "changed_pixels": 1,
+      "pixels": 6451200,
+      "max_abs": 1,
+      "mean_abs": 5.166997354497354e-08
+    },
+    "postjoin_target_masks": {
+      "rows": 84,
+      "changed_rows": 0,
+      "changed_pixels": 0,
+      "pixels": 6451200,
+      "max_abs": 0,
+      "mean_abs": 0.0
+    }
+  },
+  "rendered_cases": [
+    {
+      "name": "crossing",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/crossing/render-spec.json",
+      "spec_sha256": "1016c8f65e6bcbbdcf210893b13697cc1c1f9d356609e2f8dea47702a05c1f8e",
+      "source_sha256": "f9f53b38f2a1bbce5806872c2d28bb5eaf6c5d7d9d37a4acecf26dc04fbef135",
+      "review_sha256": "57d0da29ab5b622b01e6d1a0f00488e451dc89dddca2c1261a832b0374e9f116",
+      "physical": {
+        "max_root_xy_error_m": 1.414213566338993e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 5707.205763
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 6157.205749
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 534,
+        "visible_actor_camera_frames": 125,
+        "edge_clipped_visible_instances": 123,
+        "foreground_pixels": 404204,
+        "decoded_visible_mask_sha256": "68da4585cb58552ddffa8593cee873a4404fef61e1260ebb5d58e529c9e9f9a1"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO----IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII"
+    },
+    {
+      "name": "already-inside",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/already-inside/render-spec.json",
+      "spec_sha256": "43444ebc5d1485dbfa454c402f921d92dc4262c1c2edb721aad43fd28b44b108",
+      "source_sha256": "4dacd70ebe67a8b373b269468a488a6cc30fe0f29ff385216ffc74ef46ed057a",
+      "review_sha256": "374586cd0337ad632442372c31405fcad0e01afb37c69205b09def9e2dc31429",
+      "physical": {
+        "max_root_xy_error_m": 1.414213566338993e-07,
+        "rendered_events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 6157.205749
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 534,
+        "visible_actor_camera_frames": 125,
+        "edge_clipped_visible_instances": 123,
+        "foreground_pixels": 404204,
+        "decoded_visible_mask_sha256": "68da4585cb58552ddffa8593cee873a4404fef61e1260ebb5d58e529c9e9f9a1"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO----IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII"
+    },
+    {
+      "name": "retreat",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/retreat/render-spec.json",
+      "spec_sha256": "e56614443f5a29dab902f5f721b045204d212994357aef718511f2e975dc8a13",
+      "source_sha256": "58d19bfe70a7c4f59160a9bf92083161780888c04e58730f6c627125bec8796d",
+      "review_sha256": "11b63735d64f9dcc8ec33a219fed779bff864db80b97c2da1cf3a7ed253bb0fb",
+      "physical": {
+        "max_root_xy_error_m": 2.3021728859931212e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457786
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 178,
+        "edge_clipped_visible_instances": 178,
+        "foreground_pixels": 619453,
+        "decoded_visible_mask_sha256": "5e3c44920c17fb78fc2195da43c20e9a336c58e4a526439c8797a23a2a416521"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO--BIIIIIOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"
+    },
+    {
+      "name": "return-25cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-25cm/render-spec.json",
+      "spec_sha256": "e4b0ee431d6e57c2cc579fcc038d9e81065ce326470d102ad883c3ccb7642936",
+      "source_sha256": "7fc2bef33f5c00fd7b21e54d2c380e14bbc8402fa6673744494bdb08f6fa06ab",
+      "review_sha256": "c924767dbea57a4f83558d799ec7ff57eb8aebc80951f1ab31e52ce1c253e960",
+      "physical": {
+        "max_root_xy_error_m": 1.3453624061035485e-07,
+        "rendered_events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4505.405915
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457786
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5509.509696
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 177,
+        "edge_clipped_visible_instances": 176,
+        "foreground_pixels": 641795,
+        "decoded_visible_mask_sha256": "02df3546fd44143e3d36585ed4285a6f7a9efda56ff8585039fe275c67f2640b"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOIIII-IIIIIII-OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"
+    },
+    {
+      "name": "return-45cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/sampled_pose_qualification/output/corrected-v1/return-45cm/render-spec.json",
+      "spec_sha256": "4870ca48fdf42539e146495db359c5ae5c2f31b373d77a167c3b9c8532b48e43",
+      "source_sha256": "dc794f4d6d9bebe94ebbb61b28693ec1a2f8301c531413af579ac3e3e4d66841",
+      "review_sha256": "9f29bcfdba97d59f21c44021b6c7893a5db5717ad2183f1b6b41c58585f1749e",
+      "physical": {
+        "max_root_xy_error_m": 1.3453624061035485e-07,
+        "rendered_events": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 4360.961328
+          },
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4557.457786
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 5653.954273
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 89,
+        "paired_rgb_frames": 178,
+        "actor_mask_files": 356,
+        "visible_actor_camera_frames": 177,
+        "edge_clipped_visible_instances": 177,
+        "foreground_pixels": 633395,
+        "decoded_visible_mask_sha256": "0479393dff473f5597f5191e4efb16b9ef9295256eee19a1013f0ef9c98a008d"
+      },
+      "second_visible_roles": "OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOIIII-IIIIIIII-OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO"
+    }
+  ],
+  "max_root_xy_error_m": 2.3021728859931212e-07,
+  "truth_events": 10,
+  "findings": [
+    "All five corrected sources pass physical and visible mask integrity checks. The crossing and already-inside pair have different physical event truth (2 vs 1 entries) but every one of 534 owned actor mask images is identical. Target first visible inside at tick 49; 40 visible target masks have exact IoU 1.0. No target pixels in either role before tick 49.",
+    "94 RGB images before join tick 47 differ with mean absolute intensity 0.018325 (8-bit channel levels), max 10; 84 after join differ in one pixel by one channel level. This is not an exact RGB alias. The prejoin residual is not a qualified transferable signal; it may arise from lighting/shadows.",
+    "Corrected retreat remains inside-visible for five consecutive ticks and dual-visible for one without crossing. Genuine returns have different durations and occlusion, not by themselves sufficient physical evidence."
+  ],
+  "limits": [
+    "Five consumed synthetic controls, no new held-out model scores. The exact mask alias proves impossibility only for the given observed masks and bounded history, not all real one-sided arrivals. RGB or longer causal context may differ. Independent native-video qualification of curved sources is pending. No training from the corrected curved triplet yet."
+  ],
+  "next_action": "Prioritize recoverable two-sided fragment association and conservation. Do not fit a one-sided birth rule to this pair; separate ambiguous arrivals from supported handoff. Close corrected visual reviews before any fit; check gait with an inspection-only viewpoint if installed views are inconclusive."
+}

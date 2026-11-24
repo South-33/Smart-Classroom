@@ -1,0 +1,605 @@
+{
+  "kind": "passage_p065_missed_crossing_role_evidence_diagnostic",
+  "date": "2026-11-25",
+  "decision": "prioritize_two_sided_fragment_association_over_one_sided_birth",
+  "report_path": "pipeline/passage/benchmark/output/p065-current-real-benchmark-20261108-retriage.json",
+  "report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+  "reviewed_truth_set_sha256": "dfb4d94e6e232c77ae84856c0505e9303f91c99aaba37f8518c5fbf0d174cf41",
+  "prior_handoff_receipt_sha256": "3f195cac8574dcf88a6556a22c04ffb345274d6f7ac207791bb0b3f923d7adbb",
+  "corrected_source_receipt_sha256": "94b5aba9a78a5b429dfdc2c44b0d48da64335ee1a8258f6f6b8c8c9607965365",
+  "counts": {
+    "misses": 35,
+    "verified_same_person_both_roles": 31,
+    "strict_handoff": 22,
+    "one_reviewed_role": 1,
+    "no_reviewed_roles": 3,
+    "any_track_evidence_both_roles": 35
+  },
+  "rows": [
+    {
+      "session_id": "20260923_075556_2a3f219f",
+      "event_id": "entry-00001867-00003667",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        35,
+        33
+      ],
+      "any_person_samples": {
+        "inside": 27,
+        "outside": 7
+      }
+    },
+    {
+      "session_id": "20260923_083353_8a514ddc",
+      "event_id": "entry-00000067-00002133",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 30,
+        "outside": 12
+      }
+    },
+    {
+      "session_id": "20260923_090339_f1fc32d7",
+      "event_id": "exit-00035933-00037467",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        541,
+        550
+      ],
+      "any_person_samples": {
+        "inside": 24,
+        "outside": 23
+      }
+    },
+    {
+      "session_id": "20260923_095203_f1e626c9",
+      "event_id": "entry-00000333-00002133",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 27,
+        "outside": 27
+      }
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00001333-00004133",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 42,
+        "outside": 2
+      }
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00005333-00006133",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        83,
+        86
+      ],
+      "any_person_samples": {
+        "inside": 12,
+        "outside": 13
+      }
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00007067-00007933",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        106,
+        108
+      ],
+      "any_person_samples": {
+        "inside": 12,
+        "outside": 14
+      }
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00019067-00020133",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 15,
+        "outside": 14
+      }
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00029867-00030933",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        449,
+        453
+      ],
+      "any_person_samples": {
+        "inside": 15,
+        "outside": 12
+      }
+    },
+    {
+      "session_id": "20260926_084428_d9584a9b",
+      "event_id": "entry-00003867-00005133",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 14,
+        "outside": 18
+      }
+    },
+    {
+      "session_id": "20260926_095952_0f954166",
+      "event_id": "exit-00029600-00031200",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        453,
+        456
+      ],
+      "any_person_samples": {
+        "inside": 25,
+        "outside": 23
+      }
+    },
+    {
+      "session_id": "20260926_100059_24f86057",
+      "event_id": "exit-00006067-00007667",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        103,
+        106
+      ],
+      "any_person_samples": {
+        "inside": 24,
+        "outside": 11
+      }
+    },
+    {
+      "session_id": "20260928_152835_778c690d",
+      "event_id": "entry-00275000-00276600",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        4128,
+        4132
+      ],
+      "any_person_samples": {
+        "inside": 25,
+        "outside": 3
+      }
+    },
+    {
+      "session_id": "20260929_072502_82475790",
+      "event_id": "entry-00001867-00003067",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        31,
+        32
+      ],
+      "any_person_samples": {
+        "inside": 18,
+        "outside": 18
+      }
+    },
+    {
+      "session_id": "20260929_082205_ad0ff099",
+      "event_id": "entry-00002533-00004400",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        40,
+        58
+      ],
+      "any_person_samples": {
+        "inside": 29,
+        "outside": 2
+      }
+    },
+    {
+      "session_id": "20260929_084635_5a16453e",
+      "event_id": "exit-00168667-00170733",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        2545,
+        2547
+      ],
+      "any_person_samples": {
+        "inside": 30,
+        "outside": 31
+      }
+    },
+    {
+      "session_id": "20260929_085735_151476de",
+      "event_id": "exit-00039000-00040867",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        596,
+        601
+      ],
+      "any_person_samples": {
+        "inside": 29,
+        "outside": 28
+      }
+    },
+    {
+      "session_id": "20260929_094635_4056d1af",
+      "event_id": "exit-00024000-00025400",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        370,
+        375
+      ],
+      "any_person_samples": {
+        "inside": 22,
+        "outside": 19
+      }
+    },
+    {
+      "session_id": "20260929_102235_7652d850",
+      "event_id": "exit-00175333-00177067",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 27,
+        "outside": 26
+      }
+    },
+    {
+      "session_id": "20260929_102235_7652d850",
+      "event_id": "exit-00178667-00180400",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        2700,
+        2683
+      ],
+      "any_person_samples": {
+        "inside": 26,
+        "outside": 26
+      }
+    },
+    {
+      "session_id": "20260929_102235_7652d850",
+      "event_id": "exit-00194333-00195733",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        2916,
+        2921
+      ],
+      "any_person_samples": {
+        "inside": 21,
+        "outside": 22
+      }
+    },
+    {
+      "session_id": "20260929_102235_7652d850",
+      "event_id": "exit-00221333-00223067",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 27,
+        "outside": 26
+      }
+    },
+    {
+      "session_id": "20260930_072638_08797036",
+      "event_id": "entry-00002333-00003733",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        38,
+        46
+      ],
+      "any_person_samples": {
+        "inside": 21,
+        "outside": 4
+      }
+    },
+    {
+      "session_id": "20261001_071130_40d0d1e4",
+      "event_id": "exit-00001000-00002400",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        19,
+        26
+      ],
+      "any_person_samples": {
+        "inside": 4,
+        "outside": 8
+      }
+    },
+    {
+      "session_id": "20261001_072825_ea36124f",
+      "event_id": "exit-00011667-00013067",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 21,
+        "outside": 10
+      }
+    },
+    {
+      "session_id": "20261001_121023_597e8c29",
+      "event_id": "exit-00000067-00001067",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 15,
+        "outside": 6
+      }
+    },
+    {
+      "session_id": "20261005_100113_d9a075a2",
+      "event_id": "exit-00026267-00027667",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        402,
+        409
+      ],
+      "any_person_samples": {
+        "inside": 21,
+        "outside": 22
+      }
+    },
+    {
+      "session_id": "20261005_103116_748d166f",
+      "event_id": "exit-00003600-00005667",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        54,
+        84
+      ],
+      "any_person_samples": {
+        "inside": 2,
+        "outside": 3
+      }
+    },
+    {
+      "session_id": "20261005_152424_5f99520e",
+      "event_id": "entry-00001333-00002400",
+      "direction": "entry",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        26,
+        33
+      ],
+      "any_person_samples": {
+        "inside": 17,
+        "outside": 7
+      }
+    },
+    {
+      "session_id": "20261005_164556_bc8a1c23",
+      "event_id": "exit-00002867-00003933",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        49,
+        52
+      ],
+      "any_person_samples": {
+        "inside": 15,
+        "outside": 8
+      }
+    },
+    {
+      "session_id": "20261005_164720_450c2743",
+      "event_id": "exit-00011067-00012400",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 20,
+        "outside": 20
+      }
+    },
+    {
+      "session_id": "20261005_171914_bebe12f5",
+      "event_id": "exit-00009200-00010267",
+      "direction": "exit",
+      "reviewed_fragment_roles": [
+        "inside",
+        "outside"
+      ],
+      "track_membership": "same_person",
+      "strict_handoff": [
+        140,
+        144
+      ],
+      "any_person_samples": {
+        "inside": 3,
+        "outside": 11
+      }
+    },
+    {
+      "session_id": "20261102_154149_abbea579",
+      "event_id": "exit-00007600-00008667",
+      "direction": "exit",
+      "reviewed_fragment_roles": [],
+      "track_membership": null,
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 1,
+        "outside": 7
+      }
+    },
+    {
+      "session_id": "20261105_073102_cfa1a655",
+      "event_id": "exit-00002133-00002933",
+      "direction": "exit",
+      "reviewed_fragment_roles": [],
+      "track_membership": null,
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 2,
+        "outside": 1
+      }
+    },
+    {
+      "session_id": "20261105_073819_8e1d2510",
+      "event_id": "entry-00002000-00003067",
+      "direction": "entry",
+      "reviewed_fragment_roles": [],
+      "track_membership": null,
+      "strict_handoff": null,
+      "any_person_samples": {
+        "inside": 8,
+        "outside": 3
+      }
+    }
+  ],
+  "limits": [
+    "Frozen historical P065 error diagnosis only; no real model or threshold selection. Reviewed same-person membership is evidence of both roles, not proof of an algorithmically recoverable association. Strict in-window handoff is a subset; absent fragments do not establish optical absence. Anonymous any-person evidence may describe other people. No new footage or fresh predictions opened."
+  ],
+  "next_action": "Test finite anonymous two-sided fragment association and transfer conservation on qualified synthetic close crossings/retreats, target 31 reviewed missed events with two-role fragments and 17 duplicate/wrong-direction FP, overlap and attributable fraction unknown. The one-sided ambiguity remains explicit. Require correct settlement of simultaneous crossings and return pairs before fresh independent synthetic comparison."
+}
