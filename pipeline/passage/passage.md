@@ -27,6 +27,8 @@ Passage detects anonymous doorway entries and exits. Choose the next experiment 
 
 [Training-only visibility audit](benchmark/receipts/joint-diverse-training-visibility-audit-result-20261125.json) weakens complete observation loss: 716/718 visible actor-camera frames retain majority-credited predicted masks (177 at 0.98 share); both simultaneous positive pairs retain distinct masks before/after, and both retreats return to the original side. Counterflow conserves per-side count. Shape fidelity and cross-layout interpretation remain unresolved. Recover the completed audit helper at `git show dd23e53c:pipeline/passage/experiment/joint_diverse_curriculum/visibility_audit.py`; preserve its raw output.
 
+[Historical joint-field capacity audit](benchmark/receipts/joint-physical-field-v1-capacity-audit-20261125.json) reproduces all saved held-family events: compact 122/125 misses lack decoded capacity; spatial 126/128. Privileged exact scene/direction mass correction still leaves 50/45 misses respectively (compact narrow 26/40). Low mass and wrong temporal allocation both matter. Continue the frozen diversity test; if it fails, change evidence rather than fit a mass multiplier. No fresh validation opened.
+
 ### Resume the active experiment
 
 From the Laptop repository root, check the lock before launching anything:

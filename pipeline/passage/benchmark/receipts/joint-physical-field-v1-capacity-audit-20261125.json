@@ -1,0 +1,26 @@
+{
+  "kind": "passage_joint_physical_field_retrospective_capacity_audit",
+  "date": "2026-11-25",
+  "decision": "continue_frozen_diversity_test_do_not_calibrate_mass_as_next_bet",
+  "source_receipt": "pipeline/passage/benchmark/receipts/joint-physical-field-v1-result-20261125.json",
+  "source_result_sha256": "d2417f7110451b0274f9a6d3bd5aeb78b6e73acebbf2328e9b3946bb22250440",
+  "scope": "Previously consumed 96 synthetic scenes, 160 physical events, four held-camera families, both fixed model arms. No fresh validation, real predictions, fitting or parameter selection.",
+  "method": "Verify result bytes, all eight fold checkpoint hashes and their run bindings. Reproduce cumulative half-up decoded event timestamps from every saved rate curve. For each scene/direction, capacity misses = truth count - min(truth count, decoded count); additional timing misses = min(truth count, decoded count) - maximum one-to-one matches within 500 ms. As a privileged diagnostic only, multiply the rate curve by truth count / sum(rate), or zero when truth count is zero, then apply the same cumulative half-up decoder and matcher. Verify original TP/FP/FN against the source receipt.",
+  "summary": {
+    "compact": {"tp": 35, "fp": 9, "fn": 125, "capacity_fn": 122, "additional_timing_fn": 3, "oracle_mass_tp": 110, "oracle_mass_fp": 50, "oracle_mass_fn": 50},
+    "spatial": {"tp": 32, "fp": 9, "fn": 128, "capacity_fn": 126, "additional_timing_fn": 2, "oracle_mass_tp": 115, "oracle_mass_fp": 45, "oracle_mass_fn": 45}
+  },
+  "compact_by_family": {
+    "inside_oblique": {"truth": 40, "tp": 10, "fp": 3, "fn": 30, "capacity_fn": 30, "oracle_mass_tp": 29},
+    "narrow": {"truth": 40, "tp": 1, "fp": 1, "fn": 39, "capacity_fn": 39, "oracle_mass_tp": 14},
+    "outside_oblique": {"truth": 40, "tp": 11, "fp": 4, "fn": 29, "capacity_fn": 27, "oracle_mass_tp": 33},
+    "wide": {"truth": 40, "tp": 13, "fp": 1, "fn": 27, "capacity_fn": 26, "oracle_mass_tp": 34}
+  },
+  "compact_by_arm": {
+    "positive": {"truth": 64, "tp": 16, "fn": 48, "capacity_fn": 45, "oracle_mass_tp": 35},
+    "retreat": {"truth": 32, "tp": 6, "fn": 26, "capacity_fn": 26, "oracle_mass_tp": 23},
+    "counterflow": {"truth": 64, "tp": 13, "fn": 51, "capacity_fn": 51, "oracle_mass_tp": 52}
+  },
+  "interpretation": "Held-layout failure is dominated by inadequate decoded event capacity. Even privileged exact directional mass rescaling leaves 50 compact and 45 spatial misses; it cannot establish adequate event localization under the fixed decoder. Narrow layout and close positive crossings are especially difficult. This supports testing source diversity first; if the new fits fail the frozen gate, change physical/temporal evidence instead of tuning a mass multiplier. The rescaling is not an upper bound over all possible decoders, and is not a deployable algorithm.",
+  "production_action": "none_P065_retained"
+}
