@@ -1,0 +1,166 @@
+{
+  "kind": "passage_pose_workflow_v1_result",
+  "date": "2026-11-25",
+  "decision": "shared_pose_reference_accepted",
+  "result_path": "pipeline/passage/experiment/pose_workflow/output/v1.json",
+  "result_sha256": "9e2aab2d6f7f6e26bb93c450dffc33a3567a7141c438593d759a26c0d16e8aed",
+  "freeze_sha256": "cc9f675c7ffb161e098b50e304be812d4d62541e911f7767a6f851529afd67a1",
+  "summary": {
+    "comparisons": {
+      "owned_strip": {
+        "exact_rows": true,
+        "separate": {
+          "actors": {
+            "first": {
+              "max_bone_difference": 1.9906440377235413,
+              "max_vertex_difference_m": 0.5914449691772461,
+              "max_root_difference_m": 1.1920928955078125e-07,
+              "max_pose_change": 1.9905672669410706
+            },
+            "second": {
+              "max_bone_difference": 1.990596055984497,
+              "max_vertex_difference_m": 0.6873445510864258,
+              "max_root_difference_m": 5.960464477539063e-08,
+              "max_pose_change": 1.978323519229889
+            },
+            "passby-0": {
+              "max_bone_difference": 1.9909499287605286,
+              "max_vertex_difference_m": 0.6075340509414673,
+              "max_root_difference_m": 5.960464477539063e-08,
+              "max_pose_change": 1.9863237142562866
+            }
+          },
+          "passed": false
+        },
+        "combined": {
+          "actors": {
+            "first": {
+              "max_bone_difference": 1.9906440377235413,
+              "max_vertex_difference_m": 0.5914449691772461,
+              "max_root_difference_m": 1.1920928955078125e-07,
+              "max_pose_change": 1.9905672669410706
+            },
+            "second": {
+              "max_bone_difference": 1.990596055984497,
+              "max_vertex_difference_m": 0.6873445510864258,
+              "max_root_difference_m": 5.960464477539063e-08,
+              "max_pose_change": 1.978323519229889
+            },
+            "passby-0": {
+              "max_bone_difference": 1.9909499287605286,
+              "max_vertex_difference_m": 0.6075340509414673,
+              "max_root_difference_m": 5.960464477539063e-08,
+              "max_pose_change": 1.9863237142562866
+            }
+          },
+          "passed": false
+        }
+      },
+      "sampled_basis": {
+        "exact_rows": true,
+        "separate": {
+          "actors": {
+            "first": {
+              "max_bone_difference": 6.556510925292969e-07,
+              "max_vertex_difference_m": 5.960464477539062e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.400762140750885
+            },
+            "second": {
+              "max_bone_difference": 9.5367431640625e-07,
+              "max_vertex_difference_m": 4.76837158203125e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.4286740720272064
+            },
+            "passby-0": {
+              "max_bone_difference": 7.152557373046875e-07,
+              "max_vertex_difference_m": 5.364418029785156e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.3295108377933502
+            }
+          },
+          "passed": true
+        },
+        "combined": {
+          "actors": {
+            "first": {
+              "max_bone_difference": 6.556510925292969e-07,
+              "max_vertex_difference_m": 5.960464477539062e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.400762140750885
+            },
+            "second": {
+              "max_bone_difference": 9.5367431640625e-07,
+              "max_vertex_difference_m": 4.76837158203125e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.4286740720272064
+            },
+            "passby-0": {
+              "max_bone_difference": 7.152557373046875e-07,
+              "max_vertex_difference_m": 5.364418029785156e-07,
+              "max_root_difference_m": 0.0,
+              "max_pose_change": 1.3295108377933502
+            }
+          },
+          "passed": true
+        }
+      }
+    },
+    "previous_reproduced": true,
+    "separate_wall_seconds": 11.281340300003649,
+    "combined_wall_seconds": 5.17111119999754,
+    "wall_reduction_fraction": 0.541622620851543,
+    "cases": {
+      "separate_nla": {
+        "wall_seconds": 6.401810199997271,
+        "sha256": "6f6919362f091ef70502271349e00cb6c66a21512c22401c9823c9c50b4338cb",
+        "blender": "4.5.10 LTS",
+        "timings": {
+          "setup_seconds": 2.432965400003013,
+          "reference_seconds": 1.2436738000033074,
+          "mechanisms": {
+            "owned_strip": 0.5144465999983368
+          }
+        }
+      },
+      "separate_basis": {
+        "wall_seconds": 4.879530100006377,
+        "sha256": "f989d5cff0bfca7c6fcdc9b8ab82e41bb15a53eb850d022113d8cccb96fabffb",
+        "blender": "4.5.10 LTS",
+        "timings": {
+          "setup_seconds": 2.2805704999991576,
+          "reference_seconds": 0.9935362999967765,
+          "mechanisms": {
+            "sampled_basis": 0.47872940000524977
+          }
+        }
+      },
+      "combined": {
+        "wall_seconds": 5.17111119999754,
+        "sha256": "ed56bfbb9aa4ee86e29575d9ecd668fe46a6611fa0a926a0616702ce9ab8cf5e",
+        "blender": "4.5.10 LTS",
+        "timings": {
+          "setup_seconds": 2.1980725999965216,
+          "reference_seconds": 1.0222754999995232,
+          "mechanisms": {
+            "owned_strip": 0.5114209000021219,
+            "sampled_basis": 0.52146029999858
+          }
+        }
+      }
+    }
+  },
+  "retained_worker": "pipeline/passage/training/pose_qualification_blender.py",
+  "retained_worker_sha256": "d8f7c4997caa2680a19b2a84391ac1f1e351f84ebade41241b46a4089fa1cbdb",
+  "retained_gate": "pipeline/passage/training/pose_qualification.py",
+  "retained_gate_sha256": "37bfc5fd334a8f3994a4a685c25c3280b7eea14322256c83eb8a60176bafed13",
+  "historical_helper_commit": "63f5f959",
+  "findings": [
+    "Reproduces prior owned-strip rejection exactly; all 534 diagnostic rows agree between separate and combined runs. One scene, three actors, 89 native ticks per actor and eight mesh ticks. Wall time decreases from 11.2813 s to 5.1711 s (54.16 percent) on the Laptop.",
+    "Sampled-basis mechanism passes all three actors in train-31 positive; max root-relative vertex coordinate delta 5.9605e-7 m, max bone coordinate delta 9.5367e-7, root difference zero. This is pose qualification only, not RGB, gait realism, negative control or accuracy evidence."
+  ],
+  "limits": [
+    "One timing observation per invocation; startup/cache and load vary. No full rendering or training speed claim. The retained worker is byte-identical to the tested version, with fixed mesh sample ticks for 89-frame controls. Qualified combined order is owned_strip then sampled_basis, or either mechanism alone. It intercepts the unchanged renderer setup and does not render. New lengths or mechanisms need fresh qualification."
+  ],
+  "next_action": "Use the retained worker with sampled_basis alone in a new frozen diagnostic on the already-inside and curved controls before integrating the pose correction. Do not rerun the rejected NLA trial or duplicate the direct reference. Preserve old frozen renders and score receipts."
+}
