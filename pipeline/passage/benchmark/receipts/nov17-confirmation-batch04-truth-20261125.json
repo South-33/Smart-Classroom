@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "passage_nov17_confirmation_batch04_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_additional_unscored_occupied_negative_truth",
+  "selection": "Fifth and sixth geometry-qualified Nov 17 recordings in chronological order; no activity or prediction selection.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "prior_partial_truth_receipt_sha256": "301b9e582c2e1548e167ab51564c2291bb9bb773f83b048baa67e78f6185296b",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch04_20261125.json",
+  "manifest_sha256": "55e973cf279ef33f03e9d32eb51f41a232d4f3ebf4ab33eb9a3b579d77001292",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "save_decisions_sha256": "a2d736d2abc514537e43adc24ce226f09a94c5b1f858fab87244cc6511d2ab37",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "sessions": [
+    {
+      "session": "20261117_101250_730f2097",
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_101250_730f2097_blind.json",
+      "truth_sha256": "b8155824430a444211030ee90a92c2063d9c218ad5d73d63a7bcac8852663b6e",
+      "review_sha256": "2f7436dcc6382347d424267e1274ee092601432d8a3b282bb23573df5949ca09",
+      "safe_inspection_sha256": "af0893b46b82000d803d0e0ed2d46cea40405faba1b77036960ee230c344c443",
+      "review_media_sha256": "6f1b52af28e6fec588f6d74c2205aa45b43a88475609fff80c8209baaf3628fe",
+      "source_timing_sha256": "bad5a149459fb6769ba34b0cb8fcab936d0a0a34411e7e258dcd7817ddbbcad4",
+      "source_frames": 2650,
+      "source_elapsed_seconds": 172.077366,
+      "inspected_source_frame_bounds": [
+        1,
+        2649
+      ],
+      "labeled_media_seconds": 176.6,
+      "recorded_timestamp_span_seconds": 176.706,
+      "truth_crossings": 0,
+      "occupied_classroom": true,
+      "nontraversal_review_intervals": 2,
+      "minimum_measured_source_fps": 15.394238426452901,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "b3f7b279bd2020c6014c56b5bb8a6011cf692ae687a2f7c1f0b04771207ce647",
+        "camera_B.samples.jsonl.gz": "cea724ddd080b0e3655dcf8b2eb122950db6655ae11897a8e9a9f2689b4f1fca",
+        "report.json": "7f38338496fcee08105e78fe2adb1339a7a741a24648a718a9ddd6d2fa98655e"
+      }
+    },
+    {
+      "session": "20261117_102315_582a07ff",
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_102315_582a07ff_blind.json",
+      "truth_sha256": "521767a5f2ec68aa8b179563d125a24c0759aa83f75c679a56e9ee98a456773b",
+      "review_sha256": "89be122de395a918ac1032664f2db336a9c712e091202c08c14b8ef9fe87af89",
+      "safe_inspection_sha256": "a8a806e25fd89751d98becbabac36e0fa152dcd7066f394239917c4deef447ec",
+      "review_media_sha256": "f8fd52b037c906418ff5e230da8fde0535e5f6c49828e429c1df3564031b6ee9",
+      "source_timing_sha256": "d3fa3abc9210484e66751bea826064f652531b27269e61ce43bd7bea33d0daf4",
+      "source_frames": 177,
+      "source_elapsed_seconds": 7.56933,
+      "inspected_source_frame_bounds": [
+        1,
+        174
+      ],
+      "labeled_media_seconds": 11.6,
+      "recorded_timestamp_span_seconds": 11.963,
+      "truth_crossings": 0,
+      "occupied_classroom": true,
+      "nontraversal_review_intervals": 1,
+      "minimum_measured_source_fps": 23.251727695846263,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "8f56ea4107ec7ae09ac6735ef56663bcd858d1999ba91d5f94916dd3b69016c1",
+        "camera_B.samples.jsonl.gz": "56b34c5a46e2700305256a36993108b82dce0f0f040b6abfb15fd0f80e7faf2c",
+        "report.json": "2c7d2b542cc8f1236a666530cf028b396d31de20c3ca774a9b86e84f70a0fb48"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 188.2,
+    "occupied_classroom_sessions": 2
+  },
+  "limits": [
+    "Only independently inspected source-frame ranges certified; boundaries outside those ranges remain unlabelled. Occupied clips do not certify attended days. No predictions opened.",
+    "Labeled media seconds use benchmark media time; source elapsed and recorded timestamp span reported separately. Earlier two recordings retain metadata exposure caveat.",
+    "New JSON bindings use LF canonical bytes; earlier bindings preserved."
+  ]
+}
