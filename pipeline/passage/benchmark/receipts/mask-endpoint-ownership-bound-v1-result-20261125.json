@@ -1,0 +1,527 @@
+{
+  "kind": "passage_mask_endpoint_ownership_bound_v1_result",
+  "date": "2026-11-25",
+  "decision": "duplicate_capacity_helpful_but_insufficient_require_endpoint_local_state",
+  "scope": "96 consumed synthetic scenes; retained shape predictions mapped to replayed runtime groups by ordered span and group-statistic parity; oracle ownership only",
+  "freeze_sha256": "d3450ef8651c0d0740316b6d22a5a87ec00f76e71eb3f7f52a4b2deac24e5d9f",
+  "result_path": "pipeline/passage/experiment/mask_endpoint_ownership_bound/output/v1.json",
+  "result_sha256": "a910ff6a9e2c428eb49550bc892fd7932ea7f2a2e86b30d9d44f42ce5c523c63",
+  "gate_audit_sha256": "9365e6ba1b330b244bac68f9fffc39715c214b4ca9b715d6a690e16456e404c0",
+  "gate_helper_sha256": "c8467f93456e5dbeb6f621a2fc054a07b214079af6fc894f2524bc16a9e2f985",
+  "reference_sha256": "0d061e29517bd6ffd44b983e1019db99d183ff4131ac32d0377d3fec519d82c5",
+  "state_cache_digest": "8c65560645c8bddbbdcf5b5d92c086f8266e49a90aa2f634c86e9f5ccc7e3c21",
+  "acceptance_pass": false,
+  "summary": {
+    "runtime": {
+      "naive": {
+        "overall": {
+          "exact": 14,
+          "fp": 138,
+          "fn": 3
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 1,
+            "fp": 41,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 2,
+            "fp": 29,
+            "fn": 3
+          },
+          "outside_oblique": {
+            "exact": 4,
+            "fp": 40,
+            "fn": 0
+          },
+          "wide": {
+            "exact": 7,
+            "fp": 28,
+            "fn": 0
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 5,
+            "fp": 49,
+            "fn": 0
+          },
+          "retreat": {
+            "exact": 5,
+            "fp": 38,
+            "fn": 0
+          },
+          "counterflow": {
+            "exact": 4,
+            "fp": 51,
+            "fn": 3
+          }
+        }
+      },
+      "actor_label_dedup": {
+        "overall": {
+          "exact": 56,
+          "fp": 39,
+          "fn": 9
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 13,
+            "fp": 12,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 10,
+            "fp": 12,
+            "fn": 4
+          },
+          "outside_oblique": {
+            "exact": 14,
+            "fp": 11,
+            "fn": 4
+          },
+          "wide": {
+            "exact": 19,
+            "fp": 4,
+            "fn": 1
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 19,
+            "fp": 14,
+            "fn": 2
+          },
+          "retreat": {
+            "exact": 18,
+            "fp": 17,
+            "fn": 1
+          },
+          "counterflow": {
+            "exact": 19,
+            "fp": 8,
+            "fn": 6
+          }
+        }
+      },
+      "oracle_owner_predicted_state": {
+        "overall": {
+          "exact": 6,
+          "fp": 0,
+          "fn": 124
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 26
+          },
+          "narrow": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 31
+          },
+          "outside_oblique": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 31
+          },
+          "wide": {
+            "exact": 0,
+            "fp": 0,
+            "fn": 36
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 0,
+            "fp": 0,
+            "fn": 51
+          },
+          "retreat": {
+            "exact": 5,
+            "fp": 0,
+            "fn": 27
+          },
+          "counterflow": {
+            "exact": 1,
+            "fp": 0,
+            "fn": 46
+          }
+        }
+      },
+      "oracle_owner_true_state": {
+        "overall": {
+          "exact": 84,
+          "fp": 0,
+          "fn": 15
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 20,
+            "fp": 0,
+            "fn": 6
+          },
+          "outside_oblique": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          "wide": {
+            "exact": 16,
+            "fp": 0,
+            "fn": 9
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 29,
+            "fp": 0,
+            "fn": 3
+          },
+          "retreat": {
+            "exact": 30,
+            "fp": 0,
+            "fn": 2
+          },
+          "counterflow": {
+            "exact": 25,
+            "fp": 0,
+            "fn": 10
+          }
+        }
+      }
+    },
+    "oracle_split": {
+      "naive": {
+        "overall": {
+          "exact": 14,
+          "fp": 160,
+          "fn": 1
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 1,
+            "fp": 42,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 4,
+            "fp": 30,
+            "fn": 1
+          },
+          "outside_oblique": {
+            "exact": 3,
+            "fp": 49,
+            "fn": 0
+          },
+          "wide": {
+            "exact": 6,
+            "fp": 39,
+            "fn": 0
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 5,
+            "fp": 55,
+            "fn": 0
+          },
+          "retreat": {
+            "exact": 4,
+            "fp": 45,
+            "fn": 0
+          },
+          "counterflow": {
+            "exact": 5,
+            "fp": 60,
+            "fn": 1
+          }
+        }
+      },
+      "actor_label_dedup": {
+        "overall": {
+          "exact": 54,
+          "fp": 46,
+          "fn": 1
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 13,
+            "fp": 12,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 13,
+            "fp": 11,
+            "fn": 1
+          },
+          "outside_oblique": {
+            "exact": 10,
+            "fp": 15,
+            "fn": 0
+          },
+          "wide": {
+            "exact": 18,
+            "fp": 8,
+            "fn": 0
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 18,
+            "fp": 16,
+            "fn": 0
+          },
+          "retreat": {
+            "exact": 15,
+            "fp": 20,
+            "fn": 0
+          },
+          "counterflow": {
+            "exact": 21,
+            "fp": 10,
+            "fn": 1
+          }
+        }
+      },
+      "oracle_owner_predicted_state": {
+        "overall": {
+          "exact": 10,
+          "fp": 0,
+          "fn": 118
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 26
+          },
+          "narrow": {
+            "exact": 4,
+            "fp": 0,
+            "fn": 29
+          },
+          "outside_oblique": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 31
+          },
+          "wide": {
+            "exact": 2,
+            "fp": 0,
+            "fn": 32
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 0,
+            "fp": 0,
+            "fn": 50
+          },
+          "retreat": {
+            "exact": 6,
+            "fp": 0,
+            "fn": 26
+          },
+          "counterflow": {
+            "exact": 4,
+            "fp": 0,
+            "fn": 42
+          }
+        }
+      },
+      "oracle_owner_true_state": {
+        "overall": {
+          "exact": 96,
+          "fp": 0,
+          "fn": 0
+        },
+        "by_family": {
+          "inside_oblique": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          "narrow": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          "outside_oblique": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          },
+          "wide": {
+            "exact": 24,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "by_arm": {
+          "positive": {
+            "exact": 32,
+            "fp": 0,
+            "fn": 0
+          },
+          "retreat": {
+            "exact": 32,
+            "fp": 0,
+            "fn": 0
+          },
+          "counterflow": {
+            "exact": 32,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      }
+    }
+  },
+  "endpoint_stats": {
+    "runtime": {
+      "predicted_endpoints": 1250,
+      "deduplicated_endpoints": 704,
+      "unknown_endpoints": 0,
+      "noncrossing_state_endpoints": 607,
+      "wrong_direction_endpoints": 158,
+      "owner_targets": 320,
+      "owner_collisions": 6,
+      "owner_correct_states": 150
+    },
+    "oracle_split": {
+      "predicted_endpoints": 1390,
+      "deduplicated_endpoints": 732,
+      "unknown_endpoints": 3,
+      "noncrossing_state_endpoints": 687,
+      "wrong_direction_endpoints": 159,
+      "owner_targets": 320,
+      "owner_collisions": 0,
+      "owner_correct_states": 160
+    }
+  },
+  "gate_actual": {
+    "naive_count_parity": true,
+    "dedup_fp_reduction": 99,
+    "dedup_fn_increase": 6,
+    "owner_predicted_fp": 0,
+    "owner_predicted_fn": 124,
+    "owner_true_fn": 15
+  },
+  "gate_checks": {
+    "naive_count_parity": true,
+    "dedup_fp_reduction_min": true,
+    "dedup_fn_increase_max": false,
+    "owner_predicted_fp_max": true,
+    "owner_predicted_fn_max": false,
+    "owner_true_fn_max": false
+  },
+  "partition_sha256": {
+    "peer-curriculum-v3-wide-00/positive": "8b07f9ccb3a2b269491bdf41728242ae71ccfcd71b8cb085411ee922f2c9adb7",
+    "peer-curriculum-v3-wide-00/retreat": "7ce4aa9988e5890591e6d871e49f70a3971d8049739919cea7b3a5122ac25ca6",
+    "peer-curriculum-v3-wide-00/counterflow": "946c5e2647256d0c1c80ccb3bf10296fc2408cdd3c3bd424e0deae14f050e179",
+    "peer-curriculum-v3-wide-01/positive": "811447762cb0bb916ace354c432702ef1f26524d6b187def6333c6340eaf79fc",
+    "peer-curriculum-v3-wide-01/retreat": "7ae8897201c198df52e50fc4b7079d648bfd21e0a644c138330d6ed1dc9c28c5",
+    "peer-curriculum-v3-wide-01/counterflow": "13bd43df6f2b659a24c3f5d2df324ebb5a1506cffc8041382de239bcfaf8d453",
+    "peer-curriculum-v3-wide-02/positive": "ba33e5588a85a9c2740fe227bdee2da2dc80f0974ed803ec20eeb1cd213d2140",
+    "peer-curriculum-v3-wide-02/retreat": "f53a4ef6a08547d5cd55281003f6b275b7db8eb18e8ac8b8e035336c72c076f4",
+    "peer-curriculum-v3-wide-02/counterflow": "fa6e0077993fda8120e61fa1f746aea9413084ffad62ece3ca8c83d3c49806f7",
+    "peer-curriculum-v3-wide-03/positive": "9b94a50ce3c20c156d8783d32d7b331b01161f18cc3d83b8e8123b053dfb1e3a",
+    "peer-curriculum-v3-wide-03/retreat": "be07f24608611b380bb47fcf9394be42a181a5c27b23db936668ef446dd82525",
+    "peer-curriculum-v3-wide-03/counterflow": "4bac9f6c2c26c04fd2aa400ad72b9c22eb9cfdcad9e1d8e1b20bbd2b3522b276",
+    "peer-curriculum-v3-wide-04/positive": "ca326142a5d687c7e2ff1b679dc44ac413b22c5acda6430edce61153484f6b49",
+    "peer-curriculum-v3-wide-04/retreat": "6e7a8bd233fdaea520b63ff5ca3386ede12ba18e31b203a1bc2f4169944d74f5",
+    "peer-curriculum-v3-wide-04/counterflow": "71227e89f464854d2d20fd52c8c06ff846096d330a5373fded0ec6219c4ffd9b",
+    "peer-curriculum-v3-wide-05/positive": "cb31c56192b207bcf1b958d9604f89c4eddf3628eda0bbae97bd32be718082b2",
+    "peer-curriculum-v3-wide-05/retreat": "bd0cc0c7d22be06f490ad260997cedbc3fb8940fcb3369c4f8b470cb2152a38a",
+    "peer-curriculum-v3-wide-05/counterflow": "b3fc686b1eed22fb6034ba9b4c98cd4cd7b0ea367de5953064cec2174166e070",
+    "peer-curriculum-v3-wide-06/positive": "6c5f79eb9fd9c5aba42abe7052ae02d7076bf931125f1ee791eaff0c15ff2d99",
+    "peer-curriculum-v3-wide-06/retreat": "aecc93c0981585f1787b70227006323f5d0ad50e8cd44b8a71f709a04798a39f",
+    "peer-curriculum-v3-wide-06/counterflow": "a896ffd713236b0a9057be8985d0fb0220f037ba28998173d9cd2d27090108e8",
+    "peer-curriculum-v3-wide-07/positive": "9dd7e4b4c6a732c73d8febf9aa67a897c4c3f25c7ead0dbeb1fd05af5e9ae79e",
+    "peer-curriculum-v3-wide-07/retreat": "1c1e642618c96d29de8fe4d14e6d5dc8f0c8c9b9ba9d1f59b6831e02864a2869",
+    "peer-curriculum-v3-wide-07/counterflow": "704c00d5939aaab37311f894ebc18e193370cbc91a6f984f46daa46e603214ed",
+    "peer-curriculum-v3-inside_oblique-00/positive": "163682631001206ed4e539f981ea4bd347d01d8e0a14bccc00dca2541c20e3bc",
+    "peer-curriculum-v3-inside_oblique-00/retreat": "0e524a5e40aae32695d525b9db1c27fba00fa30d159d10f477a4ab50f5d115f8",
+    "peer-curriculum-v3-inside_oblique-00/counterflow": "17f56582bc8c8f4a7462c5889a98a7b55e5840f13a8d0211493ba49c1cb686bd",
+    "peer-curriculum-v3-inside_oblique-01/positive": "4dd3678d193635b75e9cc64a9a59439fc5ab212edccf580aa899ccb6d9f5acaa",
+    "peer-curriculum-v3-inside_oblique-01/retreat": "1ad732f8d188fe0b92e7ecf3daead261e7383c7e0de5f4a8235e19f873b5d8af",
+    "peer-curriculum-v3-inside_oblique-01/counterflow": "d9eb4745f15696d97d95f92a957333640eff9461bef534fc322144419175ecab",
+    "peer-curriculum-v3-inside_oblique-02/positive": "7a62da37db0c95b9286b41ad0c94dfe03864c2a21ece31804f6ae76c7cc3d373",
+    "peer-curriculum-v3-inside_oblique-02/retreat": "ad093d108210764dd6189542473b2d06b877d647828e6dce7dc02e4ec04f5f40",
+    "peer-curriculum-v3-inside_oblique-02/counterflow": "3b6663462bf8894e5fd6f6c62af98215d428a18ff6d0e5f58188289f36b6b537",
+    "peer-curriculum-v3-inside_oblique-03/positive": "05d7e620d8483f87035a3363862bd0a832f4b20ceeb8b4015a451b3abdd92f28",
+    "peer-curriculum-v3-inside_oblique-03/retreat": "b1491c90d0a21bbefe73ad6a0b873cdc24413dc37876b7faaefce6596cc6fdbd",
+    "peer-curriculum-v3-inside_oblique-03/counterflow": "3e50bf0c4152aa90314ff98b1500abeeea9941000eca99b7e4e27fc7ef664aac",
+    "peer-curriculum-v3-inside_oblique-04/positive": "26cc6400e8075833b5ce0ca861d51179706c04f449edded6f87e2149776fcc94",
+    "peer-curriculum-v3-inside_oblique-04/retreat": "25de41c47d243ef57aef3953ed63b1a3073b5aba76c324fb227d6bbb59486622",
+    "peer-curriculum-v3-inside_oblique-04/counterflow": "4ae7acab71b148b3a34b4e8187beef751f0a6d107220fa919f45689a419ccb11",
+    "peer-curriculum-v3-inside_oblique-05/positive": "92a120e1cfe96f295b32ec3ea267412baba41ebdd1310e9edb82ec4d4f74a45c",
+    "peer-curriculum-v3-inside_oblique-05/retreat": "9dac2b005ee4152665b39a9c08bb478663297f735fc1fcab79f4a4432ed624db",
+    "peer-curriculum-v3-inside_oblique-05/counterflow": "15add11a3b6fb30795edc4e69a4bd4ff1bdde4b92240f3c81a00faf666fc18a3",
+    "peer-curriculum-v3-inside_oblique-06/positive": "18919d0d9db8f2d7ea147e8222e36019924c3cfb0badb2034d0cf77e25dcf00b",
+    "peer-curriculum-v3-inside_oblique-06/retreat": "1f0d4318b564be7011e50ba40f45b84a4928975957014f52f91e1902acce1368",
+    "peer-curriculum-v3-inside_oblique-06/counterflow": "9fcec7909ffafb14d185848e92bea612805719bf916d0891a7fc8c353a310da5",
+    "peer-curriculum-v3-inside_oblique-07/positive": "92e6a6b895cd25ccddf8e45bb6ed5c7b57b00438efe5bbf8383381847782773c",
+    "peer-curriculum-v3-inside_oblique-07/retreat": "bd155fc071dfb2ecc20112b00c6f53b7b1116b9c14c25083b93c6c15139cdee3",
+    "peer-curriculum-v3-inside_oblique-07/counterflow": "aca258062f5a07e957a916372651161bb38e0ca156a89bfaebd88baa4c9e6458",
+    "peer-curriculum-v3-outside_oblique-00/positive": "f85d0f0a3097f4c4ad7466748f57af1cf6c26d72d6f47918e33522da0bd938a3",
+    "peer-curriculum-v3-outside_oblique-00/retreat": "524ba620e69937d4a015df00adefa1b950694157a8f4a0b4037f7d7479efcad6",
+    "peer-curriculum-v3-outside_oblique-00/counterflow": "1d6e55d72837460ab01822c53a4df6fb0662e79513e66963b42b884e32f211fd",
+    "peer-curriculum-v3-outside_oblique-01/positive": "43d41d3ca8a6bed0ede1ca9c83825b3424027a9802261b5aa1965c94d43a7a3a",
+    "peer-curriculum-v3-outside_oblique-01/retreat": "a5b20d8fab65c552d0635820a52a348d2d9e1016493b1ad5642246eb514e69c0",
+    "peer-curriculum-v3-outside_oblique-01/counterflow": "2bab8fb0062c18c53e6a8b277177a0603a9e28b7c04bf52aa2025b8255681236",
+    "peer-curriculum-v3-outside_oblique-02/positive": "de6810b06496f5e4129b265a50efbdf238e092ffa7a598dd52b3ba1a95be31fb",
+    "peer-curriculum-v3-outside_oblique-02/retreat": "14dbeeb83df73358b3ec6baa3dfe12897f3bfb742a511d022d06fa391e98b6be",
+    "peer-curriculum-v3-outside_oblique-02/counterflow": "e38e495cf87fbd4b458dd9e8f693e4a713ecbf7097f7b867a967ff1f81e3a6d5",
+    "peer-curriculum-v3-outside_oblique-03/positive": "1b61a833475e812cbd8496ec3eeab784dd899944bf343e3967050a1c1ce53e16",
+    "peer-curriculum-v3-outside_oblique-03/retreat": "03274da23840a516622b8236411912c452b7d782621c27a6f2c5fc6f9341f760",
+    "peer-curriculum-v3-outside_oblique-03/counterflow": "fa14fdd9a5319573df080bbfd2864f1eedb52970d6ac591fc9700c9649b6cb20",
+    "peer-curriculum-v3-outside_oblique-04/positive": "852ff81bea410f8cf39ce30b811d9e4847cb4265f0fd9d7cbb3d003feb6c071b",
+    "peer-curriculum-v3-outside_oblique-04/retreat": "4e9cb4a3cebe4cd3bc9243072eed113589710c1062c226d74e36160e9c91121a",
+    "peer-curriculum-v3-outside_oblique-04/counterflow": "4e1d253348c33f0a29cc44fbb1fcbad4ccee07e77de1df1c131d7fde8e959460",
+    "peer-curriculum-v3-outside_oblique-05/positive": "f768ca1d1a9fa46d10b9f465dd7c8cd857ef97434da969327f44407cb31dc177",
+    "peer-curriculum-v3-outside_oblique-05/retreat": "aa156f56fd209d21427a43489bf7c8c39589bfdb1dd084c102a922ae6ef90d81",
+    "peer-curriculum-v3-outside_oblique-05/counterflow": "ec1727ae95ef4277263069ab143480087f4d5993f0ead8d8c432a5287694c841",
+    "peer-curriculum-v3-outside_oblique-06/positive": "029c50584d62b2313d7bd4390e90f8a6dc33040fa25a86777a877b02078e508e",
+    "peer-curriculum-v3-outside_oblique-06/retreat": "21b5d6e1dc7e2ddb1d507bc03134e6bedf417c8a80116da257a3a43ba600d484",
+    "peer-curriculum-v3-outside_oblique-06/counterflow": "56e382fcc3ef9544d496f6bb6342834fd91102819ec37c7888a30c90dbd3421c",
+    "peer-curriculum-v3-outside_oblique-07/positive": "933abe1b3fed90fe412f685aaa87bd604ced0be1d80ad11e564b4a18753e6b92",
+    "peer-curriculum-v3-outside_oblique-07/retreat": "858f957e9a84a0b3c7999f669c6c664e60b0ff04dbe2a81cb15f738c14ff623f",
+    "peer-curriculum-v3-outside_oblique-07/counterflow": "48fefc1024e672418afb0322fc1bef70022ddbdef13518748e5965a2c81cf6b2",
+    "peer-curriculum-v3-narrow-00/positive": "2a37b4e7dc3f72f339e2b739ec637b88c58080506c75eca0e581f9658151632d",
+    "peer-curriculum-v3-narrow-00/retreat": "a0fce602b4849f0b5235f6abd7a290e061118aec6589a82c19bced4c50b549de",
+    "peer-curriculum-v3-narrow-00/counterflow": "fe2e281983bdbdfeee19ab47e7b2a3b61ff9c84739284c9c8d6b390f36fecd7a",
+    "peer-curriculum-v3-narrow-01/positive": "f1d340d881f81a535c15fbfbbf185422790848b24b26d11653ec47e57facd1d4",
+    "peer-curriculum-v3-narrow-01/retreat": "e92fdcebbc5412ba0016ab725b036e3abc377f71a969e9c0dcfa16e4c659f527",
+    "peer-curriculum-v3-narrow-01/counterflow": "47b6569225cc41d8d1cff897c6d7a135473b9bef74bc832f63b03cad4e4c81ff",
+    "peer-curriculum-v3-narrow-02/positive": "3ab5559400c9349dd2bef71724cd5c38f9456c489955eb661df7d890464cdf15",
+    "peer-curriculum-v3-narrow-02/retreat": "b21ff8d164e13211abb7504ce6b584808edc374ab6d93f9c2576cd69a0cccc80",
+    "peer-curriculum-v3-narrow-02/counterflow": "ac6f73b7854c0417a4c3cb6a779c1535d981685c0979f47b7e42527d9c6be1c2",
+    "peer-curriculum-v3-narrow-03/positive": "9d9d3836dea59cfa427befb241cc0183e63ad4cb499107305b39bb06890e24d3",
+    "peer-curriculum-v3-narrow-03/retreat": "e2e778c2ff6fc740c5bbdd5650d5a2a91ae8aeed2c1fc22d2154d02d788f7371",
+    "peer-curriculum-v3-narrow-03/counterflow": "0383f3e8bd4579a180787de63f5be007f24f27176932cf14714b934b0dcd6af9",
+    "peer-curriculum-v3-narrow-04/positive": "6c624d2775ac8615ba9aea4242959e5aa2bc60f5fb6d7d64d7d842c6ab741bf7",
+    "peer-curriculum-v3-narrow-04/retreat": "773c3434bff57a03554e54aee3f9e1bb2eb33cc9f6070b335ce266fea9ea798a",
+    "peer-curriculum-v3-narrow-04/counterflow": "ea5ac79730f7d8dd5d73eace436eee03cbbb5cd30afb1851301532676187b5b6",
+    "peer-curriculum-v3-narrow-05/positive": "de978580dcb2ded9d8409122bdf8207145e8d73d7bc99dec98b9c315ff6a87e2",
+    "peer-curriculum-v3-narrow-05/retreat": "3868131dad28187a1a55bd87bfc372e05d42631f9ba6f5110bb17a3a87d9020b",
+    "peer-curriculum-v3-narrow-05/counterflow": "82bb09c51e125d5c4281eb7f5142fb10eeb84cff4c9eb9990ec0bd2d840a3b20",
+    "peer-curriculum-v3-narrow-06/positive": "d531f3175c848026b32844f7c7d1787c76cf74044ea691512916dae5ecf778f8",
+    "peer-curriculum-v3-narrow-06/retreat": "133b6846425c623f583a1f92ef310a1b556ad8863161b7a63e60fc36f6ff9847",
+    "peer-curriculum-v3-narrow-06/counterflow": "17a9d262517e018dce0bd045cab8af6788b2c56e08a3060cc94f5ba7f406d407",
+    "peer-curriculum-v3-narrow-07/positive": "4f7b6fdaa95c07b3389d12ff2ef84e5ab0fad53473875591525b8d38f477924f",
+    "peer-curriculum-v3-narrow-07/retreat": "c0533672b0e03fb2927636e5a7dbb3dfcbd1d315bb067885deb1c4d5110a63b9",
+    "peer-curriculum-v3-narrow-07/counterflow": "3a2bb15f061e9b0ca2c1b0c04d6e40d98ee566116e0e82bd3827bae1d45454b0"
+  },
+  "limitations": "Consumed synthetic directional count audit. Oracle actor credit, selected visible boundary and true state are not available at runtime. Original partition indices were not retained in the predecessor; replay parity uses ordered track spans, group stats and count parity, not original membership equality. Pure split true-state result establishes coverage under oracle assumptions, not learnability. Deduplication is not a best-case bound for all possible suppression rules.",
+  "next_action": "Test held-family endpoint-local recognition on pure runtime fragments with explicit negative targets for internal fragments and same-side returns. Use the retained index-level owner targets and fixed mask observations; separate the local-state information gate from runtime mixed-group ownership and independent settled-event evaluation. Do not tune the rejected whole-fragment classifier or deduplication rule on these consumed cases.",
+  "production_action": "none_P065_retained"
+}
