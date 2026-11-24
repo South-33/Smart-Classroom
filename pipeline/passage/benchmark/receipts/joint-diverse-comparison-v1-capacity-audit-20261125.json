@@ -1,0 +1,176 @@
+{
+  "kind": "passage_joint_diverse_comparison_capacity_audit",
+  "date": "2026-11-25",
+  "decision": "retain_transfer_state_bet_not_timing_window_repair",
+  "comparison_receipt_sha256": "ef093459997eba8f30b9868dffa4ce0a545c0add046502e343b020184444be93",
+  "comparison_result_sha256": "5bbd199b9f648714152cae8b659b0910a40d587b874c6a7706d7dcc67feecfdb",
+  "decoder_sha256": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+  "checkpoint_sha256": {
+    "historical_96": "f36eb701c2ca6dfe4ad5c5bca75d2a04c3520584a559910fc8c7ac48f04988e9",
+    "matched_96": "1d7198bb9c0abce18c6dc65358795933a9fc71547cc0f10806880665ffacee83",
+    "expanded_200": "0516f49a2e035e63cce0dd905eb5da351ff6d7bb0cd5b500b846dc9fbf3078f8"
+  },
+  "method": "Reproduce every saved rate curve decode and original +/-500 ms one-to-one match. For each scene and direction, capacity FN = truth count - min(truth count, decoded count); timing FN = min(truth count, decoded count) - matched count. Count surplus FP is decoded count minus capacity. Sum by matched arm and overall.",
+  "results": {
+    "historical_96": {
+      "positive": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 0,
+        "fp": 0,
+        "fn": 24,
+        "capacity_fn": 24,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "all": {
+        "scenes": 40,
+        "truth": 60,
+        "tp": 0,
+        "fp": 0,
+        "fn": 60,
+        "capacity_fn": 60,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "retreat": {
+        "scenes": 12,
+        "truth": 12,
+        "tp": 0,
+        "fp": 0,
+        "fn": 12,
+        "capacity_fn": 12,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "counterflow": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 0,
+        "fp": 0,
+        "fn": 24,
+        "capacity_fn": 24,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "negative": {
+        "scenes": 4,
+        "truth": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "capacity_fn": 0,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      }
+    },
+    "matched_96": {
+      "positive": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 9,
+        "fp": 0,
+        "fn": 15,
+        "capacity_fn": 15,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "all": {
+        "scenes": 40,
+        "truth": 60,
+        "tp": 20,
+        "fp": 4,
+        "fn": 40,
+        "capacity_fn": 40,
+        "timing_fn": 0,
+        "count_surplus_fp": 4
+      },
+      "retreat": {
+        "scenes": 12,
+        "truth": 12,
+        "tp": 3,
+        "fp": 2,
+        "fn": 9,
+        "capacity_fn": 9,
+        "timing_fn": 0,
+        "count_surplus_fp": 2
+      },
+      "counterflow": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 8,
+        "fp": 1,
+        "fn": 16,
+        "capacity_fn": 16,
+        "timing_fn": 0,
+        "count_surplus_fp": 1
+      },
+      "negative": {
+        "scenes": 4,
+        "truth": 0,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "capacity_fn": 0,
+        "timing_fn": 0,
+        "count_surplus_fp": 1
+      }
+    },
+    "expanded_200": {
+      "positive": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 10,
+        "fp": 0,
+        "fn": 14,
+        "capacity_fn": 14,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "all": {
+        "scenes": 40,
+        "truth": 60,
+        "tp": 18,
+        "fp": 2,
+        "fn": 42,
+        "capacity_fn": 42,
+        "timing_fn": 0,
+        "count_surplus_fp": 2
+      },
+      "retreat": {
+        "scenes": 12,
+        "truth": 12,
+        "tp": 2,
+        "fp": 0,
+        "fn": 10,
+        "capacity_fn": 10,
+        "timing_fn": 0,
+        "count_surplus_fp": 0
+      },
+      "counterflow": {
+        "scenes": 12,
+        "truth": 24,
+        "tp": 6,
+        "fp": 1,
+        "fn": 18,
+        "capacity_fn": 18,
+        "timing_fn": 0,
+        "count_surplus_fp": 1
+      },
+      "negative": {
+        "scenes": 4,
+        "truth": 0,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "capacity_fn": 0,
+        "timing_fn": 0,
+        "count_surplus_fp": 1
+      }
+    }
+  },
+  "limits": [
+    "Consumed synthetic comparison results only; no refitting, tuning, fresh holdout or real predictions. This distinguishes count deficit from timing mismatch in the existing decoder, not the cause of low rate mass or an upper bound for alternative decoders.",
+    "Zero timing FN does not imply timing is correct for undetected events. The two diverse arms retain standalone-negative FP."
+  ]
+}
