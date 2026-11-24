@@ -1,0 +1,62 @@
+{
+  "kind": "passage_sampled_pose_integration_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/sampled_pose_qualification/integration.py",
+  "result_path": "pipeline/passage/experiment/sampled_pose_qualification/output/integration-v1/v1.json",
+  "reference_path": "pipeline/passage/experiment/sampled_pose_qualification/output/reference_renderer.py",
+  "bindings": {
+    "helper_sha256": "b1383fe4c97ce5a59ff9b33ef77952d98194234510ddbae372701b580f333b69",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\one-view-arrival-matched-control-preflight-20261125.json": "a1396e9b805bffbbab31e57c77ea22c01c09483f1b261212550aa641b5185f92",
+      "pipeline\\passage\\benchmark\\receipts\\curved-return-qualification-v1-freeze-20261125.json": "af57df43aadbb86efa8c18840a085eb8cb8458d0a9e6085fcbda5408661b6292",
+      "pipeline\\passage\\benchmark\\receipts\\pose-workflow-v1-result-20261125.json": "28a5cdc1e70325174fc4002731082adfef5e9a6083436b1ff0734b1f52ce4cd9",
+      "pipeline\\passage\\training\\pose_qualification_blender.py": "d8f7c4997caa2680a19b2a84391ac1f1e351f84ebade41241b46a4089fa1cbdb",
+      "pipeline\\passage\\training\\pose_qualification.py": "37bfc5fd334a8f3994a4a685c25c3280b7eea14322256c83eb8a60176bafed13",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline\\passage\\training\\rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline\\passage\\training\\source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "pipeline\\passage\\experiment\\one_view_arrival\\output\\draft-v1\\render-spec.json": "fe34c3af1267c55c02f055526411f5fc6885e67e72ef8170700cac74a4eb6e96",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\curved_return_qualification\\output\\train-05-return\\retreat\\render-spec.json": "ebf119d2c8ca2c4579f8b621c248504a0769b8e4c984f36421834e286339d6b6",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\curved_return_qualification\\output\\train-05-return\\return-25cm\\render-spec.json": "17d606c6ce69e0e634a965bc2db76c1a5f28667066623e015021fcfe971bcf24",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\curved_return_qualification\\output\\train-05-return\\return-45cm\\render-spec.json": "c7773bd1fa240dac0b69feda6119f94372eda1ff04251ae4e536cdba91e97b22",
+      "pipeline\\passage\\experiment\\sampled_pose_qualification\\output\\reference_renderer.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline\\passage\\benchmark\\receipts\\sampled-pose-qualification-v1-freeze-20261125.json": "9ab58ee3681e6b94e962c1a18342ae5bd57e1fff2f6aeea0dcb1bf82a8515378",
+      "pipeline\\passage\\benchmark\\receipts\\sampled-pose-qualification-v1-result-20261125.json": "0d71f8bf55f0e4a30907abc572b0eee24b6351a64fa7ae3e7cc96be548676db4",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\sampled_pose_qualification\\integration_worker.py": "499344eed32b3b6c892098349d73938bd14f78c9c0151ae11750c2710394f580",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\specs\\train-31\\positive\\render-spec.json": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6"
+    }
+  },
+  "cases": [
+    {
+      "name": "crossing",
+      "spec_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-31/positive/render-spec.json",
+      "spec_sha256": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6"
+    },
+    {
+      "name": "already-inside",
+      "spec_path": "pipeline/passage/experiment/one_view_arrival/output/draft-v1/render-spec.json",
+      "spec_sha256": "fe34c3af1267c55c02f055526411f5fc6885e67e72ef8170700cac74a4eb6e96"
+    },
+    {
+      "name": "retreat",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/retreat/render-spec.json",
+      "spec_sha256": "ebf119d2c8ca2c4579f8b621c248504a0769b8e4c984f36421834e286339d6b6"
+    },
+    {
+      "name": "return-25cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-25cm/render-spec.json",
+      "spec_sha256": "17d606c6ce69e0e634a965bc2db76c1a5f28667066623e015021fcfe971bcf24"
+    },
+    {
+      "name": "return-45cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/curved_return_qualification/output/train-05-return/return-45cm/render-spec.json",
+      "spec_sha256": "c7773bd1fa240dac0b69feda6119f94372eda1ff04251ae4e536cdba91e97b22"
+    }
+  ],
+  "scope": "Actual corrected renderer loop with pixel calls intercepted on five consumed controls; direct reference from exact old renderer bytes. No pixels, fitting or real predictions.",
+  "gate": "All actors, 89 ticks, both camera boundaries, identical between cameras; eight mesh ticks; <=1e-4 bone, vertex and root difference and >0.01 pose variation, unchanged nominal phase and physical root. Any failure blocks rendering. Pass allows corrected-source rendering only."
+}
