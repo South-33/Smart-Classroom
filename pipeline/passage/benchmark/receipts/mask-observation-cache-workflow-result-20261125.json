@@ -1,0 +1,48 @@
+{
+  "kind": "passage_mask_observation_cache_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_lossless_source_bound_mask_cache",
+  "scene": "jamb-transfer-v1-midfield/positive",
+  "binding": {
+    "batch": 16,
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+    "opencv": "5.0.0",
+    "producer_sha256": "f4d630325012db484694339af53c472da96ac54057be6c03e5f739d0325fdf97",
+    "settings": {
+      "classes": [
+        0
+      ],
+      "conf": 0.25,
+      "device": 0,
+      "imgsz": 640,
+      "iou": 0.7,
+      "stream": false,
+      "verbose": false
+    },
+    "source_sha256": "530c0f8b7ab5b311bbe2c2919ee0ed94adc0ad0379957ee0287c58895c148d31",
+    "torch": "2.14.1+cu130",
+    "ultralytics": "8.4.173"
+  },
+  "prior_report_sha256": "e7015cb56425a3ce5bcd58675dd9d948a19674072972888b75525e94dfe2a3d8",
+  "cache_path": "pipeline/passage/benchmark/output/mask-observations/9a2b7e584f6f7d5c06316481a4769d2dd85a1383dedad5d74f8973b7cc2c11be.npz",
+  "cache_sha256": "d439cd7e7e564b1f8fc867f8178e904aecce27dfdf137734fd67e3c043c21a47",
+  "cache_bytes": 42783,
+  "shape": [
+    240,
+    320
+  ],
+  "frames": 178,
+  "mask_rows": 202,
+  "cold_seconds": 11.760213800000201,
+  "hit_seconds": 2.361446100003377,
+  "speedup": 4.980089869501312,
+  "checks": {
+    "prior_frame_and_row_count_parity": true,
+    "cold_serialization_array_equality": true,
+    "hit_same_file_sha256": true,
+    "focused_tests_passed": 3
+  },
+  "limitations": "One consumed synthetic scene. Prior report has counts but not full masks, so no historical pixel parity claim. Cache round-trip is lossless relative to the new prediction. Hit still hashes source and model and imports dependencies; actor credit is a separate audit. Fixed detector settings, not a new model or accuracy comparison."
+}
