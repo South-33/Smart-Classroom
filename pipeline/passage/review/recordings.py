@@ -4988,13 +4988,24 @@ def save_sessions(root: Path, review_root: Path, payload: Mapping[str, Any]) -> 
     return {"sessions": receipts, "archive": str(archive)}
 
 
-def wire_review_bundle(archive: Path, mirror_root: Path, manifest_path: Path) -> dict[str, Any]:
+def wire_review_bundle(archive: Path, mirror_root: Path, manifest_path: Path, *,
+                       split: str = "diagnostic", exclude_manifest: Path | None = None) -> dict[str, Any]:
+    if split not in {"diagnostic", "heldout"}:
+        raise ValueError("unsupported review split")
+    manifest = _json(manifest_path)
+    if split == "heldout" and any(row.get("split") != "heldout" for row in manifest["sessions"]):
+        raise ValueError("heldout manifest must contain only heldout sessions")
     mirror_root = mirror_root.resolve()
     with tarfile.open(archive, "r:gz") as bundle:
         members = bundle.getmembers()
         if any(not (mirror_root / member.name).resolve().is_relative_to(mirror_root)
                or not (member.isfile() or member.isdir()) for member in members):
             raise ValueError("review bundle contains an unsafe path or link")
+        if exclude_manifest is not None:
+            excluded = {row["session_id"] for row in _json(exclude_manifest)["sessions"]}
+            incoming = {member.name.split("/")[0] for member in members}
+            if excluded & incoming:
+                raise ValueError("review bundle overlaps excluded diagnostic manifest")
         bundle.extractall(mirror_root, members=members, filter="data")
     receipts = []
     for session_id in sorted({member.name.split("/")[0] for member in members}):
@@ -5002,7 +5013,7 @@ def wire_review_bundle(archive: Path, mirror_root: Path, manifest_path: Path) ->
         truth = directory / "frozen_truth.json"
         review = _json(directory / "review.json")
         has_labels = any(row.get("status") == "reviewed" for row in review.get("findings") or [])
-        wire = wire_passage_benchmark_truth(truth, trace_dir=directory / "observations", manifest_path=manifest_path) if has_labels and truth.is_file() else None
+        wire = wire_passage_benchmark_truth(truth, trace_dir=directory / "observations", manifest_path=manifest_path, split=split) if has_labels and truth.is_file() else None
         if not has_labels:
             manifest = _json(manifest_path)
             obsolete = [row for row in manifest["sessions"] if row.get("session_id") == session_id]
@@ -5552,12 +5563,15 @@ def wire_passage_benchmark_truth(
     trace_dir: Path | None = None,
     manifest_path: Path,
     ground_truth_dir: Path | None = None,
+    split: str = "diagnostic",
 ) -> dict[str, Any]:
     """Wire one already-frozen review into the canonical benchmark inventory.
 
     This is bookkeeping only. It never creates labels or changes reviewed truth.
     Aggregate eligibility is derived from frozen provenance plus source FPS.
     """
+    if split not in {"diagnostic", "heldout"}:
+        raise ValueError("unsupported review split")
     truth_path = truth_path.resolve()
     source_dir = source_dir.resolve() if source_dir is not None else None
     trace_dir = trace_dir.resolve() if trace_dir is not None else None
@@ -5671,7 +5685,7 @@ def wire_passage_benchmark_truth(
         truth_rel = str(canonical_truth)
     row: dict[str, Any] = {
         "session_id": session_id,
-        "split": "diagnostic",
+        "split": split,
         "aggregate_metrics": aggregate,
         **({"source_dir": source_rel} if trace_dir is None else {"evidence_origin": "recorded_person_metadata"}),
         "trace_dir": trace_rel,
@@ -7616,6 +7630,8 @@ def main() -> None:
     p.add_argument("--archive", type=Path, required=True)
     p.add_argument("--mirror-root", type=Path, required=True)
     p.add_argument("--benchmark-manifest", type=Path, required=True)
+    p.add_argument("--split", choices=("diagnostic", "heldout"), default="diagnostic")
+    p.add_argument("--exclude-manifest", type=Path)
     p = sub.add_parser("audit-reviews", help="audit canonical review state without requiring retained source recordings")
     p.add_argument(
         "--review-root",
@@ -7826,7 +7842,8 @@ def main() -> None:
         payload = json.loads(base64.b64decode(args.payload_base64))
         result = save_sessions(args.root, args.review_root, payload) if args.command == "save-sessions" else finish_sessions(args.review_root, payload)
     elif args.command == "wire-bundle":
-        result = wire_review_bundle(args.archive, args.mirror_root, args.benchmark_manifest)
+        result = wire_review_bundle(args.archive, args.mirror_root, args.benchmark_manifest,
+                                    split=args.split, exclude_manifest=args.exclude_manifest)
     elif args.command == "day":
         if args.benchmark_sha256:
             _require_sha256(args.benchmark_manifest, args.benchmark_sha256, label="benchmark manifest")

@@ -265,6 +265,14 @@ Select headline blocks by clock before seeing activity, contact or predictions. 
 2. Open the supplied synchronized video or all chronological image pages. `inspect --session ID --format image --sheet` creates a contact sheet and returns the next-page command. Use the image path when the agent cannot play video. Check ambiguous transitions with `refine --session ID --start S --end E --inspection-fps 8` or `--crop X Y WIDTH HEIGHT`. Refine times are player seconds. A slow view cannot recover absent source frames.
 3. Label and save through the normal CLI. Inspect pixels before opening any predictions or candidate-selected diagnostics. Save completed review batches and commit/push the labels with their coverage. Keep the canonical manifest and saved observations. Review media under `review/output/video_reviews/` is disposable.
 
+For the reserved Nov 16–19 confirmation cohort, pull only IDs from the frozen clock selection. Use `inspect --session ID` for filenames, frame bounds and the expected media SHA256; verify the clip bytes against that digest without printing raw `package.json` (it contains track/contact metadata). Save through the explicit heldout route:
+
+~~~powershell
+.\dev.ps1 jetson passage-review save --decisions FILE --heldout-manifest pipeline/passage/review/labels/passage_nov17_confirmation_partial_20261125.json
+~~~
+
+The target must already exist beside the diagnostic manifest and contain only heldout rows. The save rejects incoming sessions already in the diagnostic manifest, including a second check under the local wiring lock. This is explicit routing, not a cohort-membership or prediction-access guard: verify frozen membership and do not score until candidate and truth eligibility are frozen. [Workflow qualification](benchmark/receipts/heldout-review-routing-workflow-20261125.json).
+
 ### Labels and saving
 
 **Left is outside; right is inside.** Label one traversal per person, including close or repeated crossings. Simultaneous visibility and temporary disappearance can both occur. Use `count` for inseparable groups. The burned-in **F N** is the original source frame. Enter integer `start_frame` and `end_frame`, with equal bounds for one frame or a range for uncertainty. Player time and page indexes are for navigation. Do not label skipped gaps. Fetch neighbors or defer clipped events.

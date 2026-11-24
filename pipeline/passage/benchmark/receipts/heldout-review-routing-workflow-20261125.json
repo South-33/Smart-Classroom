@@ -1,0 +1,16 @@
+{
+  "kind": "passage_heldout_review_routing_workflow_trial",
+  "date": "2026-11-25",
+  "decision": "accept_explicit_heldout_save_and_safe_media_digest",
+  "reason": "The preceding confirmation review required manual diagnostic-manifest separation after save and accidentally exposed camera-local metadata during raw package inspection.",
+  "changes": "Safe review-item inspection now returns the expected clip SHA256 along with source-frame bounds. Laptop save accepts an explicit existing heldout manifest in the labels directory. Local bundle wiring preserves the heldout split and rejects incoming diagnostic overlap before extraction; the PowerShell save checks the destination and overlap before remote staging and repeats the overlap check under the existing manifest lock. Default diagnostic save remains unchanged.",
+  "verification": {
+    "command": ".\\dev.ps1 test pipeline/passage/review/test/test_video_agent_harness.py pipeline/passage/review/test/test_dev_cli.py -q -k 'batch_save_preserves or heldout_save_checks or review_pull_reuses or inline_review_save'",
+    "passed": 5,
+    "deselected": 102,
+    "pytest_seconds": 15.31,
+    "representative_batch": "Two synthetic paired-video recordings with grouped crossing and deferred interval truth; repeat the actual save/archive/wire/revision/withdrawal sequence for diagnostic and heldout routing. Verify the separate diagnostic manifest is byte-identical, heldout rows remain heldout, and overlap fails before extraction. PowerShell preflight rejects diagnostic overlap and same destination before storage; safe inspect returns digest and bounds with injected track/contact sentinel absent.",
+    "static_analysis": "passed"
+  },
+  "limitations": "Focused local integration and CLI-stub tests only; no new real footage consumed to test routing. Caller must select the correct heldout file, verify frozen cohort membership and clip bytes, and avoid prediction access. The previous two recordings retain their metadata-exposure caveat. This is not a general access-control boundary or a production inference change. No Jetson deployment needed."
+}

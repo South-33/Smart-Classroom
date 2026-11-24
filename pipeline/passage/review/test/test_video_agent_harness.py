@@ -49,7 +49,8 @@ from pipeline.passage.review.recordings import (
 from pipeline.recording.writer import REVIEW_LEASE_MARKER
 
 
-def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details(tmp_path: Path) -> None:
+@pytest.mark.parametrize("split", ["diagnostic", "heldout"])
+def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details(tmp_path: Path, split: str) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
     decisions = []
@@ -86,12 +87,24 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
     archive = Path(staged["archive"])
     manifest = tmp_path / "benchmark.json"
     manifest.write_text(json.dumps({"sessions": []}))
+    options = {}
+    if split == "heldout":
+        diagnostic = tmp_path / "diagnostic.json"
+        diagnostic.write_text(json.dumps({"sessions": [{"session_id": decisions[0]["session_id"], "split": "diagnostic"}]}))
+        options = {"split": split, "exclude_manifest": diagnostic}
+        with pytest.raises(ValueError, match="overlaps excluded diagnostic manifest"):
+            wire_review_bundle(archive, tmp_path / "mirror", manifest, **options)
+        assert not (tmp_path / "mirror").exists()
+        assert json.loads(manifest.read_text())["sessions"] == []
+        diagnostic.write_text(json.dumps({"sessions": [{"session_id": "other", "split": "diagnostic"}]}))
+        diagnostic_bytes = diagnostic.read_bytes()
     with pytest.raises(FileNotFoundError):
         wire_review_bundle(archive, tmp_path / "mirror", tmp_path / "missing.json")
     assert all((review_root / row["session_id"] / "frozen_truth.json").is_file() for row in staged["sessions"])
-    wired = wire_review_bundle(archive, tmp_path / "mirror", manifest)
+    wired = wire_review_bundle(archive, tmp_path / "mirror", manifest, **options)
+    assert all(row["split"] == split for row in json.loads(manifest.read_text())["sessions"])
     # The same staged bytes are safe to retry after a transfer/completion failure.
-    assert wire_review_bundle(archive, tmp_path / "mirror", manifest) == wired
+    assert wire_review_bundle(archive, tmp_path / "mirror", manifest, **options) == wired
     finished = finish_sessions(review_root, {"sessions": wired["sessions"], "archive": staged["archive"]})
     assert all(row["state"]["sweep"]["status"] == "complete" for row in finished["sessions"])
     assert not archive.exists()
@@ -115,7 +128,7 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
     legacy.pop("evidence_origin", None)
     manifest.write_text(json.dumps(inventory))
     revised = save_sessions(root, review_root, {"sessions": revisions})
-    corrected = wire_review_bundle(Path(revised["archive"]), tmp_path / "mirror", manifest)
+    corrected = wire_review_bundle(Path(revised["archive"]), tmp_path / "mirror", manifest, **options)
     for row in json.loads(manifest.read_text())["sessions"]:
         truth = json.loads(Path(row["ground_truth"]).read_text())
         assert len(truth["events"]) == 1
@@ -144,11 +157,14 @@ def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details
     staged_defer = save_sessions(root, review_root, {"sessions": [deferred]})
     remaining = json.loads(manifest.read_text())["sessions"]
     withdrawn_path = Path(next(row["ground_truth"] for row in remaining if row["session_id"] == deferred["session_id"]))
-    wired_defer = wire_review_bundle(Path(staged_defer["archive"]), tmp_path / "mirror", manifest)
+    wired_defer = wire_review_bundle(Path(staged_defer["archive"]), tmp_path / "mirror", manifest, **options)
     assert wired_defer["sessions"][0]["benchmark_wired"] is False
     assert not withdrawn_path.exists()
     assert len(json.loads(manifest.read_text())["sessions"]) == 1
     finish_sessions(review_root, {"sessions": wired_defer["sessions"], "archive": staged_defer["archive"]})
+    if split == "heldout":
+        assert diagnostic.read_bytes() == diagnostic_bytes
+        assert all(row["split"] == split for row in json.loads(manifest.read_text())["sessions"])
 
 
 def test_dense_overviews_chunk_long_native_sequences(tmp_path: Path) -> None:

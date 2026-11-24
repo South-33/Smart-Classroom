@@ -826,6 +826,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      Save a ready batch together: sessions accepts several items."
             Write-Host '      Fully watched negatives: {"truth":"no_crossing","whole_clip":true}. Clip bounds are returned by pull/inspect.'
             Write-Host "      --decisions FILE or --decisions - (stdin) are optional alternatives for large submissions."
+            Write-Host "      --heldout-manifest FILE saves to an existing separate heldout manifest, not the diagnostic inventory."
             Write-Host "  .\dev.ps1 jetson passage-review refine --session SESSION_ID [--media CLIP.mp4 --start SECONDS --end SECONDS] [--inspection-fps 1|4|8]"
             Write-Host "      With no bounds, join all retained review windows into one video, preserving original source-frame labels."
             Write-Host "      Cut/replay any interval; use 8 FPS for a closer look. Bounds can reach neighboring package clips."
@@ -1120,6 +1121,27 @@ python jetson/deploy/check_deployment_alignment.py --summary
                 $payload = @{ sessions = @($row) }
             }
             if (-not $payload.sessions) { throw 'Batch save expects {"sessions":[{"session_id":"...","decisions":[...]}]}.' }
+            $defaultManifest = Join-Path $repoRoot.Path "pipeline\passage\review\labels\passage_current_real_benchmark.json"
+            $targetManifest = $defaultManifest
+            $wireOptions = @()
+            $heldoutIndex = $reviewArgs.IndexOf("--heldout-manifest")
+            if ($heldoutIndex -ge 0) {
+                if ($heldoutIndex + 1 -ge $reviewArgs.Count) { throw "--heldout-manifest requires an existing manifest file." }
+                $targetManifest = (Resolve-Path -LiteralPath $reviewArgs[$heldoutIndex + 1]).Path
+                if ($targetManifest -eq $defaultManifest -or (Split-Path -Parent $targetManifest) -ne (Split-Path -Parent $defaultManifest)) {
+                    throw "Heldout manifest must be a separate file in pipeline/passage/review/labels."
+                }
+                $heldout = Get-Content -LiteralPath $targetManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($null -eq $heldout.sessions -or @($heldout.sessions | Where-Object { $_.split -ne 'heldout' }).Count -gt 0) {
+                    throw "Heldout manifest must contain only heldout sessions."
+                }
+                $diagnostic = Get-Content -LiteralPath $defaultManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+                $excluded = @($diagnostic.sessions | ForEach-Object { $_.session_id })
+                if (@($payload.sessions | Where-Object { $_.session_id -in $excluded }).Count -gt 0) {
+                    throw "Review batch overlaps excluded diagnostic manifest."
+                }
+                $wireOptions = @("--split", "heldout", "--exclude-manifest", $defaultManifest)
+            }
             $timebaseIndex = $reviewArgs.IndexOf("--timebase")
             $timebase = if ($timebaseIndex -ge 0 -and $timebaseIndex + 1 -lt $reviewArgs.Count) { $reviewArgs[$timebaseIndex + 1] } else { "video" }
             if ($timebase -notin @("video", "session")) { throw "--timebase must be video or session." }
@@ -1142,7 +1164,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
                 try {
                     $locked = $mutex.WaitOne([TimeSpan]::FromSeconds(60))
                     if (-not $locked) { throw "Timed out waiting for Passage benchmark manifest lock." }
-                    $wired = Invoke-LocalPassageReviewTool @("wire-bundle", "--archive", $archive, "--mirror-root", (Join-Path $repoRoot.Path $passageReviewRootRelative), "--benchmark-manifest", (Join-Path $repoRoot.Path "pipeline\passage\review\labels\passage_current_real_benchmark.json")) | Out-String | ConvertFrom-Json
+                    $wired = Invoke-LocalPassageReviewTool (@("wire-bundle", "--archive", $archive, "--mirror-root", (Join-Path $repoRoot.Path $passageReviewRootRelative), "--benchmark-manifest", $targetManifest) + $wireOptions) | Out-String | ConvertFrom-Json
                 }
                 finally {
                     if ($locked) { $mutex.ReleaseMutex() }

@@ -534,6 +534,36 @@ function Invoke-LocalPassageVideoCache {
     assert not (checkout / "output").exists()
 
 
+def test_heldout_save_checks_manifest_before_storage(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-LocalPassageVideoCache { throw 'STOP_BEFORE_STORAGE' }
+''')
+    labels = checkout / "pipeline/passage/review/labels"
+    labels.mkdir(parents=True)
+    diagnostic = labels / "passage_current_real_benchmark.json"
+    heldout = labels / "heldout.json"
+    session_id = "20260925_102213_7df76f77"
+    decisions = checkout / "decisions.json"
+    decisions.write_text(json.dumps({"sessions": [{"session_id": session_id, "decisions": [{"truth": "no_crossing", "whole_clip": True}]}]}))
+    heldout.write_text('{"sessions":[]}')
+    diagnostic.write_text(json.dumps({"sessions": [{"session_id": session_id, "split": "diagnostic"}]}))
+
+    def run(manifest):
+        return subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+            f"& ./dev.ps1 jetson passage-review save --decisions decisions.json --heldout-manifest '{manifest.relative_to(checkout).as_posix()}'"],
+            cwd=checkout, capture_output=True, text=True, timeout=15)
+
+    result = run(heldout)
+    assert "overlaps excluded diagnostic manifest" in result.stderr
+    assert "STOP_BEFORE_STORAGE" not in result.stderr
+    result = run(diagnostic)
+    assert "separate file" in result.stderr
+    diagnostic.write_text('{"sessions":[]}')
+    result = run(heldout)
+    assert "STOP_BEFORE_STORAGE" in result.stderr
+    assert json.loads(heldout.read_text()) == {"sessions": []}
+
+
 def test_review_pull_reuses_a_full_buffer_without_starting_downloads(tmp_path):
     root = Path(__file__).resolve().parents[4]
     python = str(Path(sys.executable)).replace("'", "''")
@@ -552,7 +582,9 @@ function Invoke-LocalPassageVideoCache {{
         package.mkdir(parents=True)
         (package / "package.json").write_text(json.dumps({"session_id": session_id,
             "kind": "passage_video_native_review_package",
-            "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6}],
+            "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6,
+                       "sha256": "a" * 64, "doorway_contacts": ["INTERNAL_METADATA"]}],
+            "track_fragments": ["INTERNAL_METADATA"],
             "timing": {"source_clock": "source-clock.json"}, "review_contract": {}, "neighbor_sessions": []}))
         (package / "source-clock.json").write_text(json.dumps([
             {"frame": 5, "recorded_at": "2026-09-25T10:22:13.500+07:00"},
@@ -570,6 +602,8 @@ function Invoke-LocalPassageVideoCache {{
     clip = ready["clips"][0]
     assert Path(clip["video"]).is_absolute()
     assert clip["bounds"] == {"start_frame": 5, "end_frame": 6}
+    assert clip["sha256"] == "a" * 64
+    assert "INTERNAL_METADATA" not in json.dumps(output)
     result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
         f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
         cwd=checkout, capture_output=True, text=True, timeout=15)

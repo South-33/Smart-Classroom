@@ -1139,7 +1139,7 @@ def review_item(package_path: Path) -> dict[str, Any]:
         else bool(not is_audit and minimum_source_fps is not None and minimum_source_fps >= 10.0)
     )
     clips = [{"media": clip["path"], "video": str(package_file.parent / clip["path"]),
-              "duration_seconds": clip["duration_seconds"],
+              "duration_seconds": clip["duration_seconds"], "sha256": clip.get("sha256"),
               "bounds": {"start_frame": clip.get("source_start_frame"),
                          "end_frame": clip.get("source_end_frame")}}
              for clip in package.get("clips") or [package["video"]]]
