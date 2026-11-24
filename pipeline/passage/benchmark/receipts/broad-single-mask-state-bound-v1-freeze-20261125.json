@@ -1,0 +1,23 @@
+{
+  "kind": "passage_broad_single_mask_state_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "a5168895f7915124ac9468de331448aa818308e0da9c0a547cc2887d27dab83b",
+    "shape_freeze_sha256": "b4851a5e6c1d3a0e4f7389ffed947ff839dc00af9df02ad28296f0a04d1869b4",
+    "coverage_receipt_sha256": "9d727f997a0fea0d3b711a7b0a25c46c77ecd28b65b579f0a0efce5943f2b2c5",
+    "capture_helper_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "sidecar_helper_sha256": "d5f07ed288721971bf1139521597c3ab343642cfe0f13c44a31142804b2f0435"
+  },
+  "scope": "96 retained consumed synthetic scenes, disjoint from 12 shape-development scenes. Four held camera families. Same predicted-mask observations, synthetic oracle credit, unchanged four-band profile and fit, count matching not settled events.",
+  "criterion": {
+    "exact_gain_min": 4,
+    "fn_reduction_min": 4,
+    "fp_increase_max": 0,
+    "narrow_exact_gain_min": 0,
+    "narrow_fn_increase_max": 0,
+    "narrow_fp_increase_max": 0,
+    "retreat_new_false_counts_max": 0
+  },
+  "switch": "If gate fails, do not tune the fixed shape profile against consumed cases. Diagnose state errors versus endpoint matching and change the observation mechanism if required. If it passes, build a runtime-feasible episode representation and require independent synthetic settled-event comparison.",
+  "result_path": "pipeline/passage/experiment/broad_single_mask_state_bound/output/v1.json"
+}
