@@ -1,0 +1,217 @@
+{
+  "kind": "passage_contact_stepping_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_contact_geometry",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/v1/v1.json",
+  "result_sha256": "5950598696cacd83272b0799081bc57d94963e158a0a2ba813c394e77f16c9c9",
+  "freeze_sha256": "79059ae62858721c22c8430617b5fadca7883232eea85810aa426d8688478bff",
+  "summary": {
+    "metrics": {
+      "ticks": 89,
+      "step_bounds": [
+        24,
+        27,
+        30,
+        36,
+        40,
+        44,
+        50,
+        53,
+        56
+      ],
+      "sole_counts": {
+        "l": 33,
+        "r": 30
+      },
+      "max_root_error_m": 0.0,
+      "max_reach_error_m": 0.051105747144350955,
+      "max_pelvis_drop_m": 0.12,
+      "max_pelvis_step_m": 0.07213656124957157,
+      "min_mesh_z_m": -9.142568887909874e-05,
+      "max_planted_lowest_z_m": 0.03809090703725815,
+      "max_planted_step_m": 0.051118566394774044,
+      "planted_comparisons": 143,
+      "max_knee_flexion_deg": 68.40861748531565,
+      "min_ankle_separation_m": 0.28104797798168996,
+      "unsupported_ticks": 0
+    },
+    "checks": {
+      "root": true,
+      "reach": false,
+      "ground": true,
+      "contact": false,
+      "slip": false,
+      "pelvis": false,
+      "knee": true,
+      "separation": true,
+      "support": true
+    },
+    "passed": false
+  },
+  "contact_sha256": "ed4488e9df7440b1ef959e3a7b5c28c1a126c5874c2ddc803cfe1c5dce8ee09d",
+  "manifest_sha256": "382977835142c513e4b2e177ffcdf2a30a45fe7a124ad4468f36e3c4a19ba83d",
+  "failure_ticks": [
+    {
+      "tick": 26,
+      "checks": {
+        "reach": true,
+        "contact": true,
+        "slip": true,
+        "pelvis_step": false
+      },
+      "reach_error_m": 2.7028258364226004e-07,
+      "planted_lowest_z_m": 0.00041421051719225943,
+      "planted_step_m": 0.005407314283683758,
+      "pelvis_drop_m": 0.09153524089386122,
+      "pelvis_step_m": 0.07036169479834797,
+      "root_xy": [
+        2.140001,
+        -1.05820357
+      ],
+      "target_offsets_m": {
+        "l": 0.3164781651061075,
+        "r": 0.47537895287387116
+      }
+    },
+    {
+      "tick": 27,
+      "checks": {
+        "reach": false,
+        "contact": false,
+        "slip": false,
+        "pelvis_step": true
+      },
+      "reach_error_m": 0.051105747144350955,
+      "planted_lowest_z_m": 0.03809090703725815,
+      "planted_step_m": 0.051118566394774044,
+      "pelvis_drop_m": 0.12,
+      "pelvis_step_m": 0.02846475910613877,
+      "root_xy": [
+        2.140001,
+        -0.92070357
+      ],
+      "target_offsets_m": {
+        "l": 0.30715093195333676,
+        "r": 0.6077229882398576
+      }
+    },
+    {
+      "tick": 28,
+      "checks": {
+        "reach": true,
+        "contact": true,
+        "slip": true,
+        "pelvis_step": false
+      },
+      "reach_error_m": 3.268079787412481e-07,
+      "planted_lowest_z_m": -9.105823119170964e-05,
+      "planted_step_m": 0.00463722345451682,
+      "pelvis_drop_m": 0.04786343875042842,
+      "pelvis_step_m": 0.07213656124957157,
+      "root_xy": [
+        2.140001,
+        -0.78320357
+      ],
+      "target_offsets_m": {
+        "l": 0.20971728072447124,
+        "r": 0.5120188081098054
+      }
+    },
+    {
+      "tick": 37,
+      "checks": {
+        "reach": true,
+        "contact": true,
+        "slip": true,
+        "pelvis_step": false
+      },
+      "reach_error_m": 2.9950963321688443e-07,
+      "planted_lowest_z_m": -9.132661944022402e-05,
+      "planted_step_m": 0.009096091936800468,
+      "pelvis_drop_m": 0.0,
+      "pelvis_step_m": 0.06458046071517409,
+      "root_xy": [
+        2.1154003,
+        -0.16779707
+      ],
+      "target_offsets_m": {
+        "l": 0.23232454059899937,
+        "r": 0.34067576150038986
+      }
+    },
+    {
+      "tick": 53,
+      "checks": {
+        "reach": false,
+        "contact": false,
+        "slip": true,
+        "pelvis_step": false
+      },
+      "reach_error_m": 0.03140870056585867,
+      "planted_lowest_z_m": 0.02371840737760067,
+      "planted_step_m": 0.004959438523764808,
+      "pelvis_drop_m": 0.12,
+      "pelvis_step_m": 0.06453088987068767,
+      "root_xy": [
+        1.840001,
+        -0.90429643
+      ],
+      "target_offsets_m": {
+        "l": 0.5112511543369428,
+        "r": 0.535890197750854
+      }
+    },
+    {
+      "tick": 54,
+      "checks": {
+        "reach": true,
+        "contact": true,
+        "slip": false,
+        "pelvis_step": true
+      },
+      "reach_error_m": 2.980232238769531e-07,
+      "planted_lowest_z_m": -9.100665192818269e-05,
+      "planted_step_m": 0.03180457999887002,
+      "pelvis_drop_m": 0.07529513945277688,
+      "pelvis_step_m": 0.04470486054722311,
+      "root_xy": [
+        1.840001,
+        -1.04179643
+      ],
+      "target_offsets_m": {
+        "l": 0.38504727488390295,
+        "r": 0.5084193633283846
+      }
+    },
+    {
+      "tick": 55,
+      "checks": {
+        "reach": true,
+        "contact": true,
+        "slip": true,
+        "pelvis_step": false
+      },
+      "reach_error_m": 4.917383193969727e-07,
+      "planted_lowest_z_m": -9.094605775317177e-05,
+      "planted_step_m": 0.00649756484237375,
+      "pelvis_drop_m": 0.013642028517482419,
+      "pelvis_step_m": 0.061653110935294464,
+      "root_xy": [
+        1.840001,
+        -1.17929643
+      ],
+      "target_offsets_m": {
+        "l": 0.27010658077911265,
+        "r": 0.3480733140532969
+      }
+    }
+  ],
+  "findings": [
+    "All 89 native samples and original root XY/clock/phase records preserved. 63 weighted idle sole vertices; 143 successive planted comparisons. Worst mesh floor penetration 0.0914 mm; all planned support, knee and ankle separation checks pass. Four checks fail: reach 51.1 mm, planted elevation 38.1 mm, planted drift 51.1 mm, pelvis step 72.1 mm.",
+    "Reach fails at ticks 27 and 53, on straight approach/departure, not the semicircle. At tick 27 the supporting foot target is 0.608 m from root; at 53 both targets are over 0.5 m from root. The fixed schedule and landing lookahead are not demonstrably feasible for this rig. A pelvis step at tick 37 also fails. This does not prove the original turn radius or physical path infeasible."
+  ],
+  "limits": [
+    "One consumed synthetic actor. Geometry-only heuristic screen, not verified gait, static stability, full foot collision or real transfer. Sole membership sampled from low idle vertices with majority foot/ball weights; no actual rendered RGB or independent gait review. Do not integrate or fit."
+  ],
+  "next_action": "Preserve the trial IK and contact measurement as a geometric evaluator. Before any further pose render, solve a reach-constrained support schedule using actual neutral hip trajectories, leg lengths, ankle/sole offsets and world clock. Permit preparatory/recovery foot steps on fixed stationary root and choose lead foot from support geometry; optimize feasible anchor intervals and smooth pelvis profile rather than sweep blend or step lengths. Check each planned support/swing against the same frozen geometry gate. If no reachable schedule under explicit step duration, separation and clearance constraints, revise matched physical timing/radius while preserving event truth. Independent full-body review is still required."
+}
