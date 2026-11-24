@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "passage_episode_state_jamb_bound_v1_freeze",
+  "date": "2026-11-25",
+  "decision": "freeze_consumed_diagnostic_before_fit",
+  "bindings": {
+    "helper_sha256": "f2b86daa848adf91da543a2540e09605870d48069ae3c416b041501564f11b43",
+    "geometry_reference_sha256": "06ab408fe7453ee7179084115a11fe9a67a3f28f5dbf60985fc5b433d8362edb"
+  },
+  "scope": "Consumed synthetic diagnostic; no real data or fresh holdout. Compare fixed family split and classifier, geometry versus geometry plus approximate jamb summary. Ideal actor grouping is an audit input only.",
+  "criterion": {
+    "geometry_exact_prior_row_parity": true,
+    "oracle_grouped_runtime_exact_min": 8,
+    "oracle_grouped_runtime_fp_max": 0,
+    "oracle_grouped_runtime_fn_max": 0
+  },
+  "switch": "If gate fails, do not fit a new association model on this representation. Improve temporal observation; this approximation is not an upper bound on raw pathlets.",
+  "result_path": "pipeline/passage/experiment/episode_state_jamb_bound/output/v1.json"
+}
