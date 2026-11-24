@@ -1,0 +1,42 @@
+{
+  "kind": "passage_renderer_pose_audit_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/renderer_pose_audit/probe.py",
+  "result_path": "pipeline/passage/experiment/renderer_pose_audit/output/v1.json",
+  "draft_receipt_path": "pipeline/passage/benchmark/receipts/one-view-arrival-matched-control-preflight-20261125.json",
+  "bindings": {
+    "helper_sha256": "621d88be5f4ec6061fcbe8d7653fb85b2517cc0bf21b6de5a99327be81c9dc01",
+    "draft_receipt_sha256": "a1396e9b805bffbbab31e57c77ea22c01c09483f1b261212550aa641b5185f92",
+    "files": {
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/dense_endpoint_inputs.py": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline\\passage\\benchmark\\receipts\\one-view-arrival-matched-control-preflight-20261125.json": "a1396e9b805bffbbab31e57c77ea22c01c09483f1b261212550aa641b5185f92",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\output\\specs\\train-31\\positive\\render-spec.json": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6",
+      "pipeline\\passage\\experiment\\one_view_arrival\\output\\draft-v1\\render-spec.json": "fe34c3af1267c55c02f055526411f5fc6885e67e72ef8170700cac74a4eb6e96",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline\\passage\\training\\source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline\\passage\\experiment\\one_view_arrival\\test_probe.py": "091c53be704a417adf8b09ab749e7daf1392a9e7abd3e4d59c1c472212d18678",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\renderer_pose_audit\\worker.py": "3cc17c09ce054be8f1e7015d031b90026a4b4d6e35f706fa3228eef291b19b02",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\renderer_pose_audit\\test_probe.py": "c06ede99930b1207a09d34e5d9fc8cfca4788ffcc8e081ec29de47dc038dc111",
+      "pipeline\\passage\\benchmark\\receipts\\one-view-arrival-alias-v1-result-20261125.json": "0a744ca87e04514aa8301f512fcebc8a8879d9d5f28e276a5828e39ec1e4a35f",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    }
+  },
+  "scope": "Two consumed train-31 specs, one repeated positive; no rendering, fitting or real predictions.",
+  "bet": "Resolve whether matched one-view control discrepancy originates in evaluated animation state or pixel/mask output. Three repeated synthetic misses; real close-crossing FN pool 12, unknown attributable subset. Competing explanations include nonrepeatable renderer output and actual pose/mesh differences despite equal requested phases.",
+  "gate": "Compare chronological production NLA state at frames 49 and 88, with positive identical-input repeat and direct action evaluation. If repeated input differs, investigate determinism first. If NLA matched pair differs materially but direct evaluation matches (max vertex delta <=0.0001 m), inspect animation evaluation before any training. If both agree within tolerance, investigate render/mask outputs. Otherwise isolate actual pose/state differences without claiming a transfer cue. No accuracy claim or candidate selection."
+}
