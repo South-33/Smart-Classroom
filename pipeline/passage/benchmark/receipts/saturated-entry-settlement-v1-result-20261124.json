@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "kind": "passage_saturated_entry_settlement_development_result",
+  "date": "2026-11-24",
+  "decision": "development_pass_requires_fresh_holdout",
+  "source_revision": "cf6e4e7b2f0f1b090504cff0dfdeace693fa538e",
+  "freeze_sha256": "b1d447a9208ee1cc4e8f475c07102ee66fe8417c3d39892a0b3ce9f6406176b5",
+  "helper_sha256": "d472bbe0444ed364aba41f98ffb67a4dced8939f6747ba683356168b9864ef93",
+  "source_receipt_sha256": "d991bcc01ca0aea3b1f9eda179dfb42c635605d62f241db64e31454bc1e00068",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "local_result_sha256": "994a26e00f5e5b33a7da7305dc1cdc787a881bd9153f5e50bbc76fd5eaad99dc",
+  "method": "Same settlement-only min(MAX_PEOPLE, count) removal as earlier frozen development. Preserve model, input tensor, feature clock, thresholds, all other support rules.",
+  "criterion": {
+    "witness_tp_gain_min": 2,
+    "per_world_fp_nonincrease": true,
+    "no_lost_baseline_matches": true,
+    "exact_neural_score_parity": true,
+    "baseline_source_parity": true
+  },
+  "summary": {
+    "baseline": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 4
+    },
+    "candidate": {
+      "tp": 4,
+      "fp": 1,
+      "fn": 2
+    },
+    "worlds": 12,
+    "planned_worlds": 12,
+    "recovered_witnesses": 2
+  },
+  "rows": [
+    {
+      "world_id": "saturated-entry-source-v1-00-entry",
+      "arm": "entry",
+      "physical_sha256": "36bb8ba5a9294aa5196e9d790135d1e4f9531d64743e4b8f47dcccf64b619017",
+      "score_sha256": "18e311b855bca0a563f1fcc2f2627d75d79556ab40e5a641bb0d9c9b985773ed",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [
+        {
+          "status": "confirmed",
+          "lane": "primary",
+          "direction": "entry",
+          "confidence": 0.700649,
+          "evidence_timestamp_ms": 4971.599,
+          "decision_timestamp_ms": 5755.833,
+          "observed_at_ms": 5755.833,
+          "source_departure_ms": 4335.029,
+          "destination_arrival_ms": 4802.286,
+          "source_to_evidence_gap_ms": 636.57,
+          "extended_source_history": false
+        }
+      ],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-00-retreat",
+      "arm": "retreat",
+      "physical_sha256": "9a32a7e896be00067194aae034346297b0a831d1bfa8385f8112317e56dff03b",
+      "score_sha256": "1f6d483a083476b8a0b4bc279213639d79e1aa0bcf53c3a07997dabf56cc4c06",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0
+      },
+      "candidate_support_decisions": [
+        {
+          "status": "confirmed",
+          "lane": "primary",
+          "direction": "entry",
+          "confidence": 0.548948,
+          "evidence_timestamp_ms": 4904.571,
+          "decision_timestamp_ms": 5671.599,
+          "observed_at_ms": 5671.599,
+          "source_departure_ms": 4335.029,
+          "destination_arrival_ms": 4802.286,
+          "source_to_evidence_gap_ms": 569.542,
+          "extended_source_history": false
+        }
+      ],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-01-entry",
+      "arm": "entry",
+      "physical_sha256": "9f0ce5ba2be9bca7b34441fa68d7793c433bc350ddee0d80bad2ec3a6eccfa61",
+      "score_sha256": "5e0c8ca997ed8aa8f8ac37a493cf98c6a21e45688d266dc008e080fc51865c46",
+      "witness_truths": 1,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [
+        {
+          "status": "confirmed",
+          "lane": "primary",
+          "direction": "entry",
+          "confidence": 0.816821,
+          "evidence_timestamp_ms": 5568.278,
+          "decision_timestamp_ms": 6333.548,
+          "observed_at_ms": 6333.548,
+          "source_departure_ms": 4673.978,
+          "destination_arrival_ms": 5467.901,
+          "source_to_evidence_gap_ms": 894.3,
+          "extended_source_history": false
+        }
+      ],
+      "recovered_witnesses": 1
+    },
+    {
+      "world_id": "saturated-entry-source-v1-01-retreat",
+      "arm": "retreat",
+      "physical_sha256": "a9cce2c46701f436437a8ff89ba03e4bd03561000db0d5c5d4ce6c700bac6581",
+      "score_sha256": "12f333b05c16e46f80ae4182fe72a46a9dbefe2f07dfa49e224b77d46d15ceda",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-02-entry",
+      "arm": "entry",
+      "physical_sha256": "c66bdf4ae46da749d48dc898e28d648344e69a8a0862487519cc2feb3c4d3764",
+      "score_sha256": "9755b0017d799ce086d49f4b27a87b2a50bf97179c51ac8c71edfb1be273d09f",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-02-retreat",
+      "arm": "retreat",
+      "physical_sha256": "9645882629d21b3e73a96bd754ec415f828c5030e7bd2ddb553e1d2f276b30c1",
+      "score_sha256": "e129b0d93cd4b551d0455447d4f8b2a089ceeb6c5d0e1fa0b6050f3e4e9a2436",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-03-entry",
+      "arm": "entry",
+      "physical_sha256": "19a4b93b68754dd1d75cd880e3fe118c51b86c2405fd4ee8bc5884e91532687f",
+      "score_sha256": "fdd3af54df3ac901816ccf1f8174d33c4ce834d4b62bfd645bdda673242993f0",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-03-retreat",
+      "arm": "retreat",
+      "physical_sha256": "759bbfdd16ffc0df09f17a8399ce6368554b01292df681cf744670010496e89f",
+      "score_sha256": "49c24e1c673f785bb2d3766c00bb81b4ee78900b89491871e4c2abdd28de1d08",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-04-entry",
+      "arm": "entry",
+      "physical_sha256": "7963169f14e32eec4bf5e9a79017c7d043851af80beecb9a4ebe064df33c0686",
+      "score_sha256": "0ff2fd56992d0ced0109e2a12521156db1c22f02f7c19a66b0e1dda590e506fa",
+      "witness_truths": 1,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [
+        {
+          "status": "confirmed",
+          "lane": "primary",
+          "direction": "entry",
+          "confidence": 0.812765,
+          "evidence_timestamp_ms": 4371.429,
+          "decision_timestamp_ms": 5137.235,
+          "observed_at_ms": 5137.235,
+          "source_departure_ms": 3468.639,
+          "destination_arrival_ms": 4336.496,
+          "source_to_evidence_gap_ms": 902.79,
+          "extended_source_history": false
+        }
+      ],
+      "recovered_witnesses": 1
+    },
+    {
+      "world_id": "saturated-entry-source-v1-04-retreat",
+      "arm": "retreat",
+      "physical_sha256": "d062a34ae4fcaa6c0bf3148df0bf578e112fc8ebb401455081ac764048c0203b",
+      "score_sha256": "645e9948b28726110bc6d447d453ca96f45c31106716dec5652e872d105f1207",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-05-entry",
+      "arm": "entry",
+      "physical_sha256": "0b606f7d32c0f0477ba308854154e3951f83223113dd8f5a30d83abda3838f83",
+      "score_sha256": "ea6a9ed33dbfe2bcd8a2f45da7c041828185309331e6dbfd6551d41cf915741e",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [
+        {
+          "status": "confirmed",
+          "lane": "primary",
+          "direction": "entry",
+          "confidence": 0.781082,
+          "evidence_timestamp_ms": 4038.041,
+          "decision_timestamp_ms": 4805.022,
+          "observed_at_ms": 4805.022,
+          "source_departure_ms": 3337.06,
+          "destination_arrival_ms": 3870.185,
+          "source_to_evidence_gap_ms": 700.981,
+          "extended_source_history": false
+        }
+      ],
+      "recovered_witnesses": 0
+    },
+    {
+      "world_id": "saturated-entry-source-v1-05-retreat",
+      "arm": "retreat",
+      "physical_sha256": "d77530abb47a430b94b5ac6d8e6e80754f0f9b15a835f5c54b1f46fb7eef0e12",
+      "score_sha256": "bc278e7a68c7e44813ea20b6a496f0f6e6657cd7f98af566ba6e0d53936c96c8",
+      "witness_truths": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate_support_decisions": [],
+      "recovered_witnesses": 0
+    }
+  ],
+  "checks": {
+    "exact_baseline_source_parity_worlds": 12,
+    "exact_neural_score_parity_worlds": 12,
+    "identical_raw_count_rises_worlds": 12,
+    "no_per_world_fp_increase": true,
+    "no_lost_baseline_matches": true,
+    "recovered_witnesses": 2
+  },
+  "reason": "On the qualified consumed development source, the previously specified unclipped settlement-only mechanism recovers both saturation witness misses and adds no false counts. Same prepared tape per pair of runtime variants and exact neural score parity. Because each physical positive contains exactly one truth, TP nondecrease also preserves each baseline matched truth. Pass the predeclared gate.",
+  "limitations": [
+    "Source used for adequacy is now consumed; not independent synthetic or real accuracy.",
+    "Timing-compatible witnesses and settled event credit do not establish correct physical ownership of every consumed support edge.",
+    "One baseline false count persists. This narrow intervention is not sufficient for the overall accuracy goal."
+  ],
+  "next_action": "Freeze fresh synthetic holdout with independent seeds and varied physically valid classroom layouts before opening any scores. Require natural saturation witnesses, recovery of at least two, no per-world FP increase or lost baseline matches, and exact neural score parity. If it passes, freeze a laptop-only candidate and compare with P065 on the same historical reviewed suite; leave confirmation unopened.",
+  "production_action": "none_P065_retained"
+}
