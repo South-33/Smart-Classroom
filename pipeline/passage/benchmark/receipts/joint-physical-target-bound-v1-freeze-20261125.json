@@ -1,0 +1,22 @@
+{
+  "kind": "passage_joint_physical_target_bound_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "7e68a503696b0bf06c54b3a45eacef5394d704d6309f059d11e8606b85f85bcb",
+    "target_receipt_sha256": "a0e5fde74f900a6a74b254f998be34eb0aa12e1adb138672232a5546da1fd52f",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "historical_loader_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087"
+  },
+  "scope": "All 96 consumed synthetic scenes; verify bound paired native clocks, quantize original physical truth events to nearest native frame (ties earlier), preserve integer multiplicity. Retain empty frames and audit visibility at target time. No model fitting.",
+  "criterion": {
+    "scenes": 96,
+    "paired_frames": 8544,
+    "observations": 20781,
+    "events": 160,
+    "max_clock_skew_ms": 0,
+    "max_quantization_error_ms_max": 62.5
+  },
+  "decision_rule": "If clock alignment and all physical count targets pass, proceed to joint temporal supervision. Report missing masks at event time separately; empty frames must remain available to a temporal model. If clocks mismatch, establish time alignment first. No oracle coverage claim of learned accuracy.",
+  "result_path": "pipeline/passage/experiment/joint_physical_target_bound/output/v1.json"
+}
