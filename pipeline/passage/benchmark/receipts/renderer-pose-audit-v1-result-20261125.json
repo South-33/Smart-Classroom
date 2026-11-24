@@ -1,0 +1,652 @@
+{
+  "kind": "passage_renderer_pose_audit_v1_result",
+  "date": "2026-11-25",
+  "decision": "confirmed_nla_pose_evaluation_defect",
+  "result_path": "pipeline/passage/experiment/renderer_pose_audit/output/v1.json",
+  "result_sha256": "b3a3308a6e1a20b91d6c3431777f4252106a98e78581a358abc020af7c181ee4",
+  "freeze_sha256": "6af36783cb4a533c80a1d4f6f27730c11d04b6901c543af58d94f3d135103998",
+  "raw_hashes": {
+    "positive": "a4447bc1c932be043c3abec35f4bd83d549073582a2a2e24f40efea357ec2ad6",
+    "positive_repeat": "ad9f2ed16a0d9aea405f52333f4df677671cf939e42b4ad77156683e2c7bfef4",
+    "negative": "a6216c144353d02b02a7a4e4fc006cfa10a11b0631247fa4ca05aafbc4750d88"
+  },
+  "blender": "4.5.10 LTS",
+  "summary": {
+    "repeat_nla": [
+      {
+        "frame": 49,
+        "modes": [
+          "nla",
+          "nla"
+        ],
+        "requested_phases": [
+          16.563904616870815,
+          16.563904616870815
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ]
+        ],
+        "max_bone_matrix_difference": 0.0,
+        "max_root_relative_vertex_difference_m": 0.0,
+        "root_difference_m": 0.0
+      },
+      {
+        "frame": 88,
+        "modes": [
+          "nla",
+          "nla"
+        ],
+        "requested_phases": [
+          8.284575525532489,
+          8.284575525532489
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ]
+        ],
+        "max_bone_matrix_difference": 0.0,
+        "max_root_relative_vertex_difference_m": 0.0,
+        "root_difference_m": 0.0
+      }
+    ],
+    "matched_nla": [
+      {
+        "frame": 49,
+        "modes": [
+          "nla",
+          "nla"
+        ],
+        "requested_phases": [
+          16.563904616870815,
+          16.563904402331378
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 1.2662916705012321,
+        "max_root_relative_vertex_difference_m": 0.49021685123443604,
+        "root_difference_m": 0.0
+      },
+      {
+        "frame": 88,
+        "modes": [
+          "nla",
+          "nla"
+        ],
+        "requested_phases": [
+          8.284575525532489,
+          8.284575310993048
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 1.2662916705012321,
+        "max_root_relative_vertex_difference_m": 0.4902164936065674,
+        "root_difference_m": 0.0
+      }
+    ],
+    "matched_direct": [
+      {
+        "frame": 49,
+        "modes": [
+          "direct",
+          "direct"
+        ],
+        "requested_phases": [
+          16.563904616870815,
+          16.563904402331378
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 0.0,
+        "max_root_relative_vertex_difference_m": 0.0,
+        "root_difference_m": 0.0
+      },
+      {
+        "frame": 88,
+        "modes": [
+          "direct",
+          "direct"
+        ],
+        "requested_phases": [
+          8.284575525532489,
+          8.284575310993048
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 0.0,
+        "max_root_relative_vertex_difference_m": 0.0,
+        "root_difference_m": 0.0
+      }
+    ],
+    "positive_nla_vs_direct": [
+      {
+        "frame": 49,
+        "modes": [
+          "nla",
+          "direct"
+        ],
+        "requested_phases": [
+          16.563904616870815,
+          16.563904616870815
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ]
+        ],
+        "max_bone_matrix_difference": 0.9313492476940155,
+        "max_root_relative_vertex_difference_m": 0.21384620666503906,
+        "root_difference_m": 0.0
+      },
+      {
+        "frame": 88,
+        "modes": [
+          "nla",
+          "direct"
+        ],
+        "requested_phases": [
+          8.284575525532489,
+          8.284575525532489
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            22.15299415588379
+          ]
+        ],
+        "max_bone_matrix_difference": 1.1956729888916016,
+        "max_root_relative_vertex_difference_m": 0.39199352264404297,
+        "root_difference_m": 0.0
+      }
+    ],
+    "negative_nla_vs_direct": [
+      {
+        "frame": 49,
+        "modes": [
+          "nla",
+          "direct"
+        ],
+        "requested_phases": [
+          16.563904402331378,
+          16.563904402331378
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 1.3403038382530212,
+        "max_root_relative_vertex_difference_m": 0.6667280793190002,
+        "root_difference_m": 0.0
+      },
+      {
+        "frame": 88,
+        "modes": [
+          "nla",
+          "direct"
+        ],
+        "requested_phases": [
+          8.284575310993048,
+          8.284575310993048
+        ],
+        "actual_strip_times": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.2450642585754395
+          ]
+        ],
+        "max_bone_matrix_difference": 0.4816535487771034,
+        "max_root_relative_vertex_difference_m": 0.17473959922790527,
+        "root_difference_m": 0.0
+      }
+    ]
+  },
+  "findings": [
+    "Identical-input repeat yields exactly equal bones and vertices. Matched physical controls differ by up to 0.490217 m root-relative vertex coordinate under the existing NLA path and exactly zero under direct action evaluation at both sampled ticks.",
+    "The last NLA strip has 89 strip-time keys with correct interpolated phase at the tested tick, but its recorded strip_time remains at the initial phase across both ticks. There are 20 imported strips plus the new strip; recorded influence is zero. Specific contribution of imported tracks, strip influence and dependency-graph evaluation is not isolated yet.",
+    "Physical root agreement does not certify animated pose. Previous multi-actor motion-dependent source evidence and fits must be requalified; preserve frozen renders, do not overwrite their provenance. No claim about real camera geometry or candidate accuracy."
+  ],
+  "next_action": "Test a single owned NLA strip with imported tracks removed and explicit phase/influence control, against direct action evaluation across multiple actors and native ticks. Only integrate after independent pose agreement, phase variation and physical root invariance. Re-render deciding matched controls in new output paths before any fit. If NLA remains unreliable, use direct action sampling and bake per-actor pose or a simpler validated mechanism."
+}
