@@ -1,0 +1,43 @@
+{
+  "kind": "receipt_recovery_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "retain_read_only_exact_hash_recovery",
+  "question": "Can a single receipt-bound lookup locate retired helpers and missing source receipts without restoring the trial?",
+  "source_receipt": "pipeline/passage/benchmark/receipts/jamb-endpoint-dedupe-v1-result-20261117.json",
+  "source_receipt_sha256": "f613fe11647b2f093b442b77f5a7c447224452b2a129a790af72147f3083d2e1",
+  "helper_sha256": "8db4eb9ed8c7f3872a0d0d51d2b89b7da72112f5a8206efad1538f449d17fb57",
+  "first_trial_wall_seconds": 1.025056,
+  "verified_artifacts": [
+    {
+      "path": "pipeline/passage/experiment/jamb_endpoint_dedupe/probe.py",
+      "sha256": "ee7cd4e084dfdbcc911a0a9735ee5ea3b21e1f33cd718a5c1b77c7bd6c3960ff",
+      "status": "git",
+      "revision": "08cdbf0d95c67f15d81210dae316d20c965c619d",
+      "line_endings": "blob",
+      "versions_inspected": 1
+    },
+    {
+      "path": "pipeline/passage/experiment/jamb_occlusion_topology/probe.py",
+      "sha256": "11ad0d985e8106baef56c52495f38f44dc0e65881b4888abffd49ad3e027f939",
+      "status": "git",
+      "revision": "b957db8544e05b2c0fc6b95ead41a2ddcf2797a6",
+      "line_endings": "blob",
+      "versions_inspected": 1
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/jamb-occlusion-transfer-v1-source-20261116.json",
+      "sha256": "17fa953f4d710862280f66ccd1fb1ec4cab71317ee3de148c6b3decb8aaee35a",
+      "status": "git",
+      "revision": "6b6c7b3880486ccb6d5bf11107d3a2c449e1f152",
+      "line_endings": "blob",
+      "versions_inspected": 1
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/jamb-occlusion-transfer-v1-result-20261116.json",
+      "sha256": "701373b2c86504182b2b2c95b6e04c7607827bb5c7a18d83f030c7a3b1a56c5b",
+      "status": "worktree"
+    }
+  ],
+  "focused_tests_passed": 7,
+  "scope": "Known repository-relative paths and SHA-256 bindings; searches current worktree and reachable Git history. Does not recover uncommitted caches or prove old experiment dependencies runnable. No accuracy claim."
+}
