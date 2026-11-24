@@ -1,0 +1,24 @@
+{
+  "kind": "passage_dense_endpoint_field_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "a309ee68ed7910c7d2c816f410c0f36685143ecdddfb303bef32568b282c8d1b",
+    "target_receipt_sha256": "a0e5fde74f900a6a74b254f998be34eb0aa12e1adb138672232a5546da1fd52f",
+    "endpoint_receipt_sha256": "3f7c45c931b7a4b9520cd50e6250795960e63aba97c4e79a2a39d9ddf79dfeb2",
+    "observation_receipt_sha256": "199ff46d2e545db18bab391dfc37524063d61e458739a3b71ec2043edb3dad99",
+    "input_helper_sha256": "ad6decbf89e33ca029eb34295247ab073fa42ae71a3a4e946f421e81fa4255fc",
+    "historical_loader_sha256": "84cf97f9d07c4d6a62ee5f8e075fad24a42448ef3deef41283551918cc7f4087"
+  },
+  "scope": "96 consumed synthetic scenes, 192 camera sequences of 89 native 125ms frames. Permutation-invariant 48-channel mask encoder with masked sum/max and count plus camera role, five residual 64-channel convolutions (frame 1x1 versus temporal kernel 3 dilations 1/2/4/8/16, +/-3.875s). Nonnegative approach/departure rate, zero on empty frames. Three fixed seeds 17/29/43, 120 epochs AdamW lr .001 wd .01, batch 24, gradient clip 5, training-only feature normalization. Poisson negative log likelihood plus .5 sequence mass smooth L1, final epoch ensemble mean rates. Cumulative half-up rounding preserves total integer mass and co-timed events, no refractory or threshold sweep. Fixed -300..3000ms directional count matching; endpoint timing evaluated one-to-one within +/-500ms. No identities, fragment membership, absolute scene time, or held-family targets in model inputs.",
+  "criterion": {
+    "exact_min": 80,
+    "fp_max": 4,
+    "fn_max": 15,
+    "endpoint_precision_each_min": 0.9,
+    "endpoint_recall_each_min": 0.9,
+    "narrow_fn_max": 10,
+    "retreat_fp_max": 1
+  },
+  "decision_rule": "Either arm must pass all criteria before independently generated synthetic settled P065 comparison. Prefer simpler frame model if both pass and temporal offers no meaningful improvement. If neither passes, diagnose endpoint mass versus localization and retreat/close-crossing errors before changing representation or objective. Do not sweep consumed holdout thresholds. No real transfer on consumed directional counts.",
+  "result_path": "pipeline/passage/experiment/dense_endpoint_field/output/v1.json"
+}
