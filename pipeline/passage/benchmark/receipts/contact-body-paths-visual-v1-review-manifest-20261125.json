@@ -1,0 +1,177 @@
+{
+  "kind": "passage_body_paths_independent_review",
+  "purpose": "Frozen independent full-body gait qualification of four distinct joint-qualified new motions; no installed-view truth or counter selection.",
+  "prompt": "Watch @review.mp4 in full using the native video viewer. Do not run commands, read other files or edit files. This synthetic inspection-only view tracks the anonymous mannequin in XY over a neutral floor. It is slowed to half speed and F denotes source tick. Independently judge initial stationary pose, final stationary pose, walking start and stop transitions, and direction reversal as credible, implausible, or uncertain. Inspect both feet and ground contact; report visible defects and approximate frame bounds. A tracking camera over a neutral floor cannot establish exact foot sliding. Do not infer crossing truth or installed-camera observability. Distinguish clearly what can and cannot be seen. If the clip has no direction reversal, use not_applicable for turn_gait; do not require a reversal in a straight walking motion. Judge only visible behavior, not expected behavior.",
+  "model": "gemini-3.8-flash-medium",
+  "effort": "medium",
+  "schema": {
+    "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/triplet-visual-v1/review-schema.json",
+    "sha256": "fd1583caf545a88e4750f0aba0d7e283afc380e203a02ae18b52098054bf2238"
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/review.mp4",
+        "sha256": "23c45adb5829f43d45cf26cd1e5bc1d1f30da46b840977ff8450ae5eb45c7d23"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-freeze-20261125.json",
+          "sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/v1.json",
+          "sha256": "c1a892572fdd2a598ffb242e7f16043c58cf2f59c1a0f9b9860a16a43823d887"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/result.json",
+          "sha256": "a62407c7358f7a4fc4cd45ce99b5baabf41039c8d73174a48dc4d1dadda49cfb"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection/geometry.json",
+          "sha256": "457975894a10726531ffea2fd3326d195c967e9bc370861b6005880050254ac8"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-45cm/geometry/boundaries.json",
+          "sha256": "e56c59e5d08e057e411838418c8f80062286451ea18cff8d32763b42b742a5b0"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection/intercepted-loop/contacts.json",
+          "sha256": "3fddfcb1a884f70c81c8b9a313de8a18360ccba868665144204dd5380272f9ee"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    },
+    {
+      "id": "clip-2",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/review.mp4",
+        "sha256": "2cb953c44a7a4e9da0c24869cbc63a5c14809adb957ab12d5c6fdd28ae9f22cd"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-freeze-20261125.json",
+          "sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/v1.json",
+          "sha256": "c1a892572fdd2a598ffb242e7f16043c58cf2f59c1a0f9b9860a16a43823d887"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/result.json",
+          "sha256": "75bfaaa8a35e09ff2676495507c42f668521844219b05ffa606a9b289337ea9b"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection/geometry.json",
+          "sha256": "7aafdca83a88c2acf2665430d5446451115fbe88d450a2407f48d951ef080f4d"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/boundaries.json",
+          "sha256": "fe576699455b9bb212a08a75f9852b2d6862e7f8e76ea38516df205a945a9e3a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection/intercepted-loop/contacts.json",
+          "sha256": "58072248064626a50ea467cf3cbad78e7b06d9c7cc88a15548a8a72962cc3687"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    },
+    {
+      "id": "clip-3",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/review.mp4",
+        "sha256": "5305037b91fd6c0998438189bc0a806f929027c6bf7d96407f0a3b830592a73b"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-freeze-20261125.json",
+          "sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/v1.json",
+          "sha256": "c1a892572fdd2a598ffb242e7f16043c58cf2f59c1a0f9b9860a16a43823d887"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/result.json",
+          "sha256": "f7304b1bba74053c2172bcd9fb5038230524374f87bd7128c5f118fa8827eebc"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection/geometry.json",
+          "sha256": "436e8592d8f70881a74d4c2c89253bd577ad27a6af1c9892e2f06c0f3a9b992c"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-25cm/geometry/boundaries.json",
+          "sha256": "fb852f58fcda6b21fe5c32bdef2ab1b73f5079f9fc6da2b0d172ccb2166aad77"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection/intercepted-loop/contacts.json",
+          "sha256": "fa6c52fa222082bd28c9b380b9855128b76e194b8c38160321343512bfd4f1f0"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    },
+    {
+      "id": "clip-4",
+      "video": {
+        "path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/review.mp4",
+        "sha256": "a4354532be849452a64f1d58ea310a53ee02be991f6ddf3ae035f674368cc54b"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-freeze-20261125.json",
+          "sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/v1.json",
+          "sha256": "c1a892572fdd2a598ffb242e7f16043c58cf2f59c1a0f9b9860a16a43823d887"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/result.json",
+          "sha256": "e0f790dfaf27931746f039018c8fafcfde2d34eedf97aab695060e7bbd8d735f"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection/geometry.json",
+          "sha256": "f03358311d0090387e20ba8068236994ec8ef2ef33bef8c1c3b16ff22220ba54"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/boundaries.json",
+          "sha256": "fe576699455b9bb212a08a75f9852b2d6862e7f8e76ea38516df205a945a9e3a"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection/intercepted-loop/contacts.json",
+          "sha256": "104271e012b5c643c5951dfe86c4c5e34652e5a00b168c43ac2406651d66580d"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    }
+  ]
+}
