@@ -1,0 +1,15 @@
+{
+  "kind": "passage_joint_diverse_acquisition_v1_freeze",
+  "date": "2026-11-25",
+  "bindings": {
+    "helper_sha256": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+    "plan_receipt_sha256": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1"
+  },
+  "helper_path": "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py",
+  "qualification_group": "train-29",
+  "qualification_reason": "Six actors including four nuisance actors, matched positive/retreat/counterflow and simultaneous positive crossing; training only, selected without predictions.",
+  "qualification_result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/qualification.json",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "gate": "All three qualification arms render successfully, physical root XY agrees within 0.1 mm at every frame and event times agree within 1 ms, actor-mask integrity passes, every crossing actor is visible at least once, and source-bound segmentation completes. No predicted-mask quality threshold or event score is used to choose scenes. Full acquisition reuses verified scene checkpoints and does not change any source specification.",
+  "limitations": "Rendered root agreement checks horizontal placement, not full mesh clearance or visual realism. Mask integrity is not perception accuracy. The model comparison must be frozen separately on complete bound source and observation bytes."
+}
