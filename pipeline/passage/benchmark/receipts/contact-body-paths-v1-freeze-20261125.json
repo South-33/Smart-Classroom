@@ -1,0 +1,193 @@
+{
+  "kind": "passage_contact_body_paths_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/body_path_probe.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/v1.json",
+  "bindings": {
+    "helper_sha256": "c3eb3b641cc1e10792e639ab1525f4f39a0b70a0785d2d4b0c24d643d0102432",
+    "files": {
+      "pipeline\\passage\\benchmark\\receipts\\contact-triplet-joint-v1-freeze-20261125.json": "b6d7e2a633bb1ece7f3a754d1f06c86f536e552c67cc8e1ebef55afe0a4092b2",
+      "pipeline\\passage\\benchmark\\receipts\\contact-lane-spacing-v1-freeze-20261125.json": "416c013d7ac93a15c78c3e8bff01e713442051eda22c54b4a24152af6150ceb9",
+      "pipeline\\passage\\benchmark\\receipts\\contact-lane-spacing-v1-result-20261125.json": "effd97746ef7fb54e75695dd76b82c542b77802951d2216c9c75092a5e2aba55",
+      "pipeline\\passage\\benchmark\\receipts\\body-envelope-workflow-v1-result-20261125.json": "65e101ce8128180b7efa14005e594d32d1ea931e9dcde916aacffe2a5baa175f",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\joint-v1\\retreat\\joint-spec.json": "187917afef381354df68a0ca0157de5a8ef76399dd6db87e642831532d7ed16e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\body_paths.py": "9d5d1746a658018b3847d7ec47dc180a084ae5e9cb0992678f1bc8e661435441",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\body_path_worker.py": "970776a132082b4f5cc0065d4cddac9ce191b3ead110a66b0e53b9cd96e1bf7e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\test_body_paths.py": "d74895b22d775603e705097c21d66bf39cc4394688d87242be6fd1f76eb72998",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\body_envelope.py": "ee725c1974d59f5dab12c26454db259c746c26f19896b47cfffef4fe81736bd7",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\joint_replay.py": "fc8963ac01e3965918654b6eb98383d37f3802202e88ab54af6eb3fe862ec32b",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\renderer_trial.py": "3e462abbb9496746de5a3feef029307e4fd156b904e0da6ff921f64a496c29d3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\reach_plan.py": "a23ddd0d8dc883e09c9129f11b7b240cea3406c653225fd166aeb98d85105ab3",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\plan.py": "ab0a54b572c5533bea074844d5f07f3a6363fb6da867f318dbec9a102fd52634",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\joint_gate.py": "82710dacd7c7f00ea9ac0788d0ac8fb6ac1b3594646c9a0ba6eea33fcd4a8292",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\contact_gate.py": "3da62d93ffcaba37b0d942f3998a1cbe2c36cc28170dbc74f8bddb5a54b8d907",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\surface_clearance.py": "7512aea2fc6c7c5e9f2f23545471c24409ff476733390c55a48d35880a9dfb16",
+      "pipeline\\passage\\training\\inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline\\passage\\training\\rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline\\passage\\training\\rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline\\passage\\training\\worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline\\passage\\training\\classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline\\passage\\training\\crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline\\passage\\training\\matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline\\passage\\experiment\\joint_diverse_curriculum\\plan.py": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\scenes\\classroom\\classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\training\\assets\\human-motion\\locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\body-paths-v1\\retreat\\render-spec.json": "5057b79a7896774f57f1cf84c48b1d3571bf93351d7f27c4ed1a8ee9a35cbaa8",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\body-paths-v1\\return-25cm\\render-spec.json": "de9f419322f10822e8bd9e93af15207712dd3bae4fd6ea7e1f6ffd615f09d5cc",
+      "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\body-paths-v1\\return-45cm\\render-spec.json": "83d01d7eb1455b03f4136ef35063ea538bec86e2d32b699f12430407e56cea74"
+    }
+  },
+  "cases": [
+    {
+      "name": "retreat",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/render-spec.json",
+      "spec_sha256": "5057b79a7896774f57f1cf84c48b1d3571bf93351d7f27c4ed1a8ee9a35cbaa8",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            33,
+            "second",
+            "partition_left"
+          ],
+          [
+            37,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            38,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            39,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": -0.1,
+      "entry_gap_ms": null,
+      "return_gap_ms": null
+    },
+    {
+      "name": "return-25cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-25cm/render-spec.json",
+      "spec_sha256": "de9f419322f10822e8bd9e93af15207712dd3bae4fd6ea7e1f6ffd615f09d5cc",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4223.089236
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5346.581038
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            36,
+            "second",
+            "partition_left"
+          ],
+          [
+            40,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            41,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": 0.25,
+      "entry_gap_ms": 1723.0892359999998,
+      "return_gap_ms": 1123.4918020000005
+    },
+    {
+      "name": "return-45cm",
+      "spec_path": "D:/Project/SmartCampus2/pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-45cm/render-spec.json",
+      "spec_sha256": "83d01d7eb1455b03f4136ef35063ea538bec86e2d32b699f12430407e56cea74",
+      "physical_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2500.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4223.089236
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5711.021582
+        }
+      ],
+      "root_clearance": {
+        "min_wall_m": 0.5199999000000001,
+        "min_pair_m": 1.3717871555019021
+      },
+      "envelope_warnings": {
+        "actor": [],
+        "scenery": [
+          [
+            37,
+            "second",
+            "partition_left"
+          ],
+          [
+            41,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            42,
+            "second",
+            "fixed_glass"
+          ],
+          [
+            43,
+            "second",
+            "fixed_glass"
+          ]
+        ]
+      },
+      "peak_m": 0.45,
+      "entry_gap_ms": 1723.0892359999998,
+      "return_gap_ms": 1487.9323460000005
+    }
+  ],
+  "scope": "New training-only matched physical paths, same rig sizes, phase seed, scene, cameras and 89-tick clock. First actor central straight entry, second waits laterally then curved approach and retreat/25cm/45cm return. Zero envelope actor warnings, 3?4 conservative scenery warnings per arm; exact geometry required. Entry gap 1.723s replaces invalid 52ms; return gaps 1.123/1.488s.",
+  "bet": "Resolve synthetic source validity needed to test two-sided handoff pool of 31 reviewed FN and 17 duplicate/wrong-direction FP, unknown recovery. Strongest alternative is insufficient installed observation even with credible motion. No arm blending or shifting prior invalid poses. If exact geometry fails, diagnose specific contacts/surfaces rather than relax gates; if valid motion remains optically ambiguous, pivot to causal context.",
+  "gate": "Both actors measured on original sampled clock, unchanged reach solver and nine contact checks, physical root/phase/provenance/clock equal to neutral replay and spec; every camera boundary exact mesh identity across views; zero actor and explicit above-floor scenery intersection records at all native ticks. No schedule means reject, not proof of global infeasibility. No continuous-time, self or obstacle containment proof. Pass earns independent gait review on exact new motions, then installed-view qualification; no fitting or real prediction access."
+}
