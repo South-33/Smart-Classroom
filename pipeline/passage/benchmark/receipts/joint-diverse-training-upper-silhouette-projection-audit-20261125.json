@@ -1,0 +1,19 @@
+{
+  "kind": "passage_joint_diverse_training_upper_silhouette_projection_audit",
+  "date": "2026-11-25",
+  "decision": "retain_temporal_transfer_state_bet_not_single_frame_projection",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "result_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/training-upper-silhouette-projection-audit.json",
+  "result_sha256": "bdf8d278446d5e795234a9b020b03a8fdb1c639095413efc4bab3e795ee23ea2",
+  "scope": "Nine completed training scenes: all three arms of train-00, train-05 (the side-sequence retreat failure) and train-29. First and second target actors, both cameras, absolute physical root Y <=0.5 m. No fresh validation or real predictions.",
+  "method": "Verify frozen plan, source/checkpoint/observation bytes and producer; reuse source-bound synthetic audit evidence. Predicted masks use highest actor share >=0.5 per actor/frame. Top-height projection intersects the ray through the median column of the topmost occupied row with the actor's known nominal height plane. Upper-lateral projection intersects the ray through the coordinate-wise median of pixels in the upper quarter of the visible bounding-box height with the actor's known lateral root X plane. Reject nonforward or parallel intersections. Report absolute Y error and sign errors where absolute true Y >=0.1 m; compare sign to camera role. Both physical planes use privileged synthetic values, not available runtime inputs.",
+  "summary": {
+    "owned_top_height": {"observations": 98, "valid": 92, "median_abs_y_error_m": 0.110817924, "p90_abs_y_error_m": 0.214328324, "side_truth": 83, "side_valid": 80, "side_wrong": 4, "camera_role_wrong": 2},
+    "owned_upper_lateral": {"observations": 98, "valid": 98, "median_abs_y_error_m": 0.117115904, "p90_abs_y_error_m": 0.169199789, "side_truth": 83, "side_valid": 83, "side_wrong": 2, "camera_role_wrong": 2},
+    "predicted_top_height": {"observations": 96, "valid": 91, "median_abs_y_error_m": 0.125467956, "p90_abs_y_error_m": 0.229587099, "side_truth": 81, "side_valid": 79, "side_wrong": 6, "camera_role_wrong": 2},
+    "predicted_upper_lateral": {"observations": 96, "valid": 96, "median_abs_y_error_m": 0.114166161, "p90_abs_y_error_m": 0.171121330, "side_truth": 81, "side_valid": 81, "side_wrong": 2, "camera_role_wrong": 2}
+  },
+  "retreat_failure": {"scene": "train-05/retreat", "actor": "second", "role": "inside", "tick": 40, "physical_y_m": -0.10704279, "owned_top_height_y_m": 0.071328414, "owned_upper_lateral_y_m": 0.030851183, "predicted_top_height_y_m": 0.068114579, "predicted_upper_lateral_y_m": 0.028857582, "top_clipped": false, "side_clipped": true},
+  "interpretation": "Upper-silhouette projections give useful approximate physical positions, but do not improve aggregate signed-side error over camera role and both fail the deciding retreat even with privileged geometry and actor measurements. Do not replace transfer state with a single-frame projected side or fit an offset from this failure. Continue the frozen diversity comparison. If it fails, test temporal transfer evidence and repeated genuine reversals, preserving the distinction between a brief body exposure and a completed physical traversal.",
+  "limitations": "Targeted training-only subset, oracle association, nominal actor height is not the instantaneous head height and visible upper pixels need not be the head. Analytic camera projection not independently verified against Blender matrices. Privileged estimates are diagnostic, not an upper bound on every possible geometry model or a real-camera accuracy result. No model fit or threshold selection."
+}
