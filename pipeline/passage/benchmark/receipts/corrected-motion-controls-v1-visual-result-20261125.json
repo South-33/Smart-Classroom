@@ -1,0 +1,66 @@
+{
+  "kind": "passage_corrected_curved_motion_visual_qualification",
+  "date": "2026-11-25",
+  "decision": "reject_installed_view_turn_qualification",
+  "render_receipt_sha256": "94b5aba9a78a5b429dfdc2c44b0d48da64335ee1a8258f6f6b8c8c9607965365",
+  "visual_coordinator_manifest_sha256": "5671d6a617216381e4c3ffb86aefe8527a93c34c69cc5871ae66e9d092983639",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "visual_reviews": [
+    {
+      "clip": "clip-1",
+      "arm": "return-45cm",
+      "source_sha256": "dc794f4d6d9bebe94ebbb61b28693ec1a2f8301c531413af579ac3e3e4d66841",
+      "review_sha256": "9f29bcfdba97d59f21c44021b6c7893a5db5717ad2183f1b6b41c58585f1749e",
+      "raw_sha256": "eed53c9de814366a189b5e1c3e2b5d5fffd2dd5bb6ccd8513c8fc936aac162ed",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "Actor 1 approaches from the outside camera (left view), reaches the doorway, briefly shows its upper torso/head in the inside camera (right view) around 00:09-00:11, and retreats back down the outside corridor by 00:12-00:21. The turn is only partially visible due to doorframe occlusion and field-of-view boundaries. Feet and ground contact are entirely cut off by the bottom frame edge throughout the turn (00:07-00:13). Because contact and foot placement are not visible, gait credibility and foot sliding/penetration cannot be confirmed. Transfer evidence is ambiguous because camera boundary transition without lower-body visibility cannot confirm a genuine crossing versus a threshold turn.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "partial",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    },
+    {
+      "clip": "clip-2",
+      "arm": "retreat",
+      "source_sha256": "58d19bfe70a7c4f59160a9bf92083161780888c04e58730f6c627125bec8796d",
+      "review_sha256": "11b63735d64f9dcc8ec33a219fed779bff864db80b97c2da1cf3a7ed253bb0fb",
+      "raw_sha256": "f1c8b3e6a87fd235caff02dd2e2cbbf871440b816da82254e53f3766d0042eaf",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "Reviewed review.mp4 in full across all timestamps (00:00 to 00:21). The reversing actor approaches the doorway in the left (outside) view alongside a second actor who crosses into the right (inside) view. Between 00:08 and 00:12, the reversing actor moves completely out of frame / behind the foreground doorway partition and image boundary. The physical turn is not continuously visible (not visible at all during rotation; the actor disappears facing forward and reappears at 00:12 facing away). Feet and ground contact are completely cropped out by the lower frame boundary and occlusion throughout the turn and approach/retreat. Consequently, foot sliding and mesh penetration cannot be observed and are marked uncertain. Gait is marked uncertain due to pervasive lower-body cropping. Transfer evidence is classified as ambiguous because the reversal occurred entirely within the unobserved blind zone / boundary occlusion, without visible support for either threshold crossing or a strictly confirmed same-side retreat without inferring hidden motion.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "not_visible",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    },
+    {
+      "clip": "clip-3",
+      "arm": "return-25cm",
+      "source_sha256": "7fc2bef33f5c00fd7b21e54d2c380e14bbc8402fa6673744494bdb08f6fa06ab",
+      "review_sha256": "c924767dbea57a4f83558d799ec7ff57eb8aebc80951f1ab31e52ce1c253e960",
+      "raw_sha256": "5d6660ffc9f68f23d504d5a5f4ca631cd5e7f492937cf9f339f514b2c3f10798",
+      "review": {
+        "feet_contact_visible": "not_visible",
+        "gait": "uncertain",
+        "notes": "Reviewed review.mp4 in full from 00:00 to 00:21 focusing on the reversing actor. Turn visibility is partial because the actor is occluded by the other mannequin and clipped by the camera frame edges between 00:08 and 00:12, showing only a partial glimpse at 00:10 before reappearing facing backward at 00:12. Feet and ground contact are not visible at any point because the lower frame boundary cuts off both actors above the ankles/shins throughout the clip. Because feet contact is out of frame and reversal continuity is interrupted, gait credibility as well as foot sliding and mesh penetration cannot be verified from pixels alone and are marked uncertain. Transfer evidence is classified as ambiguous because the reversal takes place while the actor is clipped and occluded at the doorway threshold, precluding visible confirmation of a clean noncrossing retreat without inferring hidden motion.",
+        "reviewed_all": true,
+        "transfer_evidence": "ambiguous",
+        "turn_visible": "partial",
+        "visible_penetration_or_sliding": "uncertain"
+      },
+      "qualified": false
+    }
+  ],
+  "findings": [
+    "All three corrected clips remain ambiguous for transfer, turn and gait: feet/ground are not visible in any review. Pose correction did not remove optical clipping. The installed-view gait question is unanswerable with these pixels; it does not establish incorrect gait.",
+    "Keep the exact owned-mask arrival ambiguity as a separate result. Do not fit these curved sources or use inspection-only views in the runtime inputs."
+  ],
+  "next_action": "Separate gait/contact verification from installed-view transfer visibility using an inspection-only full-body view at the same renderer poses. Then test finite two-sided association with realistic and independently qualified sources."
+}
