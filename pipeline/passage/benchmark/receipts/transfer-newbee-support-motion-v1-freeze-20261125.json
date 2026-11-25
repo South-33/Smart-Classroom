@@ -1,0 +1,120 @@
+{
+  "kind": "passage_newbee_support_motion_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/newbee_support_motion_bound.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-newbee-support-motion-v1-result-20261125.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe",
+  "source_result": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+  "revision": "b44c28855d97a787a1295b50e68bb0638d4022c9",
+  "bindings": {
+    "helper_sha256": "14df0c18ddedd7ec040b29f7244b0e5b49841554313492560f078ab41071a64f",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/newbee_support_motion_bound.py": "14df0c18ddedd7ec040b29f7244b0e5b49841554313492560f078ab41071a64f",
+      "pipeline/passage/experiment/contact_stepping/test_newbee_support_motion_bound.py": "5160339271272ce089d56b7411f372765999562a2b3d8405998701bd31f0724e",
+      "pipeline/passage/experiment/contact_stepping/newbee_support_bound.py": "2aab7cf042596c6d6893e428085ac44f7731c546064800e58ebd422ff7353993",
+      "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+      "pipeline/passage/experiment/contact_stepping/newbee_rigid_audit.py": "84efa6e8eddea39a259aacab36c3f9393d57e198488eac3a943d059adc202502",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-freeze-20261125.json": "81c73268798b6d133a29f79c50179bb8ac8461162ca3384ac530f18438ec3bee",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json": "7afab805b9d4c39dadc98007f34558f877825753954bdd5ca89524f3d8caae94",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-support-bound-v1-freeze-20261125.json": "a08418f54fe42f5ae557227fa0076b852ec7ac4c20c78606bd76a32bb78c8c5e",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-support-bound-v1-result-20261125.json": "c41e2a95f178bddd465af1019495fba35d7a01ef3d6c446383d891db7dc829cb",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/xsens.csv": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/insoles.csv": "8e405e4bdcf0d86cfc7202c63924ac3105bad8e2bbeb42e5ce6fea4beb1cfee8",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/labels.csv": "b141580e8eac223514b86d90a3243a79f553d32917f2db3e0962857506075195"
+    }
+  },
+  "reader": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1"
+  },
+  "target": "17 close same-direction FN and 17 duplicate/wrong-direction FP; downstream relevance only.",
+  "hypothesis": "A static rigid foot/toe shape can provide near-floor material contact without sustained horizontal slip on pressure-supported consecutive native samples.",
+  "competing_explanation": "Pointwise support feasibility may hide compulsory sliding or rotating contact IDs caused by inertial reconstruction or timing mismatch.",
+  "method": "Selected 333 native rows only, no clock or floor shifts. For every consecutive pair of supported samples, require the same local material point to be within 20mm of floor at both samples, with all 333 samples nonpenetrating by >10mm. Minimize max absolute XY velocity component using LP over prior loose foot/toe boxes; either segment may provide the point. This relaxation allows points to change between pairs and L-infinity speed <=0.2m/s (Euclidean bound would be stricter). Report strong heel/forefoot pressure >=0.5 in broad respective regions as diagnostics, not gates.",
+  "bounds_m": {
+    "Foot": [
+      [
+        -0.12,
+        0.3
+      ],
+      [
+        -0.1,
+        0.1
+      ],
+      [
+        -0.18,
+        0.04
+      ]
+    ],
+    "Toe": [
+      [
+        -0.05,
+        0.15
+      ],
+      [
+        -0.1,
+        0.1
+      ],
+      [
+        -0.08,
+        0.04
+      ]
+    ]
+  },
+  "region_bounds_m": {
+    "heel": {
+      "Foot": [
+        [
+          -0.12,
+          0.03
+        ],
+        [
+          -0.1,
+          0.1
+        ],
+        [
+          -0.18,
+          0.04
+        ]
+      ]
+    },
+    "forefoot": {
+      "Foot": [
+        [
+          0.1,
+          0.3
+        ],
+        [
+          -0.1,
+          0.1
+        ],
+        [
+          -0.18,
+          0.04
+        ]
+      ],
+      "Toe": [
+        [
+          -0.05,
+          0.15
+        ],
+        [
+          -0.1,
+          0.1
+        ],
+        [
+          -0.08,
+          0.04
+        ]
+      ]
+    }
+  },
+  "gate": "At least 90% of independently supported consecutive intervals per foot must admit a point with max-axis speed <=0.2m/s, and no run >6 impossible intervals. If fail, reject rigid-material source representation rather than fit morphology. If pass, investigate source-conditioned shape from independent nonturn calibration poses; no fitting selected turn. No real scores.",
+  "limits": [
+    "Optimistic relaxed bound does not establish a connected shape, slide-free contact, or calibration.",
+    "Regional pressure is not calibrated force/contact point; no gate on regions.",
+    "Rigid patches only, not arbitrary skin deformation."
+  ]
+}
