@@ -1,0 +1,741 @@
+{
+  "kind": "passage_structured_settlement_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_structured_linear_geometry_ranker",
+  "reason": "All feasible covers and anonymous settled-error supervision do not resolve count ambiguity with compressed local geometry. Deciding 105/18/15 -> 94/32/26; 21 worse scenes versus six improved, count-exact 59 -> 47. All four convex fits converge. No additional hard edge or cover objective sweep.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-structured-settlement-v1-freeze-20261126.json",
+  "freeze_sha256": "30d5e3aad312c060643aefa64fe3ee2a8188d4663503b0ce5c9be7f48c4fca70",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/structured-settlement-v1/result.json",
+  "result_sha256": "93309148e556e5852f2bb0cd5c82f5042f4c2ae43f7d37f68d0a4d33d0f819eb",
+  "helper_revision": "e2d6d27ce8fcb08011b9e3bb4e33b4a822a859ac",
+  "helper_sha256": "f650248292fd5cce9f65e404fffbcc1824b1e79d0470914614fac259c89b8b6f",
+  "scope": "104 consumed training scenes, 160 events, four modulo-family-held-out folds; deciding folds 1-3 78 scenes/120 events. Frozen learned pair-only groups, same chain-valid graph as previous capacity audit.",
+  "summary": {
+    "all": {
+      "all": {
+        "scenes": 104,
+        "baseline": {
+          "tp": 143,
+          "fp": 20,
+          "fn": 17,
+          "correct_links": 107,
+          "wrong_links": 56,
+          "count_exact": 83
+        },
+        "structured": {
+          "tp": 132,
+          "fp": 41,
+          "fn": 28,
+          "correct_links": 96,
+          "wrong_links": 77,
+          "count_exact": 69
+        }
+      },
+      "negative": {
+        "scenes": 8,
+        "baseline": {
+          "tp": 0,
+          "fp": 8,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 8,
+          "count_exact": 4
+        },
+        "structured": {
+          "tp": 0,
+          "fp": 12,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 12,
+          "count_exact": 2
+        }
+      },
+      "counterflow": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 52,
+          "fp": 1,
+          "fn": 12,
+          "correct_links": 42,
+          "wrong_links": 11,
+          "count_exact": 26
+        },
+        "structured": {
+          "tp": 48,
+          "fp": 5,
+          "fn": 16,
+          "correct_links": 40,
+          "wrong_links": 13,
+          "count_exact": 21
+        }
+      },
+      "retreat": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 30,
+          "fp": 9,
+          "fn": 2,
+          "correct_links": 21,
+          "wrong_links": 18,
+          "count_exact": 25
+        },
+        "structured": {
+          "tp": 28,
+          "fp": 16,
+          "fn": 4,
+          "correct_links": 19,
+          "wrong_links": 25,
+          "count_exact": 24
+        }
+      },
+      "positive": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 61,
+          "fp": 2,
+          "fn": 3,
+          "correct_links": 44,
+          "wrong_links": 19,
+          "count_exact": 28
+        },
+        "structured": {
+          "tp": 56,
+          "fp": 8,
+          "fn": 8,
+          "correct_links": 37,
+          "wrong_links": 27,
+          "count_exact": 22
+        }
+      }
+    },
+    "deciding": {
+      "all": {
+        "scenes": 78,
+        "baseline": {
+          "tp": 105,
+          "fp": 18,
+          "fn": 15,
+          "correct_links": 82,
+          "wrong_links": 41,
+          "count_exact": 59
+        },
+        "structured": {
+          "tp": 94,
+          "fp": 32,
+          "fn": 26,
+          "correct_links": 68,
+          "wrong_links": 58,
+          "count_exact": 47
+        }
+      },
+      "negative": {
+        "scenes": 6,
+        "baseline": {
+          "tp": 0,
+          "fp": 8,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 8,
+          "count_exact": 2
+        },
+        "structured": {
+          "tp": 0,
+          "fp": 8,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 8,
+          "count_exact": 2
+        }
+      },
+      "counterflow": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 38,
+          "fp": 1,
+          "fn": 10,
+          "correct_links": 31,
+          "wrong_links": 8,
+          "count_exact": 19
+        },
+        "structured": {
+          "tp": 32,
+          "fp": 4,
+          "fn": 16,
+          "correct_links": 25,
+          "wrong_links": 11,
+          "count_exact": 14
+        }
+      },
+      "retreat": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 22,
+          "fp": 7,
+          "fn": 2,
+          "correct_links": 17,
+          "wrong_links": 12,
+          "count_exact": 18
+        },
+        "structured": {
+          "tp": 22,
+          "fp": 12,
+          "fn": 2,
+          "correct_links": 16,
+          "wrong_links": 18,
+          "count_exact": 17
+        }
+      },
+      "positive": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 45,
+          "fp": 2,
+          "fn": 3,
+          "correct_links": 34,
+          "wrong_links": 13,
+          "count_exact": 20
+        },
+        "structured": {
+          "tp": 40,
+          "fp": 8,
+          "fn": 8,
+          "correct_links": 27,
+          "wrong_links": 21,
+          "count_exact": 14
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "all": {
+      "scenes": 104,
+      "valid_covers": 62292,
+      "distinct_event_hypotheses": 1744,
+      "lower_cardinality_selected": 47,
+      "minimum_error_scenes": {
+        "baseline": 83,
+        "structured": 64
+      },
+      "count_exact_but_error": {
+        "baseline": 1,
+        "structured": 6
+      },
+      "changed": {
+        "same": 71,
+        "better": 7,
+        "worse": 26
+      }
+    },
+    "deciding": {
+      "scenes": 78,
+      "valid_covers": 21624,
+      "distinct_event_hypotheses": 1347,
+      "lower_cardinality_selected": 42,
+      "minimum_error_scenes": {
+        "baseline": 59,
+        "structured": 44
+      },
+      "count_exact_but_error": {
+        "baseline": 1,
+        "structured": 4
+      },
+      "changed": {
+        "same": 51,
+        "better": 6,
+        "worse": 21
+      }
+    }
+  },
+  "maximum_gradient": 3.8992309623372794e-07,
+  "negative_cases": [
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "fold": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "selected_cover": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "event_key": [
+        [
+          "inside",
+          85
+        ],
+        [
+          "outside",
+          86
+        ]
+      ],
+      "selected_mass": 0.5242278534350983,
+      "valid_covers": 7,
+      "distinct_event_hypotheses": 4,
+      "selected_cardinality": 2,
+      "maximum_cardinality": 2,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "fold": 0,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "selected_cover": [
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "event_key": [
+        [
+          "inside",
+          83
+        ],
+        [
+          "outside",
+          84
+        ]
+      ],
+      "selected_mass": 0.5153999817581122,
+      "valid_covers": 7,
+      "distinct_event_hypotheses": 4,
+      "selected_cardinality": 2,
+      "maximum_cardinality": 2,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-01",
+        "negative"
+      ],
+      "fold": 1,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "baseline_cover": [
+        [
+          1,
+          4
+        ]
+      ],
+      "selected_cover": [
+        [
+          1,
+          4
+        ]
+      ],
+      "event_key": [],
+      "selected_mass": 1.0,
+      "valid_covers": 2,
+      "distinct_event_hypotheses": 1,
+      "selected_cardinality": 1,
+      "maximum_cardinality": 1,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-05",
+        "negative"
+      ],
+      "fold": 1,
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "baseline_cover": [
+        [
+          0,
+          5
+        ]
+      ],
+      "selected_cover": [
+        [
+          0,
+          5
+        ]
+      ],
+      "event_key": [],
+      "selected_mass": 1.0,
+      "valid_covers": 2,
+      "distinct_event_hypotheses": 1,
+      "selected_cardinality": 1,
+      "maximum_cardinality": 1,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-02",
+        "negative"
+      ],
+      "fold": 2,
+      "baseline": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          9,
+          10
+        ]
+      ],
+      "selected_cover": [
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          9,
+          10
+        ]
+      ],
+      "event_key": [
+        [
+          "outside",
+          78
+        ],
+        [
+          "outside",
+          152
+        ]
+      ],
+      "selected_mass": 0.08272129716150024,
+      "valid_covers": 818,
+      "distinct_event_hypotheses": 24,
+      "selected_cardinality": 4,
+      "maximum_cardinality": 6,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "fold": 2,
+      "baseline": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "selected_cover": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "event_key": [
+        [
+          "inside",
+          78
+        ],
+        [
+          "outside",
+          75
+        ]
+      ],
+      "selected_mass": 0.2353252114501548,
+      "valid_covers": 24,
+      "distinct_event_hypotheses": 6,
+      "selected_cardinality": 3,
+      "maximum_cardinality": 4,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-03",
+        "negative"
+      ],
+      "fold": 3,
+      "baseline": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "selected_cover": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "event_key": [
+        [
+          "inside",
+          93
+        ],
+        [
+          "outside",
+          97
+        ]
+      ],
+      "selected_mass": 0.17769150273906179,
+      "valid_covers": 60,
+      "distinct_event_hypotheses": 12,
+      "selected_cardinality": 3,
+      "maximum_cardinality": 3,
+      "best_event_error": 0
+    },
+    {
+      "key": [
+        "train-negative-07",
+        "negative"
+      ],
+      "fold": 3,
+      "baseline": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "structured": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "baseline_cover": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "selected_cover": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "event_key": [
+        [
+          "inside",
+          89
+        ],
+        [
+          "outside",
+          87
+        ]
+      ],
+      "selected_mass": 0.49869337885102594,
+      "valid_covers": 20,
+      "distinct_event_hypotheses": 6,
+      "selected_cardinality": 2,
+      "maximum_cardinality": 3,
+      "best_event_error": 0
+    }
+  ],
+  "verification": "Two focused tests, committed helper preflight, strict 22-file seal/run/verify, all 104 prior learned-group baseline scores, cover counts, maximum cardinality and zero-FP capacity reproduced; receipt-bound pair and mask caches checked. Four convex fits converge.",
+  "limits": "Previously consumed synthetic sources, 8Hz, unqualified NLA gait, offline exact enumeration n<=16; no independent evaluation, real fit or deployment. Model mass is not calibrated confidence. Does not address continuous occupied negatives or rapid true returns until independent source qualification.",
+  "next_action": "Stop compressed geometry edge and cover ranking fits on these consumed scenes. Change measurement: inspect synthetic matched crossing/retreat/close pairs for observable pixel-level directional evidence lost by masks/box summaries, then qualify true returns and continuous occupied negatives. A distinct pixel-level cue must pass a cheap capacity/discrimination test before new training. Continue prediction-blind cohort geometry qualification; no real fit or deployment."
+}
