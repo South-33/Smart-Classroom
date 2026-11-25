@@ -1,0 +1,342 @@
+{
+  "kind": "passage_reciprocal_instance_witness_v1_result",
+  "date": "2026-11-26",
+  "decision": "instance_witness_reject",
+  "reason": "Fixed endpoint-conditioned three-tick distinct raw resource witness fails both gates: 4/13 focus scenes with correct reciprocal pair (required 10), 3/8 negative scenes with false supported pairs (allowed one). Raw supports 32 correct and 951 incorrect alternatives, tracked supports zero correct and 503 incorrect. Whole-path overlap recovers no extra correct scenes; single tick only six. Of 45 prior raw target-conflict ticks, 44 have IoU<.25, 33 retain both resources in any persistent path, 24 on the same correct reciprocal pair endpoints, all 24 satisfy anchor ordering. Main measured loss is path membership, not geometry overlap or anchor timing. However 137/149 negative supported pairs contain known distinct owners and ten include both target actors. Multiplicity is not transfer truth even with better ownership. Reject cue as discriminator; no candidate deletion, threshold sweep or fit.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-reciprocal-instance-witness-v1-freeze-20261126.json",
+  "freeze_sha256": "5831570beeb3194daeecb5f60880082af8940dbb5749dfed61e43d02c9f5e125",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/reciprocal-instance-witness-v1/result.json",
+  "result_sha256": "c31171d8e81217d6a7ca5e99fe44222ed2b6e679edafa088825098d92eee2416",
+  "helper_revision": "878b58b918491941f6e62bb914d206b31095a1cc",
+  "helper_sha256": "c284c341a10f5ac203d3cbc96d1c11df60992eab8a1d45d8a027d52828c506aa",
+  "summary": {
+    "all": {
+      "scenes": 104,
+      "pairs": 9089,
+      "correct": 310,
+      "raw": {
+        "pairs": 983,
+        "correct": 32,
+        "scenes_with_pairs": 21,
+        "scenes_with_correct": 4
+      },
+      "tracked": {
+        "pairs": 503,
+        "correct": 0,
+        "scenes_with_pairs": 16,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 1826,
+        "correct": 50,
+        "scenes_with_pairs": 34,
+        "scenes_with_correct": 6
+      },
+      "raw_full_path": {
+        "pairs": 3910,
+        "correct": 32,
+        "scenes_with_pairs": 34,
+        "scenes_with_correct": 4
+      }
+    },
+    "focus": {
+      "scenes": 13,
+      "pairs": 1838,
+      "correct": 163,
+      "raw": {
+        "pairs": 376,
+        "correct": 32,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 4
+      },
+      "tracked": {
+        "pairs": 118,
+        "correct": 0,
+        "scenes_with_pairs": 5,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 551,
+        "correct": 50,
+        "scenes_with_pairs": 10,
+        "scenes_with_correct": 6
+      },
+      "raw_full_path": {
+        "pairs": 427,
+        "correct": 32,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 4
+      }
+    },
+    "counterflow": {
+      "scenes": 32,
+      "pairs": 3040,
+      "correct": 310,
+      "raw": {
+        "pairs": 436,
+        "correct": 32,
+        "scenes_with_pairs": 11,
+        "scenes_with_correct": 4
+      },
+      "tracked": {
+        "pairs": 172,
+        "correct": 0,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 699,
+        "correct": 50,
+        "scenes_with_pairs": 17,
+        "scenes_with_correct": 6
+      },
+      "raw_full_path": {
+        "pairs": 776,
+        "correct": 32,
+        "scenes_with_pairs": 14,
+        "scenes_with_correct": 4
+      }
+    },
+    "positive": {
+      "scenes": 32,
+      "pairs": 2567,
+      "correct": 0,
+      "raw": {
+        "pairs": 278,
+        "correct": 0,
+        "scenes_with_pairs": 3,
+        "scenes_with_correct": 0
+      },
+      "tracked": {
+        "pairs": 170,
+        "correct": 0,
+        "scenes_with_pairs": 3,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 345,
+        "correct": 0,
+        "scenes_with_pairs": 6,
+        "scenes_with_correct": 0
+      },
+      "raw_full_path": {
+        "pairs": 1469,
+        "correct": 0,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 0
+      }
+    },
+    "retreat": {
+      "scenes": 32,
+      "pairs": 1793,
+      "correct": 0,
+      "raw": {
+        "pairs": 120,
+        "correct": 0,
+        "scenes_with_pairs": 4,
+        "scenes_with_correct": 0
+      },
+      "tracked": {
+        "pairs": 44,
+        "correct": 0,
+        "scenes_with_pairs": 3,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 206,
+        "correct": 0,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 0
+      },
+      "raw_full_path": {
+        "pairs": 511,
+        "correct": 0,
+        "scenes_with_pairs": 8,
+        "scenes_with_correct": 0
+      }
+    },
+    "negative": {
+      "scenes": 8,
+      "pairs": 1689,
+      "correct": 0,
+      "raw": {
+        "pairs": 149,
+        "correct": 0,
+        "scenes_with_pairs": 3,
+        "scenes_with_correct": 0
+      },
+      "tracked": {
+        "pairs": 117,
+        "correct": 0,
+        "scenes_with_pairs": 2,
+        "scenes_with_correct": 0
+      },
+      "raw_single": {
+        "pairs": 576,
+        "correct": 0,
+        "scenes_with_pairs": 3,
+        "scenes_with_correct": 0
+      },
+      "raw_full_path": {
+        "pairs": 1154,
+        "correct": 0,
+        "scenes_with_pairs": 4,
+        "scenes_with_correct": 0
+      }
+    }
+  },
+  "gate": {
+    "focus": false,
+    "negative": false
+  },
+  "witness_loss_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/reciprocal-instance-witness-v1/witness-loss-diagnosis.json",
+    "sha256": "289b4dcd27fee0ec2ef82ec1336e3dd80dba1bffb3e0dce05b5ee92ea824fb8a",
+    "method": "For every historical simultaneous target conflict tick with distinct raw owner credit, inspect each camera independently: actual pair IoU below .25, both IDs present in some persistent local path, both IDs on reciprocal endpoint paths in at least one privileged correct pair, and both within anchor order. For every gated negative pair check any known different-owner raw witness and both first/second target credits. Privileged diagnosis only; no reranking or gate change.",
+    "summary": {
+      "scenes": 13,
+      "role_ticks": 45,
+      "unique_conflict_ticks": 45,
+      "nonoverlapping_role_ticks": 44,
+      "nonoverlapping_scenes": 12,
+      "both_in_persistent_paths_role_ticks": 33,
+      "both_in_persistent_paths_scenes": 9,
+      "correct_pair_membership_role_ticks": 24,
+      "correct_pair_membership_scenes": 5,
+      "correct_anchored_role_ticks": 24,
+      "correct_anchored_scenes": 5,
+      "negative_pairs": 149,
+      "negative_pairs_with_distinct_credit": 137,
+      "negative_pairs_with_both_named_targets": 10
+    },
+    "focus": [
+      {
+        "key": [
+          "train-05",
+          "counterflow"
+        ],
+        "correct_pairs": 6,
+        "witness_pairs": 0,
+        "ticks": 1
+      },
+      {
+        "key": [
+          "train-06",
+          "counterflow"
+        ],
+        "correct_pairs": 9,
+        "witness_pairs": 0,
+        "ticks": 3
+      },
+      {
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "correct_pairs": 2,
+        "witness_pairs": 0,
+        "ticks": 2
+      },
+      {
+        "key": [
+          "train-10",
+          "counterflow"
+        ],
+        "correct_pairs": 8,
+        "witness_pairs": 0,
+        "ticks": 1
+      },
+      {
+        "key": [
+          "train-12",
+          "counterflow"
+        ],
+        "correct_pairs": 4,
+        "witness_pairs": 0,
+        "ticks": 2
+      },
+      {
+        "key": [
+          "train-14",
+          "counterflow"
+        ],
+        "correct_pairs": 36,
+        "witness_pairs": 0,
+        "ticks": 4
+      },
+      {
+        "key": [
+          "train-17",
+          "counterflow"
+        ],
+        "correct_pairs": 4,
+        "witness_pairs": 0,
+        "ticks": 3
+      },
+      {
+        "key": [
+          "train-18",
+          "counterflow"
+        ],
+        "correct_pairs": 16,
+        "witness_pairs": 6,
+        "ticks": 7
+      },
+      {
+        "key": [
+          "train-19",
+          "counterflow"
+        ],
+        "correct_pairs": 16,
+        "witness_pairs": 0,
+        "ticks": 1
+      },
+      {
+        "key": [
+          "train-21",
+          "counterflow"
+        ],
+        "correct_pairs": 16,
+        "witness_pairs": 12,
+        "ticks": 6
+      },
+      {
+        "key": [
+          "train-22",
+          "counterflow"
+        ],
+        "correct_pairs": 6,
+        "witness_pairs": 2,
+        "ticks": 6
+      },
+      {
+        "key": [
+          "train-24",
+          "counterflow"
+        ],
+        "correct_pairs": 8,
+        "witness_pairs": 0,
+        "ticks": 2
+      },
+      {
+        "key": [
+          "train-25",
+          "counterflow"
+        ],
+        "correct_pairs": 32,
+        "witness_pairs": 12,
+        "ticks": 7
+      }
+    ]
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 367,
+    "focused_tests": 1,
+    "exact_pair_and_target_parity": true,
+    "original_oracle": 154,
+    "original_close_oracle": 40
+  },
+  "next_action": "Do not fit another multiplicity feature or independent path ranker on these same fixed candidates. The missing 21/45 conflict ticks motivate testing a genuinely joint row-level local explanation rather than adding more whole-track aliases: explicit alternative local continuations over time-indexed raw resources, at most one same-camera observation per local lineage per tick, competing assignments share capacity, explicit clutter/unexplained and no-transfer outcomes. Before any training, bound whether true transfer and same-side hypotheses can retain the previously lost distinct observations, without loss of >=149/160 and >=36/40 close truth capacity. Include all eight negatives and counterflow/retreat families; genuine different-owner negative support means no forced maximum coverage/cardinality or hard count veto. If exact ownership oracle still leaves competing explanations, switch to physically qualified matched visible-motion controls or a distinct observation source, not further local count rules. Independent return/continuous negatives and actual settled comparison remain required before real transfer.",
+  "limits": "Retrospective synthetic-only diagnostic on consumed families. Three-hit rule and .25 IoU fixed before scoring; not an identity or physical-side assertion. Positive alternatives are latent correct pair assignments, not independent crossings. Loss counts cover historical conflict ticks only; whole-path overlap counts may include nuisance and unrelated times. Privileged actor credits for diagnosis only. No fit, real scoring or production change. Catalog 06:38:29: 400 background 2FPS, zero eligible audits."
+}
