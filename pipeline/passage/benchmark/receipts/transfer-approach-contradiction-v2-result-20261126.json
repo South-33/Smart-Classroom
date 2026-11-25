@@ -1,0 +1,341 @@
+{
+  "kind": "passage_approach_contradiction_v2_result",
+  "date": "2026-11-26",
+  "decision": "reject_motion_contradiction",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-approach-contradiction-v2-freeze-20261126.json",
+  "freeze_sha256": "51e66d56dcfcfe8c3e607ceeaec6c91788968ea1bd30815a781a1be29c58b955",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/approach-contradiction-v2/result.json",
+  "result_sha256": "e47282584adf5eb5814abb8654a03b5dbf2fbfa63e901c11debfc3c380042257",
+  "helper_revision": "81ec07ffa3683bbf41cd57cd0270dcb2da6ed650",
+  "scope": "Same 26 consumed fold-0 synthetic scenes; presence-aware and exact scoped local partitions, same ordered temporal graph and fixed learned clearance. No new fit or render.",
+  "summary": {
+    "candidate": {
+      "focus": {
+        "baseline": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 15,
+          "wrong_links": 8,
+          "counts_forced": 13,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24
+        },
+        "root": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 16,
+          "wrong_links": 7,
+          "counts_forced": 13,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24,
+          "rejected_true": 0,
+          "rejected_other": 1
+        },
+        "logit": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 17,
+          "wrong_links": 6,
+          "counts_forced": 13,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24,
+          "rejected_true": 1,
+          "rejected_other": 9
+        }
+      },
+      "counterflow": {
+        "baseline": {
+          "tp": 11,
+          "fp": 1,
+          "fn": 5,
+          "correct_links": 8,
+          "wrong_links": 4,
+          "counts_forced": 4,
+          "truth_in_marginal_range": 7,
+          "owned_relaxed_tp": 15
+        },
+        "root": {
+          "tp": 10,
+          "fp": 1,
+          "fn": 6,
+          "correct_links": 8,
+          "wrong_links": 3,
+          "counts_forced": 3,
+          "truth_in_marginal_range": 7,
+          "owned_relaxed_tp": 15,
+          "rejected_true": 0,
+          "rejected_other": 2
+        },
+        "logit": {
+          "tp": 10,
+          "fp": 1,
+          "fn": 6,
+          "correct_links": 8,
+          "wrong_links": 3,
+          "counts_forced": 3,
+          "truth_in_marginal_range": 7,
+          "owned_relaxed_tp": 15,
+          "rejected_true": 0,
+          "rejected_other": 5
+        }
+      },
+      "all": {
+        "baseline": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 6,
+          "correct_links": 23,
+          "wrong_links": 12,
+          "counts_forced": 17,
+          "truth_in_marginal_range": 25,
+          "owned_relaxed_tp": 39
+        },
+        "root": {
+          "tp": 33,
+          "fp": 1,
+          "fn": 7,
+          "correct_links": 24,
+          "wrong_links": 10,
+          "counts_forced": 16,
+          "truth_in_marginal_range": 25,
+          "owned_relaxed_tp": 39,
+          "rejected_true": 0,
+          "rejected_other": 3
+        },
+        "logit": {
+          "tp": 33,
+          "fp": 1,
+          "fn": 7,
+          "correct_links": 25,
+          "wrong_links": 9,
+          "counts_forced": 16,
+          "truth_in_marginal_range": 25,
+          "owned_relaxed_tp": 39,
+          "rejected_true": 1,
+          "rejected_other": 14
+        }
+      }
+    },
+    "exact_scope": {
+      "focus": {
+        "baseline": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 21,
+          "wrong_links": 3,
+          "counts_forced": 14,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24
+        },
+        "root": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 22,
+          "wrong_links": 2,
+          "counts_forced": 14,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24,
+          "rejected_true": 0,
+          "rejected_other": 1
+        },
+        "logit": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 22,
+          "wrong_links": 2,
+          "counts_forced": 14,
+          "truth_in_marginal_range": 18,
+          "owned_relaxed_tp": 24,
+          "rejected_true": 1,
+          "rejected_other": 3
+        }
+      },
+      "counterflow": {
+        "baseline": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 11,
+          "wrong_links": 1,
+          "counts_forced": 3,
+          "truth_in_marginal_range": 8,
+          "owned_relaxed_tp": 16
+        },
+        "root": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 5,
+          "correct_links": 11,
+          "wrong_links": 0,
+          "counts_forced": 2,
+          "truth_in_marginal_range": 8,
+          "owned_relaxed_tp": 16,
+          "rejected_true": 0,
+          "rejected_other": 2
+        },
+        "logit": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 5,
+          "correct_links": 11,
+          "wrong_links": 0,
+          "counts_forced": 2,
+          "truth_in_marginal_range": 8,
+          "owned_relaxed_tp": 16,
+          "rejected_true": 0,
+          "rejected_other": 3
+        }
+      },
+      "all": {
+        "baseline": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 32,
+          "wrong_links": 4,
+          "counts_forced": 17,
+          "truth_in_marginal_range": 26,
+          "owned_relaxed_tp": 40
+        },
+        "root": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5,
+          "correct_links": 33,
+          "wrong_links": 2,
+          "counts_forced": 16,
+          "truth_in_marginal_range": 26,
+          "owned_relaxed_tp": 40,
+          "rejected_true": 0,
+          "rejected_other": 3
+        },
+        "logit": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5,
+          "correct_links": 33,
+          "wrong_links": 2,
+          "counts_forced": 16,
+          "truth_in_marginal_range": 26,
+          "owned_relaxed_tp": 40,
+          "rejected_true": 1,
+          "rejected_other": 6
+        }
+      }
+    }
+  },
+  "checks": {
+    "root": {
+      "focus": true,
+      "counterflow": false,
+      "ambiguity": false
+    },
+    "logit": {
+      "focus": true,
+      "counterflow": false,
+      "ambiguity": false
+    }
+  },
+  "changed_cases": [
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "root": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "logit": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      }
+    },
+    {
+      "key": [
+        "train-20",
+        "retreat"
+      ],
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "root": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "logit": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      }
+    },
+    {
+      "key": [
+        "train-20",
+        "counterflow"
+      ],
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "root": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "logit": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    }
+  ],
+  "verification": "Three focused tests, static analysis, frozen preflight and guarded scientific run passed; all frozen file and original time-graph bindings verified. Replayed both candidate and exact-scoped partitions for all 26 scenes. v1 failed before writing results on XY input to scalar normal-motion helper; corrected adapter and added test, no gate change.",
+  "interpretation": "Exact root contradiction veto removes three other cross edges and no true endpoint-owner cross edges, but loses one event and one forced-count scene. Clearance-logit proxy removes 14 other and one true edge, same count loss. Even exact scoped local association loses one event, 36/0/4 to 35/0/5, with fewer wrong links. Both retain relaxed true-event capacity but not settled count; competing same-side assignments are not resolved by rejecting contradicted transfers. Reject motion-only veto and do not fit a motion observer for this rule.",
+  "limits": "Privileged root progress and synthetic credit; stationary/unknown progress is not proof of contradiction or continuation. Direction logit is not metric or calibrated. No independent motion source, no universal identifiability claim, no real score. Old source images used rejected animation evaluator, so no new learning or visual qualification.",
+  "next_action": "Pivot to independent spatial observation feasibility, not another local motion or time-only rule. Prior learned-clearance plus privileged XY joint reaches 36/0/4 (23/0/1 focus,13/0/3 counterflow), meeting both count gates, though count ambiguity remains. First inspect available public pretrained metric-depth observation models and synthetic source/asset licenses, determine whether frozen inference can supply useful visible-surface range on clipped and unclipped masks; depth is not root range, and approximate camera geometry is not calibrated. Test a small bound synthetic sample with independent surface/physical truth, compare to mask-only and privileged position controls, require a predeclared range/compatibility and event gate before fitting; stop if range cannot distinguish the deciding alternatives. No real tuning, cross-camera appearance identity, fixed lane prior or production change. New physically and visually qualified sources and independent P065 comparison still required."
+}
