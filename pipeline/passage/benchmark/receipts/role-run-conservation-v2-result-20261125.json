@@ -1,0 +1,521 @@
+{
+  "kind": "passage_role_run_conservation_v2_result",
+  "date": "2026-11-25",
+  "decision": "reject_time_only_run_matching",
+  "freeze_path": "pipeline/passage/benchmark/receipts/role-run-conservation-v2-freeze-20261125.json",
+  "freeze_sha256": "276d9f1746a78e1d0673cec8fd02b0a0331a40507c1a7e5ac3d31976d677589c",
+  "result_path": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "result_sha256": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+  "helper_sha256": "1c193826b88a397da26667488ddd2f29a9abee5733b9a5682984be2ccdf92db5",
+  "helper_revision": "e45a9dbe",
+  "scope": "104 consumed training scenes, 160 true events; no fresh validation or real predictions. Same exact prior credited observations and cached audit truth.",
+  "summary": {
+    "oracle": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "correct_links": 161,
+      "wrong_links": 0,
+      "missing_oracle_links": 0,
+      "exact_scenes": 99,
+      "standalone_negative_fp": 2
+    },
+    "assignment": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "correct_links": 152,
+      "wrong_links": 9,
+      "missing_oracle_links": 9,
+      "exact_scenes": 99,
+      "standalone_negative_fp": 2
+    },
+    "mutual": {
+      "tp": 88,
+      "fp": 3,
+      "fn": 72,
+      "correct_links": 91,
+      "wrong_links": 0,
+      "missing_oracle_links": 70,
+      "exact_scenes": 63,
+      "standalone_negative_fp": 2
+    }
+  },
+  "counts": {
+    "oracle": 161,
+    "candidates": 213,
+    "outside_horizon": 0,
+    "ambiguous": 70
+  },
+  "historical_producers": {
+    "pipeline/passage/training/rendered_observation_blender.py": {
+      "path": "pipeline/passage/training/rendered_observation_blender.py",
+      "sha256": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+      "status": "git",
+      "revision": "d0d3b1eb71af957af89ead78d44798393c5de1e1",
+      "line_endings": "blob",
+      "versions_inspected": 2
+    }
+  },
+  "gate": {
+    "pass": false,
+    "correct_link_fraction": 0.9440993788819876,
+    "required_correct_links": 153,
+    "outside_horizon": 0,
+    "additional_fp": 0,
+    "additional_fn": 0,
+    "additional_standalone_negative_fp": 0
+  },
+  "by_arm": {
+    "counterflow": {
+      "scenes": 32,
+      "ambiguous_oracle_links": 4,
+      "wrong_links": 0
+    },
+    "negative": {
+      "scenes": 8,
+      "ambiguous_oracle_links": 0,
+      "wrong_links": 0
+    },
+    "positive": {
+      "scenes": 32,
+      "ambiguous_oracle_links": 63,
+      "wrong_links": 9
+    },
+    "retreat": {
+      "scenes": 32,
+      "ambiguous_oracle_links": 3,
+      "wrong_links": 0
+    }
+  },
+  "wrong_link_scenes": [
+    {
+      "group": "train-00",
+      "arm": "positive",
+      "records": [
+        [
+          [
+            1,
+            0,
+            46
+          ],
+          "first",
+          0
+        ],
+        [
+          [
+            1,
+            0,
+            49
+          ],
+          "second",
+          0
+        ],
+        [
+          [
+            0,
+            51,
+            88
+          ],
+          "second",
+          1
+        ],
+        [
+          [
+            0,
+            53,
+            88
+          ],
+          "first",
+          1
+        ]
+      ],
+      "oracle": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "assigned": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "candidates": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "group": "train-04",
+      "arm": "positive",
+      "records": [
+        [
+          [
+            0,
+            0,
+            33
+          ],
+          "second",
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            35
+          ],
+          "first",
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            88
+          ],
+          "passby-3",
+          0
+        ],
+        [
+          [
+            0,
+            29,
+            88
+          ],
+          "passby-2",
+          0
+        ],
+        [
+          [
+            1,
+            38,
+            88
+          ],
+          "first",
+          1
+        ],
+        [
+          [
+            1,
+            43,
+            88
+          ],
+          "second",
+          1
+        ]
+      ],
+      "oracle": [
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          4
+        ]
+      ],
+      "assigned": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "candidates": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "group": "train-27",
+      "arm": "positive",
+      "records": [
+        [
+          [
+            0,
+            0,
+            41
+          ],
+          "first",
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            46
+          ],
+          "second",
+          0
+        ],
+        [
+          [
+            1,
+            50,
+            88
+          ],
+          "second",
+          1
+        ],
+        [
+          [
+            1,
+            56,
+            88
+          ],
+          "first",
+          1
+        ]
+      ],
+      "oracle": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "assigned": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "candidates": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "group": "train-29",
+      "arm": "positive",
+      "records": [
+        [
+          [
+            1,
+            0,
+            7
+          ],
+          "passby-0",
+          0
+        ],
+        [
+          [
+            1,
+            0,
+            48
+          ],
+          "second",
+          0
+        ],
+        [
+          [
+            1,
+            0,
+            50
+          ],
+          "first",
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            88
+          ],
+          "passby-2",
+          0
+        ],
+        [
+          [
+            0,
+            0,
+            88
+          ],
+          "passby-3",
+          0
+        ],
+        [
+          [
+            0,
+            51,
+            88
+          ],
+          "first",
+          1
+        ],
+        [
+          [
+            0,
+            52,
+            88
+          ],
+          "second",
+          1
+        ]
+      ],
+      "oracle": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "assigned": [
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          6
+        ]
+      ],
+      "candidates": [
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          6
+        ]
+      ]
+    },
+    {
+      "group": "train-31",
+      "arm": "positive",
+      "records": [
+        [
+          [
+            1,
+            0,
+            46
+          ],
+          "second",
+          0
+        ],
+        [
+          [
+            0,
+            49,
+            88
+          ],
+          "first",
+          0
+        ],
+        [
+          [
+            0,
+            51,
+            88
+          ],
+          "second",
+          1
+        ]
+      ],
+      "oracle": [
+        [
+          0,
+          2
+        ]
+      ],
+      "assigned": [
+        [
+          0,
+          1
+        ]
+      ],
+      "candidates": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "interpretation": "Four close-pair positive scenes swap both identities in equal-total-gap matchings. One additional positive scene chooses the earlier unrelated destination instead of the true later run. All nine wrong links occur in positive arms; event tolerance hides them. Time-only finite assignment fails even with ideal local runs; mutual uniqueness loses 70 reference links. Neither a smaller horizon nor a stricter uniqueness rule resolves crossing-order ambiguity. Physical retreat errors remain even with oracle grouping.",
+  "next_bet": "Test whether complete camera-local, clipping-aware approach/departure motion histories distinguish competing links, with finite association and actor credit for scoring only. Before fitting, test observability on consumed matched alternatives; reject if context cannot distinguish the confusers. Keep physical transfer-state and genuine-return qualification separate; no real transfer without fresh settled synthetic P065 comparison.",
+  "limits": [
+    "Oracle partitions and exclusive-role selection use privileged actor association; no deployable run builder. Coalescing same-role observations across absence is optimistic.",
+    "Offline assignment sees complete clip and does not establish causal settlement, repeated true returns, or physical-side state. Cross-actor matches may score coincident true events, hence link metrics.",
+    "Consumed training scope only; no model fit, fresh synthetic or real comparison.",
+    "First launch blocked on historical renderer mismatch before scoring; v2 recovers exact historical producer and verifies cached bytes, not current-renderer equivalence. Three focused tests and scientific preflight passed. No production changes."
+  ]
+}
