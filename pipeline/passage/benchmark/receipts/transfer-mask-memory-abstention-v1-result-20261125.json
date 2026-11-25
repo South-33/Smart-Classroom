@@ -1,0 +1,230 @@
+{
+  "kind": "passage_mask_memory_abstention_v1_result",
+  "date": "2026-11-25",
+  "decision": "accept_diagnostic_gate_only",
+  "reason": "Presence-aware abstention passes both frozen count gates and matches exact eligible true-only count capacity, unlike overlap-only or overlap plus geometry controls. Eleven of twelve wrong eligible edges rejected, with one wrong remaining. The learned readout is not independently validated.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-mask-memory-abstention-v1-freeze-20261125.json",
+  "freeze_sha256": "9d861ba6bcb99a65b93ffaff6c0c5c303f1fe6f3d010cbf37d9da5695119c2c1",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-memory-abstention-v1/result.json",
+  "result_sha256": "83c99c1c9aa8352ce2e61cef05be66c55a5d4a68c5d1eacf8bde1e46981c2b24",
+  "helper_revision": "824b5d391d2f7d5ead62a81ddaf40ceea19ccc47",
+  "scope": "Same 26 consumed held-family fold-0 scenes and full 1191 scoped pair cache. 465 previously eligible pairs (453 true, 12 wrong in four families). Hold out whole group, including matched positive/retreat/counterflow; fit only on other synthetic groups. No new pixels or GPU inference.",
+  "checks": {
+    "overlap": {
+      "focus": false,
+      "counterflow": false
+    },
+    "overlap_geometry": {
+      "focus": false,
+      "counterflow": true
+    },
+    "presence": {
+      "focus": true,
+      "counterflow": true
+    }
+  },
+  "summary": {
+    "focus": {
+      "baseline": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 4,
+        "correct_links": 19,
+        "wrong_links": 1
+      },
+      "prior": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 23,
+        "wrong_links": 1
+      },
+      "exact": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 24,
+        "wrong_links": 0
+      },
+      "overlap": {
+        "tp": 22,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 21,
+        "wrong_links": 1,
+        "eligible_true": 250,
+        "eligible_wrong": 0,
+        "selected_wrong": 0
+      },
+      "overlap_geometry": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 4,
+        "correct_links": 19,
+        "wrong_links": 1,
+        "eligible_true": 283,
+        "eligible_wrong": 1,
+        "selected_wrong": 1
+      },
+      "presence": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 24,
+        "wrong_links": 0,
+        "eligible_true": 305,
+        "eligible_wrong": 0,
+        "selected_wrong": 0
+      }
+    },
+    "counterflow": {
+      "baseline": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 13,
+        "wrong_links": 0
+      },
+      "prior": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 6,
+        "correct_links": 10,
+        "wrong_links": 0
+      },
+      "exact": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 14,
+        "wrong_links": 0
+      },
+      "overlap": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 4,
+        "correct_links": 11,
+        "wrong_links": 1,
+        "eligible_true": 105,
+        "eligible_wrong": 6,
+        "selected_wrong": 3
+      },
+      "overlap_geometry": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 13,
+        "wrong_links": 1,
+        "eligible_true": 118,
+        "eligible_wrong": 3,
+        "selected_wrong": 1
+      },
+      "presence": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 13,
+        "wrong_links": 1,
+        "eligible_true": 120,
+        "eligible_wrong": 1,
+        "selected_wrong": 1
+      }
+    },
+    "all": {
+      "baseline": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 7,
+        "correct_links": 32,
+        "wrong_links": 1
+      },
+      "prior": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 6,
+        "correct_links": 33,
+        "wrong_links": 1
+      },
+      "exact": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 38,
+        "wrong_links": 0
+      },
+      "overlap": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 6,
+        "correct_links": 32,
+        "wrong_links": 2,
+        "eligible_true": 355,
+        "eligible_wrong": 6,
+        "selected_wrong": 3
+      },
+      "overlap_geometry": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 6,
+        "correct_links": 32,
+        "wrong_links": 2,
+        "eligible_true": 401,
+        "eligible_wrong": 4,
+        "selected_wrong": 2
+      },
+      "presence": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 37,
+        "wrong_links": 1,
+        "eligible_true": 425,
+        "eligible_wrong": 1,
+        "selected_wrong": 1
+      }
+    }
+  },
+  "residual": [
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "selected_wrong": 0
+    },
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "score": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "selected_wrong": 1
+    }
+  ],
+  "verification": {
+    "held_families": 10,
+    "held_scenes": 26,
+    "max_gradient": 4.2870476638090516e-07,
+    "tests": "3 focused tests, static analysis, frozen preflight and guarded scientific run pass; exact baseline, scope and prior selection replay, 26 prior checkpoint hashes verified."
+  },
+  "limits": [
+    "Retrospective method selection based on consumed fold. Four false families, held-family fitting is not independent observer validation; no calibration of real-world probabilities. Root-joint settlement uses privileged actor locations and labels. No realistic rapid-return qualification, continuous occupied-negative qualification or production change.",
+    "All method development and observation selection used consumed sources. One residual wrong ownership association is count-correct; exact-link count parity is not ownership parity. Existing synthetic clearance and XY settlement are privileged; do not claim event transfer."
+  ],
+  "next_action": "Preserve fixed presence-aware features, abstention and scope. Evaluate new synthetic families with frozen training and ordinary observations, and localize the two remaining exact-association misses. Before a long fit, verify the remaining bottleneck with a cheap clearance/settlement ablation on the saved groups. No real transfer until independently qualified new motion sources and nonprivileged settled comparison pass."
+}
