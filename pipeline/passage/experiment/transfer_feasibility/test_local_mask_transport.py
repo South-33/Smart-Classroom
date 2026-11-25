@@ -1,7 +1,7 @@
 import numpy as np
 
 from pipeline.passage.experiment.transfer_feasibility.local_mask_transport import (
-    clip_edges, membership, rank, silhouette, silhouette_similarity,
+    clip_edges, membership, silhouette, silhouette_similarity,
     transport_points, transport_similarity,
 )
 
@@ -30,9 +30,3 @@ def test_disappearing_and_cycle_inconsistent_pixels_do_not_count_as_support():
     f[:,:,0]=-5
     support=membership(transport_points(a,f,f),a)
     assert support['in_bounds']==1 and support['cycle_support']==0 and support['hit']==0
-
-
-def test_rank_requires_strict_improvement():
-    assert rank({'transport':0.3},{'transport':0.7},'transport')=='correct'
-    assert rank({'transport':0.7},{'transport':0.3},'transport')=='wrong'
-    assert rank({'transport':0.0},{'transport':0.0},'transport')=='tie'

@@ -1,0 +1,278 @@
+{
+  "kind": "passage_local_mask_transport_v1_result",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "Neither fine silhouette nor DIS cycle-supported transport passes the frozen ranking/controls gate. Do not fit another variant on these consumed fixed-lane sources.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-mask-transport-v1-freeze-20261125.json",
+  "freeze_sha256": "5263c4a7fdc045c0f8ef06aed131d854da2f96e726b99d577f8dbdaf9dbd1182",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-transport-v1/result.json",
+  "result_sha256": "29c84c7759ca11a19a5687aff9daea7ee154f8ef78498147f837e2b75f912f80",
+  "helper_revision": "adb17aff",
+  "scope": "66 consumed synthetic scenes (45 with wrong links, 26 held-fold scenes with 5 overlapping); 73 errors, 67 matched controls, 54 alternative-bearing errors, 23 negative-logit exact retained links; 275 measured pairs and 398 directed flows. No real predictions or fitting.",
+  "summary": {
+    "focus": {
+      "scenes": 44,
+      "errors": 48,
+      "alternatives": 37,
+      "matched_controls": 44,
+      "raw_context_nonwins": 9,
+      "rejected_exact_links": 15,
+      "rejected_with_positive_wrong_competitor": 8,
+      "measured_pairs": 180,
+      "directed_flows": 262,
+      "silhouette": {
+        "alternative_wins": 31,
+        "all_alternatives_win": 18,
+        "raw_context_nonwins_recovered": 7,
+        "matched": {
+          "correct": 25,
+          "wrong": 19
+        },
+        "rejected_beats_all_positive_wrong": 5
+      },
+      "transport": {
+        "alternative_wins": 28,
+        "all_alternatives_win": 16,
+        "raw_context_nonwins_recovered": 6,
+        "matched": {
+          "correct": 34,
+          "wrong": 4,
+          "tie": 6
+        },
+        "rejected_beats_all_positive_wrong": 7
+      }
+    },
+    "counterflow": {
+      "scenes": 22,
+      "errors": 25,
+      "alternatives": 17,
+      "matched_controls": 23,
+      "raw_context_nonwins": 4,
+      "rejected_exact_links": 8,
+      "rejected_with_positive_wrong_competitor": 6,
+      "measured_pairs": 95,
+      "directed_flows": 136,
+      "silhouette": {
+        "alternative_wins": 13,
+        "all_alternatives_win": 8,
+        "raw_context_nonwins_recovered": 2,
+        "matched": {
+          "correct": 18,
+          "wrong": 5
+        },
+        "rejected_beats_all_positive_wrong": 4
+      },
+      "transport": {
+        "alternative_wins": 14,
+        "all_alternatives_win": 5,
+        "raw_context_nonwins_recovered": 3,
+        "matched": {
+          "correct": 19,
+          "tie": 3,
+          "wrong": 1
+        },
+        "rejected_beats_all_positive_wrong": 3
+      }
+    },
+    "all": {
+      "scenes": 66,
+      "errors": 73,
+      "alternatives": 54,
+      "matched_controls": 67,
+      "raw_context_nonwins": 13,
+      "rejected_exact_links": 23,
+      "rejected_with_positive_wrong_competitor": 14,
+      "measured_pairs": 275,
+      "directed_flows": 398,
+      "silhouette": {
+        "alternative_wins": 44,
+        "all_alternatives_win": 26,
+        "raw_context_nonwins_recovered": 9,
+        "matched": {
+          "correct": 43,
+          "wrong": 24
+        },
+        "rejected_beats_all_positive_wrong": 9
+      },
+      "transport": {
+        "alternative_wins": 42,
+        "all_alternatives_win": 21,
+        "raw_context_nonwins_recovered": 9,
+        "matched": {
+          "correct": 53,
+          "wrong": 5,
+          "tie": 9
+        },
+        "rejected_beats_all_positive_wrong": 10
+      }
+    }
+  },
+  "gate": {
+    "pass_": false,
+    "arms": {
+      "silhouette": false,
+      "transport": false
+    },
+    "required": {
+      "focus_alternative_wins": 30,
+      "counterflow_alternative_wins": 13,
+      "focus_context_nonwins_recovered": 5,
+      "focus_matched_correct": 35
+    }
+  },
+  "posthoc_support_audit": {
+    "method": "Read frozen result only. Per original wrong-link row, rank by any strictly better true alternative. For error rows with alternatives, select the highest-transport true alternative for descriptive support statistics (optimistic, credit-informed). Report median transport, minimum of forward/backward cycle support and in-bounds fractions, any clipping, and zero transport. Union wins means either new cue ranks any correct alternative above wrong; not a candidate or changed gate.",
+    "summary": {
+      "focus": {
+        "optimistic_union_wins": 34,
+        "alternative_errors": 37,
+        "win": {
+          "errors": 28,
+          "wrong": {
+            "median_transport": 0.0005234231876472127,
+            "median_min_cycle_support": 0.03458861733914194,
+            "median_min_in_bounds": 0.72875226039783,
+            "clipped": 24,
+            "zero_transport": 14
+          },
+          "best_true": {
+            "median_transport": 0.4988147448582353,
+            "median_min_cycle_support": 0.45775941230486683,
+            "median_min_in_bounds": 0.9298867821579594,
+            "clipped": 22,
+            "zero_transport": 0
+          }
+        },
+        "nonwin": {
+          "errors": 9,
+          "wrong": {
+            "median_transport": 0.05142256099936371,
+            "median_min_cycle_support": 0.041680901947386405,
+            "median_min_in_bounds": 0.7011263073209976,
+            "clipped": 9,
+            "zero_transport": 3
+          },
+          "best_true": {
+            "median_transport": 0.0,
+            "median_min_cycle_support": 0.0050093196644920785,
+            "median_min_in_bounds": 0.6908602150537635,
+            "clipped": 9,
+            "zero_transport": 5
+          }
+        },
+        "no_alternative": {
+          "errors": 11,
+          "wrong": {
+            "median_transport": 0.041486275273520785,
+            "median_min_cycle_support": 0.024593128390596745,
+            "median_min_in_bounds": 0.6274944567627494,
+            "clipped": 10,
+            "zero_transport": 2
+          }
+        }
+      },
+      "counterflow": {
+        "optimistic_union_wins": 16,
+        "alternative_errors": 17,
+        "win": {
+          "errors": 14,
+          "wrong": {
+            "median_transport": 0.022094996886057393,
+            "median_min_cycle_support": 0.04863005453434573,
+            "median_min_in_bounds": 0.652587495805901,
+            "clipped": 13,
+            "zero_transport": 6
+          },
+          "best_true": {
+            "median_transport": 0.3877897977419367,
+            "median_min_cycle_support": 0.36831366106342783,
+            "median_min_in_bounds": 0.8312035115741057,
+            "clipped": 12,
+            "zero_transport": 0
+          }
+        },
+        "nonwin": {
+          "errors": 3,
+          "wrong": {
+            "median_transport": 0.4673896381076459,
+            "median_min_cycle_support": 0.36925229908036783,
+            "median_min_in_bounds": 0.6997201119552179,
+            "clipped": 3,
+            "zero_transport": 1
+          },
+          "best_true": {
+            "median_transport": 0.0,
+            "median_min_cycle_support": 0.0,
+            "median_min_in_bounds": 0.6997201119552179,
+            "clipped": 3,
+            "zero_transport": 2
+          }
+        },
+        "no_alternative": {
+          "errors": 8,
+          "wrong": {
+            "median_transport": 0.03691055349548124,
+            "median_min_cycle_support": 0.031971070144722835,
+            "median_min_in_bounds": 0.6300908905228758,
+            "clipped": 8,
+            "zero_transport": 1
+          }
+        }
+      },
+      "all": {
+        "optimistic_union_wins": 50,
+        "alternative_errors": 54,
+        "win": {
+          "errors": 42,
+          "wrong": {
+            "median_transport": 0.007092135374336927,
+            "median_min_cycle_support": 0.03458861733914194,
+            "median_min_in_bounds": 0.705897999581779,
+            "clipped": 37,
+            "zero_transport": 20
+          },
+          "best_true": {
+            "median_transport": 0.4665642824657391,
+            "median_min_cycle_support": 0.4418833302337115,
+            "median_min_in_bounds": 0.8811484929051883,
+            "clipped": 34,
+            "zero_transport": 0
+          }
+        },
+        "nonwin": {
+          "errors": 12,
+          "wrong": {
+            "median_transport": 0.05246265697645468,
+            "median_min_cycle_support": 0.0548435421638014,
+            "median_min_in_bounds": 0.7004232096381078,
+            "clipped": 12,
+            "zero_transport": 4
+          },
+          "best_true": {
+            "median_transport": 0.0,
+            "median_min_cycle_support": 0.0025046598322460392,
+            "median_min_in_bounds": 0.6952901635044907,
+            "clipped": 12,
+            "zero_transport": 7
+          }
+        },
+        "no_alternative": {
+          "errors": 19,
+          "wrong": {
+            "median_transport": 0.041486275273520785,
+            "median_min_cycle_support": 0.025449101796407185,
+            "median_min_in_bounds": 0.6274944567627494,
+            "clipped": 18,
+            "zero_transport": 3
+          }
+        }
+      }
+    }
+  },
+  "interpretation": "Fine silhouette ranks correct in 31/37 focus and 13/17 counterflow alternative errors but 25/44 matched focus controls; transport ranks 28/37 and 14/17, 34/44 controls. Recover 7/9 and 6/9 previous context nonwins respectively. Transport ranks negative-logit exact true links above all eligible wrong competitors in 7/8 focus and 3/6 counterflow (silhouette 5/8 and 4/6). Neither qualifies. Optimistic union 34/37 focus and 16/17 counterflow is not realizable joint ranking. Among 12 transport nonwins, all best true alternatives are edge-clipped, seven have zero score; median min cycle support 0.003 vs 0.442 for best true alternatives of 42 wins. Clipping also common in winners; source motion/cycle inconsistency and occlusion may cause loss of support, but not proof of physical invisibility. Several supported wrong matches still beat true matches. No parameter/threshold sweep or real transfer.",
+  "limits": [
+    "OpenCV DIS fixed medium preset, 8 Hz native synthetic images, 240x320; cycle consistency can be wrong and does not establish actor correspondence. No claim of all optical flow methods failing. Full source verification dominated wall time. No measured runtime cost on Jetson.",
+    "Matched-control reuse and optimistic true alternatives are diagnostic, not independent evaluation. Exact-retained selected negative-logit edges are not individually attributed to count deficits. Existing fixed transverse lanes, clipped optics approximation and unqualified genuine rapid-return gait remain source limits."
+  ],
+  "next_action": "Qualify new transverse-diverse physically valid matched crossing/retreat/counterflow paths before another continuation fit; source controls must include genuine returns and continuous occupied negatives. Reuse measured mask transport as a support diagnostic, not a hard rejection or identity cue. Seek physically and visibly supported local association, preserve ambiguous hypotheses at missing-support gaps; no repeated geometry-only or flow-parameter sweeps. Require independent settled synthetic P065 comparison before frozen real transfer."
+}

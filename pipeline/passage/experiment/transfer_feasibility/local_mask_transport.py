@@ -1,21 +1,14 @@
 """Anonymous mask transport: compare fine silhouettes and pixel motion.
 
-Motion uses only adjacent same-camera grayscale frames, not appearance
+Motion uses only nearby same-camera grayscale frames, not appearance
 descriptors or cross-camera matching. Actor credit is audit-only.
 """
 from __future__ import annotations
 
-import argparse
-from collections import Counter
-import hashlib
-import json
-from pathlib import Path
-
 import cv2
 import numpy as np
 
-from pipeline.passage.benchmark import mask_observations, mask_state_rows, verified_mask_scene
-from pipeline.passage.experiment.transfer_feasibility import local_context_audit, local_pair_evidence
+from pipeline.passage.benchmark import mask_observations, mask_state_rows
 
 
 def silhouette(mask):
@@ -121,111 +114,3 @@ class SceneMotion:
         return dict(silhouette=silhouette_similarity(self.shapes[i],self.shapes[j]),
                     transport=transport_similarity(fw,bw),forward=fw,backward=bw,
                     source_clip=clip_edges(ma),target_clip=clip_edges(mb))
-
-
-def rank(wrong,correct,metric):
-    d=correct[metric]-wrong[metric]
-    return 'correct' if d>1e-8 else 'wrong' if d < -1e-8 else 'tie'
-
-
-def audit_scene(scene, motion, errors, held):
-    values={}
-    def measure(edge):
-        r=scene.by_edge[tuple(edge)]
-        if r not in values:
-            values[r]=motion.features(r)
-        return values[r]
-    rows=[]
-    for e in errors:
-        w=measure(e['edge']); alternatives=[]
-        for a in e['alternatives']:
-            c=measure(a['edge'])
-            alternatives.append(dict(edge=a['edge'],features=c,prior=a['comparison'],
-                                     comparison={m:rank(w,c,m) for m in ('silhouette','transport')}))
-        control=None
-        if e['control'] is not None:
-            c=measure(e['control']['edge'])
-            control=dict(edge=e['control']['edge'],features=c,comparison={m:rank(w,c,m) for m in ('silhouette','transport')})
-        rows.append(dict(edge=e['edge'],features=w,alternatives=alternatives,control=control))
-    rejected=[]
-    if held is not None:
-        path=Path(held['logits_path'])
-        local_pair_evidence.bound_bytes(path,held['logits_sha256'])
-        with np.load(path,allow_pickle=False) as z:
-            temporal=scene.pairs[:,2]>0
-            if not np.array_equal(z['pairs'],scene.pairs[temporal]):
-                raise ValueError('held temporal pair alignment differs')
-            logits=dict(zip(map(tuple,z['pairs'][:,:2].tolist()),map(float,z['pair']),strict=True))
-        exact=local_context_audit.exact_retained(scene)
-        for group in exact:
-            for i,j in zip(group,group[1:]):
-                if logits[i,j]>=0:
-                    continue
-                r=scene.by_edge[i,j]; c=measure((i,j)); competitors=[]
-                for k in scene.neighborhood(r):
-                    a,b,g=scene.pairs[k].tolist()
-                    if g and (a==i or b==j) and a in scene.retained and b in scene.retained and scene.labels[k]!=1 and logits[a,b]>=0:
-                        w=measure((a,b))
-                        competitors.append(dict(edge=[a,b],logit=logits[a,b],features=w,comparison={m:rank(w,c,m) for m in ('silhouette','transport')}))
-                rejected.append(dict(edge=[i,j],logit=logits[i,j],features=c,competitors=competitors))
-    return dict(key=scene.key,errors=rows,rejected_exact_links=rejected,measured_pairs=len(values),directed_flows=len(motion.flows))
-
-
-def summary(cases):
-    result={}
-    for scope in ('focus','counterflow','all'):
-        cs=[c for c in cases if scope=='all' or (c['key'][1]=='counterflow')==(scope=='counterflow')]
-        rows=[r for c in cs for r in c['errors']]; alternatives=[r for r in rows if r['alternatives']]
-        rejected=[r for c in cs for r in c['rejected_exact_links']]
-        s=dict(scenes=len(cs),errors=len(rows),alternatives=len(alternatives),matched_controls=sum(r['control'] is not None for r in rows),
-               raw_context_nonwins=sum(not any(a['prior']['raw_residual']=='correct' for a in r['alternatives']) for r in alternatives),
-               rejected_exact_links=len(rejected),rejected_with_positive_wrong_competitor=sum(bool(r['competitors']) for r in rejected),
-               measured_pairs=sum(c['measured_pairs'] for c in cs),directed_flows=sum(c['directed_flows'] for c in cs))
-        for m in ('silhouette','transport'):
-            def wins(r): return any(a['comparison'][m]=='correct' for a in r['alternatives'])
-            s[m]=dict(alternative_wins=sum(wins(r) for r in alternatives),
-                      all_alternatives_win=sum(all(a['comparison'][m]=='correct' for a in r['alternatives']) for r in alternatives),
-                      raw_context_nonwins_recovered=sum(wins(r) and not any(a['prior']['raw_residual']=='correct' for a in r['alternatives']) for r in alternatives),
-                      matched=dict(Counter(r['control']['comparison'][m] for r in rows if r['control'] is not None)),
-                      rejected_beats_all_positive_wrong=sum(bool(r['competitors']) and all(a['comparison'][m]=='correct' for a in r['competitors']) for r in rejected))
-        result[scope]=s
-    return result
-
-
-def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--freeze',type=Path,required=True); args=p.parse_args()
-    f=json.loads(args.freeze.read_bytes()); bound=local_pair_evidence.bound_bytes
-    bound(Path(__file__),f['bindings']['helper_sha256'])
-    for path,sha in f['bindings']['files'].items(): bound(Path(path),sha)
-    def load(key): return json.loads(bound(Path(f[key]),f['bindings']['files'][f[key]]))
-    plan={(r['group'],r['arm']):r for r in load('plan')['rows'] if r['split']=='train'}
-    acquisition={(r['group'],r['arm']):r for r in load('acquisition')['rows'] if r['split']=='train'}
-    errors={tuple(c['key']):c['errors'] for c in load('context_result')['cases']}
-    held={tuple(c['key']):c for c in load('held_result')['cases']}
-    if len(plan)!=104 or set(plan)!=set(acquisition) or set(plan)!=set(errors) or len(held)!=26 or not set(held)<=set(plan):
-        raise ValueError('source scope differs')
-    producer=load('source_receipt')['bindings']['dependencies']['pipeline/passage/benchmark/mask_observations.py']
-    out=Path(f['result_path']); out.parent.mkdir(parents=True,exist_ok=True)
-    if out.exists(): raise FileExistsError(out)
-    cv2.setNumThreads(1)
-    cases=[]
-    for scene in local_pair_evidence.load_evidence(Path(f['pair_receipt'])):
-        key=scene.key
-        if not errors[key] and key not in held: continue
-        row=plan[key]; a=acquisition[key]
-        spec=json.loads(bound(Path(row['spec_path']),row['spec_sha256']))
-        folder=Path(spec['output_dir'])
-        data=verified_mask_scene.observations(folder,a['source']['source_sha256'],Path(a['observation_path']),a['observation_sha256'],a['model_sha256'],producer)
-        motion=SceneMotion(folder,data,scene)
-        cases.append(audit_scene(scene,motion,errors[key],held.get(key)))
-        if len(cases)%8==0: print('audited',len(cases),flush=True)
-    s=summary(cases)
-    if s['all']['errors']!=73 or s['focus']['alternatives']!=37 or s['counterflow']['alternatives']!=17 or s['focus']['raw_context_nonwins']!=9:
-        raise ValueError('frozen error census differs')
-    gate={m:(s['focus'][m]['alternative_wins']>=30 and s['counterflow'][m]['alternative_wins']>=13 and s['focus'][m]['raw_context_nonwins_recovered']>=5 and s['focus'][m]['matched'].get('correct',0)>=35) for m in ('silhouette','transport')}
-    payload=dict(freeze_sha256=hashlib.sha256(args.freeze.read_bytes()).hexdigest(),bindings=f['bindings'],decision='gate_passed' if any(gate.values()) else 'gate_failed',gate=gate,summary=s,cases=cases)
-    tmp=out.with_suffix('.tmp'); tmp.write_text(json.dumps(payload,indent=2)+'\n',encoding='utf-8',newline='\n'); tmp.replace(out)
-    print(json.dumps(dict(gate=gate,summary=s),indent=2))
-
-
-if __name__=='__main__': main()
