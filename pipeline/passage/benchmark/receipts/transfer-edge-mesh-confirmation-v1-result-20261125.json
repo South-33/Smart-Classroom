@@ -1,0 +1,93 @@
+{
+  "kind": "passage_edge_mesh_confirmation_v1_result",
+  "date": "2026-11-26",
+  "decision": "owned_mask_support_failed",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-edge-mesh-confirmation-v1-freeze-20261125.json",
+  "freeze_sha256": "0a319b323d3a79cc1ecef7df48393fd6183c46168efe2bab5f7cc1a7d1d9a006",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/result.json",
+  "result_sha256": "50cb4049b0f6c1bc982f311cc33e432441c4abc1390222cd30382560f8630f3d",
+  "helper_revision": "e8878b36670742a5955b96ea704ecd75d1ff7780",
+  "scope": "Six fixed consumed families, 18 matched scenes. Native 15Hz 320x240 nominal optics, 244 paired frames, 1902 masks. All target and background original 8Hz trajectories replay exactly; retain asset and phase seed, regenerate native path distances. 450 required actor/tick/role keys match previous geometry census.",
+  "summary": {
+    "positive_cross": {
+      "actors": 12,
+      "band_ticks": 77,
+      "visible_ticks": 28,
+      "both_views_ticks": 0,
+      "adjacent_same_edge": 9
+    },
+    "retreat_cross": {
+      "actors": 6,
+      "band_ticks": 38,
+      "visible_ticks": 15,
+      "both_views_ticks": 0,
+      "adjacent_same_edge": 5
+    },
+    "retreat_retreat": {
+      "actors": 6,
+      "band_ticks": 33,
+      "visible_ticks": 17,
+      "both_views_ticks": 0,
+      "adjacent_same_edge": 5
+    },
+    "counterflow_cross": {
+      "actors": 12,
+      "band_ticks": 77,
+      "visible_ticks": 28,
+      "both_views_ticks": 0,
+      "adjacent_same_edge": 9
+    }
+  },
+  "qualified_families": 1,
+  "required_families": 4,
+  "families": [
+    {
+      "group": "train-04",
+      "qualified": false
+    },
+    {
+      "group": "train-07",
+      "qualified": false
+    },
+    {
+      "group": "train-11",
+      "qualified": false
+    },
+    {
+      "group": "train-23",
+      "qualified": true
+    },
+    {
+      "group": "train-27",
+      "qualified": false
+    },
+    {
+      "group": "train-31",
+      "qualified": false
+    }
+  ],
+  "checkpoint_hashes": {
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-04/positive/result.json": "02eb604cea2590227ae7a1266a2b3d3f0e722a101c249fd71f3ca8d815c9658d",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-04/retreat/result.json": "fac88e9407dc3f61c043c27384fa1e2603781bd95be4b0629effca2b0b4991fd",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-04/counterflow/result.json": "c84cf563df73b383b25645c06ce8af385de7c295b1e16938bdf4fa41f96a73f5",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-07/positive/result.json": "ebedeeded32d06002d1289dc4d6c40ec8a291618270d35dc7b5d9ec8491b6d1e",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-07/retreat/result.json": "dc99312cab124d3223333b52d01f1935a791fd15541c5a014134a8d9d4356905",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-07/counterflow/result.json": "1591c6f3104810b3b7f633e47c5a09b1d0c5114a4d57849b0095b103307a844f",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-11/positive/result.json": "23a244f672bcbcb41c8fa2bb98c95df3845faf991cabc7c729f45341dea5921b",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-11/retreat/result.json": "43d9edcd58d6bf3800ec74becafafc2e0a901a753eb2e27124088872a2439634",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-11/counterflow/result.json": "dfaab20a6346a0fd66546942a916d13b8e7deadbe0a896f26966a7fbcd2aa0d0",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-23/positive/result.json": "bf23e6fb40af986b897bf5d361b3e4a8877c9387e840c57748c3f9f060c21bba",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-23/retreat/result.json": "03eb608ed3703189a47fcbc14802ee657c2c93bcf68e2c0f0e28eb3d2429459c",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-23/counterflow/result.json": "1d1c3ef733d39f231b5153452dc3073377621079a83db655bc309c8e1051e312",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-27/positive/result.json": "d6a977402d5e7f9225d3f28d4625489c799b381178fc25bda67bc03306517285",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-27/retreat/result.json": "ee17ac26b6d4fde9e24c2bf62c6b30a355a6791532c2b2e4ed25812a14aef685",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-27/counterflow/result.json": "8d3f97b96bf129b010a5f9ca1159cc1df534edd2b7b59301bf2ed87f5ee5e118",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-31/positive/result.json": "93b746693efe74fe712045e42c3aee45139399e4405591f24be4770873f666a0",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-31/retreat/result.json": "67de194647c7080d6d9527e3398b876260905a36c425ea35ae420954314fe127",
+    "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/train-31/counterflow/result.json": "21674197ab58e8524a1a775fbbad6992f2a802a1c461d12a78f3b3cae9f09eb7"
+  },
+  "verification": "Focused test, static analysis, frozen preflight and guarded scientific run passed. All 18 source manifests, root timelines, mask integrity, spec and source bytes verified during run; all 18 checkpoint hashes and frozen file bindings rechecked. 244 paired native frames, 1902 mask files, 450 required actor/tick/role keys. Preparation corrected simultaneous event ordering by actor/direction; no gate change. Old renderer binding mismatch was identified before freeze and the previously qualified direct-action renderer explicitly bound.",
+  "interpretation": "Actual nominal 15Hz masks provide 71/192 visible crossing near-plane ticks and 17/33 retreat ticks; 28/36 target actors have adjacent same-edge support, but only train-23 qualifies across every arm. No both-view owned pixel tick. Optimistic body-envelope gate overstates actual mesh support (5/6 vs 1/6). Old 8Hz NLA render is not a causal control for camera/cadence effect. Reject this fixture as sufficient for a mandatory near-plane motion cue; no fit.",
+  "limits": "Consumed scripted paths and motion asset; not independently qualified full-body physical collision, gait or installed camera calibration. Edge pixel opportunity not motion separability, identity or real accuracy. Slice for observation only. Native sampled path distances may differ at a turn. No training, real footage access or production change. Preparation initially rejected floating-point tie ordering in simultaneous crossings; match by actor/direction with unchanged 1ms bound before freeze. Initial binding check detected old renderer hash; bind qualified direct-action renderer, never restore rejected NLA evaluator.",
+  "next_action": "Stop requiring continuous near-plane visibility or sweeping camera geometry. Use saved nominal windows and existing local association evidence to audit whether a broader local approach/withdrawal episode (before and after the optical blind interval) preserves discriminating direction and reversal support, with owned masks as an optimistic audit only. Competing hypothesis: simultaneous cross-role and same-role covers remain observationally ambiguous even with wider local motion; then test count uncertainty and alternative physical source mechanisms rather than reweighting time or hallucinating intermediate pixels. Freeze a small observation test before fitting; new physically and visually qualified returns, occupied negatives, and independent settled P065 comparison still required."
+}
