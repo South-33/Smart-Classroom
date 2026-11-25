@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from itertools import islice
 import json
 from pathlib import Path
 import sys
@@ -14,6 +15,14 @@ from pipeline.passage.experiment.contact_stepping.kawabata_source_probe import s
 from pipeline.passage.training.classroom_scene import reference_classroom
 from pipeline.passage.training.crowd_motion import walkable_floor
 from pipeline.passage.training.source_binding import sha256_file
+
+
+def zero_based_extent(first, last, count, point_count, analog_count, data_start, file_bytes):
+    """This exporter has exact zero-based header indices and a separate count."""
+    expected = (data_start-1)*512 + count*4*(point_count*4+analog_count)
+    if first != 0 or last != count-1 or count < 2 or expected != file_bytes:
+        raise ValueError("incomplete native clock or payload")
+    return count
 
 
 def read(path, reader):
@@ -37,12 +46,24 @@ def read(path, reader):
                 or corners.shape != (6, 4, 3) or not np.isfinite(corners).all()
                 or len(labels) != len(set(labels))):
             raise ValueError("unexpected C3D schema")
+        h = r.header
+        if (r.point_scale != -1 or h.scale_factor != -1
+                or h.point_count != len(labels) or h.analog_count != 180
+                or h.analog_per_frame != 5 or r.get("POINT:DATA_START").uint16_value != h.data_block
+                or r.get("TRIAL:ACTUAL_START_FIELD") is not None
+                or r.get("TRIAL:ACTUAL_END_FIELD") is not None
+                or r.get("POINT:LONG_FRAMES") is not None):
+            raise ValueError("unexpected zero-based float payload schema")
+        count = zero_based_extent(h.first_frame, h.last_frame, r.get("POINT:FRAMES").uint16_value,
+                                  h.point_count, h.analog_count, h.data_block, path.stat().st_size)
         frames, xyz, force = [], [], []
-        for i, p, a in r.read_frames():
+        # c3d 0.6.0 derives an inclusive last index from POINT:FRAMES
+        # incorrectly for zero-based headers. All payload bytes are accounted for.
+        for i, p, a in islice(r.read_frames(), count):
             frames.append(i)
             xyz.append(p.copy())
             force.append(a[channels[:, 2]-1].copy())
-        if frames != list(range(r.first_frame, r.last_frame+1)):
+        if frames != list(range(count)) or stream.tell() != path.stat().st_size:
             raise ValueError("incomplete native clock")
     p, f = np.asarray(xyz, dtype=float), np.asarray(force, dtype=float)
     if p.shape != (len(frames), len(labels), 5) or f.shape != (len(frames), 6, 5):

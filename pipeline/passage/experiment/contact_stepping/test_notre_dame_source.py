@@ -1,7 +1,16 @@
 import numpy as np
 import pytest
 
-from pipeline.passage.experiment.contact_stepping.notre_dame_source import contact, excursion_bound
+from pipeline.passage.experiment.contact_stepping.notre_dame_source import contact, excursion_bound, zero_based_extent
+
+
+def test_zero_based_count_requires_exact_header_and_payload():
+    assert zero_based_extent(0, 644, 645, 49, 180, 12, 975712) == 645
+    for invalid in ((0, 645, 645, 49, 180, 12, 975712),
+                    (0, 644, 645, 49, 180, 12, 975712-1504),
+                    (0, 644, 645, 49, 180, 12, 975712+1504)):
+        with pytest.raises(ValueError, match="incomplete"):
+            zero_based_extent(*invalid)
 
 
 def test_excursion_bound_rejects_in_place_rotation_and_one_way_walk():
