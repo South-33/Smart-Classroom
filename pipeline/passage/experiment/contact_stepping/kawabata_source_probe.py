@@ -72,14 +72,19 @@ def run(freeze_path):
             raise ValueError("unexpected native rates")
         invalid = {k: int((~valid_rows(d[k][i],n)).sum()) for k in MARKERS}
         invalid = {k:v for k,v in invalid.items() if v}
-        f = np.stack([d["GRF"+str(j)][i][:,2] for j in range(1,9)],axis=1)
         raw = np.stack([d["GRFz"+str(j)][i] for j in range(1,9)],axis=1)
+        f = -raw
         cop = np.stack([d["COP"+str(j)][i] for j in range(1,9)],axis=1)
-        if f.shape != (n*ratio,8) or raw.shape != f.shape or cop.shape != (n*ratio,8,3):
-            raise ValueError("force/marker length mismatch")
-        active = f >= 20
-        if not np.isfinite(f).all() or not np.isfinite(raw).all() or not np.allclose(f[active],-raw[active],atol=1e-3):
-            raise ValueError("unexpected processed/raw vertical force sign")
+        if f.shape != (n*ratio,8) or cop.shape != (n*ratio,8,3) or not np.isfinite(f).all():
+            raise ValueError("invalid force/marker extent")
+        for j in range(1,9):
+            key = "GRF"+str(j)
+            if key not in d:
+                continue
+            processed = d[key][i][:,2]
+            active = processed >= 20
+            if processed.shape != (len(f),) or not np.isfinite(processed).all() or not np.allclose(processed[active],f[active,j-1],atol=1e-3):
+                raise ValueError("unexpected processed/raw vertical force sign")
         rows = screen(root[:,:3],scene,fps) if valid_rows(root,n).all() else []
         for row in rows:
             if row["pass_geometry"]:
