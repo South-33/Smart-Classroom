@@ -1,0 +1,80 @@
+{
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch07_20261125.json",
+  "manifest_sha256": "38301b6a1c7438cf622b4ec9bae3a6d470b6843335014c2037f93ae8aab2845a",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "fcbd6f0871121b782a2f3ea7075a5be22718e08b46c07ae5c379eb193c74d4fd",
+  "sessions": [
+    {
+      "session": "20261117_144406_04363397",
+      "review_sha256": "8640744e242136c2fbf8bf3cb8c6a64895654c209997fb1087f27155cfbd866f",
+      "safe_inspection_sha256": "78c8932a753b0bde5b9c360428246cf80c37a1c916671abc3496f98ea9c74c1f",
+      "review_media_sha256": "6c403a3da939e60a3dd7a1746fed74e21ef4543176f99c23fe4cc6612c1f907b",
+      "source_timing_sha256": "09669fea23fc893452e806737ff355e7e387b610c1ba5ce1f6a786a3f86895df",
+      "source_frames": 4500,
+      "source_elapsed_seconds": 299.844258,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 15.004456079996038,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_144406_04363397_blind.json",
+      "truth_sha256": "8caf4dda1cb023cfb0b68a2a57cf8c350cc9f8bca3cec0d00a49ccce0dbbb514",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.797,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "8d8929735c1c9d083c8094568e108ed8188704376962481002b7d196be81eacf",
+        "camera_B.samples.jsonl.gz": "883aabf6085755eacc8d5b02f0a7b0ea9c2518a64acb3e45684ccea7f1d1d96b",
+        "report.json": "a82b64687176edaf76d69667777c35ff5f479ecb687be18aa66844158cb7a743"
+      },
+      "boundary_sheet_sha256": "dcfaaf999524da3d030d4883db9f76ce9641e441bfa90de95bcafe41c35ac842",
+      "calibrated_exposure_eligible": true
+    },
+    {
+      "session": "20261117_145819_fa305142",
+      "review_sha256": "55eb65bfbc4e2aea56654f476303ea2ef61aef2dfba2c0d30d383f22422122ce",
+      "safe_inspection_sha256": "c692a17006d0a394640e8289de9938a87a3b2a59e4b605ec505b13631291a747",
+      "review_media_sha256": "b0800c3bc5ed51a01e1426b7b8ebbdfd9fa5890a299887c3c88f1c319062b288",
+      "source_timing_sha256": "8660c8f45fe78422c0f2304246aae84503c7833a01158823055f34ee982c5250",
+      "source_frames": 4499,
+      "source_elapsed_seconds": 299.800368,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 15.003317140691436,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_145819_fa305142_blind.json",
+      "truth_sha256": "5059dd0a3ee50975730cdb9b37ddb5d0e99c694c41055cad659bb74d5673667a",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.87,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "769f39f6637c7db7300f7c008882a7bcfef6f1c68825732461c655be0d021a9d",
+        "camera_B.samples.jsonl.gz": "7feb083d7ecc587692f42843d31a719edf8ea864f61d2f672d1f6d4b0eae038c",
+        "report.json": "12296a4d71dfe55c2f8214831473d92ad0a877e5185d1f099ca3b4ccb8fe3ed9"
+      },
+      "boundary_sheet_sha256": "e27e05c01f2b6216c1af9a8cb4ec48c598cd48268722a68abcb7296afd8b3bb4",
+      "calibrated_exposure_eligible": true
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 599.733332
+  },
+  "kind": "passage_nov17_confirmation_batch07_truth",
+  "schema_version": 1,
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_quiet_negatives",
+  "selection": "Next two unreviewed chronological geometry-present Nov 17 recordings from confirmation queue overlap audit; Nov 20 diagnostic sessions excluded.",
+  "queue_audit_sha256": "9208ae83c671d31f05d526dd2bf14d095b986da4dad4a3659c31fa024097749a",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "observed_hard_negative_activity": [],
+  "limits": [
+    "Independent full video reviews report both views usable, no visible people, no crossings, no uncertainty; F1-4498 retained in both, outside bounds not certified. Coordinator verified boundary sheets, source hashes and clock consistency, not another full review. Quiet exposure is not targeted hard-negative exposure or proof of attendance. Predictions unopened."
+  ]
+}
