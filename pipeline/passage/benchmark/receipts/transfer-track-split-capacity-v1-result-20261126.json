@@ -1,0 +1,339 @@
+{
+  "kind": "passage_track_split_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_unconditional_track_split_retain_uncertainty",
+  "reason": "Gap-only split fails close coverage and distractor budget; gap plus uncertain association matches privileged owner-change split coverage (39/40, close 11/12, five regained, zero lost) but increases unassigned endpoints from 51 to 124, exceeding 25% budget. Standalone negative endpoints grow 4 to 12. Neither qualifies a candidate; owner arm also exceeds distractor budget. These are not event FP counts.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-track-split-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "2e383e8da77ffd2854849399f5797b6ae9581a267051cd5f4395eefd544661b6",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/track-split-capacity-v1/result.json",
+  "result_sha256": "c074e9d5a2556586ca822f568cd4e16234e5fd5bf3db57344b4f8c02e19fd34a",
+  "helper_revision": "046a573940f2f7c9569cbdd7679f9218ebf50eae",
+  "helper_sha256": "4fbb5358095257713d0c04541d5dfaa78778e07fa9fdef0e0614e2b91a42edfe",
+  "summary": {
+    "baseline": {
+      "total": 34,
+      "close": 9,
+      "endpoints": 125,
+      "unassigned": 51,
+      "negative_endpoints": 4,
+      "recovered": 0,
+      "lost": 0,
+      "splits": 0
+    },
+    "gap": {
+      "total": 36,
+      "close": 9,
+      "endpoints": 199,
+      "unassigned": 123,
+      "negative_endpoints": 12,
+      "recovered": 2,
+      "lost": 0,
+      "splits": 37
+    },
+    "ambiguous": {
+      "total": 39,
+      "close": 11,
+      "endpoints": 203,
+      "unassigned": 124,
+      "negative_endpoints": 12,
+      "recovered": 5,
+      "lost": 0,
+      "splits": 39
+    },
+    "owner": {
+      "total": 39,
+      "close": 11,
+      "endpoints": 165,
+      "unassigned": 86,
+      "negative_endpoints": 4,
+      "recovered": 5,
+      "lost": 0,
+      "splits": 20
+    }
+  },
+  "changed_cases": [
+    {
+      "key": [
+        "train-00",
+        "counterflow"
+      ],
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 6233.46917
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 6233.46917
+        }
+      ],
+      "close": false,
+      "baseline": {
+        "both": [],
+        "endpoint_count": 2,
+        "unassigned": 0,
+        "negative_endpoints": 0
+      },
+      "arms": {
+        "gap": {
+          "both": [
+            0,
+            1
+          ],
+          "recovered": [
+            0,
+            1
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 1,
+              "tick": 58,
+              "reason": "two_missing_ticks"
+            },
+            {
+              "slot": "B",
+              "original_track": 2,
+              "tick": 50,
+              "reason": "two_missing_ticks"
+            }
+          ],
+          "endpoint_count": 6,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        },
+        "ambiguous": {
+          "both": [
+            0,
+            1
+          ],
+          "recovered": [
+            0,
+            1
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 1,
+              "tick": 58,
+              "reason": "two_missing_ticks"
+            },
+            {
+              "slot": "B",
+              "original_track": 2,
+              "tick": 50,
+              "reason": "two_missing_ticks"
+            }
+          ],
+          "endpoint_count": 6,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        },
+        "owner": {
+          "both": [
+            0,
+            1
+          ],
+          "recovered": [
+            0,
+            1
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 1,
+              "tick": 58,
+              "reason": "privileged_owner_change"
+            },
+            {
+              "slot": "B",
+              "original_track": 2,
+              "tick": 50,
+              "reason": "privileged_owner_change"
+            }
+          ],
+          "endpoint_count": 6,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4831.039086
+        },
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6331.039085
+        }
+      ],
+      "close": true,
+      "baseline": {
+        "both": [],
+        "endpoint_count": 4,
+        "unassigned": 2,
+        "negative_endpoints": 0
+      },
+      "arms": {
+        "gap": {
+          "both": [],
+          "recovered": [],
+          "lost": [],
+          "splits": [],
+          "endpoint_count": 4,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        },
+        "ambiguous": {
+          "both": [
+            0,
+            1
+          ],
+          "recovered": [
+            0,
+            1
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 163,
+              "tick": 33,
+              "reason": "uncertain_association"
+            }
+          ],
+          "endpoint_count": 6,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        },
+        "owner": {
+          "both": [
+            0,
+            1
+          ],
+          "recovered": [
+            0,
+            1
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 163,
+              "tick": 33,
+              "reason": "privileged_owner_change"
+            }
+          ],
+          "endpoint_count": 6,
+          "unassigned": 2,
+          "negative_endpoints": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-28",
+        "retreat"
+      ],
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6331.039085
+        }
+      ],
+      "close": false,
+      "baseline": {
+        "both": [],
+        "endpoint_count": 7,
+        "unassigned": 6,
+        "negative_endpoints": 0
+      },
+      "arms": {
+        "gap": {
+          "both": [],
+          "recovered": [],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 169,
+              "tick": 44,
+              "reason": "two_missing_ticks"
+            }
+          ],
+          "endpoint_count": 9,
+          "unassigned": 8,
+          "negative_endpoints": 0
+        },
+        "ambiguous": {
+          "both": [
+            0
+          ],
+          "recovered": [
+            0
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 169,
+              "tick": 33,
+              "reason": "uncertain_association"
+            },
+            {
+              "slot": "A",
+              "original_track": 169,
+              "tick": 44,
+              "reason": "two_missing_ticks"
+            }
+          ],
+          "endpoint_count": 11,
+          "unassigned": 9,
+          "negative_endpoints": 0
+        },
+        "owner": {
+          "both": [
+            0
+          ],
+          "recovered": [
+            0
+          ],
+          "lost": [],
+          "splits": [
+            {
+              "slot": "A",
+              "original_track": 169,
+              "tick": 33,
+              "reason": "privileged_owner_change"
+            }
+          ],
+          "endpoint_count": 9,
+          "unassigned": 7,
+          "negative_endpoints": 0
+        }
+      }
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 42,
+    "focused_tests": 2,
+    "original_endpoint_parity_scenes": 26
+  },
+  "next_action": "Do not treat uncertain continuation as proof of birth/loss. Test conditional continuation representation with uncertainty retained as an alternative, preserving original track observations and per-person temporal multiplicity; first establish held-family separability of real local transitions versus within-side fragmented controls using actual production tapes. Prefer a genuinely new observable trajectory/pose measurement or set-based temporal objective over another compressed graph ranker or gap/association threshold sweep. No training on real data. Require settled comparison with P065 and genuine returns, counterflow and continuous negative controls.",
+  "limits": "Consumed synthetic fold only. Margin .01 is a near-tie engineering criterion chosen after diagnostic inspection, not independent validation. Approximate bbox owner credit, artificial segment endpoints and unassigned endpoint counts are not settled events. Privileged owner split cannot be deployed. No classifier fit, new real truth, accuracy or production change. Catalog 04:41:08: 283 background 2FPS, zero periodic audits."
+}
