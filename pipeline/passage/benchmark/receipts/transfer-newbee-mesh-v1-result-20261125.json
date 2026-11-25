@@ -1,0 +1,85 @@
+{
+  "kind": "passage_newbee_native_mesh_probe",
+  "freeze_sha256": "6fd0c5c9367e3bbe10b87b6f61b451bd7357b6874c345174d85844e8f3c8e8ba",
+  "frames": 333,
+  "mapped_head_error_m": 2.132480599880018e-06,
+  "mapped_angle_error_deg": 0.0,
+  "mesh": {
+    "blender": "4.5.10 LTS",
+    "mesh_vertices": 8546,
+    "mapped_bones": 22,
+    "foot_vertices": [
+      105,
+      105
+    ]
+  },
+  "unique_meshes": 333,
+  "worker_result_sha256": "f302c41f288bbd2c33ff80384d0fe29192d464121cdc33224f8d9040021a6a4b",
+  "spec_sha256": "d0da9c8cfea2b460fdfd9e3710787984b72608850b6eda9b5c4ee92c02307e03",
+  "floor": {
+    "native_floor": {
+      "floor_m": 0.0,
+      "maximum_penetration_m": 0.033442795276641846,
+      "support_ticks": [
+        186,
+        210
+      ],
+      "contact_ticks": [
+        156,
+        199
+      ],
+      "longest_supported_hover_ticks": [
+        12,
+        5
+      ],
+      "passes": false
+    },
+    "permissive_floor": {
+      "floor_m": -0.023442795276641844,
+      "maximum_penetration_m": 0.010000000000000002,
+      "support_ticks": [
+        186,
+        210
+      ],
+      "contact_ticks": [
+        7,
+        14
+      ],
+      "longest_supported_hover_ticks": [
+        36,
+        35
+      ],
+      "passes": false
+    },
+    "necessary_floor_lower_m": 0.0010656598210334774,
+    "penetration_floor_upper_m": -0.023442795276641844
+  },
+  "strong_regional_pressure_diagnostics": [
+    [
+      {
+        "ticks": 49,
+        "min_z_m": 0.012507390230894089,
+        "max_z_m": 0.03697977587580681
+      },
+      {
+        "ticks": 86,
+        "min_z_m": -0.009572289884090424,
+        "max_z_m": 0.01321875024586916
+      }
+    ],
+    [
+      {
+        "ticks": 55,
+        "min_z_m": 0.014310812577605247,
+        "max_z_m": 0.03230942040681839
+      },
+      {
+        "ticks": 122,
+        "min_z_m": -0.027471302077174187,
+        "max_z_m": 0.018262630328536034
+      }
+    ]
+  ],
+  "decision": "reject_unscaled_mesh_contact",
+  "limits": "Unscaled CC0 mannequin; no participant morphology fit, no independent floor or absolute synchronization. Foot-weighted vertices are a sole proxy; heel/forefoot regions are approximate. Constant-floor bound is hypothetical, not a permitted root correction. No collision, sliding, visual or camera qualification."
+}

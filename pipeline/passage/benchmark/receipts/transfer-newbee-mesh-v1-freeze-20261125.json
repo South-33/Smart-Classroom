@@ -1,0 +1,51 @@
+{
+  "kind": "passage_newbee_native_mesh_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/newbee_mesh_probe.py",
+  "worker": "pipeline/passage/experiment/contact_stepping/newbee_mesh_worker.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-newbee-mesh-v1-result-20261125.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe",
+  "source_result": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+  "asset": "pipeline/passage/training/assets/human-motion/locomotion.glb",
+  "blender": "D:\\Project\\SmartCampus2\\.codex\\tools\\blender-4.5.10-windows-x64\\blender.exe",
+  "output": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/mesh-v1",
+  "revision": "0e3251959541f4805823a582e04255a09707e0fa",
+  "bindings": {
+    "helper_sha256": "0a9fffefed01fd7a42303d0db8f8fe2b714cfd3eacbab66cafa58bf79811cbbb",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/newbee_mesh_probe.py": "0a9fffefed01fd7a42303d0db8f8fe2b714cfd3eacbab66cafa58bf79811cbbb",
+      "pipeline/passage/experiment/contact_stepping/newbee_mesh_worker.py": "2193cad4cfa6d556f16e7fde35e1efafde31f953122fac0ab4b0fd676faa8a56",
+      "pipeline/passage/experiment/contact_stepping/test_newbee_mesh_probe.py": "74cef5291e856daacfe7e8ac893e3864a71d317fd43421e487813208fa097e11",
+      "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-freeze-20261125.json": "81c73268798b6d133a29f79c50179bb8ac8461162ca3384ac530f18438ec3bee",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json": "7afab805b9d4c39dadc98007f34558f877825753954bdd5ca89524f3d8caae94",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-rigid-v1-result-20261125.json": "b9bed54bc4fad7a4e6fe1ef18dab23fee02d46c45bc0e13f3a8f1425488c5e83",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline/passage/training/assets/human-motion/catalog.json": "7ac6d0a7fa89178d56f5f4d60a212e24784cc63f6d310984d3322e73bd70048f",
+      "pipeline/passage/training/assets/human-motion/LICENSE.txt": "67e65a88def1ce573211f5cac3f514014abeface8fe48309c010491186b3a89a",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/xsens.csv": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/insoles.csv": "8e405e4bdcf0d86cfc7202c63924ac3105bad8e2bbeb42e5ce6fea4beb1cfee8",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/labels.csv": "b141580e8eac223514b86d90a3243a79f553d32917f2db3e0962857506075195"
+    }
+  },
+  "target": "17 close same-direction FN and 17 duplicate/wrong-direction FP; downstream relevance only.",
+  "hypothesis": "Direct global segment poses can preserve native positions/rotations and support physically credible mesh contact without root or clock warp.",
+  "competing_explanation": "Unscaled mannequin morphology, inertial reconstruction, imperfect synchronization or axis convention may fail floor/contact despite exact segment reconstruction.",
+  "method": "Frozen first selected window rows 1870-2202 inclusive, yaw 135deg and 25cm arm translation. CC0 mannequin, unscaled rest shape, 22 mapped bones (L3 omitted); Xsens T-pose basis X forward/Y left/Z up, mannequin forward -Y/left +X, scalar-first native orientations. Use exact native timestamps and all 333 frames, no interpolation, source root or floor change. Measure actual evaluated Blender skin, not assigned transforms. Foot vertex majority foot/ball/leaf weights. Ground labels and positive normalized insole pressure determine per-foot support; heel and forefoot proxy diagnostics use >=0.5 normalized region pressure, not gate. Source-independent fixed floor bounds use entire mesh min Z and 90% support order statistic; no corrective placement.",
+  "gate": "Max head error <=2mm, angular error <=0.1deg; at native z=0 maximum penetration <=10mm, >=90% of supported ticks per foot within 20mm of ground and no more than six consecutive supported hover ticks. Hypothetical highest permissible horizontal floor is diagnostic only, not correction. Pass permits slide/clearance/visual investigation only. Fail rejects this mesh/representation, not source itself. Do not pick substitute window.",
+  "references": [
+    "https://doi.org/10.1038/s41597-022-01580-3",
+    "https://movella.my.site.com/XsensKnowledgebase/s/article/Xsens-Biomechanical-Model?language=en_US",
+    "https://base.xsens.com/s/article/MVNX-Version-4-File-Structure?language=en_US"
+  ],
+  "limits": [
+    "Unscaled mesh is not source participant morphology.",
+    "Insole pressure is independent of IMU but manual time synchronization and unknown physical floor remain.",
+    "Pressure-conditioned foot mesh height is not slide, full-body clearance or photometric fidelity.",
+    "No geometry scores from animated mesh opened; only asset rest structure and tests inspected."
+  ]
+}
