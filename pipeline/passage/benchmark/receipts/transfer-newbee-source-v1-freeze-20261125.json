@@ -1,0 +1,158 @@
+{
+  "kind": "passage_newbee_native_turn_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe",
+  "revision": "cc31266560f39b0ff77ebb0c3e76b7fd824a9926",
+  "dataset": {
+    "dataset_doi": "10.6084/m9.figshare.19834324.v1",
+    "license": "CC0",
+    "archive_url": "https://api.figshare.com/v2/file/download/35246209",
+    "archive_bytes": 35823913732,
+    "archive_entries": 417,
+    "transferred_bytes": 67327198,
+    "files": {
+      "xsens.csv": {
+        "member": "multi_modal_gait_database/data_set/courseC/id02/xsens.csv",
+        "bytes": 131878410,
+        "compressed_bytes": 56552309,
+        "crc32": "ed183873",
+        "sha256": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9"
+      },
+      "insoles.csv": {
+        "member": "multi_modal_gait_database/data_set/courseC/id02/insoles.csv",
+        "bytes": 23755126,
+        "compressed_bytes": 10538843,
+        "crc32": "9468f39c",
+        "sha256": "8e405e4bdcf0d86cfc7202c63924ac3105bad8e2bbeb42e5ce6fea4beb1cfee8"
+      },
+      "labels.csv": {
+        "member": "multi_modal_gait_database/data_set/courseC/id02/labels.csv",
+        "bytes": 2158705,
+        "compressed_bytes": 178273,
+        "crc32": "841cdda4",
+        "sha256": "b141580e8eac223514b86d90a3243a79f553d32917f2db3e0962857506075195"
+      }
+    },
+    "limits": "ZIP member CRC and local SHA-256 verified; full archive MD5 not checked."
+  },
+  "paper_doi": "10.1038/s41597-022-01580-3",
+  "bindings": {
+    "helper_sha256": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+      "pipeline/passage/experiment/contact_stepping/newbee_source_acquire.py": "04da14cd4aa441c49c0ba6f1ebca0a07309d1430f14338b9ba625068a21e207f",
+      "pipeline/passage/experiment/contact_stepping/test_newbee_source_probe.py": "0f8edc37b082b9df45ed53a2f9bdf14e831da7a9b2fa0552790bee0c969a0518",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/metadata.json": "736bf1d92d08de1b5f73caf5f5ca04a9d436aad6b87ab62dd2b4cd3fd3197fa1",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/xsens.csv": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/insoles.csv": "8e405e4bdcf0d86cfc7202c63924ac3105bad8e2bbeb42e5ce6fea4beb1cfee8",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/labels.csv": "b141580e8eac223514b86d90a3243a79f553d32917f2db3e0962857506075195"
+    }
+  },
+  "source_preflight": {
+    "frames": 18402,
+    "elapsed_ms": 306683.0,
+    "dt_ms": [
+      16.0,
+      17.0
+    ],
+    "complete_pose_fields": 161,
+    "complete_pressure_fields": 16,
+    "shared_processed_clock": true,
+    "supported_ticks": [
+      10811,
+      10809
+    ],
+    "windows": [
+      {
+        "label": "turn_around_counterclockwise",
+        "label_start": 1930,
+        "label_end": 2142,
+        "start": 1870,
+        "end": 2202,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_clockwise",
+        "label_start": 3823,
+        "label_end": 4029,
+        "start": 3763,
+        "end": 4089,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_counterclockwise",
+        "label_start": 5734,
+        "label_end": 5940,
+        "start": 5674,
+        "end": 6000,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_clockwise",
+        "label_start": 7620,
+        "label_end": 7820,
+        "start": 7560,
+        "end": 7880,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_counterclockwise",
+        "label_start": 9488,
+        "label_end": 9664,
+        "start": 9428,
+        "end": 9724,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_clockwise",
+        "label_start": 11267,
+        "label_end": 11404,
+        "start": 11207,
+        "end": 11464,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_counterclockwise",
+        "label_start": 13050,
+        "label_end": 13217,
+        "start": 12990,
+        "end": 13277,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_clockwise",
+        "label_start": 14832,
+        "label_end": 14990,
+        "start": 14772,
+        "end": 15050,
+        "eligible": true
+      },
+      {
+        "label": "turn_around_counterclockwise",
+        "label_start": 16559,
+        "label_end": 16761,
+        "start": 16499,
+        "end": 16821,
+        "eligible": true
+      }
+    ]
+  },
+  "target": "Qualify a new measured turn family for matched transfer/retreat controls. Downstream diagnostic pool 17 close same-direction FN and 17 duplicate/wrong-direction FP, not proven recoverable.",
+  "competing_explanation": "Even instrumented U-turns may be too wide/slow for a doorway; inertial drift, manual synchronization and floor/mesh mismatch may defeat rendering despite independent pressure.",
+  "method": "First archive-order Course C participant only. Complete contiguous independent turn label plus one second of native approach/departure on each side, no non-walk or adjacent turn labels in padding. Use all nine windows in chronological order, 24 rigid yaw angles in 15-degree increments, native Xsens pelvis origin in meters, same center placements and endpoint excursion >=0.55m as Kawabata. Compute interpolated crossing time on exact shared 16/17ms grid, no root/clock warp.",
+  "gate": "Matched center counts 2/2/0, clearance >=0.20m and containment for all three, 25cm return gap <=1.3s and transverse difference >=0.25m. All 23 segment position/quaternion fields and 16 normalized pressure channels finite; exact processed time parity and all pressure in [0,1]. Over 45cm crossing interval, at least 90% samples have at least one insole on-ground label with positive corresponding normalized pressure; both feet have support at least once. Choose first eligible window then yaw. Pass permits contact and mesh investigation only; if none, reject before rendering and pivot representation, not participant selection.",
+  "limits": [
+    "Source-only preflight inspected schema, time grid, labels and completeness; no geometry scores opened.",
+    "Independent foot pressure is not calibrated GRF, and dataset processed clocks are manually synchronized rather than absolute trigger verified. Inertial pelvis and segment origins are not measured floor or mesh surface.",
+    "All nine windows are consumed pilot; other participants remain unopened. No school footage or model outputs used."
+  ]
+}
