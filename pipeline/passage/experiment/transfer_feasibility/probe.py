@@ -5,20 +5,11 @@ Actor credit is used only to construct privileged rays and evaluate links.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 
 import numpy as np
 import shapely
 
-from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
-from pipeline.passage.training.classroom_scene import reference_classroom
-from pipeline.passage.training.crowd_motion import walkable_floor
-from pipeline.passage.training.source_binding import sha256_file as h
 
-OUT = P / 'experiment/transfer_feasibility/output/v1'
-FREEZE = P / 'benchmark/receipts/transfer-feasibility-v1-freeze-20261125.json'
-RESULT = OUT / 'result.json'
 RADIUS = .20  # original source plan's swept-disk qualification radius
 SPEED = 2.0  # generous ceiling from existing failure-reconstruction envelope
 STEP = .05  # radial sample interval, not an observation threshold
@@ -173,52 +164,3 @@ def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.):
             previous,j=map(int,parents[k][previous,j]); points.append(nodes[k][j])
         result[name]=verify_witness(rays,points[::-1],floor,doorway,state,ray_tolerance)
     return result
-
-
-def main():
-    if RESULT.exists(): raise FileExistsError(RESULT)
-    freeze=json.loads(FREEZE.read_bytes())
-    if h(Path(__file__))!=freeze['bindings']['helper_sha256']: raise ValueError('helper drift')
-    for path,digest in freeze['bindings']['files'].items():
-        if h(Path(path))!=digest: raise ValueError(f'input drift: {path}')
-    def load(key):
-        path=freeze[key]; return read_bound(Path(path),freeze['bindings']['files'][path])
-    role=load('role_result'); plan=load('plan'); v1=load('bearing_v1'); v2=load('bearing_v2')
-    history={tuple(c['binding']['key']):c['history'] for c in v1['cases']+v2['cases']}
-    rows={(r['group'],r['arm']):r for r in plan['rows'] if r['split']=='train'}
-    roles={(s['group'],s['arm']):s for s in role['scenes']}
-    if set(history)!=set(rows) or set(roles)!=set(rows) or len(rows)!=104: raise ValueError('scope differs')
-    scene,_=reference_classroom(); floor=walkable_floor(scene); doorway=(scene.doorway_min_x,scene.doorway_max_x)
-    OUT.mkdir(parents=True,exist_ok=True)
-    cases=[]
-    for key in map(tuple,freeze['cases']):
-        out=OUT/('-'.join(key)+'.json'); binding=dict(freeze_sha256=h(FREEZE),key=list(key))
-        if out.exists():
-            saved=json.loads(out.read_bytes())
-            if saved['binding']!=binding: raise ValueError('checkpoint binding differs')
-        else:
-            row=rows[key]; s=roles[key]; spec=read_bound(Path(row['spec_path']),row['spec_sha256'])
-            rays=exact_rays(s['records'],history[key],spec); oracle={tuple(e) for e in s['oracle']}; result=[]
-            for i,j in s['candidates']:
-                end=s['records'][i][0][2]*.125; start=s['records'][j][0][1]*.125
-                trace=[r for r in rays[i] if r[0]>end-WINDOW]+[r for r in rays[j] if r[0]<start+WINDOW]
-                w=witnesses(trace,floor,doorway)
-                direction='entry' if s['records'][j][0][0]==0 else 'exit'
-                result.append(dict(edge=[i,j],oracle=(i,j) in oracle,direction=direction,ray_count=len(trace),
-                                   desired_witness=direction+'_once' in w,no_cross_witness=bool({'inside_zero','outside_zero'}&w.keys()),
-                                   hypotheses=w))
-            saved=dict(binding=binding,records=s['records'],events=row['events'],edges=result)
-            publish(out,saved)
-        cases.append(saved)
-        print(key,[(e['edge'],e['oracle'],list(e['hypotheses'])) for e in saved['edges']],flush=True)
-    edges=[e for c in cases for e in c['edges']]
-    summary={str(oracle):dict(edges=sum(e['oracle']==oracle for e in edges),
-                              desired=sum(e['oracle']==oracle and e['desired_witness'] for e in edges),
-                              no_cross=sum(e['oracle']==oracle and e['no_cross_witness'] for e in edges),
-                              both=sum(e['oracle']==oracle and e['desired_witness'] and e['no_cross_witness'] for e in edges))
-             for oracle in (True,False)}
-    publish(RESULT,dict(summary=summary,cases=cases,bindings=freeze['bindings']))
-    print(json.dumps(summary,indent=2),flush=True)
-
-
-if __name__=='__main__': main()

@@ -1,17 +1,9 @@
 """Fixed physical-width ray regions, rather than exact measured center rays."""
-import json
-from pathlib import Path
 
 import numpy as np
 import shapely
 
-from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
 from pipeline.passage.experiment.transfer_feasibility import probe, count_bound
-from pipeline.passage.training.source_binding import sha256_file as h
-
-OUT=P/'experiment/transfer_feasibility/output/tube-v1'
-FREEZE=P/'benchmark/receipts/transfer-feasibility-tube-v1-freeze-20261125.json'
-RESULT=OUT/'result.json'
 
 
 def grid_nodes(floor):
@@ -47,40 +39,3 @@ def evaluate(scene,history,events,floor,doorway,grid):
                           desired_witness=direction+'_once' in w,
                           no_cross_witness=bool({'inside_zero','outside_zero'}&w.keys()),hypotheses=w))
     return count_bound.evaluate(records,edges,oracle,events)
-
-
-def main():
-    if RESULT.exists(): raise FileExistsError(RESULT)
-    f=json.loads(FREEZE.read_bytes())
-    if h(Path(__file__))!=f['bindings']['helper_sha256']: raise ValueError('helper drift')
-    for path,digest in f['bindings']['files'].items():
-        if h(Path(path))!=digest: raise ValueError(f'input drift: {path}')
-    def load(key):
-        path=f[key]; return read_bound(Path(path),f['bindings']['files'][path])
-    role=load('role_result'); plan=load('plan'); v1=load('bearing_v1'); v2=load('bearing_v2'); old=load('count_result')
-    history={tuple(c['binding']['key']):c['history'] for c in v1['cases']+v2['cases']}
-    rows={(r['group'],r['arm']):r for r in plan['rows'] if r['split']=='train'}
-    roles={(s['group'],s['arm']):s for s in role['scenes']}
-    old_cases={tuple(c['binding']['key']):c for c in old['cases']}
-    scene,_=probe.reference_classroom(); floor=probe.walkable_floor(scene); doorway=(scene.doorway_min_x,scene.doorway_max_x); grid=grid_nodes(floor)
-    OUT.mkdir(parents=True,exist_ok=True)
-    cases=[]
-    for key in map(tuple,f['cases']):
-        row=rows[key]; s=roles[key]; prior=old_cases[key]; out=OUT/('-'.join(key)+'.json'); binding=dict(freeze_sha256=h(FREEZE),key=list(key))
-        if out.exists():
-            saved=json.loads(out.read_bytes())
-            if saved['binding']!=binding: raise ValueError('checkpoint binding differs')
-        else:
-            # Preserve the exact event clock and original candidate graph.
-            result=evaluate(s,history[key],row['events'],floor,doorway,grid)
-            saved=dict(binding=binding,exact=prior['exact']['score'],observed=prior['observed']['score'],tube=result)
-            publish(out,saved)
-        cases.append(saved)
-        print(key,saved['exact'],saved['observed'],saved['tube']['score'],flush=True)
-    summary={k:{name:sum((c[k]['score'] if k=='tube' else c[k])[name] for c in cases)
-                for name in ('tp','fp','fn','correct_links','wrong_links','count_exact')} for k in ('exact','observed','tube')}
-    publish(RESULT,dict(summary=summary,cases=cases,grid_points=len(grid),bindings=f['bindings']))
-    print(json.dumps(summary,indent=2),flush=True)
-
-
-if __name__=='__main__': main()
