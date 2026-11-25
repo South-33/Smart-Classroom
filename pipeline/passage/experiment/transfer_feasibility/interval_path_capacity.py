@@ -15,6 +15,7 @@ from pipeline.passage.experiment.transfer_feasibility.detector_evidence import D
 from pipeline.passage.experiment.transfer_feasibility.observed_transition_intervals import intervals
 from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json
 from pipeline.passage.experiment.transfer_feasibility.weak_episodes import local_episodes, pairs, diagnose
+from pipeline.passage.training.runtime_tape import CameraSample
 from pipeline.passage.training.source_binding import sha256_file
 
 
@@ -26,7 +27,19 @@ class LocalPath:
     resources: tuple[int, ...]
 
 
-def paths(tape, frames, episodes):
+@dataclass(frozen=True)
+class ResourceFrame:
+    """All observed rows at a camera tick, in the interval resource namespace.
+
+    A raw row and its matched track row share a resource ID but retain their
+    own geometry. Unconfirmed raw rows and empty processed ticks are retained.
+    """
+    sample: CameraSample
+    raw: tuple[tuple[int, dict], ...]
+    tracked: tuple[tuple[int, dict], ...]
+
+
+def paths_with_frames(tape, frames, episodes):
     """Keep tracks and persistent raw paths as competing hypotheses.
 
     Same-tick one-to-one backed detector rows alias the track resource.
@@ -39,6 +52,7 @@ def paths(tape, frames, episodes):
         by_track[r['slot_id'],r['local_track_id']].append(i)
         by_tick[r['slot_id'],r['frame_index']].append(i)
     alias, raw_track = {}, {}
+    resource_frames = []
     next_id = len(tape.observations)
     for f in frames:
         slot, tick = f.sample.slot_id, f.sample.frame_index
@@ -55,6 +69,9 @@ def paths(tape, frames, episodes):
             else:
                 alias[key] = next_id
                 next_id += 1
+        resource_frames.append(ResourceFrame(f.sample,
+            tuple((alias[slot,tick,j],row) for j,row in enumerate(f.rows)),
+            tuple((i,tape.observations[i]) for i in tracked)))
     result = []
     seen = set()
 
@@ -92,7 +109,12 @@ def paths(tape, frames, episodes):
         occupied = {r['frame_index'] for r,_ in obs}
         obs.extend(rows[0] for tick,rows in ticks.items() if tick not in occupied and len(rows)==1)
         append(obs[0][0]['camera_role'],'extended_track',obs)
-    return original,tuple(result)
+    return original,tuple(result),tuple(resource_frames)
+
+
+def paths(tape, frames, episodes):
+    original,combined,_=paths_with_frames(tape,frames,episodes)
+    return original,combined
 
 
 @dataclass(frozen=True)

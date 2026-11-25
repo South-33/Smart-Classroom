@@ -1,0 +1,47 @@
+{
+  "kind": "passage_resource_frame_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_shared_interval_resource_frames",
+  "reason": "Next joint multiplicity diagnostic requires every observed row, not only persistent local paths. Expose all raw and tracked rows with the same unique resource IDs already assigned during interval path construction; retain original row geometry and empty clocks. Avoid reopening tapes, recomputing aliases and separately joining raw/track audit credit. 514 raw resources have no persistent path and are now directly accessible, not automatically counted. No duplicate dataset.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-reciprocal-null-capacity-v1-freeze-20261126.json": "4e1351eee0cad253b4645b7657771e68358966d0a694d672636cbfdeac9aeafc",
+    "pipeline/passage/benchmark/receipts/transfer-paired-retreat-preflight-v1-result-20261126.json": "abf25a2efdfe7ac4800668b1e8988d7595c667f9d054f3d82ab555cd974bd57b",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-retreat-preflight-v1/simultaneous-conflict-evidence.json": "5fe60648c70a1897694358577c602b80dc98808c504c660461df3fac38335fd1",
+    "pipeline/passage/experiment/transfer_feasibility/output/paired-retreat-preflight-v1/resource-frame-workflow-qualification.json": "95b2141a295c59ffc28b52084cc305121a15834de8a70fb4521d1c33ce361b3f",
+    "pipeline/passage/experiment/transfer_feasibility/interval_path_capacity.py": "783855d61dc80e3e1eb8cb64501689ddfb03286ca6216dc9376e3131b1b10abb",
+    "pipeline/passage/experiment/transfer_feasibility/interval_set_evidence.py": "a3ffdf7abe735632ecc38870558252384274635a4123388c5afbee58f3d6d01a",
+    "pipeline/passage/experiment/transfer_feasibility/test_interval_path_capacity.py": "87fd640fc73b7d11bece6e7cfd6a3fd2c98f866819c65610e25589071e5b6133",
+    "pipeline/passage/experiment/transfer_feasibility/test_interval_set_evidence.py": "065ea103c818860e64380e70e118652ed69153d5a652e2ec5deaed1b755df4a6"
+  },
+  "trial": {
+    "scenes": 104,
+    "paths": 1245,
+    "proposals": 2140,
+    "ticks": 18512,
+    "raw_rows": 24272,
+    "track_rows": 20748,
+    "aliased_raw_rows": 20748,
+    "raw_rows_without_path": 514,
+    "empty_raw_ticks": 3872,
+    "empty_track_ticks": 5217,
+    "oracle": 154,
+    "positive_sets": 885,
+    "legacy_seconds": 7.9112341000000015,
+    "unified_seconds": 5.23434530000668,
+    "exact_parity": true,
+    "prior_conflict_summary": {
+      "scenes": 20,
+      "conflict_ticks": 116,
+      "same_role_visible_scenes": 20,
+      "same_role_visible_ticks": 109,
+      "same_role_raw_scenes": 13,
+      "same_role_raw_ticks": 45,
+      "same_role_tracked_scenes": 1,
+      "same_role_tracked_ticks": 2
+    },
+    "focused_tests_passed": 12
+  },
+  "rerun": "Load the bound reciprocal-null freeze and construct IntervalEvidence(f). Read each scene once; observed.frames contains ResourceFrame(sample,raw,tracked) with (resource_id,row) tuples. audit_frames(scene,observed) separately returns per-row raw/track credits and visible actors. Compare historical paths/candidates (helper at f910b52c) by all fields and resource IDs; independently rebuild legacy frame indices from original tape order and deterministic one-to-one IoU>=.5 aliasing, compare each row and raw/track credits from separate audit_credit calls. Compare all 104 scenes, full original oracle and latent target counts; reproduce all 116 saved conflict ticks against the source-bound diagnosis. Time previous two reads and independent reconstruction/credit joins against one shared read and batched join, excluding parity checks. Run dev.ps1 test on test_interval_path_capacity.py and test_interval_set_evidence.py.",
+  "adoption": "Use observed.frames directly with observed.local/proposals for simultaneous distinct-instance resource accounting. Each raw row has one unique ID, same-tick matched track aliases that ID; geometry-specific credit must remain separate. All short/unconfirmed rows and empty ticks retained; no actor or physical-side inference in frame data. Bind current helper and test hashes for new runs, keep historical receipts unchanged and use original revision to reproduce old runs.",
+  "limits": "Paired warm-process timing of 104 scene reads, path and candidate reconstruction, resource indexing and frame credit joins, legacy first; excludes independent parity checks and oracle target computation. No inference, fit or real evaluation. Prior raw/track aliases use IoU proxy, not identity. Raw rows absent from persistent paths are exposed, not accepted as people or events."
+}

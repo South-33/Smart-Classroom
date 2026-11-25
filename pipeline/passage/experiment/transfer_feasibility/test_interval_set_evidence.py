@@ -5,10 +5,11 @@ import torch
 
 from pipeline.passage.experiment.transfer_feasibility.interval_set_evidence import (
     ConflictRecurrence, LogPartition, positive_sets, padded, set_scores, features,
-    bridge_options, pure_bridges, path_credits, eligible, eligible_from_credit,
+    bridge_options, pure_bridges, path_credits, eligible, eligible_from_credit, frame_credits,
 )
-from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, candidates
+from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, ResourceFrame, candidates
 from pipeline.passage.benchmark.track_audit_snapshot import audit_credit
+from pipeline.passage.training.runtime_tape import CameraSample
 
 
 def test_exact_sets_null_conflicts_and_latent_assignment_dedup():
@@ -81,3 +82,15 @@ def test_path_credit_batch_keeps_alternative_boxes_not_just_resource_ids():
     local=(a,b)
     assert path_credits(local,boxes)==tuple(tuple(audit_credit(p.rows,boxes)) for p in local)==(('a',),('b',))
     assert eligible(local,[],boxes,[])==eligible_from_credit([],path_credits(local,boxes),[])=={}
+
+
+def test_frame_credit_keeps_geometry_specific_aliases_and_visible_without_rows():
+    raw=dict(camera_role='inside',frame_index=0,bbox=[0,0,10,10])
+    tracked=dict(camera_role='inside',frame_index=0,bbox=[10,0,20,10])
+    frames=(ResourceFrame(CameraSample('A','inside',0.,0),((0,raw),),((0,tracked),)),
+            ResourceFrame(CameraSample('A','inside',125.,1),(),()))
+    boxes=[dict(role='inside',source_frame=t,actor_id=a,bbox=b) for t,a,b in
+           [(0,'a',raw['bbox']),(0,'b',tracked['bbox']),(1,'a',raw['bbox']),(1,'b',None)]]
+    first,second=frame_credits(frames,boxes)
+    assert first.raw==('a',) and first.tracked==('b',) and first.visible==('a','b')
+    assert second.raw==second.tracked==() and second.visible==('a',)

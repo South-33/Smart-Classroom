@@ -4,7 +4,7 @@ No cross-camera appearance or actor input. Synthetic actor credit is used
 only to define the numerator during fitting and to diagnose oracle coverage.
 Whole-clip decoding is a development test, not a streaming implementation.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 import numpy as np
@@ -12,7 +12,7 @@ import torch
 
 from pipeline.passage.benchmark.track_audit_snapshot import audit_credit
 from pipeline.passage.experiment.transfer_feasibility.detector_evidence import DetectorEvidence
-from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, paths, candidates, allocate
+from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, ResourceFrame, paths_with_frames, candidates, allocate
 from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json, unique_index
 from pipeline.passage.experiment.transfer_feasibility.weak_episodes import local_episodes
 
@@ -243,12 +243,34 @@ class IntervalScene:
     tape_sha256: str
     local: tuple[LocalPath, ...]
     proposals: tuple[Candidate, ...]
+    frames: tuple[ResourceFrame, ...]
 
     def bridges(self):
         return bridge_options(self.local,self.proposals)
 
     def features(self):
         return features(self.local,self.proposals,dict(inside=(320,240),outside=(320,240)))
+
+
+@dataclass(frozen=True)
+class FrameCredit:
+    """Privileged labels in the same row order as a ResourceFrame."""
+    raw: tuple[str | None, ...]
+    tracked: tuple[str | None, ...]
+    visible: tuple[str, ...]
+
+
+def frame_credits(frames, boxes):
+    """One credit join for all rows; aliased geometry keeps separate labels."""
+    visible=defaultdict(list)
+    for r in boxes:
+        if r['bbox'] is not None:
+            visible[r['role'],r['source_frame']].append(r['actor_id'])
+    credit=iter(audit_credit([r for f in frames for _,r in (*f.raw,*f.tracked)],boxes))
+    return tuple(FrameCredit(tuple(next(credit) for _ in f.raw),
+                             tuple(next(credit) for _ in f.tracked),
+                             tuple(sorted(visible[f.sample.camera_role,f.sample.frame_index])))
+                 for f in frames)
 
 
 class IntervalEvidence:
@@ -277,7 +299,9 @@ class IntervalEvidence:
 
     def read(self,s):
         tape,frames=self._by_key[s.key].read(s)
-        _,local=paths(tape,frames,local_episodes(tape,frames))
+        _,local,resource_frames=paths_with_frames(tape,frames,local_episodes(tape,frames))
+        if sorted(i for f in resource_frames for i,_ in f.tracked)!=list(range(len(tape.observations))):
+            raise ValueError('track resource clock differs')
         proposals=tuple(candidates(local))
         sizes={}
         for r in tape.observations:
@@ -289,12 +313,17 @@ class IntervalEvidence:
             raise ValueError('unexpected raster')
         if len(proposals)!=self._old[s.key]['arms']['combined']['proposals']:
             raise ValueError('prior proposal parity differs: '+str(s.key))
-        return IntervalScene(s.key,s.tape_sha256,local,proposals)
+        return IntervalScene(s.key,s.tape_sha256,local,proposals,resource_frames)
 
     def audit(self,s,observed):
         if observed.key!=s.key or observed.tape_sha256!=s.tape_sha256:
             raise ValueError('interval scene provenance differs')
         return path_credits(observed.local,self.cohort.audit(s)['boxes'])
+
+    def audit_frames(self,s,observed):
+        if observed.key!=s.key or observed.tape_sha256!=s.tape_sha256:
+            raise ValueError('interval scene provenance differs')
+        return frame_credits(observed.frames,self.cohort.audit(s)['boxes'])
 
     def targets(self,s,observed,credits,truth):
         if observed.key!=s.key or observed.tape_sha256!=s.tape_sha256:

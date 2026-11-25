@@ -1,6 +1,6 @@
 from pipeline.passage.experiment.transfer_feasibility.detector_evidence import DetectorFrame
 from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import (
-    Candidate, LocalPath, allocate, candidates, paths,
+    Candidate, LocalPath, allocate, candidates, paths, paths_with_frames,
 )
 from pipeline.passage.experiment.transfer_feasibility.weak_episodes import local_episodes
 from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape
@@ -29,6 +29,19 @@ def test_mixed_backing_does_not_merge_confirmed_tracks():
     original,combined=paths(tape,frames,local_episodes(tape,frames))
     assert len(original)==2 and len(combined)==3
     assert combined[-1].kind=='detector' and combined[-1].resources==(0,2,1)
+
+
+def test_resource_frames_keep_unconfirmed_duplicates_and_empty_ticks():
+    tape=RuntimeTape((dict(row(0),slot_id='A',local_track_id=4),))
+    raw=(row(0,box=(1,0,11,10)),row(0,box=(1,0,11,10)))
+    frames=[DetectorFrame(CameraSample('A','inside',0.,0),raw),
+            DetectorFrame(CameraSample('A','inside',125.,1),())]
+    original,combined,indexed=paths_with_frames(tape,frames,local_episodes(tape,frames))
+    assert original==combined and len(combined)==1
+    assert indexed[0].raw==((0,raw[0]),(1,raw[1]))
+    assert indexed[0].tracked==((0,tape.observations[0]),)
+    assert indexed[0].raw[0][1]['bbox']!=indexed[0].tracked[0][1]['bbox']
+    assert indexed[1].sample==frames[1].sample and indexed[1].raw==indexed[1].tracked==()
 
 
 def test_intervals_handle_overlap_and_gap_without_near_event_anchors():
