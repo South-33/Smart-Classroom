@@ -1,0 +1,64 @@
+{
+    "kind":  "passage_newbee_global_contact_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_global_contact_preflight",
+    "reason":  "Both legs pass optimistic floor, support, shared-material continuity, exact limb length, ankle/knee displacement and rotation gates; correction speed alone exceeds 0.5m/s (0.514855/0.521597). Reject fixed-budget joint-rotation optimizer; no actual corrected mesh evaluated.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-newbee-global-contact-v1-freeze-20261126.json",
+    "freeze_sha256":  "448b3fcc2e07443a26a518700577b885a4ee96d267b27b9ee4b9353a2e647fe4",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/global-contact-result.json",
+    "result_sha256":  "c68b1e2fa017311c0bdfc1cf90459ea91d96f8d2826cb5ce20eca11495f7aa1b",
+    "helper_revision":  "5a417c2b737a61ad39d0b3db43f9f1894b8a4918",
+    "helper_sha256":  "5bd8febc2604584abff62e21128da5e70f1d1083fad425cb334a864a3caa331e",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  2,
+                         "bound_files":  36
+                     },
+    "frames":  333,
+    "torch_version":  "2.14.1+cu130",
+    "device":  "cpu",
+    "legs":  {
+                 "Left":  {
+                              "objective":  2.4687311308356867,
+                              "max_length_error_m":  5.2735593669694936E-15,
+                              "max_ankle_displacement_m":  0.030794459478964,
+                              "max_horizontal_m":  0.02939683502333306,
+                              "max_knee_displacement_m":  0.02837183239924786,
+                              "max_angle_deg":  4.23349808212428,
+                              "max_correction_speed_m_s":  0.5148554363088603,
+                              "optimistic_contact":  {
+                                                         "min_z_m":  -0.008548565668494717,
+                                                         "support_ticks":  186,
+                                                         "support_fraction":  0.989247311827957,
+                                                         "intervals":  179,
+                                                         "continuity_fraction":  0.9385474860335196,
+                                                         "longest_bad_ticks":  2,
+                                                         "longest_bad_intervals":  3,
+                                                         "passed":  true
+                                                     },
+                              "passed":  false
+                          },
+                 "Right":  {
+                               "objective":  4.37151762152982,
+                               "max_length_error_m":  4.0523140398818214E-15,
+                               "max_ankle_displacement_m":  0.03090017257928135,
+                               "max_horizontal_m":  0.02917068016965984,
+                               "max_knee_displacement_m":  0.0415879979288829,
+                               "max_angle_deg":  5.58200870255605,
+                               "max_correction_speed_m_s":  0.5215968234628433,
+                               "optimistic_contact":  {
+                                                          "min_z_m":  -0.009252640834762758,
+                                                          "support_ticks":  210,
+                                                          "support_fraction":  0.9904761904761905,
+                                                          "intervals":  204,
+                                                          "continuity_fraction":  0.9068627450980392,
+                                                          "longest_bad_ticks":  2,
+                                                          "longest_bad_intervals":  4,
+                                                          "passed":  true
+                                                      },
+                               "passed":  false
+                           }
+             },
+    "next":  "Close this fixed-budget translation authoring trial, no optimizer restart or threshold sweep. Prefer evidence from a complete independently contact-authored motion family or an observable cue on existing qualified synthetic data that can be tested without solving physical skin reconstruction. Return and close-walker controls, counterflow and continuous occupied negatives remain separate requirements.",
+    "limits":  "One nonconvex soft-penalty solve, not global optimum or mathematical impossibility; exact limb lengths are per-tick source lengths, not independent anatomical calibration. No actual corrected skin, pressure distribution, collision, dynamic balance, natural gait, installed views or real accuracy. No transfer candidate. Retire trial helper and test after strict verification; exact bytes recoverable at helper revision."
+}
