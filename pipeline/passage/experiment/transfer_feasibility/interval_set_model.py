@@ -26,24 +26,82 @@ from pipeline.passage.training.source_binding import sha256_file
 LIMIT = 100_000
 
 
-def feasible_sets(proposals, limit=LIMIT):
-    """Enumerate all independent sets once, including empty, with a hard cap."""
-    masks = [sum(1 << j for j,q in enumerate(proposals) if not p.capacity.isdisjoint(q.capacity)) | (1 << i)
-             for i,p in enumerate(proposals)]
-    result = []
+class ConflictRecurrence:
+    """Compile an exact independent-set partition into a shared decision DAG.
 
-    def visit(remaining, chosen):
-        if len(result)>=limit:
-            raise OverflowError('exact feasible set budget exceeded')
-        result.append(chosen)
-        while remaining:
-            bit=remaining & -remaining
-            i=bit.bit_length()-1
-            remaining ^= bit
-            visit(remaining & ~masks[i], chosen+(i,))
+    Each node partitions on one proposal. Exclusion removes that proposal;
+    inclusion also removes every conflicting proposal. The empty state has
+    weight one. Equivalent remaining masks share a node, never a set weight.
+    """
+    def __init__(self, proposals, limit=LIMIT):
+        self.n=len(proposals)
+        masks=[sum(1<<j for j,q in enumerate(proposals) if not p.capacity.isdisjoint(q.capacity)) | (1<<i)
+               for i,p in enumerate(proposals)]
+        memo={0:0}; nodes=[(-1,0,0)]; depth=[0]; counts=[1]; sizes=[0]
 
-    visit((1<<len(proposals))-1,())
-    return result
+        def visit(mask):
+            if mask in memo:
+                return memo[mask]
+            if len(nodes)>=limit:
+                raise OverflowError('exact conflict recurrence state budget exceeded')
+            i=max((j for j in range(self.n) if mask & (1<<j)),
+                  key=lambda j:(mask & masks[j]).bit_count())
+            a=visit(mask & ~(1<<i)); b=visit(mask & ~masks[i])
+            if len(nodes)>=limit:
+                raise OverflowError('exact conflict recurrence state budget exceeded')
+            idx=len(nodes); memo[mask]=idx
+            nodes.append((i,a,b)); depth.append(1+max(depth[a],depth[b]))
+            counts.append(counts[a]+counts[b]); sizes.append(max(sizes[a],1+sizes[b]))
+            return idx
+
+        self.root=visit((1<<self.n)-1)
+        self.states=len(nodes)
+        self.count=counts[self.root]; self.max_events=sizes[self.root]
+        self.nodes=nodes
+        levels=np.asarray(depth); data=np.asarray(nodes,dtype=np.int64)
+        self.layers=[]
+        for d in range(1,max(depth)+1):
+            ids=np.flatnonzero(levels==d)
+            self.layers.append((ids,*data[ids].T))
+
+    def values(self, logits, maximum=False):
+        values=np.zeros(self.states,dtype=np.float64)
+        for ids,i,a,b in self.layers:
+            left,right=values[a],values[b]+logits[i]
+            values[ids]=np.maximum(left,right) if maximum else np.logaddexp(left,right)
+        return values
+
+    def map(self, logits):
+        values=self.values(logits,maximum=True)
+        chosen=[]; node=self.root
+        while node:
+            i,a,b=self.nodes[node]
+            if values[b]+logits[i]>values[a]:
+                chosen.append(i); node=b
+            else:
+                node=a
+        return tuple(sorted(chosen))
+
+
+class LogPartition(torch.autograd.Function):
+    """Exact reverse-mode derivative of the compiled CPU log partition."""
+    @staticmethod
+    def forward(ctx, logits, graph):
+        z=logits.detach().numpy().astype(np.float64)
+        values=graph.values(z)
+        ctx.graph,ctx.z,ctx.values=graph,z,values
+        return logits.new_tensor(values[graph.root])
+
+    @staticmethod
+    def backward(ctx, upstream):
+        graph,z,v=ctx.graph,ctx.z,ctx.values
+        adj=np.zeros(graph.states); adj[graph.root]=1.
+        grad=np.zeros(graph.n)
+        for ids,i,a,b in reversed(graph.layers):
+            left=adj[ids]*np.exp(v[a]-v[ids])
+            right=adj[ids]*np.exp(v[b]+z[i]-v[ids])
+            np.add.at(adj,a,left); np.add.at(adj,b,right); np.add.at(grad,i,right)
+        return upstream*upstream.new_tensor(grad),None
 
 
 def eligible(local, proposals, boxes, truth):
@@ -146,16 +204,16 @@ def prepare(f):
         control=cohort.control(s); truth=control['truth']
         # Build all anonymous candidates and features before reading audit credit.
         x=features(local,proposals,sizes)
-        sets=feasible_sets(proposals)
+        graph=ConflictRecurrence(proposals)
         edges=eligible(local,proposals,cohort.audit(s)['boxes'],truth)
         positive,count=positive_sets(edges,proposals)
-        mask=torch.tensor([v in positive for v in sets],dtype=torch.bool)
         expected=old[s.key]['arms']['combined']
-        if len(proposals)!=expected['proposals'] or count!=expected['matched'] or int(mask.sum())!=len(positive):
+        if len(proposals)!=expected['proposals'] or count!=expected['matched']:
             raise ValueError('prior oracle parity differs: '+str(s.key))
         result.append(dict(key=s.key,fold=s.fold,close=bool(control['close_witnesses']),truth=truth,
-                           p065=control['scores'],proposals=proposals,sets=sets,indices=padded(sets,len(proposals)),
-                           positive=mask,x=torch.from_numpy(x),oracle=count))
+                           p065=control['scores'],proposals=proposals,graph=graph,
+                           positive=positive,indices=padded(sorted(positive),len(proposals)),
+                           x=torch.from_numpy(x),oracle=count))
     return result
 
 
@@ -175,8 +233,7 @@ def fit_fold(cases,fold,settings):
             for i in group:
                 c=train[int(i)]
                 z=model((c['x']-mean)/scale).flatten()
-                scores=set_scores(z,c['indices'])
-                terms.append(torch.logsumexp(scores,0)-torch.logsumexp(scores[c['positive']],0))
+                terms.append(LogPartition.apply(z,c['graph'])-torch.logsumexp(set_scores(z,c['indices']),0))
             loss=torch.stack(terms).mean()
             loss.backward();optimizer.step();total+=float(loss.detach())*len(group)
         losses.append(total/len(train))
@@ -185,15 +242,14 @@ def fit_fold(cases,fold,settings):
     with torch.no_grad():
         for c in test:
             z=model((c['x']-mean)/scale).flatten()
-            scores=set_scores(z,c['indices']); index=int(scores.argmax())
-            chosen=c['sets'][index]
+            chosen=c['graph'].map(z.numpy())
             events=[dict(direction=c['proposals'][j].direction,
                          timestamp_ms=(c['proposals'][j].lo_ms+c['proposals'][j].hi_ms)/2,
                          emitted_at_ms=11000.,settlement='paired') for j in chosen]
             scored=score(dict(events=events),c['truth'],'/'.join(c['key']))
             out.append(dict(key=list(c['key']),fold=fold,close=c['close'],truth=c['truth'],p065=c['p065'],
                             scores=scored,events=events,selected=list(chosen),logits=z.tolist(),
-                            selected_positive=bool(c['positive'][index]),oracle=c['oracle']))
+                            selected_positive=chosen in c['positive'],oracle=c['oracle']))
     return dict(fold=fold,losses=losses,cases=out)
 
 
@@ -220,12 +276,13 @@ def run(path):
     try:
         cases=prepare(f)
     except OverflowError as exc:
-        result=dict(freeze_sha256=digest,bindings=f['bindings'],decision='exact_enumeration_budget_failed',reason=str(exc))
+        result=dict(freeze_sha256=digest,bindings=f['bindings'],decision='exact_recurrence_budget_failed',reason=str(exc))
     else:
         counts=dict(scenes=len(cases),proposals=sum(len(c['proposals']) for c in cases),
-                    feasible_sets=sum(len(c['sets']) for c in cases),max_sets=max(len(c['sets']) for c in cases),
-                    max_events=max(max(map(len,c['sets'])) for c in cases),
-                    positive_sets=sum(int(c['positive'].sum()) for c in cases),
+                    feasible_sets=sum(c['graph'].count for c in cases),max_sets=max(c['graph'].count for c in cases),
+                    states=sum(c['graph'].states for c in cases),max_states=max(c['graph'].states for c in cases),
+                    max_events=max(c['graph'].max_events for c in cases),
+                    positive_sets=sum(len(c['positive']) for c in cases),
                     oracle=sum(c['oracle'] for c in cases),prepare_seconds=time.perf_counter()-start)
         print(json.dumps(counts),flush=True)
         if counts['oracle']!=154 or counts['proposals']!=2140:
