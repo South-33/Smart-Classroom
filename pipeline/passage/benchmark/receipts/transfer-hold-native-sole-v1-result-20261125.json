@@ -1,0 +1,156 @@
+{
+  "kind": "passage_hold_native_sole_audit",
+  "bindings": {
+    "helper_sha256": "e371feecd2cc329cd8d2e5baffc67a114808fbd7c8dfc760ebba26fab990103b",
+    "freeze_sha256": "a4791e05d82a2846435830da69d7ab0a47f5893ae52788b43a90ed4203257295"
+  },
+  "selected": {
+    "path": "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/u4_mixed_sharp_000.bvh",
+    "yaw_deg": 135,
+    "center_index": 6213,
+    "first_index": 6033,
+    "last_index": 6393,
+    "pass_geometry": true,
+    "arms": [
+      {
+        "depth_m": 0.25,
+        "offset_m": [
+          8.326708528973931,
+          0.8635446879447626,
+          0.0
+        ],
+        "events": [
+          {
+            "time_s": 1.2045171696369603,
+            "x_m": 2.160229037746546,
+            "direction": "exit"
+          },
+          {
+            "time_s": 1.8231928735428014,
+            "x_m": 2.539770962253451,
+            "direction": "entry"
+          }
+        ],
+        "clearance_m": 0.39417244579501404,
+        "contained": true,
+        "return_gap_s": 0.618675703905841,
+        "crossing_dx_m": 0.37954192450690494
+      },
+      {
+        "depth_m": 0.45,
+        "offset_m": [
+          8.326708528973931,
+          0.6635446879447626,
+          0.0
+        ],
+        "events": [
+          {
+            "time_s": 1.053317587272958,
+            "x_m": 2.0486948280814317,
+            "direction": "exit"
+          },
+          {
+            "time_s": 1.9778282982130049,
+            "x_m": 2.625576547499857,
+            "direction": "entry"
+          }
+        ],
+        "clearance_m": 0.302270688304878,
+        "contained": true,
+        "return_gap_s": 0.9245107109400468,
+        "crossing_dx_m": 0.5768817194184255
+      },
+      {
+        "depth_m": -0.1,
+        "offset_m": [
+          8.326708528973931,
+          1.2135446879447627,
+          0.0
+        ],
+        "events": [],
+        "clearance_m": 0.569141633967477,
+        "contained": true,
+        "return_gap_s": null,
+        "crossing_dx_m": null
+      }
+    ]
+  },
+  "anchor_names": [
+    "LeftSoleHeel_Estimated",
+    "LeftSoleToe_Estimated",
+    "RightSoleHeel_Estimated",
+    "RightSoleToe_Estimated"
+  ],
+  "stats": {
+    "frames": 361,
+    "min_z_m": -0.03730862225862058,
+    "max_lowest_z_m": 0.03204373886159512,
+    "airborne_ticks": 5,
+    "longest_airborne_ticks": 5,
+    "longest_slow_airborne_intervals": 0,
+    "longest_penetration_ticks": 129,
+    "longest_all_shared_sliding_intervals": 12,
+    "longest_slow_shared_sliding_intervals": 0,
+    "no_shared_intervals": 6,
+    "longest_low_motion_near_floor_intervals": [
+      19,
+      26,
+      28,
+      32
+    ],
+    "root_speed_min_m_s": 0.41508553335426845,
+    "root_speed_max_m_s": 3.1835201648489826
+  },
+  "failures": [
+    "longest_penetration_ticks"
+  ],
+  "decision": "reject_native_anchor_gate",
+  "limits": "Estimated anchors, not material points or measured ground contact. Fast unsupported intervals are not classified as defects. No mesh, camera or counter evaluation.",
+  "posthoc_diagnostic": {
+    "independent_blender_fk": {
+      "max_error_m": {
+        "Hips": 3.2985098493632073e-07,
+        "LeftSoleHeel_Estimated": 9.683289337247084e-07,
+        "LeftSoleToe_Estimated": 1.1771332075241205e-06,
+        "RightSoleHeel_Estimated": 9.503312298450957e-07,
+        "RightSoleToe_Estimated": 1.2876794775155868e-06
+      },
+      "frames": 361,
+      "blender": "4.5.10 LTS"
+    },
+    "method": "Copy exact 361 native motion rows and original hierarchy into BVH with original frame time; import into Blender 4.5.10 with Y-forward, Z-up, unit scale, no FPS scaling, start frame 1. Compare world pose-bone heads for Hips and four estimated sole joints at every integer frame with frozen NumPy FK. No rigid registration fit.",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/selected-crop.bvh": "37435fe123b522c3e53ee22ffdcdd2abfed81f70be9c6d307cced36ab89b2da0",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/native-fk-reference.json": "d5bd07e6d9698fbb452603171928526749915adaa2d12dc69ad130ccb5690db2",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/native-fk-blender.json": "ee0b5bd3d62cbd2fe10c8a89697c7094b12c1edd552492609c2dd6434de38c22",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/check_native_fk.py": "f61b7198cc5ac585353a2820eb6d41aa80e6b2c972f989e722aa53bbc7e3538d",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    },
+    "rigid_floor_attribution": {
+      "minimum_upward_shift_for_10mm_bound_m": 0.02730862225862058,
+      "shifted_stats": {
+        "frames": 361,
+        "min_z_m": -0.010000000000000002,
+        "max_lowest_z_m": 0.0593523611202157,
+        "airborne_ticks": 58,
+        "longest_airborne_ticks": 12,
+        "longest_slow_airborne_intervals": 0,
+        "longest_penetration_ticks": 1,
+        "longest_all_shared_sliding_intervals": 7,
+        "longest_slow_shared_sliding_intervals": 0,
+        "no_shared_intervals": 64,
+        "longest_low_motion_near_floor_intervals": [
+          9,
+          26,
+          28,
+          32
+        ],
+        "root_speed_min_m_s": 0.41508553335426845,
+        "root_speed_max_m_s": 3.1835201648489826
+      },
+      "interpretation": "A constant height change could remove the sustained below-floor defect under this sparse-anchor heuristic, but increases unsupported ticks from 5 to 58 and raises maximum lowest anchor to 59.4 mm. Floor calibration and material contact are unknown. Not a proof that rigid floor correction is impossible, and not permission to repair or reopen the frozen gate."
+    }
+  },
+  "reason": "Selected native take violates frozen sustained below-floor anchor criterion before mesh fitting. Preserve rejection; estimated anchors do not prove actual physical sole penetration.",
+  "next": "Do not fit a mesh to this rejected crop or choose later crops from the same consumed screen after seeing sole results. Seek an independently contact-authored native mesh or a source with independently measured floor/support; check acquisition coverage and rights before work. A future source-specific rigid placement correction would need independent floor evidence, not a score sweep."
+}
