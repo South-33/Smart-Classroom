@@ -1,0 +1,111 @@
+{
+  "kind": "passage_weak_episodes_v1_result",
+  "date": "2026-11-26",
+  "decision": "episode_capacity_pass",
+  "reason": "Persistent weak local episodes preserve missing-role evidence when combined with confirmed tracks. Detector-only loses two original counterflow witnesses; reject replacement. Union recovers 13/14 without original loss or additional false intervals. Five persistent episodes are unassigned, six mixed; these remain distractors for anonymous settlement.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-weak-episodes-v1-freeze-20261126.json",
+  "freeze_sha256": "190edf0cce8528969443e1fa3b40b509f010dce42d1594521b4fea110ad4f139",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/weak-episodes-v1/result.json",
+  "result_sha256": "48be2adb7e116e7bccce87eb0329275ac48be2e9b849b8025febaa37ea6c3c4d",
+  "helper_revision": "2c1b45a007e7ac5461aefb793187c6d9f89e6af8",
+  "helper_sha256": "078beb083587386482c224b5172e52c81b1fe9cecd47091961d7bc0df83b7eec",
+  "summary": {
+    "all": {
+      "tracked": {
+        "tp": 16,
+        "fp": 0,
+        "fn": 14
+      },
+      "detector_episodes": {
+        "tp": 27,
+        "fp": 0,
+        "fn": 3
+      },
+      "tracker_plus_weak": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "positive": {
+      "tracked": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 6
+      },
+      "detector_episodes": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1
+      },
+      "tracker_plus_weak": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "retreat": {
+      "tracked": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 4
+      },
+      "detector_episodes": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "tracker_plus_weak": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "counterflow": {
+      "tracked": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 4
+      },
+      "detector_episodes": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 2
+      },
+      "tracker_plus_weak": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "counts": {
+    "episodes": 190,
+    "rows": 3917,
+    "persistent": 127,
+    "unassigned_persistent": 5,
+    "mixed_persistent": 6,
+    "persistent_unbacked": 33
+  },
+  "recovered": {
+    "detector_episodes": 13,
+    "tracker_plus_weak": 13
+  },
+  "lost": {
+    "detector_episodes": 2,
+    "tracker_plus_weak": 0
+  },
+  "gates": {
+    "detector_episodes": false,
+    "tracker_plus_weak": true
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 85,
+    "focused_tests": 2,
+    "exclusive_resource_parity": true,
+    "original_actor_interval_parity": true
+  },
+  "next_action": "Preselect all 86 remaining consumed synthetic training scenes including eight standalone negatives, acquire exact comparable detector timelines, then test anonymous local episodes and constrained interval settlement on four held-family folds. Preserve P065 as settled control; qualify independent rapid returns and continuous occupied negatives before real transfer. Residual train-11 positive outside needs bbox/mask diagnosis before detector changes.",
+  "limits": "Actor-level episode credit requires >=80% correct box credit across entire episode, retrospectively assigned; unassigned episodes not counted as FP. Confirmation retains earlier rows retrospectively; no live emission latency claim. Interval containment at +/-125ms, not anonymous or settled accuracy. Targeted consumed families only. No real footage opened, no production edits. Latest Jetson catalog 341 background 2 FPS, zero audits."
+}
