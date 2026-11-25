@@ -1,0 +1,45 @@
+{
+    "kind":  "passage_newbee_contact_reach_bound_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "translation_not_excluded",
+    "reason":  "Both sides pass relaxed necessary upper reach, nonpenetration and vertical correction speed feasibility for all 333 native ticks. Individual optimistic support availability is 184/186 left and 210/210 right; no more than two consecutive unavoidable hover ticks. This does not establish a coupled horizontal/vertical, joint-angle or material-continuity solution.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-newbee-contact-reach-bound-v1-freeze-20261126.json",
+    "freeze_sha256":  "42165c756d5d5a734f9ae94bff6d3a57bede151e52620c3c26568db63d7fbfa2",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/contact-reach-bound-result.json",
+    "result_sha256":  "e6daf3755b9e5774049e9289426f1bf87777472a9e8bfbc6b8f064cdabbf7186",
+    "helper_revision":  "2351166bbfdc036b3747b3557bb5f470aab7199d",
+    "helper_sha256":  "2ea83a36a40e4382026600e1fbd8aa367d5297d128b40457158c8719e13c306f",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  2,
+                         "bound_files":  31
+                     },
+    "legs":  {
+                 "Left":  {
+                              "frames":  333,
+                              "support_ticks":  186,
+                              "instantaneous_impossible_ticks":  0,
+                              "first_impossible_tick":  null,
+                              "instantaneous_impossible_support_ticks":  2,
+                              "longest_instantaneous_hover_ticks":  2,
+                              "floor_reach_speed_feasible":  true,
+                              "optimistic_contact_fraction":  0.989247311827957,
+                              "longest_impossible_hover_ticks":  2,
+                              "passed":  true
+                          },
+                 "Right":  {
+                               "frames":  333,
+                               "support_ticks":  210,
+                               "instantaneous_impossible_ticks":  0,
+                               "first_impossible_tick":  null,
+                               "instantaneous_impossible_support_ticks":  0,
+                               "longest_instantaneous_hover_ticks":  0,
+                               "floor_reach_speed_feasible":  true,
+                               "optimistic_contact_fraction":  1.0,
+                               "longest_impossible_hover_ticks":  0,
+                               "passed":  true
+                           }
+             },
+    "next":  "Do not retry greedy correction or increase budgets. One globally constrained translation schedule on the exact retained material vertex trajectories, with fixed hip/root/clock and unchanged foot orientation/mesh, can now test coupled 3D leg reach, norm/speed, support and material continuity. If necessary use a small isolated solver dependency with explicit provenance rather than modify the main environment. Require actual corrected skin and knee/orientation gates; only then all matched arms, collision, independent gait and installed view. If that fails change mechanism/source. Close-walker/counterflow and continuous negatives remain separate unmet controls.",
+    "limits":  "Relaxed bound, not a feasible trajectory: horizontal choice independent per tick, correction norm decoupled, no lower reach, knee angle/displacement, material continuity or skinned deformation; per-tick contact availability not a joint contact guarantee. Same consumed source, unknown floor/synchronization, no render, model scores or real accuracy."
+}
