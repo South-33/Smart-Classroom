@@ -1,0 +1,77 @@
+{
+  "kind": "passage_transfer_feasibility_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/probe.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/v1/result.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "bindings": {
+    "helper_sha256": "27282bb2197421e3a69915f5f546b367774131457ccb5deaaf6a9bb39a6b4c9c",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/benchmark/receipts/bearing-root-audit-v2-freeze-20261125.json": "63352069033357ee5868bbf4e7e2f9b7fa725db5ab2859093f3b5b788811bd2e",
+      "pipeline/passage/benchmark/receipts/bearing-root-audit-v2-result-20261125.json": "03e7f8dfa4d2469a8eb77107b88d691c6e8dd408c7a27573814be499bc171e06",
+      "pipeline/passage/benchmark/receipts/role-run-conservation-v2-result-20261125.json": "263bd0a6e9f21b6bb1ddd268ae2696f5f9ba21a40bf58c8050ac596e01b7ccdb",
+      "pipeline/passage/benchmark/receipts/bearing-history-v1-result-20261125.json": "cae576a1f8e39c7bea4ef0de4333d6d4e99db318c94ace4d314afbd49870ee2a",
+      "pipeline/passage/benchmark/receipts/bearing-history-v2-result-20261125.json": "f7793db549d2e0814cb2f8940900fb642a9c1ed0665f7aaf51f29d8b02553739",
+      "pipeline/passage/experiment/transfer_feasibility/test_probe.py": "958a0cabfe929699912cc60c2b0a81343b63abb3f948a25aac9511d025be6c57",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "cases": [
+    [
+      "train-00",
+      "positive"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-29",
+      "positive"
+    ],
+    [
+      "train-31",
+      "positive"
+    ],
+    [
+      "train-05",
+      "retreat"
+    ],
+    [
+      "train-09",
+      "counterflow"
+    ],
+    [
+      "train-14",
+      "counterflow"
+    ],
+    [
+      "train-negative-06",
+      "negative"
+    ]
+  ],
+  "scope": "Nine previously consumed synthetic scenes: five time-only misassociation confusers and four remaining bearing-history link defects (two counterflow substitutions, one retreat, one standalone negative). No fresh validation, real footage predictions, model fit or threshold tuning.",
+  "method": "At exactly the earlier 12-tick end/start observation windows, replace measured upper-mask rays with exact root rays. Generate forward radial samples every 0.05m from camera origin, restricted to walkable floor with 0.20m swept disk clearance (original curriculum radius). Dynamic program over successive rays and crossing-count/direction states; allow zero speed, segment speed <=2m/s (existing failure-reconstruction envelope), straight segments between supported ticks, any crossing time through the actual aperture. Start/end at least 0.20m from plane. Preserve a verified minimum-peak-speed witness for each reachable state: inside/outside no-cross, one entry/exit, multiple. Record sample acceleration but do not impose a bound. No actor identity, physical scale or truth in path search. Independent verification of every witness.",
+  "decision_rule": "If genuine same-actor crossings admit a no-cross witness as well as their true traversal, or either unrelated counterflow pass-by edge admits a traversal, or either same-actor retreat/negative role-change pair admits a traversal, feasibility alone is not sufficient under this physical relaxation. Prefer richer observable state or tighter physical constraints with a new hypothesis, not bearing precision or arbitrary speed/duration tuning. If all deciding true links have traversal witnesses and all confusers lack them, investigate continuous feasibility and anonymous observations before learning. Missing witness is not an impossibility proof.",
+  "limits": [
+    "Grid and straight-segment search is incomplete; a witness is valid only under relaxed point-root/swept disk motion, not full body/acceleration/visibility/crowd interaction. No guarantee of physically credible rendered gait. Camera origins and exact bearings privileged; not real calibration.",
+    "Endpoint radius requirement is stronger than original root-plane truth. No claim about true rapid returns or unsupported arrivals. Pairwise witnesses do not prove a simultaneous multi-actor alternative; unobserved visibility not constrained.",
+    "Selected consumed training failures; no headline accuracy or real transfer."
+  ]
+}
