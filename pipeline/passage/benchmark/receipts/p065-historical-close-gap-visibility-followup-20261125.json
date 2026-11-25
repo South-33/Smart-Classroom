@@ -1,0 +1,756 @@
+{
+  "kind": "passage_historical_close_gap_visibility_followup",
+  "date": "2026-11-25",
+  "decision": "qualify_partial_body_motion_as_synthetic_observation_question_not_crossing_rule",
+  "scope": "Complete frozen eight strict positive-gap close misses from historical P065 diagnostic, six preselected same-session TP controls, two reviewed no-crossing intervals sampled only for context. No fresh truth or model selection.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/p065-historical-close-gap-visibility-diagnosis-20261125.json": "946fc36a4cbd42f440f92329ac653f95967545c64560934cf8c5a67403fe4a3b",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-selection.json": "e6fab3a75fc60f4f8d0b79431b75e01e1b6ab53ada8c0ed63a69acd91adb6cb5",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-batch01-exact.json": "6cc98f88bc646dcef50ac46e8fd42d3ae369a79fa59d5835bd1950601d54d834",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-batch02-exact.json": "c20ba8c4c04b9f668bd2aad73bf2931ccc942bfa373cc296e7daed839b3b3025",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-batch03-exact.json": "b434897941b05e184b6e72e020dc6a47b6f222b167b55d23f10b9465b891273f",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-batch04-exact.json": "0af2d917b6d43ec37806a4264f3404a4d000439e951708e311ddcfa551e3d4e4",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/followup-negative-context.json": "14dbaf504cdedf475a1fdaee6e39ad40239572a0674fb4815b7f31da176722f5",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/status.json": "fc9a6f01261349c8c5bc89d2d628b85d91901e7fa5dbdd312630a8d2d02e8c08",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/raw.json": "17d4aedf5cc54be9432e01b5107e95e2bfd21e8a3b9378976900a199eb69dd39",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/stderr.log": "dcc831235429a42fc9bdf38560773f148a7b06b71f377b342763c6fed05c4159",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/schema.json": "b67261b842f3a78b41479f5cc2c10f541e321acb98c7e6fe8e962cb51c901633",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/page-1.jpg": "1457115335db865af41cec15280e8e3ba4b780897ea00e6c5078f995eb1b47db",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/batch01-review-probe/page-2.jpg": "2c12d1100b77e06c95944c4bd0e2e6161ce0c58e75d7da3bfcb44ce03717bc02"
+  },
+  "selection_method": "All eight previously selected close misses; closest same-session successful exit strict positive gap by absolute gap difference, then source-time distance, then event ID. Limit controls to 15-tick endpoint difference for exact 24-frame window. Deduplicate. First session all reviewed no-crossing intervals, not typed retreats. Review each camera separately for local moving human fragment at doorway edge, uncertain otherwise; no cross-camera identity inference, no relabel or training.",
+  "selection": {
+    "misses": [
+      {
+        "session_id": "20260923_090339_f1fc32d7",
+        "event_id": "exit-00035933-00037467",
+        "handoff": [
+          541,
+          550
+        ],
+        "intervening_frames": 8,
+        "kind": "miss",
+        "bounds": [
+          537,
+          554
+        ]
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00005333-00006133",
+        "handoff": [
+          83,
+          86
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          79,
+          90
+        ]
+      },
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00007067-00007933",
+        "handoff": [
+          106,
+          108
+        ],
+        "intervening_frames": 1,
+        "kind": "miss",
+        "bounds": [
+          102,
+          112
+        ]
+      },
+      {
+        "session_id": "20260926_095952_0f954166",
+        "event_id": "exit-00029600-00031200",
+        "handoff": [
+          453,
+          456
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          449,
+          460
+        ]
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00006067-00007667",
+        "handoff": [
+          103,
+          106
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          99,
+          110
+        ]
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00168667-00170733",
+        "handoff": [
+          2545,
+          2547
+        ],
+        "intervening_frames": 1,
+        "kind": "miss",
+        "bounds": [
+          2541,
+          2551
+        ]
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00194333-00195733",
+        "handoff": [
+          2916,
+          2921
+        ],
+        "intervening_frames": 4,
+        "kind": "miss",
+        "bounds": [
+          2912,
+          2925
+        ]
+      },
+      {
+        "session_id": "20261005_100113_d9a075a2",
+        "event_id": "exit-00026267-00027667",
+        "handoff": [
+          402,
+          409
+        ],
+        "intervening_frames": 6,
+        "kind": "miss",
+        "bounds": [
+          398,
+          413
+        ]
+      }
+    ],
+    "controls": [
+      {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00022067-00023133",
+        "handoff": [
+          335,
+          341
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          331,
+          345
+        ]
+      },
+      {
+        "session_id": "20260926_095952_0f954166",
+        "event_id": "exit-00023133-00024333",
+        "handoff": [
+          354,
+          357
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          350,
+          361
+        ]
+      },
+      {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00013600-00016400",
+        "handoff": [
+          226,
+          234
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          222,
+          238
+        ]
+      },
+      {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00155667-00157733",
+        "handoff": [
+          2350,
+          2352
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          2346,
+          2356
+        ]
+      },
+      {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00192667-00194067",
+        "handoff": [
+          2893,
+          2898
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          2889,
+          2902
+        ]
+      },
+      {
+        "session_id": "20261005_100113_d9a075a2",
+        "event_id": "exit-00025067-00026133",
+        "handoff": [
+          382,
+          386
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          378,
+          390
+        ]
+      }
+    ],
+    "negatives": [
+      {
+        "session_id": "20260923_090339_f1fc32d7",
+        "kind": "reviewed_no_crossing",
+        "bounds": [
+          0,
+          41
+        ],
+        "description": "no_crossing-00000000-00002800"
+      },
+      {
+        "session_id": "20260923_090339_f1fc32d7",
+        "kind": "reviewed_no_crossing",
+        "bounds": [
+          759,
+          816
+        ],
+        "description": "no_crossing-00050600-00054467"
+      }
+    ]
+  },
+  "summary": {
+    "misses": 8,
+    "misses_with_some_near_edge_human_pixels": 8,
+    "successful_controls": 6,
+    "controls_with_some_near_edge_human_pixels": 6,
+    "additional_exact_windows": 13,
+    "additional_paired_review_frames": 170,
+    "prior_paired_review_frames": 18,
+    "additional_sheets": 32,
+    "negative_context_intervals": 2,
+    "negative_sampled_frames": 29,
+    "qualified_near_lens_retreat_controls": 0,
+    "independently_accepted_new_reviews": 0
+  },
+  "rows": [
+    {
+      "case": {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00005333-00006133",
+        "handoff": [
+          83,
+          86
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          79,
+          90
+        ]
+      },
+      "media_sha256": "0d7ba6cc6ce884aaec07d0cedb61b10ff11a9c5a249242e6cc5401589a4de563",
+      "source_clock_sha256": "a2144081b2926b3efee44c7ace724a407932a8ebc5a63251afe7a8a5f1ebf213",
+      "frames": 12,
+      "sheets": [
+        {
+          "start_frame": 79,
+          "end_frame": 84,
+          "sha256": "1457115335db865af41cec15280e8e3ba4b780897ea00e6c5078f995eb1b47db"
+        },
+        {
+          "start_frame": 85,
+          "end_frame": 90,
+          "sha256": "2c12d1100b77e06c95944c4bd0e2e6161ce0c58e75d7da3bfcb44ce03717bc02"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F84 inside left-edge dark partial head/body shrinks and has no matching foreground box; F85 outside right-edge small fragment and overlay appear before annotated destination start. Other people remain nearby."
+    },
+    {
+      "case": {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00007067-00007933",
+        "handoff": [
+          106,
+          108
+        ],
+        "intervening_frames": 1,
+        "kind": "miss",
+        "bounds": [
+          102,
+          112
+        ]
+      },
+      "media_sha256": "0d7ba6cc6ce884aaec07d0cedb61b10ff11a9c5a249242e6cc5401589a4de563",
+      "source_clock_sha256": "a2144081b2926b3efee44c7ace724a407932a8ebc5a63251afe7a8a5f1ebf213",
+      "frames": 11,
+      "sheets": [
+        {
+          "start_frame": 102,
+          "end_frame": 107,
+          "sha256": "2fda04c56f47cd354d4c20e4e8659db08ed1276a17b31d45795541912359c497"
+        },
+        {
+          "start_frame": 108,
+          "end_frame": 112,
+          "sha256": "0bafb3f12f13cc1c67cd2c62f3e08c66267771b8aee77afb590259077ad260d3"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F107 inside left-edge large shoulder/body fragment persists without foreground box; outside lower-right edge small fragment; after gap outside large partial body enters. Several nearby people and overlapping boxes."
+    },
+    {
+      "case": {
+        "session_id": "20260926_095952_0f954166",
+        "event_id": "exit-00029600-00031200",
+        "handoff": [
+          453,
+          456
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          449,
+          460
+        ]
+      },
+      "media_sha256": "809220b5a1a013af841ea462e709842d85d42c462ac8e0ff5c9815c9a8fcf9da",
+      "source_clock_sha256": "97034b6584f906b17067297c6d7d87193e73b1bc38cabe9ffe09f727c4ec1ec8",
+      "frames": 12,
+      "sheets": [
+        {
+          "start_frame": 449,
+          "end_frame": 454,
+          "sha256": "b01488c4a3e802d6cf06be597f93a10ad4a9c00f157b2c28ee4519b95c626ce5"
+        },
+        {
+          "start_frame": 455,
+          "end_frame": 460,
+          "sha256": "125d1d0b27eef7b4c6539a9a47b454f592b6044bdd2e1eb831f4400f3f4c929e"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F454-455 inside left/bottom-edge head/body silhouette shrinks to narrow sliver without original foreground box; outside right-edge partial body grows after gap. Occupied views."
+    },
+    {
+      "case": {
+        "session_id": "20260926_083147_f264d15d",
+        "event_id": "exit-00022067-00023133",
+        "handoff": [
+          335,
+          341
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          331,
+          345
+        ]
+      },
+      "media_sha256": "0d7ba6cc6ce884aaec07d0cedb61b10ff11a9c5a249242e6cc5401589a4de563",
+      "source_clock_sha256": "a2144081b2926b3efee44c7ace724a407932a8ebc5a63251afe7a8a5f1ebf213",
+      "frames": 15,
+      "sheets": [
+        {
+          "start_frame": 331,
+          "end_frame": 336,
+          "sha256": "47773acb5c0503eed72447f9b421710c4389514dbb52796c97cf31e598cfa72c"
+        },
+        {
+          "start_frame": 337,
+          "end_frame": 342,
+          "sha256": "fcf709263dbbf7ec7098ec940c7aa72cb6a7daed7fe1975ef3e51b9c107ce467"
+        },
+        {
+          "start_frame": 343,
+          "end_frame": 345,
+          "sha256": "999c74ef6d5bfa763e044e227035025ce317fdea53953e53bcae54654b1c1fbb"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F336-339 inside left-edge partial body/neighboring foreground shapes move toward edge and overlap. Outside lower-right fragment begins F340 before annotated destination start; other corridor occupant moves away."
+    },
+    {
+      "case": {
+        "session_id": "20260926_095952_0f954166",
+        "event_id": "exit-00023133-00024333",
+        "handoff": [
+          354,
+          357
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          350,
+          361
+        ]
+      },
+      "media_sha256": "809220b5a1a013af841ea462e709842d85d42c462ac8e0ff5c9815c9a8fcf9da",
+      "source_clock_sha256": "97034b6584f906b17067297c6d7d87193e73b1bc38cabe9ffe09f727c4ec1ec8",
+      "frames": 12,
+      "sheets": [
+        {
+          "start_frame": 350,
+          "end_frame": 355,
+          "sha256": "6e9cef5810bfbc120d734b9084bb747f8b51a10a6e753daf23ef842038946777"
+        },
+        {
+          "start_frame": 356,
+          "end_frame": 361,
+          "sha256": "7cdeee4db316eb641b9c342b4c89ccd1c0eb93b7883ce899948dc4e3afa33e74"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F355-356 inside left/bottom-edge partial body shrinks after annotated source end without matching foreground box. Outside right-edge fragment appears F357. Other people remain in both views."
+    },
+    {
+      "case": {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00006067-00007667",
+        "handoff": [
+          103,
+          106
+        ],
+        "intervening_frames": 2,
+        "kind": "miss",
+        "bounds": [
+          99,
+          110
+        ]
+      },
+      "media_sha256": "a8631c1280dfbd0cf0c42aa223152603e42c2191d7b2d499f806ef40b59c9aba",
+      "source_clock_sha256": "6a7a5b1296e2347b951ecaf08d5fad7595ed2964b8636a0f960d7a2f268b3fc7",
+      "frames": 12,
+      "sheets": [
+        {
+          "start_frame": 99,
+          "end_frame": 104,
+          "sha256": "fe101fbb4dc7be3f84c98efd19dabe6919a58fd91a8e654e470d39c85190f528"
+        },
+        {
+          "start_frame": 105,
+          "end_frame": 110,
+          "sha256": "7f1c96787512708a79df5d73345bfc4367552189dd3ff1064066702fd8616135"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F104-105 outside right-edge fragment grows, with overlay at F105 before annotated start. Inside left-edge occupant remains visible; no distinct outgoing near-edge motion can be isolated in window."
+    },
+    {
+      "case": {
+        "session_id": "20261005_100113_d9a075a2",
+        "event_id": "exit-00026267-00027667",
+        "handoff": [
+          402,
+          409
+        ],
+        "intervening_frames": 6,
+        "kind": "miss",
+        "bounds": [
+          398,
+          413
+        ]
+      },
+      "media_sha256": "49d115c3bc206052bb26fb3af8f558c22ec0e9b78185f1d1a9d7df70acca37fa",
+      "source_clock_sha256": "ed353acde32dd5bcdd4db37fea8e068639363a1a86d1ca21ab4bbd013d7cfe66",
+      "frames": 16,
+      "sheets": [
+        {
+          "start_frame": 398,
+          "end_frame": 403,
+          "sha256": "0283696c9fdbba595174d95d52c5f79ef936fdc1898566cea9e3cfea6055886d"
+        },
+        {
+          "start_frame": 404,
+          "end_frame": 409,
+          "sha256": "cab0172de43c72d1f7bb92e163d1e4974948e3bb609ead714f2e275c7f3d385e"
+        },
+        {
+          "start_frame": 410,
+          "end_frame": 413,
+          "sha256": "3bbaca61e3e444f53ce3116fe26a78bcdfa514859aff9cd7c69a2db1985002fd"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F403-408 inside left-edge shoulder and bag-like foreground mass shrinks; fragments persist after annotated source end and overlay changes. Outside right-edge body enters F407-408 before annotated destination start; other people remain nearby."
+    },
+    {
+      "case": {
+        "session_id": "20260926_100059_24f86057",
+        "event_id": "exit-00013600-00016400",
+        "handoff": [
+          226,
+          234
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          222,
+          238
+        ]
+      },
+      "media_sha256": "a8631c1280dfbd0cf0c42aa223152603e42c2191d7b2d499f806ef40b59c9aba",
+      "source_clock_sha256": "6a7a5b1296e2347b951ecaf08d5fad7595ed2964b8636a0f960d7a2f268b3fc7",
+      "frames": 17,
+      "sheets": [
+        {
+          "start_frame": 222,
+          "end_frame": 227,
+          "sha256": "0a157af22bd83dfbf21ad7ffe166d22b37ef51fff6d395060ecbb86a36e5ea1e"
+        },
+        {
+          "start_frame": 228,
+          "end_frame": 233,
+          "sha256": "9683c10018d4fd286e9ea75f9c1ea8a9b95da9c31a4f3dd6661bdb507251eb03"
+        },
+        {
+          "start_frame": 234,
+          "end_frame": 238,
+          "sha256": "f34531b8d27dd259a6d6324d042a423b735f62fe86356997d81fff55844cf277"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F227-232 inside left-edge partial head/body shrinks, persists after annotated end without foreground box from F230; outside right-edge fragment starts growing by F231-233, with overlay before annotated destination start."
+    },
+    {
+      "case": {
+        "session_id": "20261005_100113_d9a075a2",
+        "event_id": "exit-00025067-00026133",
+        "handoff": [
+          382,
+          386
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          378,
+          390
+        ]
+      },
+      "media_sha256": "49d115c3bc206052bb26fb3af8f558c22ec0e9b78185f1d1a9d7df70acca37fa",
+      "source_clock_sha256": "ed353acde32dd5bcdd4db37fea8e068639363a1a86d1ca21ab4bbd013d7cfe66",
+      "frames": 13,
+      "sheets": [
+        {
+          "start_frame": 378,
+          "end_frame": 383,
+          "sha256": "6637af3586290c0b172d4d6b4d73db2aba59e036e9ba9b1e782305e1c36fea5d"
+        },
+        {
+          "start_frame": 384,
+          "end_frame": 389,
+          "sha256": "529d2ba6337dcb604df3584e0b76ccb1d770d47d88b8a06a585027dbcc72c04e"
+        },
+        {
+          "start_frame": 390,
+          "end_frame": 390,
+          "sha256": "0feb9f52a2f7bfe7a8010a045ad1c655e0c4bb51537f8ce55198cc92a5ab983a"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F383-385 inside left-edge shoulder shrinks, outside right-edge fragment enters F385 before annotated destination start. Neighboring person approaches in inside view."
+    },
+    {
+      "case": {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00168667-00170733",
+        "handoff": [
+          2545,
+          2547
+        ],
+        "intervening_frames": 1,
+        "kind": "miss",
+        "bounds": [
+          2541,
+          2551
+        ]
+      },
+      "media_sha256": "ff4d2e9dee75654f67a0dda4d4a39128b5f933b3089a3bb6317bfe527bfc5ff7",
+      "source_clock_sha256": "e3c6a6613818e9d913a071c0217b71d876b3f8e92d96c9472e990ef39f283160",
+      "frames": 11,
+      "sheets": [
+        {
+          "start_frame": 2541,
+          "end_frame": 2546,
+          "sha256": "1d81c40ded17d343e99ad92354ea589268395bcd28e01f63dde0746f90cbbfe2"
+        },
+        {
+          "start_frame": 2547,
+          "end_frame": 2551,
+          "sha256": "459ae667eaef5b0e758f1b4479c12c49e2b3f1ee8da9fda37809ce9547b88c22"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F2546 outside large unboxed near-edge body already moving away from divider; neighboring partial body also visible. No distinct corresponding inside-edge outgoing motion in this window; preserve uncertainty about fragment membership."
+    },
+    {
+      "case": {
+        "session_id": "20260929_084635_5a16453e",
+        "event_id": "exit-00155667-00157733",
+        "handoff": [
+          2350,
+          2352
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          2346,
+          2356
+        ]
+      },
+      "media_sha256": "ff4d2e9dee75654f67a0dda4d4a39128b5f933b3089a3bb6317bfe527bfc5ff7",
+      "source_clock_sha256": "e3c6a6613818e9d913a071c0217b71d876b3f8e92d96c9472e990ef39f283160",
+      "frames": 11,
+      "sheets": [
+        {
+          "start_frame": 2346,
+          "end_frame": 2351,
+          "sha256": "04fd48fde7424028531eb7922ca692f5dac924934d7c4c716dee91499a0442e5"
+        },
+        {
+          "start_frame": 2352,
+          "end_frame": 2356,
+          "sha256": "97e9684de6d33dadfc6cf057d737043c68b089d3ef767f92fa95d5b1e1f869fe"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F2351 inside lower-left-edge unboxed shoulder fragment remains visible after annotated end; outside right-edge fragment appears F2352."
+    },
+    {
+      "case": {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00194333-00195733",
+        "handoff": [
+          2916,
+          2921
+        ],
+        "intervening_frames": 4,
+        "kind": "miss",
+        "bounds": [
+          2912,
+          2925
+        ]
+      },
+      "media_sha256": "81d0fa6dea5069dfbcd5994f0021ba17c48de10627752c815567340781bc3c4b",
+      "source_clock_sha256": "0e8701e0cd48180e38a227ab5ae7d39746113f85a97b7217a8a2033c9c82f1c4",
+      "frames": 14,
+      "sheets": [
+        {
+          "start_frame": 2912,
+          "end_frame": 2917,
+          "sha256": "23943ea16e61a8b4fde2a0e6353fcfc5c16387502300e375bcec9a3ec368d957"
+        },
+        {
+          "start_frame": 2918,
+          "end_frame": 2923,
+          "sha256": "9c5e4c3c5d66840181ae702554b206e7801e9bf2e933d65ae6af06a2dbb70e4a"
+        },
+        {
+          "start_frame": 2924,
+          "end_frame": 2925,
+          "sha256": "0318dcd04ddcf3ec0095c26840dfa94409d3495403b761c34f2ae339db204604"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F2917 inside left-edge shrinking foreground fragment, then approaching neighboring body occupies the edge region F2918-2920; outside new partial fragment becomes visible around F2920-2921. Competing nearby bodies make region occupancy alone ambiguous."
+    },
+    {
+      "case": {
+        "session_id": "20260929_102235_7652d850",
+        "event_id": "exit-00192667-00194067",
+        "handoff": [
+          2893,
+          2898
+        ],
+        "kind": "tp_control",
+        "bounds": [
+          2889,
+          2902
+        ]
+      },
+      "media_sha256": "81d0fa6dea5069dfbcd5994f0021ba17c48de10627752c815567340781bc3c4b",
+      "source_clock_sha256": "0e8701e0cd48180e38a227ab5ae7d39746113f85a97b7217a8a2033c9c82f1c4",
+      "frames": 14,
+      "sheets": [
+        {
+          "start_frame": 2889,
+          "end_frame": 2894,
+          "sha256": "05b8a3ae8944f92094c380cab279354ea6cad1c8c9877ffb86eaf3faa1d66679"
+        },
+        {
+          "start_frame": 2895,
+          "end_frame": 2900,
+          "sha256": "3c267e1aa47b73cd0abc28751a90a1818b53efe76206e08a6674de80de512590"
+        },
+        {
+          "start_frame": 2901,
+          "end_frame": 2902,
+          "sha256": "261f5b7134897979e429814ca6463a89f064084b4052cb909f71311783d79a9a"
+        }
+      ],
+      "near_edge_human_pixels_in_gap": "present_some",
+      "observation": "F2894 inside left-edge narrow fragment, F2895-2896 near divider largely clear of outgoing foreground, F2897 outside right-edge partial body starts entering; other people approach inside."
+    }
+  ],
+  "negative_context": [
+    {
+      "case": {
+        "session_id": "20260923_090339_f1fc32d7",
+        "kind": "reviewed_no_crossing",
+        "bounds": [
+          0,
+          41
+        ],
+        "description": "no_crossing-00000000-00002800"
+      },
+      "media_sha256": "1bb80688e19f020746661fcd2ee34bc4a801ebe25557d80ed27ae89efbffa25b",
+      "sheet_sha256": "84f5d2da954499933066846cfb49543bf5baf342d62da425afad60ea4d4f682d",
+      "sampled_frames": 12,
+      "observation": "Occupied corridor group largely stationary; classroom activity. No clear near-lens retreat in sampled frames."
+    },
+    {
+      "case": {
+        "session_id": "20260923_090339_f1fc32d7",
+        "kind": "reviewed_no_crossing",
+        "bounds": [
+          759,
+          816
+        ],
+        "description": "no_crossing-00050600-00054467"
+      },
+      "media_sha256": "1bb80688e19f020746661fcd2ee34bc4a801ebe25557d80ed27ae89efbffa25b",
+      "sheet_sha256": "46a7fb8e487a4116674b02922785ba18afe3230b5adbf2a9aa65a1fcee49a64f",
+      "sampled_frames": 17,
+      "observation": "Occupied corridor with lateral movement and gesturing; classroom occupants remain. No clear near-lens retreat in sampled frames."
+    }
+  ],
+  "independent_review": {
+    "exit_code": 3,
+    "status": "ERROR",
+    "error": "print timeout after 2m0s with the turn still in progress; the response is partial",
+    "complete_frame_coverage": false,
+    "raw_sha256": "17d4aedf5cc54be9432e01b5107e95e2bfd21e8a3b9378976900a199eb69dd39",
+    "stderr_sha256": "dcc831235429a42fc9bdf38560773f148a7b06b71f377b342763c6fed05c4159",
+    "pages": [
+      "1457115335db865af41cec15280e8e3ba4b780897ea00e6c5078f995eb1b47db",
+      "2c12d1100b77e06c95944c4bd0e2e6161ce0c58e75d7da3bfcb44ce03717bc02"
+    ]
+  },
+  "interpretation": "All eight selected strict annotation gaps contain some visible local near-edge human pixels. Several show shrinking outgoing or growing incoming partial-body fragments outside their annotated endpoints, sometimes without corresponding foreground overlays. Two misses lack clearly isolated source-edge motion; one has adjacent actor replacement. All six successful controls also have partial fragments, so presence is not a failure discriminator. No evidence proves fragment ownership, identity, recovery or transfer-vs-retreat separability. Two negative intervals are generic occupied context only. A geometry/visibility mismatch between the historical review and prior synthetic zero-owned-pixel gaps is worth testing, not a calibrated optical finding.",
+  "limits": [
+    "All visual findings are direct coordinator observations on historical 480x270 per-camera review media with tracking overlays. The independent reviewer timed out with partial response, no labels accepted. Exact index is paired review clock, camera skew/repeated frame labels can occur. No native pixel or identity claim. The selection was purposive and eight misses are not representative of all 35 misses, all real crossings or school time. Negative context sampled at nominal 4Hz; no new full negative certification or retreat claim. Historical truth and P065 unchanged."
+  ],
+  "next_action": "Stop collecting more of the same strict-gap positives. Use the existing synthetic render pipeline to qualify a small new paired crossing/retreat and close-following/counterflow fixture where camera near-edge partial human pixels survive some handoff ticks; include both optical-gap and fragment-visible arms, matched occupied negatives and genuine return controls. First audit privileged visible owned pixels and anonymous mask/edge-motion support under documented camera geometry and physically plausible sources. If even optimistic deciding support cannot distinguish crossing from same-side continuation or separation from neighbor replacement, stop before fitting; do not tune real optics or thresholds. Preserve presence-aware local association. Require independent visual/physical source qualification and settled nonprivileged synthetic P065 comparison before real transfer."
+}
