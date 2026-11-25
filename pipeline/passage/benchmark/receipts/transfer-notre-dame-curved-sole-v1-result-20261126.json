@@ -1,0 +1,231 @@
+{
+    "kind":  "passage_notre_dame_curved_sole_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "curved_sole_candidate_only",
+    "reason":  "Both feet pass stance and stride height, COP, material continuity and slope gates. 24,426 loaded COP samples all within 30mm; no missing shared contact intervals; longest all-shared sliding runs 1/4 ticks right/left. Lower envelope derived from consumed native poses; maximum penetration 9mm.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-sole-v1-freeze-20261126.json",
+    "freeze_sha256":  "4b7a097cdf15b584f40ee99b1021aa024c9e5f5c686a00e11288703382a7a0d2",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/curved-sole-result.json",
+    "result_sha256":  "4f7b6f1c19c5e8836649b5c727e15133b09c0f12edc5ea6e2624f992fa321e8d",
+    "helper_revision":  "a15fa2d3b473045d5f426679a9df858cbcd3ef76",
+    "helper_sha256":  "78b2fbbafc7bda5c5b2a2512b824d99496f3ba468f882f1347632c5896e34399",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  3,
+                         "bound_files":  47
+                     },
+    "feet":  {
+                 "R":  {
+                           "vertex_count":  989,
+                           "face_count":  1931,
+                           "height_range_m":  [
+                                                  -0.008475296984083117,
+                                                  0.028503838232354795
+                                              ],
+                           "footprint_extent_m":  [
+                                                      0.30452134649999996,
+                                                      0.11432714890000001
+                                                  ],
+                           "max_edge_slope":  0.7138648381763842,
+                           "constraint_violation_m":  1.7347234759768071E-18,
+                           "trials":  {
+                                          "stance":  {
+                                                         "plates":  [
+                                                                        {
+                                                                            "plate":  1,
+                                                                            "loaded_ticks":  2001,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.008521094876922451,
+                                                                            "max_height_m":  -0.008427984756979236,
+                                                                            "cop_samples":  10005,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0,
+                                                                            "passed":  true
+                                                                        }
+                                                                    ],
+                                                         "ground_min_m":  -0.00900000000000003,
+                                                         "longest_bad_ticks":  0,
+                                                         "longest_missing_shared_intervals":  0,
+                                                         "longest_sliding_intervals":  0,
+                                                         "passed":  true
+                                                     },
+                                          "stride":  {
+                                                         "plates":  [
+                                                                        {
+                                                                            "plate":  1,
+                                                                            "loaded_ticks":  74,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.008465698799262459,
+                                                                            "max_height_m":  -0.007482805604092294,
+                                                                            "cop_samples":  349,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0,
+                                                                            "passed":  true
+                                                                        },
+                                                                        {
+                                                                            "plate":  3,
+                                                                            "loaded_ticks":  186,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.009000000000000062,
+                                                                            "max_height_m":  -0.007362142782264266,
+                                                                            "cop_samples":  906,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.012091420112513945,
+                                                                            "passed":  true
+                                                                        },
+                                                                        {
+                                                                            "plate":  4,
+                                                                            "loaded_ticks":  196,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.009000000000000036,
+                                                                            "max_height_m":  -0.004932280082925396,
+                                                                            "cop_samples":  975,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0,
+                                                                            "passed":  true
+                                                                        }
+                                                                    ],
+                                                         "ground_min_m":  -0.009000000000000032,
+                                                         "longest_bad_ticks":  0,
+                                                         "longest_missing_shared_intervals":  0,
+                                                         "longest_sliding_intervals":  1,
+                                                         "passed":  true
+                                                     }
+                                      },
+                           "toe":  {
+                                       "stance":  {
+                                                      "p95_m":  0.0002783073857869087,
+                                                      "max_m":  0.00030606201191938525,
+                                                      "rms_m":  0.00016090701717952864,
+                                                      "worst_sample":  [
+                                                                           1401,
+                                                                           0
+                                                                       ],
+                                                      "passed":  true
+                                                  },
+                                       "stride":  {
+                                                      "p95_m":  0.017379192767472625,
+                                                      "max_m":  0.029608241719254993,
+                                                      "rms_m":  0.00889655665615838,
+                                                      "worst_sample":  [
+                                                                           346,
+                                                                           0
+                                                                       ],
+                                                      "passed":  true
+                                                  }
+                                   },
+                           "passed":  true
+                       },
+                 "L":  {
+                           "vertex_count":  911,
+                           "face_count":  1782,
+                           "height_range_m":  [
+                                                  -0.0073993321250317694,
+                                                  0.020215771331818864
+                                              ],
+                           "footprint_extent_m":  [
+                                                      0.29360939880000003,
+                                                      0.1069222891
+                                                  ],
+                           "max_edge_slope":  0.5291546128373433,
+                           "constraint_violation_m":  8.6736173798840355E-19,
+                           "trials":  {
+                                          "stance":  {
+                                                         "plates":  [
+                                                                        {
+                                                                            "plate":  2,
+                                                                            "loaded_ticks":  2001,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.007455222946141942,
+                                                                            "max_height_m":  -0.0073022990342122215,
+                                                                            "cop_samples":  10005,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0,
+                                                                            "passed":  true
+                                                                        }
+                                                                    ],
+                                                         "ground_min_m":  -0.009000000000000029,
+                                                         "longest_bad_ticks":  0,
+                                                         "longest_missing_shared_intervals":  0,
+                                                         "longest_sliding_intervals":  0,
+                                                         "passed":  true
+                                                     },
+                                          "stride":  {
+                                                         "plates":  [
+                                                                        {
+                                                                            "plate":  2,
+                                                                            "loaded_ticks":  207,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.00747883008271602,
+                                                                            "max_height_m":  -0.000391605812563563,
+                                                                            "cop_samples":  1020,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.00857006917976372,
+                                                                            "passed":  true
+                                                                        },
+                                                                        {
+                                                                            "plate":  5,
+                                                                            "loaded_ticks":  66,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.0043552908983427435,
+                                                                            "max_height_m":  -0.0007164442918215224,
+                                                                            "cop_samples":  315,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0,
+                                                                            "passed":  true
+                                                                        },
+                                                                        {
+                                                                            "plate":  6,
+                                                                            "loaded_ticks":  175,
+                                                                            "height_fraction":  1.0,
+                                                                            "min_height_m":  -0.009000000000006161,
+                                                                            "max_height_m":  0.002696266981974599,
+                                                                            "cop_samples":  851,
+                                                                            "cop_fraction":  1.0,
+                                                                            "empty_samples":  0,
+                                                                            "cop_max_distance_m":  0.0027843713759017237,
+                                                                            "passed":  true
+                                                                        }
+                                                                    ],
+                                                         "ground_min_m":  -0.009000000000000036,
+                                                         "longest_bad_ticks":  0,
+                                                         "longest_missing_shared_intervals":  0,
+                                                         "longest_sliding_intervals":  4,
+                                                         "passed":  true
+                                                     }
+                                      },
+                           "toe":  {
+                                       "stance":  {
+                                                      "p95_m":  7.0189312247912586E-05,
+                                                      "max_m":  0.00011461268733934627,
+                                                      "rms_m":  3.8022222803377245E-05,
+                                                      "worst_sample":  [
+                                                                           1396,
+                                                                           0
+                                                                       ],
+                                                      "passed":  true
+                                                  },
+                                       "stride":  {
+                                                      "p95_m":  0.01862566983612158,
+                                                      "max_m":  0.022118130978093127,
+                                                      "rms_m":  0.008704693877275047,
+                                                      "worst_sample":  [
+                                                                           195,
+                                                                           0
+                                                                       ],
+                                                      "passed":  true
+                                                  }
+                                   },
+                           "passed":  true
+                       }
+             },
+    "next":  "Frozen shape (vertices, faces and reference in raw result) must transfer without adjustment to stride_2.c3d, next numerical repetition in same archive. Acquire only that predetermined member; retain unchanged common/plate geometry and original loaded contact and toe gates. No favorable replacement or recalibration. If transfer fails, reject lower-envelope shape and switch mechanism; if pass, remaining body attachment, collision, independent gait and installed-view gates. Separate genuine return and counterflow sources still required.",
+    "limits":  "Generic sole surface only, not full shoe or body mesh. Footprint margin and slope/height constraints engineering choices; COP convex hull approximates resultant support. 9mm penetration permitted and reached by construction; vertex sampling approximates physical contact. Same stance/stride used for shape construction. No fresh source or P065 accuracy, rendering or training."
+}
