@@ -1,0 +1,248 @@
+{
+    "kind":  "passage_notre_dame_source_v4_result",
+    "date":  "2026-11-26",
+    "decision":  "partial_or_reject_source",
+    "reason":  "The stride and standing arms pass both source geometry and contact proxy checks. The turn passes contact assignment but its rotation-independent excursion upper bound is only 0.372276614m, below 0.55m; no rigid yaw placement can satisfy the required depth and approach/departure. No favorable substitutions, no retiming or trajectory correction.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v4-freeze-20261126.json",
+    "freeze_sha256":  "5a680a9f796e234bcd2829a9038af7c08ed9c6a55317b060bbe6eba34006600d",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/result.json",
+    "result_sha256":  "82d55bd498ea304bef2e1c664c0992b13fb68bb166b46975a528daa11585c3c6",
+    "helper_revision":  "c825e2f377a2e991942b10fc7a49f8d40ce6e8e8",
+    "helper_sha256":  "4708dad70ae1aa09be1b45c7142f4fe4c90674243456fdace0dc61b43558683d",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  3,
+                         "bound_files":  21
+                     },
+    "source":  {
+                   "doi":  "10.7274/28689221.v1",
+                   "license":  "CC BY 4.0",
+                   "archive_file_id":  57221267,
+                   "archive_bytes":  96992331,
+                   "archive_md5":  "6d17eb65b8776c515fe3d6cf5d09ddc7",
+                   "archive_entries":  43,
+                   "selection":  "First exact Processed C3D.zip in API list, first static, stride, turn and eyes_closed repetitions; no motion outcomes consulted; participant archive mapping not verified",
+                   "transferred_bytes":  6881133,
+                   "files":  {
+                                 "static.c3d":  {
+                                                    "bytes":  3598176,
+                                                    "compressed_bytes":  2442595,
+                                                    "crc32":  "ec0a6c4f",
+                                                    "sha256":  "68a89313f7acd5d7f8849afb52c0316e4f78153419d0d60080050b4c29113c7b"
+                                                },
+                                 "stride_1.c3d":  {
+                                                      "bytes":  975712,
+                                                      "compressed_bytes":  775468,
+                                                      "crc32":  "25279046",
+                                                      "sha256":  "136e13f8ce89d8695ab5802531037d63c92d2ad75cf2b8ef6842bfa6624569eb"
+                                                  },
+                                 "turn_1.c3d":  {
+                                                    "bytes":  1894656,
+                                                    "compressed_bytes":  1499178,
+                                                    "crc32":  "657a9227",
+                                                    "sha256":  "82abb93544fb920af9c458999a455dc12aa7a798e864257d337325f682cfbc96"
+                                                },
+                                 "eyes_closed_1.c3d":  {
+                                                           "bytes":  3015136,
+                                                           "compressed_bytes":  2098187,
+                                                           "crc32":  "bdab8188",
+                                                           "sha256":  "3243c839f6e5e47f2ca0e7788e22f4f59ef448343ec5f2bbb4719992d9cbf265"
+                                                       }
+                             },
+                   "limits":  "Exported processed C3D, not raw TAK. ZIP member CRC and SHA256 checked; full archive MD5 not checked."
+               },
+    "prior_attempts":  [
+                           {
+                               "sha256":  "ccad10fc1c32de5d1d5b7b6dcd301dde315e9ce45fde550af9c08533ec107b69",
+                               "reason":  "c3d 0.6.0 incorrectly derives inclusive last index for zero-based header; stops before geometry/contact scoring.",
+                               "freeze":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v1-freeze-20261126.json",
+                               "decision":  "invalid"
+                           },
+                           {
+                               "sha256":  "fc9ee9e779e009a672f4543e8d14893cec77bcd4c60cdafdd9671ad2844d6f0a",
+                               "reason":  "uint16 extent arithmetic overflow, stops at static payload check before scoring.",
+                               "freeze":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v2-freeze-20261126.json",
+                               "decision":  "invalid"
+                           },
+                           {
+                               "sha256":  "875c6f7a4eb43081e77cae68af3957e64ec0e252b64a6d5530c82cd327a02f7d",
+                               "reason":  "Static A-pose recorded outside force-plate walkway; erroneous static signed-load expectation. All four files decode completely; no geometry/contact scores produced. Paper specifies eyes-closed trial for participant mass. v4 uses the already selected stance without altering geometry/contact gates.",
+                               "freeze":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v3-freeze-20261126.json",
+                               "decision":  "invalid"
+                           }
+                       ],
+    "trials":  {
+                   "static":  {
+                                  "frames":  2201,
+                                  "markers":  57,
+                                  "seconds":  11.0
+                              },
+                   "stride_1":  {
+                                    "frames":  645,
+                                    "markers":  49,
+                                    "seconds":  3.22,
+                                    "contact":  {
+                                                    "loaded_fraction":  1.0,
+                                                    "assigned_fraction":  1.0,
+                                                    "assigned_support_fraction":  1.0,
+                                                    "loaded_by_plate":  [
+                                                                            367,
+                                                                            1032,
+                                                                            927,
+                                                                            979,
+                                                                            325,
+                                                                            873
+                                                                        ],
+                                                    "assigned_by_plate_foot":  [
+                                                                                   [
+                                                                                       367,
+                                                                                       0
+                                                                                   ],
+                                                                                   [
+                                                                                       0,
+                                                                                       1032
+                                                                                   ],
+                                                                                   [
+                                                                                       927,
+                                                                                       0
+                                                                                   ],
+                                                                                   [
+                                                                                       979,
+                                                                                       0
+                                                                                   ],
+                                                                                   [
+                                                                                       0,
+                                                                                       325
+                                                                                   ],
+                                                                                   [
+                                                                                       0,
+                                                                                       873
+                                                                                   ]
+                                                                               ],
+                                                    "passed":  true
+                                                },
+                                    "geometry":  {
+                                                     "events":  [
+                                                                    {
+                                                                        "time_s":  1.7541396552178912,
+                                                                        "x_m":  -0.30572337059088545,
+                                                                        "direction":  "entry"
+                                                                    }
+                                                                ],
+                                                     "start_m":  -0.8330297745928273,
+                                                     "end_m":  0.7350156655556326,
+                                                     "passed":  true,
+                                                     "clearance_m":  0.6999930673633667,
+                                                     "contained":  true
+                                                 },
+                                    "passed":  true
+                                },
+                   "turn_1":  {
+                                  "frames":  1256,
+                                  "markers":  49,
+                                  "seconds":  6.275,
+                                  "contact":  {
+                                                  "loaded_fraction":  1.0,
+                                                  "assigned_fraction":  0.9587136027813994,
+                                                  "assigned_support_fraction":  0.9394904458598726,
+                                                  "loaded_by_plate":  [
+                                                                          3748,
+                                                                          3394,
+                                                                          2062,
+                                                                          0,
+                                                                          0,
+                                                                          0
+                                                                      ],
+                                                  "assigned_by_plate_foot":  [
+                                                                                 [
+                                                                                     1093,
+                                                                                     2275
+                                                                                 ],
+                                                                                 [
+                                                                                     1356,
+                                                                                     2038
+                                                                                 ],
+                                                                                 [
+                                                                                     2062,
+                                                                                     0
+                                                                                 ],
+                                                                                 [
+                                                                                     0,
+                                                                                     0
+                                                                                 ],
+                                                                                 [
+                                                                                     0,
+                                                                                     0
+                                                                                 ],
+                                                                                 [
+                                                                                     0,
+                                                                                     0
+                                                                                 ]
+                                                                             ],
+                                                  "passed":  true
+                                              },
+                                  "geometry":  {
+                                                   "excursion_upper_bound_m":  0.37227661411940705,
+                                                   "candidates":  [
+
+                                                                  ],
+                                                   "passed":  false
+                                               },
+                                  "passed":  false
+                              },
+                   "eyes_closed_1":  {
+                                         "frames":  2001,
+                                         "markers":  49,
+                                         "seconds":  10.0,
+                                         "contact":  {
+                                                         "loaded_fraction":  1.0,
+                                                         "assigned_fraction":  1.0,
+                                                         "assigned_support_fraction":  1.0,
+                                                         "loaded_by_plate":  [
+                                                                                 10005,
+                                                                                 10005,
+                                                                                 0,
+                                                                                 0,
+                                                                                 0,
+                                                                                 0
+                                                                             ],
+                                                         "assigned_by_plate_foot":  [
+                                                                                        [
+                                                                                            10005,
+                                                                                            0
+                                                                                        ],
+                                                                                        [
+                                                                                            0,
+                                                                                            10005
+                                                                                        ],
+                                                                                        [
+                                                                                            0,
+                                                                                            0
+                                                                                        ],
+                                                                                        [
+                                                                                            0,
+                                                                                            0
+                                                                                        ],
+                                                                                        [
+                                                                                            0,
+                                                                                            0
+                                                                                        ],
+                                                                                        [
+                                                                                            0,
+                                                                                            0
+                                                                                        ]
+                                                                                    ],
+                                                         "passed":  true
+                                                     },
+                                         "geometry":  {
+                                                          "max_displacement_m":  0.008620922666403675,
+                                                          "passed":  true
+                                                      },
+                                         "passed":  true
+                                     }
+               },
+    "eyes_closed_mean_load_n":  777.7828678733478,
+    "force_sign":  -1,
+    "next":  "Keep the passed stride and standing data as source candidates, not rendered examples. Qualify the generic surface/body representation using the existing static calibration and unchanged native motion, with independent anatomical anchors and contact, collision and visibility checks. The published scaled model static error is already 36-47mm RMS and 91-113mm max, so do not assume a qualified model or repeat the rejected unconstrained walk-only joint-center fitting. A new independently calibrated walking/return source remains necessary for the paired return gate. Inspect Lavikainen et al. functional calibration availability and a genuine walking-turn-walking protocol, not another stationary turn. No further favorable takes from this turn pilot.",
+    "limits":  "Processed C3D marker series gap-filled and 6Hz filtered; native sample cadence, not raw TAK. Force assignment is based on allowed plate/foot sets and marker hull proximity, not complete ordered sequence, true sole or independent COP. Stance both establishes polarity and is a control, not an independent polarity check. Pelvis centroid and center clearance are not full body geometry. Single archive, participant mapping unverified, no independent source family or real accuracy. No P065 scoring, training or fresh prediction access. Early Nov 26 catalog: 206 background 2 FPS recordings and no periodic high-rate audits; no new independent truth."
+}

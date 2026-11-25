@@ -1,0 +1,40 @@
+{
+  "kind": "passage_notre_dame_source_v4_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/notre_dame_source.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/result.json",
+  "source_folder": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1",
+  "reader_path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader",
+  "bindings": {
+    "helper_sha256": "4708dad70ae1aa09be1b45c7142f4fe4c90674243456fdace0dc61b43558683d",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/acquisition.json": "f503c072527be75106d0a742e23f7d8ca2bb2a4cedc3fed719dfb9ef289fb832",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/directory.json": "32c1463f94ad6c09f545de92e3d5337929d3630ea6d449d42c64de4ebf685a89",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/tail.bin": "dc1d030c53afcae88c8c24ef623889dddb337d67c7687391fcf237edac695171",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/static.c3d": "68a89313f7acd5d7f8849afb52c0316e4f78153419d0d60080050b4c29113c7b",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/stride_1.c3d": "136e13f8ce89d8695ab5802531037d63c92d2ad75cf2b8ef6842bfa6624569eb",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/turn_1.c3d": "82abb93544fb920af9c458999a455dc12aa7a798e864257d337325f682cfbc96",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/eyes_closed_1.c3d": "3243c839f6e5e47f2ca0e7788e22f4f59ef448343ec5f2bbb4719992d9cbf265",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/__init__.py": "834bab177e12bb1b5b3923ada72a2db226fcae3da3aecc18bad1b971ff2bce3f",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/c3d.py": "3d82314daefbd92f42d16df5296655db832ed8607b3c79fdcdabee4acc24e9af",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/kawabata_source_probe.py": "f1fd0b769ebd99abc88459c6f645b23e267208d11188c2783d8fcc3b57576bd9",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v1-freeze-20261126.json": "ccad10fc1c32de5d1d5b7b6dcd301dde315e9ce45fde550af9c08533ec107b69",
+      "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v2-freeze-20261126.json": "fc9ee9e779e009a672f4543e8d14893cec77bcd4c60cdafdd9671ad2844d6f0a",
+      "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v3-freeze-20261126.json": "875c6f7a4eb43081e77cae68af3957e64ec0e252b64a6d5530c82cd327a02f7d",
+      "pipeline/passage/experiment/contact_stepping/test_notre_dame_source.py": "a63c39e19ed131d70646049952c4dbb172266487db1f8564f0af1fc64c570490"
+    }
+  },
+  "scope": "Alizadeh Noghani et al. CC BY 4.0 doi:10.7274/28689221.v1; first exact Processed C3D.zip in public API listing, archive 57221267, complete static and repetition 1 of stride, turn and eyes_closed. Directory and headers inspected before freeze, no motion arrays or outcome inspected. Same archive, participant mapping not verified.",
+  "target": "Simulator prerequisite targeting close same-direction misses (17) and duplicate or wrong-direction false events (17), not recovered counts. Competing explanation: instrumented turns change heading without enough displacement for a matched return/retreat; or contact assignments and continuity fail even with measured data.",
+  "method": "Require complete 200Hz markers and 1000Hz force, 57 static/49 dynamic matching marker membership, matching six type-2 plate corners and force schema, sign from eyes-closed load. >=20N active plate and foot heel/forefoot/toe marker hull proximity <=30mm horizontal, lowest marker -30 to +120mm of mean plate height. Allowed foot/plate sets from protocol, reject ambiguous foot or simultaneous multi-plate assignments. Require >=95% loaded plate samples uniquely assigned and >=90% native analog samples with assigned support per whole clip. Stride axis plate 1 to 4, seam midway, rigid placement center crossing, >=0.35m and >=0.3s approach/departure, clearance >=0.20m. Turn: rotation-invariant necessary excursion bound >=0.55m then existing fixed 15-degree yaw grid and matched 0.25/0.45/-0.10m depth arms, two/ two/ zero crossings, <=1.3s shallow return gap, >=0.25m crossing separation, >=0.20m center clearance. Eyes closed: >=10s and max root proxy excursion <=0.10m. No warp, clipping, favorable take replacement or pose adjustment. Reader repair only: zero-based header 0..N-1, POINT:FRAMES=N, exact float point/analog payload length and decoded count, no TRIAL actual-frame or long-frame alternative. All four files independently have matching count and byte extent; c3d 0.6.0 last_frame erroneously treats N as the inclusive end. Read all actual N samples without padding, truncating or interpolating. Previous freeze ccad10fc1c32de5d1d5b7b6dcd301dde315e9ce45fde550af9c08533ec107b69 stopped before scoring; no motion results inspected. All geometry/contact gates unchanged. Second reader-only repair: convert uint16 count and header dimensions to Python integers before computing payload extent, preventing overflow. v2 stopped at static header arithmetic without scoring; all gates and files unchanged. Protocol correction: the published Methods specify static A-pose outside the walkway and eyes-closed instrumented stance for body mass (https://pmc.ncbi.nlm.nih.gov/articles/PMC12717423/). v3 stopped at the erroneous static-load expectation after decoding; no geometry or contact scores opened. Use the preselected eyes-closed take for the same mean and >=95% >100N signed-load check; it is not an independent polarity validation. All geometry and foot-assignment gates unchanged.",
+  "gate": "All three activity arms must pass geometry and contact for a complete source pilot. Report partial passes separately, no rendering until anatomical, sole and full-body collision and independent visual/installed-view gates. Reject failed arms without threshold changes.",
+  "limits": "Exported C3D markers gap-filled and filtered at 6Hz, not unprocessed raw TAK. Force sign and association proxy only, no verification of complete ordered plate sequence, COP, actual sole or independent contact clock. Root proxy and center clearance only; stationary activity is not full hard-negative footage. Same archive, no independent validation or P065 scores. Paper https://doi.org/10.1038/s41597-025-06227-7 and protocol https://pmc.ncbi.nlm.nih.gov/articles/PMC12717423/. Archive member CRC and SHA256, not full MD5.",
+  "revision": "c825e2f377a2e991942b10fc7a49f8d40ce6e8e8"
+}
