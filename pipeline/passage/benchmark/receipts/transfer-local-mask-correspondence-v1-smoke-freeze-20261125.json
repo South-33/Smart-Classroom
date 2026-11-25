@@ -1,0 +1,31 @@
+{
+  "kind": "passage_local_mask_correspondence_smoke_freeze",
+  "date": "2026-11-25",
+  "revision": "0a85167436e74e25f2d6f9dec818c0ac27d09bdb",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/local_mask_correspondence.py",
+  "model": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/weights/sam2.1_t.pt",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/smoke.json",
+  "bindings": {
+    "helper_sha256": "6cce5c09560b85d525d0000fbd7e936eba7163df13e0959fec2337dd6d1c2a2c",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/local_mask_correspondence.py": "6cce5c09560b85d525d0000fbd7e936eba7163df13e0959fec2337dd6d1c2a2c",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_mask_correspondence.py": "10d8f9d0c05dbf3d8565d4ec4e67031f262f5e502e58030889d1e77b8ca7b5ed",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/weights/sam2.1_t.pt": "3c1e81ca9b037dd39d70a014ddb9a813d6c4c4e12555420db7eaff31689bd4e3",
+      ".venv/Lib/site-packages/ultralytics/models/sam/predict.py": "f340baed1367bc60a8b314d8708a1995dae941556fae183fd5beee67af4ae78d",
+      ".venv/Lib/site-packages/ultralytics/models/sam/build.py": "f63308487f0ce1237a81cf5e5a0d4803f4e8b4039c9082650d32ab29a930022f",
+      ".venv/Lib/site-packages/ultralytics/utils/ops.py": "400c4b1572bc074757440603bf4ea5b931a4a529fdaba3f6a4aeadf8c292c497",
+      "pipeline/passage/benchmark/receipts/transfer-local-articulation-v1-result-20261125.json": "64cd1992b9ef5b497e6db8ed5d48081716772cd1c83a5387c8ac837a529a459c"
+    }
+  },
+  "environment": {
+    "numpy": "2.5.4",
+    "opencv": "5.0.0",
+    "torch": "2.14.1+cu130",
+    "ultralytics": "8.4.173",
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+  },
+  "method": "Synthetic abstract 320x240 grayscale fixture with two asymmetric objects and 9px translation. Single-object SAM2.1 Tiny dynamic interactive predictor, 1024 square, FP32, explicit bottom/right pad, exact mask prompt, no persistent identity, reset memory and object indices before every new prompt. Query same later image for each prompt and repeat first prompt after unrelated second prompt. No real data or learned thresholds.",
+  "gate": "Require each prompt IoU >=.85, each translated query IoU >=.70, each wrong-object IoU <=.05, bit-identical repeated prompt/query and empty memory after reset. This is a technical fixture, not a passage score. If passed, freeze original deciding pairs for ranking/support audit. If failed, distinguish API/coordinate defects from failed correspondence without changing fixture thresholds.",
+  "limits": "No claim of human mask or near-lens generalization from fixture. Third-party pretrained visual weights, grayscale does not prove absence of implicit appearance cues; only ephemeral same-camera masks are used or retained."
+}
