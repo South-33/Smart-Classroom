@@ -1,0 +1,225 @@
+{
+  "kind": "passage_paired_retreat_preflight_v1_result",
+  "date": "2026-11-26",
+  "decision": "exact_visible_root_counterfactual_restricted",
+  "reason": "Exact same-side reconnection of visible inbound/outbound roots is excluded in 25/32 counterflows under optimistic 2m/s root speed; six not excluded, one lacks a visible endpoint. Twenty have simultaneous visible roots on a physical side. Four focus scenes: train-00 and train-23 not excluded; train-15 and train-26 incompatible. Train-15 needs >=.415848m max endpoint displacement due to distinct same-time roots; train-26 needs >=.258650m inside and >=.151009m outside under speed bound. No synthetic turn rendered. At the 116 simultaneous conflict ticks across 20 scenes, separate visible target boxes in one camera at 109 ticks/all 20 scenes, separate credited raw detector rows at 45 ticks/13 scenes, and separate credited track rows at two ticks/one scene. Local simultaneous multiplicity evidence is substantially lost before confirmed-track settlement. Test whether retaining it constrains the joint same-side explanation without hard-vetoing on camera role or assuming identity.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-paired-retreat-preflight-v1-freeze-20261126.json",
+  "freeze_sha256": "cf17c3c4a966aa2a52d14b5b70c415c396515e54861925af10b819ad69ba198f",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/paired-retreat-preflight-v1/result.json",
+  "result_sha256": "2ba36f005c0d95a82e7d57cf0ae7da5abef9be7fe07403bc838aebee05be4669",
+  "helper_revision": "27a34e20768312dcc201cf5c3e924f69c347840c",
+  "helper_sha256": "d771330fa77f5282724966c8af6b95ca4b8f0160b56b27ebe0f4f35d5c0205e8",
+  "summary": {
+    "scenes": 32,
+    "incompatible": 25,
+    "not_excluded": 6,
+    "missing_visible_endpoint": 1,
+    "both_sides_incompatible": 4,
+    "simultaneous_incompatible": 20,
+    "focus": [
+      {
+        "key": [
+          "train-00",
+          "counterflow"
+        ],
+        "decision": "not_excluded",
+        "inside": {
+          "decision": "not_excluded",
+          "min_displacement_m": 0.0,
+          "witness": null,
+          "simultaneous_ticks": 0,
+          "approach_ticks": 48,
+          "departure_ticks": 37,
+          "last_approach_ms": 5875.0,
+          "first_departure_ms": 6500.0
+        },
+        "outside": {
+          "decision": "not_excluded",
+          "min_displacement_m": 0.0,
+          "witness": null,
+          "simultaneous_ticks": 0,
+          "approach_ticks": 47,
+          "departure_ticks": 39,
+          "last_approach_ms": 5750.0,
+          "first_departure_ms": 6250.0
+        }
+      },
+      {
+        "key": [
+          "train-15",
+          "counterflow"
+        ],
+        "decision": "incompatible",
+        "inside": {
+          "decision": "incompatible",
+          "min_displacement_m": 0.4158481962239521,
+          "witness": {
+            "approach_ms": 5875.0,
+            "departure_ms": 5875.0,
+            "approach_xy": [
+              2.72027186,
+              0.52897817
+            ],
+            "departure_xy": [
+              2.05433074,
+              1.02721638
+            ],
+            "distance_m": 0.8316963924479042,
+            "available_s": 0.0
+          },
+          "simultaneous_ticks": 2,
+          "approach_ticks": 48,
+          "departure_ticks": 43,
+          "last_approach_ms": 5875.0,
+          "first_departure_ms": 5625.0
+        },
+        "outside": {
+          "decision": "not_excluded",
+          "min_displacement_m": 0.0,
+          "witness": null,
+          "simultaneous_ticks": 0,
+          "approach_ticks": 33,
+          "departure_ticks": 37,
+          "last_approach_ms": 4000.0,
+          "first_departure_ms": 6500.0
+        }
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "decision": "not_excluded",
+        "inside": {
+          "decision": "not_excluded",
+          "min_displacement_m": 0.0,
+          "witness": null,
+          "simultaneous_ticks": 0,
+          "approach_ticks": 47,
+          "departure_ticks": 37,
+          "last_approach_ms": 5750.0,
+          "first_departure_ms": 6500.0
+        },
+        "outside": {
+          "decision": "not_excluded",
+          "min_displacement_m": 0.0,
+          "witness": null,
+          "simultaneous_ticks": 0,
+          "approach_ticks": 43,
+          "departure_ticks": 37,
+          "last_approach_ms": 5250.0,
+          "first_departure_ms": 6500.0
+        }
+      },
+      {
+        "key": [
+          "train-26",
+          "counterflow"
+        ],
+        "decision": "incompatible",
+        "inside": {
+          "decision": "incompatible",
+          "min_displacement_m": 0.25865008275267487,
+          "witness": {
+            "approach_ms": 4500.0,
+            "departure_ms": 4625.0,
+            "approach_xy": [
+              2.7587528,
+              0.17134447
+            ],
+            "departure_xy": [
+              2.00869939,
+              0.0095748
+            ],
+            "distance_m": 0.7673001655053497,
+            "available_s": 0.125
+          },
+          "simultaneous_ticks": 0,
+          "approach_ticks": 37,
+          "departure_ticks": 52,
+          "last_approach_ms": 4500.0,
+          "first_departure_ms": 4625.0
+        },
+        "outside": {
+          "decision": "incompatible",
+          "min_displacement_m": 0.15100916713816565,
+          "witness": {
+            "approach_ms": 4375.0,
+            "departure_ms": 4625.0,
+            "approach_xy": [
+              2.00869939,
+              -0.29547201
+            ],
+            "departure_xy": [
+              2.7587528,
+              -0.01147678
+            ],
+            "distance_m": 0.8020183342763313,
+            "available_s": 0.25
+          },
+          "simultaneous_ticks": 0,
+          "approach_ticks": 36,
+          "departure_ticks": 52,
+          "last_approach_ms": 4375.0,
+          "first_departure_ms": 4625.0
+        }
+      }
+    ]
+  },
+  "not_excluded": [
+    [
+      "train-00",
+      "counterflow"
+    ],
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-23",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ]
+  ],
+  "missing": [
+    [
+      "train-31",
+      "counterflow"
+    ]
+  ],
+  "simultaneous_conflict_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/paired-retreat-preflight-v1/simultaneous-conflict-evidence.json",
+    "sha256": "5fe60648c70a1897694358577c602b80dc98808c504c660461df3fac38335fd1",
+    "method": "At all simultaneous visible-root conflict ticks, count whether both target actors have separate visible renderer boxes, uniquely credited post-person-policy raw detector rows, or credited tracked rows in the same camera. Synthetic actor credit only, not a runtime side or identity label. No measurement changes or fit.",
+    "summary": {
+      "scenes": 20,
+      "conflict_ticks": 116,
+      "same_role_visible_scenes": 20,
+      "same_role_visible_ticks": 109,
+      "same_role_raw_scenes": 13,
+      "same_role_raw_ticks": 45,
+      "same_role_tracked_scenes": 1,
+      "same_role_tracked_ticks": 2
+    },
+    "acquisition_parent_freeze_sha256": "4e1351eee0cad253b4645b7657771e68358966d0a694d672636cbfdeac9aeafc"
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 137,
+    "focused_tests": 2,
+    "scene_lineage": true
+  },
+  "next_action": "Retain geometry preflight as reusable source constraint. Do not attempt exact visible-root paired-retreat controls on incompatible families or interpret not-excluded as qualified motion. Priority next: test simultaneous distinct-instance resource evidence as a joint explanation constraint, not an identity or physical-side feature. Use full raw timelines and original track/weak interval paths, audit whether the observed multiplicity at these 45 ticks can rule out wrong local merges without deleting valid reciprocal transfers; require preservation >=149/160 and >=36/40 close, include eight negative and matched single-retreat arms, use explicit unexplained-observation/null alternatives rather than forcing maximum cardinality. If no useful observable discrimination, qualify physically credible matched approaches with changed visible departure geometry; only six exact-root alternatives are not excluded, and none pass contact/visibility yet. No repeated local ridge/veto or invalid turn shortcut. Independent true-return and continuous occupied negatives still needed before frozen real evaluation.",
+  "limits": "Exact root bounds use synthetic actor visibility and physical truth, not inference features. Optimistic speed 2m/s, no constraints on acceleration, turn, contact, collision, body/appearance or projected pixel equality. Scope fixes exactly two target paths with no extra actors or events; nuisance actors unchanged. Same-camera detection credit does not certify physical side; simultaneous instance loss may occur anywhere in production admission/association, exact mechanism not established. Four focus scene endpoints inspected before seal; entire 32-scene census not previously computed. Diagnostic source hashes verified, no fit or new real score. 06:33 catalog 395 background 2FPS, zero audits."
+}
