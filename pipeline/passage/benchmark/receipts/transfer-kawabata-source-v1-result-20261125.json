@@ -1,0 +1,208 @@
+{
+  "kind": "passage_kawabata_native_turn_screen",
+  "freeze_sha256": "b6f656ef29d66c3f3ec113b9a661096d44fb3304431afb2312779065c34fb49e",
+  "trials": [
+    {
+      "trial": 1,
+      "frames": 255,
+      "invalid_marker_ticks": {
+        "RHE": 22
+      },
+      "force": {
+        "samples": 2550,
+        "loaded_samples": 1743,
+        "valid_cop_samples": 1743,
+        "loaded_plate_counts": [
+          0,
+          0,
+          662,
+          0,
+          628,
+          667,
+          0,
+          0
+        ],
+        "valid_loaded_cop_z_range_m": [
+          0.0,
+          0.0
+        ]
+      },
+      "rows": []
+    },
+    {
+      "trial": 2,
+      "frames": 234,
+      "invalid_marker_ticks": {
+        "RHE": 7
+      },
+      "force": {
+        "samples": 2340,
+        "loaded_samples": 1707,
+        "valid_cop_samples": 1707,
+        "loaded_plate_counts": [
+          0,
+          0,
+          646,
+          0,
+          626,
+          649,
+          0,
+          0
+        ],
+        "valid_loaded_cop_z_range_m": [
+          0.0,
+          0.0
+        ]
+      },
+      "rows": []
+    },
+    {
+      "trial": 3,
+      "frames": 264,
+      "invalid_marker_ticks": {
+        "RHE": 13
+      },
+      "force": {
+        "samples": 2640,
+        "loaded_samples": 1777,
+        "valid_cop_samples": 1777,
+        "loaded_plate_counts": [
+          0,
+          0,
+          690,
+          0,
+          663,
+          653,
+          0,
+          0
+        ],
+        "valid_loaded_cop_z_range_m": [
+          0.0,
+          0.0
+        ]
+      },
+      "rows": [
+        {
+          "yaw_deg": 225,
+          "pass_geometry": false,
+          "arms": [
+            {
+              "depth_m": 0.25,
+              "offset_m": [
+                2.889842814827177,
+                -1.1525217664671494,
+                0.0
+              ],
+              "events": [
+                {
+                  "time_s": 0.617993479505156,
+                  "x_m": 1.5635079001917658,
+                  "direction": "exit"
+                },
+                {
+                  "time_s": 2.2265861389320745,
+                  "x_m": 3.1364920998082333,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.0,
+              "contained": false,
+              "return_gap_s": 1.6085926594269184,
+              "crossing_dx_m": 1.5729841996164675
+            },
+            {
+              "depth_m": 0.45,
+              "offset_m": [
+                2.889842814827177,
+                -1.3525217664671494,
+                0.0
+              ],
+              "events": [
+                {
+                  "time_s": 0.38809673963357527,
+                  "x_m": 1.3703292091914685,
+                  "direction": "exit"
+                },
+                {
+                  "time_s": 2.4671808384401057,
+                  "x_m": 3.3744246120840056,
+                  "direction": "entry"
+                }
+              ],
+              "clearance_m": 0.0,
+              "contained": false,
+              "return_gap_s": 2.0790840988065304,
+              "crossing_dx_m": 2.004095402892537
+            },
+            {
+              "depth_m": -0.1,
+              "offset_m": [
+                2.889842814827177,
+                -0.8025217664671495,
+                0.0
+              ],
+              "events": [],
+              "clearance_m": 0.1287578652947915,
+              "contained": true,
+              "return_gap_s": null,
+              "crossing_dx_m": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trial": 4,
+      "frames": 227,
+      "invalid_marker_ticks": {},
+      "force": {
+        "samples": 2270,
+        "loaded_samples": 1713,
+        "valid_cop_samples": 1713,
+        "loaded_plate_counts": [
+          0,
+          0,
+          655,
+          0,
+          624,
+          648,
+          0,
+          0
+        ],
+        "valid_loaded_cop_z_range_m": [
+          0.0,
+          0.0
+        ]
+      },
+      "rows": []
+    },
+    {
+      "trial": 5,
+      "frames": 229,
+      "invalid_marker_ticks": {},
+      "force": {
+        "samples": 2290,
+        "loaded_samples": 1761,
+        "valid_cop_samples": 1761,
+        "loaded_plate_counts": [
+          0,
+          0,
+          693,
+          0,
+          632,
+          650,
+          0,
+          0
+        ],
+        "valid_loaded_cop_z_range_m": [
+          0.0,
+          0.0
+        ]
+      },
+      "rows": []
+    }
+  ],
+  "selected": null,
+  "decision": "reject_pilot",
+  "limits": "Pelvis COM proxy, not full body clearance; array clock alignment inferred from matching native rates and lengths, not verified absolute trigger; force plate loading and COP are not per-foot contact or mesh qualification."
+}
