@@ -1,0 +1,223 @@
+{
+  "kind": "passage_transfer_endpoint_clearance_v1_result",
+  "date": "2026-11-25",
+  "decision": "privileged_clearance_only_gate_passed_prefer_observable_clearance_bet",
+  "freeze_sha256": "8802fd6eb4f8a5e505ebe14aa353668d6ac28c42f59d25de1a7d600970186308",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-clearance-v1.json",
+  "result_sha256": "2e28a0c9e3827cd201a36d3a2858e1cfc5847fbc5d20690bd37eddd0780e97f9",
+  "helper_revision": "680f8564",
+  "scope": "Post hoc mechanistic ablation on all 104 consumed synthetic training scenes (213 edges, 329 distinct outer endpoints). No new model fitting, validation, real predictions or rendering.",
+  "summary": {
+    "root": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0
+    },
+    "lower_range": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0
+    },
+    "interval_range": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0
+    },
+    "unclipped": {
+      "tp": 131,
+      "fp": 0,
+      "fn": 29,
+      "correct_links": 122,
+      "wrong_links": 9,
+      "count_exact": 76,
+      "standalone_negative_fp": 0
+    },
+    "exact": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0
+    },
+    "baseline": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "correct_links": 152,
+      "wrong_links": 9,
+      "count_exact": 99,
+      "standalone_negative_fp": 2
+    }
+  },
+  "gate": {
+    "pass": true,
+    "scenes": 104
+  },
+  "parity": {
+    "root_lower_interval_selected_identical_scenes": 104,
+    "lower_vs_sparse_range_selected_identical_scenes": 104,
+    "lower_vs_sparse_range_eligible_identical_scenes": 104
+  },
+  "anchor_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/anchor-side-audit.json",
+    "sha256": "db103765281eea41d90205a62faaf4390937e1b72c986e2111da8a2a762f8157",
+    "summary": {
+      "endpoints": 329,
+      "top_side_unclipped": 296,
+      "role_clear_root": 325,
+      "lower_forces_role": 325,
+      "interval_forces_role": 325,
+      "edges": 213,
+      "lower_forces_both": 208,
+      "interval_forces_both": 208,
+      "max_wrong_side_range_quantiles": [
+        0.38792511814820313,
+        0.5009514640065418,
+        0.5856022688568557,
+        7.078082289716615
+      ],
+      "range_quantiles": [
+        0.4608156047271109,
+        1.4722180816747061,
+        2.2128693215025566,
+        2.460357483587593,
+        2.9928523515239522
+      ]
+    },
+    "exceptions": [
+      {
+        "key": [
+          "train-05",
+          "retreat"
+        ],
+        "endpoints": [
+          {
+            "record": 3,
+            "end": -1,
+            "role": 0,
+            "range_m": 1.2197632926922093,
+            "root_y_m": -0.10704276,
+            "clipped": true,
+            "max_wrong_side_range_m": 7.078082289716615,
+            "lower_bound_forces_role": false,
+            "interval_forces_role": false,
+            "lower_nodes": 642,
+            "interval_nodes": 52
+          },
+          {
+            "record": 3,
+            "end": 0,
+            "role": 0,
+            "range_m": 1.2197632926922093,
+            "root_y_m": -0.10704276,
+            "clipped": true,
+            "max_wrong_side_range_m": 7.078082289716615,
+            "lower_bound_forces_role": false,
+            "interval_forces_role": false,
+            "lower_nodes": 642,
+            "interval_nodes": 52
+          }
+        ],
+        "edges": [
+          {
+            "edge": [
+              0,
+              3
+            ],
+            "lower_both": false,
+            "interval_both": false
+          },
+          {
+            "edge": [
+              1,
+              3
+            ],
+            "lower_both": false,
+            "interval_both": false
+          },
+          {
+            "edge": [
+              3,
+              4
+            ],
+            "lower_both": false,
+            "interval_both": false
+          }
+        ]
+      },
+      {
+        "key": [
+          "train-negative-06",
+          "negative"
+        ],
+        "endpoints": [
+          {
+            "record": 4,
+            "end": -1,
+            "role": 1,
+            "range_m": 0.4608156047271109,
+            "root_y_m": 0.16722034,
+            "clipped": true,
+            "max_wrong_side_range_m": 1.3411753059500824,
+            "lower_bound_forces_role": false,
+            "interval_forces_role": false,
+            "lower_nodes": 690,
+            "interval_nodes": 63
+          },
+          {
+            "record": 4,
+            "end": 0,
+            "role": 1,
+            "range_m": 0.4608156047271109,
+            "root_y_m": 0.16722034,
+            "clipped": true,
+            "max_wrong_side_range_m": 1.3411753059500824,
+            "lower_bound_forces_role": false,
+            "interval_forces_role": false,
+            "lower_nodes": 690,
+            "interval_nodes": 63
+          }
+        ],
+        "edges": [
+          {
+            "edge": [
+              1,
+              4
+            ],
+            "lower_both": false,
+            "interval_both": false
+          },
+          {
+            "edge": [
+              4,
+              5
+            ],
+            "lower_both": false,
+            "interval_both": false
+          }
+        ]
+      }
+    ],
+    "method": "Descriptive training-only audit of every distinct candidate outer endpoint on unchanged tube grid. For each role, find maximum radial range of points that fail to establish its fully cleared side. Compare full privileged range annulus to its lower bound alone. No new event scoring, fitting, parameter choice or impossibility proof."
+  },
+  "interpretation": "All 104 scenes preserve exactly the same eligible links and selected assignments as the expensive sparse-range solver using only a clearance predicate at each outer endpoint. 325/329 endpoints establish the expected clear side with either exact-root state, full range interval or lower range bound alone. The other four endpoint uses come from two unique transient opposite-role observations in train-05 retreat and train-negative-06; neither establishes the expected side. Five affected candidate edges all rejected. Top/side unclipped-only control loses 26 additional genuine events. Precise range estimation and path DP are not necessary on these consumed scripted sources. No claim that full path constraints are redundant for genuine rapid returns or unseen layouts.",
+  "next_action": "Test a held-family synthetic observable clearance representation, not exact range regression. Extract source-bound mask shape/extent and calibrated angular features at cached run observations (include band and near-plane examples, not only 329 mostly-clear endpoints). Use root side only as synthetic target; exclude actor ID, source clock, pose truth, height truth, family and endpoint selection from learned features. Compare role-only/unclipped controls and a simple observation-derived clearance head; require 157/0/3 or better on consumed held-family settled counts, with separate checks on clipped positives and deciding retreat/negative. Do not tune on real footage. If it fails, qualify richer body-part/visibility evidence and diverse genuine-return controls rather than suppress clipped observations. Then anonymous grouping and independent fresh synthetic P065 comparison.",
+  "limits": [
+    "Post hoc ablation prompted by clearance census on consumed data, not independent evidence. Source paths typically have distant outer endpoints; role alone or clipping shortcuts can leak scripted endpoint structure. True range and root state are privileged. All arms use ideal partitions and frozen candidate graph, not runtime grouping.",
+    "The 329-endpoint census is a post hoc source-bound calculation, not a fit. 325 clear endpoints reflect scripted outer-run geometry; only four non-clear endpoint uses (two unique observations). This imbalance makes a learner trained only on outer endpoints invalid as evidence for general clearance. Held-family diagnostics are still consumed synthetic, not fresh evaluation. No runtime model, training, or real event prediction access."
+  ]
+}

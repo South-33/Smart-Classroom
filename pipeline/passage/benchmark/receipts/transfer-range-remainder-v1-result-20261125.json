@@ -1,0 +1,108 @@
+{
+  "kind": "passage_transfer_range_remainder_v1_result",
+  "date": "2026-11-25",
+  "decision": "privileged_range_gate_passed_on_all_consumed_training_scenes",
+  "freeze_sha256": "138e1835a430e24213d35506d93062f1c26b81abe8a53c9e3bce042412f0c7c5",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/result.json",
+  "result_sha256": "037a13f97cdf5035ff3bccc21836759a25c547e26955c349ba54a2567eb9e04f",
+  "helper_revision": "84ffba35",
+  "scope": "85 other consumed training scenes, 128 crossings and 163 candidate edges. Disjoint from 19 prior deciding scenes. No fresh validation, real predictions, fitting or new rendering.",
+  "summary": {
+    "tp": 126,
+    "fp": 0,
+    "fn": 2,
+    "correct_links": 126,
+    "wrong_links": 0,
+    "count_exact": 83
+  },
+  "combined": {
+    "tp": 157,
+    "fp": 0,
+    "fn": 3,
+    "correct_links": 148,
+    "wrong_links": 9,
+    "count_exact": 101
+  },
+  "gate": {
+    "pass": true,
+    "completed": 85,
+    "planned": 85
+  },
+  "failures": [
+    {
+      "key": [
+        "train-31",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "exact": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "eligible": []
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "exact": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "eligible": [
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "interpretation": "Unchanged sparse privileged range anchors remove all four time-only false events without losing any true events across all 104 consumed training scenes. The 85-scene remainder has 126/0/2 and no wrong associations. Combined 157/0/3, 101 exact scenes, nine count-preserving wrong links. Both remaining errors occur in train-31, already missed by exact-root and time-only controls. No real accuracy candidate.",
+  "next_action": "Use the clearance-only ablation to decide whether precise distance and path reconstruction are necessary. Do not fit range if a simpler endpoint state suffices.",
+  "limits": [
+    "True root range is privileged synthetic evidence, not an available runtime signal. Outer observations may lie in a threshold band. No independent generalization, calibrated installed cameras, joint visibility, or articulated motion proof. Grid failure is not impossibility.",
+    "Cached full context contains the endpoint windows, not all intervening frames. Range annuli intersect an imperfect measured tube, so true root need not be present in the lattice. No genuine-return qualification.",
+    "Previously consumed data, ideal grouping, same synthetic optical family. No independent generalization or real accuracy claim.",
+    "Initial unused import rejected by static checks and corrected before freeze. No scientific retry or parameter change."
+  ]
+}
