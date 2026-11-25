@@ -1,0 +1,36 @@
+{
+    "kind":  "passage_contact_first_freeze",
+    "date":  "2026-11-25",
+    "revision":  "aaf3906755f86e9cb53b6fb4750cf3274eedb06d",
+    "helper_path":  "pipeline/passage/experiment/contact_stepping/contact_first.py",
+    "result_path":  "pipeline/passage/benchmark/receipts/contact-first-v1-result-20261125.json",
+    "fps":  60,
+    "bindings":  {
+                     "helper_sha256":  "73e2a30ded3d0bbb925ba5e62313647de49944dfc3fdc87a768817fca5d73493",
+                     "files":  {
+                                   "pipeline/passage/experiment/contact_stepping/contact_first.py":  "73e2a30ded3d0bbb925ba5e62313647de49944dfc3fdc87a768817fca5d73493",
+                                   "pipeline/passage/experiment/contact_stepping/test_contact_first.py":  "4605ea4ce126df2792517b5dff67ff779091abc9ba7ad749bc19f07a58ab0a93",
+                                   "pipeline/passage/experiment/contact_stepping/authored_motion.py":  "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+                                   "pipeline/passage/training/classroom_scene.py":  "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+                                   "pipeline/passage/training/crowd_motion.py":  "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+                                   "pipeline/passage/training/physical_worlds.py":  "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+                                   "pipeline/passage/training/scenes/classroom/scene.json":  "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84"
+                               }
+                 },
+    "target":  "17 close same-direction FN and 17 duplicate or wrong-direction FP; recoverability unproven",
+    "hypothesis":  "Explicit alternating support at 60 Hz and contact-driven reduced-order pelvis motion can satisfy cadence, balance, reach and matched transfer geometry without a root prescribed at 8 Hz.",
+    "competing_explanation":  "A mechanically consistent point-foot schedule may lack physically plausible close turns, mesh contact, or camera distinguishability.",
+    "method":  "Single authored schedule: 28 ticks per step, 22 swing ticks, 0.08m swing lift, 0.18m stance width, 0.85m constant-height point mass. Three 60deg turning placements with radius 0.40m; rigidly translate all contacts and pelvis into the same 25cm, 45cm, -10cm matched controls. Separate two aligned straight paths with 0.85m center spacing. No parameter sweep.",
+    "gate":  "Require all frozen motion checks and 2/2/0 center events, \u003e=0.20m center clearance, \u003c=1.3s 25cm return, \u003e=0.25m transverse separation. Close control requires two entry events with 0.5-1.3s gap and \u003e=0.45m center spacing and \u003e=0.20m clearance. On failure stop this gait construction pilot; do not tune or render. On pass require unchanged exact mesh/contact/collision/independent visual and camera gates before fitting.",
+    "cadence_references":  [
+                               "https://pubmed.ncbi.nlm.nih.gov/22462794/",
+                               "https://doi.org/10.1007/S00508-016-1096-4",
+                               "https://www.cs.cmu.edu/~cga/ew/kajita-icra02.pdf"
+                           ],
+    "limits":  "Reduced-order balance screen; support is authored, not measured; all extra numerical bounds are engineering preflight assumptions. No real or synthetic model scores opened.",
+    "retry":  {
+                  "original_sha256":  "53c97a4da1d5efce142b2eab415c69f57b5e5f894c762ff20bfa2b932ff13bd6",
+                  "failure":  "NumPy bool JSON serialization; no result emitted; retry only converts boolean types and serializes before opening result; no gate change. Initial retry setup failed because Windows PowerShell lacks AsHashtable; no experiment ran.",
+                  "original_freeze":  "pipeline/passage/benchmark/receipts/contact-first-v1-freeze-20261125.json"
+              }
+}

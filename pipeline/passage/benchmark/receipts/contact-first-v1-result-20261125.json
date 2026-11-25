@@ -1,0 +1,408 @@
+{
+  "fps": 60,
+  "turn": {
+    "metrics": {
+      "cadence_steps_per_min": 128.57142857142858,
+      "swing_seconds": [
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664,
+        0.36666666666666664
+      ],
+      "foot_travel_m": [
+        0.2499999999999999,
+        0.7,
+        0.9,
+        0.7349973385365817,
+        0.8487048957087497,
+        0.5369357503463521,
+        0.9080292963715089,
+        0.9,
+        0.7,
+        0.2499999999999999
+      ],
+      "minimum_foot_separation_m": 0.05891264068742485,
+      "max_planted_drift_m": 5.551115123125783e-17,
+      "max_planted_height_m": 1.1998078261294861e-33,
+      "max_support_error_m": 1.2145839889399213e-13,
+      "unsupported_ticks": 0,
+      "max_horizontal_reach_m": 0.3526348212912561,
+      "max_pelvis_speed_m_s": 1.0497895070480232,
+      "endpoint_speed_m_s": 0.00043103448211280433,
+      "terminal_gather_m": 0.17999999999999994
+    },
+    "checks": {
+      "cadence": true,
+      "swing": true,
+      "travel": true,
+      "separation": false,
+      "planted": true,
+      "support": true,
+      "reach": true,
+      "speed": true,
+      "endpoints": true
+    },
+    "passed": false,
+    "landings": [
+      {
+        "leg": 0,
+        "start": 126,
+        "end": 148,
+        "travel_m": 0.2499999999999999,
+        "yaw_change_deg": 0.0
+      },
+      {
+        "leg": 1,
+        "start": 154,
+        "end": 176,
+        "travel_m": 0.7,
+        "yaw_change_deg": 0.0
+      },
+      {
+        "leg": 0,
+        "start": 182,
+        "end": 204,
+        "travel_m": 0.9,
+        "yaw_change_deg": 0.0
+      },
+      {
+        "leg": 1,
+        "start": 210,
+        "end": 232,
+        "travel_m": 0.7349973385365817,
+        "yaw_change_deg": -59.99999999999999
+      },
+      {
+        "leg": 0,
+        "start": 238,
+        "end": 260,
+        "travel_m": 0.8487048957087497,
+        "yaw_change_deg": -119.99999999999999
+      },
+      {
+        "leg": 1,
+        "start": 266,
+        "end": 288,
+        "travel_m": 0.5369357503463521,
+        "yaw_change_deg": -120.00000000000001
+      },
+      {
+        "leg": 0,
+        "start": 294,
+        "end": 316,
+        "travel_m": 0.9080292963715089,
+        "yaw_change_deg": -60.00000000000001
+      },
+      {
+        "leg": 1,
+        "start": 322,
+        "end": 344,
+        "travel_m": 0.9,
+        "yaw_change_deg": 1.2722218725854067e-14
+      },
+      {
+        "leg": 0,
+        "start": 350,
+        "end": 372,
+        "travel_m": 0.7,
+        "yaw_change_deg": 0.0
+      },
+      {
+        "leg": 1,
+        "start": 378,
+        "end": 400,
+        "travel_m": 0.2499999999999999,
+        "yaw_change_deg": 0.0
+      }
+    ]
+  },
+  "arms": [
+    {
+      "depth_m": 0.25,
+      "offset_m": [
+        2.3625764888067677,
+        0.8999999999999999,
+        0.0
+      ],
+      "events": [
+        {
+          "time_s": 2.6329063907579147,
+          "x_m": 1.9517952678796742,
+          "direction": "entry"
+        },
+        {
+          "time_s": 6.134855464417494,
+          "x_m": 2.748204732120325,
+          "direction": "exit"
+        }
+      ],
+      "clearance_m": 0.31584851411885895,
+      "contained": true,
+      "return_gap_s": 3.501949073659579,
+      "crossing_dx_m": 0.796409464240651
+    },
+    {
+      "depth_m": 0.45,
+      "offset_m": [
+        2.3625764888067677,
+        0.7,
+        0.0
+      ],
+      "events": [
+        {
+          "time_s": 2.9285744422509294,
+          "x_m": 1.9596628947011148,
+          "direction": "entry"
+        },
+        {
+          "time_s": 5.840036992198757,
+          "x_m": 2.7492560386273905,
+          "direction": "exit"
+        }
+      ],
+      "clearance_m": 0.3005646722489288,
+      "contained": true,
+      "return_gap_s": 2.911462549947828,
+      "crossing_dx_m": 0.7895931439262758
+    },
+    {
+      "depth_m": -0.1,
+      "offset_m": [
+        2.3625764888067677,
+        1.25,
+        0.0
+      ],
+      "events": [],
+      "clearance_m": 0.2716531709198083,
+      "contained": true,
+      "return_gap_s": null,
+      "crossing_dx_m": null
+    }
+  ],
+  "turn_geometry_passed": false,
+  "close": {
+    "first": {
+      "metrics": {
+        "cadence_steps_per_min": 128.57142857142858,
+        "swing_seconds": [
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664
+        ],
+        "foot_travel_m": [
+          0.44999999999999996,
+          0.8999999999999999,
+          0.8999999999999999,
+          0.9,
+          0.9000000000000002,
+          0.8999999999999999,
+          0.44999999999999973
+        ],
+        "minimum_foot_separation_m": 0.17999999999999972,
+        "max_planted_drift_m": 0.0,
+        "max_planted_height_m": 1.1998078261294861e-33,
+        "max_support_error_m": 3.083811879175345e-13,
+        "unsupported_ticks": 0,
+        "max_horizontal_reach_m": 0.3665584765350432,
+        "max_pelvis_speed_m_s": 1.1032601522238208,
+        "endpoint_speed_m_s": 0.0005907772858108734,
+        "terminal_gather_m": 0.17999999999999972
+      },
+      "checks": {
+        "cadence": true,
+        "swing": true,
+        "travel": true,
+        "separation": true,
+        "planted": true,
+        "support": true,
+        "reach": true,
+        "speed": true,
+        "endpoints": true
+      },
+      "passed": true,
+      "landings": [
+        {
+          "leg": 0,
+          "start": 126,
+          "end": 148,
+          "travel_m": 0.44999999999999996,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 154,
+          "end": 176,
+          "travel_m": 0.8999999999999999,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 182,
+          "end": 204,
+          "travel_m": 0.8999999999999999,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 210,
+          "end": 232,
+          "travel_m": 0.9,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 238,
+          "end": 260,
+          "travel_m": 0.9000000000000002,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 266,
+          "end": 288,
+          "travel_m": 0.8999999999999999,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 294,
+          "end": 316,
+          "travel_m": 0.44999999999999973,
+          "yaw_change_deg": 0.0
+        }
+      ]
+    },
+    "second": {
+      "metrics": {
+        "cadence_steps_per_min": 128.57142857142858,
+        "swing_seconds": [
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664,
+          0.36666666666666664
+        ],
+        "foot_travel_m": [
+          0.44999999999999996,
+          0.9,
+          0.9000000000000001,
+          0.9,
+          0.8999999999999999,
+          0.8999999999999999,
+          0.44999999999999996
+        ],
+        "minimum_foot_separation_m": 0.17999999999999972,
+        "max_planted_drift_m": 0.0,
+        "max_planted_height_m": 1.1998078261294861e-33,
+        "max_support_error_m": 3.098181139709477e-13,
+        "unsupported_ticks": 0,
+        "max_horizontal_reach_m": 0.36655847653504137,
+        "max_pelvis_speed_m_s": 1.103260152223835,
+        "endpoint_speed_m_s": 0.0005907772857160083,
+        "terminal_gather_m": 0.17999999999999972
+      },
+      "checks": {
+        "cadence": true,
+        "swing": true,
+        "travel": true,
+        "separation": true,
+        "planted": true,
+        "support": true,
+        "reach": true,
+        "speed": true,
+        "endpoints": true
+      },
+      "passed": true,
+      "landings": [
+        {
+          "leg": 0,
+          "start": 126,
+          "end": 148,
+          "travel_m": 0.44999999999999996,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 154,
+          "end": 176,
+          "travel_m": 0.9,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 182,
+          "end": 204,
+          "travel_m": 0.9000000000000001,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 210,
+          "end": 232,
+          "travel_m": 0.9,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 238,
+          "end": 260,
+          "travel_m": 0.8999999999999999,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 1,
+          "start": 266,
+          "end": 288,
+          "travel_m": 0.8999999999999999,
+          "yaw_change_deg": 0.0
+        },
+        {
+          "leg": 0,
+          "start": 294,
+          "end": 316,
+          "travel_m": 0.44999999999999996,
+          "yaw_change_deg": 0.0
+        }
+      ]
+    },
+    "events": [
+      [
+        {
+          "time_s": 2.948204585824064,
+          "x_m": 2.345329039918694,
+          "direction": "entry"
+        }
+      ],
+      [
+        {
+          "time_s": 3.8477385346506305,
+          "x_m": 2.33906578892869,
+          "direction": "entry"
+        }
+      ]
+    ],
+    "gap_s": 0.8995339488265666,
+    "clearance_m": [
+      0.7011795724776643,
+      0.04999999999977933
+    ],
+    "min_center_separation_m": 0.8499999999999657,
+    "passed": false
+  },
+  "decision": "reject_contact_first_pilot",
+  "kind": "passage_contact_first_preflight",
+  "freeze_sha256": "a06774630ef79a220862615cd889a544052d32c224d2d4bf366658772ee2da49",
+  "limits": "Point-foot constant-height balance surrogate, not a full-body CoM, mesh, collision, visual, camera or counter result."
+}
