@@ -4,7 +4,6 @@ import math
 from itertools import combinations
 from pathlib import Path
 
-import numpy as np
 from shapely.geometry import Point
 
 from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
@@ -13,8 +12,8 @@ from pipeline.passage.training.classroom_scene import reference_classroom
 from pipeline.passage.training.crowd_motion import walkable_floor
 from pipeline.passage.training.source_binding import sha256_file as h
 
-FREEZE=P/'benchmark/receipts/transfer-gap-consistency-v1-freeze-20261125.json'
-RESULT=P/'experiment/transfer_feasibility/output/gap-consistency-v1.json'
+FREEZE=P/'benchmark/receipts/transfer-gap-consistency-v2-freeze-20261125.json'
+RESULT=P/'experiment/transfer_feasibility/output/gap-consistency-v2.json'
 QUAD=16
 # Circumscribe the reachability disk; the polygon is deliberately an outer bound.
 OUTER=1/math.cos(math.pi/(4*QUAD))
