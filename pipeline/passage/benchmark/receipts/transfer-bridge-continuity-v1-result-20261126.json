@@ -1,0 +1,334 @@
+{
+  "kind": "passage_bridge_continuity_v1_result",
+  "date": "2026-11-26",
+  "decision": "bridge_separability_reject",
+  "reason": "Fixed held-family event-conditioned continuity ridge identifies 530/646 pure-bridge proposals and both prior standalone-negative false exits, retains all 40 close truths, but reduces exact feasible coverage 154 to 146/160 (below 149 gate). Six counterflow and two retreat truths lose every eligible interval. All 14 blocking bridge votes are genuine different-owner switches with unambiguous shared and opposite majority credit, not unknown labels. Reject hard veto, do not tune cutoff or refit generic continuity. Eight of 14 blocking bridges have no simultaneous visibility of the two owners; alternate segmentation increases simultaneous separate-instance evidence from four to six bridges (two to three of eight lost truths). Five lost truths have no such same-camera evidence in the fixed span. Joint counterflow versus paired same-side retreat explanations need evidence across the blind handoff, not more local exclusion.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-bridge-continuity-v1-freeze-20261126.json",
+  "freeze_sha256": "57588b7c6ee47fa5fe547deb8a5e9f139f877640007f1c0aac123fc8cdb97708",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/bridge-continuity-v1/result.json",
+  "result_sha256": "4ed3a0a505b7074f8716d9ab4bcc6d609f725f6947ea36bb7a8f804c36596feb",
+  "helper_revision": "55c8035727d9b7c46fc92110eb7424edc37869ad",
+  "helper_sha256": "a4d2bbca602af09bc3801a8b37ec4b4bf3c193df1a72e771970cc3d234de5608",
+  "summary": {
+    "all": {
+      "truths": 160,
+      "oracle": 154,
+      "retained": 146,
+      "proposals": 2140,
+      "pure": 646,
+      "veto": 598,
+      "pure_veto": 530,
+      "nonpure_veto": 68,
+      "bridge_counts": {
+        "tp": 813,
+        "fp": 155,
+        "tn": 108,
+        "fn": 436
+      }
+    },
+    "close": {
+      "truths": 40,
+      "oracle": 40,
+      "retained": 40,
+      "proposals": 574,
+      "pure": 83,
+      "veto": 76,
+      "pure_veto": 62,
+      "nonpure_veto": 14,
+      "bridge_counts": {
+        "tp": 69,
+        "fp": 32,
+        "tn": 10,
+        "fn": 49
+      }
+    },
+    "positive": {
+      "truths": 64,
+      "oracle": 62,
+      "retained": 62,
+      "proposals": 898,
+      "pure": 201,
+      "veto": 172,
+      "pure_veto": 158,
+      "nonpure_veto": 14,
+      "bridge_counts": {
+        "tp": 223,
+        "fp": 38,
+        "tn": 23,
+        "fn": 137
+      }
+    },
+    "retreat": {
+      "truths": 32,
+      "oracle": 31,
+      "retained": 29,
+      "proposals": 525,
+      "pure": 168,
+      "veto": 162,
+      "pure_veto": 146,
+      "nonpure_veto": 16,
+      "bridge_counts": {
+        "tp": 198,
+        "fp": 60,
+        "tn": 22,
+        "fn": 72
+      }
+    },
+    "counterflow": {
+      "truths": 64,
+      "oracle": 61,
+      "retained": 55,
+      "proposals": 526,
+      "pure": 118,
+      "veto": 134,
+      "pure_veto": 97,
+      "nonpure_veto": 37,
+      "bridge_counts": {
+        "tp": 118,
+        "fp": 51,
+        "tn": 54,
+        "fn": 50
+      }
+    },
+    "negative": {
+      "truths": 0,
+      "oracle": 0,
+      "retained": 0,
+      "proposals": 191,
+      "pure": 159,
+      "veto": 130,
+      "pure_veto": 129,
+      "nonpure_veto": 1,
+      "bridge_counts": {
+        "tp": 274,
+        "fp": 6,
+        "tn": 9,
+        "fn": 177
+      }
+    }
+  },
+  "gate": {
+    "capacity": false,
+    "close": true,
+    "pure_recall": true,
+    "prior_negative_nulls": true
+  },
+  "capacity_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/bridge-continuity-v1/capacity-loss-diagnosis.json",
+    "sha256": "28ac40b7c5dc41e722ee9fda50609617ea658b695d2af657d235628f0b18fd14",
+    "lost_scenes": [
+      {
+        "key": [
+          "train-02",
+          "counterflow"
+        ],
+        "oracle": 2,
+        "retained": 1,
+        "eligible_counts": [
+          2,
+          4
+        ],
+        "remaining_counts": [
+          0,
+          4
+        ]
+      },
+      {
+        "key": [
+          "train-15",
+          "counterflow"
+        ],
+        "oracle": 2,
+        "retained": 0,
+        "eligible_counts": [
+          1,
+          1
+        ],
+        "remaining_counts": [
+          0,
+          0
+        ]
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "oracle": 2,
+        "retained": 0,
+        "eligible_counts": [
+          2,
+          2
+        ],
+        "remaining_counts": [
+          0,
+          0
+        ]
+      },
+      {
+        "key": [
+          "train-23",
+          "retreat"
+        ],
+        "oracle": 1,
+        "retained": 0,
+        "eligible_counts": [
+          2
+        ],
+        "remaining_counts": [
+          0
+        ]
+      },
+      {
+        "key": [
+          "train-26",
+          "counterflow"
+        ],
+        "oracle": 2,
+        "retained": 1,
+        "eligible_counts": [
+          2,
+          1
+        ],
+        "remaining_counts": [
+          0,
+          1
+        ]
+      },
+      {
+        "key": [
+          "train-26",
+          "retreat"
+        ],
+        "oracle": 1,
+        "retained": 0,
+        "eligible_counts": [
+          2
+        ],
+        "remaining_counts": [
+          0
+        ]
+      }
+    ]
+  },
+  "switch_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/bridge-continuity-v1/switch-observability-diagnosis.json",
+    "sha256": "d7b32ff81bf90261646ee962fc42c32ba24c7d025edd48ef900f6b6a48937732",
+    "summary": {
+      "scenes": 8,
+      "switch_bridges": 14,
+      "pure_negative_bridges": 2,
+      "switch_both_visible": 6,
+      "switch_both_raw": 4,
+      "switch_both_seg": 6,
+      "switch_seg_only": 2
+    },
+    "truth_summary": {
+      "simultaneous_visible": 3,
+      "simultaneous_raw": 2,
+      "simultaneous_segmentation": 3
+    },
+    "truth_rows": [
+      {
+        "key": [
+          "train-02",
+          "counterflow"
+        ],
+        "truth": 0,
+        "eligible": 2,
+        "simultaneous_visible": true,
+        "simultaneous_raw": true,
+        "simultaneous_segmentation": true
+      },
+      {
+        "key": [
+          "train-15",
+          "counterflow"
+        ],
+        "truth": 0,
+        "eligible": 1,
+        "simultaneous_visible": false,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": false
+      },
+      {
+        "key": [
+          "train-15",
+          "counterflow"
+        ],
+        "truth": 1,
+        "eligible": 1,
+        "simultaneous_visible": false,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": false
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "truth": 0,
+        "eligible": 2,
+        "simultaneous_visible": false,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": false
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "truth": 1,
+        "eligible": 2,
+        "simultaneous_visible": false,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": false
+      },
+      {
+        "key": [
+          "train-23",
+          "retreat"
+        ],
+        "truth": 0,
+        "eligible": 2,
+        "simultaneous_visible": true,
+        "simultaneous_raw": true,
+        "simultaneous_segmentation": true
+      },
+      {
+        "key": [
+          "train-26",
+          "counterflow"
+        ],
+        "truth": 0,
+        "eligible": 2,
+        "simultaneous_visible": false,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": false
+      },
+      {
+        "key": [
+          "train-26",
+          "retreat"
+        ],
+        "truth": 0,
+        "eligible": 2,
+        "simultaneous_visible": true,
+        "simultaneous_raw": false,
+        "simultaneous_segmentation": true
+      }
+    ],
+    "source_acquisition_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+    "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca"
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 353,
+    "focused_tests": 2,
+    "folds": 4,
+    "prior_bridge_oracle_parity": true,
+    "exact_allocation_loss_parity": true
+  },
+  "next_action": "Keep all original candidate capacity and reject hard veto. Before another fit, test joint competing explanations of local continuation vs reciprocal cross-role transfer using anonymous event-conditioned row resources and time-local independent detections. Treat no simultaneous visibility as uncertainty, not verified retreat; quantify whether counterflow and paired retreats have distinct observable evidence in the existing matched families. Do not force a paired transfer just because count is conserved; require matched negative discrimination and exact retained capacity, including genuine rapid returns and continuous occupied negatives for independent transfer qualification. Use segmentation only where distinct-instance evidence is present. If the joint explanation is observationally ambiguous, qualify a distinct physical/motion source or stronger controls before spending on a fit.",
+  "limits": "Held-family consumed synthetic diagnostics, not settled events or real recall/precision. Bridge score not calibrated probability. Nonpure target includes unknown in training; every capacity-losing vote has known different owners in the audited subsets. Fixed window is closest shared/opposite samples plus two native ticks; lack of simultaneous visibility there does not prove physical indistinguishability from all camera evidence. Segmentation measurements use privileged visible masks and are not runtime features. Initial literal freeze verification invocation failed; verified against the result-echoed freeze digest and all bindings on retry. No sklearn installed; fixed NumPy ridge requires no new dependencies. Latest Jetson catalog 06:22:45: 385 background 2 FPS, zero audits. No new real truth, real tuning or production change."
+}
