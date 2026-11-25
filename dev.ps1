@@ -38,6 +38,7 @@ $validationCommands = [ordered]@{
     "passage-evidence" = @{ Args = @("-m", "pipeline.passage.training.evidence_coverage"); Summary = "Reject Passage validation cohorts missing causal recall-risk cases before independent testing" }
     "passage-freeze" = @{ Args = @("-m", "pipeline.passage.benchmark.freeze_guard"); Summary = "Seal a committed Passage helper before freezing; with --receipt also verify frozen bytes" }
     "passage-experiment" = @{ Args = @("-m", "pipeline.passage.benchmark.experiment_preflight"); Summary = "One-shot read-only Passage experiment preflight: committed helper, wiring, lint/tests, freeze binding and heavy-job lock" }
+    "passage-receipt" = @{ Args = @("-m", "pipeline.passage.benchmark.experiment_receipt"); Summary = "Seal a preflighted file-bound experiment draft or verify a completed result" }
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }

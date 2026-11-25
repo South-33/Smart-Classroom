@@ -1,0 +1,96 @@
+{
+  "kind": "passage_experiment_receipt_workflow_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "reason": "The common strict file-bound workflow repeatedly required hand-written hash, freeze and result verification scripts plus a separate helper guard. Seal now composes the existing preflight and exact file checks before writing; verify provides receipt-ready hashes and raw summary. Remove the duplicate unsafe-on-Windows process liveness probe by reusing resource_policy.",
+  "scope": "Workflow-only paired replay of 26 consumed joint-count scenes, same committed scientific helper, tests, eight file bindings, original scope and gate. No fresh data or model change.",
+  "bindings": {
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/comparison.json": "735108219ca44c2b045d6e47dfe5961e0ca4327b73a872d833966cc586f18640",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/draft.json": "3f8a65a535e9931876940222c1486cc5a8e81e1c55671af84f36044396f35c6b",
+    "pipeline/passage/benchmark/receipts/transfer-joint-count-hypotheses-v1-retry-freeze-20261126.json": "6e842a4e60454fbc239a7cf264a982a003217738188b83ef658489164044bc80",
+    "pipeline/passage/experiment/transfer_feasibility/output/joint-count-hypotheses-v1/result.json": "3565b871a0e0a61f9f70ac069505beecf75ce0d9b0f2da348cb47f2ca0bc23e8",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-freeze.json": "5559b685f3ff2388caa25e063e6f779cb95b9c1570f57a9225368b1a5d091d20",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-result.json": "6b5ac7a87569c36d0ce23dfabfa9f42c8dfb4b490173d9c6eda4efacc5b6f5e1",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-helper-guard.log": "b279ff8278cf18eab7132cf46f54474eeafc36b92ccc9d89c780995be1ba77f0",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-preflight.log": "079f87408641ee845a97fc1ebea9e1626a5778e08188c24e4c47046e69966c26",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-run.log": "edbe1890a5b2d7b54cfc59c3665fe9d5a6df35fe1f70f213f0aa29981142b334",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-freeze.json": "ce118451cb29bd0228068f184c313f471975d4d1c84e671e8e286d89f5cb8d26",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-result.json": "9af71400cc257feb78b169609049ae8057951a8f02b6cb7b8122ae45dc99ca23",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-seal.log": "be72510b4bd9fbee0d9c22f91f424399666056c1212bfbc06bfc1c3b2943e248",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-run.log": "d52974cbf188085cf339a443ae2654e1053784741f0f613c9f21bcb8527c591b",
+    "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-verify.log": "506f659716fdca4bcb64385cd87fad3187f6a0d0cffb2e08fad0978637fb90dd",
+    "dev.ps1": "7b20f4e440f0f2598fae4db5f68d49f7389d129b0697c0ac195b5d0b5aed1db3",
+    "pipeline/passage/benchmark/experiment_receipt.py": "2d6f20a5b76ca6ae509c1630ae994ebe1db5db120078ef3bc68f4ad8bca78f5a",
+    "pipeline/passage/benchmark/experiment_preflight.py": "97dcc15b2861e6b33a6669ec006a3bea0c20ca156d25663ced93ccd6e24f9721",
+    "pipeline/passage/benchmark/test/test_experiment_receipt.py": "eef292ae3d14516a3b9a8f8b9aa0411c04d9c3cbc7569715aa5446a758c04c33",
+    "pipeline/passage/benchmark/test/test_experiment_preflight.py": "fdbfc97f8a2fd737cca03eb068f3c0d5ca408400d523e599aec337cbd790012e",
+    "pipeline/passage/training/resource_policy.py": "ef2628ca7f8d88ea673408854ad9e275e6b149b6df0d2f19a1dcbd889b83c89d",
+    "pipeline/passage/benchmark/freeze_guard.py": "ea6a424d718d85d1093179f813d8db2f8a14f36c9f057f6edaf8de61009bb0cc",
+    "pipeline/passage/benchmark/scientific_run.py": "1ab9f1fa4ae8803c3c2b52c186ca40b6f94e98f9013d0e6c8fe27b21ea40db11"
+  },
+  "comparison": "Sequential same Laptop environment, same committed helper and tests, eight identical explicit input hashes, one replay per workflow. Python CLI timings include interpreter and subprocess startup, not DevSpace network round trips or author time. Old manual freeze/verify timed in coordinator process; new seal/verify includes subprocess startup. No parameter or scientific decision changes.",
+  "old": {
+    "stages": 5,
+    "seconds": 18.99767839993001,
+    "breakdown": [
+      {
+        "stage": "helper-guard",
+        "wall_seconds": 5.8391964999900665,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-helper-guard.log",
+        "log_sha256": "b279ff8278cf18eab7132cf46f54474eeafc36b92ccc9d89c780995be1ba77f0"
+      },
+      {
+        "stage": "manual-freeze",
+        "wall_seconds": 0.05314379997435026
+      },
+      {
+        "stage": "preflight",
+        "wall_seconds": 6.670206399983726,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-preflight.log",
+        "log_sha256": "079f87408641ee845a97fc1ebea9e1626a5778e08188c24e4c47046e69966c26"
+      },
+      {
+        "stage": "run",
+        "wall_seconds": 6.428565899987007,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/old-run.log",
+        "log_sha256": "edbe1890a5b2d7b54cfc59c3665fe9d5a6df35fe1f70f213f0aa29981142b334"
+      },
+      {
+        "stage": "manual-verify",
+        "wall_seconds": 0.0065657999948598444
+      }
+    ]
+  },
+  "new": {
+    "stages": 3,
+    "seconds": 12.497891899984097,
+    "breakdown": [
+      {
+        "stage": "seal",
+        "wall_seconds": 6.595506100013154,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-seal.log",
+        "log_sha256": "be72510b4bd9fbee0d9c22f91f424399666056c1212bfbc06bfc1c3b2943e248"
+      },
+      {
+        "stage": "run",
+        "wall_seconds": 5.742673399974592,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-run.log",
+        "log_sha256": "d52974cbf188085cf339a443ae2654e1053784741f0f613c9f21bcb8527c591b"
+      },
+      {
+        "stage": "verify",
+        "wall_seconds": 0.15971239999635145,
+        "log": "pipeline/passage/benchmark/output/experiment-receipt-workflow-20261126/new-verify.log",
+        "log_sha256": "506f659716fdca4bcb64385cd87fad3187f6a0d0cffb2e08fad0978637fb90dd"
+      }
+    ]
+  },
+  "elapsed_reduction_fraction": 0.34213583171140843,
+  "exact_result_parity_except_freeze_digest": true,
+  "verification": "29 focused and regression tests passed, pyflakes passed, including live Windows self-PID check without signaling, stale digest before preflight, failed preflight no freeze, changed test bytes during preflight, existing output and path collision refusal, serialization failure without partial artifact, wrong result bindings and freeze digest. Both actual guarded scientific runs reproduce the original raw diagnostic except freeze digest. Dev.ps1 validate passage-receipt verify succeeded. Rechecked trial and reference hashes and both strict result contracts before publishing.",
+  "limits": [
+    "One sequential paired trial; cache/order effects and tool/network/authoring overhead not measured. Five stages counted separately in previous actual workflow; two manual scripts timed in process. New tool only supports explicitly declared bindings.files with result echoing bindings and freeze_sha256. It does not infer dependencies, establish blind review eligibility, evaluate scientific validity or replace source-specific verification. Existing legacy receipt tools remain. Verify before retiring the helper.",
+    "Review-to-save archive retention and intermittent independent reviewer failures remain separate bottlenecks. No new blind truth or production changes."
+  ],
+  "next_action": "Use the new seal, guarded run and verify sequence for the next train-16 counterflow capacity investigation; use the original tools for other binding formats. Do not rerun the rejected joint-count mode for accuracy."
+}

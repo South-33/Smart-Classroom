@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from pipeline.passage.benchmark.freeze_guard import (
     verify_freeze_helper,
     verify_helper_preflight,
 )
+from pipeline.passage.training.resource_policy import _pid_is_alive
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -57,16 +57,6 @@ def _python_files(paths: Sequence[Path]) -> list[Path]:
     return output
 
 
-def _process_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
-
-
 def _lock_status() -> dict[str, Any]:
     if not LOCK.is_file():
         return {"path": str(LOCK), "present": False, "alive": False, "valid": True}
@@ -81,7 +71,7 @@ def _lock_status() -> dict[str, Any]:
             "error": str(exc),
         }
     pid = payload.get("pid")
-    alive = _process_alive(int(pid)) if isinstance(pid, int) else False
+    alive = _pid_is_alive(pid) if type(pid) is int else False
     return {
         "path": str(LOCK),
         "present": True,

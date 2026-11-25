@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import json
 
 from pipeline.passage.benchmark import experiment_preflight as preflight
 
@@ -19,6 +21,19 @@ def test_missing_lock_is_safe(monkeypatch, tmp_path: Path) -> None:
     status = preflight._lock_status()
     assert status["present"] is False
     assert status["valid"] is True
+
+
+def test_current_process_lock_is_live_without_sending_signal(monkeypatch, tmp_path: Path) -> None:
+    lock = tmp_path / "live.lock"
+    lock.write_text(json.dumps({"pid": os.getpid(), "action": "test"}), encoding="utf-8")
+    monkeypatch.setattr(preflight, "LOCK", lock)
+    if os.name == "nt":
+        def fail_signal(*_args):
+            raise AssertionError("Windows liveness check must not send a signal")
+        monkeypatch.setattr(os, "kill", fail_signal)
+    status = preflight._lock_status()
+    assert status["alive"] is True
+    assert status["valid"] is False
 
 
 def test_live_lock_short_circuits_expensive_checks(monkeypatch, tmp_path: Path) -> None:
