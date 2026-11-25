@@ -1,0 +1,36 @@
+{
+  "kind": "passage_kawabata_native_turn_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/kawabata_source_probe.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-kawabata-source-v1-result-20261125.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/kawabata-source-probe/CS-pilot.mat",
+  "source_url": "https://data.mendeley.com/public-files/datasets/c6cvw35vgr/files/b83cf7ed-d29a-435d-a23a-91961b5181c6/file_downloaded",
+  "dataset_doi": "10.17632/c6cvw35vgr.1",
+  "paper_doi": "10.1016/j.jelekin.2024.102959",
+  "license": "CC BY 4.0; Kawabata 2024, 3D_motion_analysis_turning",
+  "bindings": {
+    "helper_sha256": "7b4c6038ff1cb7497266a0a64f5eb3b44000c903248be5679c21c16955c90a8f",
+    "files": {
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/experiment/contact_stepping/kawabata_source_probe.py": "7b4c6038ff1cb7497266a0a64f5eb3b44000c903248be5679c21c16955c90a8f",
+      "pipeline/passage/experiment/contact_stepping/output/kawabata-source-probe/CS-pilot.mat": "801ba045e127af20fe784093d0d73620db6f778838d3414dc8a081c648042faf",
+      "pipeline/passage/experiment/contact_stepping/output/kawabata-source-probe/metadata.json": "bb00d09abe1b39df0d45333b384248e00c72f40fad40ea7a64634f209827033e",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52"
+    }
+  },
+  "target": "Native measured turning source; downstream pool of 17 close same-direction FN and 17 duplicate/wrong-direction FP is not proven recoverable.",
+  "competing_explanation": "90-degree turns may have excessive transverse displacement, insufficient doorway clearance, missing markers or force plate coverage; even valid measured kinematics may not render faithfully.",
+  "method": "First CS file in public metadata list only; all five complete native trials at 100Hz, 1000Hz force. 24 rigid yaw angles at 15-degree increments, both endpoints >=0.55m above longitudinal min; same placement and geometry criteria as HOLD. No crop, scale or warp. Check 27 named markers, PelvisCOM and negative raw vs positive processed vertical force. Use >=20N and finite plausible COP to measure plate coverage over 45cm crossing interval, with native sample-index alignment inferred from rate ratio.",
+  "gate": "Existing 2/2/0 matched crossing counts, min clearance >=0.20m, 25cm return gap <=1.3s and transverse difference >=0.25m. Eligible only with all 27 markers valid on whole trial and >=90% crossing interval samples with at least one loaded plate and valid COP. Choose first trial then yaw; pass permits contact/mesh investigation only. If none, close this pilot before rendering.",
+  "limits": [
+    "Source metadata and trial extents/marker completeness/force ranges inspected before freeze. Earlier three-second crop produced zero candidates because all takes are shorter; no complete-trial geometry scores previously opened.",
+    "Scipy 1.15.3 warned of NumPy incompatibility; switch to ignored reader 1.18.1 before frozen run. No production dependency change.",
+    "Force and COP are plate measurements; no individual foot assignment or absolute synchronization verified. PelvisCOM is a proxy. Full-body clearance, actual sole contact and visibility untested.",
+    "All five pilot trials are consumed source selection. Other participants remain unopened."
+  ]
+}
