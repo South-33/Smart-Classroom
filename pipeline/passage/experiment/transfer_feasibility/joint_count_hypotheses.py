@@ -11,7 +11,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
-from pipeline.passage.experiment.transfer_feasibility import count_bound, spatial_continuation
+from pipeline.passage.experiment.transfer_feasibility import count_bound
 from pipeline.passage.training.source_binding import sha256_file
 
 
