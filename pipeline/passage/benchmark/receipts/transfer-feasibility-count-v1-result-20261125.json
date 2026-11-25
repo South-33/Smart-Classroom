@@ -1,0 +1,848 @@
+{
+  "kind": "passage_transfer_feasibility_count_v1_result",
+  "date": "2026-11-25",
+  "decision": "exact_root_count_gate_pass_observed_ray_gate_fail",
+  "freeze_sha256": "b10b19c758eb363382528f086fa97c1b1fafb3219ca2bf80d1813d6b62044b95",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/count-v1/result.json",
+  "result_sha256": "48861ba67d3a60309b54f45fc61d8a05550c34165a9444d0435932d81ac56a4c",
+  "helper_revision": "a91471d8",
+  "scope": "All 104 previously consumed synthetic training scenes, 160 physical crossings. Same ideal camera-role partitions and candidate graph. Reuse nine exact witness results from v1; compute remaining exact and measured arms on identical support. No fresh validation or real predictions.",
+  "summary": {
+    "baseline": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "correct_links": 152,
+      "wrong_links": 9,
+      "count_exact": 99,
+      "exact_event_scenes": 99,
+      "standalone_negative_fp": 2
+    },
+    "exact": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "exact_event_scenes": 101,
+      "standalone_negative_fp": 0
+    },
+    "observed": {
+      "tp": 147,
+      "fp": 0,
+      "fn": 13,
+      "correct_links": 138,
+      "wrong_links": 9,
+      "count_exact": 91,
+      "exact_event_scenes": 91,
+      "standalone_negative_fp": 0
+    }
+  },
+  "gate": {
+    "exact_pass": true,
+    "observed_pass": false
+  },
+  "failure_localization": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/count-v1/failure-localization.json",
+    "sha256": "97c0de9774443ed6d64779f48921ca9315eb2eb97fd6c09f67fe2aeb3067c1d5",
+    "reasons": {
+      "step_speed_grid": 8,
+      "step_floor_or_crossing": 2
+    },
+    "cases": [
+      {
+        "key": [
+          "train-12",
+          "positive"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 39,
+        "previous_tick": 38,
+        "at_failure_angle_error_deg": 29.136854497502647,
+        "previous_angle_error_deg": 11.051924755433308,
+        "max_angle_error_deg": 29.136854497502647,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 21,
+          "current_nodes": 50,
+          "minimum_grid_step_m": 0.32867874281309106,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          147,
+          148,
+          149,
+          152,
+          154,
+          156,
+          162,
+          172,
+          194,
+          157,
+          138,
+          138,
+          50,
+          43,
+          34,
+          31,
+          29,
+          27,
+          25,
+          25,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      {
+        "key": [
+          "train-12",
+          "retreat"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 39,
+        "previous_tick": 38,
+        "at_failure_angle_error_deg": 29.136854497502647,
+        "previous_angle_error_deg": 11.051924755433308,
+        "max_angle_error_deg": 29.136854497502647,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 21,
+          "current_nodes": 50,
+          "minimum_grid_step_m": 0.32867874281309106,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          147,
+          148,
+          149,
+          152,
+          154,
+          156,
+          162,
+          172,
+          194,
+          157,
+          138,
+          138,
+          50,
+          43,
+          34,
+          31,
+          29,
+          27,
+          25,
+          25,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      {
+        "key": [
+          "train-12",
+          "counterflow"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 39,
+        "previous_tick": 38,
+        "at_failure_angle_error_deg": 29.136854497502647,
+        "previous_angle_error_deg": 11.051924755433308,
+        "max_angle_error_deg": 29.136854497502647,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 21,
+          "current_nodes": 50,
+          "minimum_grid_step_m": 0.32867874281309106,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          147,
+          148,
+          149,
+          151,
+          154,
+          156,
+          161,
+          172,
+          194,
+          157,
+          138,
+          138,
+          50,
+          43,
+          34,
+          31,
+          29,
+          27,
+          25,
+          25,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      {
+        "key": [
+          "train-19",
+          "positive"
+        ],
+        "edge": [
+          1,
+          4
+        ],
+        "actors": [
+          "second",
+          "second"
+        ],
+        "reason": "step_floor_or_crossing",
+        "tick": 33,
+        "previous_tick": 31,
+        "at_failure_angle_error_deg": 24.441252248313376,
+        "previous_angle_error_deg": 19.58863274599135,
+        "max_angle_error_deg": 24.441252248313376,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 26,
+          "current_nodes": 35,
+          "minimum_grid_step_m": 0.39863086328518516,
+          "allowed_step_m": 0.5,
+          "speed_valid_pairs": 9
+        },
+        "all_ray_node_counts": [
+          149,
+          150,
+          151,
+          152,
+          154,
+          157,
+          164,
+          179,
+          176,
+          149,
+          141,
+          148,
+          35,
+          32,
+          31,
+          29,
+          27,
+          25,
+          25,
+          23,
+          23,
+          23,
+          23,
+          23
+        ]
+      },
+      {
+        "key": [
+          "train-19",
+          "counterflow"
+        ],
+        "edge": [
+          1,
+          4
+        ],
+        "actors": [
+          "second",
+          "second"
+        ],
+        "reason": "step_floor_or_crossing",
+        "tick": 34,
+        "previous_tick": 32,
+        "at_failure_angle_error_deg": 21.75696205439723,
+        "previous_angle_error_deg": 22.105118945455708,
+        "max_angle_error_deg": 22.105118945455708,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 33,
+          "current_nodes": 142,
+          "minimum_grid_step_m": 0.41676237508676406,
+          "allowed_step_m": 0.5,
+          "speed_valid_pairs": 6
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          30,
+          31,
+          33,
+          31,
+          33,
+          142,
+          154,
+          185,
+          180,
+          168,
+          161,
+          157,
+          154,
+          152,
+          150,
+          149,
+          149
+        ]
+      },
+      {
+        "key": [
+          "train-24",
+          "positive"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 42,
+        "previous_tick": 41,
+        "at_failure_angle_error_deg": 21.02732915782681,
+        "previous_angle_error_deg": 7.7080588511133366,
+        "max_angle_error_deg": 21.02732915782681,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 25,
+          "current_nodes": 129,
+          "minimum_grid_step_m": 0.2866437524397759,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          29,
+          31,
+          39,
+          50,
+          47,
+          129,
+          136,
+          144,
+          192,
+          174,
+          164,
+          158,
+          155,
+          152,
+          151,
+          149,
+          149
+        ]
+      },
+      {
+        "key": [
+          "train-24",
+          "retreat"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 42,
+        "previous_tick": 41,
+        "at_failure_angle_error_deg": 21.02732915782681,
+        "previous_angle_error_deg": 7.7080588511133366,
+        "max_angle_error_deg": 21.02732915782681,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 25,
+          "current_nodes": 129,
+          "minimum_grid_step_m": 0.2866437524397759,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          29,
+          31,
+          39,
+          50,
+          47,
+          129,
+          136,
+          144,
+          192,
+          174,
+          164,
+          158,
+          155,
+          152,
+          151,
+          149,
+          149
+        ]
+      },
+      {
+        "key": [
+          "train-24",
+          "counterflow"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 42,
+        "previous_tick": 41,
+        "at_failure_angle_error_deg": 21.06393014539979,
+        "previous_angle_error_deg": 7.5184683917151345,
+        "max_angle_error_deg": 21.06393014539979,
+        "at_failure_clipped": true,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 25,
+          "current_nodes": 129,
+          "minimum_grid_step_m": 0.28591262732546247,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          29,
+          31,
+          39,
+          50,
+          47,
+          129,
+          136,
+          144,
+          192,
+          174,
+          164,
+          158,
+          155,
+          152,
+          151,
+          149,
+          149
+        ]
+      },
+      {
+        "key": [
+          "train-29",
+          "retreat"
+        ],
+        "edge": [
+          1,
+          5
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 51,
+        "previous_tick": 50,
+        "at_failure_angle_error_deg": 16.74167881829572,
+        "previous_angle_error_deg": 11.825079413706556,
+        "max_angle_error_deg": 16.74167881829572,
+        "at_failure_clipped": false,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 29,
+          "current_nodes": 91,
+          "minimum_grid_step_m": 0.2709491620330194,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          29,
+          31,
+          34,
+          42,
+          49,
+          47,
+          91,
+          136,
+          160,
+          192,
+          177,
+          166,
+          160,
+          156,
+          153,
+          151,
+          150,
+          149
+        ]
+      },
+      {
+        "key": [
+          "train-29",
+          "counterflow"
+        ],
+        "edge": [
+          2,
+          5
+        ],
+        "actors": [
+          "first",
+          "first"
+        ],
+        "reason": "step_speed_grid",
+        "tick": 51,
+        "previous_tick": 50,
+        "at_failure_angle_error_deg": 16.74167881829572,
+        "previous_angle_error_deg": 11.825079413706556,
+        "max_angle_error_deg": 16.74167881829572,
+        "at_failure_clipped": false,
+        "previous_clipped": true,
+        "detail": {
+          "previous_reachable_nodes": 29,
+          "current_nodes": 91,
+          "minimum_grid_step_m": 0.2709491620330194,
+          "allowed_step_m": 0.25,
+          "speed_valid_pairs": 0
+        },
+        "all_ray_node_counts": [
+          25,
+          25,
+          25,
+          25,
+          25,
+          27,
+          29,
+          31,
+          34,
+          42,
+          49,
+          47,
+          91,
+          136,
+          160,
+          192,
+          177,
+          166,
+          160,
+          156,
+          153,
+          151,
+          150,
+          149
+        ]
+      }
+    ]
+  },
+  "body_width_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/count-v1/body-width-audit.json",
+    "sha256": "8ec734c842fa301b102240274f8661f95c634c1ba1b665f90c6b295750a96123",
+    "summary": {
+      "all": {
+        "count": 11029,
+        "within_radius": 10695,
+        "median_m": 0.03231950332634115,
+        "p90_m": 0.11140884292949324,
+        "p99_m": 0.23931694927602432,
+        "max_m": 0.4284931043952356
+      },
+      "clipped": {
+        "count": 2305,
+        "within_radius": 1973,
+        "median_m": 0.08246934410134499,
+        "p90_m": 0.2202497890725874,
+        "p99_m": 0.3103768690968443,
+        "max_m": 0.4284931043952356
+      },
+      "unclipped": {
+        "count": 8724,
+        "within_radius": 8722,
+        "median_m": 0.02763857491523436,
+        "p90_m": 0.07027529773880486,
+        "p99_m": 0.12349600045846137,
+        "max_m": 0.34025164175342804
+      },
+      "miss_links_all_ticks_within_radius": 9,
+      "miss_failure_ticks_within_radius": 9
+    },
+    "miss_links": [
+      {
+        "key": [
+          "train-12",
+          "positive"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "failure_tick": {
+          "tick": 39,
+          "distance_m": 0.1999538832621205,
+          "forward_m": 0.35870306833257315,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.1999538832621205,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-12",
+          "retreat"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "failure_tick": {
+          "tick": 39,
+          "distance_m": 0.1999538832621205,
+          "forward_m": 0.35870306833257315,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.1999538832621205,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-12",
+          "counterflow"
+        ],
+        "edge": [
+          0,
+          2
+        ],
+        "failure_tick": {
+          "tick": 39,
+          "distance_m": 0.1999538832621205,
+          "forward_m": 0.35870306833257315,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.1999538832621205,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-19",
+          "positive"
+        ],
+        "edge": [
+          1,
+          4
+        ],
+        "failure_tick": {
+          "tick": 33,
+          "distance_m": 0.2074185313198301,
+          "forward_m": 0.45637791067515665,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.2074185313198301,
+        "within_radius_ticks": 23,
+        "all_within_radius": false
+      },
+      {
+        "key": [
+          "train-19",
+          "counterflow"
+        ],
+        "edge": [
+          1,
+          4
+        ],
+        "failure_tick": {
+          "tick": 34,
+          "distance_m": 0.16837586151315018,
+          "forward_m": 0.42188847644289373,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.19718940937913382,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-24",
+          "positive"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "failure_tick": {
+          "tick": 42,
+          "distance_m": 0.1647716429316192,
+          "forward_m": 0.4286335979402409,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.1647716429316192,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-24",
+          "retreat"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "failure_tick": {
+          "tick": 42,
+          "distance_m": 0.1647716429316192,
+          "forward_m": 0.4286335979402409,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.1647716429316192,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-24",
+          "counterflow"
+        ],
+        "edge": [
+          0,
+          4
+        ],
+        "failure_tick": {
+          "tick": 42,
+          "distance_m": 0.16504542375449177,
+          "forward_m": 0.4285282530887332,
+          "clipped": true
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.16504542375449177,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-29",
+          "retreat"
+        ],
+        "edge": [
+          1,
+          5
+        ],
+        "failure_tick": {
+          "tick": 51,
+          "distance_m": 0.13413854842456685,
+          "forward_m": 0.445928265657134,
+          "clipped": false
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.13413854842456685,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      },
+      {
+        "key": [
+          "train-29",
+          "counterflow"
+        ],
+        "edge": [
+          2,
+          5
+        ],
+        "failure_tick": {
+          "tick": 51,
+          "distance_m": 0.13413854842456685,
+          "forward_m": 0.445928265657134,
+          "clipped": false
+        },
+        "all_supported_ticks": 24,
+        "maximum_distance_m": 0.13413854842456685,
+        "within_radius_ticks": 24,
+        "all_within_radius": true
+      }
+    ]
+  },
+  "interpretation": "Exact rays support 157/0/3 TP/FP/FN, four false role changes removed, no event loss vs time-only, nine identity mistakes persist but not settled count errors. Observed rays support 147/0/13; ten additional misses, four physical families. All ten fail at first destination observation: eight speed-grid connectivity, two floor/crossing connectivity; 16.7-29.1 deg angular discrepancy, eight clipped. No conflicting same-side witness in these lost edges. Euclidean distance to measured forward ray is <=20cm for 10695/11029 observations, all supported ticks on 9/10 missed links, including 8722/8724 unclipped observations. Fixed swept body radius is not a validated upper silhouette error bound. A finite-width ray region may restore paths but also makes alternatives feasible. Do not loosen speed or select angular thresholds.",
+  "next_action": "Freeze a 20cm metric ray-region witness test on previous confusers and all ten newly lost events, retaining all physical speed/clearance/endpoint and finite count rules; if it fails, distinguish newly feasible nontransfer from path failure. No model fit or real prediction access.",
+  "limits": [
+    "Grid and straight-segment search is incomplete; a witness is valid only under relaxed point-root/swept disk motion, not full body/acceleration/visibility/crowd interaction. No guarantee of physically credible rendered gait. Camera origins and exact bearings privileged; not real calibration.",
+    "Endpoint radius requirement is stronger than original root-plane truth. No claim about true rapid returns or unsupported arrivals. Pairwise witnesses do not prove a simultaneous multi-actor alternative; unobserved visibility not constrained.",
+    "Selected consumed training failures; no headline accuracy or real transfer.",
+    "V1 targeted cases inform this distinct consumed-population diagnostic, not an independent evaluation. Maximum-cardinality matching can assert unneeded links; directional invariance under maximum capacity follows from disjoint capacities and is not evidence. Offline event matching and ideal actor grouping are privileged. Gate is diagnostic not deployment; no fresh settled P065 comparison."
+  ]
+}
