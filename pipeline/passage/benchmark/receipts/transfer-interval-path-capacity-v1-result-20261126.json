@@ -1,0 +1,368 @@
+{
+  "kind": "passage_interval_path_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "exclusive_interval_path_capacity_pass",
+  "reason": "Combined anonymous local path alternatives with shared resource aliases cover 154/160 truths and all 40 close-scene truths under exact privileged allocation, versus 125/160 and 36/40 track-only. No per-scene capacity reduction. All individually eligible truths are jointly feasible; all six misses lack a credited local path. Median matched width 750ms versus 1375ms, 143 midpoint matches at 500ms. Direct privileged union histories add false intervals (152/4/8) and lose a close truth, so alternatives need selection rather than blanket union. 2140 candidate intervals including 191 in standalone negatives require an explicit null/duplicate-aware objective.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-interval-path-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "19103cc335695bfc8ace03163cb8caee9f329cb8c18e7a2425f13287e4a3e9d7",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/interval-path-capacity-v1/result.json",
+  "result_sha256": "1c643cbf3aef12cb8c36cdefb460f69f10badeea4b5cf2acf678d99ff3243808",
+  "helper_revision": "afd0c3f1ad0cbb7e3095ef767882df367c2517dc",
+  "helper_sha256": "98805a66cc3b27a6641b269e980695038f005e4600a057e4f15d39c9443e2187",
+  "summary": {
+    "all": {
+      "scenes": 104,
+      "truths": 160,
+      "p065": {
+        "tp": 78,
+        "fp": 11,
+        "fn": 82
+      },
+      "histories": {
+        "tracked": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 17
+        },
+        "tracker_plus_weak": {
+          "tp": 152,
+          "fp": 4,
+          "fn": 8
+        }
+      },
+      "tracked": {
+        "paths": 530,
+        "unassigned_paths": 18,
+        "proposals": 389,
+        "unconstrained_truths": 125,
+        "matched": 125,
+        "midpoint500": 97,
+        "median_width_ms": 1375,
+        "misses": {
+          "missing_credited_local_path": 28,
+          "interval_misses_truth_time": 7
+        }
+      },
+      "combined": {
+        "paths": 1245,
+        "unassigned_paths": 126,
+        "proposals": 2140,
+        "unconstrained_truths": 154,
+        "matched": 154,
+        "midpoint500": 143,
+        "median_width_ms": 750.0,
+        "misses": {
+          "missing_credited_local_path": 6
+        }
+      }
+    },
+    "close": {
+      "scenes": 20,
+      "truths": 40,
+      "p065": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 20
+      },
+      "histories": {
+        "tracked": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0
+        },
+        "tracker_plus_weak": {
+          "tp": 39,
+          "fp": 1,
+          "fn": 1
+        }
+      },
+      "tracked": {
+        "paths": 113,
+        "unassigned_paths": 6,
+        "proposals": 112,
+        "unconstrained_truths": 36,
+        "matched": 36,
+        "midpoint500": 23,
+        "median_width_ms": 1562.5,
+        "misses": {
+          "interval_misses_truth_time": 3,
+          "missing_credited_local_path": 1
+        }
+      },
+      "combined": {
+        "paths": 262,
+        "unassigned_paths": 35,
+        "proposals": 574,
+        "unconstrained_truths": 40,
+        "matched": 40,
+        "midpoint500": 36,
+        "median_width_ms": 750.0,
+        "misses": {}
+      }
+    },
+    "positive": {
+      "scenes": 32,
+      "truths": 64,
+      "p065": {
+        "tp": 26,
+        "fp": 0,
+        "fn": 38
+      },
+      "histories": {
+        "tracked": {
+          "tp": 57,
+          "fp": 0,
+          "fn": 7
+        },
+        "tracker_plus_weak": {
+          "tp": 60,
+          "fp": 2,
+          "fn": 4
+        }
+      },
+      "tracked": {
+        "paths": 167,
+        "unassigned_paths": 6,
+        "proposals": 164,
+        "unconstrained_truths": 53,
+        "matched": 53,
+        "midpoint500": 32,
+        "median_width_ms": 1500,
+        "misses": {
+          "missing_credited_local_path": 8,
+          "interval_misses_truth_time": 3
+        }
+      },
+      "combined": {
+        "paths": 400,
+        "unassigned_paths": 42,
+        "proposals": 898,
+        "unconstrained_truths": 62,
+        "matched": 62,
+        "midpoint500": 54,
+        "median_width_ms": 750.0,
+        "misses": {
+          "missing_credited_local_path": 2
+        }
+      }
+    },
+    "retreat": {
+      "scenes": 32,
+      "truths": 32,
+      "p065": {
+        "tp": 18,
+        "fp": 2,
+        "fn": 14
+      },
+      "histories": {
+        "tracked": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5
+        },
+        "tracker_plus_weak": {
+          "tp": 30,
+          "fp": 1,
+          "fn": 2
+        }
+      },
+      "tracked": {
+        "paths": 160,
+        "unassigned_paths": 5,
+        "proposals": 91,
+        "unconstrained_truths": 23,
+        "matched": 23,
+        "midpoint500": 22,
+        "median_width_ms": 1125,
+        "misses": {
+          "missing_credited_local_path": 7,
+          "interval_misses_truth_time": 2
+        }
+      },
+      "combined": {
+        "paths": 392,
+        "unassigned_paths": 36,
+        "proposals": 525,
+        "unconstrained_truths": 31,
+        "matched": 31,
+        "midpoint500": 31,
+        "median_width_ms": 750,
+        "misses": {
+          "missing_credited_local_path": 1
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 32,
+      "truths": 64,
+      "p065": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 30
+      },
+      "histories": {
+        "tracked": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5
+        },
+        "tracker_plus_weak": {
+          "tp": 62,
+          "fp": 1,
+          "fn": 2
+        }
+      },
+      "tracked": {
+        "paths": 163,
+        "unassigned_paths": 7,
+        "proposals": 96,
+        "unconstrained_truths": 49,
+        "matched": 49,
+        "midpoint500": 43,
+        "median_width_ms": 1375,
+        "misses": {
+          "missing_credited_local_path": 13,
+          "interval_misses_truth_time": 2
+        }
+      },
+      "combined": {
+        "paths": 365,
+        "unassigned_paths": 45,
+        "proposals": 526,
+        "unconstrained_truths": 61,
+        "matched": 61,
+        "midpoint500": 58,
+        "median_width_ms": 750,
+        "misses": {
+          "missing_credited_local_path": 3
+        }
+      }
+    },
+    "negative": {
+      "scenes": 8,
+      "truths": 0,
+      "p065": {
+        "tp": 0,
+        "fp": 9,
+        "fn": 0
+      },
+      "histories": {
+        "tracked": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "tracker_plus_weak": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "tracked": {
+        "paths": 40,
+        "unassigned_paths": 0,
+        "proposals": 38,
+        "unconstrained_truths": 0,
+        "matched": 0,
+        "midpoint500": 0,
+        "median_width_ms": null,
+        "misses": {}
+      },
+      "combined": {
+        "paths": 88,
+        "unassigned_paths": 3,
+        "proposals": 191,
+        "unconstrained_truths": 0,
+        "matched": 0,
+        "midpoint500": 0,
+        "median_width_ms": null,
+        "misses": {}
+      }
+    }
+  },
+  "missing": [
+    {
+      "key": [
+        "train-03",
+        "counterflow"
+      ],
+      "truth": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 5036.007841
+      },
+      "cause": "missing_credited_local_path"
+    },
+    {
+      "key": [
+        "train-03",
+        "counterflow"
+      ],
+      "truth": {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 5936.007838
+      },
+      "cause": "missing_credited_local_path"
+    },
+    {
+      "key": [
+        "train-11",
+        "positive"
+      ],
+      "truth": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 6088.241078
+      },
+      "cause": "missing_credited_local_path"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "truth": {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 5707.205757
+      },
+      "cause": "missing_credited_local_path"
+    },
+    {
+      "key": [
+        "train-31",
+        "positive"
+      ],
+      "truth": {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 5707.205757
+      },
+      "cause": "missing_credited_local_path"
+    },
+    {
+      "key": [
+        "train-31",
+        "retreat"
+      ],
+      "truth": {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 5707.205757
+      },
+      "cause": "missing_credited_local_path"
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 331,
+    "focused_tests": 4,
+    "all_104_original_interval_parity": true,
+    "prior_18_weak_episode_parity": true,
+    "no_per_scene_capacity_regression": true,
+    "full_exclusive_raw_resource_parity": true
+  },
+  "next_action": "Test exact feasible event-set computation. If tractable, fit a latent structured interval event-set objective that marginalizes alternative correct allocations, has an explicit zero-event set and penalizes duplicates under shared resource conflicts. Evaluate fixed four held-family folds using actual anonymous emitted point-event sets and canonical plus 500ms P065 controls; no forced maximum cardinality or generic independent pair veto. Require independent synthetic layouts, true returns, continuous occupied negatives and causal settlement before real transfer.",
+  "limits": "Privileged whole-path actor ownership and event time determine oracle assignment. Candidate construction itself is anonymous, but full-scene path extension and oracle selection are retrospective, not streaming or fitted settlement. Unselected candidates are distractors, not scored false positives. No real footage opened, no new real score or production change."
+}
