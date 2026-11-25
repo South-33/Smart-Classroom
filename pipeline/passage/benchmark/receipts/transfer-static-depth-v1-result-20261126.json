@@ -1,0 +1,486 @@
+{
+  "kind": "passage_static_depth_v1_result",
+  "date": "2026-11-26",
+  "decision": "static_depth_gate_failed",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-static-depth-v1-freeze-20261126.json",
+  "freeze_sha256": "f8861460b2e9607e2afd69c05c329ddf22f53d0bee06d1c019fae052f2d97072",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/static-depth-v1/result.json",
+  "result_sha256": "a7fdf9f0e05e01c12b2dd13f81e8ec072174e89c9b19222d76474bb78986ae4d",
+  "helper_revision": "eeff4096e405404117f772dffc155c984de65405",
+  "scope": "Six original consumed metric-depth observations plus six simultaneous target pairs (one per previously deciding family; counterflow then retreat then positive priority, first eligible frame, each mask >=100 pixels and >=16 eroded pixels). Nominal camera payload only, both roles in original set, all pairs inside. No predictions used to choose pair frames. No new independent source.",
+  "summary": {
+    "original_pass": 1,
+    "pair_pass": 0,
+    "original_clipped_pass": 1,
+    "original_unclipped_pass": 0,
+    "separated_pairs": 5,
+    "correct_pairs": 4,
+    "valid_static_fits": 12,
+    "held_static_pass": 1
+  },
+  "static_anchors": 1989,
+  "actor_owned_rays": 1152,
+  "nonpositive_corrected_actor_observations": 17,
+  "cases": [
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "kind": "original",
+      "role": "inside",
+      "anchor_count": 144,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 72,
+        "held": 72,
+        "slope": 1.6542497194643084,
+        "offset": -3.147199641205182,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.300630234181881,
+        "held_corrected_median_error_m": 0.5252107180738597
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.6659944236744195,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "2e7a30e47d5691384d285f921ac09bb29fadfee459554703a46e6a11e455664a",
+      "rgb_sha256": "a589714d73ee9b7bd2cd1d08815e20e74ddb2ee7f57df1e2260f43efdabcfc10"
+    },
+    {
+      "key": [
+        "train-07",
+        "counterflow"
+      ],
+      "kind": "original",
+      "role": "inside",
+      "anchor_count": 163,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 82,
+        "held": 81,
+        "slope": 2.101392815009603,
+        "offset": -3.7795638968530176,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.0682665556669235,
+        "held_corrected_median_error_m": 0.5698667320286872
+      },
+      "actors": [
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.24212224083021283,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "1a4fa488addbcf3be62f51056d52040f7dc94062cbb17167bd15609d060336c3",
+      "rgb_sha256": "d00fbae3bc49eca21be195bf69b96995a68fa757659180367f0fbee54538f53b"
+    },
+    {
+      "key": [
+        "train-23",
+        "retreat"
+      ],
+      "kind": "original",
+      "role": "outside",
+      "anchor_count": 280,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 140,
+        "held": 140,
+        "slope": 1.401949767318869,
+        "offset": -0.8175939316616206,
+        "span_m": 3.43891140492633,
+        "held_raw_median_error_m": 0.5816081339726225,
+        "held_corrected_median_error_m": 0.16918084452373838
+      },
+      "actors": [
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.5138936378061771,
+          "corrected_median_error_m": 0.09639620874077082
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "615c483e514072eee729d2dbca5020c2f30d93ec153047ac007e354fd1e690b8",
+      "rgb_sha256": "bb9f4dfe997d0b7056b1434be8bd47f0d5241456d3f292b488ec9a35b7ffb4de"
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "kind": "original",
+      "role": "inside",
+      "anchor_count": 159,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 82,
+        "held": 77,
+        "slope": 1.6334892819992248,
+        "offset": -2.987967866749939,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.2136816084384918,
+        "held_corrected_median_error_m": 0.44808975246570304
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": false,
+          "samples": 64,
+          "raw_median_error_m": 0.43893376737833023,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "d5b05a462b275135d6d41147894db60bc31e5a0ac9850d99f16df10fbb2fe807",
+      "rgb_sha256": "ba30468ad05f0ea14d1b8a2bf0f80717c206947000ada92d0cd8adf228bd66ff"
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "kind": "original",
+      "role": "inside",
+      "anchor_count": 159,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 82,
+        "held": 77,
+        "slope": 1.6277483554393848,
+        "offset": -2.9825295366548534,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.2257203161716461,
+        "held_corrected_median_error_m": 0.4520657021486154
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": false,
+          "samples": 64,
+          "raw_median_error_m": 0.1869894191622734,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "ad705a1521f729282e8a1bf8b19c44091bb730f949ec946a674465ba05984c51",
+      "rgb_sha256": "f251fff0e5a10985f5d11129c8fd7b1b6d6b045b220378b40fbbb6439954109b"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "kind": "original",
+      "role": "inside",
+      "anchor_count": 158,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 81,
+        "held": 77,
+        "slope": 2.1907617212776875,
+        "offset": -4.230319466553305,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.2128046602010727,
+        "held_corrected_median_error_m": 0.5958886134918018
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": false,
+          "samples": 64,
+          "raw_median_error_m": 1.0563045479357243,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": null,
+      "reference_sha256": "b41fc7010e16bb1e8e7588d9aed3f88c0db2dc2168081a4c617d6d18b41659b5",
+      "rgb_sha256": "fc85238d367cfff29bb8b86a0016288dcda08da78360faf65ed47b08c5d9fa2a"
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 160,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 80,
+        "held": 80,
+        "slope": 1.3357921710812508,
+        "offset": -2.445446284112371,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.4186806976795197,
+        "held_corrected_median_error_m": 0.421822291784651
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.47439382690936327,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.6530916895717382,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": 0.41672545578330755,
+        "predicted_delta_m": 0.6111267805099487,
+        "separated": true,
+        "correct": true
+      },
+      "reference_sha256": "23d46e610f5ea5b6868ff605420910d11c5c2432efce1895c3c40500a2f4ed3e",
+      "rgb_sha256": "96c6bbf7f838d153ade9e005340c9b0faa3b0566b166a28d5e2642092f8eeff3"
+    },
+    {
+      "key": [
+        "train-07",
+        "positive"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 154,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 77,
+        "held": 77,
+        "slope": 1.6722134148531873,
+        "offset": -3.468820195178673,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.421147882938385,
+        "held_corrected_median_error_m": 0.4945173830566536
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.19767331890761852,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.12212172150611877,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": 0.45876856753602624,
+        "predicted_delta_m": 0.37344419956207275,
+        "separated": true,
+        "correct": true
+      },
+      "reference_sha256": "afc0e8b7da259f6e3bf81fa7a5a4c596a4cb70ef004886b5e7af708b5c0ca438",
+      "rgb_sha256": "ba2e0377d5eb999a6b396986f861420b1eeaf4516c6bbf23d6ca750625c3a6d6"
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 164,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 83,
+        "held": 81,
+        "slope": 1.612967182927869,
+        "offset": -2.863240240155208,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.1693386137485504,
+        "held_corrected_median_error_m": 0.44665423034777474
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.09082736447453499,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.8066127244383097,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": -0.5613800548017025,
+        "predicted_delta_m": 0.3521493673324585,
+        "separated": true,
+        "correct": false
+      },
+      "reference_sha256": "c07fa2e42ed9f1414c0305b57753ef19e4af3ac105f360f861e3850d8631a035",
+      "rgb_sha256": "65c70b4cd8440b585d91d5308b1e9c91fcdc13073e75f5df8f7cb20c1d3ad0ba"
+    },
+    {
+      "key": [
+        "train-23",
+        "positive"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 167,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 84,
+        "held": 83,
+        "slope": 1.368981665913566,
+        "offset": -2.5446641156942382,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.4212274551391602,
+        "held_corrected_median_error_m": 0.4880248980553272
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.44838775834068656,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.3673811601474881,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": -0.36420435458421707,
+        "predicted_delta_m": -0.45087099075317383,
+        "separated": true,
+        "correct": true
+      },
+      "reference_sha256": "265924ec31709feb80d93ba67f5abc038c2c2cbd96cd63dfdd51bfd29fdc5ebd",
+      "rgb_sha256": "3f0588428247f9ed12bff4d50a7c834ab27640e9e6befd2699ce526ed2c0d84c"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 146,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 74,
+        "held": 72,
+        "slope": 1.6404895627096057,
+        "offset": -3.064176429750348,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.3361870874650776,
+        "held_corrected_median_error_m": 0.4785541069302539
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.49929048866033554,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.49166946904733777,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": -0.1565459780395031,
+        "predicted_delta_m": -0.1576467752456665,
+        "separated": false,
+        "correct": true
+      },
+      "reference_sha256": "c5f8a868f0141c54c575e5084322ff370220b3de7977cefe4722021eef682642",
+      "rgb_sha256": "88366100cec89ee50f2001ef1b0511049095422551b4dfecbd30d01a84f89e76"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "kind": "pair",
+      "role": "inside",
+      "anchor_count": 135,
+      "fit": {
+        "valid": true,
+        "reason": "positive_slope",
+        "train": 70,
+        "held": 65,
+        "slope": 1.945258723978777,
+        "offset": -4.12741769673278,
+        "span_m": 8.899581489618868,
+        "held_raw_median_error_m": 1.4319867379963398,
+        "held_corrected_median_error_m": 0.5630501007399795
+      },
+      "actors": [
+        {
+          "actor": "first",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 1.2142312806099653,
+          "corrected_median_error_m": null
+        },
+        {
+          "actor": "second",
+          "clipped": true,
+          "samples": 64,
+          "raw_median_error_m": 0.8285452744457871,
+          "corrected_median_error_m": null
+        }
+      ],
+      "ordinal": {
+        "truth_delta_m": -0.30269534222315997,
+        "predicted_delta_m": -0.6941965818405151,
+        "separated": true,
+        "correct": true
+      },
+      "reference_sha256": "dc4f2db2c072d3ba699ae916a287043542382d9ad0ff08829441b4820460a373",
+      "rgb_sha256": "0e6131d352e436f693636892bcdd44926f5640650b7f8b152c996fcc186584ea"
+    }
+  ],
+  "verification": "Two focused tests, static analysis, pre-freeze representative outside and paired inside reference smoke, frozen preflight and guarded scientific run passed. All frozen bindings and twelve RGB/reference hashes rechecked; exact decoded selected mask and root parity verified during acquisition; 1152/1152 owned rays.",
+  "interpretation": "Per-frame static-only affine correction improves background median error but passes held 25cm gate in only one image. Seventeen of eighteen actor observations have nonpositive corrected depths; original accuracy 1/6 versus raw 2/6 and pair accuracy 0/12. Ordinal surface-depth correct for four of five separated pairs (five of six including unseparated); passes small ordinal gate, but all pairs inside and no cross-role or root range guarantee. Reject raw and affine metric depth for settlement; do not fit or sweep calibration/models on these person errors.",
+  "limits": "Consumed synthetic sources, ideal geometry and privileged occupancy exclusion. Static held grid is spatial holdout within same image, not independent scene validation. Only nominal optics tested in this pilot; no claim of installed camera calibration, other optical arms, or real transfer. Ordinal result is within-view surface order, not actor root identity or cross-camera comparability. No training, real pixels, production change.",
+  "next_action": "Pivot from repeated spatial-observation variants to a disjoint deployed-error diagnostic: the 18 of 35 misses outside the close same-direction subset and the 15 false events sharing a truth episode with a correct TP (11 duplicates, 4 wrong-direction). Recover saved P065 candidate/score/settlement traces if available and audit failure stage, compare known prior event-head and one-sided failures, no new tuning or truth changes. Identify whether another upstream representation or candidate-support mechanism has a substantial recoverable pool before another synthetic fit. Preserve presence-aware grouping and counterflow/return/occupied-negative regression gates. Also resume the stalled independent blind real review queue; no production change or promotion until independent source and blind evaluation requirements pass."
+}
