@@ -1,0 +1,1194 @@
+{
+  "kind": "passage_expanded_proposal_audit_v1_result",
+  "date": "2026-11-26",
+  "decision": "upstream_proposal_deficit_dominates",
+  "reason": "All 104 consumed synthetic scenes retain exact native proposal and emitted-event parity. Of 82 canonical FN, directional proposal shortage accounts for 66, settlement count shortage for 16 and additional settled-match shortage for zero. At least 50/58 missed truths with original endpoint witnesses and all 18/18 supported close misses in that subset require more directional proposals to recover while preserving matched counts. Upstream gate passes. Existing scalar repair and generic splitting remain closed.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-expanded-proposal-audit-v1-freeze-20261126.json",
+  "freeze_sha256": "b9b574aa165fe84695be0cf5a526c4e35fc5c3304975d820af389cc0cee27e53",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/result.json",
+  "result_sha256": "87c8c4cf63d5611df3ad4c97a33f6104115ad7083256e59d3800fdbe1e0607d5",
+  "helper_revision": "2858bf6ad5937bbac33a7331f48c9ab240a83731",
+  "helper_sha256": "3a5f34feecde678680e268d8078c8c00fe9f2254bba4ee32fd5d80a3275d2bd7",
+  "summary": {
+    "all": {
+      "scenes": 104,
+      "truth": 160,
+      "proposals": 108,
+      "emissions": 89,
+      "matched": 78,
+      "fn": 82,
+      "proposal_shortage": 66,
+      "settlement_count_shortage": 16,
+      "settled_match_shortage": 0,
+      "original_witness_misses": 58,
+      "original_witness_proposal_shortage_lower": 50,
+      "close_witness_misses": 18,
+      "close_witness_proposal_shortage_lower": 18,
+      "canonical": {
+        "tp": 78,
+        "fp": 11,
+        "fn": 82
+      },
+      "proposal_time": {
+        "500": {
+          "tp": 44,
+          "fp": 64,
+          "fn": 116
+        },
+        "3000": {
+          "tp": 94,
+          "fp": 14,
+          "fn": 66
+        }
+      },
+      "decision_statuses": {
+        "confirmed_after_defer": 10,
+        "expired": 19,
+        "deferred": 29,
+        "confirmed": 79
+      },
+      "counts": {
+        "scores": 9256,
+        "proposals": 108,
+        "decisions": 137,
+        "edges": 1017,
+        "emissions": 89
+      },
+      "queries": 464
+    },
+    "positive": {
+      "scenes": 32,
+      "truth": 64,
+      "proposals": 27,
+      "emissions": 26,
+      "matched": 26,
+      "fn": 38,
+      "proposal_shortage": 37,
+      "settlement_count_shortage": 1,
+      "settled_match_shortage": 0,
+      "original_witness_misses": 29,
+      "original_witness_proposal_shortage_lower": 29,
+      "close_witness_misses": 18,
+      "close_witness_proposal_shortage_lower": 18,
+      "canonical": {
+        "tp": 26,
+        "fp": 0,
+        "fn": 38
+      },
+      "proposal_time": {
+        "500": {
+          "tp": 18,
+          "fp": 9,
+          "fn": 46
+        },
+        "3000": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 37
+        }
+      },
+      "decision_statuses": {
+        "confirmed_after_defer": 2,
+        "expired": 1,
+        "deferred": 3,
+        "confirmed": 24
+      },
+      "counts": {
+        "scores": 2848,
+        "proposals": 27,
+        "decisions": 30,
+        "edges": 295,
+        "emissions": 26
+      },
+      "queries": 55
+    },
+    "retreat": {
+      "scenes": 32,
+      "truth": 32,
+      "proposals": 28,
+      "emissions": 20,
+      "matched": 18,
+      "fn": 14,
+      "proposal_shortage": 7,
+      "settlement_count_shortage": 7,
+      "settled_match_shortage": 0,
+      "original_witness_misses": 8,
+      "original_witness_proposal_shortage_lower": 5,
+      "close_witness_misses": 0,
+      "close_witness_proposal_shortage_lower": 0,
+      "canonical": {
+        "tp": 18,
+        "fp": 2,
+        "fn": 14
+      },
+      "proposal_time": {
+        "500": {
+          "tp": 8,
+          "fp": 20,
+          "fn": 24
+        },
+        "3000": {
+          "tp": 25,
+          "fp": 3,
+          "fn": 7
+        }
+      },
+      "decision_statuses": {
+        "confirmed_after_defer": 1,
+        "expired": 8,
+        "deferred": 9,
+        "confirmed": 19
+      },
+      "counts": {
+        "scores": 2848,
+        "proposals": 28,
+        "decisions": 37,
+        "edges": 314,
+        "emissions": 20
+      },
+      "queries": 170
+    },
+    "counterflow": {
+      "scenes": 32,
+      "truth": 64,
+      "proposals": 42,
+      "emissions": 34,
+      "matched": 34,
+      "fn": 30,
+      "proposal_shortage": 22,
+      "settlement_count_shortage": 8,
+      "settled_match_shortage": 0,
+      "original_witness_misses": 21,
+      "original_witness_proposal_shortage_lower": 16,
+      "close_witness_misses": 0,
+      "close_witness_proposal_shortage_lower": 0,
+      "canonical": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 30
+      },
+      "proposal_time": {
+        "500": {
+          "tp": 18,
+          "fp": 24,
+          "fn": 46
+        },
+        "3000": {
+          "tp": 42,
+          "fp": 0,
+          "fn": 22
+        }
+      },
+      "decision_statuses": {
+        "confirmed_after_defer": 5,
+        "expired": 8,
+        "deferred": 13,
+        "confirmed": 29
+      },
+      "counts": {
+        "scores": 2848,
+        "proposals": 42,
+        "decisions": 55,
+        "edges": 313,
+        "emissions": 34
+      },
+      "queries": 188
+    },
+    "negative": {
+      "scenes": 8,
+      "truth": 0,
+      "proposals": 11,
+      "emissions": 9,
+      "matched": 0,
+      "fn": 0,
+      "proposal_shortage": 0,
+      "settlement_count_shortage": 0,
+      "settled_match_shortage": 0,
+      "original_witness_misses": 0,
+      "original_witness_proposal_shortage_lower": 0,
+      "close_witness_misses": 0,
+      "close_witness_proposal_shortage_lower": 0,
+      "canonical": {
+        "tp": 0,
+        "fp": 9,
+        "fn": 0
+      },
+      "proposal_time": {
+        "500": {
+          "tp": 0,
+          "fp": 11,
+          "fn": 0
+        },
+        "3000": {
+          "tp": 0,
+          "fp": 11,
+          "fn": 0
+        }
+      },
+      "decision_statuses": {
+        "confirmed_after_defer": 2,
+        "expired": 2,
+        "deferred": 4,
+        "confirmed": 7
+      },
+      "counts": {
+        "scores": 712,
+        "proposals": 11,
+        "decisions": 15,
+        "edges": 95,
+        "emissions": 9
+      },
+      "queries": 51
+    }
+  },
+  "traces": [
+    {
+      "key": [
+        "train-00",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-00-counterflow.json",
+      "trace_sha256": "2516d53c188a32b5d9a03c6a19dae8bd2c8733b0bf08b32079b0e89867bfbaa6",
+      "tape_sha256": "797c5889ff844b1811bd8d3a9881c93e501b3ababe4a5b968ffdfc3ba50f4afc"
+    },
+    {
+      "key": [
+        "train-00",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-00-positive.json",
+      "trace_sha256": "5bb0ef71b6aa3a5836b867aed30b84a7e450126ac3ee71e1afa592936e1d948e",
+      "tape_sha256": "f88fa039a806a02c99cf354879d215f79823e5f292471c6dcb0610daaa9bd0ee"
+    },
+    {
+      "key": [
+        "train-00",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-00-retreat.json",
+      "trace_sha256": "2455a195970753ccb46ca41484a7e8e88deb37b7973b6ba2b07d30c3992ea205",
+      "tape_sha256": "9599293f1780de47a42e438bc4bbcc679584a01ba2c1378e740a78f38d216084"
+    },
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-04-counterflow.json",
+      "trace_sha256": "0a4178629dd685cada9e7bc3c440be3eab2963b48336109d7a1680bf0db137ed",
+      "tape_sha256": "bcc066f7e995f8fcea83e7a4ca4896bc1e4019c02cb035fd5165b124ab7184fa"
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-04-positive.json",
+      "trace_sha256": "8dd118b4e4c4e033a887bb6c5561018a84a54a9c09900335a3cf4c4cce3fb349",
+      "tape_sha256": "f5030e11a04580f5ebc559c3f65864c2c16a04b44e50be7cf2c42cad26c2e339"
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-04-retreat.json",
+      "trace_sha256": "bdf2bad3dd6857212bc3bf58c6badcf7ba5f8a679fc9709c984b183f1e975beb",
+      "tape_sha256": "e4d1f555a86fdb4ffe717443f13b93f65b00c245607683d000b5582e078e9a45"
+    },
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-08-counterflow.json",
+      "trace_sha256": "f830ad61be0e3017d62fd66a7775a8dc37afe3e84f8de951f6956f5feee29d8c",
+      "tape_sha256": "cb691ffb26834c5bb729b735918588d46676d48664f7b14cc28b677b7a28500a"
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-08-positive.json",
+      "trace_sha256": "f0d1d220bb144443b38eb3758914414889b84575b5f60a798b7d72719770a471",
+      "tape_sha256": "6078b80617476cc1d586a9db211c01fd052a6037cbff1755b913372f30ee412b"
+    },
+    {
+      "key": [
+        "train-08",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-08-retreat.json",
+      "trace_sha256": "115f1c0d96a3b7906ca8c84343e42d4c17465ac2652145fbe0da35d4c179445a",
+      "tape_sha256": "3f3b0a64e01b3a66135cbd55e65dba9ce2dda3eb10adfe3856ff95a4050a7864"
+    },
+    {
+      "key": [
+        "train-12",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-12-counterflow.json",
+      "trace_sha256": "a1d1f5412293eb7306f7185ffeb261f8816c10de0873801667c7efb1624a0ba6",
+      "tape_sha256": "be609bd2ee727fd1ff84498f52da3d876ec7b11e85ce5f057ca53bd1f9f84ed1"
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-12-positive.json",
+      "trace_sha256": "2e45468cf277cc4ae92388504b703798c8b6ae41eda67adba795892f50f38eb0",
+      "tape_sha256": "db8ebfe75a81a2b602aca5dd8b592f2ef820cc40fab22fc5a069939cf31bdd6d"
+    },
+    {
+      "key": [
+        "train-12",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-12-retreat.json",
+      "trace_sha256": "da8ac5e0bd5e26ac16f03446dc213da175363752f561912ac3f97286f6d8d0e1",
+      "tape_sha256": "d358cd8e8d04c7946c3100a734804d9be7a79b2bf8e6a8ea58ee3e2a37ab6adc"
+    },
+    {
+      "key": [
+        "train-16",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-16-counterflow.json",
+      "trace_sha256": "f6a549ecf09e1b6b58b22f4a5d105814ccbacb294391eccfece35ffebfe27ce5",
+      "tape_sha256": "d4553ff3331e689130c126fff099273fed2cd0976506c2472709d1d15d757c56"
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-16-positive.json",
+      "trace_sha256": "1eae533d42ce5ac02594c2eb3ebf869a8a3de5d283ead9da8c1f114cee1cd2db",
+      "tape_sha256": "eec640a4c748c3b00e2bf11e5b9bdbc6de85d6f31737a5ee86e5e788c686ebd3"
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-16-retreat.json",
+      "trace_sha256": "8c8c881d7c17f60953244d453289de920168153ae9eec78df6c62430b37ced08",
+      "tape_sha256": "ad67c4dc2858c031a521b05f10eca38e3bab9c94fb490ba80947c73aba93f8c9"
+    },
+    {
+      "key": [
+        "train-20",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-20-counterflow.json",
+      "trace_sha256": "4bc61974579311cdc4930d44d87015c2f51988db1c9848a01690c8cdf7980f2d",
+      "tape_sha256": "c0142072dda5d92d11900e0dd9d2085d19184227aca3e665035e7032d9ffe146"
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-20-positive.json",
+      "trace_sha256": "4c57debfbb20be9e810ba08a5cecca9adb849aca248eacefcff867165c9faf0a",
+      "tape_sha256": "a7cd760eaf2722a57ef588b101c78c103f28a7c59f56862fa4f3c492aad8ee95"
+    },
+    {
+      "key": [
+        "train-20",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-20-retreat.json",
+      "trace_sha256": "7261777807820ab88463326632cfb5cc6ba3414c0744a2640c8ad778153a2bbe",
+      "tape_sha256": "e0b9f75eaa2983ee69a6da82f65a63aa6a72ce386caa93e84e4a59379182c197"
+    },
+    {
+      "key": [
+        "train-24",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-24-counterflow.json",
+      "trace_sha256": "8c7a5c95195f456dbc810c15d46b3871430a8dd537730c7f941cf331fcb18116",
+      "tape_sha256": "9d1ca1f70d1d887bea55aa540ce72303ba3d665d26f871d087b9cc2aa9ee4f20"
+    },
+    {
+      "key": [
+        "train-24",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-24-positive.json",
+      "trace_sha256": "6b0763d847e9bd77f14c45141d53077ee9387cd654916186aa62438170a0a46f",
+      "tape_sha256": "0d12e69f06c7e631986caa8ca36d9ddd6d9a0bd09d5657ba7a92c37833035fef"
+    },
+    {
+      "key": [
+        "train-24",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-24-retreat.json",
+      "trace_sha256": "8fcab8e3666065122d9bd6ac99a5f70e8f8d494101ed5aa327cbc8877e97a54d",
+      "tape_sha256": "3a0164d557fc2fb979e8102beedfa4ddfa264355c58b422899fa245647ea275a"
+    },
+    {
+      "key": [
+        "train-28",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-28-counterflow.json",
+      "trace_sha256": "ba0ae9ec50accf8490e4d462613d59561f3bcf7d953b8d8295056a0f828ca517",
+      "tape_sha256": "7710111ced6d1307e99713f67bc0746a753e02902e3aafb0f84d399e54f602eb"
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-28-positive.json",
+      "trace_sha256": "6b5bfe13d83746ae561851e5255292d574e5e584cb4f11cdc5b73f89d5898f48",
+      "tape_sha256": "985647b8a7de42d620b062b07c8f1e4298868f0eacf7d2492df4e286044db744"
+    },
+    {
+      "key": [
+        "train-28",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-28-retreat.json",
+      "trace_sha256": "4bd2ce9d91c9a0f2b22ecf4862a94245baca9d1299500b4087353b455a9b6b06",
+      "tape_sha256": "4cf13aec23889d24465b29a7a4b4be82b9f990932f4ea0bf1976113cca9b4ce2"
+    },
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-negative-00-negative.json",
+      "trace_sha256": "23eadda8a499acd96322be889d17f1d255b29c5f74704850a9c565b8f52627c7",
+      "tape_sha256": "f8131a3d1c4feb6b130b8e0e6ff748d10954f61fa2731adbad8356a09c9024bd"
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/benchmark/output/settlement-trace-workflow-20261126/train-negative-04-negative.json",
+      "trace_sha256": "c6772f513df64ce61834bb3be37ef0fb2cbb83364e65db2a08d307488b45071e",
+      "tape_sha256": "832bfbbf55a4dede41254002545c51ff4e3c3678918ec5e62631e25e316cbc40"
+    },
+    {
+      "key": [
+        "train-01",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-01-counterflow.json",
+      "trace_sha256": "e3bf790a418479c44946a9a82b4d8fbc2e1f75f71c43498b7de1e25e1d9b7fdf",
+      "tape_sha256": "b53ee30d95344487e8b835cb9817d8780e6b7584d7113c2f218b2ad32601e8ed"
+    },
+    {
+      "key": [
+        "train-01",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-01-positive.json",
+      "trace_sha256": "0b088231f28b67c24fcb556e4f19b5b9bac157130abc5c3ba2a11bead9ca9d37",
+      "tape_sha256": "7b5e774aaddc347e5826fa63e01099655749293edd871512fd5b7655b89be94c"
+    },
+    {
+      "key": [
+        "train-01",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-01-retreat.json",
+      "trace_sha256": "0ddea9e236f54dc252f010af3b79150ac891829c6083faa2cab7986ef186f409",
+      "tape_sha256": "7e01c42f3d505661078fbafe0d031b26e59413f80ea529e47b83fe02a98932f6"
+    },
+    {
+      "key": [
+        "train-02",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-02-counterflow.json",
+      "trace_sha256": "da430dcee8703bc05bd9250feddeb494ed15efb6d34bda5a5402e0687bbd364b",
+      "tape_sha256": "47ebdb064b3be8c5fada14d335044e7817cb36d63b0b46fc9933b2c25b929818"
+    },
+    {
+      "key": [
+        "train-02",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-02-positive.json",
+      "trace_sha256": "14b94633d2fa30913a5446cc77b3df1d7694d470858166c51471ed394525734e",
+      "tape_sha256": "d475611734b51bd7c5d0fe176d13cb7823aafc16015778e34897e5f041928253"
+    },
+    {
+      "key": [
+        "train-02",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-02-retreat.json",
+      "trace_sha256": "5e6952c47e102754a0888081fa2921f285de47413b68ec4222294f421e173c74",
+      "tape_sha256": "89a4c2c9ae096a4313b7e8570cf281e957321b4fcbad5c7d7f7625d6f86f62b8"
+    },
+    {
+      "key": [
+        "train-03",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-03-counterflow.json",
+      "trace_sha256": "480117a50ae6ace17ccbf4158a4abfe858a27fe50038272a7a554165822c4240",
+      "tape_sha256": "be19bb3e76013155fd1b98cdac8179de7f4acb7a0c9b135e34afb704e3aa1777"
+    },
+    {
+      "key": [
+        "train-03",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-03-positive.json",
+      "trace_sha256": "f47ab4af2f9f7c4938e9f39cbb0e8bd823d656c55827e36511d5a9b90b3a33a4",
+      "tape_sha256": "41ec59c0f7cd3b6b463dffffb95ea51df2df9cdc15d438b9503535a6b10ca838"
+    },
+    {
+      "key": [
+        "train-03",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-03-retreat.json",
+      "trace_sha256": "f1076c7c1d90b2e4d1e79aed1e7b618a5f149a2540c550a1f1291dd94c0a183f",
+      "tape_sha256": "502029813db61330bf633eae57f3080ba76dd93dd34ab06ef76812816de32a6b"
+    },
+    {
+      "key": [
+        "train-05",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-05-counterflow.json",
+      "trace_sha256": "3900975b8a36737cc80a70193cbd24af178986bacaf7d92b02f4b471f8343b08",
+      "tape_sha256": "afb8b5070a636c0f52bca88126f0d72bf3def26b4c24e0ef5329546c97ac64ed"
+    },
+    {
+      "key": [
+        "train-05",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-05-positive.json",
+      "trace_sha256": "05331632d183c4a9d7f021fd198c4d494d6646d4225662539300453046f481c0",
+      "tape_sha256": "efd6db2b21b769cbd8fc2ba1e8f58244f5ce7099e0a435001f5b9e827bce61d0"
+    },
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-05-retreat.json",
+      "trace_sha256": "2418ae7492936269fe6fcb1991c733eb3a719e962812908316808530fcbc87a8",
+      "tape_sha256": "adaf7d48adec7e113a92011f9c93ade650b88fc94d587a6b03901bbbd65f796e"
+    },
+    {
+      "key": [
+        "train-06",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-06-counterflow.json",
+      "trace_sha256": "0e3fd91af2ce7aeccfe175889d00745a219bfbee894e91306ae4657f117c7180",
+      "tape_sha256": "a2e75d8100ca460d1a050e55b50f0aef6f03b7850d265ea46738492d0d96e754"
+    },
+    {
+      "key": [
+        "train-06",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-06-positive.json",
+      "trace_sha256": "b42cc15bb53f81f8eb6c276898f10f0025cc21d24af05a37d4a98619a431bd94",
+      "tape_sha256": "82b3839a60a06298e4995e5f709dd8d5efc1f40a28828ec3f8096571ff12c38c"
+    },
+    {
+      "key": [
+        "train-06",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-06-retreat.json",
+      "trace_sha256": "aa075e8299adbbee5d2d5d42ac5fe8bbb11bf7a59d1f94719efc6412343891e2",
+      "tape_sha256": "dd59a6ac78dfe355c9fd24c40726a10b0702e596b114a8f740e2320f15823a59"
+    },
+    {
+      "key": [
+        "train-07",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-07-counterflow.json",
+      "trace_sha256": "6fd7dd901b9e445ad0facce38c1097a5185514c7ba0b8dc58cc85c9c990b5e35",
+      "tape_sha256": "4e8b92a92a680ac32d05907f1a5e6317d27f9979a8da0e111be775a9d2c9a1d9"
+    },
+    {
+      "key": [
+        "train-07",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-07-positive.json",
+      "trace_sha256": "6909473cb8f5ba7ac382aaa70f7f3fffc454d7f2a7f1b435b7692dbb32bfd5dc",
+      "tape_sha256": "4aa2348cd271cc56ab40109d1e64cb8c1675334d591d46a765fee0900b7fdf99"
+    },
+    {
+      "key": [
+        "train-07",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-07-retreat.json",
+      "trace_sha256": "38fa01c54dbcd972ce69373989098baaca260e0f3673e68f93054bf0432a6613",
+      "tape_sha256": "b957e4fd708335d771e1a1f3bf8673f77629972246a25ccee130146784f8e9b2"
+    },
+    {
+      "key": [
+        "train-09",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-09-counterflow.json",
+      "trace_sha256": "5af24e3535baa30e54f96d2b3bcc29d3ab91061c803496615c5efbfcadd7a141",
+      "tape_sha256": "22d0308cb0951cc1a43d3980eb2b86ce5f67921ef100a9781297a109c09833db"
+    },
+    {
+      "key": [
+        "train-09",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-09-positive.json",
+      "trace_sha256": "840e2388100d281cda4b19a15f5b85766a75c12cc47b76e4a83e2d0d1310282e",
+      "tape_sha256": "9eb91213c2b228a98e8bafbab87add13c8c465a6e1a28a65487779f6c991ab23"
+    },
+    {
+      "key": [
+        "train-09",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-09-retreat.json",
+      "trace_sha256": "a937158914cb7fe1f75662cb16eca08da83bfa9cad6edb31f7d94d56a56e72cd",
+      "tape_sha256": "970a8caec0c44c3bfbdbad969e5b85ea4dde9d49adf1005f9a6ee37aa6d75d0b"
+    },
+    {
+      "key": [
+        "train-10",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-10-counterflow.json",
+      "trace_sha256": "85eb84850757302cef81fe02766a601ba7a62ca87b33d254ddaa38b54b395839",
+      "tape_sha256": "b3bf4719afa6f96b843555f39d7974fecf70a7e581b4282f6b697dcf3f0f33d9"
+    },
+    {
+      "key": [
+        "train-10",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-10-positive.json",
+      "trace_sha256": "596ae03b3dd1d6d66e827769761d87dfff89ca0ab65045f4e50c28f0d74c2778",
+      "tape_sha256": "a8e3c366f8b023de73c723f8b819201625d04a5dd913fd256a6088a9e5fb15cd"
+    },
+    {
+      "key": [
+        "train-10",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-10-retreat.json",
+      "trace_sha256": "63876f70c5fe1e10606bca45958c5425dd97fc42f252e056b29a32c221c8bb9d",
+      "tape_sha256": "91b2def863c49319a91d495778f80357673ee18745472aef3ddf17e718241f99"
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-11-counterflow.json",
+      "trace_sha256": "2deb812914435495fdd1d01ee1786b71794bb7267cc8d90e48642f32d8069df1",
+      "tape_sha256": "33b551e60d4d7fc2d868f88bff6b72b8a9e2e36cba314cf52c5caeda644e4eae"
+    },
+    {
+      "key": [
+        "train-11",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-11-positive.json",
+      "trace_sha256": "75ca9a3bc0479d2800b7f0f7ad9c0c3e277513d1572f7f3e9f3b693339d65af8",
+      "tape_sha256": "b7688a572115ae7a743c0f5e2f862f5d961b72442d78e8c42d4b9b6b62dcf48d"
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-11-retreat.json",
+      "trace_sha256": "85deed22a634ec64224173ddf9331364e8b6053322ba6ace4fdc8731850e3e54",
+      "tape_sha256": "8894488a5ad427aa6e2b60fc7aa3e40e9900202b9b7d5376752def5a4c546bfa"
+    },
+    {
+      "key": [
+        "train-13",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-13-counterflow.json",
+      "trace_sha256": "c84a89c0b9f92878ab2aecdae55e357fc026e32eaef84fb5a8d16fc51d982fd3",
+      "tape_sha256": "aa0a698f9ac939251e83aa7cc421a0b74de71a09297291a39e9f62fd1738e7b7"
+    },
+    {
+      "key": [
+        "train-13",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-13-positive.json",
+      "trace_sha256": "92b9cff9fd2fb99227630c24983e8019440d2a50aa18bbe3f9422ef968f781fc",
+      "tape_sha256": "34a254f354c601fe78981f97da1662df63f5809898ac29098a4939434ea90933"
+    },
+    {
+      "key": [
+        "train-13",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-13-retreat.json",
+      "trace_sha256": "c45a351a58c247ce7eaf2df877a7a97de65537f8b98187397f13c6b3e04fffd6",
+      "tape_sha256": "45c5516731db6b804d4df6f5c34447b65bfcf5c90c4342b9d778fdf824b5ce63"
+    },
+    {
+      "key": [
+        "train-14",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-14-counterflow.json",
+      "trace_sha256": "372153fa949564b2d86d6a3dd51e3e7b8ece0c6bd7e739e227de36d2db32f19f",
+      "tape_sha256": "0d4387376f943a74695904fce7dbdea379b76f5a467ffcdcf9e5a2edc0a60301"
+    },
+    {
+      "key": [
+        "train-14",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-14-positive.json",
+      "trace_sha256": "ef04c591562d76188de20ff048618652263f36a340cfafea61941d4f4eec343d",
+      "tape_sha256": "1b939bbf700cb358ed290b7992e566505fbda1cf0b50955c14f11ba8b8599d2c"
+    },
+    {
+      "key": [
+        "train-14",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-14-retreat.json",
+      "trace_sha256": "b2e10606c58df0e7081e6a720a6e98429f3f8dfbbd051f93260e7056156d375e",
+      "tape_sha256": "9b7c98a7c5fb11f3f30461f579592052818ff15c0e8e4c20db3f556b0db25a86"
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-15-counterflow.json",
+      "trace_sha256": "0f68e242e2e634fd8768eca71271af3e08accb713655932ab3b207cbab01381a",
+      "tape_sha256": "8fcc0689a7d8d2b611e00e9ea49694df8d785eb90c0fa14cbf0fef41c17b077a"
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-15-positive.json",
+      "trace_sha256": "ec4ab626b5f3a8b1bee3ad58c1b9dd64536c836bf5d1e68c7567eabfa07418ef",
+      "tape_sha256": "42c69425b2df5a5022809a6a4fcdcde2e9401b99ecd350a1c4d1f6364fbfd2f6"
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-15-retreat.json",
+      "trace_sha256": "35ecaecf030fecf6fa6549cf7c37a541855b4db831c9e48e1230c6e3e8ad3b12",
+      "tape_sha256": "456ad8316f12914d5d02aee7eca05904ba0489491db81458a4c24823d150ad51"
+    },
+    {
+      "key": [
+        "train-17",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-17-counterflow.json",
+      "trace_sha256": "b3a89bed231b3e02ca302adc4ace4f3ec9236ae7fa468f1640c862ca840df94e",
+      "tape_sha256": "96d15631e5bedcd94a73db9fb66777d34646c3f10df2634d8f2b2b1b5d98f7cb"
+    },
+    {
+      "key": [
+        "train-17",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-17-positive.json",
+      "trace_sha256": "7ea7e93c97747ecf6fc11b5c421a62d243f72253302d8caf1b84261b3aa1b76b",
+      "tape_sha256": "4e20cbd8c18846b2255c0ea23df7dea9220291a4122480bea26a3d9c4d2f2c5c"
+    },
+    {
+      "key": [
+        "train-17",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-17-retreat.json",
+      "trace_sha256": "34e0013df6936afd3172e40275038020c4294cf943b11fa194260bfb2aece4ea",
+      "tape_sha256": "eceb9ffaf205a1f774351e41ef37b6e49b88f90af03467acf86472eaa6653ba7"
+    },
+    {
+      "key": [
+        "train-18",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-18-counterflow.json",
+      "trace_sha256": "edac35aaca7f7f8d3154d84ce6a04e10a60818d86385fa87eaabe2f1c6d8d62b",
+      "tape_sha256": "ce9c82c7ec65e29728ccdb6ba607abc57b84abf031b8fef39008d79b886e34fe"
+    },
+    {
+      "key": [
+        "train-18",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-18-positive.json",
+      "trace_sha256": "cd1c705ac0cd536065a0fed152f184c81b45fbc0c7987a94008c1e0c18e57df8",
+      "tape_sha256": "98f71d51aa694180069e5f6258d49ef115a35540f64bd42c619b6eaeb2bfcf36"
+    },
+    {
+      "key": [
+        "train-18",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-18-retreat.json",
+      "trace_sha256": "0cef2a3280b6bed571eb5dcb68724847f511352baeda1b6e5c8a02a7c6d1b162",
+      "tape_sha256": "4d04fb97d4555347a40b698a50646b546183240836bbcad533f90d12240da4f4"
+    },
+    {
+      "key": [
+        "train-19",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-19-counterflow.json",
+      "trace_sha256": "8cc99c5ed26c1d4c6627a3c5c79055cecc43bf9ead2bf71ccc402bedef962453",
+      "tape_sha256": "264c2ab5b689607db2697772b72e4a0bc08080cc355377c97963279c4af4f81e"
+    },
+    {
+      "key": [
+        "train-19",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-19-positive.json",
+      "trace_sha256": "3f7a414bd83b4af14cc4303057c75baa5e5e45d459a9258abf3c0c27e9774b56",
+      "tape_sha256": "8f883f6f5814550da242b2e14ad2b478e5fbc953520d0b8a61b4194fd9d000be"
+    },
+    {
+      "key": [
+        "train-19",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-19-retreat.json",
+      "trace_sha256": "7111e861b65de278353c35ea40da546ae91ccf2433af78dcfdecbde50b1445f7",
+      "tape_sha256": "23d3f27c74f362b1110b46ced0f6e27579fba2b859df8e660cdb17171515caa5"
+    },
+    {
+      "key": [
+        "train-21",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-21-counterflow.json",
+      "trace_sha256": "a151646654745b6415cc616f9315151d3b666a3f545c70f9ea8559e89db191a6",
+      "tape_sha256": "a659b995dfcb1207db3efd2b2bbd4dd0541fe1a94770955a8d328ddc6653077d"
+    },
+    {
+      "key": [
+        "train-21",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-21-positive.json",
+      "trace_sha256": "13d719c912f5f851b77085d4f7df69928d6dc515f3ee2123124de46cfc006bfd",
+      "tape_sha256": "b3766f3d6ab1e3988a6476d44f59b9539b700bc5d20227349b0508dde7f4f29d"
+    },
+    {
+      "key": [
+        "train-21",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-21-retreat.json",
+      "trace_sha256": "7d682f19367d89fe9da67a9aa045705e19be3c7ebec6233a00152e829c21d34b",
+      "tape_sha256": "886258aa976a201cd3185743a92fb1b8e63ce204662ea7214cb124d7782e899a"
+    },
+    {
+      "key": [
+        "train-22",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-22-counterflow.json",
+      "trace_sha256": "900dd9d42048240e28f19e272363253ea9cd5e51a334e03df4a7a761b86e26db",
+      "tape_sha256": "2ff00c0dd2420884a17edf85095f467b98e1eb792277e073fca6b5089beff956"
+    },
+    {
+      "key": [
+        "train-22",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-22-positive.json",
+      "trace_sha256": "bf982e3858b6203c0ec2e3478083c6f700b1aa9aafd151950b4bf5527927b43e",
+      "tape_sha256": "b5d3edc5965177f6d9d6acccf48b2f849e4d2303921fe0e1fab527f8841ac2d3"
+    },
+    {
+      "key": [
+        "train-22",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-22-retreat.json",
+      "trace_sha256": "1898080de0a6733b711f00827490e6a945d5e665d2cd460b9109dd1a29094436",
+      "tape_sha256": "9dfe2af9aff00ee9002f0201543270fede0501c9d85202fdde2841f7444ff60d"
+    },
+    {
+      "key": [
+        "train-23",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-23-counterflow.json",
+      "trace_sha256": "c0df6e5652198b47821c596726a991750679b50c0611755a63d98341f1e039d7",
+      "tape_sha256": "d09b18002e6e276586d1bfd647d1ae17368eda0f0aa480f84f4c4bec5ccfbcf1"
+    },
+    {
+      "key": [
+        "train-23",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-23-positive.json",
+      "trace_sha256": "c2daf7a17e8054fe7505f58a397ca9f933b45275ed7dcd53dac7d9df35b74d52",
+      "tape_sha256": "284d38fd99d049e2ce3f82f73f305900cc2d0332c0d639badbe5469988280e33"
+    },
+    {
+      "key": [
+        "train-23",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-23-retreat.json",
+      "trace_sha256": "c9738cfda237512091c1375b66b4852f24d12db564dfa85ec34b50def8ede233",
+      "tape_sha256": "32dc569b0a69c0520b639d1378377fc61318a44a8339da7583630632d045f6e6"
+    },
+    {
+      "key": [
+        "train-25",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-25-counterflow.json",
+      "trace_sha256": "90e249c7d2e4afa7a96d578f534e4e17216e54158b2cf34ca5563196d6420c84",
+      "tape_sha256": "ed08492df0ce769d5f324a26b29565c2af7881bf64808b4a529cf65bcf98a3d5"
+    },
+    {
+      "key": [
+        "train-25",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-25-positive.json",
+      "trace_sha256": "f440107024c5ef71981c701d166c8665a191a4d7db8691a61867baf774382f87",
+      "tape_sha256": "64e12956596d4792d54c6e3b8b4275da1f24003a63a17f70691d286249f6e910"
+    },
+    {
+      "key": [
+        "train-25",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-25-retreat.json",
+      "trace_sha256": "1d40b6dbf7c69144881473f103dfe0034240dc8f3afb444cd2060bf1fb7fec42",
+      "tape_sha256": "7db698dd4861ca58a5ec74184b0e75b5abbb0e41bae700332165b56a1746051c"
+    },
+    {
+      "key": [
+        "train-26",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-26-counterflow.json",
+      "trace_sha256": "2915c2d402c9dccbb382ab45618263e339e6075476e1bc7fd2d29569a3b796c8",
+      "tape_sha256": "640abc5d95a37530c4760d57da688c46af16928f99b26f45531271bccc33d336"
+    },
+    {
+      "key": [
+        "train-26",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-26-positive.json",
+      "trace_sha256": "00d465941bb2871d7ecd34f5e816f897e22223321d2fddff79a6cefb79f52f58",
+      "tape_sha256": "24cdc47497b48e2c712980175202a81b5ca57732afb0902ca1c0b6585e62973f"
+    },
+    {
+      "key": [
+        "train-26",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-26-retreat.json",
+      "trace_sha256": "4d79d0a4fc21e7649bd883bd5ef6fb540ad9e24c3a9bf1c9677fbfa94c1bba42",
+      "tape_sha256": "9fe938dc432af5404740339576c31af8105a96bfb44c9a278587d80ac57b6eee"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-27-counterflow.json",
+      "trace_sha256": "036c6d1694e7ffe5132e11c3543354cbaf9b9a6c414401d6e6db7a33d8ef07b3",
+      "tape_sha256": "5f81a5710bffa2974ce7ae909a98678a7e2c040d2bde0bdc3da57e5c69d379e6"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-27-positive.json",
+      "trace_sha256": "2dbd969d5d305be1b8a400a84615cc1abe310c4f0baf49bde86c60a4bb482097",
+      "tape_sha256": "18c810f341f77d072f60954f12decceb9602a73eb4179908e1bd5b47b6e3f0bc"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-27-retreat.json",
+      "trace_sha256": "94791edb11053c183d2ec90f97871bfaded4afb9edbd683c8710ad817b228421",
+      "tape_sha256": "1f8ae31bfd4184f46f4cb6280cbc8b5d487c04b0993384949c0baf630273fa58"
+    },
+    {
+      "key": [
+        "train-29",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-29-counterflow.json",
+      "trace_sha256": "9aab06947dbec6e79f603c622494550b1790e93f1b472638920f90cc841c9ee6",
+      "tape_sha256": "6e7efcc6abd9c6c0c57711acdf44f9dbf49ca58dc8e9b0ea996f334cc508d493"
+    },
+    {
+      "key": [
+        "train-29",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-29-positive.json",
+      "trace_sha256": "ed0bfb5a627714ed141d10c9a503c765185700c97fc1f950ac106b5e0f8cbdbb",
+      "tape_sha256": "aa75952b95b80a8e6e46ccb21510c0ab69546de25de3f8c3fe689b8e22c9e73a"
+    },
+    {
+      "key": [
+        "train-29",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-29-retreat.json",
+      "trace_sha256": "b055e871b4cf754a7d0b1e8edb8acd0c7b7aefc21e4ae955fa3a5a19279ea54b",
+      "tape_sha256": "8c7d916ee25e14379d3d4c212e449c97576d06c2c11fd97c9f9248beeb7de98b"
+    },
+    {
+      "key": [
+        "train-30",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-30-counterflow.json",
+      "trace_sha256": "18f03737b20a9c3b6fc78b8f8a11c5c2028db2151094658705235fac59a9357d",
+      "tape_sha256": "38c41c74debb5fa0f229548fc8ee6ac7448d83d40dfdf201b97c09f5b3b56c35"
+    },
+    {
+      "key": [
+        "train-30",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-30-positive.json",
+      "trace_sha256": "7e50426ed038db914ccf7848661aa69560b9c10d3daf5ffe8071aa83c5ad7381",
+      "tape_sha256": "4403d8a40c171871d3af309dd248bbf0317bd18e182e2726e964d3da3c243f98"
+    },
+    {
+      "key": [
+        "train-30",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-30-retreat.json",
+      "trace_sha256": "bac2bb55d069caf284ce0b8e2d6c453202b6f27adbcb6d8eb32d0815e90b8394",
+      "tape_sha256": "116dd11f9e69abc04132573d9d9768a27d570ac4a34ce34ebdbb19f07560bfd3"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-31-counterflow.json",
+      "trace_sha256": "c6d386ec16047bc07ed8e4750c5c4ba006087f5acbc131b71364ce7b879f9d4b",
+      "tape_sha256": "a7baef9a55cfd5609913937c53cfb54682849c5770c5f0ee7eb46ae770f0ee46"
+    },
+    {
+      "key": [
+        "train-31",
+        "positive"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-31-positive.json",
+      "trace_sha256": "98c7befad78d2960a2aa1d838d86656b17137da1f37010ace23f047400621855",
+      "tape_sha256": "1e8e6f16e6a6fd6216b8240ee101b4f069e391c1a9dc222df5384a7fec4d0a38"
+    },
+    {
+      "key": [
+        "train-31",
+        "retreat"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-31-retreat.json",
+      "trace_sha256": "8b6008e313d34198fc6ac2221cb36860b097dbe40b579a471d1b6d1bba64417d",
+      "tape_sha256": "6d4331c2c7f19c5ada251947a1a8fa4750c08a04348809f53bac4e8d21aaf53a"
+    },
+    {
+      "key": [
+        "train-negative-01",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-01-negative.json",
+      "trace_sha256": "7e2ae3d690cc5e6848d2300f6abe8f56440e02ea250326e807fa4f7382862668",
+      "tape_sha256": "652e83678ef45e57e02e8deea0ac93c6e24e8c6c078a95f54db0b96f416bf420"
+    },
+    {
+      "key": [
+        "train-negative-02",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-02-negative.json",
+      "trace_sha256": "015f7fd4425589a3b398393245e545fb70d0f22bb23e31e8c278d19e276fd590",
+      "tape_sha256": "835d4535ba664149bf6111ecf3ea44ae7091686c8242c5919d09633ad12c7aaf"
+    },
+    {
+      "key": [
+        "train-negative-03",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-03-negative.json",
+      "trace_sha256": "f8f05bd53e3053e2d20573d5cac758839f8ca85f92a0fd8a8fa8a025a348f47d",
+      "tape_sha256": "a6d50007cd2d598065d0adbb87e358e54db5d3469f8011fffefa1d85758571fa"
+    },
+    {
+      "key": [
+        "train-negative-05",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-05-negative.json",
+      "trace_sha256": "979ea673964f977b4dfe38348b0811afbf3efd6dc4a07e72f9e8eaa5e8601413",
+      "tape_sha256": "352139253a9a4e3ce774f2a900aa5d757bc1f8943a1987f9cfc50fcb3c0f38b1"
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-06-negative.json",
+      "trace_sha256": "e165de4e199fd11d07031cb6b11fa7cf506c43092f2d05be6b3f82617dd45d11",
+      "tape_sha256": "0883022a55b76916aa0f687505c3e6f01883bc53da8e3f73cde089323b2392d4"
+    },
+    {
+      "key": [
+        "train-negative-07",
+        "negative"
+      ],
+      "trace_path": "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/train-negative-07-negative.json",
+      "trace_sha256": "dcdd837fcd4c4ca8e31e02421f3411bb431c3290ee22285be5412fe761b1911d",
+      "tape_sha256": "1db103ba47e532e28d35c3c5454b25cfbd0c5582b4b65ead188ef9ef9d40c2f2"
+    }
+  ],
+  "seconds": 33.942595099972095,
+  "verification": {
+    "valid": true,
+    "bound_files": 256,
+    "focused_tests": 2,
+    "native_proposal_and_canonical_parity_scenes": 104,
+    "verified_trace_files": 104,
+    "new_replays": 78,
+    "perception_runs": 0
+  },
+  "next_action": "Prioritize a distinct anonymous per-observation directional event multiplicity objective on the complete consumed production tapes, not another scalar head/threshold sweep or track-split classifier. Inspect previous additive/field/count trials and choose genuinely different supervision: preserve distinct local evidence and use event-token assignment with no double credit, explicit null/retreat and counterflow controls. First establish held-family synthetic proposal capacity and actual settled event comparison to P065 at identical canonical matching; require independent physically qualified source including genuine rapid returns and continuous occupied negatives before real transfer. Use cached traces to target the 50 original-witness proposal-limited misses; retain support rejection as secondary regression concern.",
+  "limits": "Count partition is directional per-scene capacity arithmetic, not causal classification of individual actors or proof of neural-only cause. Settlement count shortage assumes arbitrary downstream reallocation; timestamp matching separately. Consumed synthetic 8Hz 320x240 layouts and laptop PT perception are not fresh real performance. Original witness is approximate privileged bbox credit; no new fit, real truth, score or production change."
+}
