@@ -1,13 +1,6 @@
 """Diagnostic: ordered visibility lifetimes can overlap during a transfer."""
-import json
-from pathlib import Path
 
-from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
 from pipeline.passage.experiment.transfer_feasibility import count_bound
-from pipeline.passage.training.source_binding import sha256_file as h
-
-FREEZE=P/'benchmark/receipts/transfer-ordered-overlap-v1-freeze-20261125.json'
-RESULT=P/'experiment/transfer_feasibility/output/ordered-overlap-v1.json'
 
 
 def edges(records):
@@ -37,32 +30,3 @@ def evaluate(case,obs,events):
         else: selected=[]
         result[mode]=dict(eligible=eligible,selected=selected,score=count_bound.score(records,selected,oracle,events))
     return result
-
-
-def main():
-    if RESULT.exists(): raise FileExistsError(RESULT)
-    f=json.loads(FREEZE.read_bytes())
-    if h(Path(__file__))!=f['bindings']['helper_sha256']: raise ValueError('helper drift')
-    for path,digest in f['bindings']['files'].items():
-        if h(Path(path))!=digest: raise ValueError(f'input drift: {path}')
-    def load(key):
-        path=f[key]; return read_bound(Path(path),f['bindings']['files'][path])
-    old=load('continuity_result'); raw=load('anonymous_result'); plan=load('plan')
-    by={tuple(c['binding']['key']):c for c in raw['cases']}; rows={(r['group'],r['arm']):r for r in plan['rows'] if r['split']=='train'}
-    if len(old['cases'])!=104 or set(rows)!=set(by): raise ValueError('scope differs')
-    cases=[]
-    for c in old['cases']:
-        key=tuple(c['key']); obs=by[key]['observations']; events=rows[key]['events']
-        cases.append(dict(key=key,**{arm:evaluate(c[arm],obs,events) for arm in ('local','full')}))
-    summary={}
-    for arm in ('local','full'):
-        summary[arm]={}
-        for mode in ('root','mlp'):
-            scores=[c[arm][mode]['score'] for c in cases]
-            summary[arm][mode]={k:sum(s[k] for s in scores) for k in ('tp','fp','fn','correct_links','wrong_links','count_exact')}
-            summary[arm][mode]['exact_scenes']=sum(s['fp']==s['fn']==0 for s in scores)
-    publish(RESULT,dict(summary=summary,cases=cases,bindings=f['bindings']))
-    print(json.dumps(summary,indent=2),flush=True)
-
-
-if __name__=='__main__': main()
