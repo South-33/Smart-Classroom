@@ -1,0 +1,69 @@
+{
+  "kind": "passage_transfer_incomplete_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_unanchored_incomplete_state_settlement",
+  "freeze_sha256": "fe367482039c43d0b530f6593294e8ae3d4b0cbc281d34a7a3b9fe161fa4dede",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-v1/result.json",
+  "result_sha256": "a99b2b2d12e131259a84842b8c1e01def9e7241ffba1891e81147421faa1f419",
+  "helper_revision": "f5d65ec5",
+  "scope": "19 consumed deciding synthetic scenes, same ideal run partitions, 50 candidate edges. No fresh validation, real predictions or fit.",
+  "summary": {
+    "baseline": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 1,
+      "correct_links": 23,
+      "wrong_links": 9,
+      "count_exact": 17
+    },
+    "exact": {
+      "tp": 31,
+      "fp": 0,
+      "fn": 1,
+      "correct_links": 22,
+      "wrong_links": 9,
+      "count_exact": 18
+    },
+    "window": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 32,
+      "correct_links": 0,
+      "wrong_links": 0,
+      "count_exact": 1
+    },
+    "context": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 32,
+      "correct_links": 0,
+      "wrong_links": 0,
+      "count_exact": 1
+    }
+  },
+  "hypothesis_census": {
+    "window": {
+      "edges": 50,
+      "desired": 48,
+      "incomplete": 50,
+      "both": 48
+    },
+    "context": {
+      "edges": 50,
+      "desired": 48,
+      "incomplete": 50,
+      "both": 48
+    }
+  },
+  "gate": {
+    "pass": false,
+    "reason": "All 32 genuine crossings missed in both window and longer cached context arms."
+  },
+  "interpretation": "A symmetric full-radius endpoint rule removed genuine same-side alternatives. Restoring these alternatives causes every true candidate to abstain: the observations permit incomplete paths near the camera. Longer cached endpoint context does not repair the lack of scale. Exact-root horizontal bearings also permit both transfer and incomplete hypotheses on the representative train-00 close pair (see sparse-range follow-up control). Do not tune speed, radius or duration to make the ambiguity disappear.",
+  "next_action": "Supply privileged radial distance intervals only at outermost cached observations to test if sparse scale anchors are sufficient. If useful, test observable range evidence separately, not another signed-side point projection; preserve short-return ambiguity.",
+  "limits": [
+    "Incomplete-state witness is an intentionally conservative alternative to full-clearance transfer; source root-plane events may not reach both margins during observations. No complete continuous-time or full-body proof. Missing grid witness is not impossibility.",
+    "Pairwise paths do not enforce joint crowd visibility, global episode consistency, or real calibrated camera geometry. Cached context can have unobserved middle ticks. Ideal local partitions, selected consumed scenes only.",
+    "All 50 strict window witness sets exactly reproduce tube-v1, so regressions arise from added alternatives, not changed original paths. No production changes or real prediction access."
+  ]
+}

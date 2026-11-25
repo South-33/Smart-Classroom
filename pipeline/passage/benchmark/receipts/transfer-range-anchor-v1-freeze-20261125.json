@@ -1,0 +1,126 @@
+{
+  "kind": "passage_transfer_range_anchor_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/range_trial.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/range-anchor-v1/result.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "incomplete_result": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-v1/result.json",
+  "bindings": {
+    "helper_sha256": "b0600ecf20edf56bfe7563e9e0bfa5ea1e0ae3434f4d8fe343a98b95272fde26",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/experiment/transfer_feasibility/output/tube-v1/result.json": "e29a552d8e56b9c9896d673b8d3209394a42a7c3c291f539759ae38e10e5f991",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-tube-v1-freeze-20261125.json": "0179510a36c3388e7ee17fb678f13efe040deebd153d246846b12a3c9066c255",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-tube-v1-result-20261125.json": "eddae33752a9f24f271bc8da5e61ab79a228040cff042e0677848599769a7d3d",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-clearance-workflow-v1-result-20261125.json": "7ce5c70183c90df89a2b7716236a6f205cfbb87db77a151e8334bdab33eaa9a1",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/tube_bound.py": "3e5be092b27f538e8d70d9b33599163dc8e8fc14706f05ce23406542e7740559",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_probe.py": "b0b358084a05355c5359c599b5e3db7d09c72926e9ae8fbb6799e65174b9b105",
+      "pipeline/passage/experiment/transfer_feasibility/test_count_bound.py": "0ebaa793e8abb85924b7f3cad76df6542189e73dd9000d7a6021c29bca0bc28b",
+      "pipeline/passage/experiment/transfer_feasibility/test_tube_bound.py": "e070b0bb29a88563bbe74309cd0677f450b68081fe8ab46fd3cf77932a4ed089",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/benchmark/receipts/transfer-incomplete-v1-freeze-20261125.json": "fe367482039c43d0b530f6593294e8ae3d4b0cbc281d34a7a3b9fe161fa4dede",
+      "pipeline/passage/benchmark/receipts/transfer-incomplete-v1-result-20261125.json": "dd12bba329ab259368972208f2fd8693f1d1d527cd8cf5d3f6b8186bfb4d22f2",
+      "pipeline/passage/experiment/transfer_feasibility/output/incomplete-v1/result.json": "a99b2b2d12e131259a84842b8c1e01def9e7241ffba1891e81147421faa1f419",
+      "pipeline/passage/experiment/transfer_feasibility/incomplete_trial.py": "1d8f390372f55f5fbe8d09393b6a2756a94fa7d3d973d1cb9d4bc2b02b1e15e7",
+      "pipeline/passage/experiment/transfer_feasibility/test_range_trial.py": "7ce3d0930d1b2ea33e9e1f1d94e50069a2981ad88fb4121da807ad788d7a7567"
+    }
+  },
+  "cases": [
+    [
+      "train-00",
+      "positive"
+    ],
+    [
+      "train-05",
+      "retreat"
+    ],
+    [
+      "train-09",
+      "counterflow"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-29",
+      "positive"
+    ],
+    [
+      "train-31",
+      "positive"
+    ],
+    [
+      "train-14",
+      "counterflow"
+    ],
+    [
+      "train-negative-06",
+      "negative"
+    ],
+    [
+      "train-12",
+      "positive"
+    ],
+    [
+      "train-12",
+      "retreat"
+    ],
+    [
+      "train-12",
+      "counterflow"
+    ],
+    [
+      "train-19",
+      "positive"
+    ],
+    [
+      "train-19",
+      "counterflow"
+    ],
+    [
+      "train-24",
+      "positive"
+    ],
+    [
+      "train-24",
+      "retreat"
+    ],
+    [
+      "train-24",
+      "counterflow"
+    ],
+    [
+      "train-29",
+      "retreat"
+    ],
+    [
+      "train-29",
+      "counterflow"
+    ]
+  ],
+  "scope": "19 consumed deciding scenes, identical ideal camera-local partitions and candidate graph. No fresh validation, real predictions, fit or new source rendering.",
+  "method": "Preserve full cached context and incomplete-state solver from v1. For each candidate link, constrain the first origin-run and last destination-run grid nodes to an annulus centered at that observation camera origin; radius is exact physical horizontal root distance at that tick, allowance +/-0.20m (same physical radius, not fitted). All other supported ticks use only measured metric ray region. No actor identity or true side in solver; privileged actor credit only supplies distance and scores. Verify each witness against both endpoint annuli. Retain unchanged max-cardinality/min-gap and event scoring. Separate exact-root radial-grid control without anchors for all four first close-pair candidate edges to preserve the prior diagnostic observation.",
+  "gate": ">=31 TP, zero FP, <=1 FN across 19 cases. Stop early once FP>0 or FN>1; report actual tested scope. Close-pair, retreat and counterflow first. Pass establishes only sparse range sufficiency under ideal grouping, not actual measurability or a candidate. Failure rejects this fixed anchor model, inspect witness/endpoint support rather than tune allowance.",
+  "limits": [
+    "True root range is privileged synthetic evidence, not an available runtime signal. Outer observations may lie in a threshold band. No independent generalization, calibrated installed cameras, joint visibility, or articulated motion proof. Grid failure is not impossibility.",
+    "Cached full context contains the endpoint windows, not all intervening frames. Range annuli intersect an imperfect measured tube, so true root need not be present in the lattice. No genuine-return qualification."
+  ]
+}
