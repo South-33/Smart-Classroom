@@ -1,0 +1,557 @@
+{
+  "kind": "passage_bearing_root_audit_v2_result",
+  "date": "2026-11-25",
+  "decision": "reject_residual_motion_objective_even_with_exact_root_rays",
+  "freeze_sha256": "63352069033357ee5868bbf4e7e2f9b7fa725db5ab2859093f3b5b788811bd2e",
+  "result_path": "pipeline/passage/experiment/bearing_history/output/root-audit-v2.json",
+  "result_sha256": "c9d735ec86c6f81f5f674a94aa0c7e7599966e628e3b428edf6e9712aa184544",
+  "helper_revision": "bb587230",
+  "scope": "All 104 consumed synthetic training scenes, same ideal run graph, windows and support ticks. No new rendered or real predictions.",
+  "summary": {
+    "root": {
+      "correct": 155,
+      "wrong": 2,
+      "missing": 6,
+      "oracle_available": 157,
+      "tp": 155,
+      "fp": 2,
+      "fn": 5
+    },
+    "observed": {
+      "correct": 155,
+      "wrong": 2,
+      "missing": 6,
+      "oracle_available": 157,
+      "tp": 155,
+      "fp": 2,
+      "fn": 5
+    }
+  },
+  "assignment_parity": {
+    "identical_scenes": 104,
+    "total": 104
+  },
+  "angular_error": {
+    "False": {
+      "count": 8724,
+      "median_deg": 0.7326513411194343,
+      "p90_deg": 3.3791343356989074
+    },
+    "True": {
+      "count": 2305,
+      "median_deg": 2.453323067806124,
+      "p90_deg": 6.360999972699647
+    }
+  },
+  "fit_diagnostics": {
+    "root": {
+      "valid": 208,
+      "x_upper_bound": 179
+    },
+    "observed": {
+      "valid": 208,
+      "x_upper_bound": 202
+    }
+  },
+  "error_cases": [
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "root": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              2
+            ],
+            "fit": {
+              "rms_m": 0.01334256247071382,
+              "x_m": 3.07,
+              "y_mid_m": 0.13325778858074158,
+              "vy_mps": 0.26740344719458653,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              0,
+              3
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              1,
+              3
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              3,
+              4
+            ],
+            "fit": null
+          }
+        ],
+        "selected": [
+          [
+            0,
+            2
+          ]
+        ],
+        "oracle_available": 1,
+        "correct": 1,
+        "wrong": 0,
+        "missing": 2,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "observed": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              2
+            ],
+            "fit": {
+              "rms_m": 0.015040187819642564,
+              "x_m": 3.07,
+              "y_mid_m": 0.16011683640105542,
+              "vy_mps": 0.2751279592299783,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              0,
+              3
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              1,
+              3
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              3,
+              4
+            ],
+            "fit": null
+          }
+        ],
+        "selected": [
+          [
+            0,
+            2
+          ]
+        ],
+        "oracle_available": 1,
+        "correct": 1,
+        "wrong": 0,
+        "missing": 2,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "baseline": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 3,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      }
+    },
+    {
+      "key": [
+        "train-09",
+        "counterflow"
+      ],
+      "root": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.013172970205666427,
+              "x_m": 3.07,
+              "y_mid_m": 0.17691010198548046,
+              "vy_mps": 0.03444719863466514,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              1,
+              5
+            ],
+            "fit": {
+              "rms_m": 0.01261578244704077,
+              "x_m": 3.0186478835085047,
+              "y_mid_m": 0.1629117589774107,
+              "vy_mps": -0.39831747605314183,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              2,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.018461626898735397,
+              "x_m": 3.07,
+              "y_mid_m": 0.1580966206791905,
+              "vy_mps": 0.11279797514514085,
+              "support": [
+                12,
+                12
+              ]
+            }
+          }
+        ],
+        "selected": [
+          [
+            0,
+            6
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "oracle_available": 2,
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "observed": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.012619413176420145,
+              "x_m": 3.07,
+              "y_mid_m": 0.17837037189353375,
+              "vy_mps": 0.03662328834809654,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              1,
+              5
+            ],
+            "fit": {
+              "rms_m": 0.01635778951240015,
+              "x_m": 3.07,
+              "y_mid_m": 0.14864930671523566,
+              "vy_mps": -0.2736223804703362,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              2,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.02114787865987594,
+              "x_m": 3.07,
+              "y_mid_m": 0.16388796464179026,
+              "vy_mps": 0.11246844386110386,
+              "support": [
+                12,
+                12
+              ]
+            }
+          }
+        ],
+        "selected": [
+          [
+            0,
+            6
+          ],
+          [
+            1,
+            5
+          ]
+        ],
+        "oracle_available": 2,
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      }
+    },
+    {
+      "key": [
+        "train-14",
+        "counterflow"
+      ],
+      "root": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.01659691357733306,
+              "x_m": 3.07,
+              "y_mid_m": 0.1872498340082237,
+              "vy_mps": 0.03372914295384836,
+              "support": [
+                11,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              1,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.020015261346521377,
+              "x_m": 3.07,
+              "y_mid_m": 0.16289738291472716,
+              "vy_mps": 0.1305802923138617,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              2,
+              7
+            ],
+            "fit": {
+              "rms_m": 0.01565241762301742,
+              "x_m": 3.07,
+              "y_mid_m": 0.1848932588720779,
+              "vy_mps": -0.3043025088855847,
+              "support": [
+                12,
+                12
+              ]
+            }
+          }
+        ],
+        "selected": [
+          [
+            0,
+            6
+          ],
+          [
+            2,
+            7
+          ]
+        ],
+        "oracle_available": 2,
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "observed": {
+        "rows": [
+          {
+            "edge": [
+              0,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.014800431580505433,
+              "x_m": 3.07,
+              "y_mid_m": 0.1847931377683491,
+              "vy_mps": 0.036498985121427976,
+              "support": [
+                11,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              1,
+              6
+            ],
+            "fit": {
+              "rms_m": 0.022118399787976077,
+              "x_m": 3.07,
+              "y_mid_m": 0.16720809241133378,
+              "vy_mps": 0.1276558283580184,
+              "support": [
+                12,
+                12
+              ]
+            }
+          },
+          {
+            "edge": [
+              2,
+              7
+            ],
+            "fit": {
+              "rms_m": 0.015461246482895952,
+              "x_m": 3.07,
+              "y_mid_m": 0.16454714864221812,
+              "vy_mps": -0.31743581874555915,
+              "support": [
+                12,
+                12
+              ]
+            }
+          }
+        ],
+        "selected": [
+          [
+            0,
+            6
+          ],
+          [
+            2,
+            7
+          ]
+        ],
+        "oracle_available": 2,
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      }
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "root": {
+        "rows": [
+          {
+            "edge": [
+              1,
+              4
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              4,
+              5
+            ],
+            "fit": null
+          }
+        ],
+        "selected": [],
+        "oracle_available": 0,
+        "correct": 0,
+        "wrong": 0,
+        "missing": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "observed": {
+        "rows": [
+          {
+            "edge": [
+              1,
+              4
+            ],
+            "fit": null
+          },
+          {
+            "edge": [
+              4,
+              5
+            ],
+            "fit": null
+          }
+        ],
+        "selected": [],
+        "oracle_available": 0,
+        "correct": 0,
+        "wrong": 0,
+        "missing": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "baseline": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      }
+    }
+  ],
+  "interpretation": "Exact physical root bearings at identical supported ticks reproduce every measured-mask assignment, including both pass-by substitutions and four missing false role links. Even 179/208 exact-ray fits sit at upper doorway X bound; measured masks 202/208. The fixed objective fails independently of upper-mask measurement error. A low perpendicular residual rewards short distance to the lens and near-stationary solutions; it does not require physical traversal. Do not improve mask precision or fit another residual threshold to fix these cases.",
+  "next_action": "Change the model to explicit competing completed-transfer and same-side-motion hypotheses with finite association. First test exact-ray feasibility with scale ambiguity, piecewise motion (allow stops), door-plane traversal and shared plausible motion bounds, not a minimum observed-duration rule. Preserve the two counterflow positives and negative/retreat cases; no forced crossing in the camera-role gap and no claimed true-return safety until qualified new controls. If privileged physical feasibility cannot distinguish confusers, change representation/observation, not compute. No real transfer without independent synthetic settled comparison.",
+  "limits": [
+    "Spec root geometry is privileged; source acquisition verified rendered root XY within 0.1 mm. Same support deliberately retains perception/visibility limitations; exact rays cannot prove real observability.",
+    "No new heldout data, no fit or parameter search. Straight constant-X linear-Y model can fail on other motions.",
+    "V1 stopped before publishing due to JSON list/tuple parity bug; v2 canonicalized values without changing scoring. Angular differences reflect upper mask versus root, not an independently calibrated camera or real error. Exact-root bearings do not bound all possible geometry representations. No training or real predictions."
+  ]
+}
