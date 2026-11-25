@@ -1,0 +1,77 @@
+{
+  "kind": "passage_confirmation_queue_overlap_audit",
+  "date": "2026-11-25",
+  "decision": "exclude_consumed_nov20_and_resume_unreviewed_nov17",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/fresh-school-clock-blind-geometry-preflight-20261124.json": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-source-clock-inconsistency-20261125.json": "e49a2988b9f28a3be8259b5bce7dfa398cf97d7b3e36656903f1774d0d3a4384",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_batch02_20261125.json": "00c1a33fd1570b6145ef2c2c282d89e5b104e960cad7bb73a86d5b7c068cc71b",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_batch03_20261125.json": "0f5606a03951ec694b2adbd43dc60a2763d1a7b8d7ca559a62dfd344b1c5b2e2",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_batch04_20261125.json": "55e973cf279ef33f03e9d32eb51f41a232d4f3ebf4ab33eb9a3b579d77001292",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_batch05_20261125.json": "4ea78b380c506e967375c16b3bd2dca1ccf0236340ec31cb039611efe8efe60f",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_batch06_20261125.json": "a9e263edf51d5e920236d1f4b230865c70e7649cc73a2845d18d598d98c4fdbc",
+    "pipeline/passage/review/labels/passage_nov17_confirmation_partial_20261125.json": "905c4509372a55bfee2e7ad501b3374df5ba15b987d6eb11891a88f51c996e92",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch01_20261125.json": "648f566578849ea223af9842820d9061c71a021889ef91e5fed289aab2ee0a85",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch02_20261125.json": "0dd6fc3b2076a53e16841b2481d5a7524bf1293263076706264cf5b0d5492bf1",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch03_20261125.json": "187bb512fd50666dd1e9889435598593baad0437c0dd868a44e028f00abed9af",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch04_20261125.json": "8c0eba2b53876d0b547114190a6e13edf748afe391be8db118b5fc4515d00635",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch05_20261125.json": "734c3dd435fb23657ed3e99444ebbef167aea425708b569dbbfcfafc906807cb",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch06_20261125.json": "2c00c94677cf47010b058875a8fbc25dc24e7c573cd4723f08d0b331013674f7",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch07_20261125.json": "b0cc0dc16ab2348c1f55a241a853a87c7a9f54e0ecaf14a568e0207b9ff4492c",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch08_20261125.json": "446bc8243ed5f80324c96b06c775451ab9136db77c8065e3c654cbeb888aa63c",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch09_20261125.json": "4ffaded62d43f5363260755db2dc16fd75a0b5b1b20609a931e40cb76e0aebe4",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch10_20261125.json": "3496d0fd048f47ad97004f3435c948b7fe892b5c8b42103521e4d0278df615dd",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch11_20261125.json": "837c6b1e649cc0ce2fc82997fc977eea18e54fa4d460f002aba535a3e20108ba",
+    "pipeline/passage/review/labels/passage_nov18_confirmation_batch12_20261125.json": "65d4d3f965c170369be448ec739f32c9c16b01b8ce987b857ac004813c0c3838",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch01_20261125.json": "d6c18205d87cb98748522352bc0f54fa9cf2303a060ce61ba18dbb73104af607",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch02_20261125.json": "2a4b685c24b8d056ef754652c99ad021afa68fdd5eda86be2dddf21b062afeb4",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch03_20261125.json": "2de5d7b65a51706afa60a66e28370db3dd78db5ca9fd83334a5f0b852069f05e",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch04_20261125.json": "24de5372c6320767b8d79344ae3506aea06304947693f74503cf444a82c182ec",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch05_20261125.json": "bd40777ddabcf7d0fe72ce3db5c35c66a6dd4e5a92149443f6bcb2f0505ecb49",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch06_20261125.json": "995084e4b7c10e79c13fcc050133eee44be9f061b378672c628192befa3e9ff4",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch07_20261125.json": "2385019b7832f78627fadf316966ef69f960db8e9229c368f61bb2820f5c56df",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch08_20261125.json": "cde9c6b9414d14cce5364f6028ea71d3377ffd0fa02f4b0fb002917970c29250",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch09_20261125.json": "cc686b701dc66dcdd19098fa7fd450092bf99f964e7e56d628d8de8850266ef0",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch10_20261125.json": "36430e70fcf4ce47aadaf01bcc382c944767bd1dc0d89232214df46c5e3b16ed",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch11_20261125.json": "44484142107666098df7108c98b49e38250409b32b273eab2d7d9217ef8cac73",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch12_20261125.json": "8ddca4cc8616aa82ab59b9d7516a6354554d3ab64fd76cb65bf874142e6dc733",
+    "pipeline/passage/review/labels/passage_nov19_confirmation_batch13_20261125.json": "7992b68baf63a718b89fc657eba071dfc18c9e6825f1193b2442ee1755202c82"
+  },
+  "counts_by_day": {
+    "2026-11-16": {
+      "ineligible_geometry": 15
+    },
+    "2026-11-17": {
+      "ineligible_geometry": 4,
+      "heldout": 8,
+      "deferred_clock": 1,
+      "remaining": 9
+    },
+    "2026-11-18": {
+      "heldout": 23
+    },
+    "2026-11-19": {
+      "heldout": 24
+    },
+    "2026-11-20": {
+      "diagnostic": 22
+    }
+  },
+  "heldout_diagnostic_overlap": 0,
+  "remaining_chronological": [
+    "20261117_144406_04363397",
+    "20261117_145819_fa305142",
+    "20261117_150844_95c3a55a",
+    "20261117_152830_598d2502",
+    "20261117_154536_8812acd9",
+    "20261117_155624_dcdc9afb",
+    "20261117_161612_d0cbde5b",
+    "20261117_163056_7740e81b",
+    "20261117_164736_5f0c831f"
+  ],
+  "deferred_clock": [
+    "20261117_103752_4f49ce57"
+  ],
+  "limits": "Membership and prior defer audit only; no prediction reports or new review media opened. Geometry-present is not truth or cadence qualification. Do not certify attendance or exposure from this audit."
+}
