@@ -1,0 +1,34 @@
+{
+  "kind": "passage_transfer_endpoint_clearance_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/endpoint_clearance.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-clearance-v1.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "count_result": "pipeline/passage/experiment/transfer_feasibility/output/count-v1/result.json",
+  "anchor_audit": "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/anchor-side-audit.json",
+  "bindings": {
+    "helper_sha256": "5ee071cde2adde781a53feedcc6f0d8c9e05d2b21444fe870f1ac96130496659",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/count-v1/result.json": "48861ba67d3a60309b54f45fc61d8a05550c34165a9444d0435932d81ac56a4c",
+      "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/anchor-side-audit.json": "db103765281eea41d90205a62faaf4390937e1b72c986e2111da8a2a762f8157",
+      "pipeline/passage/benchmark/receipts/transfer-range-remainder-v1-freeze-20261125.json": "138e1835a430e24213d35506d93062f1c26b81abe8a53c9e3bce042412f0c7c5",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/tube_bound.py": "3e5be092b27f538e8d70d9b33599163dc8e8fc14706f05ce23406542e7740559",
+      "pipeline/passage/experiment/transfer_feasibility/range_trial.py": "9e9bc03b47ca9baca2d1a7d7f8821c60fca18c0e3398a0e6301083fb016483d6",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_endpoint_clearance.py": "116ee69a013a6b3a447cf6cc634be270af06a1430786f3145ac88f5e5d707e78",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "Post hoc mechanistic ablation on all 104 consumed synthetic training scenes (213 edges, 329 distinct outer endpoints). No new model fitting, validation, real predictions or rendering.",
+  "method": "Retain original ideal run graph and max-cardinality/min-gap scoring. Remove path DP entirely; accept a link only when its two outer run endpoints establish the expected cleared physical sides (20cm margin). Compare exact-root state, lower-range clearance from true range minus 20cm on the existing tube grid, full privileged range annulus, and observable top/side-unclipped-only control. Score all 104 cases using existing midpoint matching +/-500ms. No parameter tuning. Counts of feasible sides are diagnostic, not proof of continuous motion or actual measurability.",
+  "gate": "Root and lower-range arms >=157 TP, zero FP, <=3 FN, >=101 exact count scenes and no standalone-negative FP justify next simpler clearance-state mechanism. If fail, preserve path solver and inspect discrepancies. Success does not prove that physical path constraints are redundant outside these source families; require genuine-return and negative controls, anonymous grouping, independent settled synthetic comparison before real transfer.",
+  "limits": [
+    "Post hoc ablation prompted by clearance census on consumed data, not independent evidence. Source paths typically have distant outer endpoints; role alone or clipping shortcuts can leak scripted endpoint structure. True range and root state are privileged. All arms use ideal partitions and frozen candidate graph, not runtime grouping."
+  ]
+}
