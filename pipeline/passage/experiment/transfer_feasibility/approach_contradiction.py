@@ -77,7 +77,7 @@ def main():
     for c in prior['cases']:
         key=tuple(c['key']); row=plan[key]; obs=old[key]['observations']
         spec=json.loads(local_pair_evidence.bound_bytes(Path(row['spec_path']),row['spec_sha256']))
-        roots={a['actor_id']:[v['position_m'][:2] for v in a['trajectory']['samples']] for a in spec['actors']}
+        roots={a['actor_id']:[v['position_m'][1] for v in a['trajectory']['samples']] for a in spec['actors']}
         cases.append(dict(key=key,**{arm:evaluate(c[arm],obs,roots,row['events']) for arm in ('candidate','exact_scope')}))
     summary={}
     for partition in ('candidate','exact_scope'):
