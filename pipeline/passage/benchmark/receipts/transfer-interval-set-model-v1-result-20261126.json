@@ -1,0 +1,19 @@
+{
+  "kind": "passage_interval_set_model_v1_result",
+  "date": "2026-11-26",
+  "decision": "exact_enumeration_budget_failed",
+  "reason": "Explicit feasible-set enumeration exceeded frozen 100000 sets per scene before fitting. No scientific separability result or training ran. Preserve exact structured likelihood; replace materialization by memoized conflict-graph recurrence, verify partition/gradient/MAP parity on small cases, and refreeze unchanged model/settings/gate with a state budget.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-interval-set-model-v1-freeze-20261126.json",
+  "freeze_sha256": "50adda513302a9b6a8275e46fad9bbafd8ae48d4e68641224e33bddcfdf6d2f3",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v1/result.json",
+  "result_sha256": "9b65d9303be17c132e40a3fb8003a79d888b2398d6ca5fe91191e4d8d7c97b5f",
+  "helper_revision": "aa17042ba84cdbbbe5b41dc8969124c055bc92fd",
+  "helper_sha256": "1d21c78b335b02940423f7f56c5b2e96fdd899e1e4dd9b922fd996bd9f838209",
+  "verification": {
+    "valid": true,
+    "bound_files": 341,
+    "focused_tests": 3,
+    "fit_runs": 0
+  },
+  "limits": "Computational abort only. No model scores, real evidence or production change."
+}
