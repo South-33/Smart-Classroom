@@ -159,9 +159,9 @@ def evaluate(fps):
                   and all(floor.covers(LineString(p)) for p in (first, second))
                   and min(clearance)>=.20 and separation>=.45)
     passed = turn['passed'] and a['passed'] and b['passed'] and turn_gate and close_gate
-    return dict(fps=fps, turn=turn, arms=arms, turn_geometry_passed=turn_gate,
+    return dict(fps=fps, turn=turn, arms=arms, turn_geometry_passed=bool(turn_gate),
                 close=dict(first=a, second=b, events=events, gap_s=gap, clearance_m=clearance,
-                           min_center_separation_m=separation, passed=close_gate),
+                           min_center_separation_m=separation, passed=bool(close_gate)),
                 decision='source_preflight_only' if passed else 'reject_contact_first_pilot')
 
 
@@ -173,9 +173,10 @@ def run(path):
     result = evaluate(freeze['fps'])
     result.update(kind='passage_contact_first_preflight', freeze_sha256=digest(path),
                   limits='Point-foot constant-height balance surrogate, not a full-body CoM, mesh, collision, visual, camera or counter result.')
+    encoded = json.dumps(result, indent=2, allow_nan=False)
     with Path(freeze['result_path']).open('xb') as out:
-        out.write((json.dumps(result, indent=2)+'\n').encode())
-    print(json.dumps(result, indent=2))
+        out.write((encoded+'\n').encode())
+    print(encoded)
 
 
 if __name__ == '__main__':
