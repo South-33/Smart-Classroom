@@ -18,8 +18,7 @@ import numpy as np
 from pipeline.passage.experiment.joint_diverse_curriculum import plan
 from pipeline.passage.experiment.transfer_feasibility.local_pair_evidence import bound_bytes
 from pipeline.passage.training.physical_worlds import Camera, articulated_body_points
-from pipeline.passage.training.rendered_observation import active_camera_payload
-from pipeline.passage.training.worlds import actor_state
+from pipeline.passage.training.rendered_observation import active_camera_payload, sampled_actor_trajectory_on_clock
 
 
 def reconstruct(group, meta):
@@ -45,10 +44,9 @@ def reconstruct(group, meta):
 def verify_path(actor, frozen):
     if actor.actor_id != frozen['actor_id'] or actor.height != frozen['actor_height_m']:
         raise ValueError('actor replay differs')
-    for sample in frozen['trajectory']['samples']:
-        position, heading = actor_state(actor,sample['timestamp_ms'])
-        if not sample['actor_present'] or not np.allclose(position,sample['position_m'],rtol=0,atol=1e-7) or not np.allclose(heading,sample['heading_xy'],rtol=0,atol=1e-7):
-            raise ValueError('original native path replay differs')
+    replay=sampled_actor_trajectory_on_clock(actor,fps=8.,duration_seconds=plan.DURATION/1000)
+    if replay['samples']!=frozen['trajectory']['samples']:
+        raise ValueError(f'original native path replay differs: {actor.actor_id}')
 
 
 def camera(role, row, width, height):
@@ -90,8 +88,11 @@ def edge_support(cam, bounds):
 
 def measure(actor, cameras, fps):
     rows=[]
-    for tick in range(round(plan.DURATION*fps/1000)+1):
-        position,heading=actor_state(actor,tick*1000/fps)
+    trajectory=sampled_actor_trajectory_on_clock(actor,fps=fps,duration_seconds=plan.DURATION/1000)
+    for sample in trajectory['samples']:
+        tick=sample['source_frame']; position=sample['position_m']; heading=sample['heading_xy']
+        if not sample['actor_present']:
+            continue
         if abs(position[1])>.25:
             continue
         bounds=envelope(position,heading,actor.height)

@@ -1,0 +1,140 @@
+{
+  "kind": "passage_edge_geometry_capacity_v1_freeze",
+  "date": "2026-11-25",
+  "revision": "195ec6a5bc9b66d77c8f557beac05cda213dff1b",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/edge_geometry_capacity.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/edge-geometry-capacity-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "previous": "pipeline/passage/experiment/transfer_feasibility/output/edge-visibility-preflight-v2/result.json",
+  "cases": [
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-04",
+      "retreat"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-07",
+      "positive"
+    ],
+    [
+      "train-07",
+      "retreat"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "positive"
+    ],
+    [
+      "train-11",
+      "retreat"
+    ],
+    [
+      "train-23",
+      "counterflow"
+    ],
+    [
+      "train-23",
+      "positive"
+    ],
+    [
+      "train-23",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ],
+    [
+      "train-31",
+      "counterflow"
+    ],
+    [
+      "train-31",
+      "positive"
+    ],
+    [
+      "train-31",
+      "retreat"
+    ]
+  ],
+  "nominal_cameras": {
+    "inside": {
+      "slot_id": "A",
+      "origin": [
+        3.1537,
+        0.2211,
+        1.616
+      ],
+      "forward": [
+        -0.49240387650610395,
+        0.8528685319524433,
+        0.17364817766693033
+      ],
+      "hfov_deg": 120.0,
+      "hfov_source": "shared physical scene lens-frame reference; current owner-reported yaw; FOV, tilt and approximate lens origins are not optical calibration"
+    },
+    "outside": {
+      "slot_id": "B",
+      "origin": [
+        3.15988824,
+        0.138,
+        1.681
+      ],
+      "forward": [
+        -0.08682408883346517,
+        -0.9924038765061041,
+        0.08715574274765817
+      ],
+      "hfov_deg": 88.0,
+      "hfov_source": "shared physical scene lens-frame reference; current owner-reported yaw; FOV, tilt and approximate lens origins are not optical calibration"
+    }
+  },
+  "bindings": {
+    "helper_sha256": "1bb2326ceb93e922c9139d611ff06d743237853bbf63e0e5a8876ba512908d9d",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/edge_geometry_capacity.py": "1bb2326ceb93e922c9139d611ff06d743237853bbf63e0e5a8876ba512908d9d",
+      "pipeline/passage/experiment/transfer_feasibility/test_edge_geometry_capacity.py": "534b69b02fb8118fd8f118718387d0da3ca41ff1b227dfaf21658e867cf15db3",
+      "pipeline/passage/benchmark/receipts/transfer-edge-visibility-preflight-v2-result-20261125.json": "62c8d44ef810a93130a069a6b146cfb2b098aa84d985c3718b3f9ee12e5bb2b3",
+      "pipeline/passage/benchmark/receipts/transfer-edge-visibility-preflight-v2-freeze-20261125.json": "b010afc09990519e6c7f3654ca525f126bf30b981077859ab468d363049a88f6",
+      "pipeline/passage/experiment/transfer_feasibility/output/edge-visibility-preflight-v2/result.json": "0e8658b40be2619789019081794dc98fa145475a8ff45e7652a2cb291eb82efb",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/plan.py": "8cc2e7750204f98aff4186e6aacc44431fd4d4790807f52b8119a7161b3657b2",
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "3c0dba4f9e8a6fcc5cee7f776a4e6797845f97ed1006db14688038400d9ac7c4"
+    }
+  },
+  "environment": {
+    "numpy": "2.5.4"
+  },
+  "scope": "Same 18 consumed matched synthetic scenes, 36 target actors across six prior failed groups. Reconstruct continuous original seeded paths, verify every original 8Hz target position/heading before measurement.",
+  "method": "At independent 8Hz and 15Hz native samples of original continuous trajectories, within same root band +/-0.25m, form world AABB around analytic articulated points at four fixed gait phases. Check exact feasibility of intersection with left/right horizontal frustum boundary, positive depth and vertical bounds, using vertices of bounded planar polytope. Compare original camera payload and nominal active payload with same lens origins, 320x240. No static or actor occlusion, no detector, no mesh, no phase sequence claim. Any same-role same-edge adjacent pair is optimistic opportunity.",
+  "gate": "At least four of six matched families must qualify across both actors and all three arms in either fixed 15Hz optics arm to warrant actual mesh confirmation. Otherwise reject this proxy/path combination as support for the near-plane motion bet. No optics sweep or real calibration.",
+  "limits": "AABB encloses four analytic proxy phases, not guaranteed to enclose actual animation meshes. Ignores occlusion and treats even point contact as support; not actual owned pixels or a universal visibility bound. Native trajectory sampling is not native video rendering. No new independent motion families or real score. Initial unit test failed because SciPy not installed; replaced generic LP with NumPy bounded vertex feasibility before freeze."
+}
