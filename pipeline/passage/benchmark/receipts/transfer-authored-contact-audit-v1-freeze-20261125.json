@@ -1,0 +1,46 @@
+{
+  "kind": "passage_authored_contact_landmarks_audit_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/authored_contact_audit.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-authored-contact-audit-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "b5727e3c3a7d83e0ba21eb15feedd4760bcccfa026e4623dba5352f91f0c5f04",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/authored_contact_audit.py": "b5727e3c3a7d83e0ba21eb15feedd4760bcccfa026e4623dba5352f91f0c5f04",
+      "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json": "1bcfd3ddb91713f61161eb81087b8b9d956734c2bb07ea055f872272e32580fa",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json": "27a82a41e1eb0169c74fb8ad6f6f579a25508d7a741517e76ed86ea0ccfb8061",
+      "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-review-result-20261125.json": "2824401d8654ba7534013dd15a9bb340341898d94caeddcdf55fdce9c4cf6b7f",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47.asf": "58d5d204a5c60ade4c7df08af19c049b43c5d0b484546494a44129e71abc606b",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.amc": "a1a89858f94d62fa90fcbf04ffec2b214221d0939a329ba1529a8118e892d77e",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb": "4fee3d9b224048b40451cdfe2730072396f6c272bf4c0664d977d2daddaec8df"
+    }
+  },
+  "prior_result": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json",
+  "prior_frames": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json",
+  "asf": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47.asf",
+  "amc": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.amc",
+  "glb": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb",
+  "output": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/contact-audit-v1",
+  "review_windows": [
+    [
+      106,
+      122
+    ],
+    [
+      138,
+      166
+    ],
+    [
+      210,
+      218
+    ],
+    [
+      222,
+      238
+    ]
+  ],
+  "method": "Bound original ASF XYZ forward kinematics (Rz Ry Rx and C M C inverse; https://research.cs.wisc.edu/graphics/Courses/cs-838-1999/Jeff/ASF-AMC.html), compare 181 native matched frames. Scale original by the measured root uniform ratio. Re-evaluate GLB root, ankle, ball, toe, require exact prior root and ankle within 1 micrometre. Compare landmark XY path and net displacement, Z span in all four reported windows, both sides. Additionally source-selected low-motion intervals at <=0.15m/s full-vector step speed, both endpoints in bottom 40% height and at least six consecutive intervals. Retain all qualifying intervals. No new rendering or fitting.",
+  "decision_rule": "Diagnostic only. Source and target differences can reflect morphology, articulation or retargeting; joint endpoints are not measured sole contact. No pass overrides independent rejection. Use evidence to decide whether source/retargeting sole-level work is justified."
+}
