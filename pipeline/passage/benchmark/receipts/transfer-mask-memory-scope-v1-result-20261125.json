@@ -1,0 +1,114 @@
+{
+  "kind": "passage_mask_memory_scope_v1_result",
+  "date": "2026-11-25",
+  "decision": "scope_qualifies_for_observable_trial",
+  "reason": "Fixed observable endpoint scope retains exact-repair settled count capacity on all 26 consumed fold-0 scenes, while reducing directed query count by 94.84%. This is a privileged diagnostic, not a mask-memory association result.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-mask-memory-scope-v1-freeze-20261125.json",
+  "freeze_sha256": "5d4ddb056ab2e55f61bc3cc31addad268706b28065ac6f250243d76537ed2d4c",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-memory-scope-v1/result.json",
+  "result_sha256": "6db1c4e67d75f7daff7709389db0b08c854e5a95dc86164ea3a996c1331f0c4e",
+  "helper_revision": "7ae4a7c17aa0c308337be1350e4ea974f03c1967",
+  "scope": "All 26 consumed held-family fold-0 scenes with stored pair-only logits; no fitting or new image inference.",
+  "summary": {
+    "focus": {
+      "baseline": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 4
+      },
+      "exact": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "scoped_exact": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "full_cost": {
+        "pairs": 15512,
+        "prompts": 4009,
+        "directed_queries": 15647
+      },
+      "scoped_cost": {
+        "pairs": 826,
+        "prompts": 322,
+        "directed_queries": 829
+      },
+      "wrong_selected": 3,
+      "wrong_released": 3,
+      "negative_exact": 15,
+      "negative_exact_in_scope": 14
+    },
+    "counterflow": {
+      "baseline": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 3
+      },
+      "exact": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "scoped_exact": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "full_cost": {
+        "pairs": 5724,
+        "prompts": 1789,
+        "directed_queries": 6973
+      },
+      "scoped_cost": {
+        "pairs": 365,
+        "prompts": 133,
+        "directed_queries": 338
+      },
+      "wrong_selected": 3,
+      "wrong_released": 1,
+      "negative_exact": 8,
+      "negative_exact_in_scope": 6
+    },
+    "all": {
+      "baseline": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 7
+      },
+      "exact": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "scoped_exact": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "full_cost": {
+        "pairs": 21236,
+        "prompts": 5798,
+        "directed_queries": 22620
+      },
+      "scoped_cost": {
+        "pairs": 1191,
+        "prompts": 455,
+        "directed_queries": 1167
+      },
+      "wrong_selected": 6,
+      "wrong_released": 4,
+      "negative_exact": 23,
+      "negative_exact_in_scope": 20
+    }
+  },
+  "checks": {
+    "focus": true,
+    "counterflow": true
+  },
+  "verification": "2 focused tests, static checks, committed-helper freeze and guarded run passed; pair-only and exact-retained scores reproduced for each scene.",
+  "limits": "Privileged exact repair plus exact XY/root clearance settlement on consumed sources. Not a mathematical upper bound on all possible scope-limited settled counts or a candidate. No fresh validation, no real data.",
+  "next_action": "Measure all 1191 scope candidates with the same frozen bidirectional mask observer. Fixed duplicate and non-released links. Freeze a single majority-overlap eligibility rule and finite one-to-one assignment. No privileged credit in inference, no threshold sweep, no real transfer."
+}

@@ -1,0 +1,38 @@
+{
+  "kind": "passage_mask_memory_scope_v1_freeze",
+  "date": "2026-11-25",
+  "revision": "7ae4a7c17aa0c308337be1350e4ea974f03c1967",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/mask_memory_scope.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-memory-scope-v1/result.json",
+  "held_result": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "pair_receipt": "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "c88026b926df3f8e821e134c386a5a8e9bb70c1d0d37ca652e972829dabec2e8",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/mask_memory_scope.py": "c88026b926df3f8e821e134c386a5a8e9bb70c1d0d37ca652e972829dabec2e8",
+      "pipeline/passage/experiment/transfer_feasibility/test_mask_memory_scope.py": "72d9c53d51ed8c294a24d8400b0ab07d82faf0296cd8dc32b66270691d82e1d8",
+      "pipeline/passage/benchmark/receipts/transfer-local-logit-audit-v1-freeze-20261125.json": "c3ecb81a215c39481aa1e7a913258de3ce7f6cff9752fab96afbd72468210d4b",
+      "pipeline/passage/benchmark/receipts/transfer-local-mask-correspondence-v1-result-20261125.json": "d4331b0c389244867d4693d9b0ff5434156f4f91aaf33b23e7cdd20579033c7c",
+      "pipeline/passage/benchmark/receipts/transfer-local-logit-audit-v1-result-20261125.json": "6d9b0aa18a4350d8e70bf5cb80880223c2a828598e6b2470b2c64ac2795fd52a",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json": "a472bedb60b36b8733e85ab855e846260f84e77988fac11dd121e8196b0bdf88",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/experiment/transfer_feasibility/local_context_audit.py": "6a933918d23b587e83be15a7a0c4e7536fe29f61968bfec08699f525135e6795",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "3c0dba4f9e8a6fcc5cee7f776a4e6797845f97ed1006db14688038400d9ac7c4",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_model.py": "5f23a81ae29466e686af99871783d96370e5ffcb8f33092af1c5e737d8138fdc",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229"
+    }
+  },
+  "scope": "All 26 consumed held-family fold-0 scenes with stored pair-only logits; no fitting or new image inference.",
+  "target": "Possible 17 close same-direction FN and 17 duplicate/wrong-direction FP. Determine whether inference around observable unmatched endpoints can retain temporal repair capacity while reducing expensive mask queries. Competing explanation: wrong links within fully assigned chains require a wider scope.",
+  "method": "Reproduce exact baseline pair-only selection and root-joint settlement, and exact-retained control. Scope all retained temporal edges within one/two ticks whose source has no selected successor or target has no selected predecessor, release selected edges competing for either directional slot with any such seed, then admit every retained candidate with neither slot fixed by remaining baseline edges. This scope uses only selected partition and raw graph, no credit. Replace scoped edges with maximum-cardinality constant-cost exact true edges for diagnostic only; keep fixed baseline links. Count full vs scoped distinct prompts and source-mask/target-frame queries. No threshold, model inference or sweep.",
+  "gate": "Scoped exact replacement must achieve >=23/24 focus TP and 0 FP, >=13/16 counterflow TP and 0 FP. Report coverage of wrong selected and negative-logit exact retained edges. If fails, reject endpoint-local inference shortcut; do not tune expansion on these scenes. If passes, use the exact scope for a frozen realizable mask-memory association trial; no real transfer.",
+  "limits": "Privileged exact repair plus exact XY/root clearance settlement on consumed sources. Not a mathematical upper bound on all possible scope-limited settled counts or a candidate. No fresh validation, no real data."
+}
