@@ -1,0 +1,45 @@
+{
+  "kind": "passage_transfer_range_anchor_v1_result",
+  "date": "2026-11-25",
+  "decision": "privileged_sparse_range_gate_passed_not_runtime_candidate",
+  "freeze_sha256": "d1d23021a513319bd10853a2fdd73d46f641d1f1b6ecf977e45b235faa6c7853",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/range-anchor-v1/result.json",
+  "result_sha256": "faa86797a6c8f6c39eeb7e1b7e3ae1329960e891dc3dd908647223f3c1fa3f68",
+  "helper_revision": "e94beae8",
+  "scope": "19 consumed deciding scenes, identical ideal camera-local partitions and candidate graph. No fresh validation, real predictions, fit or new source rendering.",
+  "summary": {
+    "tp": 31,
+    "fp": 0,
+    "fn": 1,
+    "correct_links": 22,
+    "wrong_links": 9,
+    "count_exact": 18
+  },
+  "hypothesis_census": {
+    "edges": 50,
+    "desired": 47,
+    "incomplete": 5,
+    "both": 2,
+    "eligible": 45
+  },
+  "gate": {
+    "pass": true,
+    "completed": 19,
+    "planned": 19
+  },
+  "exact_ray_control": {
+    "scene": [
+      "train-00",
+      "positive"
+    ],
+    "candidate_edges": 4,
+    "both_completed_and_incomplete": 4
+  },
+  "interpretation": "At two outer cached observations per candidate link, the physical radial distance +/-20cm interval removes the ambiguity that caused all 32 misses in unanchored incomplete-state settlement. Retains 31 TP, zero FP, one existing FN, including the deciding retreat and both counterflow scenes. Nine wrong association links remain; event counts and association identity are distinct. Exact horizontal root bearings alone admit incomplete paths in all four close-pair edges. Range anchors supply a missing observable dimension, not complete root trajectories or signed-side labels. No runtime estimator yet.",
+  "next_action": "First broaden the exact same sparse-anchor rule to the other 85 consumed training scenes, compare to the 104-scene exact-root gate (157/0/3). In parallel assess whether an observable range interval can be supported at the selected outer cached ticks using full silhouette extent, visible upper-body/head geometry, camera model and source height diversity; use held-family synthetic tests and explicitly handle clipping/occlusion. Reject another single-point head-height or floor projection. If sparse range is not sufficient on broader cases, improve episode state rather than fit range. Then qualify genuine returns and anonymous grouping and fresh synthetic settled P065 comparison. No real transfer yet.",
+  "limits": [
+    "True root range is privileged synthetic evidence, not an available runtime signal. Outer observations may lie in a threshold band. No independent generalization, calibrated installed cameras, joint visibility, or articulated motion proof. Grid failure is not impossibility.",
+    "Cached full context contains the endpoint windows, not all intervening frames. Range annuli intersect an imperfect measured tube, so true root need not be present in the lattice. No genuine-return qualification.",
+    "Frozen 19 deciding scenes are consumed training; gate success is a representation diagnostic, not independent synthetic accuracy or real generalization."
+  ]
+}
