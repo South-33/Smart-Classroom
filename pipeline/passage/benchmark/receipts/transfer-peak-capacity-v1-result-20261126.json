@@ -1,0 +1,933 @@
+{
+  "kind": "passage_peak_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_peak_suppression_and_scalar_overflow_bets",
+  "reason": "All native proposals reproduced exactly. Removing refractory/prominence at frozen deployed thresholds recovers only two of six close witnesses at 3s matching and zero at 500ms, below gate; overall unmatched proposals increase 3 to 9. A per-direction scalar overflow maximum with zero control activations separates only one of six close witnesses, below gate. No decoder candidate.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-peak-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "c5d470246f42e29489fbcd655ef7358fbb5bb57512025109573706fcedbcef44",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/peak-capacity-v1/result.json",
+  "result_sha256": "59e821125072de6fe71de889030187131acbaf9ea8bdc3a4a6584f3d7d678d0e",
+  "helper_revision": "3b8c4e8a0c824aa23a70f18d09af37339b0a7a5b",
+  "helper_sha256": "b84a9daf520867f3909d7e999b6750402d6137e6304239d799e40e71ceaea9d8",
+  "scope": "All 26 previously consumed synthetic P065 development tapes, 40 truth events, six supported close misses across six positive families. No fresh footage.",
+  "summary": {
+    "all": {
+      "scenes": 26,
+      "truths": 40,
+      "native": {
+        "500": {
+          "tp": 11,
+          "fp": 11,
+          "fn": 29
+        },
+        "3000": {
+          "tp": 19,
+          "fp": 3,
+          "fn": 21
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 11,
+          "fp": 19,
+          "fn": 29
+        },
+        "3000": {
+          "tp": 21,
+          "fp": 9,
+          "fn": 19
+        }
+      }
+    },
+    "close": {
+      "scenes": 6,
+      "truths": 12,
+      "native": {
+        "500": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 8
+        },
+        "3000": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 6
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 8
+        },
+        "3000": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 4
+        }
+      }
+    },
+    "positive": {
+      "scenes": 8,
+      "truths": 16,
+      "native": {
+        "500": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 12
+        },
+        "3000": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 10
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 12
+        },
+        "3000": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8
+        }
+      }
+    },
+    "retreat": {
+      "scenes": 8,
+      "truths": 8,
+      "native": {
+        "500": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 6
+        },
+        "3000": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 2,
+          "fp": 4,
+          "fn": 6
+        },
+        "3000": {
+          "tp": 5,
+          "fp": 1,
+          "fn": 3
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 8,
+      "truths": 16,
+      "native": {
+        "500": {
+          "tp": 5,
+          "fp": 3,
+          "fn": 11
+        },
+        "3000": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 5,
+          "fp": 8,
+          "fn": 11
+        },
+        "3000": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 8
+        }
+      }
+    },
+    "negative": {
+      "scenes": 2,
+      "truths": 0,
+      "native": {
+        "500": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "3000": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "3000": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        }
+      }
+    }
+  },
+  "overflow_bound": {
+    "entry": {
+      "positive": [
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "maximum": 0.06844710558652878,
+          "truth_count": 2,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-08",
+            "positive"
+          ],
+          "maximum": 0.09984007477760315,
+          "truth_count": 2,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-16",
+            "positive"
+          ],
+          "maximum": 0.1438942700624466,
+          "truth_count": 2,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-24",
+            "positive"
+          ],
+          "maximum": 0.06799215078353882,
+          "truth_count": 2,
+          "close_witness": false
+        }
+      ],
+      "control": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "maximum": 0.04148976877331734,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-00",
+            "retreat"
+          ],
+          "maximum": 0.04822126403450966,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "maximum": 0.028205016627907753,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-04",
+            "positive"
+          ],
+          "maximum": 0.0411904901266098,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-04",
+            "retreat"
+          ],
+          "maximum": 0.02087322063744068,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-08",
+            "counterflow"
+          ],
+          "maximum": 0.12085067480802536,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-08",
+            "retreat"
+          ],
+          "maximum": 0.08839009702205658,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-12",
+            "counterflow"
+          ],
+          "maximum": 0.037927791476249695,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-12",
+            "positive"
+          ],
+          "maximum": 0.030933650210499763,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-12",
+            "retreat"
+          ],
+          "maximum": 0.046410463750362396,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-16",
+            "counterflow"
+          ],
+          "maximum": 0.06549087166786194,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-16",
+            "retreat"
+          ],
+          "maximum": 0.06446320563554764,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-20",
+            "counterflow"
+          ],
+          "maximum": 0.06860271096229553,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-20",
+            "positive"
+          ],
+          "maximum": 0.027012422680854797,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-20",
+            "retreat"
+          ],
+          "maximum": 0.05545042082667351,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-24",
+            "counterflow"
+          ],
+          "maximum": 0.04268157482147217,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-24",
+            "retreat"
+          ],
+          "maximum": 0.050555821508169174,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-28",
+            "counterflow"
+          ],
+          "maximum": 0.10061326622962952,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-28",
+            "positive"
+          ],
+          "maximum": 0.01831328682601452,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-28",
+            "retreat"
+          ],
+          "maximum": 0.05730488523840904,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "maximum": 0.07279573380947113,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-negative-04",
+            "negative"
+          ],
+          "maximum": 0.049685969948768616,
+          "truth_count": 0,
+          "close_witness": false
+        }
+      ],
+      "control_max": 0.12085067480802536,
+      "separable_positives": 1,
+      "separable_close_witnesses": 1
+    },
+    "exit": {
+      "positive": [
+        {
+          "key": [
+            "train-04",
+            "positive"
+          ],
+          "maximum": 0.14594091475009918,
+          "truth_count": 2,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-12",
+            "positive"
+          ],
+          "maximum": 0.2033824473619461,
+          "truth_count": 2,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-20",
+            "positive"
+          ],
+          "maximum": 0.16288141906261444,
+          "truth_count": 2,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-28",
+            "positive"
+          ],
+          "maximum": 0.19303199648857117,
+          "truth_count": 2,
+          "close_witness": true
+        }
+      ],
+      "control": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "maximum": 0.1732027232646942,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "maximum": 0.07420617341995239,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-00",
+            "retreat"
+          ],
+          "maximum": 0.06539600342512131,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "maximum": 0.1805323213338852,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-04",
+            "retreat"
+          ],
+          "maximum": 0.14099223911762238,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-08",
+            "counterflow"
+          ],
+          "maximum": 0.18537835776805878,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-08",
+            "positive"
+          ],
+          "maximum": 0.07865554094314575,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-08",
+            "retreat"
+          ],
+          "maximum": 0.06277976930141449,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-12",
+            "counterflow"
+          ],
+          "maximum": 0.2086966335773468,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-12",
+            "retreat"
+          ],
+          "maximum": 0.20488055050373077,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-16",
+            "counterflow"
+          ],
+          "maximum": 0.19406110048294067,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-16",
+            "positive"
+          ],
+          "maximum": 0.0963636264204979,
+          "truth_count": 0,
+          "close_witness": true
+        },
+        {
+          "key": [
+            "train-16",
+            "retreat"
+          ],
+          "maximum": 0.071493960916996,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-20",
+            "counterflow"
+          ],
+          "maximum": 0.1024748757481575,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-20",
+            "retreat"
+          ],
+          "maximum": 0.1760411560535431,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-24",
+            "counterflow"
+          ],
+          "maximum": 0.07742594927549362,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-24",
+            "positive"
+          ],
+          "maximum": 0.09327910095453262,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-24",
+            "retreat"
+          ],
+          "maximum": 0.07106970250606537,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-28",
+            "counterflow"
+          ],
+          "maximum": 0.15831367671489716,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-28",
+            "retreat"
+          ],
+          "maximum": 0.19797836244106293,
+          "truth_count": 1,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "maximum": 0.19230180978775024,
+          "truth_count": 0,
+          "close_witness": false
+        },
+        {
+          "key": [
+            "train-negative-04",
+            "negative"
+          ],
+          "maximum": 0.11743605881929398,
+          "truth_count": 0,
+          "close_witness": false
+        }
+      ],
+      "control_max": 0.2086966335773468,
+      "separable_positives": 0,
+      "separable_close_witnesses": 0
+    }
+  },
+  "close_cases": [
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4702.186287
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4827.186287
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4420.143839
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 4870.143839
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 4960.71074
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5860.71074
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 5942.198999
+        },
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 6392.198997
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 2
+        },
+        "3000": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 5655.571774
+        },
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6555.571776
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "truth": [
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 4831.039086
+        },
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6331.039085
+        }
+      ],
+      "native": {
+        "500": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "no_peak_suppression": {
+        "500": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        },
+        "3000": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 39,
+    "focused_tests": 2,
+    "native_proposal_parity_scenes": 26
+  },
+  "next": "Test representation capacity upstream of four scalar probability lanes, using actual anonymous production track histories and a synthetic-only, held-family per-person directional multiplicity objective. First bound how much of the six missed-close witnesses can be explained by distinct observed local tracks and whether those same observations discriminate matched retreat and counterflow. Preserve per-camera temporal evidence, not cross-camera appearance or identity. Do not repeat a scalar threshold/prominence sweep, generic count increase, or compressed graph rerank. Before fitting, require a representation oracle and held-family separability; any candidate needs independent settled P065 comparison and qualified return/continuous negatives.",
+  "limits": "Proposal-level direction/time matching on consumed synthetic development tapes, not settled accuracy; threshold separability bound is for scalar scene maximum only, not all temporal decoders. No new training, inference, fresh real evaluation or production change. 04:31:46 catalog 274 background recordings at 2FPS, zero periodic high-rate audits."
+}
