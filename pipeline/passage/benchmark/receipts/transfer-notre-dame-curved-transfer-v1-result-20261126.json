@@ -1,0 +1,170 @@
+{
+    "kind":  "passage_notre_dame_curved_transfer_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_frozen_curved_sole_transfer",
+    "reason":  "Both feet fail unchanged frozen shape transfer on predetermined stride_2. Marker cluster and all COP samples pass, but toe residual and floor penetration fail. Five of six plates fail height gate; right continuous bad run exceeds 20 ticks. Reject candidate without further shape/offset fitting or favorable take selection.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-transfer-v1-freeze-20261126.json",
+    "freeze_sha256":  "9d08ea2e895520be03a6a2bcc357b7404c0393ab168eb5635a8d2b43fa24db19",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/curved-transfer-result.json",
+    "result_sha256":  "dc89d0b12941c82e6afc8bad829a1cdfe96b3819501949d050ea1febefd9f2be",
+    "helper_revision":  "a209ca087c0702a6bb18406b8605670d8087c4d7",
+    "helper_sha256":  "9bdb5cbf979d692f2545469ed06d977765bd3e5f6006db7c7de0198af04bbd59",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  1,
+                         "bound_files":  54
+                     },
+    "acquisition":  {
+                        "archive_file_id":  57221267,
+                        "doi":  "10.7274/28689221.v1",
+                        "license":  "CC BY 4.0",
+                        "selection":  "Predetermined next numerical stride repetition in same archive after candidate shape frozen at eb0b1f69; no alternative or motion inspection",
+                        "name":  "stride_2.c3d",
+                        "bytes":  867424,
+                        "transferred_bytes":  691124,
+                        "crc32":  "d32478e4",
+                        "sha256":  "cda45b16007eefe671faeb614d52402061d912b2fa653fcc274dd71907a1c950",
+                        "shape_result_sha256":  "4f7b6f1c19c5e8836649b5c727e15133b09c0f12edc5ea6e2624f992fa321e8d"
+                    },
+    "native_frames":  573,
+    "feet":  {
+                 "R":  {
+                           "cluster":  {
+                                           "p95_m":  0.0035419822958705468,
+                                           "max_m":  0.004004898469169997,
+                                           "rms_m":  0.0017222775696688795,
+                                           "worst_sample":  [
+                                                                365,
+                                                                1
+                                                            ],
+                                           "passed":  true
+                                       },
+                           "toe":  {
+                                       "p95_m":  0.021614994813837995,
+                                       "max_m":  0.031571186143912466,
+                                       "rms_m":  0.010912349144064495,
+                                       "worst_sample":  [
+                                                            328,
+                                                            0
+                                                        ],
+                                       "passed":  false
+                                   },
+                           "contact":  {
+                                           "plates":  [
+                                                          {
+                                                              "plate":  1,
+                                                              "loaded_ticks":  82,
+                                                              "height_fraction":  0.7926829268292683,
+                                                              "min_height_m":  -0.012269965140983018,
+                                                              "max_height_m":  -0.007559014740513883,
+                                                              "cop_samples":  395,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.0,
+                                                              "passed":  false
+                                                          },
+                                                          {
+                                                              "plate":  3,
+                                                              "loaded_ticks":  171,
+                                                              "height_fraction":  0.8421052631578947,
+                                                              "min_height_m":  -0.012964639827105004,
+                                                              "max_height_m":  -0.00701260304698093,
+                                                              "cop_samples":  827,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.008152074109705637,
+                                                              "passed":  false
+                                                          },
+                                                          {
+                                                              "plate":  4,
+                                                              "loaded_ticks":  144,
+                                                              "height_fraction":  0.9513888888888888,
+                                                              "min_height_m":  -0.012279382133403623,
+                                                              "max_height_m":  -0.004853561443383975,
+                                                              "cop_samples":  714,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.0,
+                                                              "passed":  false
+                                                          }
+                                                      ],
+                                           "ground_min_m":  -0.01282808981147113,
+                                           "longest_bad_ticks":  27,
+                                           "longest_missing_shared_intervals":  0,
+                                           "longest_sliding_intervals":  3,
+                                           "passed":  false
+                                       },
+                           "passed":  false
+                       },
+                 "L":  {
+                           "cluster":  {
+                                           "p95_m":  0.0037258104170201827,
+                                           "max_m":  0.004378653791006867,
+                                           "rms_m":  0.001953752446852757,
+                                           "worst_sample":  [
+                                                                286,
+                                                                2
+                                                            ],
+                                           "passed":  true
+                                       },
+                           "toe":  {
+                                       "p95_m":  0.022060335843008587,
+                                       "max_m":  0.027648580412580847,
+                                       "rms_m":  0.010510786343246226,
+                                       "worst_sample":  [
+                                                            197,
+                                                            0
+                                                        ],
+                                       "passed":  false
+                                   },
+                           "contact":  {
+                                           "plates":  [
+                                                          {
+                                                              "plate":  2,
+                                                              "loaded_ticks":  210,
+                                                              "height_fraction":  0.9142857142857143,
+                                                              "min_height_m":  -0.01399908003367097,
+                                                              "max_height_m":  -0.005619549875792374,
+                                                              "cop_samples":  1025,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.02822590198262461,
+                                                              "passed":  false
+                                                          },
+                                                          {
+                                                              "plate":  5,
+                                                              "loaded_ticks":  35,
+                                                              "height_fraction":  1.0,
+                                                              "min_height_m":  -0.004185040309524029,
+                                                              "max_height_m":  0.00016431899007816848,
+                                                              "cop_samples":  161,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.0,
+                                                              "passed":  true
+                                                          },
+                                                          {
+                                                              "plate":  6,
+                                                              "loaded_ticks":  177,
+                                                              "height_fraction":  0.9717514124293786,
+                                                              "min_height_m":  -0.010871844438445358,
+                                                              "max_height_m":  -0.00261007501730942,
+                                                              "cop_samples":  863,
+                                                              "cop_fraction":  1.0,
+                                                              "empty_samples":  0,
+                                                              "cop_max_distance_m":  0.008220541242492788,
+                                                              "passed":  false
+                                                          }
+                                                      ],
+                                           "ground_min_m":  -0.015739957368941616,
+                                           "longest_bad_ticks":  18,
+                                           "longest_missing_shared_intervals":  0,
+                                           "longest_sliding_intervals":  5,
+                                           "passed":  false
+                                       },
+                           "passed":  false
+                       }
+             },
+    "next":  "Close stance/stride fixed lower-envelope surface branch. Do not fit it to another stride or enlarge geometry. Consider independently calibrated articulated/contact-authored surfaces, including separate forefoot articulation and measured COP support; need independent pose/contact validation before training. Prioritize a complete crossing/retreat and two-walker control with observable installed-view evidence rather than more sole-only optimization. Measured COP and native decoder remain reusable. No new real validation truth.",
+    "limits":  "Same archive held-out repetition, not independent participant/source family; ground and marker proxies are engineering tolerances. Failure rejects this fixed candidate, not all possible rigid foot models. No render, real predictions, training, or accuracy measurement. Nov26 catalog at 03:40: 222 background recordings at 2 FPS, no periodic audit."
+}
