@@ -1,0 +1,741 @@
+{
+  "kind": "passage_interval_set_model_v2_result",
+  "date": "2026-11-26",
+  "decision": "structured_interval_pilot_reject",
+  "reason": "Exact structured likelihood now tractable, held fold 0 improves canonical 18/1/22 to 36/3/4 and 6/12 to 12/12 close truths. Both standalone negatives emit a false exit, violating zero-negative-FP gate; stop after one fold. All four FN in train-00 and train-20 counterflow: correct two-event sets exist, but best correct summed scores -2.509 and -11.705 lose to empty. Both negative false exits pair different actors; source detector fragment has same-camera bridge with pure owner credit. Privileged bridge removal retains all 154 feasible truths and all 40 close; observed bridge-only removal retains 139, below 149 gate. Do not tune cutoff or fit another generic owner-switch splitter.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-interval-set-model-v2-freeze-20261126.json",
+  "freeze_sha256": "40e41807d5408e0392ac7aad1176bd3c2a54ee213b2cb3e2cfe66cc94f5e3c5c",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/result.json",
+  "result_sha256": "609c6871d00567a60e55005586735fe43642945ae3365acb945cea34929f49ce",
+  "helper_revision": "a45561a3e599bf07c0e2c9d27672285c197fa2df",
+  "helper_sha256": "ee4812724f35189309d881b990b69cc85b105c85466694edd56708957a3ed9ec",
+  "tractability": {
+    "scenes": 104,
+    "proposals": 2140,
+    "feasible_sets": 1010051,
+    "max_sets": 312333,
+    "states": 40068,
+    "max_states": 12090,
+    "max_events": 7,
+    "positive_sets": 885,
+    "oracle": 154,
+    "prepare_seconds": 4.94053689998691
+  },
+  "summary": {
+    "all": {
+      "scenes": 26,
+      "truths": 40,
+      "exact": 21,
+      "p065": {
+        "canonical": {
+          "tp": 18,
+          "fp": 1,
+          "fn": 22
+        },
+        "midpoint500": {
+          "tp": 11,
+          "fp": 8,
+          "fn": 29
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 36,
+          "fp": 3,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 26,
+          "fp": 13,
+          "fn": 14
+        }
+      }
+    },
+    "close": {
+      "scenes": 6,
+      "truths": 12,
+      "exact": 6,
+      "p065": {
+        "canonical": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 6
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 8
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 7,
+          "fp": 5,
+          "fn": 5
+        }
+      }
+    },
+    "positive": {
+      "scenes": 8,
+      "truths": 16,
+      "exact": 8,
+      "p065": {
+        "canonical": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 10
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 12
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 8,
+          "fn": 8
+        }
+      }
+    },
+    "retreat": {
+      "scenes": 8,
+      "truths": 8,
+      "exact": 7,
+      "p065": {
+        "canonical": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 2,
+          "fp": 2,
+          "fn": 6
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 8,
+          "fp": 1,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 1,
+          "fn": 0
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 8,
+      "truths": 16,
+      "exact": 6,
+      "p065": {
+        "canonical": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8
+        },
+        "midpoint500": {
+          "tp": 5,
+          "fp": 3,
+          "fn": 11
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 10,
+          "fp": 2,
+          "fn": 6
+        }
+      }
+    },
+    "negative": {
+      "scenes": 2,
+      "truths": 0,
+      "exact": 0,
+      "p065": {
+        "canonical": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        }
+      },
+      "scores": {
+        "canonical": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        }
+      }
+    }
+  },
+  "fold_checkpoint": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/fold-0.json",
+    "sha256": "a7db29a20ba74132ee3d52971fe21d0dc839b3c1340280e5df0589eddecb6fa7",
+    "fold": 0,
+    "losses": [
+      2.9691519202330174,
+      2.3701206384561,
+      1.8249645508252657,
+      1.4694995375779958,
+      1.237600163771556,
+      1.1000305521182525,
+      0.9596477158558674,
+      0.8592027181234115,
+      0.7612574570454084,
+      0.7089930914151363,
+      0.6677357462736276,
+      0.5843121768572391,
+      0.541138788446402,
+      0.5022856589311209,
+      0.44176678856213886,
+      0.4283111859590579,
+      0.3809060737108573,
+      0.33136443640941227,
+      0.2924576772329135,
+      0.2633161798883707,
+      0.23265386105347902,
+      0.2263738201596798,
+      0.25170057228742504,
+      0.21457850550993895,
+      0.21896128499737152,
+      0.17896539574632278,
+      0.16054500438846075,
+      0.14634174442826173,
+      0.12764990616303223,
+      0.11449285119007795,
+      0.09906294192068088,
+      0.12165495567023754,
+      0.1091717905484331,
+      0.11079163152055863,
+      0.07403499217560658,
+      0.12598938886553812,
+      0.06302785897293152,
+      0.05229298517299004,
+      0.06634119043174462,
+      0.05625613095859686,
+      0.054650469444310054,
+      0.06520525075925085,
+      0.06635374322500773,
+      0.07970269419587193,
+      0.03149750336813621,
+      0.028909727405661192,
+      0.03629878039161364,
+      0.02542576689320879,
+      0.024269561913127128,
+      0.02098896901290386,
+      0.019762814910604786,
+      0.017879838076157447,
+      0.01853475912223355,
+      0.01740064585390381,
+      0.017029875364059057,
+      0.017205303200544454,
+      0.015082609911377613,
+      0.013229406361157695,
+      0.013636389818902198,
+      0.011588730867235707
+    ]
+  },
+  "train_loss": {
+    "first": 2.9691519202330174,
+    "last": 0.011588730867235707
+  },
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/selection-diagnosis.json",
+    "sha256": "369d9313ab7b836e4ee829ed913a0653a5acb6921c151c25ea4deca0107a307f",
+    "method": "For each candidate, count alternative same-role paths sharing at least three distinct appropriate-side resources and at least three observed rows on or beyond opposite interval endpoint. Count any-side bridge and exact capacity after hypothetical blanket exclusion; actor credit is diagnosis only. Reproduce all 26 MAP predictions from saved logits and all 104 oracle counts.",
+    "summary": {
+      "scenes": 104,
+      "oracle": 154,
+      "bridge_free_oracle": 139,
+      "close_oracle": 40,
+      "bridge_free_close_oracle": 40,
+      "proposals": 2140,
+      "with_bridge": 761,
+      "held_scenes": 26,
+      "held_exact_privileged_set": 15,
+      "held_negative_false_candidates": [
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "selected": [
+            {
+              "index": 2,
+              "source": 3,
+              "destination": 2,
+              "direction": "exit",
+              "lo_ms": 5500,
+              "hi_ms": 5750,
+              "owners": [
+                "second",
+                "first"
+              ],
+              "bridges": [
+                [
+                  {
+                    "path": 0,
+                    "kind": "track",
+                    "shared": 44,
+                    "opposite_rows": 40,
+                    "same_owner_fraction": 1.0
+                  },
+                  {
+                    "path": 7,
+                    "kind": "extended_track",
+                    "shared": 45,
+                    "opposite_rows": 41,
+                    "same_owner_fraction": 1.0
+                  }
+                ],
+                []
+              ],
+              "eligible": [],
+              "logit": 4.34622049331665
+            }
+          ]
+        },
+        {
+          "key": [
+            "train-negative-04",
+            "negative"
+          ],
+          "selected": [
+            {
+              "index": 5,
+              "source": 5,
+              "destination": 3,
+              "direction": "exit",
+              "lo_ms": 5500,
+              "hi_ms": 5875,
+              "owners": [
+                "second",
+                "first"
+              ],
+              "bridges": [
+                [
+                  {
+                    "path": 1,
+                    "kind": "track",
+                    "shared": 43,
+                    "opposite_rows": 38,
+                    "same_owner_fraction": 1.0
+                  },
+                  {
+                    "path": 11,
+                    "kind": "extended_track",
+                    "shared": 45,
+                    "opposite_rows": 38,
+                    "same_owner_fraction": 1.0
+                  }
+                ],
+                [
+                  {
+                    "path": 8,
+                    "kind": "detector",
+                    "shared": 42,
+                    "opposite_rows": 3,
+                    "same_owner_fraction": 1.0
+                  }
+                ]
+              ],
+              "eligible": [],
+              "logit": 0.5547780990600586
+            }
+          ]
+        }
+      ]
+    },
+    "errors": [
+      {
+        "key": [
+          "train-00",
+          "counterflow"
+        ],
+        "close": false,
+        "oracle": 2,
+        "bridge_free_oracle": 0,
+        "proposals": 14,
+        "with_bridge": 12,
+        "score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "selected_positive": false,
+        "best_valid": [
+          5,
+          8
+        ],
+        "selected": [],
+        "best_valid_score": -2.508946970105171,
+        "map_score": 0.0,
+        "truth": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 6233.46917
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 6233.46917
+          }
+        ],
+        "eligible_counts": [
+          2,
+          2
+        ]
+      },
+      {
+        "key": [
+          "train-20",
+          "counterflow"
+        ],
+        "close": false,
+        "oracle": 2,
+        "bridge_free_oracle": 2,
+        "proposals": 8,
+        "with_bridge": 2,
+        "score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        "selected_positive": false,
+        "best_valid": [
+          1,
+          2
+        ],
+        "selected": [],
+        "best_valid_score": -11.704716920852661,
+        "map_score": 0.0,
+        "truth": [
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 5655.571774
+          },
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 6555.571776
+          }
+        ],
+        "eligible_counts": [
+          4,
+          2
+        ]
+      },
+      {
+        "key": [
+          "train-28",
+          "retreat"
+        ],
+        "close": false,
+        "oracle": 1,
+        "bridge_free_oracle": 1,
+        "proposals": 20,
+        "with_bridge": 1,
+        "score": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        "selected_positive": false,
+        "best_valid": [
+          4
+        ],
+        "selected": [
+          {
+            "index": 1,
+            "source": 0,
+            "destination": 4,
+            "direction": "exit",
+            "lo_ms": 5625,
+            "hi_ms": 7875,
+            "owners": [
+              null,
+              "first"
+            ],
+            "bridges": [
+              [],
+              []
+            ],
+            "eligible": [],
+            "logit": 11.488121032714844
+          },
+          {
+            "index": 3,
+            "source": 1,
+            "destination": 2,
+            "direction": "exit",
+            "lo_ms": 3500,
+            "hi_ms": 6875,
+            "owners": [
+              "first",
+              "first"
+            ],
+            "bridges": [
+              [],
+              []
+            ],
+            "eligible": [
+              0
+            ],
+            "logit": 2.078566551208496
+          }
+        ],
+        "best_valid_score": 13.138467788696289,
+        "map_score": 13.56668758392334,
+        "truth": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 6331.039085
+          }
+        ],
+        "eligible_counts": [
+          7
+        ]
+      },
+      {
+        "key": [
+          "train-negative-00",
+          "negative"
+        ],
+        "close": false,
+        "oracle": 0,
+        "bridge_free_oracle": 0,
+        "proposals": 7,
+        "with_bridge": 7,
+        "score": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "selected_positive": false,
+        "best_valid": [],
+        "selected": [
+          {
+            "index": 2,
+            "source": 3,
+            "destination": 2,
+            "direction": "exit",
+            "lo_ms": 5500,
+            "hi_ms": 5750,
+            "owners": [
+              "second",
+              "first"
+            ],
+            "bridges": [
+              [
+                {
+                  "path": 0,
+                  "kind": "track",
+                  "shared": 44,
+                  "opposite_rows": 40,
+                  "same_owner_fraction": 1.0
+                },
+                {
+                  "path": 7,
+                  "kind": "extended_track",
+                  "shared": 45,
+                  "opposite_rows": 41,
+                  "same_owner_fraction": 1.0
+                }
+              ],
+              []
+            ],
+            "eligible": [],
+            "logit": 4.34622049331665
+          }
+        ],
+        "best_valid_score": 0.0,
+        "map_score": 4.34622049331665,
+        "truth": [],
+        "eligible_counts": []
+      },
+      {
+        "key": [
+          "train-negative-04",
+          "negative"
+        ],
+        "close": false,
+        "oracle": 0,
+        "bridge_free_oracle": 0,
+        "proposals": 15,
+        "with_bridge": 11,
+        "score": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "selected_positive": false,
+        "best_valid": [],
+        "selected": [
+          {
+            "index": 5,
+            "source": 5,
+            "destination": 3,
+            "direction": "exit",
+            "lo_ms": 5500,
+            "hi_ms": 5875,
+            "owners": [
+              "second",
+              "first"
+            ],
+            "bridges": [
+              [
+                {
+                  "path": 1,
+                  "kind": "track",
+                  "shared": 43,
+                  "opposite_rows": 38,
+                  "same_owner_fraction": 1.0
+                },
+                {
+                  "path": 11,
+                  "kind": "extended_track",
+                  "shared": 45,
+                  "opposite_rows": 38,
+                  "same_owner_fraction": 1.0
+                }
+              ],
+              [
+                {
+                  "path": 8,
+                  "kind": "detector",
+                  "shared": 42,
+                  "opposite_rows": 3,
+                  "same_owner_fraction": 1.0
+                }
+              ]
+            ],
+            "eligible": [],
+            "logit": 0.5547780990600586
+          }
+        ],
+        "best_valid_score": 0.0,
+        "map_score": 0.5547780990600586,
+        "truth": [],
+        "eligible_counts": []
+      }
+    ]
+  },
+  "privileged_bridge_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/privileged-bridge-diagnosis.json",
+    "sha256": "0f5f7991962c1643db30603d4241d7a4c504027b91e821deed17911cffdf6dc0",
+    "method": "Same fixed observed bridge rule as previous diagnosis; privileged bridge requires >=.8 whole candidate endpoint ownership and >=.8 matching credit in each shared appropriate-side and opposite interval side row subset. Exclude candidate if either endpoint has such a bridge; compare exact capacity to original 149/160,36/40 gate, inspect selected negative false intervals. No change to fitted model.",
+    "summary": {
+      "scenes": 104,
+      "oracle": 154,
+      "pure_bridge_free_oracle": 154,
+      "close_oracle": 40,
+      "pure_bridge_free_close_oracle": 40,
+      "pure_bridge_proposals": 646,
+      "negative_selected": [
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "selected": [
+            {
+              "index": 2,
+              "pure_bridges": [
+                {
+                  "endpoint": "source",
+                  "path": 0,
+                  "shared": 44,
+                  "opposite_rows": 40
+                },
+                {
+                  "endpoint": "source",
+                  "path": 7,
+                  "shared": 45,
+                  "opposite_rows": 41
+                }
+              ],
+              "eligible": []
+            }
+          ]
+        },
+        {
+          "key": [
+            "train-negative-04",
+            "negative"
+          ],
+          "selected": [
+            {
+              "index": 5,
+              "pure_bridges": [
+                {
+                  "endpoint": "source",
+                  "path": 1,
+                  "shared": 43,
+                  "opposite_rows": 38
+                },
+                {
+                  "endpoint": "source",
+                  "path": 11,
+                  "shared": 45,
+                  "opposite_rows": 38
+                },
+                {
+                  "endpoint": "destination",
+                  "path": 8,
+                  "shared": 42,
+                  "opposite_rows": 3
+                }
+              ],
+              "eligible": []
+            }
+          ]
+        }
+      ],
+      "capacity_losses": []
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 344,
+    "focused_tests": 4,
+    "folds_trained": 1,
+    "fold_checkpoint_payload_parity": true,
+    "all_26_map_predictions_reproduced": true,
+    "all_104_oracle_counts_reproduced": true,
+    "exact_partition_gradient_map_parity": true
+  },
+  "next_action": "Keep exact interval conflict recurrence and accepted 104-scene representation. Before another fit measure event-conditioned same-camera bridge continuity over shared appropriate-side rows and opposite-side continuation. Unlike generic adjacent link split, a bridge is an explicit competing explanation for a proposed transfer and must not create new track boundaries or veto by track ID alone. Use all held-family synthetic groups, quantify actual null/transfer discrimination and preserve >=149/160 oracle truths, >=36/40 close and zero selected standalone-negative FP; if not separable, obtain new observable motion evidence or qualify source controls. Distinguish candidate competition from cross-camera identity; no appearance. Only actual held-family settled improvements earn independent layouts, rapid returns and continuous occupied negatives/causal settlement, then frozen real evaluation.",
+  "limits": "One consumed held-family fold, not all four or fresh validation. Canonical 3s match can credit wrong actor pairs; only 15/26 MAP sets are privileged correct vs 21/26 exact anonymous score. Point 500ms 26/13/14 vs P065 11/8/29. Model uses whole-clip context, no causal settlement. Bridge audit is post-result privileged synthetic diagnosis, not a proven observable veto or deployed accuracy. v1 explicit enumeration aborted at 100000 sets before fit; v2 refreeze corrected stale changed test binding before any score. No real truth or production change. Catalog 06:09:58: 372 background 2 FPS, zero audits."
+}
