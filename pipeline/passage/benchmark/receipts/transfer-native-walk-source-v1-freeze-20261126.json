@@ -1,0 +1,34 @@
+{
+  "kind": "passage_native_walk_source_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/native_walk_source.py",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/result.json",
+  "source_folder": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1",
+  "reader_path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader",
+  "bindings": {
+    "helper_sha256": "6deff99223e984bddb1af2a6894a3761265889070186e4378584ebb3c6c76561",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/metadata.json": "170a0dc3e10c55b11cffe5647f9943a232ade1821e6909003224b6dd1178cc61",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/acquisition.json": "b57c78e0213b10d2ec22b88b590da5056472b8a298a0a544a4874844018d48ea",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/static.c3d": "fe6be57589ac2c6fa94432c289dd57e23f17a6267b322ea1a4b4140eb6f4d24f",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-1.c3d": "7e0f95ce56b00c4e6dcd9a4abbfe2d3e1c4b568fa8648d3a1ebf289e6eb8ee29",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-2.c3d": "f6d3599b347d87ff1d90efd8af6ba76b82d1fbc0c13fcabac04940508b8d5260",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/__init__.py": "834bab177e12bb1b5b3923ada72a2db226fcae3da3aecc18bad1b971ff2bce3f",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/c3d.py": "3d82314daefbd92f42d16df5296655db832ed8607b3c79fdcdabee4acc24e9af",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/contact_stepping/test_native_walk_source.py": "cef5acc874a26d524f9abd4b3dd3d9292045f03a0fa95e316c0d69e78e8647e3"
+    }
+  },
+  "scope": "First numeric participant static calibration and first two complete gait takes from Horst et al. 2018, 10.17632/svx74xcrjr.1 CC BY 4.0. Raw C3D marker and force data only, native 250/1000Hz. Two independently recorded walking takes, same subject, not independent model validation. No substitute takes, no crop or time/root warp.",
+  "target": "Source qualification for 17 historical close same-direction misses; no proven recovery. Competing explanation: even native optical motion and measured force cannot give adequate approach/departure geometry and simultaneous close path separation or transfer observability.",
+  "method": "Require 62 complete static markers, 54 complete gait markers on both full trials, same two type-3 plate corners, units and native frame/analog rates. Negative summed last four declared force channels per plate, verify sign with static total load. Rigid axis from native plate centers and seam midway; pelvis centroid crossing aligned to fixed doorway center, no scale or root-clock fit. One entry per take, complete approach/departure >=0.3s and >=0.35m each side, walkable reference center path clearance >=0.20m. Right foot plate 1 / left foot plate 2 protocol; >=20N measured load, expected heel/forefoot marker hull within 30mm horizontally and lowest marker -30 to +120mm above native plate mean Z; not sole or COP. >=100 native analog load samples per plate, >=95% loaded samples assigned plausible foot proximity, >=90% assigned load within +/-0.2s of seam crossing. Shift only onset time to exactly 0.9s crossing gap, require overlapping native spans and >=0.45m exact swept center separation.",
+  "gate": "Both full native trial checks and pair clearance pass; pass permits marker-driven surface/mesh and visual qualification only. Fail closes these two preselected takes without favorable replacements. No P065 scores, no synthetic inference or real fit.",
+  "limits": "Native measured markers and force, not real school imagery or model inputs. Source clock alignment inferred from C3D frame/analog blocks and documented synchronized acquisition; no independent trigger audit. Force sign static reference verified, foot proximity proxy not measured individual sole or contact point. Center-path clearance not full body/scene collision proof, short clips may not expose both views. No genuine returns or long continuous negatives; these remain separate qualification requirements. Full archive digest not checked; member CRC and SHA verified.",
+  "revision": "e3d0e72d4270a7bb70dd7de8765a948cb2e91a54"
+}

@@ -1,0 +1,194 @@
+{
+  "kind": "passage_native_walk_source_v1_result",
+  "date": "2026-11-26",
+  "decision": "native_close_source_candidate_only",
+  "reason": "Both preselected complete walking takes pass the frozen source gate with measured force support and rigid physical placement. This warrants a marker-driven surface feasibility test, not a model fit or real transfer.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-walk-source-v1-freeze-20261126.json",
+  "freeze_sha256": "07d15545e5a51aedfd68d26741ac10678e09c8a05f5de0e025247df6ac4fb971",
+  "result_path": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/result.json",
+  "result_sha256": "d669fa83ea1fa447ac206913a1b327465ed4b0fcdd427597214f037daf68cce3",
+  "helper_revision": "e3d0e72d4270a7bb70dd7de8765a948cb2e91a54",
+  "helper_sha256": "6deff99223e984bddb1af2a6894a3761265889070186e4378584ebb3c6c76561",
+  "scope": "First numeric participant static calibration and first two complete gait takes from Horst et al. 2018, 10.17632/svx74xcrjr.1 CC BY 4.0. Raw C3D marker and force data only, native 250/1000Hz. Two independently recorded walking takes, same subject, not independent model validation. No substitute takes, no crop or time/root warp.",
+  "source": {
+    "dataset_doi": "10.17632/svx74xcrjr.1",
+    "license": "CC BY 4.0",
+    "citation": "Horst, Lapuschkin, Samek, M?ller, Sch?llhorn (2018)",
+    "paper": "https://arxiv.org/abs/1808.04308",
+    "force_channel_reference": "https://www.c3d.org/HTML/Documents/type3.htm",
+    "acquisition": {
+      "dataset_doi": "10.17632/svx74xcrjr.1",
+      "license": "CC BY 4.0",
+      "citation": "Horst, Lapuschkin, Samek, M?ller, Sch?llhorn (2018)",
+      "archive_size": 339700843,
+      "archive_sha256": "33028f1cd67825a96340d2901d242f36b12ed53f0d4be6efa08ad34889ebd6bf",
+      "archive_entries": 1251,
+      "selection": "Lowest numeric subject index, first static and first two gait takes in numeric order; no source motion inspected during selection",
+      "range_transferred_bytes": 675217,
+      "files": {
+        "static.c3d": {
+          "member": "S1_0001_Static.c3d",
+          "bytes": 137216,
+          "compressed_bytes": 80515,
+          "crc32": "30366fe2",
+          "sha256": "fe6be57589ac2c6fa94432c289dd57e23f17a6267b322ea1a4b4140eb6f4d24f"
+        },
+        "walk-1.c3d": {
+          "member": "S1_0002_Gait.c3d",
+          "bytes": 378368,
+          "compressed_bytes": 263471,
+          "crc32": "1c2cfebf",
+          "sha256": "7e0f95ce56b00c4e6dcd9a4abbfe2d3e1c4b568fa8648d3a1ebf289e6eb8ee29"
+        },
+        "walk-2.c3d": {
+          "member": "S1_0003_Gait.c3d",
+          "bytes": 360448,
+          "compressed_bytes": 252040,
+          "crc32": "9503d3d4",
+          "sha256": "f6d3599b347d87ff1d90efd8af6ba76b82d1fbc0c13fcabac04940508b8d5260"
+        }
+      },
+      "limits": "Member CRC and local SHA256 verified; full archive digest not checked. No participant metadata or imagery retrieved."
+    }
+  },
+  "static": {
+    "frames": 102,
+    "markers": 62,
+    "mean_total_vertical_force_n": 796.1145674031428
+  },
+  "walks": [
+    {
+      "native_frames": 330,
+      "first_frame": 855,
+      "last_frame": 1184,
+      "native_seconds": 1.316,
+      "native_to_world_xy": [
+        [
+          0.00465363252061671,
+          0.9999891717935566
+        ],
+        [
+          -0.9999891717935566,
+          0.00465363252061671
+        ]
+      ],
+      "native_origin_m": [
+        0.8913985407873989,
+        0.2896728704571724,
+        -0.005661316275596618
+      ],
+      "world_offset_xy": [
+        2.3783816546955765,
+        0.0
+      ],
+      "crossing_time_s": 0.6305908554411861,
+      "start_normal_m": -0.8854869623909772,
+      "end_normal_m": 1.0062745282463759,
+      "clearance_m": 0.6645130376090228,
+      "contained": true,
+      "loaded_samples": [
+        643,
+        637
+      ],
+      "plausible_loaded_fraction": [
+        1.0,
+        1.0
+      ],
+      "crossing_window_samples": 400,
+      "crossing_window_loaded_fraction": 1.0,
+      "crossing_window_assigned_fraction": 1.0,
+      "checks": {
+        "single_entry": true,
+        "complete_approach_departure": true,
+        "center_clearance": true,
+        "two_measured_contacts": true,
+        "assigned_contact": true,
+        "crossing_contact": true
+      },
+      "passed": true
+    },
+    {
+      "native_frames": 314,
+      "first_frame": 1216,
+      "last_frame": 1529,
+      "native_seconds": 1.252,
+      "native_to_world_xy": [
+        [
+          0.00465363252061671,
+          0.9999891717935566
+        ],
+        [
+          -0.9999891717935566,
+          0.00465363252061671
+        ]
+      ],
+      "native_origin_m": [
+        0.8913985407873989,
+        0.2896728704571724,
+        -0.005661316275596618
+      ],
+      "world_offset_xy": [
+        2.367995317144398,
+        0.0
+      ],
+      "crossing_time_s": 0.6147744641455999,
+      "start_normal_m": -0.8640889274545148,
+      "end_normal_m": 0.9164038362169485,
+      "clearance_m": 0.6859110725454852,
+      "contained": true,
+      "loaded_samples": [
+        630,
+        645
+      ],
+      "plausible_loaded_fraction": [
+        1.0,
+        1.0
+      ],
+      "crossing_window_samples": 400,
+      "crossing_window_loaded_fraction": 1.0,
+      "crossing_window_assigned_fraction": 1.0,
+      "checks": {
+        "single_entry": true,
+        "complete_approach_departure": true,
+        "center_clearance": true,
+        "two_measured_contacts": true,
+        "assigned_contact": true,
+        "crossing_contact": true
+      },
+      "passed": true
+    }
+  ],
+  "pair": {
+    "overlap_seconds": 0.40018360870441383,
+    "minimum_center_separation_m": 1.2509682025645448,
+    "crossing_gap_seconds": 0.9,
+    "starts_seconds": [
+      -0.6305908554411861,
+      0.28522553585440014
+    ],
+    "passed": true
+  },
+  "other_source_leads": {
+    "geneva": {
+      "dataset_doi": "10.26037/yareta:xkxgaw6ewjdhfntdhtj7upepxy",
+      "paper_doi": "10.1038/s41597-023-02077-3",
+      "license": "CC BY 4.0",
+      "archive_bytes": 2760488391,
+      "public_archive": true,
+      "public_content_structure": false,
+      "prepare_status": 202,
+      "order_status": "READY",
+      "documented_order_download_http": 403,
+      "decision": "defer_access_no_circumvention",
+      "limits": "Archive metadata only; no participant source data retrieved. The TUG return trial and marker/pressure timing remain unverified. Public metadata is not authorization to circumvent a denied endpoint."
+    },
+    "biocv": {
+      "dataset_doi": "10.15125/BATH-01258",
+      "decision": "defer_restricted_data",
+      "reason": "Requires explicit access and acceptance of separate terms; no data acquired."
+    }
+  },
+  "verification": "Two focused tests, committed helper preflight, strict 15-file seal/run/verify, bound C3D reader and source members. Member CRC and local SHA256 checked. Native optical 644/644 frames, 62 static and 54 gait markers complete, force sample blocks aligned with native frame indices. No new dependency or production change.",
+  "limits": "Native measured markers and force, not real school imagery or model inputs. Source clock alignment inferred from C3D frame/analog blocks and documented synchronized acquisition; no independent trigger audit. Force sign static reference verified, foot proximity proxy not measured individual sole or contact point. Center-path clearance not full body/scene collision proof, short clips may not expose both views. No genuine returns or long continuous negatives; these remain separate qualification requirements. Full archive digest not checked; member CRC and SHA verified.",
+  "next_action": "Check a marker-driven representation against the measured static and dynamic anatomical clusters and shared joint anchors before rendering. Preserve measured contact and native clock/root; use generic synthetic body surfaces without subject appearance. If segment representation fails, do not repeat rigid morphology fitting; use a physically constrained articulation or different source. Qualify full-body contact, collision, visibility and independent visual gait before a counter comparison. Genuine returns, counterflow and continuous occupied negatives remain separate required sources. No counter fit or real prediction access."
+}
