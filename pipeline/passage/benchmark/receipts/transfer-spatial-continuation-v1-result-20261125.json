@@ -1,0 +1,325 @@
+{
+  "kind": "passage_transfer_spatial_continuation_v1_result",
+  "date": "2026-11-25",
+  "decision": "spatial_compatibility_recovers_full_bound_but_joint_distance_fails",
+  "freeze_sha256": "1d06fc7ead7860140770b2f8895719b7d9cfe4945a488dfb8e3b7e0d4b79a2c9",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1.json",
+  "result_sha256": "ea8390d9d035ccbd20e331b69e55344353f18d745d69f8c5c5af3376c63b3c86",
+  "helper_revision": "0cad1d3d",
+  "scope": "104 consumed synthetic training scenes, 160 events; same privileged local/full repaired groups and held clearance logits. No new fit or real prediction access.",
+  "summary": {
+    "local": {
+      "root_cross_gap": {
+        "tp": 157,
+        "fp": 12,
+        "fn": 3,
+        "correct_links": 147,
+        "wrong_links": 22,
+        "count_exact": 89,
+        "standalone_negative_fp": 5
+      },
+      "root_cross_distance": {
+        "tp": 157,
+        "fp": 12,
+        "fn": 3,
+        "correct_links": 154,
+        "wrong_links": 15,
+        "count_exact": 89,
+        "standalone_negative_fp": 5
+      },
+      "root_joint": {
+        "tp": 146,
+        "fp": 0,
+        "fn": 14,
+        "correct_links": 146,
+        "wrong_links": 0,
+        "count_exact": 96,
+        "standalone_negative_fp": 0
+      },
+      "mlp_cross_gap": {
+        "tp": 156,
+        "fp": 12,
+        "fn": 4,
+        "correct_links": 146,
+        "wrong_links": 22,
+        "count_exact": 90,
+        "standalone_negative_fp": 5
+      },
+      "mlp_cross_distance": {
+        "tp": 156,
+        "fp": 12,
+        "fn": 4,
+        "correct_links": 154,
+        "wrong_links": 14,
+        "count_exact": 90,
+        "standalone_negative_fp": 5
+      },
+      "mlp_joint": {
+        "tp": 144,
+        "fp": 0,
+        "fn": 16,
+        "correct_links": 144,
+        "wrong_links": 0,
+        "count_exact": 94,
+        "standalone_negative_fp": 0
+      }
+    },
+    "full": {
+      "root_cross_gap": {
+        "tp": 157,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 149,
+        "wrong_links": 8,
+        "count_exact": 101,
+        "standalone_negative_fp": 0
+      },
+      "root_cross_distance": {
+        "tp": 157,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 157,
+        "wrong_links": 0,
+        "count_exact": 101,
+        "standalone_negative_fp": 0
+      },
+      "root_joint": {
+        "tp": 146,
+        "fp": 0,
+        "fn": 14,
+        "correct_links": 146,
+        "wrong_links": 0,
+        "count_exact": 96,
+        "standalone_negative_fp": 0
+      },
+      "mlp_cross_gap": {
+        "tp": 157,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 149,
+        "wrong_links": 8,
+        "count_exact": 101,
+        "standalone_negative_fp": 0
+      },
+      "mlp_cross_distance": {
+        "tp": 157,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 157,
+        "wrong_links": 0,
+        "count_exact": 101,
+        "standalone_negative_fp": 0
+      },
+      "mlp_joint": {
+        "tp": 146,
+        "fp": 0,
+        "fn": 14,
+        "correct_links": 146,
+        "wrong_links": 0,
+        "count_exact": 96,
+        "standalone_negative_fp": 0
+      }
+    }
+  },
+  "gate": {
+    "pass": false,
+    "full_cross_distance_matches_ideal": true,
+    "local_joint": "146/0/14"
+  },
+  "counterflow_losses": [
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    },
+    {
+      "key": [
+        "train-07",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    },
+    {
+      "key": [
+        "train-23",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "cross": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "joint": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      }
+    }
+  ],
+  "velocity_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1-velocity-audit.json",
+    "sha256": "f4233bcbcafe0857f160371c67cb6f496963c437fb5214b67329b4e12b5e6dec",
+    "summary": {
+      "cases": 11,
+      "counterflow": 6,
+      "negatives": 5,
+      "complete": 11
+    },
+    "cross_preferred_counterflow": 6,
+    "cross_preferred_negative": 4
+  },
+  "gap_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1-gap-audit.json",
+    "sha256": "f8df4e96af58b39ea067e42a53581f67cd148ff163cd8391aa7434311cbf312e",
+    "summary": {
+      "same_cross": {
+        "n": 157,
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "zero": 157
+      },
+      "same_role": {
+        "n": 98,
+        "quantiles": [
+          0.0,
+          0.0,
+          0.6540433000000001
+        ],
+        "zero": 54
+      },
+      "different_role": {
+        "n": 15,
+        "quantiles": [
+          0.6483828699999998,
+          0.70142886,
+          1.960261
+        ],
+        "zero": 0
+      },
+      "different_cross": {
+        "n": 15,
+        "quantiles": [
+          0.6342077099999996,
+          0.74202976,
+          2.8769689
+        ],
+        "zero": 0
+      }
+    },
+    "deciding_edges": 39,
+    "with_intervening_credited_observation": 12
+  },
+  "interpretation": "Exact observed XY speed compatibility recovers full privileged bound 157/0/3 for both root and MLP outer clearance, distance ranks all 157 correct endpoint-owner links. Local cross-distance 157/12/3; joint same-role continuation removes all 12 FP but loses 11 true events (five complete counterflows and one remaining train-31 counterflow). Distance swaps two people on same side instead of counting counterflow. Cubic minimum acceleration action prefers true crossing alternatives on six counterflow failures, but false crossing alternatives on four of five standalone negatives. No universal smoothness objective established. All 157 selected same-owner cross edges have zero transverse displacement; all 15 wrong-owner cross edges have at least 0.634m. Fixed transverse lanes are a source shortcut, not transferable measurement. All five standalone-negative cross-only false links have credited observations of at least one endpoint actor inside the gap. Do not treat these as empty gaps or tune lane/acceleration weights.",
+  "next_action": "Before another fit, qualify matched synthetic trajectories that vary transverse motion independently of crossing/retreat outcome, including same-side continuations, counterflow and genuine quick returns. Use existing installed optics and source binding; test kinematic/path qualification and actual visible mask support separately. In parallel evaluate a joint observation-level consistency bound across all intervening masks, not only source/destination fragment endpoints; preserve ambiguous hypotheses rather than maximize crossing count or smoothness. Start with the 11 deciding scenes and exact observable support audit. If privileged joint evidence remains ambiguous, change source observation/measurement rather than scoring weights. Do not train a fixed-lane or minimum-acceleration shortcut. No real transfer without independent synthetic settled gain.",
+  "limits": [
+    "XY roots and repaired groups privileged, no runtime candidate. No actor identity in scoring cost but true position is privileged. Pairwise speed compatibility is only necessary, not a doorway or non-intersection proof. Exact same-tick coincidence is unrealistic with measurement error. Offline finite path cover not causal. Source families scripted, no qualified genuine-return controls. Full merging unsafe for true returns.",
+    "Velocity and gap audits post hoc on selected consumed cases; no new candidate selection. Cubic action uses two observed ticks at each boundary and no collision constraint. Credit inside gaps does not prove visual visibility of unobserved ticks. Exact transverse separation is a source property, not a runtime feature."
+  ]
+}
