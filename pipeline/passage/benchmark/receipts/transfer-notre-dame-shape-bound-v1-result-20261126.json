@@ -1,0 +1,214 @@
+{
+    "kind":  "passage_notre_dame_shape_bound_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "strict_bound_pass_only",
+    "reason":  "Both feet pass both predeclared volume bounds on all eight plate/trial combinations. Every loaded COP is inside the projected feasible near-plane region; no empty regions or bad ticks. All native floor constraints satisfied within 1.05e-12m. A bounded rigid volume is not ruled out; flat sole failure does not establish need for articulation.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-shape-bound-v1-freeze-20261126.json",
+    "freeze_sha256":  "ed218245a485763f9c6fe77eb36a2100e1edf160212a967db39c5095bc1ba887",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/shape-bound-result.json",
+    "result_sha256":  "98d75a87e6cd113ccf0e839c4e8856d101353775a523869a27fd4fc5eb52fca3",
+    "helper_revision":  "e5928451eca03a9b1e3c62415419a3642f10bb4d",
+    "helper_sha256":  "7142fc19bf787c99ce28848c4fa9b31d358efb24fc040b3daa0ba52ef83db181",
+    "verification":  {
+                         "valid":  true,
+                         "decoder_preflight_tests":  4,
+                         "focused_tests":  3,
+                         "bound_files":  42
+                     },
+    "feet":  {
+                 "R":  {
+                           "0.02":  {
+                                        "vertex_count":  385,
+                                        "max_constraint_violation_m":  1.0443243492197496E-12,
+                                        "trials":  {
+                                                       "stance":  [
+                                                                      {
+                                                                          "plate":  1,
+                                                                          "loaded_samples":  10005,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ],
+                                                       "stride":  [
+                                                                      {
+                                                                          "plate":  1,
+                                                                          "loaded_samples":  349,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  3,
+                                                                          "loaded_samples":  906,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  4,
+                                                                          "loaded_samples":  975,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ]
+                                                   },
+                                        "passed":  true
+                                    },
+                           "0.01":  {
+                                        "vertex_count":  376,
+                                        "max_constraint_violation_m":  1.0285244878005528E-12,
+                                        "trials":  {
+                                                       "stance":  [
+                                                                      {
+                                                                          "plate":  1,
+                                                                          "loaded_samples":  10005,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ],
+                                                       "stride":  [
+                                                                      {
+                                                                          "plate":  1,
+                                                                          "loaded_samples":  349,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  3,
+                                                                          "loaded_samples":  906,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  4,
+                                                                          "loaded_samples":  975,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ]
+                                                   },
+                                        "passed":  true
+                                    }
+                       },
+                 "L":  {
+                           "0.02":  {
+                                        "vertex_count":  426,
+                                        "max_constraint_violation_m":  1.0367470770766831E-12,
+                                        "trials":  {
+                                                       "stance":  [
+                                                                      {
+                                                                          "plate":  2,
+                                                                          "loaded_samples":  10005,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ],
+                                                       "stride":  [
+                                                                      {
+                                                                          "plate":  2,
+                                                                          "loaded_samples":  1020,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  5,
+                                                                          "loaded_samples":  315,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  6,
+                                                                          "loaded_samples":  851,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ]
+                                                   },
+                                        "passed":  true
+                                    },
+                           "0.01":  {
+                                        "vertex_count":  424,
+                                        "max_constraint_violation_m":  1.0375034165122088E-12,
+                                        "trials":  {
+                                                       "stance":  [
+                                                                      {
+                                                                          "plate":  2,
+                                                                          "loaded_samples":  10005,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ],
+                                                       "stride":  [
+                                                                      {
+                                                                          "plate":  2,
+                                                                          "loaded_samples":  1020,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  5,
+                                                                          "loaded_samples":  315,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      },
+                                                                      {
+                                                                          "plate":  6,
+                                                                          "loaded_samples":  851,
+                                                                          "empty_region_samples":  0,
+                                                                          "within_fraction":  1.0,
+                                                                          "max_distance_m":  0.0,
+                                                                          "longest_bad_ticks":  0,
+                                                                          "passed":  true
+                                                                      }
+                                                                  ]
+                                                   },
+                                        "passed":  true
+                                    }
+                       }
+             },
+    "next":  "Freeze a plausible foot-sized convex curved support surface derived from the strict volume, with stance-marker dimensions fixed before transfer. Require actual surface support and shared material continuity, not only projected volumetric COP containment, and verify on a separately preselected native stride without shape or pose adjustment. If that fails, choose articulated/contact-authored surface rather than expand the foot bounds. Full-body attachment and collision/gait/installed-view observability remain gates. Genuine walk-turn-walk/counterflow data still missing.",
+    "limits":  "Optimistic bounding box extends 80mm in each axis beyond marker extrema. Convex hull and projection permit points that are not physical sole contact, and common-floor constraint does not independently enforce exact plate surface nonpenetration. The near-plate slab is +/-20mm even in strict common-floor arm. Consumed stance/stride used to construct both volumes; no held-out source or real accuracy. Engineering assumptions not clinical calibration."
+}
