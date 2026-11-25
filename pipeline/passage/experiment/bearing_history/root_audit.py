@@ -9,8 +9,8 @@ from pipeline.passage.experiment.bearing_history.probe import evaluate, ROLES
 from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
 from pipeline.passage.training.source_binding import sha256_file as h
 
-FREEZE=P/'benchmark/receipts/bearing-root-audit-v1-freeze-20261125.json'
-RESULT=P/'experiment/bearing_history/output/root-audit-v1.json'
+FREEZE=P/'benchmark/receipts/bearing-root-audit-v2-freeze-20261125.json'
+RESULT=P/'experiment/bearing_history/output/root-audit-v2.json'
 
 
 def replace(scene,histories,spec):
@@ -54,7 +54,7 @@ def main():
         obs=c['results']['predicted_all']
         if key in {tuple(x['binding']['key']) for x in v1['cases']}:
             observed=evaluate(s,c['history'],v2['doorway'],row['events'])['predicted_all']
-            if observed['selected']!=obs['selected']: raise ValueError('v1 assignment drift')
+            if [list(edge) for edge in observed['selected']]!=obs['selected']: raise ValueError('v1 assignment drift')
         else: observed=obs
         results.append(dict(key=key,root=result,observed=observed,baseline=s['score']['assignment']))
     summary={name:{k:sum(s[name][k] for s in results) for k in ('correct','wrong','missing','oracle_available','tp','fp','fn')} for name in ('root','observed')}
