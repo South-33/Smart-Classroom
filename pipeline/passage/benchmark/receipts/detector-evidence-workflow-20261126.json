@@ -1,0 +1,31 @@
+{
+  "kind": "passage_detector_evidence_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_receipt_bound_anonymous_detector_frames",
+  "reason": "The next weak-observation trials need exact detector rows, empty camera ticks and unique per-tick detection capacity without repeated joins or perception inference. Extend the existing consumed cohort instead of publishing another copy of the raw data.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-missing-role-perception-v1-result-20261126.json": "d1725d67ea86abe4dec957632ed0f85b9588e8fdbedce72c7815b53447e3e6ee",
+    "pipeline/passage/benchmark/receipts/transfer-missing-role-perception-v1-freeze-20261126.json": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+    "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/result.json": "08fc7cabe15d147c6e4a309f18b988fe08623b22abcc3fe100021682779248b1",
+    "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+    "pipeline/passage/experiment/transfer_feasibility/detector_evidence.py": "e8af3249c9ad0d77f102e6c441fb6ed372718096a3219906ffc723619700d58a",
+    "pipeline/passage/experiment/transfer_feasibility/test_detector_evidence.py": "623fb19496bfd92a25e0916af764e242857b91bfc945828e5f706d4e0d77899a"
+  },
+  "trial": {
+    "scenes": 18,
+    "ticks": 3204,
+    "empty_ticks": 805,
+    "detector_rows": 3917,
+    "tracked_rows": 2963,
+    "original_perception_replay_seconds": 183.9981734000903,
+    "aligned_read_seconds": 0.1991443999868352,
+    "additional_qualification_seconds": 0.3978945999988355,
+    "checkpoint_hash_and_payload_parity": true,
+    "raw_row_parity": true,
+    "actor_interval_and_track_credit_parity": true,
+    "focused_tests_passed": 2
+  },
+  "rerun": "Load the parent result receipt with its recorded digest. Construct DetectorEvidence(receipt['freeze_path'], receipt['freeze_sha256'], receipt['result_sha256']). For each selected scene call evidence.read(scene), then flatten frame.rows in inside/outside role order and compare to the bound parent case raw rows. Verify each case checkpoint digest and compare its payload to the embedded case excluding checkpoint_path/checkpoint_sha256. For diagnostic parity call missing_role_perception.audit(tape, raw, evidence.cohort.audit(scene)['boxes'], evidence.cohort.control(scene)['truth']); compare the returned actors and credits to the saved case actors and snapshot credits. Run dev.ps1 test pipeline/passage/experiment/transfer_feasibility/test_detector_evidence.py -q.",
+  "adoption": "Use DetectorEvidence.read(scene) for the next 18-scene weak-episode trial. Only the returned tape and detector frames are feature inputs. A detection resource is (slot_id, frame_index, row ordinal); do not collapse equal boxes or invent detections at empty ticks. Use the explicit cohort audit/control accessors only for supervision and diagnosis. Bind this helper and the parent freeze/result hashes in the new experiment.",
+  "limits": "The reader verifies historical bytes, selected scope, scene lineage and exact detector/tape clock and rows. It does not recheck all upstream acquisition dependencies or independently requalify perception; the parent receipt owns that verification. The 0.20s load is a single measured warm-process cached read, not a speedup over an already cached direct JSON read. The 184s comparison is avoided perception replay, not new model inference throughput. No new fit, real data, settled score or production change. The selected 18 scenes remain consumed development evidence. Further acquisition requires its own frozen scope."
+}
