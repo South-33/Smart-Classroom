@@ -1,0 +1,277 @@
+{
+  "kind": "passage_newbee_rigid_audit",
+  "freeze_sha256": "1e2574226772fc17f053d5daa2ec8e7a2ef35efd66272f3e86bbe876217f3763",
+  "first_row": 1870,
+  "last_row": 2202,
+  "frames": 333,
+  "duration_ms": 5533.0,
+  "max_quaternion_norm_error": 8.071028256839696e-07,
+  "links": [
+    {
+      "parent": "Pelvis",
+      "child": "L5",
+      "offset_m": [
+        -0.010048987295348755,
+        3.528128206297179e-07,
+        0.09043745658306315
+      ],
+      "max_error_m": 1.7488663459121203e-06,
+      "rms_error_m": 8.982880256639074e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "L5",
+      "child": "L3",
+      "offset_m": [
+        4.609928347821396e-07,
+        2.658781520521042e-07,
+        0.12208177315519628
+      ],
+      "max_error_m": 1.8417519006908459e-06,
+      "rms_error_m": 8.869820559826135e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "L3",
+      "child": "T12",
+      "offset_m": [
+        0.0002908558887485006,
+        -1.1681848946162865e-07,
+        0.1114174879578531
+      ],
+      "max_error_m": 1.548562086409369e-06,
+      "rms_error_m": 7.753356939911455e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "T12",
+      "child": "T8",
+      "offset_m": [
+        0.00029152129417864183,
+        -1.2469262548713e-08,
+        0.11129310344461985
+      ],
+      "max_error_m": 1.4612457040627735e-06,
+      "rms_error_m": 7.246864321609618e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "T8",
+      "child": "Neck",
+      "offset_m": [
+        3.305709038094618e-07,
+        -1.4217801642610328e-08,
+        0.15874184001985933
+      ],
+      "max_error_m": 1.4051986654440967e-06,
+      "rms_error_m": 7.898970195963046e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "Neck",
+      "child": "Head",
+      "offset_m": [
+        -0.0009629635782235219,
+        -1.1446234249312681e-07,
+        0.10774139285870445
+      ],
+      "max_error_m": 1.404267263684929e-06,
+      "rms_error_m": 7.609197428156347e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "T8",
+      "child": "RightShoulder",
+      "offset_m": [
+        2.844834433371468e-07,
+        -0.03557728637260715,
+        0.08880943776581761
+      ],
+      "max_error_m": 1.986311059705261e-06,
+      "rms_error_m": 9.849545042172631e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "RightShoulder",
+      "child": "RightUpperArm",
+      "offset_m": [
+        0.0003102684579070203,
+        -0.1590168520519587,
+        5.4414792220864455e-05
+      ],
+      "max_error_m": 0.0008568689386199428,
+      "rms_error_m": 0.0004210448872347527,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "RightUpperArm",
+      "child": "RightForeArm",
+      "offset_m": [
+        1.3659072900518154e-07,
+        -0.31451697813144686,
+        -2.0992075258630116e-07
+      ],
+      "max_error_m": 1.6413306717955853e-06,
+      "rms_error_m": 9.015927026274424e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "RightForeArm",
+      "child": "RightHand",
+      "offset_m": [
+        2.7174048560535402e-05,
+        -0.25797516857448655,
+        7.318212870144336e-07
+      ],
+      "max_error_m": 2.4831229591222747e-06,
+      "rms_error_m": 1.3345603201004566e-06,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "Pelvis",
+      "child": "RightUpperLeg",
+      "offset_m": [
+        -0.002063882833429273,
+        -0.07252758472254153,
+        -0.00125036593224443
+      ],
+      "max_error_m": 0.009763947755381516,
+      "rms_error_m": 0.003709861214160943,
+      "pass_fixed_offset": false
+    },
+    {
+      "parent": "RightUpperLeg",
+      "child": "RightLowerLeg",
+      "offset_m": [
+        2.9260716722240288e-06,
+        4.114236074881372e-07,
+        -0.4270438723986908
+      ],
+      "max_error_m": 2.225923947793172e-06,
+      "rms_error_m": 1.21338917645009e-06,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "RightLowerLeg",
+      "child": "RightFoot",
+      "offset_m": [
+        0.00012455492991217398,
+        0.0002225383494768446,
+        -0.42016770896363725
+      ],
+      "max_error_m": 0.01277263655919981,
+      "rms_error_m": 0.0038111585166356616,
+      "pass_fixed_offset": false
+    },
+    {
+      "parent": "RightFoot",
+      "child": "RightToe",
+      "offset_m": [
+        0.20326146668835637,
+        0.00016602973800666776,
+        -0.10436290017447145
+      ],
+      "max_error_m": 0.022311710746876188,
+      "rms_error_m": 0.004847864093208551,
+      "pass_fixed_offset": false
+    },
+    {
+      "parent": "T8",
+      "child": "LeftShoulder",
+      "offset_m": [
+        6.363339533355106e-07,
+        0.035577872896371314,
+        0.08880890620182573
+      ],
+      "max_error_m": 1.7531063829906358e-06,
+      "rms_error_m": 1.0019950847808177e-06,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "LeftShoulder",
+      "child": "LeftUpperArm",
+      "offset_m": [
+        0.00037762403922458887,
+        0.15924169383860204,
+        0.00010169316128521774
+      ],
+      "max_error_m": 0.0009338388047235793,
+      "rms_error_m": 0.0004862460581275534,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "LeftUpperArm",
+      "child": "LeftForeArm",
+      "offset_m": [
+        9.259413552564766e-07,
+        0.31451625375160036,
+        -4.4835135731835507e-07
+      ],
+      "max_error_m": 2.171825136124688e-06,
+      "rms_error_m": 1.2773335518277169e-06,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "LeftForeArm",
+      "child": "LeftHand",
+      "offset_m": [
+        2.759113071809649e-05,
+        0.2579754948201284,
+        1.9863500362593545e-07
+      ],
+      "max_error_m": 1.733131328527573e-06,
+      "rms_error_m": 8.282080187727396e-07,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "Pelvis",
+      "child": "LeftUpperLeg",
+      "offset_m": [
+        0.0033532275208015827,
+        0.07045773772431208,
+        -0.0003964214496178639
+      ],
+      "max_error_m": 0.012113498160668033,
+      "rms_error_m": 0.00506389006405173,
+      "pass_fixed_offset": false
+    },
+    {
+      "parent": "LeftUpperLeg",
+      "child": "LeftLowerLeg",
+      "offset_m": [
+        3.1903399076993466e-06,
+        4.896349823924062e-07,
+        -0.4270426398084649
+      ],
+      "max_error_m": 1.9596950976812287e-06,
+      "rms_error_m": 1.1171682997308878e-06,
+      "pass_fixed_offset": true
+    },
+    {
+      "parent": "LeftLowerLeg",
+      "child": "LeftFoot",
+      "offset_m": [
+        0.0029263822181458815,
+        -0.0013122474959264274,
+        -0.4167838131989075
+      ],
+      "max_error_m": 0.015180016986096802,
+      "rms_error_m": 0.006581827495070549,
+      "pass_fixed_offset": false
+    },
+    {
+      "parent": "LeftFoot",
+      "child": "LeftToe",
+      "offset_m": [
+        0.19220868738494368,
+        -0.002571875588862682,
+        -0.10281872297743931
+      ],
+      "max_error_m": 0.01441111401888462,
+      "rms_error_m": 0.012010800904909484,
+      "pass_fixed_offset": false
+    }
+  ],
+  "decision": "reject_rigid_representation",
+  "limits": "Native segment origins only; no independent position truth, floor, sole or mesh test. The 2mm gate tests the stated hierarchy with first-frame fixed offsets, not motion validity."
+}

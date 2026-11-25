@@ -1,0 +1,27 @@
+{
+  "kind": "passage_newbee_rigid_audit_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/newbee_rigid_audit.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-newbee-rigid-v1-result-20261125.json",
+  "revision": "c2c579cb18a5a6ea9176e2c4ffd0a637246b6347",
+  "source": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe",
+  "source_result": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "84efa6e8eddea39a259aacab36c3f9393d57e198488eac3a943d059adc202502",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/newbee_rigid_audit.py": "84efa6e8eddea39a259aacab36c3f9393d57e198488eac3a943d059adc202502",
+      "pipeline/passage/experiment/contact_stepping/test_newbee_rigid_audit.py": "bdd8948f719c90e42638e04e397236fb966d5ad81a646f36ab5775451b7111a8",
+      "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-freeze-20261125.json": "81c73268798b6d133a29f79c50179bb8ac8461162ca3384ac530f18438ec3bee",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json": "7afab805b9d4c39dadc98007f34558f877825753954bdd5ca89524f3d8caae94",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/xsens.csv": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9"
+    }
+  },
+  "target_error_pool": "17 close same-direction FN and 17 duplicate/wrong-direction FP; downstream relevance only, recovery unproven.",
+  "hypothesis": "Selected exported motion can be reconstructed by fixed skeletal offsets and native rotations; otherwise simple licensed mesh retargeting would distort source positions.",
+  "competing_explanation": "Variable segment origins or hierarchy convention could violate fixed-offset reconstruction even when motion is physically plausible.",
+  "method": "Selected window only. Scalar-first body-to-global quaternion per Xsens MVNX convention; first-frame parent-local offset for 22 links, no offset fit, native clock unchanged.",
+  "gate": "Max absolute quaternion norm error <=0.001 and every link max error <=0.002 m. Failure rejects fixed-offset representation only, not source contact. Pass permits pressure-conditioned mesh audit; not contact proof.",
+  "reference": "https://base.xsens.com/s/article/MVNX-Version-4-File-Structure?language=en_US"
+}
