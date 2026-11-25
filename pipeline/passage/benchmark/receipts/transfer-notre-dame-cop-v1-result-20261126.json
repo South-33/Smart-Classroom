@@ -1,0 +1,163 @@
+{
+    "kind":  "passage_notre_dame_cop_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "declared_cop_proxy_pass_only",
+    "reason":  "All two stance and six stride plate combinations pass. 24,426 loaded analog samples (20,010 stance and 4,416 stride), all inside plate polygon and within 30mm of assigned contemporaneous optical marker hull. Maximum outside-foot distance 19.716mm at stride plate 3. No wrench-axis or offset fitting.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-cop-v1-freeze-20261126.json",
+    "freeze_sha256":  "c553c3f3252788364a455b13ddda55923e569d6db494a57279663202ac43a208",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/cop-result.json",
+    "result_sha256":  "1c9c330933d15be8c0920934a14d4a76a7ef3f97100502cbf764501adb955710",
+    "helper_revision":  "bb37e8d706ca4ab1ce628322d9abb589ae5e9cc3",
+    "helper_sha256":  "21ad5d96d35d176444e235ef25cd5905cd944b44e8be2a8bc3b540fb0fc40ef5",
+    "verification":  {
+                         "valid":  true,
+                         "decoder_preflight_tests":  4,
+                         "focused_tests":  3,
+                         "bound_files":  37
+                     },
+    "force_sign":  -1,
+    "trials":  {
+                   "stance":  [
+                                  {
+                                      "plate_id":  1,
+                                      "side":  "R",
+                                      "plate":  {
+                                                    "samples":  10005,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  10005,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.0,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  2,
+                                      "side":  "L",
+                                      "plate":  {
+                                                    "samples":  10005,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  10005,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.0,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  }
+                              ],
+                   "stride":  [
+                                  {
+                                      "plate_id":  1,
+                                      "side":  "R",
+                                      "plate":  {
+                                                    "samples":  349,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  349,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.0,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  2,
+                                      "side":  "L",
+                                      "plate":  {
+                                                    "samples":  1020,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  1020,
+                                                   "p95_m":  0.001997911094274181,
+                                                   "max_m":  0.010932279750657263,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  3,
+                                      "side":  "R",
+                                      "plate":  {
+                                                    "samples":  906,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  906,
+                                                   "p95_m":  0.0010509465420449286,
+                                                   "max_m":  0.019716237671118034,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  4,
+                                      "side":  "R",
+                                      "plate":  {
+                                                    "samples":  975,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  975,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.0001213485293678219,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  5,
+                                      "side":  "L",
+                                      "plate":  {
+                                                    "samples":  315,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  315,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.0,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  },
+                                  {
+                                      "plate_id":  6,
+                                      "side":  "L",
+                                      "plate":  {
+                                                    "samples":  851,
+                                                    "p95_m":  0.0,
+                                                    "max_m":  0.0,
+                                                    "within_fraction":  1.0
+                                                },
+                                      "foot":  {
+                                                   "samples":  851,
+                                                   "p95_m":  0.0,
+                                                   "max_m":  0.005381935174405267,
+                                                   "within_fraction":  1.0
+                                               },
+                                      "passed":  true
+                                  }
+                              ]
+               },
+    "next":  "Use COP as a physically measured contact-location constraint in a synthetic surface feasibility bound, not as an inference input. Test whether the fixed heel/forefoot native transform can support a nonpenetrating curved or articulated sole while retaining the measured COP region across loaded ticks. First bound fixed-shape feasibility using all nonpenetration halfspaces and loaded COP support; avoid guessing a shoe mesh or tuning one flat offset. A feasible shape from the consumed stride is diagnostic, not qualified; freeze shape and test on independently preselected new native stride with same calibration, then full body attachment, collision, gait and installed-view gates. If no fixed shape can satisfy measured contact without pose correction, change the surface mechanism. Genuine walk-turn-walk and counterflow source remain open.",
+    "limits":  "Same consumed source, footprint is a marker-hull proxy, not measured shoe or pressure distribution; COP is force resultant, not a tracked material contact point. No point-load calibration, independent sync check, proof of ground-surface mesh, fresh accuracy or P065 prediction access. Engineering load/tolerance gates set before run. Early Nov26 catalog 215 background 2FPS recordings, no periodic high-rate audit."
+}
