@@ -1,0 +1,138 @@
+{
+  "kind": "passage_transfer_anonymous_capacity_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_per_fragment_capacity_even_with_privileged_clearance",
+  "freeze_sha256": "71c3ed1df1fed83a8bf5d583cd89b8d56602f94d740cb985b690781db6c15578",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "result_sha256": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+  "helper_revision": "80eeba61",
+  "scope": "104 consumed training scenes, 160 true events, unchanged observations, all predicted masks including unknowns and duplicate actor/tick rows. No fresh validation or real predictions.",
+  "summary": {
+    "runtime": {
+      "role": {
+        "tp": 155,
+        "fp": 238,
+        "fn": 5,
+        "correct_links": 172,
+        "wrong_links": 221,
+        "count_exact": 11,
+        "relaxed_tp": 158,
+        "exact_scenes": 10
+      },
+      "root": {
+        "tp": 154,
+        "fp": 160,
+        "fn": 6,
+        "correct_links": 127,
+        "wrong_links": 187,
+        "count_exact": 24,
+        "relaxed_tp": 158,
+        "exact_scenes": 23
+      },
+      "mlp": {
+        "tp": 150,
+        "fp": 106,
+        "fn": 10,
+        "correct_links": 121,
+        "wrong_links": 135,
+        "count_exact": 45,
+        "relaxed_tp": 155,
+        "exact_scenes": 42
+      },
+      "groups": 1092,
+      "mixed_groups": 43
+    },
+    "split": {
+      "role": {
+        "tp": 156,
+        "fp": 258,
+        "fn": 4,
+        "correct_links": 188,
+        "wrong_links": 226,
+        "count_exact": 6,
+        "relaxed_tp": 159,
+        "exact_scenes": 5
+      },
+      "root": {
+        "tp": 155,
+        "fp": 166,
+        "fn": 5,
+        "correct_links": 140,
+        "wrong_links": 181,
+        "count_exact": 24,
+        "relaxed_tp": 159,
+        "exact_scenes": 23
+      },
+      "mlp": {
+        "tp": 154,
+        "fp": 112,
+        "fn": 6,
+        "correct_links": 129,
+        "wrong_links": 137,
+        "count_exact": 44,
+        "relaxed_tp": 159,
+        "exact_scenes": 41
+      },
+      "groups": 1136,
+      "mixed_groups": 0
+    }
+  },
+  "census": {
+    "observations": 24202,
+    "unknown": 2,
+    "duplicate_credited_rows": 189,
+    "pure_scene_fp": 104,
+    "standalone_negative_fp": 21
+  },
+  "gate": {
+    "pass": false
+  },
+  "duplicate_pair_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/duplicate-pair-audit.json",
+    "sha256": "77686fc12cfca65e11f0deb539e7ab0c3bf1738605cb2f7a6005181edd716071",
+    "summary": {
+      "different": {
+        "n": 571,
+        "containment_quantiles": [
+          0.0,
+          0.0,
+          0.0,
+          0.0022371364653243847,
+          0.3701492537313433
+        ],
+        "iou_quantiles": [
+          0.0,
+          0.0,
+          0.0,
+          0.00036529680365296805,
+          0.08423913043478261
+        ]
+      },
+      "same": {
+        "n": 9,
+        "containment_quantiles": [
+          0.0,
+          0.0,
+          0.95,
+          1.0,
+          1.0
+        ],
+        "iou_quantiles": [
+          0.0,
+          0.0,
+          0.02842819975886795,
+          0.9412186379928316,
+          0.9838709677419355
+        ]
+      }
+    },
+    "zero_overlap_same_person_pairs": 2
+  },
+  "interpretation": "Actual anonymous motion groups produce 154/160/6 TP/FP/FN even with privileged physical clearance; learned clearance gives 150/106/10. Relaxed candidate coverage 158/160 indicates substantial temporal support, not realizable matching. Split-only privileged purity repair worsens root FP to 166, preserves 155 TP; fragmentation and duplicate capacity, not merely mixed ownership, dominate. In train-00 retreat, a singleton duplicate of the continuously visible noncrossing actor provides an extra entry link. Five-scene pair audit finds same-person duplicates both contained and disjoint, so overlap suppression alone cannot repair all capacity.",
+  "next_action": "Run privileged duplicate removal and local same-role continuity repair ablations on the frozen rows. If local continuity restores the gate, learn anonymous duplicate/continuation evidence; if even full same-role merging fails, examine overlap/timing and departure/arrival state before fitting. No new threshold sweep.",
+  "limits": [
+    "Consumed synthetic ideal-trained classifier; previous endpoint labels highly imbalanced. Fragment endpoints may not correspond to full exclusive role runs. Root clearance uses privileged audit credit only; mixed masks and unknowns limit oracle. Relaxed coverage may reuse endpoints and is not a realizable prediction. Same-credit endpoint link statistics do not establish true crossing or identity.",
+    "Offline finite assignment and source calibration; no causal settlement, true rapid return qualification or independent synthetic generalization. No new fit recipe, source render or real prediction access.",
+    "Five-scene pair audit is descriptive, selected consumed failures. No fitted NMS threshold or real observation access."
+  ]
+}

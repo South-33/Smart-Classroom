@@ -1,0 +1,32 @@
+{
+  "kind": "passage_transfer_local_continuity_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/continuity_audit.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json",
+  "anonymous_result": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bindings": {
+    "helper_sha256": "de9e5689f378d69a5265227eb94ae324250bbe6392489b1647ba11bfbbb81f20",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/benchmark/receipts/transfer-anonymous-capacity-v1-freeze-20261125.json": "71c3ed1df1fed83a8bf5d583cd89b8d56602f94d740cb985b690781db6c15578",
+      "pipeline/passage/benchmark/receipts/transfer-anonymous-capacity-v1-result-20261125.json": "05f2aa88a19eb5b023afe4e4762bd02f5576274ef73ba1debfbcc6fcc31be036",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a3e103f886f7677889bd29837ed39ba1c599edefa1ccde643254447fd3d1b373",
+      "pipeline/passage/experiment/transfer_feasibility/motion_groups.py": "adc495ec21e8515ce9f30d35d2824e559cd947d96b50664ca6767de3fa8c144e",
+      "pipeline/passage/experiment/transfer_feasibility/test_continuity_audit.py": "9e55973129ddcb65948dc7bb4193a71d407d8d139a0e6e8d7952d556d3c02534",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/observable_clearance.py": "8438d23ababf09c2f3eb67f19331b8b291f2a4d92c56325a374199aeea394626",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "All 104 consumed synthetic training scenes, exact frozen anonymous fragment observations and logits; no rendering, fit, fresh validation or real prediction access.",
+  "method": "Begin with the audit-only pure-fragment partition. At each credited same-role actor/tick retain one observation, deterministic longest pure-fragment priority then smallest stable index; keep all unknown observations. Compare dedup only; same-camera credited continuity through gaps <=2 native ticks (existing 300ms tracker horizon at 125ms ticks); full same-role merge within the 89-tick clip (oracle diagnostic only, unsafe for returns). Reuse unchanged candidate horizon, positive gap, endpoint clearance, finite assignment and settled scoring. No new tuning. Preserve removed indices and groups.",
+  "gate": "Primary privileged root local arm >=157 TP, 0 FP, <=3 FN indicates local duplicate and continuity repair sufficient on these consumed cases. If it fails but full passes, inspect long same-side gaps and return safety; if full fails, inspect visibility overlap and departure/arrival state, not gap sweeps. Learned clearance on identical repaired graphs secondary. All arms privileged, no deployment or real transfer.",
+  "limits": [
+    "Credit-based dedup and merge are privileged interventions, not anonymous runtime algorithms. Longest-fragment duplicate choice is fixed but not a proof of best observation. Full merge bridges potential true returns and cannot be accepted as event logic. Unknown observations retained. Consumed sources only, no new accuracy claim."
+  ]
+}
