@@ -1,0 +1,35 @@
+{
+  "kind": "passage_bearing_root_audit_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/bearing_history/root_audit.py",
+  "result_path": "pipeline/passage/experiment/bearing_history/output/root-audit-v1.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "bindings": {
+    "helper_sha256": "57f9191d50e1a81c142759c9c0d4caf74973444d96a50c6b675c81a1d21b1ae1",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/benchmark/receipts/bearing-history-v2-freeze-20261125.json": "cfcb026e022dfea893408cde71f3a4642721beae964ceba0de1adbd70b89de9e",
+      "pipeline/passage/benchmark/receipts/bearing-history-v2-result-20261125.json": "f7793db549d2e0814cb2f8940900fb642a9c1ed0665f7aaf51f29d8b02553739",
+      "pipeline/passage/benchmark/receipts/bearing-history-v1-result-20261125.json": "cae576a1f8e39c7bea4ef0de4333d6d4e99db318c94ace4d314afbd49870ee2a",
+      "pipeline/passage/benchmark/receipts/role-run-conservation-v2-result-20261125.json": "263bd0a6e9f21b6bb1ddd268ae2696f5f9ba21a40bf58c8050ac596e01b7ccdb",
+      "pipeline/passage/experiment/bearing_history/probe.py": "987edc17ec8b493beb07c846239587234b6c93f47dec9addb59ee42194d88f11",
+      "pipeline/passage/experiment/bearing_history/test_root_audit.py": "c57ad25b101fda87d0b820cae643836a3652b368bad50308e4bbd9287d86cb72",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "All 104 consumed synthetic training scenes, same ideal run graph, windows and support ticks. No new rendered or real predictions.",
+  "method": "Replace each measured upper-mask horizontal ray by exact horizontal ray from the same camera origin to frozen synthetic trajectory root at identical tick. Preserve all support/clipping tags and all candidate edges; same fit and assignment. Compare observed and exact-root TP/FP/FN and link metrics, angular errors by clipping. No root enters runtime input or model fit.",
+  "decision_rule": "If exact root bearings recover both newly swapped counterflow true links without other true crossing loss, prioritize measuring physical scale or center trajectory; otherwise inspect model mismatch/conditioning before learning. This is an oracle diagnostic, not a candidate or promotion gate.",
+  "limits": [
+    "Spec root geometry is privileged; source acquisition verified rendered root XY within 0.1 mm. Same support deliberately retains perception/visibility limitations; exact rays cannot prove real observability.",
+    "No new heldout data, no fit or parameter search. Straight constant-X linear-Y model can fail on other motions."
+  ]
+}

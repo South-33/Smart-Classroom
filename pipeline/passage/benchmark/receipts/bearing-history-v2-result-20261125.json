@@ -1,0 +1,361 @@
+{
+  "kind": "passage_bearing_history_v2_result",
+  "date": "2026-11-25",
+  "decision": "reject_unconstrained_bearing_residual",
+  "freeze_sha256": "cfcb026e022dfea893408cde71f3a4642721beae964ceba0de1adbd70b89de9e",
+  "helper_revision": "791df4a0",
+  "result_path": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "result_sha256": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+  "scope": "Other 99 consumed synthetic training scenes, disjoint from the five targeted cases; no fresh validation or real predictions.",
+  "summary": {
+    "predicted_all": {
+      "correct": 146,
+      "wrong": 2,
+      "missing": 6,
+      "oracle_available": 148,
+      "tp": 146,
+      "fp": 2,
+      "fn": 4,
+      "exact_scenes": 95,
+      "standalone_negative_fp": 0
+    }
+  },
+  "baseline": {
+    "tp": 148,
+    "fp": 4,
+    "fn": 2,
+    "correct_links": 152,
+    "wrong_links": 0,
+    "missing_oracle_links": 0,
+    "exact_scenes": 95,
+    "standalone_negative_fp": 2
+  },
+  "failure_cases": [
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "baseline": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 3,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      },
+      "candidate": {
+        "correct": 1,
+        "wrong": 0,
+        "missing": 2,
+        "oracle_available": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "fits": [
+        {
+          "edge": [
+            0,
+            2
+          ],
+          "fit": {
+            "rms_m": 0.015040187819642564,
+            "x_m": 3.07,
+            "y_mid_m": 0.16011683640105542,
+            "vy_mps": 0.2751279592299783,
+            "support": [
+              12,
+              12
+            ]
+          }
+        },
+        {
+          "edge": [
+            0,
+            3
+          ],
+          "fit": null
+        },
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "fit": null
+        },
+        {
+          "edge": [
+            3,
+            4
+          ],
+          "fit": null
+        }
+      ],
+      "selected": [
+        [
+          0,
+          2
+        ]
+      ],
+      "oracle": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-09",
+        "counterflow"
+      ],
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      },
+      "candidate": {
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "oracle_available": 2,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "fits": [
+        {
+          "edge": [
+            0,
+            6
+          ],
+          "fit": {
+            "rms_m": 0.012619413176420145,
+            "x_m": 3.07,
+            "y_mid_m": 0.17837037189353375,
+            "vy_mps": 0.03662328834809654,
+            "support": [
+              12,
+              12
+            ]
+          }
+        },
+        {
+          "edge": [
+            1,
+            5
+          ],
+          "fit": {
+            "rms_m": 0.01635778951240015,
+            "x_m": 3.07,
+            "y_mid_m": 0.14864930671523566,
+            "vy_mps": -0.2736223804703362,
+            "support": [
+              12,
+              12
+            ]
+          }
+        },
+        {
+          "edge": [
+            2,
+            6
+          ],
+          "fit": {
+            "rms_m": 0.02114787865987594,
+            "x_m": 3.07,
+            "y_mid_m": 0.16388796464179026,
+            "vy_mps": 0.11246844386110386,
+            "support": [
+              12,
+              12
+            ]
+          }
+        }
+      ],
+      "selected": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          5
+        ]
+      ],
+      "oracle": [
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          6
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-14",
+        "counterflow"
+      ],
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      },
+      "candidate": {
+        "correct": 1,
+        "wrong": 1,
+        "missing": 1,
+        "oracle_available": 2,
+        "tp": 1,
+        "fp": 1,
+        "fn": 1
+      },
+      "fits": [
+        {
+          "edge": [
+            0,
+            6
+          ],
+          "fit": {
+            "rms_m": 0.014800431580505433,
+            "x_m": 3.07,
+            "y_mid_m": 0.1847931377683491,
+            "vy_mps": 0.036498985121427976,
+            "support": [
+              11,
+              12
+            ]
+          }
+        },
+        {
+          "edge": [
+            1,
+            6
+          ],
+          "fit": {
+            "rms_m": 0.022118399787976077,
+            "x_m": 3.07,
+            "y_mid_m": 0.16720809241133378,
+            "vy_mps": 0.1276558283580184,
+            "support": [
+              12,
+              12
+            ]
+          }
+        },
+        {
+          "edge": [
+            2,
+            7
+          ],
+          "fit": {
+            "rms_m": 0.015461246482895952,
+            "x_m": 3.07,
+            "y_mid_m": 0.16454714864221812,
+            "vy_mps": -0.31743581874555915,
+            "support": [
+              12,
+              12
+            ]
+          }
+        }
+      ],
+      "selected": [
+        [
+          0,
+          6
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "oracle": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          7
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "baseline": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "missing_oracle_links": 0
+      },
+      "candidate": {
+        "correct": 0,
+        "wrong": 0,
+        "missing": 2,
+        "oracle_available": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "fits": [
+        {
+          "edge": [
+            1,
+            4
+          ],
+          "fit": null
+        },
+        {
+          "edge": [
+            4,
+            5
+          ],
+          "fit": null
+        }
+      ],
+      "selected": [],
+      "oracle": [
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          5
+        ]
+      ]
+    }
+  ],
+  "interpretation": "Four false role-change links lack three supported observations on both sides and disappear. Two real counterflow entries are replaced by unrelated lateral pass-bys: false fit speeds 0.03662 and 0.03650 m/s, all competing fits collapse to X=3.07 m. Do not treat support length as physical transfer or assume that a low residual establishes plausible motion. The preservation gate fails.",
+  "next_action": "Compare exact synthetic root-bearing replacement on the same supported ticks and fixed scorer. If exact rays remove false ranking, improve observable scale/trajectory measurements; if they do not, change motion constraints/objective before fitting. Preserve short return ambiguity.",
+  "limits": [
+    "Optimistic prior actor-local run partitions, synthetic camera poses, scripted straight doorway lanes; no runtime grouping or installed calibration. Not all conceivable trajectory representations bounded.",
+    "No physical-side state or repeated-return qualification; no synthetic independent settled P065 comparison or real accuracy.",
+    "Read historical immutable plan/checkpoints and source/observation bytes rather than execute changed renderer. Per-scene output checkpoints.",
+    "V1 all-mask residual selected after primary clipping-exclusion failure on five other cases; not fresh validation. Fitted position/speed collapse to near-camera bound in v1, so evaluate compatibility only. No position or speed accuracy claimed."
+  ]
+}
