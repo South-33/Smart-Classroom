@@ -1,0 +1,282 @@
+{
+  "kind": "passage_clearance_workflow_trial",
+  "bindings": {
+    "old_helper_sha256": "b26aeca55e028380b5c407c7b1c7dcd9831b14892b9bc3dcda6a10f57b290291",
+    "new_helper_sha256": "85f699c7e67ca54e112508f34408ded4a38710b3bcd242fc35f1b61484e5a33e",
+    "freeze_sha256": "0179510a36c3388e7ee17fb678f13efe040deebd153d246846b12a3c9066c255",
+    "frozen_result_sha256": "e29a552d8e56b9c9896d673b8d3209394a42a7c3c291f539759ae38e10e5f991",
+    "tube_helper_sha256": "9661a3e053759e9c3fe907c8bf08bcc42f14a302f6d77af34e5c3169df35cf68"
+  },
+  "summary": {
+    "scenes": 19,
+    "edges": 50,
+    "hypotheses": 98,
+    "paired_scenes": 5,
+    "paired_seconds": {
+      "historical": 35.564755100014736,
+      "optimized": 9.850893899987568
+    },
+    "speedup": 3.610307395561292,
+    "all_optimized_seconds": 36.37752110000292
+  },
+  "scenes": [
+    {
+      "key": [
+        "train-00",
+        "positive"
+      ],
+      "seconds": {
+        "historical": 12.631956900004297,
+        "optimized": 3.4139063999900827
+      },
+      "exact_result_parity": true,
+      "edges": 4,
+      "hypotheses": 8
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 3.745806700011599
+      },
+      "exact_result_parity": true,
+      "edges": 4,
+      "hypotheses": 8
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 3.9049939999968046
+      },
+      "exact_result_parity": true,
+      "edges": 4,
+      "hypotheses": 6
+    },
+    {
+      "key": [
+        "train-29",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 3.0914387999946484
+      },
+      "exact_result_parity": true,
+      "edges": 4,
+      "hypotheses": 8
+    },
+    {
+      "key": [
+        "train-31",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 1.4161562999943271
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 2
+    },
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "seconds": {
+        "optimized": 1.121659999989788,
+        "historical": 4.57205060000706
+      },
+      "exact_result_parity": true,
+      "edges": 4,
+      "hypotheses": 10
+    },
+    {
+      "key": [
+        "train-09",
+        "counterflow"
+      ],
+      "seconds": {
+        "historical": 7.454586599997128,
+        "optimized": 2.190380100000766
+      },
+      "exact_result_parity": true,
+      "edges": 3,
+      "hypotheses": 7
+    },
+    {
+      "key": [
+        "train-14",
+        "counterflow"
+      ],
+      "seconds": {
+        "optimized": 2.264958800005843
+      },
+      "exact_result_parity": true,
+      "edges": 3,
+      "hypotheses": 7
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "seconds": {
+        "historical": 3.553836200007936,
+        "optimized": 1.0898879000014858
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 2
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 2.0350595000054454,
+        "historical": 7.352324799998314
+      },
+      "exact_result_parity": true,
+      "edges": 3,
+      "hypotheses": 6
+    },
+    {
+      "key": [
+        "train-12",
+        "retreat"
+      ],
+      "seconds": {
+        "optimized": 0.5961854000051972
+      },
+      "exact_result_parity": true,
+      "edges": 1,
+      "hypotheses": 2
+    },
+    {
+      "key": [
+        "train-12",
+        "counterflow"
+      ],
+      "seconds": {
+        "optimized": 1.342257200012682
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 4
+    },
+    {
+      "key": [
+        "train-19",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 2.4074424999998882
+      },
+      "exact_result_parity": true,
+      "edges": 3,
+      "hypotheses": 6
+    },
+    {
+      "key": [
+        "train-19",
+        "counterflow"
+      ],
+      "seconds": {
+        "optimized": 1.459791099987342
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 4
+    },
+    {
+      "key": [
+        "train-24",
+        "positive"
+      ],
+      "seconds": {
+        "optimized": 2.4027621999994153
+      },
+      "exact_result_parity": true,
+      "edges": 3,
+      "hypotheses": 6
+    },
+    {
+      "key": [
+        "train-24",
+        "retreat"
+      ],
+      "seconds": {
+        "optimized": 0.6159861999913119
+      },
+      "exact_result_parity": true,
+      "edges": 1,
+      "hypotheses": 2
+    },
+    {
+      "key": [
+        "train-24",
+        "counterflow"
+      ],
+      "seconds": {
+        "optimized": 1.3917806000099517
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 4
+    },
+    {
+      "key": [
+        "train-29",
+        "retreat"
+      ],
+      "seconds": {
+        "optimized": 0.606171200008248
+      },
+      "exact_result_parity": true,
+      "edges": 1,
+      "hypotheses": 2
+    },
+    {
+      "key": [
+        "train-29",
+        "counterflow"
+      ],
+      "seconds": {
+        "optimized": 1.2808961999980966
+      },
+      "exact_result_parity": true,
+      "edges": 2,
+      "hypotheses": 4
+    }
+  ],
+  "method": "Same floor, grid, inputs, scorer and frozen 19 scene results. Historical transition function recovered from Git exact hash; paired 5 distinct scenes measured with fresh polygon preparation in alternating order. Full JSON result equality to frozen witness results for all optimized scenes. Timing excludes load/grid setup and includes evaluate. Single timing per arm; no new accuracy evaluation.",
+  "date": "2026-11-25",
+  "decision": "retain_exact_clearance_shortcut_and_prepared_static_floor",
+  "trial_path": "pipeline/passage/experiment/transfer_feasibility/output/tube-v1/clearance-workflow-trial.json",
+  "trial_sha256": "eda98f90a5c90e9807efbaacda21d3c1be1f2bef09124f05998969c2ad7c0a7d",
+  "historical_helper_revision": "3d4929c9",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/probe.py",
+  "focused_test_sha256": "17c92bab6d64b7a582b0c896f220b419b044ba7f4d75f39e2a62e4b0709c29bb",
+  "focused_tests_passed": 7,
+  "initial_profile": {
+    "scope": [
+      "train-05",
+      "retreat"
+    ],
+    "wall_seconds": 4.5810245,
+    "covers_seconds": 2.483,
+    "distance_seconds": 0.748,
+    "transitions_seconds": 4.189
+  },
+  "proof": "Distance to the polygon boundary is 1-Lipschitz. For two inside endpoints with clearance at least R, excess clearance balls of radii dA-R and dB-R cover the connecting segment when their sum exceeds the segment length. Every point in the segment then stays inside the floor with clearance at least R. A positive EPS guard leaves borderline segments to the original covers and distance checks. Doorway, velocity, point validity, DP order and witness re-verification are unchanged.",
+  "limits": [
+    "Single paired timing per arm for five consumed training scenes on Laptop; not a general timing guarantee or a production/Jetson benchmark.",
+    "All 19 optimized tube results exactly equal frozen JSON including witnesses; not exhaustive equivalence over arbitrary inputs. Focused tests include grazing a hole, an exterior endpoint and a long segment across an obstacle.",
+    "No new accuracy experiment, synthetic holdout or real predictions opened. Historical frozen helper hashes remain unchanged; new scientific runs must bind the current helper bytes."
+  ]
+}

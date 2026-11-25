@@ -70,8 +70,20 @@ def transitions(a,b,dt,floor,doorway):
     # invalid; the already checked point supplies clearance in that case.
     moving=dist[i,j]>EPS
     valid=np.ones(len(i),dtype=bool)
-    seg=shapely.linestrings(np.stack((a[i[moving]],b[j[moving]]),axis=1))
-    valid[moving]=shapely.covers(floor,seg)&(shapely.distance(seg,floor.boundary)>=RADIUS-EPS)
+    # Distance to a boundary is 1-Lipschitz. The clearance balls at the two
+    # endpoints cover the segment if their excess radii sum to its length.
+    # Certify only strictly safe segments; check all remaining segments exactly.
+    # Preparation indexes the unchanged polygon for repeated covers queries.
+    shapely.prepare(floor)
+    boundary=floor.boundary
+    pa,pb=shapely.points(a),shapely.points(b)
+    da,db=shapely.distance(pa,boundary),shapely.distance(pb,boundary)
+    inside_a=shapely.covers(floor,pa)&(da>=RADIUS)
+    inside_b=shapely.covers(floor,pb)&(db>=RADIUS)
+    certified=inside_a[i]&inside_b[j]&(da[i]+db[j]>=2*RADIUS+dist[i,j]+EPS)
+    check=moving&~certified
+    seg=shapely.linestrings(np.stack((a[i[check]],b[j[check]]),axis=1))
+    valid[check]=shapely.covers(floor,seg)&(shapely.distance(seg,boundary)>=RADIUS-EPS)
     return i[valid],j[valid],change[valid],dist[i[valid],j[valid]]/dt
 
 

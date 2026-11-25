@@ -1,6 +1,7 @@
+import numpy as np
 import shapely
 
-from pipeline.passage.experiment.transfer_feasibility.probe import witnesses
+from pipeline.passage.experiment.transfer_feasibility.probe import transitions, witnesses
 
 
 def test_crossing_and_same_side_are_separate_hypotheses():
@@ -28,3 +29,20 @@ def test_speed_cap_and_swept_floor_are_enforced():
     assert not witnesses(rays,floor,(-.5,.5))
     floor=shapely.box(-2,-2,2,2).difference(shapely.box(-.5,-.05,.5,.05))
     assert not witnesses([(0.,0.,0.,0.,-1.),(1.,0.,0.,0.,1.)],floor,(-1.,1.))
+
+
+def test_clearance_certificate_preserves_exact_segment_checks():
+    # Deep interior, long segment across a hole, grazing the hole, and an
+    # exterior endpoint. Compare the complete ordered transition arrays.
+    floor=shapely.box(-2,-2,2,2).difference(shapely.box(-.3,-.3,.3,.3))
+    a=np.array([[-1.,-1.],[-1.,0.],[-1.,.49],[-1.,.5],[-2.5,0.]])
+    b=np.array([[-.8,-1.],[1.,0.],[1.,.49],[1.,.5],[1.,1.]])
+    i,j,change,speed=transitions(a,b,2.,floor,(-2.,2.))
+    expected=[]
+    for u,p in enumerate(a):
+        for v,q in enumerate(b):
+            segment=shapely.LineString([p,q])
+            if np.linalg.norm(p-q)<=4.+1e-8 and floor.covers(segment) and segment.distance(floor.boundary)>=.2-1e-8:
+                expected.append((u,v,int(q[1]>0)-int(p[1]>0),np.linalg.norm(p-q)/2.))
+    assert list(zip(i,j,change,strict=True))==[x[:3] for x in expected]
+    np.testing.assert_allclose(speed,[x[3] for x in expected],rtol=0,atol=1e-12)
