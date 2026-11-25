@@ -1,0 +1,51 @@
+{
+  "prior_result": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json",
+  "prior_frames": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json",
+  "glb": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb",
+  "review_windows": [
+    [
+      106,
+      122
+    ],
+    [
+      138,
+      166
+    ],
+    [
+      210,
+      218
+    ],
+    [
+      222,
+      238
+    ]
+  ],
+  "kind": "passage_authored_sole_audit_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-authored-sole-audit-v1-result-20261125.json",
+  "landmark_result": "pipeline/passage/benchmark/receipts/transfer-authored-contact-audit-v1-result-20261125.json",
+  "output": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/sole-audit-v1-retry",
+  "method": "Re-evaluate all 181 native frames with exact prior world-space mesh hashes. Select material vertices with majority foot/ball/toe skin weights, and use a fixed 20mm floor band. Measure shared material IDs across adjacent frames, minimum and median XY speed, absence and support switching. Summarize all frozen source low-motion windows and all independent review windows. No changes to motion, rendering, or fit.",
+  "decision_rule": "Diagnostic defect candidate only if a source-selected low-motion window has at least six consecutive ticks with no near-ground vertex or six consecutive intervals with every shared near-ground vertex moving at least 0.2 m/s. Missing shared IDs are not evidence of slide. If no candidate, switch source rather than adjust this one; a candidate warrants attribution before repair. These diagnostic tolerances are not a physical contact or visual qualification gate. Preserve prior rejection.",
+  "bindings": {
+    "helper_sha256": "fc4a11cf3c77fb13020fdfd34694f82aadd8ff3305e8bae79f4135f3cf268c3e",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "fc4a11cf3c77fb13020fdfd34694f82aadd8ff3305e8bae79f4135f3cf268c3e",
+      "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json": "1bcfd3ddb91713f61161eb81087b8b9d956734c2bb07ea055f872272e32580fa",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json": "27a82a41e1eb0169c74fb8ad6f6f579a25508d7a741517e76ed86ea0ccfb8061",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb": "4fee3d9b224048b40451cdfe2730072396f6c272bf4c0664d977d2daddaec8df",
+      "pipeline/passage/benchmark/receipts/transfer-authored-contact-audit-v1-result-20261125.json": "a00a8f51113b35c305d3a4b957224f3d11edeba8a8712bd5068592dbef321811",
+      "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-review-result-20261125.json": "2824401d8654ba7534013dd15a9bb340341898d94caeddcdf55fdce9c4cf6b7f",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/experiment/contact_stepping/authored_contact_audit.py": "a982da6f45a9a0c745998ce8318adc8a5ebdff3a282b70e0b929193c52e817ff",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    }
+  },
+  "retry": {
+    "previous_freeze_sha256": "65fb0aecec4afbbbd41ab366d174d3fbc3173b11e6611300987643d5f3391650",
+    "previous_revision": "05ba964b66b17c4023ae5a78df9e2fe47b41f653",
+    "reason": "Duplicate frames keyword in summary output; no result generated. Rename summary frame count only; unchanged measurement and decision rule."
+  }
+}

@@ -1,0 +1,353 @@
+{
+  "kind": "passage_authored_sole_audit",
+  "bindings": {
+    "helper_sha256": "fc4a11cf3c77fb13020fdfd34694f82aadd8ff3305e8bae79f4135f3cf268c3e",
+    "freeze_sha256": "3089b43a59143354a2ff82b42cd36544c7086992023e990f15919aedaed54f44"
+  },
+  "decision": "diagnostic_defect_candidate",
+  "frames": 181,
+  "exact_mesh_replay": true,
+  "foot_vertex_counts": {
+    "l": 400,
+    "r": 400
+  },
+  "cache_sha256": "b06becc7a822e4853b21497aca92a39b87621709b60d6408db04728e654b3477",
+  "contacts_sha256": "530f8dbf1ec443402f8586e15d6885dd424a64c883eb6501a900a2c6870fd839",
+  "source_low_motion_windows": [
+    {
+      "side": "l",
+      "landmark": "ankle",
+      "frames": [
+        141,
+        148
+      ],
+      "frame_count": 8,
+      "min_z_m": 0.018048936501145363,
+      "max_lowest_z_m": 0.026517359539866447,
+      "no_contact_ticks": 5,
+      "longest_no_contact_ticks": 5,
+      "no_shared_intervals": 5,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "l",
+      "landmark": "ball",
+      "frames": [
+        141,
+        148
+      ],
+      "frame_count": 8,
+      "min_z_m": 0.018048936501145363,
+      "max_lowest_z_m": 0.026517359539866447,
+      "no_contact_ticks": 5,
+      "longest_no_contact_ticks": 5,
+      "no_shared_intervals": 5,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "l",
+      "landmark": "ball",
+      "frames": [
+        215,
+        225
+      ],
+      "frame_count": 11,
+      "min_z_m": 0.03026973269879818,
+      "max_lowest_z_m": 0.03398798033595085,
+      "no_contact_ticks": 11,
+      "longest_no_contact_ticks": 11,
+      "no_shared_intervals": 10,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "landmark": "ankle",
+      "frames": [
+        236,
+        242
+      ],
+      "frame_count": 7,
+      "min_z_m": 0.014871971681714058,
+      "max_lowest_z_m": 0.02064613811671734,
+      "no_contact_ticks": 1,
+      "longest_no_contact_ticks": 1,
+      "no_shared_intervals": 2,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "landmark": "ankle",
+      "frames": [
+        249,
+        257
+      ],
+      "frame_count": 9,
+      "min_z_m": 0.02407010644674301,
+      "max_lowest_z_m": 0.028349561616778374,
+      "no_contact_ticks": 9,
+      "longest_no_contact_ticks": 9,
+      "no_shared_intervals": 8,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "landmark": "ball",
+      "frames": [
+        245,
+        258
+      ],
+      "frame_count": 14,
+      "min_z_m": 0.021425718441605568,
+      "max_lowest_z_m": 0.03097185492515564,
+      "no_contact_ticks": 14,
+      "longest_no_contact_ticks": 14,
+      "no_shared_intervals": 13,
+      "longest_all_shared_sliding_intervals": 0
+    }
+  ],
+  "review_windows": [
+    {
+      "side": "l",
+      "frames": [
+        106,
+        122
+      ],
+      "frame_count": 17,
+      "min_z_m": 0.024370448663830757,
+      "max_lowest_z_m": 0.033665191382169724,
+      "no_contact_ticks": 17,
+      "longest_no_contact_ticks": 17,
+      "no_shared_intervals": 16,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "frames": [
+        106,
+        122
+      ],
+      "frame_count": 17,
+      "min_z_m": 0.030030259862542152,
+      "max_lowest_z_m": 0.060117922723293304,
+      "no_contact_ticks": 17,
+      "longest_no_contact_ticks": 17,
+      "no_shared_intervals": 16,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "l",
+      "frames": [
+        138,
+        166
+      ],
+      "frame_count": 29,
+      "min_z_m": 0.002554782200604677,
+      "max_lowest_z_m": 0.0807274729013443,
+      "no_contact_ticks": 15,
+      "longest_no_contact_ticks": 8,
+      "no_shared_intervals": 15,
+      "longest_all_shared_sliding_intervals": 3
+    },
+    {
+      "side": "r",
+      "frames": [
+        138,
+        166
+      ],
+      "frame_count": 29,
+      "min_z_m": 0.03974847123026848,
+      "max_lowest_z_m": 0.08808981627225876,
+      "no_contact_ticks": 29,
+      "longest_no_contact_ticks": 29,
+      "no_shared_intervals": 28,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "l",
+      "frames": [
+        210,
+        218
+      ],
+      "frame_count": 9,
+      "min_z_m": 0.03026973269879818,
+      "max_lowest_z_m": 0.032617371529340744,
+      "no_contact_ticks": 9,
+      "longest_no_contact_ticks": 9,
+      "no_shared_intervals": 8,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "frames": [
+        210,
+        218
+      ],
+      "frame_count": 9,
+      "min_z_m": 0.0735006034374237,
+      "max_lowest_z_m": 0.11467894166707993,
+      "no_contact_ticks": 9,
+      "longest_no_contact_ticks": 9,
+      "no_shared_intervals": 8,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "l",
+      "frames": [
+        222,
+        238
+      ],
+      "frame_count": 17,
+      "min_z_m": 0.03152158856391907,
+      "max_lowest_z_m": 0.05123090744018555,
+      "no_contact_ticks": 17,
+      "longest_no_contact_ticks": 17,
+      "no_shared_intervals": 16,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "frames": [
+        222,
+        238
+      ],
+      "frame_count": 17,
+      "min_z_m": 0.006138445343822241,
+      "max_lowest_z_m": 0.029313160106539726,
+      "no_contact_ticks": 4,
+      "longest_no_contact_ticks": 4,
+      "no_shared_intervals": 4,
+      "longest_all_shared_sliding_intervals": 5
+    }
+  ],
+  "defect_candidates": [
+    {
+      "side": "l",
+      "landmark": "ball",
+      "frames": [
+        215,
+        225
+      ],
+      "frame_count": 11,
+      "min_z_m": 0.03026973269879818,
+      "max_lowest_z_m": 0.03398798033595085,
+      "no_contact_ticks": 11,
+      "longest_no_contact_ticks": 11,
+      "no_shared_intervals": 10,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "landmark": "ankle",
+      "frames": [
+        249,
+        257
+      ],
+      "frame_count": 9,
+      "min_z_m": 0.02407010644674301,
+      "max_lowest_z_m": 0.028349561616778374,
+      "no_contact_ticks": 9,
+      "longest_no_contact_ticks": 9,
+      "no_shared_intervals": 8,
+      "longest_all_shared_sliding_intervals": 0
+    },
+    {
+      "side": "r",
+      "landmark": "ball",
+      "frames": [
+        245,
+        258
+      ],
+      "frame_count": 14,
+      "min_z_m": 0.021425718441605568,
+      "max_lowest_z_m": 0.03097185492515564,
+      "no_contact_ticks": 14,
+      "longest_no_contact_ticks": 14,
+      "no_shared_intervals": 13,
+      "longest_all_shared_sliding_intervals": 0
+    }
+  ],
+  "limits": "Near-ground skin-weighted vertices are a contact proxy, not measured pressure or original sole geometry. No visual rejection is overturned.",
+  "posthoc_rigid_floor_attribution": {
+    "method": "Read already-completed frozen mesh minima and contact cache; compare lowest foot to whole evaluated mesh, and calculate the constant downward shift necessary to bring every candidate support frame into the 20mm band without exceeding the previously used 10mm penetration limit. No rerender or parameter selection. This is post hoc diagnostic attribution, not a new frozen qualification gate.",
+    "inputs": {
+      "prior_frames": {
+        "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json",
+        "sha256": "27a82a41e1eb0169c74fb8ad6f6f579a25508d7a741517e76ed86ea0ccfb8061"
+      },
+      "contacts": {
+        "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/sole-audit-v1-retry/contacts.json",
+        "sha256": "530f8dbf1ec443402f8586e15d6885dd424a64c883eb6501a900a2c6870fd839"
+      },
+      "landmarks": {
+        "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/contact-audit-v1/landmarks.json",
+        "sha256": "be754e784cd9b62fd95ed735074962a08fbf06e0f7c0f1f68f649e06c996fded"
+      }
+    },
+    "max_abs_foot_vs_mesh_min_m": 0.0,
+    "global_mesh_floor_min_max_m": [
+      0.002554782200604677,
+      0.06366860866546631
+    ],
+    "frames_both_feet_above_20mm": 133,
+    "frames_both_feet_above_10mm": 170,
+    "max_allowed_downward_shift_m": 0.012554782200604677,
+    "min_required_downward_shift_m": 0.013987980335950851,
+    "constant_shift_feasible": false,
+    "windows": [
+      {
+        "side": "l",
+        "landmark": "ball",
+        "frames": [
+          215,
+          225
+        ],
+        "both_above_20mm_ticks": 11,
+        "mesh_floor_min_max_m": [
+          0.02054944448173046,
+          0.03179638087749481
+        ],
+        "ball_minus_sole_min_max_m": [
+          0.04593272879719734,
+          0.04691352881491184
+        ]
+      },
+      {
+        "side": "r",
+        "landmark": "ankle",
+        "frames": [
+          249,
+          257
+        ],
+        "both_above_20mm_ticks": 9,
+        "mesh_floor_min_max_m": [
+          0.02407010644674301,
+          0.028349561616778374
+        ],
+        "ball_minus_sole_min_max_m": [
+          0.041565822437405586,
+          0.043985772877931595
+        ]
+      },
+      {
+        "side": "r",
+        "landmark": "ball",
+        "frames": [
+          245,
+          258
+        ],
+        "both_above_20mm_ticks": 14,
+        "mesh_floor_min_max_m": [
+          0.021425718441605568,
+          0.02982410229742527
+        ],
+        "ball_minus_sole_min_max_m": [
+          0.041565822437405586,
+          0.04485165327787399
+        ]
+      }
+    ],
+    "limits": "The overlap deficit is only about 1.43mm at the loose 20mm band. A constant shift may reduce visible hovering, but cannot satisfy these jointly chosen diagnostic bounds exactly. Source low-motion is not a ground-contact label. Do not infer which original performer foot was loaded or that a time-varying root correction is authorized."
+  },
+  "reason": "Three low-motion landmark windows meet the frozen missing-contact candidate rule; zero meet the persistent material sliding rule. The 181 exact mesh minima match foot-weighted minima, with both feet above 20mm in 133 frames. Preserve independent rejection; do not tune this motion or open real predictions.",
+  "next": "Prefer a native mesh/contact-annotated source or source-bound ground alignment with verified physical support and no arbitrary root/time warping. Before repair, establish whether the contact gap arises from original source height, morphology, or retargeting; do not infer contact from low landmark motion alone."
+}
