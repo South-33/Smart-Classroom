@@ -1,0 +1,141 @@
+{
+  "kind": "passage_c3d_source_workflow_result",
+  "date": "2026-11-26",
+  "decision": "adopt_shared_consumed_source_decoder",
+  "motivation": "Three Notre Dame pre-score retries despite synthetic unit tests: zero-based inclusive last index, uint16 extent overflow, wrong unloaded static force calibration. Preserve actual analog wrench inputs for future COP audit.",
+  "trial": "Exact source-reader parity, independent frame/channel/metadata iteration and stance polarity tests on all seven consumed C3D files. No geometry/contact/event scores, no fresh footage, no source acquisition or production changes.",
+  "verification": {
+    "focused_tests_passed": 4,
+    "fixture_tests_skipped": 0,
+    "pytest_seconds": 1.2,
+    "points_and_corners_exact": true,
+    "vertical_force_exact_after_sign_convention": true,
+    "analog_channels_exact": true,
+    "plate_metadata_checked": true,
+    "wrong_profile_rejected": true,
+    "unloaded_notre_dame_static_rejected": true,
+    "loaded_stance_polarity_verified": true
+  },
+  "totals": {
+    "files": 7,
+    "point_frames": 6849,
+    "analog_values": 1146284,
+    "decode_seconds": 0.18530489999102429
+  },
+  "trials": [
+    {
+      "profile": "horst",
+      "path": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/static.c3d",
+      "point_frames": 102,
+      "point_markers": 62,
+      "first_frame": 1432,
+      "last_frame": 1533,
+      "point_hz": 250,
+      "analog_hz": 1000,
+      "analog_channels": 16,
+      "analog_values": 6528,
+      "decode_seconds": 0.007673499989323318,
+      "calibration_polarity": -1
+    },
+    {
+      "profile": "horst",
+      "path": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-1.c3d",
+      "point_frames": 330,
+      "point_markers": 54,
+      "first_frame": 855,
+      "last_frame": 1184,
+      "point_hz": 250,
+      "analog_hz": 1000,
+      "analog_channels": 16,
+      "analog_values": 21120,
+      "decode_seconds": 0.00921720001497306
+    },
+    {
+      "profile": "horst",
+      "path": "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-2.c3d",
+      "point_frames": 314,
+      "point_markers": 54,
+      "first_frame": 1216,
+      "last_frame": 1529,
+      "point_hz": 250,
+      "analog_hz": 1000,
+      "analog_channels": 16,
+      "analog_values": 20096,
+      "decode_seconds": 0.010199699987424538
+    },
+    {
+      "profile": "notre_dame",
+      "path": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/static.c3d",
+      "point_frames": 2201,
+      "point_markers": 57,
+      "first_frame": 0,
+      "last_frame": 2200,
+      "point_hz": 200,
+      "analog_hz": 1000,
+      "analog_channels": 36,
+      "analog_values": 396180,
+      "decode_seconds": 0.05779859999893233
+    },
+    {
+      "profile": "notre_dame",
+      "path": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/stride_1.c3d",
+      "point_frames": 645,
+      "point_markers": 49,
+      "first_frame": 0,
+      "last_frame": 644,
+      "point_hz": 200,
+      "analog_hz": 1000,
+      "analog_channels": 36,
+      "analog_values": 116100,
+      "decode_seconds": 0.01715420000255108
+    },
+    {
+      "profile": "notre_dame",
+      "path": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/turn_1.c3d",
+      "point_frames": 1256,
+      "point_markers": 49,
+      "first_frame": 0,
+      "last_frame": 1255,
+      "point_hz": 200,
+      "analog_hz": 1000,
+      "analog_channels": 36,
+      "analog_values": 226080,
+      "decode_seconds": 0.032791700010420755
+    },
+    {
+      "profile": "notre_dame",
+      "path": "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/eyes_closed_1.c3d",
+      "point_frames": 2001,
+      "point_markers": 49,
+      "first_frame": 0,
+      "last_frame": 2000,
+      "point_hz": 200,
+      "analog_hz": 1000,
+      "analog_channels": 36,
+      "analog_values": 360180,
+      "decode_seconds": 0.050469999987399206,
+      "calibration_polarity": -1
+    }
+  ],
+  "bindings": {
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-native-walk-source-v1-freeze-20261126.json": "07d15545e5a51aedfd68d26741ac10678e09c8a05f5de0e025247df6ac4fb971",
+      "pipeline/passage/experiment/contact_stepping/native_walk_source.py": "6deff99223e984bddb1af2a6894a3761265889070186e4378584ebb3c6c76561",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/static.c3d": "fe6be57589ac2c6fa94432c289dd57e23f17a6267b322ea1a4b4140eb6f4d24f",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-1.c3d": "7e0f95ce56b00c4e6dcd9a4abbfe2d3e1c4b568fa8648d3a1ebf289e6eb8ee29",
+      "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/walk-2.c3d": "f6d3599b347d87ff1d90efd8af6ba76b82d1fbc0c13fcabac04940508b8d5260",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/__init__.py": "834bab177e12bb1b5b3923ada72a2db226fcae3da3aecc18bad1b971ff2bce3f",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/c3d.py": "3d82314daefbd92f42d16df5296655db832ed8607b3c79fdcdabee4acc24e9af",
+      "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v4-freeze-20261126.json": "5a680a9f796e234bcd2829a9038af7c08ed9c6a55317b060bbe6eba34006600d",
+      "pipeline/passage/experiment/contact_stepping/notre_dame_source.py": "4708dad70ae1aa09be1b45c7142f4fe4c90674243456fdace0dc61b43558683d",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/static.c3d": "68a89313f7acd5d7f8849afb52c0316e4f78153419d0d60080050b4c29113c7b",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/stride_1.c3d": "136e13f8ce89d8695ab5802531037d63c92d2ad75cf2b8ef6842bfa6624569eb",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/turn_1.c3d": "82abb93544fb920af9c458999a455dc12aa7a798e864257d337325f682cfbc96",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/eyes_closed_1.c3d": "3243c839f6e5e47f2ca0e7788e22f4f59ef448343ec5f2bbb4719992d9cbf265",
+      "pipeline/passage/experiment/contact_stepping/c3d_source.py": "ae4f895aeb06e5cd532047ef175935a839262a5ac1cea325760c59062a9b1508",
+      "pipeline/passage/experiment/contact_stepping/test_c3d_source.py": "4521d48d6c08b14266171beaba90289bfabe1939045685d641b0a28a1d8ebb29",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "limits": "Two explicitly known formats, not universal C3D reader. Reader-parity and channel completeness, not independent physical accuracy, moment-axis interpretation or COP calibration. Historical helpers immutable. Fixture tests skip on clones without bound ignored source bytes; require four passes/no skips on Laptop before using the adapter in new experiments. Timing excludes Python startup; no claimed speedup against previous decoding."
+}
