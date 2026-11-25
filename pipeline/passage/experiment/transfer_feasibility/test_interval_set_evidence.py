@@ -3,7 +3,7 @@ from itertools import combinations
 import pytest
 import torch
 
-from pipeline.passage.experiment.transfer_feasibility.interval_set_model import (
+from pipeline.passage.experiment.transfer_feasibility.interval_set_evidence import (
     ConflictRecurrence, LogPartition, positive_sets, padded, set_scores, features,
 )
 from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, candidates

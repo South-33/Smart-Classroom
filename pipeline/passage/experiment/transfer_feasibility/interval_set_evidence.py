@@ -1,26 +1,19 @@
-"""Exact latent event-set likelihood over resource-exclusive interval proposals.
+"""Reusable exact set likelihood and evidence for resource-exclusive intervals.
 
 No cross-camera appearance or actor input. Synthetic actor credit is used
 only to define the numerator during fitting and to diagnose oracle coverage.
 Whole-clip decoding is a development test, not a streaming implementation.
 """
-import argparse
 from collections import Counter
-import json
-from pathlib import Path
-import time
 
 import numpy as np
 import torch
-from torch import nn
 
 from pipeline.passage.benchmark.track_audit_snapshot import audit_credit
 from pipeline.passage.experiment.transfer_feasibility.detector_evidence import DetectorEvidence
 from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import paths, candidates, allocate
-from pipeline.passage.experiment.transfer_feasibility.p065_rendered_control import score, publish
 from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json
 from pipeline.passage.experiment.transfer_feasibility.weak_episodes import local_episodes
-from pipeline.passage.training.source_binding import sha256_file
 
 
 LIMIT = 100_000
@@ -215,107 +208,3 @@ def prepare(f):
                            positive=positive,indices=padded(sorted(positive),len(proposals)),
                            x=torch.from_numpy(x),oracle=count))
     return result
-
-
-def fit_fold(cases,fold,settings):
-    train=[c for c in cases if c['fold']!=fold]; test=[c for c in cases if c['fold']==fold]
-    torch.manual_seed(settings['seed']+fold)
-    rows=torch.cat([c['x'] for c in train]); mean=rows.mean(0); scale=rows.std(0,unbiased=False).clamp_min(.05)
-    model=nn.Sequential(nn.Linear(rows.shape[1],64),nn.GELU(),nn.Linear(64,64),nn.GELU(),nn.Linear(64,1))
-    optimizer=torch.optim.AdamW(model.parameters(),lr=.001,weight_decay=.01)
-    rng=np.random.default_rng(settings['seed']+fold)
-    losses=[]
-    for epoch in range(settings['epochs']):
-        total=0.
-        for group in np.array_split(rng.permutation(len(train)),10):
-            optimizer.zero_grad()
-            terms=[]
-            for i in group:
-                c=train[int(i)]
-                z=model((c['x']-mean)/scale).flatten()
-                terms.append(LogPartition.apply(z,c['graph'])-torch.logsumexp(set_scores(z,c['indices']),0))
-            loss=torch.stack(terms).mean()
-            loss.backward();optimizer.step();total+=float(loss.detach())*len(group)
-        losses.append(total/len(train))
-    out=[]
-    model.eval()
-    with torch.no_grad():
-        for c in test:
-            z=model((c['x']-mean)/scale).flatten()
-            chosen=c['graph'].map(z.numpy())
-            events=[dict(direction=c['proposals'][j].direction,
-                         timestamp_ms=(c['proposals'][j].lo_ms+c['proposals'][j].hi_ms)/2,
-                         emitted_at_ms=11000.,settlement='paired') for j in chosen]
-            scored=score(dict(events=events),c['truth'],'/'.join(c['key']))
-            out.append(dict(key=list(c['key']),fold=fold,close=c['close'],truth=c['truth'],p065=c['p065'],
-                            scores=scored,events=events,selected=list(chosen),logits=z.tolist(),
-                            selected_positive=chosen in c['positive'],oracle=c['oracle']))
-    return dict(fold=fold,losses=losses,cases=out)
-
-
-def summarize(rows):
-    result={}
-    for scope in ('all','close','positive','retreat','counterflow','negative'):
-        selected=[r for r in rows if scope=='all' or (scope=='close' and r['close']) or r['key'][1]==scope]
-        result[scope]=dict(scenes=len(selected),truths=sum(len(r['truth']) for r in selected),
-                           exact=sum(r['scores']['canonical']['fp']==r['scores']['canonical']['fn']==0 for r in selected),
-                           **{arm:{metric:{k:sum(r[arm][metric][k] for r in selected) for k in ('tp','fp','fn')}
-                                   for metric in ('canonical','midpoint500')} for arm in ('p065','scores')})
-    return result
-
-
-def run(path):
-    f=json.loads(path.read_bytes());digest=sha256_file(path)
-    if sha256_file(Path(__file__))!=f['bindings']['helper_sha256']:
-        raise ValueError('helper differs')
-    for p,h in f['bindings']['files'].items():
-        if sha256_file(Path(p))!=h:
-            raise ValueError('bound input differs: '+p)
-    torch.set_num_threads(2)
-    start=time.perf_counter()
-    try:
-        cases=prepare(f)
-    except OverflowError as exc:
-        result=dict(freeze_sha256=digest,bindings=f['bindings'],decision='exact_recurrence_budget_failed',reason=str(exc))
-    else:
-        counts=dict(scenes=len(cases),proposals=sum(len(c['proposals']) for c in cases),
-                    feasible_sets=sum(c['graph'].count for c in cases),max_sets=max(c['graph'].count for c in cases),
-                    states=sum(c['graph'].states for c in cases),max_states=max(c['graph'].states for c in cases),
-                    max_events=max(c['graph'].max_events for c in cases),
-                    positive_sets=sum(len(c['positive']) for c in cases),
-                    oracle=sum(c['oracle'] for c in cases),prepare_seconds=time.perf_counter()-start)
-        print(json.dumps(counts),flush=True)
-        if counts['oracle']!=154 or counts['proposals']!=2140:
-            raise ValueError('capacity parity differs')
-        folds=[]; rows=[]
-        for fold in range(4):
-            cp=Path(f['result_path']).parent/f'fold-{fold}.json'
-            if cp.exists():
-                saved=json.loads(cp.read_bytes())
-                if saved['freeze_sha256']!=digest or saved['fold']!=fold:
-                    raise ValueError('fold checkpoint differs')
-            else:
-                saved=dict(freeze_sha256=digest,**fit_fold(cases,fold,f['settings']))
-                publish(cp,saved)
-            if {tuple(r['key']) for r in saved['cases']}!={c['key'] for c in cases if c['fold']==fold}:
-                raise ValueError('fold extent differs')
-            folds.append(dict(path=cp.as_posix(),sha256=sha256_file(cp),fold=fold,losses=saved['losses']))
-            rows.extend(saved['cases'])
-            summary=summarize(rows); print('fold',fold,json.dumps(summary['all']),flush=True)
-            # Complete all folds unless the frozen gate is already impossible.
-            total=summary['all']['scores']['canonical']; close=summary['close']['scores']['canonical']
-            remaining=160-summary['all']['truths']; remaining_close=40-summary['close']['truths']
-            if (total['tp']+remaining<130 or total['fp']>11 or close['tp']+remaining_close<32
-                    or summary['negative']['scores']['canonical']['fp']>0):
-                break
-        passed=(len(folds)==4 and total['tp']>=130 and total['fp']<=11 and close['tp']>=32
-                and summary['negative']['scores']['canonical']['fp']==0)
-        result=dict(freeze_sha256=digest,bindings=f['bindings'],tractability=counts,summary=summary,
-                    folds=folds,cases=rows,decision='structured_interval_pilot_pass' if passed else 'structured_interval_pilot_reject')
-    with Path(f['result_path']).open('x',encoding='utf-8',newline='\n') as h:
-        h.write(json.dumps(result,indent=2,allow_nan=False)+'\n')
-    print(json.dumps({k:v for k,v in result.items() if k not in ('cases','bindings','folds')},indent=2))
-
-
-if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--freeze',type=Path,required=True);run(p.parse_args().freeze)
