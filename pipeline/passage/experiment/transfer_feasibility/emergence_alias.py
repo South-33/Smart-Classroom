@@ -94,7 +94,6 @@ def run(freeze):
     base=json.loads(bound_bytes(Path(f["base_spec"]),f["bindings"]["files"][f["base_spec"]]))
     base_folder=Path(base["output_dir"])
     source_rows(base_folder,f["base_source_sha256"])
-    manifest=json.loads((base_folder/"render-manifest.json").read_bytes())
     scene,_=reference_classroom()
     door=(scene.doorway_min_x,scene.doorway_max_x)
     events=physical_events(base,door)
@@ -109,6 +108,20 @@ def run(freeze):
     result=dict(freeze_sha256=sha256_file(freeze),bindings=f["bindings"],base_events=events,
                 counterfactual_events=truth,clearance=checks,decision="reject_counterfactual_clearance")
     if checks["wall_m"]>=.20 and (checks["pair_m"] is None or checks["pair_m"]>=.40):
+        # Replay both arms with the same current renderer. The historical
+        # source used a different animation evaluator.
+        control_dir=Path(f["output"])/"control"
+        control_dir.mkdir(exist_ok=False)
+        base["output_dir"]=str(control_dir.resolve()/"render")
+        control_path=control_dir/"spec.json"
+        with control_path.open("x",encoding="utf-8",newline="\n") as stream:
+            stream.write(json.dumps(base,indent=2,allow_nan=False)+"\n")
+        _run_blender(discover_blender(),control_path)
+        base_folder=Path(base["output_dir"])
+        manifest=json.loads((base_folder/"render-manifest.json").read_bytes())
+        control_physical=validate_physical(dict(spec_sha256=sha256_file(control_path),events=events),base,manifest)
+        control_masks=validate_visible_actor_masks(base_folder,manifest)
+        control_masks.pop("visible_boxes")
         spec_path=Path(f["output"])/"spec.json"
         with spec_path.open("x",encoding="utf-8",newline="\n") as stream:
             stream.write(json.dumps(spec,indent=2,allow_nan=False)+"\n")
@@ -130,7 +143,11 @@ def run(freeze):
                            if r["actor_id"]=="first" and cv2.imread(str(root/r["path"]),cv2.IMREAD_GRAYSCALE).any()]
         rows=compare(base_folder,manifest,folder,new)
         alias=all(not r["changed_pixels"] for r in rows)
-        result.update(counterfactual_spec_sha256=sha256_file(spec_path),
+        result.update(control_spec_sha256=sha256_file(control_path),
+                      control_source_sha256=source_digest(base_folder,manifest),
+                      control_physical=control_physical,control_masks=control_masks,
+                      historical_invisibility_reproduced=visible["base"]==[["inside",i] for i in range(49,89)],
+                      counterfactual_spec_sha256=sha256_file(spec_path),
                       counterfactual_source_sha256=source_digest(folder,new),physical=physical,masks=masks,
                       visibility=visible,pixel_differences=rows,
                       exact_frames=sum(not r["changed_pixels"] for r in rows),
