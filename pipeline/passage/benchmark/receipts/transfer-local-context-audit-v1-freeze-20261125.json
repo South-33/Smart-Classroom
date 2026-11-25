@@ -1,0 +1,30 @@
+{
+  "kind": "passage_local_context_audit_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/local_context_audit.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/context-audit.json",
+  "pair_receipt": "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "bindings": {
+    "helper_sha256": "cf28d9820906e5a67afb85b7d75b7339ade97c466d5e53e40b52dc36bac2a588",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-freeze-20261125.json": "a9f4c59971a168b870bdd5f14954ac835056c1e439741e62a782456915e921bd",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "e1db7070ab1595b46bebbdbf19502c3e74e3dd04267dc2ba0ef439f06496c21b",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_model.py": "09bf6ec049f74c051de51ceb81124205506a5289a11f11c22ffab45e86c54090",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_context_audit.py": "4e7f5f550a752845c500d70725d75cb916f14c4fff09855924334f8147d901f3",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b"
+    }
+  },
+  "scope": "104 consumed training scenes, 73 previously selected incorrect links. No real predictions, no fitting, no independent validation.",
+  "method": "Use cached pair geometry only. Center rates and log width/height/area rates per native tick; velocity residual uses shared-endpoint height normalization of center rate and equal mean-square center and scale blocks. Minimum residual among all preceding/following one- or two-tick candidate pairs, and separately selected chain neighbors. Missing support remains null; compare residuals only with equal nonzero support. For every incorrect selected edge, match one correct selected same-scene same-gap edge by endpoint competitor and same-tick count L1 distance, then log-height distance, then original row order; with replacement, no feature-outcome matching. Compare lower residual, motion, scale, and overlap loss separately against control and each retained correct outgoing/incoming alternative. Report focus/counterflow/all; any strictly better correct alternative counts as optimistic rank win. Exact-retained intervention: freeze learned duplicate decisions, allow only correct temporal pairs among retained masks, unchanged max-cardinality assignment and constant 0.5 cost (as in perfect-pair control); score using same privileged root-joint settlement. Report correct selected link capacity before/after. No cutoff sweep.",
+  "gate": "Proceed to a context learner only if raw-context rank wins on at least two thirds of alternative-bearing focus errors (including unavailable and ties in denominator), exceeds each pair-only rank measure, and exact-retained intervention recovers at least 8 of the 11 extra focused TP misses with no increase in FP. Otherwise switch measurement or duplicate association as indicated by support and oracle score. This is a decision gate for the next bet, not candidate accuracy. Prior full/focus acceptance gates unchanged.",
+  "competing_explanation": "Errors may arise from incorrect duplicate collapse or cardinality-biased assignment even with adequate pair evidence; absent old logits prevents attributing selection to scores versus assignment. Exact-label retained intervention separates duplicate availability from temporal link replacement, but cannot prove observable separability."
+}
