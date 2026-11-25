@@ -1,0 +1,36 @@
+{
+  "kind": "passage_chain_clearance_regression_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/chain_clearance_regression.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/result.json",
+  "pairs": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/result.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bindings": {
+    "helper_sha256": "f3c76bd2defcef1c648c0e15f5382fa6545003d5193d07b255b478ad91bd5c1f",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/result.json": "5f6f69c2d8dc768dc21a5d771e13e5df25fb9a653f737fec8b92d66b496f920b",
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-freeze-20261125.json": "d01f1c757d2d967a76850225dc46296ce91c667b9fada3c4b5314811079207c2",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/benchmark/receipts/transfer-chain-clearance-v1-result-20261126.json": "46d40270074d98c527c0d7aee8702a7ad23eeeef9ef0d67a7c7e8439560d0b81",
+      "pipeline/passage/experiment/transfer_feasibility/chain_clearance.py": "0e30332666a179102f609d791f169915f119e3c6e79ad1206bb8116cec4722bf",
+      "pipeline/passage/experiment/transfer_feasibility/joint_count_hypotheses.py": "600d5059484e6a366607617e641c2eeb8ad70d87240f381d74d92e4bee6ee851",
+      "pipeline/passage/experiment/transfer_feasibility/presence_settlement_audit.py": "bea5c7f45805f21fb78ebad2ac08187f55795387486a5ced2c7c891ea6812e84",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/experiment/transfer_feasibility/test_chain_clearance_regression.py": "cdda63e8ed44aaec3362e2ffb75f17276e0134bec952ea7e7db77c0bafe6d459"
+    }
+  },
+  "scope": "All 78 remaining consumed training scenes in local-pair folds 1-3, 120 events. Exclude the 26 fold-0 development scenes. Frozen weaker pair-only local groups, held-family clearance logits, no new perception or fit.",
+  "target": "Test generalization of the chain clearance mechanism beyond deciding development graphs, targeting fragmentation-related misses (historical 17 close misses, recovery unproven). Competing explanation: weak grouping allows bridges between unrelated people or retreat false events.",
+  "method": "Same anonymous role/time/clearance graph and same max-cardinality/min-gap/lex objective for both arms; old individual endpoint eligibility versus delayed same-role run clearance. Exact enumeration, direction and timestamp +/-500ms settled score, ownership only after selection. Audit joint count feasibility and privileged best TP at maximal cardinality.",
+  "gate": "At least +3 TP overall, no overall FP increase, no counterflow TP loss or FP increase, zero standalone-negative FP. Pass only earns further stack testing; failure reject standalone settlement repair on these weaker partitions and diagnose losses. No parameter sweep.",
+  "limits": "Consumed synthetic sources, not independent validation or P065 comparison. Weaker grouping than preceding presence-aware arm. Full clip offline small-graph solver; no realistic true returns, long continuous occupied negatives, or real scores.",
+  "revision": "2f5f763658becb17ecb734b89f5e67344328cf9c"
+}

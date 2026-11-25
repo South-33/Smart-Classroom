@@ -1,0 +1,1055 @@
+{
+  "kind": "passage_chain_clearance_regression_v1_result",
+  "date": "2026-11-26",
+  "decision": "failed_negative_gate",
+  "reason": "Chain-aware clearance recovers five true events overall and three counterflow events on additional consumed pair-only groups with unchanged aggregate FP. But eight standalone-negative FP remain. Exact local link repair removes most negative FP, not all; delayed clearance itself adds three FP and no TP under both repaired partitions. Reject chain clearance as standalone repair and do not advance the full stack on this evidence.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-chain-clearance-regression-v1-freeze-20261126.json",
+  "freeze_sha256": "bf5a248963d0a481c910ac70616406c3aa1c900809de7a71ebfb562825794e9b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/result.json",
+  "result_sha256": "d8f8e5539a992e2b03116ccfef2a4feed1d49ee5617fd4b8f3ac7b71180bed18",
+  "helper_revision": "2f5f763658becb17ecb734b89f5e67344328cf9c",
+  "helper_sha256": "f3c76bd2defcef1c648c0e15f5382fa6545003d5193d07b255b478ad91bd5c1f",
+  "scope": "All 78 remaining consumed training scenes in local-pair folds 1-3, 120 events. Exclude the 26 fold-0 development scenes. Frozen weaker pair-only local groups, held-family clearance logits, no new perception or fit.",
+  "summary": {
+    "all": {
+      "scenes": 78,
+      "truth_possible_max": 71,
+      "oracle_best_tp": 115,
+      "old": {
+        "tp": 100,
+        "fp": 18,
+        "fn": 20,
+        "correct_links": 77,
+        "wrong_links": 41,
+        "count_exact": 55
+      },
+      "new": {
+        "tp": 105,
+        "fp": 18,
+        "fn": 15,
+        "correct_links": 82,
+        "wrong_links": 41,
+        "count_exact": 59
+      }
+    },
+    "focus": {
+      "scenes": 54,
+      "truth_possible_max": 50,
+      "oracle_best_tp": 71,
+      "old": {
+        "tp": 65,
+        "fp": 17,
+        "fn": 7,
+        "correct_links": 49,
+        "wrong_links": 33,
+        "count_exact": 39
+      },
+      "new": {
+        "tp": 67,
+        "fp": 17,
+        "fn": 5,
+        "correct_links": 51,
+        "wrong_links": 33,
+        "count_exact": 40
+      }
+    },
+    "counterflow": {
+      "scenes": 24,
+      "truth_possible_max": 21,
+      "oracle_best_tp": 44,
+      "old": {
+        "tp": 35,
+        "fp": 1,
+        "fn": 13,
+        "correct_links": 28,
+        "wrong_links": 8,
+        "count_exact": 16
+      },
+      "new": {
+        "tp": 38,
+        "fp": 1,
+        "fn": 10,
+        "correct_links": 31,
+        "wrong_links": 8,
+        "count_exact": 19
+      }
+    },
+    "negative": {
+      "scenes": 6,
+      "truth_possible_max": 4,
+      "oracle_best_tp": 0,
+      "old": {
+        "tp": 0,
+        "fp": 8,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 8,
+        "count_exact": 2
+      },
+      "new": {
+        "tp": 0,
+        "fp": 8,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 8,
+        "count_exact": 2
+      }
+    },
+    "positive": {
+      "scenes": 24,
+      "truth_possible_max": 23,
+      "oracle_best_tp": 47,
+      "old": {
+        "tp": 43,
+        "fp": 2,
+        "fn": 5,
+        "correct_links": 32,
+        "wrong_links": 13,
+        "count_exact": 19
+      },
+      "new": {
+        "tp": 45,
+        "fp": 2,
+        "fn": 3,
+        "correct_links": 34,
+        "wrong_links": 13,
+        "count_exact": 20
+      }
+    },
+    "retreat": {
+      "scenes": 24,
+      "truth_possible_max": 23,
+      "oracle_best_tp": 24,
+      "old": {
+        "tp": 22,
+        "fp": 7,
+        "fn": 2,
+        "correct_links": 17,
+        "wrong_links": 12,
+        "count_exact": 18
+      },
+      "new": {
+        "tp": 22,
+        "fp": 7,
+        "fn": 2,
+        "correct_links": 17,
+        "wrong_links": 12,
+        "count_exact": 18
+      }
+    }
+  },
+  "localization": [
+    {
+      "key": [
+        "train-01",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-05",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 2
+    },
+    {
+      "key": [
+        "train-17",
+        "retreat"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-02",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 2
+    },
+    {
+      "key": [
+        "train-06",
+        "positive"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 2
+    },
+    {
+      "key": [
+        "train-18",
+        "positive"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 2
+    },
+    {
+      "key": [
+        "train-18",
+        "retreat"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-30",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-negative-02",
+        "negative"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 0
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 0
+    },
+    {
+      "key": [
+        "train-03",
+        "retreat"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-23",
+        "retreat"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 3,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-31",
+        "positive"
+      ],
+      "old": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "truth_possible_max": false,
+      "oracle_best_tp": 1
+    },
+    {
+      "key": [
+        "train-negative-03",
+        "negative"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 0
+    },
+    {
+      "key": [
+        "train-negative-07",
+        "negative"
+      ],
+      "old": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "new": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": false
+      },
+      "truth_possible_max": true,
+      "oracle_best_tp": 0
+    }
+  ],
+  "privileged_grouping_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/privileged-grouping-audit.json",
+    "sha256": "4fa748855741fa8db2b458b43bff1a53801e09f1d9945ab8ea7bf33f48c2a849",
+    "method": "Post-result privileged diagnostic, not candidate selection. Replay all 78 original cases exactly. Replace released temporal links with exact positive labels, then replace all retained temporal links with exact positive labels; unchanged duplicate drops, mask rows, clearance, cover objective and event scoring. Every pair cache checked by receipt hash. No truth used in anonymous settlement.",
+    "summary": {
+      "original": {
+        "all": {
+          "scenes": 78,
+          "truth_possible_max": 71,
+          "oracle_best_tp": 115,
+          "old": {
+            "tp": 100,
+            "fp": 18,
+            "fn": 20,
+            "correct_links": 77,
+            "wrong_links": 41,
+            "count_exact": 55
+          },
+          "new": {
+            "tp": 105,
+            "fp": 18,
+            "fn": 15,
+            "correct_links": 82,
+            "wrong_links": 41,
+            "count_exact": 59
+          }
+        },
+        "focus": {
+          "scenes": 54,
+          "truth_possible_max": 50,
+          "oracle_best_tp": 71,
+          "old": {
+            "tp": 65,
+            "fp": 17,
+            "fn": 7,
+            "correct_links": 49,
+            "wrong_links": 33,
+            "count_exact": 39
+          },
+          "new": {
+            "tp": 67,
+            "fp": 17,
+            "fn": 5,
+            "correct_links": 51,
+            "wrong_links": 33,
+            "count_exact": 40
+          }
+        },
+        "counterflow": {
+          "scenes": 24,
+          "truth_possible_max": 21,
+          "oracle_best_tp": 44,
+          "old": {
+            "tp": 35,
+            "fp": 1,
+            "fn": 13,
+            "correct_links": 28,
+            "wrong_links": 8,
+            "count_exact": 16
+          },
+          "new": {
+            "tp": 38,
+            "fp": 1,
+            "fn": 10,
+            "correct_links": 31,
+            "wrong_links": 8,
+            "count_exact": 19
+          }
+        },
+        "negative": {
+          "scenes": 6,
+          "truth_possible_max": 4,
+          "oracle_best_tp": 0,
+          "old": {
+            "tp": 0,
+            "fp": 8,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 8,
+            "count_exact": 2
+          },
+          "new": {
+            "tp": 0,
+            "fp": 8,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 8,
+            "count_exact": 2
+          }
+        },
+        "positive": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 47,
+          "old": {
+            "tp": 43,
+            "fp": 2,
+            "fn": 5,
+            "correct_links": 32,
+            "wrong_links": 13,
+            "count_exact": 19
+          },
+          "new": {
+            "tp": 45,
+            "fp": 2,
+            "fn": 3,
+            "correct_links": 34,
+            "wrong_links": 13,
+            "count_exact": 20
+          }
+        },
+        "retreat": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 24,
+          "old": {
+            "tp": 22,
+            "fp": 7,
+            "fn": 2,
+            "correct_links": 17,
+            "wrong_links": 12,
+            "count_exact": 18
+          },
+          "new": {
+            "tp": 22,
+            "fp": 7,
+            "fn": 2,
+            "correct_links": 17,
+            "wrong_links": 12,
+            "count_exact": 18
+          }
+        }
+      },
+      "scoped_exact": {
+        "all": {
+          "scenes": 78,
+          "truth_possible_max": 72,
+          "oracle_best_tp": 112,
+          "old": {
+            "tp": 104,
+            "fp": 7,
+            "fn": 16,
+            "correct_links": 84,
+            "wrong_links": 27,
+            "count_exact": 65
+          },
+          "new": {
+            "tp": 104,
+            "fp": 10,
+            "fn": 16,
+            "correct_links": 84,
+            "wrong_links": 30,
+            "count_exact": 65
+          }
+        },
+        "focus": {
+          "scenes": 54,
+          "truth_possible_max": 51,
+          "oracle_best_tp": 70,
+          "old": {
+            "tp": 67,
+            "fp": 7,
+            "fn": 5,
+            "correct_links": 50,
+            "wrong_links": 24,
+            "count_exact": 47
+          },
+          "new": {
+            "tp": 67,
+            "fp": 9,
+            "fn": 5,
+            "correct_links": 50,
+            "wrong_links": 26,
+            "count_exact": 46
+          }
+        },
+        "counterflow": {
+          "scenes": 24,
+          "truth_possible_max": 21,
+          "oracle_best_tp": 42,
+          "old": {
+            "tp": 37,
+            "fp": 0,
+            "fn": 11,
+            "correct_links": 34,
+            "wrong_links": 3,
+            "count_exact": 18
+          },
+          "new": {
+            "tp": 37,
+            "fp": 1,
+            "fn": 11,
+            "correct_links": 34,
+            "wrong_links": 4,
+            "count_exact": 19
+          }
+        },
+        "negative": {
+          "scenes": 6,
+          "truth_possible_max": 5,
+          "oracle_best_tp": 0,
+          "old": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": 4
+          },
+          "new": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": 4
+          }
+        },
+        "positive": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 47,
+          "old": {
+            "tp": 45,
+            "fp": 2,
+            "fn": 3,
+            "correct_links": 33,
+            "wrong_links": 14,
+            "count_exact": 21
+          },
+          "new": {
+            "tp": 46,
+            "fp": 2,
+            "fn": 2,
+            "correct_links": 34,
+            "wrong_links": 14,
+            "count_exact": 21
+          }
+        },
+        "retreat": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 23,
+          "old": {
+            "tp": 22,
+            "fp": 3,
+            "fn": 2,
+            "correct_links": 17,
+            "wrong_links": 8,
+            "count_exact": 22
+          },
+          "new": {
+            "tp": 21,
+            "fp": 5,
+            "fn": 3,
+            "correct_links": 16,
+            "wrong_links": 10,
+            "count_exact": 21
+          }
+        }
+      },
+      "all_exact": {
+        "all": {
+          "scenes": 78,
+          "truth_possible_max": 73,
+          "oracle_best_tp": 116,
+          "old": {
+            "tp": 107,
+            "fp": 7,
+            "fn": 13,
+            "correct_links": 88,
+            "wrong_links": 26,
+            "count_exact": 66
+          },
+          "new": {
+            "tp": 107,
+            "fp": 10,
+            "fn": 13,
+            "correct_links": 88,
+            "wrong_links": 29,
+            "count_exact": 66
+          }
+        },
+        "focus": {
+          "scenes": 54,
+          "truth_possible_max": 50,
+          "oracle_best_tp": 70,
+          "old": {
+            "tp": 68,
+            "fp": 5,
+            "fn": 4,
+            "correct_links": 50,
+            "wrong_links": 23,
+            "count_exact": 48
+          },
+          "new": {
+            "tp": 68,
+            "fp": 7,
+            "fn": 4,
+            "correct_links": 50,
+            "wrong_links": 25,
+            "count_exact": 47
+          }
+        },
+        "counterflow": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 46,
+          "old": {
+            "tp": 39,
+            "fp": 2,
+            "fn": 9,
+            "correct_links": 38,
+            "wrong_links": 3,
+            "count_exact": 18
+          },
+          "new": {
+            "tp": 39,
+            "fp": 3,
+            "fn": 9,
+            "correct_links": 38,
+            "wrong_links": 4,
+            "count_exact": 19
+          }
+        },
+        "negative": {
+          "scenes": 6,
+          "truth_possible_max": 5,
+          "oracle_best_tp": 0,
+          "old": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 1,
+            "count_exact": 5
+          },
+          "new": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 1,
+            "count_exact": 5
+          }
+        },
+        "positive": {
+          "scenes": 24,
+          "truth_possible_max": 23,
+          "oracle_best_tp": 47,
+          "old": {
+            "tp": 45,
+            "fp": 2,
+            "fn": 3,
+            "correct_links": 33,
+            "wrong_links": 14,
+            "count_exact": 21
+          },
+          "new": {
+            "tp": 46,
+            "fp": 2,
+            "fn": 2,
+            "correct_links": 34,
+            "wrong_links": 14,
+            "count_exact": 21
+          }
+        },
+        "retreat": {
+          "scenes": 24,
+          "truth_possible_max": 22,
+          "oracle_best_tp": 23,
+          "old": {
+            "tp": 23,
+            "fp": 2,
+            "fn": 1,
+            "correct_links": 17,
+            "wrong_links": 8,
+            "count_exact": 22
+          },
+          "new": {
+            "tp": 22,
+            "fp": 4,
+            "fn": 2,
+            "correct_links": 16,
+            "wrong_links": 10,
+            "count_exact": 21
+          }
+        }
+      }
+    },
+    "negative_cases": [
+      {
+        "key": [
+          "train-negative-01",
+          "negative"
+        ],
+        "original": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "scoped_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "all_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        }
+      },
+      {
+        "key": [
+          "train-negative-05",
+          "negative"
+        ],
+        "original": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "scoped_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "all_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        }
+      },
+      {
+        "key": [
+          "train-negative-02",
+          "negative"
+        ],
+        "original": {
+          "fp": 3,
+          "truth_possible_max": false
+        },
+        "scoped_exact": {
+          "fp": 1,
+          "truth_possible_max": false
+        },
+        "all_exact": {
+          "fp": 1,
+          "truth_possible_max": false
+        }
+      },
+      {
+        "key": [
+          "train-negative-06",
+          "negative"
+        ],
+        "original": {
+          "fp": 2,
+          "truth_possible_max": false
+        },
+        "scoped_exact": {
+          "fp": 1,
+          "truth_possible_max": true
+        },
+        "all_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        }
+      },
+      {
+        "key": [
+          "train-negative-03",
+          "negative"
+        ],
+        "original": {
+          "fp": 1,
+          "truth_possible_max": true
+        },
+        "scoped_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "all_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        }
+      },
+      {
+        "key": [
+          "train-negative-07",
+          "negative"
+        ],
+        "original": {
+          "fp": 2,
+          "truth_possible_max": true
+        },
+        "scoped_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        },
+        "all_exact": {
+          "fp": 0,
+          "truth_possible_max": true
+        }
+      }
+    ]
+  },
+  "verification": "Two focused tests passed, strict seal with 16 bound files, guarded run, strict verify, all 78 original graphs reproduced exactly by privileged audit, source pair caches checked with receipt hashes. Post-result audit used truth only for privileged exact temporal grouping and scoring; duplicate drops unchanged.",
+  "limits": "Consumed synthetic sources, not independent validation or P065 comparison. Weaker grouping than preceding presence-aware arm. Full clip offline small-graph solver; no realistic true returns, long continuous occupied negatives, or real scores.",
+  "next_action": "Keep exact chain reference as capacity diagnostic, not candidate. Localize train-negative-02 residual forced transfer after exact retained link repair and the three added FP on exact-link partitions; separate duplicate/missing observation and cross-role graph ambiguity. A distinct observable cue must break the negative/transfer ambiguity before another complete-stack fit. Do not sweep clearance thresholds or advance to real evaluation. Continue fresh blind coverage before archive expiry."
+}
