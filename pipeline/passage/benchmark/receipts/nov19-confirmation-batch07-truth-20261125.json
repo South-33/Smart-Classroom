@@ -1,0 +1,124 @@
+{
+  "kind": "passage_nov19_confirmation_batch07_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_negatives_defer_first_tail",
+  "selection": "Next two chronological geometry-present Nov 19 recordings from frozen clock cohort. No prediction/activity selection.",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov19_confirmation_batch07_20261125.json",
+  "manifest_sha256": "2385019b7832f78627fadf316966ef69f960db8e9229c368f61bb2820f5c56df",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "e19e5ad57eca5c5d9264745e24148c5dd9c65eba536ca1ece0263f2d7652614a",
+  "sessions": [
+    {
+      "session": "20261119_103758_d8f07b44",
+      "review_sha256": "1d1c94c4e9487490393c6c9f370b00e46ba42c577890339840df0775332e50cb",
+      "safe_inspection_sha256": "537816cb2de1233eec4f6f4ee10b800250422588bd1f4cdcec11b0ab69ea2f24",
+      "review_media_sha256": "5ab1545b00fe4a76a1b2eb810cc9781e5f811a1180b0a9c2a442fc2596446bab",
+      "source_timing_sha256": "85e6e6e1fc8e52c083b51808fa9917ff76c81f424745f731b37ad5c3a9aa5649",
+      "source_frames": 3088,
+      "source_elapsed_seconds": 201.702206,
+      "inspected_source_frame_bounds": [
+        1,
+        3045
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 3,
+      "minimum_measured_source_fps": 15.304740891133337,
+      "independent_inspected_source_frame_bounds": [
+        1,
+        3084
+      ],
+      "deferred_tail_source_frame_bounds": [
+        3046,
+        3084
+      ],
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_103758_d8f07b44_blind.json",
+      "truth_sha256": "63fbd25987701eae4475e15f50858c4856df28ca5284e24d8242806ae404003a",
+      "labeled_media_seconds": 203.0,
+      "recorded_timestamp_span_seconds": 203.058,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "639e2bb4df2fece343aaa82360a9e94a1e0390853ccf3338c183e2db8b161d22",
+        "camera_B.samples.jsonl.gz": "ed6ec8550f5cb6cb37f653db6d8f38fc44be532b91bd7f37f8b5790f6865de64",
+        "report.json": "522b0dc462aac5a281fb91e466c529c0f816e4aa3c908178f58d5491c8b62127"
+      },
+      "boundary_sheet_sha256": "df0c5e144ed2f88f044bb015fcf40ee2ddfdc41c22ac21a54dc9c17a171f3a0e",
+      "calibrated_exposure_eligible": false
+    },
+    {
+      "session": "20261119_105042_633e59cf",
+      "review_sha256": "97e321372c52d58b191c44c67a05ac3059d7cd0b98382c5fa5e680d8bd0ccbba",
+      "safe_inspection_sha256": "9d6967de17159378aa11c0b0866d68db8914b33b7b71403eb5d01cd8048f567e",
+      "review_media_sha256": "21580d13c10dd220c419e183c6f948c42b8ccdc2ccc568cbcdd7813be0e07119",
+      "source_timing_sha256": "a7d0b01ea248c213f59190282228f66a15e794c03d2632523fe486f9b3821780",
+      "source_frames": 4497,
+      "source_elapsed_seconds": 299.839818,
+      "inspected_source_frame_bounds": [
+        1,
+        4494
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 4,
+      "minimum_measured_source_fps": 14.994672922326815,
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_105042_633e59cf_blind.json",
+      "truth_sha256": "6dc2b0e3c162eb8d614c81e68d66a6eb4cc09d4b26ce926385fa46917736f6ae",
+      "labeled_media_seconds": 299.6,
+      "recorded_timestamp_span_seconds": 299.729,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "d5a60bdff9f08fdc6cf1fd3e32cab3c2889e3929b881bf866e0f898406708797",
+        "camera_B.samples.jsonl.gz": "70e23c75d6e18db88efcff488bfa5a04877b39feaba841eceffb99da8b5504a2",
+        "report.json": "6e28706fcf3dd66492d3898af52d690b42eb673590234947f8228005e65a2ce4"
+      },
+      "boundary_sheet_sha256": "b84257cac23814485b9a032f34630e4501c65a9bc93edcbd806d540b2cc460f1",
+      "calibrated_exposure_eligible": true
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 502.6
+  },
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261119_103758_d8f07b44",
+      "kind": "corridor_passby",
+      "start_frame": 504,
+      "end_frame": 538
+    },
+    {
+      "session": "20261119_103758_d8f07b44",
+      "kind": "corridor_passby",
+      "start_frame": 1985,
+      "end_frame": 2026
+    },
+    {
+      "session": "20261119_105042_633e59cf",
+      "kind": "corridor_passby",
+      "start_frame": 991,
+      "end_frame": 1036
+    },
+    {
+      "session": "20261119_105042_633e59cf",
+      "kind": "corridor_passby",
+      "start_frame": 1884,
+      "end_frame": 1936
+    },
+    {
+      "session": "20261119_105042_633e59cf",
+      "kind": "corridor_passby",
+      "start_frame": 3493,
+      "end_frame": 3534
+    },
+    {
+      "session": "20261119_105042_633e59cf",
+      "kind": "corridor_passby",
+      "start_frame": 3939,
+      "end_frame": 3999
+    }
+  ],
+  "limits": [
+    "Independent reviews found no crossings. Coordinator deferred F3046-3084 in first recording because corridor movement continues at the boundary; all frames outside the saved bounds remain uncertified. No predictions opened.",
+    "First recording nominal labeled media 203.0s and recorded timestamp span 203.058s exceed recorder elapsed 201.702206s despite tail exclusion; retain bounded frame truth but exclude calibrated exposure. Second has consistent span within source extent. Quiet media is not all targeted hard-negative exposure. No confirmed attended instructional day."
+  ]
+}
