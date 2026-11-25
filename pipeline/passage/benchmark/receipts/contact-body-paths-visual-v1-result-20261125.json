@@ -1,0 +1,149 @@
+{
+  "kind": "passage_contact_body_paths_visual_v1_result",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "All four independent gait verdicts fail the frozen visual gate despite exact geometry and mesh replay; no installed-camera source qualification or fit authorized.",
+  "freeze_sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a",
+  "review_manifest_sha256": "78a6c01bfe449e66b9c02d6fcefefdaa6c4a0f3e2dc37ccbcf6228e74f7c9385",
+  "inspection_result_sha256": "c1a892572fdd2a598ffb242e7f16043c58cf2f59c1a0f9b9860a16a43823d887",
+  "verified_cases": 4,
+  "passing_cases": 0,
+  "new_reviews_on_verification": 0,
+  "cases": [
+    {
+      "id": "clip-1",
+      "motion": "return-45cm",
+      "actor": "second",
+      "expected_turn": "credible",
+      "gate_pass": false,
+      "failed_checks": [
+        "stationary_end",
+        "start_stop_transition",
+        "turn_gait",
+        "visible_defects"
+      ],
+      "receipt_path": "pipeline/passage/review/output/contact-body-paths-visual-v1/clip-1/receipt.json",
+      "receipt_sha256": "c33fe665fe8687a8e49e2a67db42871c0a1ca4659af8ea6190ce43874d24248c",
+      "events_sha256": "76a5460f537076308936268663a568777a236b9dc0da591acf826a25eb0b3d8b",
+      "invocation_sha256": "edde78e0db461470c6861d35244a045e7ea6da3f39ae388361a2a41239f0a8f2",
+      "video_sha256": "23c45adb5829f43d45cf26cd1e5bc1d1f30da46b840977ff8450ae5eb45c7d23",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The video review.mp4 was inspected in its entirety (source ticks F001 to F085). Both feet and their ground contact areas are completely visible within frame throughout the clip, though the tracking camera and featureless neutral floor prevent measuring exact foot sliding. \n\n- Initial stationary pose (F001\u2013F017): Credible. The mannequin maintains a stable, natural standing posture with both feet grounded.\n- Final stationary pose (F057\u2013F085): Implausible. The character abruptly freezes mid-stride with the trailing right heel raised and body tilted forward, remaining statically locked rather than coming to a balanced rest.\n- Start and stop transitions: Implausible. While the initial turn to walk begins smoothly (~F021\u2013F029), there is an extreme discontinuous pop/teleportation artifact at ~F037\u2013F045 (snapping into a front-facing pose at F041 before snapping back at F045), followed by an abrupt, un-damped halt into the frozen stride pose around F053\u2013F057.\n- Direction reversal (turn_gait): Not applicable. The mannequin initiates motion to its left and continues along that heading; no direction reversal occurs.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "implausible",
+        "stationary_start": "credible",
+        "turn_gait": "not_applicable",
+        "visible_defects": [
+          "Discontinuous pose jump / glitch between F037 and F045 (mannequin snaps forward into a symmetrical stance at F041 before snapping back at F045)",
+          "Abrupt motion freeze mid-stride between F053/F057 and F085 with rear heel suspended off the ground"
+        ]
+      }
+    },
+    {
+      "id": "clip-2",
+      "motion": "retreat",
+      "actor": "first",
+      "expected_turn": "not_applicable",
+      "gate_pass": false,
+      "failed_checks": [
+        "start_stop_transition",
+        "visible_defects"
+      ],
+      "receipt_path": "pipeline/passage/review/output/contact-body-paths-visual-v1/clip-2/receipt.json",
+      "receipt_sha256": "f3d2c4b5ba0414fc4fbc13ad5f63375753d4acc2970bdbfc2c25f87a18137b11",
+      "events_sha256": "d8cf0829a4da176ff83386fca589ba90ce04eb5f7eeae085d135c3f2b7cd5788",
+      "invocation_sha256": "db91e927baae9e6bb9c272d4f54da9fbfaba151b64773f3b90c15b0272c61d96",
+      "video_sha256": "2cb953c44a7a4e9da0c24869cbc63a5c14809adb957ab12d5c6fdd28ae9f22cd",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The synthetic inspection view tracks the mannequin in XY over a featureless neutral floor, meaning exact foot sliding and world-space translation cannot be determined, nor can crossing truth or installed-camera observability be inferred. Visible behavior shows: (1) Initial stationary pose (F 001-F 009) and final stationary pose (F 045-F 085) are credible, balanced standing postures. (2) Both feet and ground contact points are completely visible throughout the video. (3) Between F 013 and F 041, the mannequin exhibits upper body movement (knee flexion, arm reaching, torso twitch) but never initiates a walking gait, leg stride, or foot lift, making the walking start/stop transition implausible. (4) No direction reversal occurs in the clip.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "credible",
+        "stationary_start": "credible",
+        "turn_gait": "not_applicable",
+        "visible_defects": [
+          "Absence of walking gait or stepping cycle: both feet remain stationary in a fixed stance with zero swing/stance phase throughout the entire motion [F 001-F 085]",
+          "Abrupt knee flexion and forward torso dip without stepping [F 013-F 017]",
+          "Isolated left arm reach/jerk forward and retraction uncoordinated with lower body [F 017-F 025]",
+          "Secondary knee dip and twitch before settling back into static standing [F 037-F 041]"
+        ]
+      }
+    },
+    {
+      "id": "clip-3",
+      "motion": "return-25cm",
+      "actor": "second",
+      "expected_turn": "credible",
+      "gate_pass": false,
+      "failed_checks": [
+        "stationary_end",
+        "start_stop_transition",
+        "turn_gait",
+        "visible_defects"
+      ],
+      "receipt_path": "pipeline/passage/review/output/contact-body-paths-visual-v1/clip-3/receipt.json",
+      "receipt_sha256": "10c1adca5e626c96ca68e6aab92ed6bf1e17c6fd95f03cb2498e104a80906f19",
+      "events_sha256": "d3d23a1608a815ebcffe5bb87d55ce3808ea418d1eb271a904b2be8c13ca2c96",
+      "invocation_sha256": "0b9d0bd9d5c63677c05fa12a0008d292acd53388c65ca7aa49123f6301fbc762",
+      "video_sha256": "5305037b91fd6c0998438189bc0a806f929027c6bf7d96407f0a3b830592a73b",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The synthetic inspection clip was reviewed in full from F 001 through F 085:\n\n1. Initial Stationary Pose (F 001 - F 021): Credible. The mannequin maintains a natural, balanced standing posture with feet planted and realistic weight distribution.\n2. Final Stationary Pose (F 057 - F 085): Implausible. The character freezes rigidly in an unstable mid-stride split stance with knees bent and the rear (left) heel raised off the ground.\n3. Start and Stop Transitions: Implausible. The initiation of walking transitions into severe orientation glitches (F 029 - F 049), and the stop transition (F 053 - F 057) is an instantaneous freeze with no deceleration, settling, or inertia.\n4. Direction Reversal / Turn Gait: Not applicable. The character walks in a single overall direction without attempting or executing a direction reversal.\n5. Feet and Ground Contact: Both feet remain fully visible in frame across the entire clip. However, because the tracking camera translates with the subject over a featureless neutral floor, exact foot sliding/slippage cannot be established.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "implausible",
+        "stationary_start": "credible",
+        "turn_gait": "not_applicable",
+        "visible_defects": [
+          "Erratic yaw snapping and orientation oscillation (approx. F 033 - F 049)",
+          "Instantaneous stop transition lacking deceleration or settling (approx. F 053 - F 057)",
+          "Unnatural final stationary pose frozen rigidly in dynamic mid-stride (approx. F 057 - F 085)"
+        ]
+      }
+    },
+    {
+      "id": "clip-4",
+      "motion": "retreat",
+      "actor": "second",
+      "expected_turn": "credible",
+      "gate_pass": false,
+      "failed_checks": [
+        "stationary_end",
+        "start_stop_transition",
+        "turn_gait",
+        "visible_defects"
+      ],
+      "receipt_path": "pipeline/passage/review/output/contact-body-paths-visual-v1/clip-4/receipt.json",
+      "receipt_sha256": "3acdd62a3796fde707ecda63b2d44d9b9baa20c5b7217bfe872138a27910efba",
+      "events_sha256": "18b12819c2ada4a10c0b9fe3b0efb5c88a05ca4a285447f9037d14c6f24992bc",
+      "invocation_sha256": "13b6171acb0b87342ef9c76595235a254ed6cb865fc9979727faafe4f4d7b207",
+      "video_sha256": "a4354532be849452a64f1d58ea310a53ee02be991f6ddf3ae035f674368cc54b",
+      "native_video_calls": 1,
+      "review": {
+        "feet_contact_visible": "complete",
+        "notes": "The synthetic motion sequence displays severe kinematic defects, including a prominent pose-teleportation pop during the start transition and an abrupt freeze mid-stride leading into an implausible final stationary posture.\n\n1. Initial Stationary Pose (F 001 - F 021): Credible\nThe mannequin stands upright in a natural, balanced, forward-facing stance. Both feet remain planted firmly on the floor.\n\n2. Walking Start and Stop Transitions: Implausible\n- Start Transition (F 021 - F 045): The mannequin initiates a turn towards the right, but experiences an instantaneous frame pop / teleportation glitch at F 037, snapping back to the initial front-facing stance before snapping back into profile at F 041.\n- Stop Transition (F 045 - F 049): Motion halts instantly mid-step with zero deceleration or transition steps.\n\n3. Final Stationary Pose (F 049 - F 085): Implausible\nThe mannequin remains completely frozen in an active, dynamic walking stride (one leg forward with knee bent, trailing leg extended, torso tilted forward, arms suspended mid-swing) rather than settling into a stable resting posture.\n\n4. Direction Reversal (turn_gait): Not Applicable\nThe clip contains no direction reversal motion.\n\n5. Ground Contact & Observability:\nBoth feet and their contact with the ground plane remain completely visible throughout the entire clip. While tracking over a neutral floor prevents measuring micro-slippage, the macro-level defects (teleportation pop and static mid-stride freeze) are unambiguous.",
+        "reviewed_all": true,
+        "start_stop_transition": "implausible",
+        "stationary_end": "implausible",
+        "stationary_start": "credible",
+        "turn_gait": "not_applicable",
+        "visible_defects": [
+          "Pose pop / teleportation discontinuity at F 033 - F 041 (snaps to front-facing stance at F 037, then back to profile at F 041)",
+          "Abrupt freeze mid-stride at F 045 - F 049 with no deceleration or settling phase",
+          "Unnatural frozen walk-cycle posture held statically from F 049 through F 085"
+        ]
+      }
+    }
+  ],
+  "limits": [
+    "Review traces bind the exact native video path but do not prove all frames were inspected. The reviewer describes absence of stepping or reversal despite privileged path/contact evidence; the cause of this discrepancy is unestablished. Do not repeat reviews to select a favorable verdict.",
+    "No installed-camera render, counter fit, real prediction access or accuracy claim."
+  ],
+  "next": "Resolve the discrepancy between exact geometry and visual motion using existing native-frame evidence before any further gait changes. If the observation remains ambiguous, pivot to contextual association or richer observations rather than sweep gait parameters."
+}

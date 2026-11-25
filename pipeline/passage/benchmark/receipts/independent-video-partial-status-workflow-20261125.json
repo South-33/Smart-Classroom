@@ -1,0 +1,38 @@
+{
+  "kind": "passage_independent_video_partial_status_workflow_result",
+  "date": "2026-11-25",
+  "decision": "accepted",
+  "reason": "Read-only partial verification exposes completed verdicts during an in-flight batch across conversation boundaries instead of failing on the first absent receipt.",
+  "source_commit": "b003adae",
+  "helper_sha256": "8791f5503eae1bd54ae061c6865b1a7e147cf06bbf8884b51d09337cc228057e",
+  "test_sha256": "43240bb3b3078b9db829210350f02d431e9d06ec10f3f43dca7f0c97bbe802bc",
+  "review_manifest_sha256": "78a6c01bfe449e66b9c02d6fcefefdaa6c4a0f3e2dc37ccbcf6228e74f7c9385",
+  "trial": {
+    "original_verify": "FileNotFoundError: clip-2/receipt.json; no structured results",
+    "session_poll": "previous conversation session inaccessible",
+    "partial_status_seconds": 0.04384690000733826,
+    "verified_count": 3,
+    "incomplete_count": 1,
+    "new_reviews": 0,
+    "verified_receipt_sha256": [
+      "c33fe665fe8687a8e49e2a67db42871c0a1ca4659af8ea6190ce43874d24248c",
+      "f3d2c4b5ba0414fc4fbc13ad5f63375753d4acc2970bdbfc2c25f87a18137b11",
+      "10c1adca5e626c96ca68e6aab92ed6bf1e17c6fd95f03cb2498e104a80906f19"
+    ],
+    "full_status_seconds": 0.05808279999473598,
+    "strict_verify_seconds": 0.054346800010534935,
+    "full_parity": true,
+    "all_verified_count": 4
+  },
+  "verification": {
+    "focused_tests_passed": 4,
+    "static_analysis": "passed",
+    "mixed_state_test": "verified failure, changed trace, incomplete folder, absent folder; no file mutation or review launch; changed bound input rejected"
+  },
+  "limits": [
+    "Status reports receipt state, not process liveness or gate acceptance. Missing receipt cannot distinguish pending, failed or abandoned review. Strict verify remains required for full batch acceptance.",
+    "No reviewer latency or counter accuracy gain claimed. Original frozen verifier is byte-unchanged."
+  ],
+  "gait_result_path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-result-20261125.json",
+  "gait_result_sha256": "8ccca13656e2b5b60fcc42b088e45621863d1eda2f4a9e009e775b4261c7c6b0"
+}
