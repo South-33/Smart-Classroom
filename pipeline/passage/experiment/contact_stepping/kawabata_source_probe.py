@@ -50,20 +50,27 @@ def force_summary(force, cop, start, stop):
                 valid_loaded_cop_z_range_m=[float(c[active, 2].min()),float(c[active, 2].max())] if active.any() else None)
 
 
-def run(freeze_path):
+def read_trials(source):
+    """Validate actual source arrays, without geometry or model scores."""
     import scipy
     from scipy.io import loadmat
 
-    spec = json.loads(freeze_path.read_bytes())
-    for name, expected in spec["bindings"]["files"].items():
-        if digest(Path(name)) != expected:
-            raise ValueError("input hash mismatch: " + name)
     if scipy.__version__ != "1.18.1" or np.__version__ != "2.5.4":
         raise ValueError("unexpected reader environment")
-    keys = ["FRAME_RATE","ANALOG_VIDEO_FRAME_RATIO","PelvisCOM", *MARKERS]
-    keys += [prefix+str(j) for prefix in ("GRF","GRFz","COP") for j in range(1,9)]
-    d = loadmat(spec["source"], simplify_cells=True, variable_names=keys)
-    scene, _ = reference_classroom()
+    required = ["FRAME_RATE","ANALOG_VIDEO_FRAME_RATIO","PelvisCOM", *MARKERS]
+    required += [prefix+str(j) for prefix in ("GRFz","COP") for j in range(1,9)]
+    optional = ["GRF"+str(j) for j in range(1,9)]
+    d = loadmat(source, simplify_cells=True, variable_names=required+optional)
+    return validate_trials(d, required, optional)
+
+
+def validate_trials(d, required, optional):
+    missing = sorted(set(required)-d.keys())
+    if missing:
+        raise ValueError("missing source fields: "+", ".join(missing))
+    count = len(d["PelvisCOM"])
+    if not count or any(len(d[k]) != count for k in required+optional if k in d):
+        raise ValueError("source trial count mismatch")
     trials = []
     for i, root in enumerate(d["PelvisCOM"]):
         n = len(root)
@@ -85,6 +92,30 @@ def run(freeze_path):
             active = processed >= 20
             if processed.shape != (len(f),) or not np.isfinite(processed).all() or not np.allclose(processed[active],f[active,j-1],atol=1e-3):
                 raise ValueError("unexpected processed/raw vertical force sign")
+        trials.append((root, fps, ratio, invalid, f, cop))
+    return trials, [k for k in optional if k in d]
+
+
+def inspect_source(source):
+    trials, processed = read_trials(source)
+    return dict(kind="passage_source_preflight", source_sha256=digest(Path(source)),
+                processed_force_fields=processed, trials=[
+                    dict(trial=i+1, frames=len(root), fps=fps, force_hz=fps*ratio,
+                         root_valid=bool(valid_rows(root,len(root)).all()),
+                         invalid_marker_ticks=invalid, force_samples=len(f))
+                    for i,(root,fps,ratio,invalid,f,cop) in enumerate(trials)])
+
+
+def run(freeze_path):
+    spec = json.loads(freeze_path.read_bytes())
+    for name, expected in spec["bindings"]["files"].items():
+        if digest(Path(name)) != expected:
+            raise ValueError("input hash mismatch: " + name)
+    data, _ = read_trials(spec["source"])
+    scene, _ = reference_classroom()
+    trials = []
+    for i, (root, fps, ratio, invalid, f, cop) in enumerate(data):
+        n = len(root)
         rows = screen(root[:,:3],scene,fps) if valid_rows(root,n).all() else []
         for row in rows:
             if row["pass_geometry"]:
@@ -106,5 +137,12 @@ def run(freeze_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("freeze",type=Path)
-    run(parser.parse_args().freeze)
+    parser.add_argument("freeze",type=Path,nargs="?")
+    parser.add_argument("--inspect-source",type=Path)
+    args = parser.parse_args()
+    if bool(args.freeze) == bool(args.inspect_source):
+        parser.error("provide either a freeze receipt or --inspect-source")
+    if args.inspect_source:
+        print(json.dumps(inspect_source(args.inspect_source),indent=2))
+    else:
+        run(args.freeze)

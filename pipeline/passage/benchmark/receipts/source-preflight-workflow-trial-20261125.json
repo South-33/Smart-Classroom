@@ -1,0 +1,101 @@
+{
+  "kind": "passage_source_preflight_workflow_trial",
+  "date": "2026-11-25",
+  "legacy_required_contract_error": "missing source fields: GRF5, GRF6, GRF7, GRF8",
+  "source_only": {
+    "kind": "passage_source_preflight",
+    "source_sha256": "801ba045e127af20fe784093d0d73620db6f778838d3414dc8a081c648042faf",
+    "processed_force_fields": [
+      "GRF1",
+      "GRF2",
+      "GRF3",
+      "GRF4"
+    ],
+    "trials": [
+      {
+        "trial": 1,
+        "frames": 255,
+        "fps": 100,
+        "force_hz": 1000,
+        "root_valid": true,
+        "invalid_marker_ticks": {
+          "RHE": 22
+        },
+        "force_samples": 2550
+      },
+      {
+        "trial": 2,
+        "frames": 234,
+        "fps": 100,
+        "force_hz": 1000,
+        "root_valid": true,
+        "invalid_marker_ticks": {
+          "RHE": 7
+        },
+        "force_samples": 2340
+      },
+      {
+        "trial": 3,
+        "frames": 264,
+        "fps": 100,
+        "force_hz": 1000,
+        "root_valid": true,
+        "invalid_marker_ticks": {
+          "RHE": 13
+        },
+        "force_samples": 2640
+      },
+      {
+        "trial": 4,
+        "frames": 227,
+        "fps": 100,
+        "force_hz": 1000,
+        "root_valid": true,
+        "invalid_marker_ticks": {},
+        "force_samples": 2270
+      },
+      {
+        "trial": 5,
+        "frames": 229,
+        "fps": 100,
+        "force_hz": 1000,
+        "root_valid": true,
+        "invalid_marker_ticks": {},
+        "force_samples": 2290
+      }
+    ]
+  },
+  "source_read_parity_trials": 5,
+  "parity_fields": [
+    "PelvisCOM",
+    "native rates",
+    "marker gap counts",
+    "8 raw vertical force channels",
+    "8 COP channels"
+  ],
+  "source_inspection_seconds": [
+    0.03642450000916142,
+    0.03581770000164397,
+    0.03664800000842661,
+    0.03516160001163371,
+    0.037362999995821156
+  ],
+  "median_seconds": 0.03642450000916142,
+  "geometry_and_scene_access_forbidden": true,
+  "decision": "adopt_shared_reader_preflight",
+  "limitations": [
+    "In-process wall time excludes Python startup and dependency installation. No counter or source geometry scores opened.",
+    "Legacy missing-field failure reproduced with strict original field requirements, not a timed replay of the old failed job."
+  ],
+  "bindings": {
+    "helper_sha256": "f1fd0b769ebd99abc88459c6f645b23e267208d11188c2783d8fcc3b57576bd9",
+    "test_sha256": "5159969f28aac9febe05b691a2996efcc14b7bdd20df4546aec218a24452bb2a",
+    "source_sha256": "801ba045e127af20fe784093d0d73620db6f778838d3414dc8a081c648042faf"
+  },
+  "verification": {
+    "focused_tests": 6,
+    "tests_passed": 6,
+    "environment": "SciPy 1.18.1 / NumPy 2.5.4; Laptop",
+    "previous_reader_revision": "bd1e4621"
+  }
+}
