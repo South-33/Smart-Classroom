@@ -1,0 +1,174 @@
+{
+    "kind":  "passage_notre_dame_sole_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_rigid_sole_proxy",
+    "reason":  "Both standing arms pass, both stride arms fail. Marker cluster and held-out toe errors pass, but flat rigid sole projection from standing produces excessive and sustained walking penetration and inadequate measured-load contact fraction. No offset tuning or motion correction.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-notre-dame-sole-v1-freeze-20261126.json",
+    "freeze_sha256":  "3b05f4170aadb0a06b99690824d943c9718bd8b66c9ee962131e3744ba876bfe",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/sole-result.json",
+    "result_sha256":  "2f2258fb3217fb25de22651e35ef3a073c5b7878748f818cf7ecf4c260fe164b",
+    "helper_revision":  "ea5d0ff2ae8e181c51f0314486e8c139554b6da4",
+    "helper_sha256":  "3fc2dff1ceece5ad2131463859726c6259785eb5001a198d57b9c63dbd232972",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  4,
+                         "bound_files":  29
+                     },
+    "floor_max_residual_m":  0.0031149586386217936,
+    "feet":  {
+                 "R":  {
+                           "reference_marker_heights_m":  [
+                                                              0.03948448873016907,
+                                                              0.04458758755848052,
+                                                              0.0289778278200298,
+                                                              0.029861942338591477
+                                                          ],
+                           "stance":  {
+                                          "frames":  2001,
+                                          "loaded_ticks":  2001,
+                                          "loaded_analog_samples":  10005,
+                                          "cluster":  {
+                                                          "p95_m":  5.3418591619085518E-05,
+                                                          "max_m":  8.5103005827266148E-05,
+                                                          "rms_m":  2.8713884273296684E-05,
+                                                          "worst_sample":  [
+                                                                               1407,
+                                                                               2
+                                                                           ],
+                                                          "passed":  true
+                                                      },
+                                          "held_out_toe":  {
+                                                               "p95_m":  0.00027830738578680364,
+                                                               "max_m":  0.00030606201191964036,
+                                                               "rms_m":  0.00016090701717958453,
+                                                               "worst_sample":  [
+                                                                                    1401,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                          "contact_fraction":  1.0,
+                                          "loaded_min_height_m":  -0.00034315009062104134,
+                                          "loaded_max_height_m":  8.947925318724818E-06,
+                                          "ground_min_height_m":  -0.000812608314328859,
+                                          "longest_bad_contact_ticks":  0,
+                                          "longest_penetration_ticks":  0,
+                                          "longest_sliding_intervals":  0,
+                                          "longest_missing_shared_intervals":  0,
+                                          "passed":  true
+                                      },
+                           "stride":  {
+                                          "frames":  645,
+                                          "loaded_ticks":  456,
+                                          "loaded_analog_samples":  2273,
+                                          "cluster":  {
+                                                          "p95_m":  0.0037821346208659072,
+                                                          "max_m":  0.004035481373864904,
+                                                          "rms_m":  0.001753471402648889,
+                                                          "worst_sample":  [
+                                                                               350,
+                                                                               1
+                                                                           ],
+                                                          "passed":  true
+                                                      },
+                                          "held_out_toe":  {
+                                                               "p95_m":  0.0173791927674726,
+                                                               "max_m":  0.02960824171925498,
+                                                               "rms_m":  0.008896556656158409,
+                                                               "worst_sample":  [
+                                                                                    346,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                          "contact_fraction":  0.9276315789473685,
+                                          "loaded_min_height_m":  -0.02405976278802113,
+                                          "loaded_max_height_m":  0.003361906092780535,
+                                          "ground_min_height_m":  -0.023322758342738493,
+                                          "longest_bad_contact_ticks":  25,
+                                          "longest_penetration_ticks":  28,
+                                          "longest_sliding_intervals":  0,
+                                          "longest_missing_shared_intervals":  3,
+                                          "passed":  false
+                                      }
+                       },
+                 "L":  {
+                           "reference_marker_heights_m":  [
+                                                              0.04381273510040586,
+                                                              0.047253953454878504,
+                                                              0.030999936167648446,
+                                                              0.032781014225059385
+                                                          ],
+                           "stance":  {
+                                          "frames":  2001,
+                                          "loaded_ticks":  2001,
+                                          "loaded_analog_samples":  10005,
+                                          "cluster":  {
+                                                          "p95_m":  3.4908645843667709E-05,
+                                                          "max_m":  5.0920014999063583E-05,
+                                                          "rms_m":  1.9291594509355196E-05,
+                                                          "worst_sample":  [
+                                                                               861,
+                                                                               2
+                                                                           ],
+                                                          "passed":  true
+                                                      },
+                                          "held_out_toe":  {
+                                                               "p95_m":  7.0189312247732433E-05,
+                                                               "max_m":  0.0001146126873395545,
+                                                               "rms_m":  3.8022222803378167E-05,
+                                                               "worst_sample":  [
+                                                                                    1396,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                          "contact_fraction":  1.0,
+                                          "loaded_min_height_m":  -9.121975792346E-05,
+                                          "loaded_max_height_m":  4.6070966157231934E-05,
+                                          "ground_min_height_m":  -0.0017962105497020763,
+                                          "longest_bad_contact_ticks":  0,
+                                          "longest_penetration_ticks":  0,
+                                          "longest_sliding_intervals":  0,
+                                          "longest_missing_shared_intervals":  0,
+                                          "passed":  true
+                                      },
+                           "stride":  {
+                                          "frames":  645,
+                                          "loaded_ticks":  448,
+                                          "loaded_analog_samples":  2230,
+                                          "cluster":  {
+                                                          "p95_m":  0.003520021729515012,
+                                                          "max_m":  0.004328839288345715,
+                                                          "rms_m":  0.0018654060179140474,
+                                                          "worst_sample":  [
+                                                                               299,
+                                                                               2
+                                                                           ],
+                                                          "passed":  true
+                                                      },
+                                          "held_out_toe":  {
+                                                               "p95_m":  0.018625669836121562,
+                                                               "max_m":  0.022118130978093235,
+                                                               "rms_m":  0.008704693877275052,
+                                                               "worst_sample":  [
+                                                                                    195,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                          "contact_fraction":  0.8616071428571429,
+                                          "loaded_min_height_m":  -0.018443505302464615,
+                                          "loaded_max_height_m":  0.007918803631676883,
+                                          "ground_min_height_m":  -0.020139742465464152,
+                                          "longest_bad_contact_ticks":  32,
+                                          "longest_penetration_ticks":  38,
+                                          "longest_sliding_intervals":  3,
+                                          "longest_missing_shared_intervals":  4,
+                                          "passed":  false
+                                      }
+                       }
+             },
+    "next":  "Retire this flat rigid sole as a surface candidate. Prefer a contact-authored articulated generic body, or a source with independently calibrated foot geometry and contact. The data may support a force/moment-derived center-of-pressure measurement before any new surface representation; verify type-2 force plate conventions and actual plate/foot location consistency rather than tuning offsets. Do not use force or marker truth as a deployed feature. Genuine walk-turn-walk and independent visual observability remain necessary.",
+    "limits":  "Proxy polygon, not measured shoe/sole or clinical joint model. No in-plate vertex contact or independent COP truth. Stance calibration and consumed same-archive stride, not independent family. Engineering bounds chosen before scoring. No full-body model fit, rendering, training or real predictions. No P065 accuracy score."
+}
