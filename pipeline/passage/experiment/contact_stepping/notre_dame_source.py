@@ -19,6 +19,8 @@ from pipeline.passage.training.source_binding import sha256_file
 
 def zero_based_extent(first, last, count, point_count, analog_count, data_start, file_bytes):
     """This exporter has exact zero-based header indices and a separate count."""
+    first, last, count, point_count, analog_count, data_start, file_bytes = map(
+        int, (first, last, count, point_count, analog_count, data_start, file_bytes))
     expected = (data_start-1)*512 + count*4*(point_count*4+analog_count)
     if first != 0 or last != count-1 or count < 2 or expected != file_bytes:
         raise ValueError("incomplete native clock or payload")

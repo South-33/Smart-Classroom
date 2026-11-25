@@ -6,6 +6,7 @@ from pipeline.passage.experiment.contact_stepping.notre_dame_source import conta
 
 def test_zero_based_count_requires_exact_header_and_payload():
     assert zero_based_extent(0, 644, 645, 49, 180, 12, 975712) == 645
+    assert zero_based_extent(0, 644, np.uint16(645), 49, 180, 12, 975712) == 645
     for invalid in ((0, 645, 645, 49, 180, 12, 975712),
                     (0, 644, 645, 49, 180, 12, 975712-1504),
                     (0, 644, 645, 49, 180, 12, 975712+1504)):
