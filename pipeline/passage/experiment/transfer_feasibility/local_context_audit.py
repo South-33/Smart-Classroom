@@ -5,15 +5,11 @@ chains are a separate, potentially contaminated diagnostic history.
 """
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-import argparse
-import hashlib
-import json
-from pathlib import Path
+from collections import defaultdict
 
 import numpy as np
 
-from pipeline.passage.experiment.transfer_feasibility import local_pair_evidence, local_pair_model, spatial_continuation
+from pipeline.passage.experiment.transfer_feasibility import spatial_continuation
 
 
 def velocity(scene):
@@ -122,60 +118,3 @@ def exact_retained(scene):
     if sorted(i for g in groups for i in g) != kept:
         raise ValueError('oracle coverage differs')
     return groups
-
-
-def summarize(cases):
-    out = {}
-    for scope in ('focus','counterflow','all'):
-        cs = [c for c in cases if scope=='all' or (c['key'][1]=='counterflow')==(scope=='counterflow')]
-        rows = [r for c in cs for r in c['errors']]
-        result = dict(errors=len(rows), alternatives=sum(bool(r['alternatives']) for r in rows),
-                      no_correct_candidate_even_with_drops=sum(r['correct_candidate_including_dropped']==0 for r in rows),
-                      matched_controls=sum(r['control'] is not None for r in rows),
-                      raw_support=dict(Counter(str(r['features']['raw_support']) for r in rows)),
-                      selected_support=dict(Counter(str(r['features']['selected_support']) for r in rows)),
-                      oracle_retained={k:sum(c['oracle_retained'][k] for c in cs) for k in ('tp','fp','fn')},
-                      correct_links_before=sum(c['correct_links_before'] for c in cs),
-                      correct_links_after=sum(c['correct_links_after'] for c in cs))
-        result['matched_ranking'] = {m:dict(Counter(r['control']['comparison'][m] for r in rows if r['control'] is not None)) for m in METRICS}
-        result['alternative_ranking'] = {m:dict(Counter('correct' if any(a['comparison'][m]=='correct' for a in r['alternatives']) else 'wrong' if any(a['comparison'][m]=='wrong' for a in r['alternatives']) else 'tie' if any(a['comparison'][m]=='tie' for a in r['alternatives']) else 'unavailable' for r in rows if r['alternatives'])) for m in METRICS}
-        out[scope] = result
-    return out
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--freeze', type=Path, required=True)
-    args = p.parse_args()
-    freeze = json.loads(args.freeze.read_bytes())
-    bound = local_pair_evidence.bound_bytes
-    bound(Path(__file__), freeze['bindings']['helper_sha256'])
-    for path, sha in freeze['bindings']['files'].items():
-        bound(Path(path), sha)
-    def load(key):
-        return json.loads(bound(Path(freeze[key]), freeze['bindings']['files'][freeze[key]]))
-    plan = {(r['group'],r['arm']):r for r in load('plan')['rows'] if r['split']=='train'}
-    old = {tuple(c['binding']['key']):c for c in load('anonymous')['cases']}
-    cases = []
-    for scene in local_pair_evidence.load_evidence(Path(freeze['pair_receipt'])):
-        row = plan[scene.key]
-        spec = json.loads(bound(Path(row['spec_path']),row['spec_sha256']))
-        roots = {a['actor_id']:[s['position_m'][:2] for s in a['trajectory']['samples']] for a in spec['actors']}
-        obs = old[scene.key]['observations']
-        oracle = exact_retained(scene)
-        score = local_pair_model.score_groups(oracle,obs,roots,row['events'])['results']['root_joint']['score']
-        cases.append(dict(key=scene.key, errors=audit(scene,context(scene)) if scene.incorrect() else [],
-                          oracle_retained=score, correct_links_before=int(sum(scene.labels[r]==1 for r in scene.selected)),
-                          correct_links_after=sum(len(g)-1 for g in oracle)))
-    if len(cases)!=104 or sum(len(c['errors']) for c in cases)!=73:
-        raise ValueError('frozen audit scope differs')
-    output = Path(freeze['result_path'])
-    if output.exists():
-        raise FileExistsError(output)
-    result = dict(freeze_sha256=hashlib.sha256(args.freeze.read_bytes()).hexdigest(), summary=summarize(cases), cases=cases)
-    output.write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8',newline='\n')
-    print(json.dumps(result['summary'],indent=2))
-
-
-if __name__ == '__main__':
-    main()

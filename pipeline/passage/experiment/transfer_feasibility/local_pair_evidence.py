@@ -95,3 +95,17 @@ def load_evidence(receipt_path: Path):
                 raise ValueError(f'pair cache freeze differs: {key}')
             yield PairEvidence(tuple(case['key']), z['pairs'], z['x'], z['y'], z['area'],
                                case['candidate']['groups'], case['duplicates'])
+
+
+def temporal_logit_census(scene, logits, selected):
+    """Audit-only wrong links, eligible true candidates and local score ranks."""
+    temporal = scene.pairs[:,2]>0
+    full = dict(zip(map(tuple,scene.pairs[temporal,:2].tolist()),map(float,logits),strict=True))
+    true = {e for e in full if set(e)<=scene.retained and scene.labels[scene.by_edge[e]]==1}
+    wrong = sorted(set(map(tuple,selected))-true)
+    rows = []
+    for i,j in wrong:
+        alt = sorted(e for e in true if e[0]==i or e[1]==j)
+        rows.append(dict(edge=[i,j],logit=full[i,j],alternatives=[dict(edge=e,logit=full[e]) for e in alt],
+                         any_positive=any(full[e]>=0 for e in alt),any_higher=any(full[e]>full[i,j] for e in alt)))
+    return dict(true_candidates=len(true),true_eligible=sum(full[e]>=0 for e in true),wrong=rows)

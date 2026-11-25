@@ -74,3 +74,19 @@ def score_groups(groups,obs,roots,events):
     rows=[dict(role=obs[i]['role'],source_frame=obs[i]['tick']) for i in kept]
     ids,records,_=anonymous_capacity.graph(rows,[[remap[i] for i in g] for g in groups]); ids=[[kept[i] for i in g] for g in ids]
     return dict(groups=ids,mixed=sum(len({obs[i]['owner'] for i in g if obs[i]['owner'] is not None})>1 for g in ids),results=spatial_continuation.evaluate(dict(groups=ids,records=records),obs,roots,events))
+
+
+def fixed_duplicate_partition(scene, obs, temporal_logits):
+    """Replay frozen duplicate clustering; replace only temporal scores."""
+    temporal = scene.pairs[:,2]>0
+    if len(temporal_logits)!=int(temporal.sum()):
+        raise ValueError('temporal logit coverage')
+    logits = np.empty(len(scene.pairs),np.float32)
+    logits[temporal] = temporal_logits
+    representative = dict(scene.duplicates)
+    logits[~temporal] = [1. if representative.get(i,i)==representative.get(j,j) else -1.
+                         for i,j,_ in scene.pairs[~temporal].tolist()]
+    groups, dropped = partition(obs,scene.pairs,logits,scene.area)
+    if sorted(map(tuple,dropped))!=sorted(map(tuple,scene.duplicates)):
+        raise ValueError(f'duplicate replay differs: {scene.key}')
+    return groups

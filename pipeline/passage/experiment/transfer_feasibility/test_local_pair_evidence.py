@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 
-from pipeline.passage.experiment.transfer_feasibility.local_pair_evidence import PairEvidence, load_evidence
+from pipeline.passage.experiment.transfer_feasibility.local_pair_evidence import PairEvidence, load_evidence, temporal_logit_census
 
 
 def test_neighborhood_retains_dropped_masks_and_does_not_use_credit():
@@ -48,3 +48,13 @@ def test_partition_must_cover_every_observation():
     with pytest.raises(ValueError, match='partition coverage'):
         PairEvidence(('train-00', 'positive'), np.array([[0, 1, 1]]), np.zeros((1, 42)),
                      np.array([1]), np.ones(2), [[0]], [])
+
+
+def test_logit_census_distinguishes_ineligible_and_lower_scored_true_links():
+    pairs=np.array([[0,2,1],[0,3,1],[1,2,1],[1,3,1]])
+    scene=PairEvidence(('train-00','positive'),pairs,np.zeros((4,42)),np.array([0,1,1,0]),
+                       np.ones(4),[[0,2],[1,3]],[])
+    result=temporal_logit_census(scene,np.array([2.,-1.,1.,3.]),[(0,2),(1,3)])
+    assert result['true_candidates']==2
+    assert result['true_eligible']==1
+    assert all(w['any_positive'] and not w['any_higher'] for w in result['wrong'])

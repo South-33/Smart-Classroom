@@ -1,0 +1,277 @@
+{
+  "kind": "passage_local_logit_audit_v1_result",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "Maximum-logit assignment fails frozen assignment-first successor gate: only one extra focused TP and one lost counterflow TP; no overall gain. Exact original logit replay confirms score evidence also fails.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-logit-audit-v1-freeze-20261125.json",
+  "freeze_sha256": "c3ecb81a215c39481aa1e7a913258de3ce7f6cff9752fab96afbd72468210d4b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/logit-audit.json",
+  "result_sha256": "5046dadb4825a8062e1602db625e93c98cc1a57fdf99195b7c368087da05b515",
+  "helper_revision": "33c59cdb",
+  "scope": "26 consumed held-family fold-0 scenes; no fitting or independent validation. Fixed duplicate decisions. Both original groups and counts reproduced exactly.",
+  "summary": {
+    "focus": {
+      "exact_retained": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "pair": {
+        "original": {
+          "tp": 20,
+          "fp": 0,
+          "fn": 4
+        },
+        "positive_true_oracle": {
+          "tp": 21,
+          "fp": 0,
+          "fn": 3
+        },
+        "maximum_logit": {
+          "tp": 21,
+          "fp": 0,
+          "fn": 3
+        },
+        "original_links": {
+          "true_candidates": 7713,
+          "true_eligible": 7653,
+          "wrong": 3,
+          "with_positive_alternative": 2,
+          "with_higher_alternative": 0
+        },
+        "weighted_links": {
+          "true_candidates": 7713,
+          "true_eligible": 7653,
+          "wrong": 4,
+          "with_positive_alternative": 3,
+          "with_higher_alternative": 0
+        }
+      },
+      "context": {
+        "original": {
+          "tp": 19,
+          "fp": 0,
+          "fn": 5
+        },
+        "positive_true_oracle": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1
+        },
+        "maximum_logit": {
+          "tp": 20,
+          "fp": 0,
+          "fn": 4
+        },
+        "original_links": {
+          "true_candidates": 7713,
+          "true_eligible": 7672,
+          "wrong": 4,
+          "with_positive_alternative": 4,
+          "with_higher_alternative": 3
+        },
+        "weighted_links": {
+          "true_candidates": 7713,
+          "true_eligible": 7672,
+          "wrong": 3,
+          "with_positive_alternative": 3,
+          "with_higher_alternative": 2
+        }
+      }
+    },
+    "counterflow": {
+      "exact_retained": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "pair": {
+        "original": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 3
+        },
+        "positive_true_oracle": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        },
+        "maximum_logit": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4
+        },
+        "original_links": {
+          "true_candidates": 3446,
+          "true_eligible": 3418,
+          "wrong": 3,
+          "with_positive_alternative": 0,
+          "with_higher_alternative": 0
+        },
+        "weighted_links": {
+          "true_candidates": 3446,
+          "true_eligible": 3418,
+          "wrong": 3,
+          "with_positive_alternative": 0,
+          "with_higher_alternative": 0
+        }
+      },
+      "context": {
+        "original": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 6
+        },
+        "positive_true_oracle": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4
+        },
+        "maximum_logit": {
+          "tp": 11,
+          "fp": 0,
+          "fn": 5
+        },
+        "original_links": {
+          "true_candidates": 3446,
+          "true_eligible": 3430,
+          "wrong": 3,
+          "with_positive_alternative": 0,
+          "with_higher_alternative": 0
+        },
+        "weighted_links": {
+          "true_candidates": 3446,
+          "true_eligible": 3430,
+          "wrong": 3,
+          "with_positive_alternative": 1,
+          "with_higher_alternative": 0
+        }
+      }
+    },
+    "all": {
+      "exact_retained": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "pair": {
+        "original": {
+          "tp": 33,
+          "fp": 0,
+          "fn": 7
+        },
+        "positive_true_oracle": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5
+        },
+        "maximum_logit": {
+          "tp": 33,
+          "fp": 0,
+          "fn": 7
+        },
+        "original_links": {
+          "true_candidates": 11159,
+          "true_eligible": 11071,
+          "wrong": 6,
+          "with_positive_alternative": 2,
+          "with_higher_alternative": 0
+        },
+        "weighted_links": {
+          "true_candidates": 11159,
+          "true_eligible": 11071,
+          "wrong": 7,
+          "with_positive_alternative": 3,
+          "with_higher_alternative": 0
+        }
+      },
+      "context": {
+        "original": {
+          "tp": 29,
+          "fp": 0,
+          "fn": 11
+        },
+        "positive_true_oracle": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5
+        },
+        "maximum_logit": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 9
+        },
+        "original_links": {
+          "true_candidates": 11159,
+          "true_eligible": 11102,
+          "wrong": 7,
+          "with_positive_alternative": 4,
+          "with_higher_alternative": 3
+        },
+        "weighted_links": {
+          "true_candidates": 11159,
+          "true_eligible": 11102,
+          "wrong": 6,
+          "with_positive_alternative": 4,
+          "with_higher_alternative": 2
+        }
+      }
+    }
+  },
+  "gate": {
+    "pass": false,
+    "minimum_focused_tp": 23,
+    "actual_focused_tp": 21,
+    "minimum_counterflow_tp": 13,
+    "actual_counterflow_tp": 12
+  },
+  "constant_cost_eligibility_control": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/logit-eligibility-constant-cost.json",
+    "sha256": "97bc498a0b2cee00dd7328f7b0d9cb6819168f2eed44e8bae816948e1ffab7ad",
+    "method": "Post-hoc privilege: retain only correct and nonnegative temporal pairs, set all retained true scores to +1 (constant 0.5 cost), hold duplicate decisions, original settlement. Isolate eligibility relative to exact-retained constant cost.",
+    "summary": {
+      "focus": {
+        "pair": {
+          "tp": 21,
+          "fp": 0,
+          "fn": 3
+        },
+        "context": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "counterflow": {
+        "pair": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        },
+        "context": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "all": {
+        "pair": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5
+        },
+        "context": {
+          "tp": 37,
+          "fp": 0,
+          "fn": 3
+        }
+      }
+    },
+    "interpretation": "Hold matching cost equal to the all-exact retained control. Removing true links with negative scores costs three focused TPs for pair-only, one focused TP for context. With constant costs both arms attain exact-retained 14/0/2 counterflow; true-positive context score ranking costs two more counterflow TPs with identical eligible graph. This extra post-hoc privileged ablation isolates eligibility versus ranking; no new candidate."
+  },
+  "interpretation": "Pair-only has 6 wrong selected links; just 2 have a nonnegative true retained alternative and none has a higher true alternative at competing endpoints. Context has 7 wrong selected links; 4 have nonnegative alternatives and 3 have higher true alternatives. Context raises true-positive eligibility from 11071 to 11102 of 11159 but loses four TPs. Maximum-logit objective recovers only one focused TP in each arm, loses counterflow TP for pair-only, gains one for context; no qualifying solution. Exact-retained remains 24/0/0 focus and 14/0/2 counterflow. Association score evidence and global ranking/eligibility interact; do not claim missing observation solely from negative logits.",
+  "limits": [
+    "Single consumed held fold, privileged settlement and credit oracle. Correct-person eligible graph and local ranking audit do not establish natural gait or installed optics. Original balanced BCE logits not calibrated additive utilities. No real tuning or score. No change to P065 or full gate."
+  ],
+  "next_action": "Switch from geometry-only context fits and assignment sweeps to richer anonymous camera-visible evidence. First use source-bound raw masks on the exact failed scenes to test whether fine silhouette/part motion, clipping and occlusion support distinguish the missed true links from wrong alternatives beyond 8x8 band summaries. No appearance identity, no fixed synthetic lane shortcuts. Qualify transverse-diverse matched paths, genuine rapid returns and continuous occupied negatives before an independent synthetic comparison; keep counterflow regression."
+}
