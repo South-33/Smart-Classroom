@@ -1,0 +1,1093 @@
+{
+  "kind": "passage_transfer_local_pairs_v1_result",
+  "date": "2026-11-25",
+  "decision": "held_family_local_pair_grouping_improves_but_gate_fails",
+  "freeze_sha256": "a9f4c59971a168b870bdd5f14954ac835056c1e439741e62a782456915e921bd",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/result.json",
+  "result_sha256": "5f6f69c2d8dc768dc21a5d771e13e5df25fb9a653f737fec8b92d66b496f920b",
+  "helper_revision": "3359cc7a",
+  "scope": "104 consumed synthetic training scenes; focus positive, retreat and standalone negative (72 scenes, 96 events); counterflow regression 32 scenes, 64 events. All predicted mask observations, four held-family folds by numeric group suffix mod4. No real fitting, no new rendering or independent validation.",
+  "summary": {
+    "focus": {
+      "baseline_root_joint": {
+        "tp": 51,
+        "fp": 8,
+        "fn": 45
+      },
+      "baseline_mlp_joint": {
+        "tp": 46,
+        "fp": 7,
+        "fn": 50
+      },
+      "baseline_groups": 756,
+      "baseline_mixed": 29,
+      "candidate_root_joint": {
+        "tp": 83,
+        "fp": 1,
+        "fn": 13
+      },
+      "candidate_mlp_joint": {
+        "tp": 83,
+        "fp": 1,
+        "fn": 13
+      },
+      "candidate_groups": 461,
+      "candidate_mixed": 39,
+      "privileged": {
+        "tp": 94,
+        "fp": 0,
+        "fn": 2
+      },
+      "duplicates": 143,
+      "duplicate_wrong": 20,
+      "pairs": {
+        "True": {
+          "tp": 135,
+          "fp": 35,
+          "fn": 12,
+          "tn": 8788,
+          "unknown": 3
+        },
+        "False": {
+          "tp": 32302,
+          "fp": 678,
+          "fn": 331,
+          "tn": 33997,
+          "unknown": 11
+        }
+      }
+    },
+    "counterflow": {
+      "baseline_root_joint": {
+        "tp": 22,
+        "fp": 3,
+        "fn": 42
+      },
+      "baseline_mlp_joint": {
+        "tp": 17,
+        "fp": 2,
+        "fn": 47
+      },
+      "baseline_groups": 336,
+      "baseline_mixed": 14,
+      "candidate_root_joint": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 28
+      },
+      "candidate_mlp_joint": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 28
+      },
+      "candidate_groups": 193,
+      "candidate_mixed": 18,
+      "privileged": {
+        "tp": 52,
+        "fp": 0,
+        "fn": 12
+      },
+      "duplicates": 52,
+      "duplicate_wrong": 7,
+      "pairs": {
+        "True": {
+          "tp": 49,
+          "fp": 15,
+          "fn": 4,
+          "tn": 2386,
+          "unknown": 0
+        },
+        "False": {
+          "tp": 14102,
+          "fp": 182,
+          "fn": 142,
+          "tn": 9295,
+          "unknown": 0
+        }
+      }
+    },
+    "all": {
+      "baseline_root_joint": {
+        "tp": 73,
+        "fp": 11,
+        "fn": 87
+      },
+      "baseline_mlp_joint": {
+        "tp": 63,
+        "fp": 9,
+        "fn": 97
+      },
+      "baseline_groups": 1092,
+      "baseline_mixed": 43,
+      "candidate_root_joint": {
+        "tp": 119,
+        "fp": 1,
+        "fn": 41
+      },
+      "candidate_mlp_joint": {
+        "tp": 119,
+        "fp": 1,
+        "fn": 41
+      },
+      "candidate_groups": 654,
+      "candidate_mixed": 57,
+      "privileged": {
+        "tp": 146,
+        "fp": 0,
+        "fn": 14
+      },
+      "duplicates": 195,
+      "duplicate_wrong": 27,
+      "pairs": {
+        "True": {
+          "tp": 184,
+          "fp": 50,
+          "fn": 16,
+          "tn": 11174,
+          "unknown": 3
+        },
+        "False": {
+          "tp": 46404,
+          "fp": 860,
+          "fn": 473,
+          "tn": 43292,
+          "unknown": 11
+        }
+      }
+    }
+  },
+  "gate": {
+    "pass": false,
+    "focus": "83/1/13 vs 94/0/2 required"
+  },
+  "focus_failures": [
+    {
+      "key": [
+        "train-00",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 0,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-01",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-01",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 2,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-17",
+        "retreat"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 0,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-10",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 2,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-22",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 2,
+      "bad_drops": 1
+    },
+    {
+      "key": [
+        "train-30",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 0
+    },
+    {
+      "key": [
+        "train-03",
+        "positive"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 1,
+      "bad_drops": 1
+    },
+    {
+      "key": [
+        "train-03",
+        "retreat"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "privileged": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "mixed": 2,
+      "bad_drops": 1
+    }
+  ],
+  "fit_counts": [
+    {
+      "fold": 0,
+      "duplicate": true,
+      "positive": 164,
+      "negative": 8636
+    },
+    {
+      "fold": 0,
+      "duplicate": false,
+      "positive": 35613,
+      "negative": 33971
+    },
+    {
+      "fold": 1,
+      "duplicate": true,
+      "positive": 150,
+      "negative": 7800
+    },
+    {
+      "fold": 1,
+      "duplicate": false,
+      "positive": 34080,
+      "negative": 30743
+    },
+    {
+      "fold": 2,
+      "duplicate": true,
+      "positive": 149,
+      "negative": 7270
+    },
+    {
+      "fold": 2,
+      "duplicate": false,
+      "positive": 33056,
+      "negative": 28524
+    },
+    {
+      "fold": 3,
+      "duplicate": true,
+      "positive": 137,
+      "negative": 9966
+    },
+    {
+      "fold": 3,
+      "duplicate": false,
+      "positive": 37882,
+      "negative": 39218
+    }
+  ],
+  "partition_error_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/partition-error-audit.json",
+    "sha256": "2173fceaeaee9db5fac909e562d3ce69a0ebe54cba8c98afb5932115fc4e30dd",
+    "summary": {
+      "focus": {
+        "restored": 20,
+        "cuts": 48,
+        "restore_root_joint": {
+          "tp": 82,
+          "fp": 2,
+          "fn": 14
+        },
+        "restore_mlp_joint": {
+          "tp": 83,
+          "fp": 2,
+          "fn": 13
+        },
+        "split_root_joint": {
+          "tp": 84,
+          "fp": 1,
+          "fn": 12
+        },
+        "split_mlp_joint": {
+          "tp": 87,
+          "fp": 1,
+          "fn": 9
+        },
+        "both_root_joint": {
+          "tp": 83,
+          "fp": 1,
+          "fn": 13
+        },
+        "both_mlp_joint": {
+          "tp": 87,
+          "fp": 1,
+          "fn": 9
+        }
+      },
+      "counterflow": {
+        "restored": 7,
+        "cuts": 25,
+        "restore_root_joint": {
+          "tp": 35,
+          "fp": 1,
+          "fn": 29
+        },
+        "restore_mlp_joint": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 28
+        },
+        "split_root_joint": {
+          "tp": 46,
+          "fp": 0,
+          "fn": 18
+        },
+        "split_mlp_joint": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 16
+        },
+        "both_root_joint": {
+          "tp": 45,
+          "fp": 1,
+          "fn": 19
+        },
+        "both_mlp_joint": {
+          "tp": 49,
+          "fp": 0,
+          "fn": 15
+        }
+      },
+      "all": {
+        "restored": 27,
+        "cuts": 73,
+        "restore_root_joint": {
+          "tp": 117,
+          "fp": 3,
+          "fn": 43
+        },
+        "restore_mlp_joint": {
+          "tp": 119,
+          "fp": 2,
+          "fn": 41
+        },
+        "split_root_joint": {
+          "tp": 130,
+          "fp": 1,
+          "fn": 30
+        },
+        "split_mlp_joint": {
+          "tp": 135,
+          "fp": 1,
+          "fn": 25
+        },
+        "both_root_joint": {
+          "tp": 128,
+          "fp": 2,
+          "fn": 32
+        },
+        "both_mlp_joint": {
+          "tp": 136,
+          "fp": 1,
+          "fn": 24
+        }
+      }
+    },
+    "method": "Post hoc privileged repair of the learned frozen partition: restore erroneous duplicate drops as singleton groups, cut every selected adjacent link with different or unknown actor credit, both. Preserve all other decisions and unchanged joint spatial scoring. These are diagnostic interventions, not candidate algorithms; restoring singleton observations is not full regrouping."
+  },
+  "perfect_pair_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/perfect-pair-audit.json",
+    "sha256": "7ea5161ea1bf62c02ab3ee189fee9f5b011fe3a63c10a4d47f4b49ab431f0430",
+    "summary": {
+      "focus": {
+        "dropped": 140,
+        "groups": 408,
+        "root_joint": {
+          "tp": 94,
+          "fp": 0,
+          "fn": 2
+        },
+        "mlp_joint": {
+          "tp": 92,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "counterflow": {
+        "dropped": 49,
+        "groups": 175,
+        "root_joint": {
+          "tp": 52,
+          "fp": 0,
+          "fn": 12
+        },
+        "mlp_joint": {
+          "tp": 52,
+          "fp": 0,
+          "fn": 12
+        }
+      },
+      "all": {
+        "dropped": 189,
+        "groups": 583,
+        "root_joint": {
+          "tp": 146,
+          "fp": 0,
+          "fn": 14
+        },
+        "mlp_joint": {
+          "tp": 144,
+          "fp": 0,
+          "fn": 16
+        }
+      }
+    },
+    "wrong_selected_link_census": {
+      "wrong_links": 73,
+      "gap_1": 40,
+      "gap_2": 33,
+      "with_outgoing_alternative": 31,
+      "with_incoming_alternative": 39,
+      "with_both_alternatives": 16
+    },
+    "method": "Post hoc privileged ablation: exact same-person pair labels (unknown abstains), all positive logits equal 1 and negative -1. Unchanged complete-link duplicate clusters, largest area representative, maximum-cardinality temporal matching and joint spatial settlement. No hidden actor identity in partition except the privileged pair labels. Equal positive scores may tie; this is a fixed control, not a universal bound on all possible positive pair ranks. Also census alternatives among retained observations at the 73 wrong learned continuation edges."
+  },
+  "feature_cache": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-00-positive.npz",
+      "sha256": "8db722822ca099356005a923c0cbdfbeb9573013fb64c86048b3f5c05e8e9c03"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-00-retreat.npz",
+      "sha256": "2fbad7e8ff48ab9ae0e4b0698180f313ad1e1dc6bc710bf621699d08c22230b7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-00-counterflow.npz",
+      "sha256": "cd018455465a3a52ad3b55739e4dcdfa8877073396c343792e16c61a1f1ac829"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-04-positive.npz",
+      "sha256": "fba4751488e4b27ae77bb44ca49276a9dc43347e31e89b38fafe0cf1f9ac00f2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-04-retreat.npz",
+      "sha256": "a399f21ec1221873fe822e6ce6c466ac49b0b310599852c94f31dd75b4aa4b26"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-04-counterflow.npz",
+      "sha256": "1ef2c995b4672f7fdca0ed0cf17beecd47022c59da916ead704a9d361e72f8d6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-08-positive.npz",
+      "sha256": "53deeda92899cef0a715112b10f5f96ca12b67a82d112a511e36c966692a2752"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-08-retreat.npz",
+      "sha256": "f28165d7738389655a69b01662740e0f8d0b83a761387d2ba45a5512844e1c0b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-08-counterflow.npz",
+      "sha256": "a9bf0bb1a6420e2de593766a05efb5811ee3d796e06a76635c86d94cb898d6e1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-12-positive.npz",
+      "sha256": "59f734c5baf976324055540240eacc4977308788d293f30f16fe6e917aff1245"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-12-retreat.npz",
+      "sha256": "997207afa3a8899a9fc1dcd6befca07162498d9ce559a25a917500fb40ff19b9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-12-counterflow.npz",
+      "sha256": "8a518cffd4191f5c07416a81cef59bf49c1ac93357371ee82f30172be96f94a7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-16-positive.npz",
+      "sha256": "fdae0c07097cbe394d74205e1eea80025765f90f99a0b8f83e8284be679f29c5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-16-retreat.npz",
+      "sha256": "f6fd4688e3227bee64e05eac84f5de1455f547b34d6f68260e704967c8751c16"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-16-counterflow.npz",
+      "sha256": "13a0c6669c6d5d6ebefd770d0244d9ff8c2671dc0d4584414ec4840c5c270213"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-20-positive.npz",
+      "sha256": "0106b43606cdfadc10f8d725476f23c705ddae9d9863ed60a496148620af5679"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-20-retreat.npz",
+      "sha256": "604a6d8e70d42e6005ac24f5d0df4827cb8e35473b77f9c7856e93163d511ed5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-20-counterflow.npz",
+      "sha256": "b326e7a0b38d92d5f2d4dd5e538b4ec80f7dcb800cf264e1b41479c42187e870"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-24-positive.npz",
+      "sha256": "48079c378b8ec79c3115c5e13a20d31631586b3b58a643b7285b8a34616d6314"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-24-retreat.npz",
+      "sha256": "e5d513b55cff15c3065c915fb967d2de0413eb9d849c18e1f5f4e7a424418fe4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-24-counterflow.npz",
+      "sha256": "f031ef6e84116b86d52f1f4661db0f6b4d04b975b2c15cc2c23b377a511b3dca"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-28-positive.npz",
+      "sha256": "2c56f56c9df1f8e4e73f4d4892ca24645334c8f3d50e286e4e957587dd3a8265"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-28-retreat.npz",
+      "sha256": "421e743b1a77d7d3559c206366042073ba6c24c93c9f20625b73b139dc370753"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-28-counterflow.npz",
+      "sha256": "641e6c122cbe432a9b02070930256733d630f0a1412ab41168e3ee349da3b3ed"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-00-negative.npz",
+      "sha256": "295a6f78875a45298b807cef421a8baeaf10736188a57b2f25312d31d81f7e6d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-04-negative.npz",
+      "sha256": "089e44636acd41a2c959e79ad0650dd6db44d8a9c2999c49dc23b4b5033e5e9f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-01-positive.npz",
+      "sha256": "ea54602191a63749136a6f2f7cf05637e75186569fc74687a627160b3cc45d48"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-01-retreat.npz",
+      "sha256": "5d20b52772b3b34e782f44554e2f1b627c6d140c1ac6eed44de0781241958de1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-01-counterflow.npz",
+      "sha256": "48bf8f028173c058f58640b1b00ede8d7d59b1ab457bef5adc6760bbd0f220b4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-05-positive.npz",
+      "sha256": "965dd495376ff9bb829641fb0f7bb0a819f6f7735483f613a8f05a50a87f9872"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-05-retreat.npz",
+      "sha256": "9e3e26aff1f2e8020300cbaa355244d73fd9af556ece392103a9eda309f386c6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-05-counterflow.npz",
+      "sha256": "c058c43b4039861e0a70dc759cc9c9ddca6760deaecbe8b1e81e52f3ba1a8a8d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-09-positive.npz",
+      "sha256": "b4daf52ff935bfb345e78db40dec9a2bef38252561ed87529d6807d54aeeb410"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-09-retreat.npz",
+      "sha256": "456610aac8933a77d1d193e2af6fb521fb30945996ccf35b58840d983696a72f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-09-counterflow.npz",
+      "sha256": "05fbfd11372c3f068e9b80bcece42cea2a17cc52d2d14e4dae3fb315745dc841"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-13-positive.npz",
+      "sha256": "1f64f1598e8abbd32c8fd5cd4623c0769640eb37a2efe378d6a87ba3937b2288"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-13-retreat.npz",
+      "sha256": "76559a6c5a888ebb4a9834172754bfd910358beca60e7af91c8724d4b2381a67"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-13-counterflow.npz",
+      "sha256": "9ca1e69e92fc24fd8c5ceddba0767ac8129d0738c1e5cd2e0c0375ca1260d7a2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-17-positive.npz",
+      "sha256": "2aed79ce54dfb95ca1e7116a9acf56be6bab2a993d051eb739860549a889999a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-17-retreat.npz",
+      "sha256": "a9f2cd7c7269315503e11bead3fa15de0fc7b96ef543e4437a2948a107137ece"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-17-counterflow.npz",
+      "sha256": "8606e4f22f37d8da51b7f23ff54c35986ce3bc91ae82f35e4aed9cdf6e76c4ab"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-21-positive.npz",
+      "sha256": "06c9e15dc8d73bc372e5d122177dcc2339e90377f4032e9ccc801eaffc0268f5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-21-retreat.npz",
+      "sha256": "21107466fbafffe3bde7dbe9327f8d43d5d378c71d8fbfa9cdc39d06a0abfd06"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-21-counterflow.npz",
+      "sha256": "c4587d89b3950d3af06cba1f3d83ffce05d9b6aae0aeace4909b94e5c419e864"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-25-positive.npz",
+      "sha256": "63a9b8a6af77f0585d5ebf55e276af846d078e49bfd0b9e3cc1a5d43d8c5f453"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-25-retreat.npz",
+      "sha256": "b8091a07ea6d9cc5310ef0282838e29c8372d7ffcbdeb4b9283545fee783cfab"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-25-counterflow.npz",
+      "sha256": "07916670e96572b150bfeda2c0d17ee2f54a5bd38a0b4293c40e349052101e09"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-29-positive.npz",
+      "sha256": "c12b7f9b1926ccbfa34559957128a1c80f4f8eb9f1a0e3e24535a521afe9fbcd"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-29-retreat.npz",
+      "sha256": "b0aa0014d91abeff81c0b3f47ec7eb6fb80f94be56cb8ebe98c679d0a97fe460"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-29-counterflow.npz",
+      "sha256": "2079836d810d65d797bea758e9f128d218b2e752328bbcd3287e6984330fad43"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-01-negative.npz",
+      "sha256": "d26b7043fc8447fe60b4d30e609e524ad481b877aa6c53da2eb2389a746eade6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-05-negative.npz",
+      "sha256": "26e392113e9b8ad2aab24f02c767e200974570e2fd394f4ef37545e3fd2779f6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-02-positive.npz",
+      "sha256": "37a44c25b2bad7ffb43075dad15d07e328cbecb698986c8f31ad9923370a847e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-02-retreat.npz",
+      "sha256": "61a9aa5480f9c30f7c774ef038bb12c5da0963c98e4c1028fd8ca97e1d3df661"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-02-counterflow.npz",
+      "sha256": "869fe37c4dda5887e94117cf843d442a5a0e58f710dcb2cb4b4702db773a13e5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-06-positive.npz",
+      "sha256": "b8b833104cd0302dd70c564c632a347b5a0d6b2e2b54557ae8b09ebed6f3e73c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-06-retreat.npz",
+      "sha256": "7550a09754f95a79e32c23bf4725de9c9b6bcbbcbf50a77c1b90e3e2ec5daebc"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-06-counterflow.npz",
+      "sha256": "91b630fe19115576b49ca3441cc67f23c83e22fc411e0f82ab7ac3f31999c31f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-10-positive.npz",
+      "sha256": "c20acc4af2b939d835a6e2ff2aa155ff7dc005429647a40c96402419db24a442"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-10-retreat.npz",
+      "sha256": "f8f03598d45a285af5f476aeb83a3f1b65c6e5011eb67a3668a9c9924eb5786e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-10-counterflow.npz",
+      "sha256": "554f350ae3b19dbb6b4242779131b9ba9020805f535e46167dce63a1024c7917"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-14-positive.npz",
+      "sha256": "d83dd066b689ffdb61d40dc77e1e5b8da6a82620c683da99dfbd08ac02e7f545"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-14-retreat.npz",
+      "sha256": "8d507589822f6cba0b9b73fbfd8e03eceb6ba663922f96a888699815d38a23e1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-14-counterflow.npz",
+      "sha256": "77d719e78a03bbda9665ef3138f3553260ec53e75f00966202b4afa33b7ee835"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-18-positive.npz",
+      "sha256": "0e34b89085e54fe69e3657e1a194ca6adbb8223621321161c7541fd66a14e1e9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-18-retreat.npz",
+      "sha256": "440b5f109aff09919efc9fb8af4eda2d4b242c37f37e8c83678ee9f824863349"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-18-counterflow.npz",
+      "sha256": "3cf360f832da1204365ea05b6004497d25c73f6adc302939a748ed175f77cb87"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-22-positive.npz",
+      "sha256": "d0a55c54b75f6878819c8af1fbdce20915c58e369e53c8e8bff2e7fe0d2404fc"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-22-retreat.npz",
+      "sha256": "3b78e9dc4bc016cd296813e6a783f78b2cbb5f718a862e60ab12e15a9d518159"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-22-counterflow.npz",
+      "sha256": "7bc9c3c3fe2e63e45bfce00de2e828b8f83bcd51a617cbe1b434ff0976bdef49"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-26-positive.npz",
+      "sha256": "c7d1be1c67a61b7da36f9f18d6fa72f5ba87f67632f248107e36bc2585a70703"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-26-retreat.npz",
+      "sha256": "6ea7f8efff03bebb3e9f52ee92cbe857afda998dfcc0d05350074eddda9967d1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-26-counterflow.npz",
+      "sha256": "1c2f448d183c60cfdc8f635c89d9ba03fd25b2369ddd90d5a9a4fd3752740b82"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-30-positive.npz",
+      "sha256": "23ac309994544266343d893a59465da105965b1ebd20c014ecbdd010249de7b4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-30-retreat.npz",
+      "sha256": "0ef052a6355b921e9627d6f1b76256b4cbbe795db1036eb352fa73cc8e1f95c2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-30-counterflow.npz",
+      "sha256": "7640593cb403ac7a27cd70b5e395e0d97c8a36b6eaba4d943caa04905976d156"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-02-negative.npz",
+      "sha256": "4ed59be4fcba34d7ad940b0d12546d61c4b385f0bd2c34147f69d6ec6a0f3250"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-06-negative.npz",
+      "sha256": "d9a58370fc2f8711c11af25fc273ed53769264b6e9a0410b741b906b377804e9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-03-positive.npz",
+      "sha256": "99368fa5e5c3623258591cd667b0cbf8e09dfa16aeab08c9dac17cc799f445cc"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-03-retreat.npz",
+      "sha256": "d53d402697a06de02182ee42afe494ba63e06cfb4f0426718c75b0a3a415dbc2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-03-counterflow.npz",
+      "sha256": "9f90da55035ceafddd2ab49050c609403320bd64798e7b091ba5f46428a71547"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-07-positive.npz",
+      "sha256": "8118724d4395475f4d1e8566cf384470725a79f01e87e84289aa7bcd91a1ed6e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-07-retreat.npz",
+      "sha256": "66d508ebc83d9fc4e5b916416c9ef3cfae645124ebeedca57e0eca6d9ee69849"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-07-counterflow.npz",
+      "sha256": "97200f0f0cb401343c806f4a80e76db5d9c0e3c1c80626df330fe2a5f96f79b1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-11-positive.npz",
+      "sha256": "b68cfd8a1d4c126ed6ddf7430cc3aee71259260abde7b7f6f4f00e0c195b99cf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-11-retreat.npz",
+      "sha256": "b82e72d27c9fdb280ac14dd4fb5a28f04f568ca404dcbfaac859eacd1f6b3be1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-11-counterflow.npz",
+      "sha256": "e248e5cbe61dd77e297dd2bd5c6c6ed171fda224b7fcdd42a487bb510cb82410"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-15-positive.npz",
+      "sha256": "270b19dc8e915168e39f42b356fdef7adbfcd1c4b48fc74b06ef9a8ea3bf52d6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-15-retreat.npz",
+      "sha256": "f0fb71c403b6917daddc479e2183761189929009199fd441ff0cfe2e3e8953ba"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-15-counterflow.npz",
+      "sha256": "30d12fdc71d7054f7f51691f4fa52d7b38ecb81c36857804c11768b1f3986118"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-19-positive.npz",
+      "sha256": "ffb1f2c16b8980367ecb17513fe88bfad8ea8b054c5725bb8db575c033c5d55c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-19-retreat.npz",
+      "sha256": "2b7c3498d88135d2083b4c5825bcaff175ae433e90c63d2fcd0905cd9da40890"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-19-counterflow.npz",
+      "sha256": "89b638cee3a63dc6394f51ba373c1fd8ed25395ff54e050bdb0ddf07b2ad1143"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-23-positive.npz",
+      "sha256": "918b77949a9c5481619de61ead8e2c799de4b896bb3cdf7028bd820007c005eb"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-23-retreat.npz",
+      "sha256": "e0bc7a9a3095d2c1f7f0ece92bf817b55ea507b3765aa5ddd01b78cb6cd032b2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-23-counterflow.npz",
+      "sha256": "309e7f2877a1301fb4bb1da08730edc792e8c5a88f333dab45001acdb17ad823"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-27-positive.npz",
+      "sha256": "0e955c45b329cd62aeb0466af8b64a30703ed71229931d12ddc69541cb45830f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-27-retreat.npz",
+      "sha256": "b03d23fd12ea23610005fe1baa5f30520d565404025c5bfd40b4d58e7fba6302"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-27-counterflow.npz",
+      "sha256": "85a2b6ddc1d83c4942d3f2fda945e99599d2c5db7f9049f7d9bb379792caab29"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-31-positive.npz",
+      "sha256": "51d941f26019d183cbcfe8a26044435199dd6bcbb21f35b678ae8d91d3577870"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-31-retreat.npz",
+      "sha256": "77bd5273d3301a68e095c8f99a1a932900dac307b355ac53a7e2ece395069e6a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-31-counterflow.npz",
+      "sha256": "34e9bef391d4043ba48190f3e458496dac7fe1aa23fea2f61fadd7306b91e5ad"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-03-negative.npz",
+      "sha256": "49986e9c28ce6735209e519ec3941d67eb44fc8f5e2b40c7b7f3cd4c094feb43"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/train-negative-07-negative.npz",
+      "sha256": "5a0f67591d342e231502e75fab702fd2a68460281af4f960c5989ac64231cabe"
+    }
+  ],
+  "interpretation": "Held-family local pair grouping on same privileged joint spatial settlement improves focus 51/8/45 to 83/1/13 (+32 TP, -7 FP); all-direction 73/11/87 to 119/1/41. Does not pass gate; not P065 comparison. 195 duplicate drops, 27 wrong/unknown, 73 wrong selected continuation links (40 one-tick, 33 two-tick; 16 have retained same-owner alternatives at both ends). Mixed groups increase 43 to 57 despite fewer fragments. Ten of eleven extra focused misses occur in mixed-group scenes; correlation not proof. Privileged restoring false drops as singletons does not repair counts; cutting incorrect links gains 11 TP overall but only one focused TP with root clearance. Perfect pair labels on same partition reproduce privileged 94/0/2 focus, 146/0/14 overall, 189 true duplicate drops, no mixed groups. Learned clearance on perfect pairs 92/0/4 focus. Thus pair evidence and correct continuation replacement, not mere cuts or larger grouping capacity, are necessary. Counterflow remains unresolved. No new real score.",
+  "next_action": "Audit the 73 wrong selected links against their observable local context and alternatives (short history, velocity/scale continuity, simultaneous competing masks, missing support), compare with matched true links; do not sweep pair thresholds or just increase model capacity. If multi-observation context separates deciding errors on synthetic families, freeze a context-aware continuation/duplicate association with retained logits and finite capacity, test against exact-pair control. If context cannot separate, qualify richer camera-visible cues and transverse-diverse matched trajectories rather than fit fixed lanes. Preserve independent all-direction gate and genuine returns; no real transfer from privileged XY. Reuse pair feature caches and source-bound loader.",
+  "limits": [
+    "Consumed scripted data; within-family held split only. Exact XY cross-camera and same-role compatibility and outer clearance are privileged diagnostic controls, not runtime inputs. Offline whole-clip finite matching not causal. No qualified transverse-diverse or genuine-return controls. Largest-area representative may discard useful partial masks. Pairwise accuracy does not prove episode capacity. Real diagnostic scope motivates focus but no real labels used in training or scoring.",
+    "Unsigned mask area sort issued RuntimeWarning; verified all 24,202 nonempty mask areas in 104 checkpoints yield exactly the same descending order with signed Python int. Correct integer conversion after result, no scientific rerun. No learned weights or all pair logits retained; frozen recipe and features/partition evidence retained. Post hoc repair and exact-pair audits are privileged, not candidate selection."
+  ]
+}
