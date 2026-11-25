@@ -1,4 +1,4 @@
-"""Optimistic anonymous bearing-history compatibility on consumed confusers."""
+"""Optimistic anonymous bearing-history compatibility on consumed training runs."""
 import json
 from pathlib import Path
 
@@ -8,15 +8,15 @@ import numpy as np
 
 from pipeline.passage.benchmark.mask_audit_evidence import evidence
 from pipeline.passage.benchmark.mask_observations import read_cache, unpack
-from pipeline.passage.experiment.joint_diverse_curriculum import acquire, compare
+from pipeline.passage.experiment.joint_diverse_curriculum import acquire, compare, compact_control
 from pipeline.passage.experiment.temporal_transfer_state.probe import ray
 from pipeline.passage.training.classroom_scene import reference_classroom
 from pipeline.passage.training.source_binding import sha256_file as digest
 
 P = acquire.P
-OUT = P / 'experiment/bearing_history/output'
-FREEZE = P / 'benchmark/receipts/bearing-history-v1-freeze-20261125.json'
-RESULT = OUT / 'v1.json'
+OUT = P / 'experiment/bearing_history/output/remainder-v2'
+FREEZE = P / 'benchmark/receipts/bearing-history-v2-freeze-20261125.json'
+RESULT = OUT / 'result.json'
 ROLES = ('inside', 'outside')
 WINDOW = 12  # 1.5 s of native ticks at each end
 
@@ -117,11 +117,19 @@ def load_histories(row, acquired, expected_cache, records):
     return histories
 
 
-def evaluate(scene,histories,doorway):
+def score_events(records,links,events):
+    predicted=[('entry' if records[j][0][0]==0 else 'exit',125*(records[i][0][2]+records[j][0][1])/2)
+               for i,j in links]
+    tp=sum(compact_control.match([e['timestamp_ms'] for e in events if e['direction']==d],
+           [t for k,t in predicted if k==d],-500,500) for d in ('entry','exit'))
+    return dict(tp=tp,fp=len(predicted)-tp,fn=len(events)-tp)
+
+
+def evaluate(scene,histories,doorway,events):
     records=scene['records']; oracle={tuple(e) for e in scene['oracle']}
     result={}
-    for mode in ('predicted','owned'):
-        for unclipped in (False,True):
+    for mode in ('predicted',):
+        for unclipped in (False,):
             rows=[]; costs={}
             for i,j in scene['candidates']:
                 end=records[i][0][2]*.125; start=records[j][0][1]*.125
@@ -133,7 +141,8 @@ def evaluate(scene,histories,doorway):
             selected=assign(len(records),costs)
             result[f'{mode}_{"unclipped" if unclipped else "all"}']=dict(
                 rows=rows,selected=sorted(selected),oracle_available=len(oracle&costs.keys()),
-                correct=len(oracle&selected),wrong=len(selected-oracle),missing=len(oracle-selected))
+                correct=len(oracle&selected),wrong=len(selected-oracle),missing=len(oracle-selected),
+                **score_events(records,selected,events))
     return result
 
 
@@ -155,6 +164,10 @@ def main():
     scene,_=reference_classroom(); doorway=(scene.doorway_min_x,scene.doorway_max_x)
     OUT.mkdir(parents=True,exist_ok=True)
     results=[]
+    excluded={tuple(k) for k in freeze['excluded_cases']}
+    cases={tuple(k) for k in freeze['cases']}
+    if cases&excluded or cases|excluded!=set(rows) or len(cases)!=99:
+        raise ValueError('remainder membership differs')
     for key in freeze['cases']:
         key=tuple(key); s=next(s for s in prior['scenes'] if (s['group'],s['arm'])==key)
         checkpoint=OUT/('-'.join(key)+'.json')
@@ -164,12 +177,20 @@ def main():
             if saved['binding']!=binding: raise ValueError('checkpoint binding differs')
         else:
             hist=load_histories(rows[key],acquired[key],prior['cache_hashes']['/'.join(key)],s['records'])
-            saved=dict(binding=binding,oracle=s['oracle'],history=hist,results=evaluate(s,hist,doorway))
+            saved=dict(binding=binding,oracle=s['oracle'],history=hist,results=evaluate(s,hist,doorway,rows[key]['events']),
+                       baseline=s['score']['assignment'],oracle_score=s['score']['oracle'])
             acquire.publish(checkpoint,saved)
         results.append(saved)
         print(key,{k:{x:v[x] for x in ('correct','wrong','missing','oracle_available')} for k,v in saved['results'].items()},flush=True)
-    summary={k:{x:sum(s['results'][k][x] for s in results) for x in ('correct','wrong','missing','oracle_available')} for k in results[0]['results']}
-    acquire.publish(RESULT,dict(summary=summary,doorway=doorway,cases=results,bindings=freeze['bindings']))
+    summary={k:{x:sum(s['results'][k][x] for s in results) for x in ('correct','wrong','missing','oracle_available','tp','fp','fn')} for k in results[0]['results']}
+    baseline={x:sum(s['baseline'][x] for s in results) for x in ('tp','fp','fn','correct_links','wrong_links','missing_oracle_links')}
+    summary['predicted_all']['exact_scenes']=sum(s['results']['predicted_all']['fp']==s['results']['predicted_all']['fn']==0 for s in results)
+    summary['predicted_all']['standalone_negative_fp']=sum(s['results']['predicted_all']['fp'] for s in results if s['binding']['key'][1]=='negative')
+    baseline['exact_scenes']=sum(s['baseline']['fp']==s['baseline']['fn']==0 for s in results)
+    baseline['standalone_negative_fp']=sum(s['baseline']['fp'] for s in results if s['binding']['key'][1]=='negative')
+    s=summary['predicted_all']
+    passed=(s['correct']>=baseline['correct_links'] and s['wrong']<=baseline['wrong_links'] and s['missing']<=baseline['missing_oracle_links'] and s['tp']>=baseline['tp'] and s['fp']<=baseline['fp'] and s['fn']<=baseline['fn'] and s['exact_scenes']>=baseline['exact_scenes'] and s['standalone_negative_fp']<=baseline['standalone_negative_fp'])
+    acquire.publish(RESULT,dict(decision='remainder_gate_passed' if passed else 'remainder_gate_failed',summary=summary,baseline=baseline,doorway=doorway,cases=results,bindings=freeze['bindings']))
     print(summary,flush=True)
 
 
