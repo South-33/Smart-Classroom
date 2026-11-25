@@ -1,0 +1,103 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-26",
+  "decision": "saved_and_verified",
+  "selection": "Last remaining unreviewed ID in the original frozen Nov17 confirmation queue; source readiness, geometry and safe inspection verified before independent review. No predictions accessed.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch11_20261126.json",
+  "manifest_sha256": "6bc6e66cb56731204d6a2f391f52dc904d5ff24d75a04582944b8eee3ef245c4",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "875546783ba9beb706cd4d204634851ce34b34b3a9bf8e7248fd2ac83f35aeb3",
+  "sessions": [
+    {
+      "session": "20261117_164736_5f0c831f",
+      "review_sha256": "caa4d9cf138bf90cf0bd6ddfce4efd9f1dcf82e5825c79b06bb893c18a0312ca",
+      "safe_inspection_sha256": "eac104df342e5d958e7a83b88b09ae8e36db3db43034fd613ee9721798740190",
+      "review_media_sha256": "58e9d34f773934598a6f58782f29e4ae400241670765d27ee90d5f654917dc7d",
+      "source_timing_sha256": "172b058ce780eacb6dad22afd624d9d5a1c1001be56e4b704ebd709e780f663b",
+      "source_frames": 1688,
+      "source_elapsed_seconds": 108.207979,
+      "inspected_source_frame_bounds": [
+        1,
+        1685
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 5,
+      "minimum_measured_source_fps": 15.590347547291316,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_164736_5f0c831f_blind.json",
+      "truth_sha256": "2db21bd3f5ab4ad97a05b15a8d849af1b7784bf595c757cb15211c4d46d9d387",
+      "labeled_media_seconds": 112.333333,
+      "recorded_timestamp_span_seconds": 112.563,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "4c7fa021b2c3837972b171bbf8670c03c0e7494a0f4adcbe991e3744e43ace46",
+        "camera_B.samples.jsonl.gz": "308596f2eec01a03f9daeaab1a9c9a08fc4a15f7848706fb6d3ff6188fa6bc4b",
+        "report.json": "22067668064b46bcb0d2971815f5983033eb81fcffeeaf5bd4c3d7370f9dbefc"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 112.333333
+  },
+  "independent_review": {
+    "manifest_path": "pipeline/passage/review/output/blind-20261124/nov17-final-20261126-manifest.json",
+    "manifest_sha256": "213dcec09148ce0c90af8d824b4271206a222826ee7a7a97c418c2d8d4f7b2b7",
+    "receipt_path": "pipeline/passage/review/output/blind-20261124/nov17-final-20261126/20261117_164736_5f0c831f/receipt.json",
+    "receipt_sha256": "ef4ddef07c0e9e19ed6fb2b8d6f32565b914fa9d9e1dae3fc931e9e23a46f910",
+    "native_video_calls": 1,
+    "wall_seconds": 104.27799879998202,
+    "events_sha256": "a6499b67e16de6ff81b71fac9ef6f797e96bf592f12b9a35e0eea762631b14a4",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "activity": {
+    "intervals": [
+      {
+        "start_frame": 1,
+        "end_frame": 35,
+        "paired_media_span_seconds": 2.2666666666666666,
+        "recorded_timestamp_span_seconds": 2.285,
+        "reason": "outside pass-by"
+      },
+      {
+        "start_frame": 50,
+        "end_frame": 106,
+        "paired_media_span_seconds": 3.7333333333333334,
+        "recorded_timestamp_span_seconds": 3.763,
+        "reason": "outside pass-by"
+      },
+      {
+        "start_frame": 219,
+        "end_frame": 305,
+        "paired_media_span_seconds": 5.733333333333333,
+        "recorded_timestamp_span_seconds": 5.761,
+        "reason": "outside pass-by"
+      },
+      {
+        "start_frame": 403,
+        "end_frame": 473,
+        "paired_media_span_seconds": 4.666666666666667,
+        "recorded_timestamp_span_seconds": 4.665,
+        "reason": "outside pass-by"
+      },
+      {
+        "start_frame": 1655,
+        "end_frame": 1685,
+        "paired_media_span_seconds": 2.0,
+        "recorded_timestamp_span_seconds": 2.3,
+        "reason": "outside pass-by"
+      }
+    ],
+    "paired_media_span_seconds": 18.4,
+    "recorded_timestamp_span_seconds": 18.774,
+    "clock_path": "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_164736_5f0c831f/source-clock.json",
+    "clock_sha256": "cacc1e4c04929a0d827fe2572eecc5a7ec8d025aacc270d3e0bfe2e6b57ce815",
+    "promotion_exposure_seconds": 0,
+    "reason": "Retain five visible pass-by bounds; recorder elapsed and timestamp spans disagree, so do not certify promotion duration from this clock without reconciliation."
+  },
+  "coverage": {
+    "new_crossings": 0,
+    "confirmed_attended_days": 0
+  },
+  "limits": "Only F1?1685 certified, three edge frames excluded. No attendance evidence. Normal geometry is not proof of unseen traffic absence. Recorded timestamp span differs from recorder elapsed; retain paired-media truth and separate activity bounds, do not claim new promotion hard-negative minutes until clock reconciliation. No predictions opened."
+}

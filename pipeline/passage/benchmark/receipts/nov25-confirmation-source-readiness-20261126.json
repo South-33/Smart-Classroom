@@ -1,0 +1,378 @@
+{
+  "kind": "passage_nov25_source_readiness_checkpoint",
+  "date": "2026-11-26",
+  "decision": "all_reserved_sources_available",
+  "freeze_path": "pipeline/passage/benchmark/receipts/nov25-clock-confirmation-freeze-20261126.json",
+  "freeze_sha256": "733a17026f2f6a3b2f5797a685a27d8260c62892d732af118b3275077021c0ad",
+  "status_path": "pipeline/passage/review/output/fresh-clock-20261126/nov25-source-status.json",
+  "status_sha256": "c0a52d35fce3abadfdfbfaad967251e251ac38c224f40c0f2ae4923312a33864",
+  "ready_count": 26,
+  "nominal_seconds": 7800.20929,
+  "sessions": [
+    {
+      "session_id": "20261125_080449_0921d033",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_081912_a0e19b2c",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_083457_ba4f9ef7",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_084654_45dbb245",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_085805_0c387226",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_091154_5a660ed8",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_093033_d0e41d94",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_094118_a5898543",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_095128_e2364ae4",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_100250_0792bd21",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_102208_c47f8d7d",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_103948_9764d7f6",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_105405_58e34ed5",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_140725_8098e7df",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_142203_79962ad6",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_143641_c16f1369",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_145333_7e949eb7",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_150432_2b16859e",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_151435_d48b44f6",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_152629_6096cde4",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_153921_0f9abe59",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_155214_5228c308",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_160806_e24ea4d0",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_162615_088fc7ee",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_163839_786890da",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    },
+    {
+      "session_id": "20261125_164849_1ec387f2",
+      "ready": true,
+      "checks": {
+        "inside_video": true,
+        "outside_video": true,
+        "manifest": true,
+        "finalized": true,
+        "samples": true,
+        "source_clock": true,
+        "paired_extent": true
+      },
+      "missing": []
+    }
+  ],
+  "limits": "Read-only point-in-time file availability and finalization check only. Does not certify actual cadence, geometry, truth, attendance or future retention. No predictions or activity selection. No new coverage counted."
+}
