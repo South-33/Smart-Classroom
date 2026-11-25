@@ -1,0 +1,505 @@
+{
+  "kind": "passage_observed_transition_intervals_v1_result",
+  "date": "2026-11-26",
+  "decision": "role_interval_capacity_pilot_pass",
+  "reason": "On all 104 consumed production scenes, privileged actor-local exclusive credited role changes yield 143TP/0FP/17FN at one-tick interval containment, including 40/40 close-scene truths, passing the frozen 140/3/36 gate. Exact containment 142/1/18. Privileged root side at credited ticks yields identical 143/0/17; owned root 157/0/3. The 14 additional missing events all lack any credited observation in one visible role (13 outside, one inside), despite 31-55 owned visible ticks. Three optical invisibility events are train-31 first actor matched arms. Prior token gate failures partition 30 perception/credit, 10 grouping/assignment, 3 optical. No fit; interval capacity merits a new measurement test, not an association or threshold sweep.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-observed-transition-intervals-v1-freeze-20261126.json",
+  "freeze_sha256": "24161cb486eb223cf68eef191d434f401d202e12708cd04ca1f60da99a6934b9",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/result.json",
+  "result_sha256": "05f5d4cb7bb976df50c5e66b5b69be6b56f3416ada30e3a088fa308089e0c89a",
+  "helper_revision": "cc50f524d703577f4b8b3eb63b894c5816af72de",
+  "helper_sha256": "25aa027539237b4504e48852ed14f847554acd5f8ab8b55e569758afba60775e",
+  "summary": {
+    "all": {
+      "scenes": 104,
+      "truths": 160,
+      "owned_role": {
+        "exact": {
+          "tp": 129,
+          "fp": 34,
+          "fn": 31,
+          "median_width_ms": 375,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 153,
+          "fp": 10,
+          "fn": 7,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 142,
+          "fp": 1,
+          "fn": 18,
+          "median_width_ms": 1250.0,
+          "max_width_ms": 3875
+        },
+        "one_tick": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 17,
+          "median_width_ms": 1250,
+          "max_width_ms": 3875
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 157,
+          "fp": 0,
+          "fn": 3,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 157,
+          "fp": 0,
+          "fn": 3,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 17,
+          "median_width_ms": 1250,
+          "max_width_ms": 3875
+        },
+        "one_tick": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 17,
+          "median_width_ms": 1250,
+          "max_width_ms": 3875
+        }
+      },
+      "gate_role_causes": {
+        "inside": {
+          "available": 145,
+          "perception_or_credit": 15
+        },
+        "outside": {
+          "available": 140,
+          "perception_or_credit": 17,
+          "optical": 3
+        }
+      }
+    },
+    "close": {
+      "scenes": 20,
+      "truths": 40,
+      "owned_role": {
+        "exact": {
+          "tp": 30,
+          "fp": 10,
+          "fn": 10,
+          "median_width_ms": 312.5,
+          "max_width_ms": 1625
+        },
+        "one_tick": {
+          "tp": 38,
+          "fp": 2,
+          "fn": 2,
+          "median_width_ms": 250.0,
+          "max_width_ms": 1625
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 1250.0,
+          "max_width_ms": 2750
+        },
+        "one_tick": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 1250.0,
+          "max_width_ms": 2750
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 250.0,
+          "max_width_ms": 1625
+        },
+        "one_tick": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 250.0,
+          "max_width_ms": 1625
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 1250.0,
+          "max_width_ms": 2750
+        },
+        "one_tick": {
+          "tp": 40,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": 1250.0,
+          "max_width_ms": 2750
+        }
+      },
+      "gate_role_causes": {
+        "inside": {
+          "available": 39,
+          "perception_or_credit": 1
+        },
+        "outside": {
+          "available": 37,
+          "perception_or_credit": 3
+        }
+      }
+    },
+    "positive": {
+      "scenes": 32,
+      "truths": 64,
+      "owned_role": {
+        "exact": {
+          "tp": 52,
+          "fp": 11,
+          "fn": 12,
+          "median_width_ms": 375.0,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 61,
+          "fp": 2,
+          "fn": 3,
+          "median_width_ms": 375,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 57,
+          "fp": 0,
+          "fn": 7,
+          "median_width_ms": 1375,
+          "max_width_ms": 3000
+        },
+        "one_tick": {
+          "tp": 57,
+          "fp": 0,
+          "fn": 7,
+          "median_width_ms": 1375,
+          "max_width_ms": 3000
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 63,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 63,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 57,
+          "fp": 0,
+          "fn": 7,
+          "median_width_ms": 1375,
+          "max_width_ms": 3000
+        },
+        "one_tick": {
+          "tp": 57,
+          "fp": 0,
+          "fn": 7,
+          "median_width_ms": 1375,
+          "max_width_ms": 3000
+        }
+      },
+      "gate_role_causes": {
+        "inside": {
+          "perception_or_credit": 9,
+          "available": 55
+        },
+        "outside": {
+          "available": 54,
+          "perception_or_credit": 9,
+          "optical": 1
+        }
+      }
+    },
+    "retreat": {
+      "scenes": 32,
+      "truths": 32,
+      "owned_role": {
+        "exact": {
+          "tp": 24,
+          "fp": 11,
+          "fn": 8,
+          "median_width_ms": 312.5,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 30,
+          "fp": 5,
+          "fn": 2,
+          "median_width_ms": 250.0,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1125,
+          "max_width_ms": 2500
+        },
+        "one_tick": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1125,
+          "max_width_ms": 2500
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 250,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1125,
+          "max_width_ms": 2500
+        },
+        "one_tick": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1125,
+          "max_width_ms": 2500
+        }
+      },
+      "gate_role_causes": {
+        "inside": {
+          "available": 31,
+          "perception_or_credit": 1
+        },
+        "outside": {
+          "available": 27,
+          "perception_or_credit": 4,
+          "optical": 1
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 32,
+      "truths": 64,
+      "owned_role": {
+        "exact": {
+          "tp": 53,
+          "fp": 10,
+          "fn": 11,
+          "median_width_ms": 375,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 62,
+          "fp": 1,
+          "fn": 2,
+          "median_width_ms": 375.0,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 58,
+          "fp": 1,
+          "fn": 6,
+          "median_width_ms": 1375.0,
+          "max_width_ms": 3875
+        },
+        "one_tick": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1375,
+          "max_width_ms": 3875
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 63,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 375,
+          "max_width_ms": 1875
+        },
+        "one_tick": {
+          "tp": 63,
+          "fp": 0,
+          "fn": 1,
+          "median_width_ms": 375,
+          "max_width_ms": 1875
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1375,
+          "max_width_ms": 3875
+        },
+        "one_tick": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5,
+          "median_width_ms": 1375,
+          "max_width_ms": 3875
+        }
+      },
+      "gate_role_causes": {
+        "inside": {
+          "available": 59,
+          "perception_or_credit": 5
+        },
+        "outside": {
+          "available": 59,
+          "perception_or_credit": 4,
+          "optical": 1
+        }
+      }
+    },
+    "negative": {
+      "scenes": 8,
+      "truths": 0,
+      "owned_role": {
+        "exact": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        },
+        "one_tick": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        }
+      },
+      "credited_role": {
+        "exact": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        },
+        "one_tick": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        }
+      },
+      "owned_root": {
+        "exact": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        },
+        "one_tick": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        }
+      },
+      "credited_root": {
+        "exact": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        },
+        "one_tick": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "median_width_ms": null,
+          "max_width_ms": null
+        }
+      },
+      "gate_role_causes": {
+        "inside": {},
+        "outside": {}
+      }
+    }
+  },
+  "old_token_failures": {
+    "perception_or_credit": 30,
+    "track_grouping_or_assignment": 10,
+    "optical": 3
+  },
+  "diagnosis_path": "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/missing-role-diagnosis.json",
+  "diagnosis_sha256": "1c634df445456314631f1abaadca51c1b2c0ccbfaced7cf406b0ae7c499830bc",
+  "missing_role_counts": {
+    "missing_credited_role": 14,
+    "owned_visibility_missing": 3
+  },
+  "retrospective": {
+    "matched_interval_midpoint500": 128,
+    "previous_token_missing_events_matched": 26,
+    "matched_width_over_3s": 1,
+    "matched_end_after_truth_3s": 0
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 448,
+    "focused_tests": 2,
+    "physical_truth_parity_scenes": 104
+  },
+  "next_action": "Before another association or event fit, isolate the 14 missing credited role observations using unchanged production detector outputs before TrackTrack/pose/ROI acceptance, on exact missing-role rendered scenes and matched controls. Check whether unique IoU>=.5 raw detections survive each filter and track admission; if raw detector fails, quantify visible box dimensions/clipping and compare already available alternate synthetic detector evidence on the same ticks. Freeze scope and stage gates before inference, no threshold selection. Target recovering at least six of 14 to reach 149/160 (93% recall) in this privileged synthetic interval representation. Retain all 40 close-scene interval witnesses and retreat/counterflow controls; do not treat additional low-confidence visibility as proof of crossing (owned role intervals have 10 FP). If missing-role evidence remains unavailable, redirect to observation representation or source, not another count fit. For anonymous interval settlement, require exclusive local resource accounting, actual causal timing, and no cross-camera appearance identity; prior graph rankers remain closed. Genuine returns and continuous negatives still unqualified.",
+  "limits": "Consumed synthetic snapshots, physical root and actor ownership privileged. Interval containment is not point-event accuracy; median width 1250ms, max 3875ms, only 128/143 matched interval midpoints within 500ms. Any nonempty owned mask is optimistic optical visibility. Missing bbox credit may arise from detector, pose/ROI filtering, tracker or mismatch, not isolated detector failure. Higher owned-mask visibility also introduces false role changes. No real truth, candidate, real score or production change. 05:23:59 catalog 326 background 2FPS, zero audits."
+}
