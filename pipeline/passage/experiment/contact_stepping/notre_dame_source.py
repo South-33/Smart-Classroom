@@ -159,10 +159,12 @@ def run(freeze):
             or not set(d["labels"]) <= set(static["labels"])
             or not np.array_equal(d["corners"], static["corners"]) for d in dynamic)):
         raise ValueError("static/dynamic schema mismatch")
-    total = static["force"].sum(axis=1)
+    # The protocol records the static A-pose outside the instrumented
+    # walkway and uses the eyes-closed trial to establish body weight.
+    total = data["eyes_closed_1"]["force"].sum(axis=1)
     sign = 1 if total.mean() > 0 else -1
     if not (sign*total.mean() > 100 and (sign*total > 100).mean() >= .95):
-        raise ValueError("static load does not establish force sign")
+        raise ValueError("eyes-closed load does not establish force sign")
     scene, _ = reference_classroom()
     rows = {name: dict(frames=len(d["xyz"]), markers=len(d["labels"]),
                       seconds=(len(d["xyz"])-1)/200)
@@ -184,7 +186,7 @@ def run(freeze):
     for name in ("stride_1", "turn_1", "eyes_closed_1"):
         rows[name]["passed"] = rows[name]["contact"]["passed"] and rows[name]["geometry"]["passed"]
     result = dict(freeze_sha256=sha256_file(freeze), bindings=f["bindings"], trials=rows,
-                  static_mean_load_n=float(sign*total.mean()), force_sign=sign,
+                  eyes_closed_mean_load_n=float(sign*total.mean()), force_sign=sign,
                   decision="source_candidate_only" if all(rows[n]["passed"] for n in
                   ("stride_1", "turn_1", "eyes_closed_1")) else "partial_or_reject_source")
     with Path(f["result_path"]).open("x", encoding="utf-8", newline="\n") as stream:
