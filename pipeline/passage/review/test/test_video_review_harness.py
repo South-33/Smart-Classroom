@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import gzip
+import hashlib
 from datetime import datetime
 from pathlib import Path
 import shutil
@@ -14,6 +15,7 @@ import pytest
 from pipeline.passage.review.package import (
     clean_packages,
     inspect_images,
+    inspect_source_frames,
     map_refinement_time,
     map_review_decisions,
     map_saved_session,
@@ -854,6 +856,57 @@ def test_image_page_preserves_omitted_gap_and_zoom_context(tmp_path: Path) -> No
         "truth": "entry", "start_frame": 80, "end_frame": 85,
     }]})["decisions"][0]
     assert (mapped["start_seconds"], mapped["end_seconds"]) == pytest.approx((8, 8.6))
+
+
+def test_exact_source_frames_preserve_order_pixels_and_omitted_gaps(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=10, frames=40)
+    _write_timing(session / "timing.jsonl", fps=10, frames=40)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+    }))
+    directory = tmp_path / "package"
+    package = prepare_review_video(session, directory, encoder="libx264", review_windows=[
+        {"start_seconds": .5, "end_seconds": 1.5}, {"start_seconds": 2, "end_seconds": 3},
+    ])
+    result = inspect_source_frames(directory, start_frame=21, end_frame=28)
+    assert [f["source_frame"] for f in result["frames"]] == list(range(21, 29))
+    assert [f["clip_frame"] for f in result["frames"]] == list(range(11, 19))
+    assert [(p["start_frame"], p["end_frame"]) for p in result["pages"]] == [(21, 26), (27, 28)]
+    capture = cv2.VideoCapture(str(directory / package["clips"][0]["path"]))
+    try:
+        for i in range(20):
+            ok, pixels = capture.read()
+            assert ok
+            if 11 <= i <= 18:
+                assert result["frames"][i-11]["pixel_sha256"] == hashlib.sha256(pixels.tobytes()).hexdigest()
+    finally:
+        capture.release()
+    for page in result["pages"]:
+        assert hashlib.sha256(Path(page["sheet"]).read_bytes()).hexdigest() == page["sha256"]
+    assert inspect_source_frames(directory, start_frame=21, end_frame=28) == result
+    with pytest.raises(ValueError, match="omitted frame"):
+        inspect_source_frames(directory, start_frame=14, end_frame=20)
+    with pytest.raises(ValueError, match="outside retained media"):
+        inspect_source_frames(directory, start_frame=0, end_frame=1)
+    with pytest.raises(ValueError, match="1..24"):
+        inspect_source_frames(directory, start_frame=5, end_frame=29)
+    sheet = Path(result["pages"][0]["sheet"])
+    sheet.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="cached exact-frame sheet changed"):
+        inspect_source_frames(directory, start_frame=21, end_frame=28)
+    clock = directory / package["timing"]["source_clock"]
+    original_clock = clock.read_bytes()
+    clock.write_bytes(b"[]")
+    with pytest.raises(ValueError, match="source clock changed"):
+        inspect_source_frames(directory, start_frame=21, end_frame=28)
+    clock.write_bytes(original_clock)
+    with (directory / package["clips"][0]["path"]).open("ab") as stream:
+        stream.write(b"changed")
+    with pytest.raises(ValueError, match="media bytes changed"):
+        inspect_source_frames(directory, start_frame=21, end_frame=28)
 
 
 def test_image_page_can_write_contact_sheet_without_changing_frames(tmp_path: Path) -> None:

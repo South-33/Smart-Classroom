@@ -1,0 +1,63 @@
+{
+  "kind": "passage_exact_source_frame_inspection_workflow",
+  "date": "2026-11-25",
+  "decision": "integrate_exact_frame_inspection",
+  "reason": "Eliminate repeated custom decoding, clock mapping and contact-sheet scripts for short source-frame gaps. Existing sampled inspection unchanged.",
+  "scope": "Representative cached historical diagnostic; no new label, no model run, no blind evaluation. Exact native review-media pixels, not native camera originals.",
+  "input": {
+    "prior_receipt": "pipeline/passage/benchmark/receipts/p065-historical-close-gap-visibility-diagnosis-20261125.json",
+    "prior_receipt_sha256": "946fc36a4cbd42f440f92329ac653f95967545c64560934cf8c5a67403fe4a3b",
+    "media_sha256": "1bb80688e19f020746661fcd2ee34bc4a801ebe25557d80ed27ae89efbffa25b",
+    "source_clock_sha256": "f321076343c0364108ee0449834e311e5841d0d76d0edd9eb1cf8079bbebd1cc",
+    "bounds": {
+      "start_frame": 537,
+      "end_frame": 554
+    }
+  },
+  "output": {
+    "path": "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/exact-inspect.json",
+    "sha256": "471014613f3965548fd20dc09cd69f3d984cfe3e50361a97d7c4fee50d86a0dc",
+    "frame_count": 18,
+    "pixel_hash_matches": 18,
+    "sheet_count": 3,
+    "sheet_digests": [
+      {
+        "sha256": "6fef173c444f9736d27cdfc94525c07114d56d82eb537841d0ca53f9496b9704",
+        "start_frame": 537,
+        "end_frame": 542
+      },
+      {
+        "sha256": "8b9a890e6550fb7e581d44b2a957f9276dd552df2fd26f438f4d95f5f1f5e3a5",
+        "start_frame": 543,
+        "end_frame": 548
+      },
+      {
+        "sha256": "a7631281cf42865d02634a7015d3cdc3cf0539f31e77c42a37afb5491228bff5",
+        "start_frame": 549,
+        "end_frame": 554
+      }
+    ]
+  },
+  "measurement": {
+    "elapsed_ms": 665,
+    "command": "dev.ps1 jetson passage-review inspect --session 20260923_090339_f1fc32d7 --format image --start-frame 537 --end-frame 554",
+    "scope": "One local invocation on cached review media, including decode and sheet generation. No archive transfer or reviewer time; no comparable measured manual wall time.",
+    "manual_work_replaced": "Two ad hoc decode/assembly scripts, intermediate PNG files and separate frame-bound/hash checks are replaced by one inspection command."
+  },
+  "verification": {
+    "focused_tests": "5 passed",
+    "full_review_harness": "36 passed in 72.04s",
+    "static_analysis": "passed",
+    "checks": [
+      "Source clock and media digests verified before/after decode",
+      "Every source frame matched prior bound decoded pixels",
+      "Omitted interval and outside range rejected",
+      "Tampered sheet, clock and video rejected",
+      "Existing sampled inspection regression tests pass"
+    ]
+  },
+  "limits": [
+    "Supports 1..24 consecutive source frames in one original bound review clip, not refined or missing frames. Review sheets are JPEG; pixel hashes are decoded pre-JPEG BGR bytes. Review package overlays and camera compression remain.",
+    "Independent reviewer startup failure is external and remains unresolved. No change to truth or production serving."
+  ]
+}

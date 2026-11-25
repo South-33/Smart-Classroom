@@ -836,6 +836,7 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      --session ID shows that session's video paths and source-frame bounds. Video is the usual starting point."
             Write-Host "      --session ID --format image returns paired frames; add --sheet for one chronological contact sheet, plus the next-page command."
             Write-Host "      Image pages support --start/--end, --inspection-fps 1|4|8, --crop, --frames 1..24 and --offset."
+            Write-Host "      For every frame in a short source interval: --format image --start-frame N --end-frame N (1..24 inclusive; original clip only)."
             Write-Host "      Add --media CLIP.mp4 --start S --end E to inspect saved observations."
             Write-Host "F is the original source-frame number. Save takes start_frame/end_frame integers; optional tracks are {ref,start_frame,end_frame} segments of the same person, including ID switches. No bare IDs or slowdown arithmetic. Batch JSON may contain sessions."
             break

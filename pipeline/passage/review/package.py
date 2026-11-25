@@ -1282,6 +1282,87 @@ def inspect_images(
             "label_hint": REVIEW_HINT}
 
 
+def inspect_source_frames(package_path: Path, *, start_frame: int, end_frame: int,
+                          media: str | None = None) -> dict[str, Any]:
+    """Inspect every retained frame in a short inclusive source-clock interval.
+
+    Original single-clip packages only. Do not substitute sampled or refined
+    frames for an exact interval; the source clock must cover each frame.
+    """
+    if (type(start_frame) is not int or type(end_frame) is not int
+            or not 0 <= start_frame <= end_frame or end_frame - start_frame >= 24):
+        raise ValueError("exact inspection requires 1..24 consecutive source frames")
+    package_file, package = _load_package(package_path)
+    clips = package.get("clips") or []
+    if len(clips) != 1 or (media is not None and media != clips[0]["path"]):
+        raise ValueError("exact inspection requires one original review clip, not a refinement")
+    clip = clips[0]
+    media = clip["path"]
+    _media_coordinates(package_file, package, media)
+    timing = package["timing"]
+    clock_bytes = (package_file.parent / timing["source_clock"]).read_bytes()
+    clock_digest = hashlib.sha256(clock_bytes).hexdigest()
+    if clock_digest != timing["source_clock_sha256"]:
+        raise ValueError("recorded source clock changed; prepare and review again")
+    indices = [row["frame"] for row in json.loads(clock_bytes)]
+    if (not indices or any(type(i) is not int for i in indices)
+            or indices != sorted(set(indices)) or len(indices) != clip["frame_count"]
+            or (indices[0], indices[-1]) != (clip["source_start_frame"], clip["source_end_frame"])):
+        raise ValueError("source clock does not map one-to-one to original clip frames")
+    wanted = list(range(start_frame, end_frame + 1))
+    try:
+        first = indices.index(start_frame)
+    except ValueError:
+        raise ValueError("source frame interval is outside retained media") from None
+    if indices[first:first + len(wanted)] != wanted:
+        raise ValueError("source frame interval contains an omitted frame or is outside retained media")
+
+    path = package_file.parent / media
+    root = package_file.parent / "images" / "source-frames"
+    root.mkdir(parents=True, exist_ok=True)
+    pages, frames, cells = [], [], []
+    capture = cv2.VideoCapture(str(path))
+    try:
+        if (not capture.isOpened() or int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) != len(indices)
+                or not capture.set(cv2.CAP_PROP_POS_FRAMES, first)):
+            raise ValueError("could not seek verified original clip")
+        for pos, source_frame in enumerate(wanted, first):
+            ok, frame = capture.read()
+            if not ok or capture.get(cv2.CAP_PROP_POS_FRAMES) != pos + 1:
+                raise RuntimeError(f"could not decode exact source frame {source_frame}")
+            frames.append({"source_frame": source_frame, "clip_frame": pos,
+                           "pixel_sha256": hashlib.sha256(frame.tobytes()).hexdigest()})
+            cell = cv2.copyMakeBorder(frame, 26, 0, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+            cv2.putText(cell, f"F{source_frame}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX,
+                        .6, (255, 255, 255), 1)
+            cells.append(cell)
+            if len(cells) == 6 or source_frame == end_frame:
+                ok, encoded = cv2.imencode(".jpg", cv2.vconcat(cells), [cv2.IMWRITE_JPEG_QUALITY, 96])
+                if not ok:
+                    raise RuntimeError("could not encode exact source-frame sheet")
+                data = encoded.tobytes()
+                digest = hashlib.sha256(data).hexdigest()
+                page_start = source_frame - len(cells) + 1
+                sheet = root / f"F{page_start}-F{source_frame}-{digest}.jpg"
+                if sheet.exists():
+                    if _sha256(sheet) != digest:
+                        raise ValueError("cached exact-frame sheet changed")
+                else:
+                    with sheet.open("xb") as stream:
+                        stream.write(data)
+                pages.append({"sheet": str(sheet), "sha256": digest,
+                              "start_frame": page_start, "end_frame": source_frame})
+                cells.clear()
+    finally:
+        capture.release()
+    if _sha256(path) != clip["sha256"] or _sha256(package_file.parent / timing["source_clock"]) != clock_digest:
+        raise ValueError("review media or clock changed during inspection")
+    return {"session_id": package["session_id"], "media_type": "exact_source_frames", "media": media,
+            "video": str(path), "media_sha256": clip["sha256"], "source_clock_sha256": clock_digest,
+            "bounds": {"start_frame": start_frame, "end_frame": end_frame}, "frames": frames,
+            "pages": pages, "label_hint": "Every requested retained source frame is present. Review pixels; this is not a truth decision or proof of optical coverage."}
+
+
 def package_inventory(root: Path) -> dict[str, Any]:
     root = root.resolve()
     rows: list[dict[str, Any]] = []
@@ -1496,6 +1577,8 @@ def main() -> None:
     p.add_argument("--format", choices=("image",))
     p.add_argument("--start", type=float)
     p.add_argument("--end", type=float)
+    p.add_argument("--start-frame", type=int, help="inclusive original source frame for exact image inspection")
+    p.add_argument("--end-frame", type=int, help="inclusive original source frame for exact image inspection")
     p.add_argument("--frames", type=int, default=12)
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--inspection-fps", type=float, choices=(1, 4, 8), default=4.0)
@@ -1571,7 +1654,14 @@ def main() -> None:
         )
         print(json.dumps(result if args.full else _compact_prepare(result), indent=2))
     elif args.command == "inspect":
-        if args.format == "image":
+        if args.start_frame is not None or args.end_frame is not None:
+            if (args.format != "image" or args.start_frame is None or args.end_frame is None
+                    or args.start is not None or args.end is not None or args.crop is not None
+                    or args.offset != 0 or args.frames != 12 or args.inspection_fps != 4):
+                parser.error("exact inspection uses --format image --start-frame N --end-frame N without sampling, crop or player-time options")
+            result = inspect_source_frames(args.package, media=args.media, start_frame=args.start_frame,
+                                           end_frame=args.end_frame)
+        elif args.format == "image":
             result = inspect_images(args.package, media=args.media, start=args.start or 0.0,
                                     end=args.end, inspection_fps=args.inspection_fps,
                                     offset=args.offset, frames=args.frames, crop=args.crop, sheet=args.sheet)
