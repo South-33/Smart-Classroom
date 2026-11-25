@@ -1,0 +1,43 @@
+{
+  "kind": "passage_authored_motion_v1_review_freeze",
+  "purpose": "One independent visual diagnosis of the novel rendered moving turn. Prior procedural gait rejection stands. No counter fit, real data or full source qualification.",
+  "prompt": "Watch @review.mp4 in full using the native video viewer. Do not run commands, read any other file or edit files. This synthetic clip shows an anonymous moving body in a fixed world camera with 25 cm floor grid. The displayed F numbers are native 60 Hz animation frame indices; the video is slowed greatly (one frame per second with every fourth native frame shown). The clip begins and ends in motion; do not judge standing transitions. Independently judge whether you can actually see a credible change of travel direction, alternating walking steps, and plausible foot contact relative to the grid. Mark each credible, implausible or uncertain. Note visible defects with approximate F bounds, including obvious skating or floating. Report the first and last displayed F you actually saw and whether you inspected the whole video. Do not infer exact stance slip, collision clearance or installed-camera observability from this view. Do not infer physical crossing truth.",
+  "model": "gemini-3.8-flash-medium",
+  "effort": "medium",
+  "schema": {
+    "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/review-schema.json",
+    "sha256": "32b7b21aee5b9210ef4dac94ff2f84d85533066ca0a48692310ef9fd485a568b"
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "video": {
+        "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/review.mp4",
+        "sha256": "9c7a6b7038d43d7c3746e64aa2cfa0359a1e68f2451e140807db4fa11bb6d039"
+      },
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json",
+          "sha256": "1bcfd3ddb91713f61161eb81087b8b9d956734c2bb07ea055f872272e32580fa"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/frames.json",
+          "sha256": "27a82a41e1eb0169c74fb8ad6f6f579a25508d7a741517e76ed86ea0ccfb8061"
+        },
+        {
+          "path": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1/geometry.json",
+          "sha256": "314012cc964d16c030735bfaf429c029f9a338eba18999cba4d016ef8b4bd346"
+        },
+        {
+          "path": "pipeline/passage/review/independent_video.py",
+          "sha256": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312"
+        },
+        {
+          "path": "pipeline/passage/review/evaluate.py",
+          "sha256": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1"
+        }
+      ]
+    }
+  ],
+  "gate": "reviewed_all, first_frame=78, last_frame=258, credible turn/stepping/contact, no visible defects. If all pass, permit only subsequent synthetic paired installed-view and body collision preflight. No retry or favorable verdict selection."
+}

@@ -1,0 +1,87 @@
+{
+  "kind": "passage_authored_motion_probe_v1_result",
+  "bindings": {
+    "helper_sha256": "84d8ea2d1920769e644f2ecd60b290d414f70f2c34ce8637d01087accc5310d5",
+    "freeze_sha256": "6e0abdf873bde6bd856e1888f8a67316806a4c0a7163e78366041351f3d63c41"
+  },
+  "root_scale": 1.036852430031481,
+  "root_error_m": 7.274156274563107e-07,
+  "clock_error_s": 2.606709797348117e-06,
+  "arms": [
+    {
+      "depth_m": 0.25,
+      "offset_m": [
+        1.7653143055264213,
+        1.1916416883468628,
+        0.0
+      ],
+      "events": [
+        {
+          "time_s": 0.8377867022914193,
+          "x_m": 2.0922607449737796,
+          "direction": "exit"
+        },
+        {
+          "time_s": 1.939162684836324,
+          "x_m": 2.6077392550262197,
+          "direction": "entry"
+        }
+      ],
+      "clearance_m": 0.3635640175736185,
+      "contained": true,
+      "return_gap_s": 1.1013759825449045,
+      "crossing_dx_m": 0.5154785100524402
+    },
+    {
+      "depth_m": 0.45,
+      "offset_m": [
+        1.7653143055264213,
+        0.9916416883468628,
+        0.0
+      ],
+      "events": [
+        {
+          "time_s": 0.5805655289520459,
+          "x_m": 1.9875508405674027,
+          "direction": "exit"
+        },
+        {
+          "time_s": 2.1552257141802253,
+          "x_m": 2.650733354266515,
+          "direction": "entry"
+        }
+      ],
+      "clearance_m": 0.3221827806613665,
+      "contained": true,
+      "return_gap_s": 1.5746601852281794,
+      "crossing_dx_m": 0.6631825136991123
+    },
+    {
+      "depth_m": -0.1,
+      "offset_m": [
+        1.7653143055264213,
+        1.5416416883468629,
+        0.0
+      ],
+      "events": [],
+      "clearance_m": 0.5049185312188866,
+      "contained": true,
+      "return_gap_s": null,
+      "crossing_dx_m": null
+    }
+  ],
+  "source_gate": true,
+  "center_gate": true,
+  "decision": "native_render_ready_for_visual_review",
+  "render": {
+    "blender": "4.5.10 LTS",
+    "frames": 181,
+    "rgb_frames": 46,
+    "root_error_m": 3.347243699544928e-07,
+    "min_z_m": 0.002554782200604677,
+    "min_image_margin": 0.12107080221176147,
+    "unique_meshes": 181,
+    "frame_sha256": "27a82a41e1eb0169c74fb8ad6f6f579a25508d7a741517e76ed86ea0ccfb8061"
+  },
+  "render_sha256": "314012cc964d16c030735bfaf429c029f9a338eba18999cba4d016ef8b4bd346"
+}
