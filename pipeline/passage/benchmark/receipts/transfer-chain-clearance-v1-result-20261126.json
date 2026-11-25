@@ -1,0 +1,1145 @@
+{
+  "kind": "passage_chain_clearance_v1_result",
+  "date": "2026-11-26",
+  "decision": "development_gate_passed",
+  "reason": "Resolve same-role continuation and transfer clearance jointly. The previously rejected isolated singleton can be part of a complete destination run. All 26 candidate graphs now admit the true joint count at maximum cardinality, and minimum-gap selection improves 34/1/6 to 38/0/2, with no negative FP. Count and timing parity do not establish correct edge ownership; some links change among equal-cost covers. No real transfer or independent evaluation.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-chain-clearance-v1-freeze-20261126.json",
+  "freeze_sha256": "c9751f6824e52dd4a99d97e9ac713e2c1af8bab3773e20436b3a7719a14d1ae2",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-v1/result.json",
+  "result_sha256": "ebef481b80ff2bb3adcb0a988ac6235fb6eee680fdaac462fe207232af2e1200",
+  "helper_revision": "7ae0b127adf14ca7509efab5758e639fc9f584aa",
+  "helper_sha256": "0e30332666a179102f609d791f169915f119e3c6e79ad1206bb8116cec4722bf",
+  "scope": "Exactly 26 consumed fold-0 scenes, 40 events, prior presence-aware and privileged exact-scoped episode groups; all previously eligible and raw ordered role-crossing edges, same unchanged synthetic timing scorer.",
+  "summary": {
+    "candidate": {
+      "all": {
+        "scenes": 26,
+        "valid_covers": 3448,
+        "maximal_covers": 112,
+        "truth_possible_any": 26,
+        "truth_possible_max": 26,
+        "oracle_best_tp_any": 40,
+        "oracle_best_tp_max": 40,
+        "old_chain_invalid": 1,
+        "baseline": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 6
+        },
+        "score": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "focus": {
+        "scenes": 18,
+        "valid_covers": 2633,
+        "maximal_covers": 83,
+        "truth_possible_any": 18,
+        "truth_possible_max": 18,
+        "oracle_best_tp_any": 24,
+        "oracle_best_tp_max": 24,
+        "old_chain_invalid": 1,
+        "baseline": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1
+        },
+        "score": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "counterflow": {
+        "scenes": 8,
+        "valid_covers": 815,
+        "maximal_covers": 29,
+        "truth_possible_any": 8,
+        "truth_possible_max": 8,
+        "oracle_best_tp_any": 16,
+        "oracle_best_tp_max": 16,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 11,
+          "fp": 1,
+          "fn": 5
+        },
+        "score": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "negative": {
+        "scenes": 2,
+        "valid_covers": 148,
+        "maximal_covers": 14,
+        "truth_possible_any": 2,
+        "truth_possible_max": 2,
+        "oracle_best_tp_any": 0,
+        "oracle_best_tp_max": 0,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "exact_scope": {
+      "all": {
+        "scenes": 26,
+        "valid_covers": 822,
+        "maximal_covers": 76,
+        "truth_possible_any": 26,
+        "truth_possible_max": 26,
+        "oracle_best_tp_any": 40,
+        "oracle_best_tp_max": 40,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4
+        },
+        "score": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "focus": {
+        "scenes": 18,
+        "valid_covers": 704,
+        "maximal_covers": 60,
+        "truth_possible_any": 18,
+        "truth_possible_max": 18,
+        "oracle_best_tp_any": 24,
+        "oracle_best_tp_max": 24,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0
+        },
+        "score": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "counterflow": {
+        "scenes": 8,
+        "valid_covers": 118,
+        "maximal_covers": 16,
+        "truth_possible_any": 8,
+        "truth_possible_max": 8,
+        "oracle_best_tp_any": 16,
+        "oracle_best_tp_max": 16,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4
+        },
+        "score": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "negative": {
+        "scenes": 2,
+        "valid_covers": 14,
+        "maximal_covers": 4,
+        "truth_possible_any": 2,
+        "truth_possible_max": 2,
+        "oracle_best_tp_any": 0,
+        "oracle_best_tp_max": 0,
+        "old_chain_invalid": 0,
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    }
+  },
+  "localization": {
+    "candidate": {
+      "baseline_links": {
+        "correct_links": 23,
+        "wrong_links": 12
+      },
+      "chain_links": {
+        "correct_links": 24,
+        "wrong_links": 14
+      },
+      "changed": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "previous": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "groups": [
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 46,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 47,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 50,
+              "end": 88,
+              "start_clear": false,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 52,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-04",
+            "positive"
+          ],
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              8
+            ],
+            [
+              5,
+              9
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              8
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              9
+            ]
+          ],
+          "groups": [
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 32,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 35,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 29,
+              "end": 29,
+              "start_clear": false,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 30,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 35,
+              "end": 72,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 36,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 38,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 43,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 85,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "baseline": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "groups": [
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 34,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 35,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 29,
+              "end": 33,
+              "start_clear": false,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 35,
+              "end": 72,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 36,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 38,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 42,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 85,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-08",
+            "positive"
+          ],
+          "baseline": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "correct_links": 0,
+            "wrong_links": 1,
+            "count_exact": false
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              4,
+              6
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              7
+            ]
+          ],
+          "groups": [
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 36,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 34,
+              "end": 35,
+              "start_clear": false,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 37,
+              "end": 37,
+              "start_clear": false,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 37,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 38,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 41,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-16",
+            "counterflow"
+          ],
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "groups": [
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 44,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 49,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "outside",
+              "start": 50,
+              "end": 50,
+              "start_clear": false,
+              "end_clear": false
+            },
+            {
+              "role": "outside",
+              "start": 51,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 53,
+              "end": 88,
+              "start_clear": false,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        }
+      ]
+    },
+    "exact_scope": {
+      "baseline_links": {
+        "correct_links": 32,
+        "wrong_links": 4
+      },
+      "chain_links": {
+        "correct_links": 31,
+        "wrong_links": 7
+      },
+      "changed": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "previous": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "groups": [
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 46,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 47,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 50,
+              "end": 88,
+              "start_clear": false,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 52,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-04",
+            "positive"
+          ],
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "groups": [
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 32,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 33,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 35,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 29,
+              "end": 33,
+              "start_clear": false,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 35,
+              "end": 72,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 36,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 38,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 43,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 85,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "previous": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "chosen": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "groups": [
+            {
+              "role": "outside",
+              "start": 0,
+              "end": 34,
+              "start_clear": true,
+              "end_clear": false
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 35,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 0,
+              "end": 72,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 29,
+              "end": 33,
+              "start_clear": false,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 36,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "outside",
+              "start": 38,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 42,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            },
+            {
+              "role": "inside",
+              "start": 85,
+              "end": 88,
+              "start_clear": true,
+              "end_clear": true
+            }
+          ],
+          "truth_possible_max": true
+        }
+      ]
+    }
+  },
+  "verification": "Four focused tests, consumed actual adapter smoke with no score output, strict seal, guarded scientific run, exact 12 input file and result binding verification; baseline eligible graph, cardinality and scores replayed in all 52 graphs.",
+  "limits": "Small consumed graphs only. Fixed local partitions, learned endpoint clearance, synthetic 8Hz clock, unqualified NLA motion. No fresh true returns or long continuous negatives beyond existing scenes. Same-role chains can bridge unrelated actors; exact scoped groups and oracle best TP are privileged audit controls, not deployable models.",
+  "next_action": "Retain chain_valid and choose as exact reference. Freeze the complete learned perception/grouping stack, include qualified true returns and longer continuous occupied negatives; compare with P065 on independent synthetic sources. No new parameter sweep on these cases; no real model selection or deployment.",
+  "tie_break_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-v1/tie-break-audit.json",
+    "sha256": "563b0000df221f338c25692047c5979ca9ead559a99b4198021d243134ce5814",
+    "scope": "All 52 prior bound graphs, old graph and new graph each with identical lexicographic tie break; verifies original minimum gap/cardinality and exact new score replay. Post-result mechanism attribution only; no selection or refit.",
+    "summary": {
+      "candidate": {
+        "previous": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 6,
+          "correct_links": 23,
+          "wrong_links": 12
+        },
+        "old_lex": {
+          "tp": 35,
+          "fp": 0,
+          "fn": 5,
+          "correct_links": 23,
+          "wrong_links": 12
+        },
+        "new_lex": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 24,
+          "wrong_links": 14
+        }
+      },
+      "exact_scope": {
+        "previous": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 32,
+          "wrong_links": 4
+        },
+        "old_lex": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 31,
+          "wrong_links": 7
+        },
+        "new_lex": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 31,
+          "wrong_links": 7
+        }
+      }
+    },
+    "conclusion": "One TP and one removed FP are from tie handling alone in train-04 counterflow. Chain clearance itself adds three TP: train-08 positive +1 and train-16 counterflow +2, with zero additional FP; both recovered choices are unavailable on the old graph. The exact-scope gain is tie handling alone."
+  }
+}

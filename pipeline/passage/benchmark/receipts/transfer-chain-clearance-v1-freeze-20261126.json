@@ -1,0 +1,31 @@
+{
+  "kind": "passage_chain_clearance_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/chain_clearance.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-v1/result.json",
+  "prior_receipt": "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "bindings": {
+    "helper_sha256": "0e30332666a179102f609d791f169915f119e3c6e79ad1206bb8116cec4722bf",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+      "pipeline/passage/experiment/transfer_feasibility/output/presence-settlement-audit-v1/result.json": "e8f3dede22aa28d0c191df0fb37406404ca4b09ad14dbd7556dd44a7d3837e42",
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-freeze-20261125.json": "d01f1c757d2d967a76850225dc46296ce91c667b9fada3c4b5314811079207c2",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/joint_count_hypotheses.py": "600d5059484e6a366607617e641c2eeb8ad70d87240f381d74d92e4bee6ee851",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/experiment/transfer_feasibility/test_chain_clearance.py": "8aa149fc327c912ded0ee807c89a4dc3fd9fe5d8cee97009119d7492cd784efd"
+    }
+  },
+  "scope": "Exactly 26 consumed fold-0 scenes, 40 events, prior presence-aware and privileged exact-scoped episode groups; all previously eligible and raw ordered role-crossing edges, same unchanged synthetic timing scorer.",
+  "target": "Train-16 counterflow loses 2/2 events from a singleton fragment after rejected local continuation. Broad historical pool 17 close same-direction FN and 17 duplicate/wrong-direction FP, recovery unproven. Competing explanation: delaying clearance admits unrelated same-side or unsupported chains; time-only evidence cannot rank physical transfer.",
+  "method": "Reconstruct anonymous group endpoint clearance logits from prior bound observations. Verify prior eligible graph, cardinality and settled score exactly. Enumerate all acyclic directional-slot-disjoint covers using same raw ordered cross edges and same-role time edges. For each path split maximal same-role runs; require first mask clearance for source run and last mask clearance for destination run on each transfer. Intermediate role run must pass both for a return. No dropping masks. Choose maximum total links, then minimum total absolute boundary gap, then lexicographic edge list; unchanged thresholds, role/time eligibility and edge midpoint scoring. Audit truth count feasibility at any and maximum cardinality and best TP using truth only after selection.",
+  "gate": "Candidate >=36 TP, 0 FP, <=4 FN, focus >=23 TP and counterflow >=13 TP, including standalone negatives. If failed reject delayed clearance as selection repair; localize any restored capacity separately. No timing/clearance fit, no transfer to real until independent synthetic gate.",
+  "limits": "Small consumed graphs only. Fixed local partitions, learned endpoint clearance, synthetic 8Hz clock, unqualified NLA motion. No fresh true returns or long continuous negatives beyond existing scenes. Same-role chains can bridge unrelated actors; exact scoped groups and oracle best TP are privileged audit controls, not deployable models.",
+  "revision": "7ae0b127adf14ca7509efab5758e639fc9f584aa"
+}
