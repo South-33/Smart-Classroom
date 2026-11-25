@@ -1,0 +1,99 @@
+{
+  "kind": "passage_row_continuation_bound_v1_result",
+  "date": "2026-11-26",
+  "decision": "row_continuation_bound_reject",
+  "reason": "All 24272 raw resources and 73134 eligible local links retain the original 154/160 and 40/40 close interval capacity but recover zero of 21 missing simultaneous-conflict ticks. Correct pair support remains 24/45 ticks in 5/13 focus scenes. Both-side anonymous null recovers 73/170 previously unopposed owner-consistent negative pairs in three scenes; privileged exact-owner null 57. All gates fail. Post-result exact-owner graph with IoU removed and then gap limit removed still supports 24 ticks. 43/45 ticks have some correct pair with all four actual raw anchor credits, but only 24/45 have correct same-camera arrival <= witness <= loss anchor ordering. Therefore fixed anchor ordering, not row association envelope, limits this specific simultaneous witness. Earlier timing parity conditioned on path membership; it did not test alternative paths. For the 170 negative pairs, privileged both-side null increases 57 -> 94 -> 144 under relaxed constraints (2 -> 2 -> 6 scenes); mere physical ownership cannot be treated as observed continuity. No fit, no new event rule.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-row-continuation-bound-v1-freeze-20261126.json",
+  "freeze_sha256": "9be6ad179c2f2750cb3c6509a3237f32dab053b86e008004b99b3762f24b2db9",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/row-continuation-bound-v1/result.json",
+  "result_sha256": "33cba33e7cc5003df8c946ab72725bada81e799d88e129402043e6d672dd17d5",
+  "helper_revision": "94d6d27616ad834d4be0eb17e00036f87e29888c",
+  "helper_sha256": "6754cacd0a332a4fd3ae2f31ac591c77dbf52df402bdcbedfe9293c71bf2838b",
+  "summary": {
+    "scenes": 104,
+    "raw_rows": 24272,
+    "arcs": 73134,
+    "oracle": 154,
+    "close_oracle": 40,
+    "old_ticks": 24,
+    "graph_ticks": 24,
+    "recovered_ticks": 0,
+    "lost_old_ticks": 0,
+    "graph_focus_scenes": 5,
+    "negative_consistent_pairs": 170,
+    "negative_consistent_null": 73,
+    "negative_consistent_pure_null": 57,
+    "negative_consistent_null_scenes": 3,
+    "scopes": {
+      "counterflow": {
+        "pair_count": 3040,
+        "correct_count": 310,
+        "null_pairs": 40,
+        "correct_null_pairs": 2,
+        "pure_null_pairs": 6,
+        "correct_pure_null_pairs": 0
+      },
+      "positive": {
+        "pair_count": 2567,
+        "correct_count": 0,
+        "null_pairs": 218,
+        "correct_null_pairs": 0,
+        "pure_null_pairs": 38,
+        "correct_pure_null_pairs": 0
+      },
+      "retreat": {
+        "pair_count": 1793,
+        "correct_count": 0,
+        "null_pairs": 110,
+        "correct_null_pairs": 0,
+        "pure_null_pairs": 25,
+        "correct_pure_null_pairs": 0
+      },
+      "negative": {
+        "pair_count": 1689,
+        "correct_count": 0,
+        "null_pairs": 223,
+        "correct_null_pairs": 0,
+        "pure_null_pairs": 151,
+        "correct_pure_null_pairs": 0
+      }
+    }
+  },
+  "gate": {
+    "recovered": false,
+    "focus": false,
+    "null": false
+  },
+  "connectivity_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/row-continuation-bound-v1/connectivity-diagnosis.json",
+    "sha256": "2c7561ff78e012549e109ecc62236868931a2718487e5c844e9d2e973369d0d6",
+    "method": "Post-result privileged bounds only: remove IoU constraint while preserving same-owner raw rows and <=3 tick gap, then remove gap constraint too. Retain actual raw anchor credits, candidate truth pair and temporal order; no new candidate or fitted decision. Compare exact original graph parity, distinct boxes, correct pairs/anchors/time and relaxed connectivity. Same-owner links do not certify physical continuity.",
+    "summary": {
+      "separate_boxes": 44,
+      "correct_pairs": 45,
+      "correct_anchors": 43,
+      "correct_order": 24,
+      "graph": 24,
+      "gap": 24,
+      "unlimited": 24,
+      "negative_pure_null": {
+        "graph": 57,
+        "gap": 94,
+        "unlimited": 144
+      },
+      "negative_pure_null_scenes": {
+        "graph": 2,
+        "gap": 2,
+        "unlimited": 6
+      }
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 372,
+    "focused_tests": 1,
+    "all_pair_and_target_parity": true
+  },
+  "next_action": "Stop adding local links or refining fixed-path witness rankers. Test whether physical event-phase anchors can be separated from exclusive camera-role change: before fitting, inspect privileged raw observation time order on the 21 missed conflict ticks and the matched positive/retreat arms, and bound whether a locally measurable approach/departure phase (not forced physical side from camera role) can support independent loss/birth timing while preserving 149/160 and 36/40 close truth capacity. Do not choose arbitrary anchors solely to include a conflict tick or relax the matching window. If no qualified measurable phase supports the change, pivot to a physically credible matched visible-motion or distinct perception source rather than more fixed-anchor diagnostics. Preserve original interval capacity as a control. All eight negatives, genuine rapid returns and continuous occupied negatives remain regression requirements before independent synthetic settled comparison and frozen real evaluation.",
+  "limits": "Per-tick disjoint path fragments only; not a complete joint trajectory assignment. Existing interval candidates unchanged, actual raw anchor ownership is a stricter privileged diagnostic than whole-path majority. Relaxed connectivity removes physical constraints and is not an implementable rule. 43 correct-anchor ticks and 24 correct-order ticks refer to existence of some correct pair, not independent event recall. No real fit or score, no production change. 06:45 catalog 408 background 2FPS sessions, zero eligible audits."
+}
