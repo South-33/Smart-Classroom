@@ -1,0 +1,25 @@
+{
+  "kind": "passage_hold_native_sole_audit_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/hold_sole_probe.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-hold-native-sole-v1-result-20261125.json",
+  "geometry": "pipeline/passage/benchmark/receipts/transfer-hold-source-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "e371feecd2cc329cd8d2e5baffc67a114808fbd7c8dfc760ebba26fab990103b",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/hold_sole_probe.py": "e371feecd2cc329cd8d2e5baffc67a114808fbd7c8dfc760ebba26fab990103b",
+      "pipeline/passage/benchmark/receipts/transfer-hold-source-v1-result-20261125.json": "5b62f05248baf4525ef83d826b24fd318a01e8ddc7a240d59d207c7af3346fdd",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/u4_mixed_sharp_000.bvh": "726dfb9c0e33ed56e5e7e7a2cd3887dcad41d4d47ea36942df7d5ed5d51e40c8",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380"
+    }
+  },
+  "target": "Source fidelity for matched rapid returns and retreats; 17 close same-direction FN and 17 duplicate/wrong-direction FP are possible downstream error pool, not proven recoverable.",
+  "competing_explanation": "Estimated anchors can contain calibration or foot-motion artifacts before retargeting; airborne running is not inherently a contact defect.",
+  "method": "Read frozen 361-frame native crop. Compose BVH ordered local channel transforms using meter offsets; confirm exact hips trajectory; evaluate four estimated sole joint origins at 120 Hz, no resampling or transforms. Count maximum contiguous runs of below-floor anchors, all anchors above 20 mm, and all shared near-floor anchors moving >=0.2 m/s. For missing/slide gate restrict to adjacent hips XY speed <=1 m/s. Also report unrestricted airborne and slide runs, low-motion near-floor runs, and root speed range.",
+  "gate": "Reject native anchor gate if >=12 consecutive ticks any anchor below -10 mm, or >=12 consecutive intervals with both endpoints all anchors above 20 mm during slow root motion, or >=12 consecutive intervals with all shared near-floor anchors sliding >=0.2 m/s during slow root motion. No shared anchors is not a slide observation. Pass permits mesh investigation only; no tuning or substitution of later crops within this gate.",
+  "limits": [
+    "Heuristic source qualification, not independently measured contact. Estimated sole origins do not represent full material surfaces. Fast intervals need gait/visual review even on pass. Thresholds chosen before sole scores; inherited 10/20mm and 0.2m/s diagnostics, new slow-motion and sustained-duration guard.",
+    "Previously selected geometry crop only. No new held-out motion or real footage scores opened."
+  ]
+}
