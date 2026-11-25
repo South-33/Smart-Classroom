@@ -1,0 +1,163 @@
+{
+  "kind": "passage_local_mask_correspondence_v1_result",
+  "date": "2026-11-25",
+  "decision": "accept_observation_gate_only",
+  "reason": "All four frozen rank checks pass; exact actor-credit audit finds nonzero bidirectional owned overlap for at least one true alternative in all 54 alternative-bearing errors. No settled improvement is yet established.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-mask-correspondence-v1-freeze-20261125.json",
+  "freeze_sha256": "64c9c627925557bd677976f0df2d7d9a464e959a952f008a7ca81dacb3fb0cfe",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/result.json",
+  "result_sha256": "322d3a197da9c87aa574ecfb1a68b42ca4602d8a11273da21214296be8ecf0f0",
+  "helper_revision": "d179d69b445a332752e60a51fb9ec7ff160dad3b",
+  "scope": "Exact previously consumed training-only synthetic scenes and 275 deciding temporal pairs; 73 errors, 67 matched controls, 54 alternative-bearing errors and 23 rejected exact-retained links. No real data or new model fitting.",
+  "smoke": {
+    "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-mask-correspondence-v1-smoke-freeze-20261125.json",
+    "freeze_sha256": "3b62e5748068330ed57f24381a75d7a59b58989210b43ba04388409689a125af",
+    "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/smoke.json",
+    "result_sha256": "c3a074f7342537ab84b96a998498bb6ba3aa462e58880bec24c4dabdbbd7a212",
+    "metrics": {
+      "prompt_a": 1.0,
+      "prompt_b": 0.9995446265938069,
+      "query_a": 0.9997343251859724,
+      "query_b": 0.9995446265938069,
+      "query_a_wrong": 0.0,
+      "query_b_wrong": 0.0,
+      "repeat_prompt_identical": true,
+      "repeat_query_identical": true,
+      "presence": [
+        0.23189575970172882,
+        0.29845261573791504,
+        0.2366991937160492,
+        0.30289703607559204
+      ],
+      "memory_after_reset": 0
+    }
+  },
+  "checks": {
+    "focus": true,
+    "counterflow": true,
+    "context": true,
+    "controls": true
+  },
+  "summary": {
+    "focus": {
+      "scenes": 44,
+      "errors": 48,
+      "alternatives": 37,
+      "matched_controls": 44,
+      "raw_context_nonwins": 9,
+      "rejected_exact_links": 15,
+      "measured_pairs": 180,
+      "prompts": 247,
+      "directed_queries": 318,
+      "alternative_wins": 32,
+      "all_alternatives_win": 28,
+      "raw_context_nonwins_recovered": 6,
+      "matched": {
+        "wrong": 4,
+        "correct": 40
+      },
+      "rejected_beats_all_positive_wrong": 7,
+      "alternatives_with_bidirectional_overlap": 37,
+      "alternatives_with_bidirectional_owned_overlap": 37
+    },
+    "counterflow": {
+      "scenes": 22,
+      "errors": 25,
+      "alternatives": 17,
+      "matched_controls": 23,
+      "raw_context_nonwins": 4,
+      "rejected_exact_links": 8,
+      "measured_pairs": 95,
+      "prompts": 123,
+      "directed_queries": 164,
+      "alternative_wins": 13,
+      "all_alternatives_win": 11,
+      "raw_context_nonwins_recovered": 2,
+      "matched": {
+        "correct": 21,
+        "wrong": 2
+      },
+      "rejected_beats_all_positive_wrong": 4,
+      "alternatives_with_bidirectional_overlap": 17,
+      "alternatives_with_bidirectional_owned_overlap": 17
+    },
+    "all": {
+      "scenes": 66,
+      "errors": 73,
+      "alternatives": 54,
+      "matched_controls": 67,
+      "raw_context_nonwins": 13,
+      "rejected_exact_links": 23,
+      "measured_pairs": 275,
+      "prompts": 370,
+      "directed_queries": 482,
+      "alternative_wins": 45,
+      "all_alternatives_win": 39,
+      "raw_context_nonwins_recovered": 8,
+      "matched": {
+        "correct": 61,
+        "wrong": 6
+      },
+      "rejected_beats_all_positive_wrong": 11,
+      "alternatives_with_bidirectional_overlap": 54,
+      "alternatives_with_bidirectional_owned_overlap": 54
+    }
+  },
+  "posthoc_support": {
+    "focus": {
+      "prompt_median_iou": 0.9712230215827338,
+      "prompt_min_iou": 0.3037974683544304,
+      "win": {
+        "errors": 32,
+        "median_best_true_score": 0.9391419451050009,
+        "median_min_owned_iou": 0.9066271510821053,
+        "median_wrong_score": 0.0
+      },
+      "nonwin": {
+        "errors": 5,
+        "median_best_true_score": 0.6198767048187407,
+        "median_min_owned_iou": 0.5434047350620068,
+        "median_wrong_score": 0.8867121513370507
+      }
+    },
+    "counterflow": {
+      "prompt_median_iou": 0.9768115942028985,
+      "prompt_min_iou": 0.8387096774193549,
+      "win": {
+        "errors": 13,
+        "median_best_true_score": 0.9259681443136847,
+        "median_min_owned_iou": 0.9123163107899651,
+        "median_wrong_score": 0.059459647414722344
+      },
+      "nonwin": {
+        "errors": 4,
+        "median_best_true_score": 0.23518551748863475,
+        "median_min_owned_iou": 0.28270298404739685,
+        "median_wrong_score": 0.7557731931092764
+      }
+    },
+    "all": {
+      "prompt_median_iou": 0.9733333333333334,
+      "prompt_min_iou": 0.3037974683544304,
+      "win": {
+        "errors": 45,
+        "median_best_true_score": 0.9313956250847144,
+        "median_min_owned_iou": 0.9085464178760654,
+        "median_wrong_score": 0.0
+      },
+      "nonwin": {
+        "errors": 9,
+        "median_best_true_score": 0.46689501087587715,
+        "median_min_owned_iou": 0.4581129974951294,
+        "median_wrong_score": 0.8586675604607348
+      }
+    }
+  },
+  "checkpoint_count": 66,
+  "verification": "Four focused tests passed, committed helper binding and scientific wrapper passed, exact result/freeze and all 66 scene checkpoint hashes verified. Initial unit fixture test incorrectly expected >.7 original-vs-translated overlap; corrected to exact 9px translation before freeze without changing fixture or experimental thresholds.",
+  "limits": [
+    "Pretrained implicit local visual appearance is not excluded by grayscale; no persistent appearance descriptor or cross-camera identity. Technical fixture is not a human motion validation. Consumed fixed-lane synthetic data, not fresh genuine-return or occupied-negative qualification.",
+    "Optimistic any-true-alternative rank is not a deployable partition. Positive overlap is not identity proof, and the nine nonwins include incorrect strong propagation. Query uses only anchor memory and does not update intermediate frames. No real evaluation or accuracy improvement established."
+  ],
+  "next_action": "Run a synthetic held-family temporal continuation replacement using complete candidate coverage or an observation-only scope with auditable bound, fixed duplicate clustering and unchanged settlement. Measure eligibility and association together, verify against existing pair-only and exact-retained controls, and preserve counterflow. Only a passing synthetic settled candidate warrants new physical source qualification and fresh independent P065 comparison."
+}
