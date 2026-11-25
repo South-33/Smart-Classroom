@@ -82,17 +82,23 @@ def next_state(state,change):
     return 4
 
 
-def verify_witness(rays,points,floor,doorway,state):
+def verify_witness(rays,points,floor,doorway,state,ray_tolerance=0.):
     p=np.asarray(points); times=np.array([r[0] for r in rays]); velocities=np.diff(p,axis=0)/np.diff(times)[:,None]
     speed=float(np.linalg.norm(velocities,axis=1).max(initial=0))
     intervals=np.diff(times)
     acceleration=np.linalg.norm(np.diff(velocities,axis=0),axis=1)/((intervals[1:]+intervals[:-1])/2)
     acc=float(acceleration.max(initial=0))
     state_check=0 if p[0,1]<0 else 1
-    crossings=[]; clearance=float('inf')
+    crossings=[]; clearance=float('inf'); ray_error=0.
     for ray,point in zip(rays,p,strict=True):
         d=point-np.asarray(ray[1:3]); direction=np.asarray(ray[3:5]); error=abs(d[0]*direction[1]-d[1]*direction[0])
-        if error>EPS or d@direction<=0: raise ValueError('witness ray mismatch')
+        forward=d@direction
+        if ray_tolerance:
+            error=error if forward>=0 else float(np.linalg.norm(d))
+        elif forward<=0:
+            raise ValueError('witness ray mismatch')
+        if error>ray_tolerance+EPS: raise ValueError('witness ray mismatch')
+        ray_error=max(ray_error,error)
         geom=shapely.Point(point); clearance=min(clearance,geom.distance(floor.boundary))
         if not floor.covers(geom): raise ValueError('point outside floor')
     for t,u,a,b in zip(times[:-1],times[1:],p[:-1],p[1:],strict=True):
@@ -107,11 +113,13 @@ def verify_witness(rays,points,floor,doorway,state):
             crossings.append(dict(time_s=float(t+f*(u-t)),x_m=x,direction='entry' if change==1 else 'exit'))
     if state_check!=state or speed>SPEED+EPS or clearance<RADIUS-EPS or min(abs(p[0,1]),abs(p[-1,1]))<RADIUS-EPS:
         raise ValueError('witness contract differs')
-    return dict(points=p.tolist(),times_s=times.tolist(),crossings=crossings,peak_speed_mps=speed,
+    result=dict(points=p.tolist(),times_s=times.tolist(),crossings=crossings,peak_speed_mps=speed,
                 peak_sample_acceleration_mps2=acc,min_swept_clearance_m=clearance)
+    if ray_tolerance: result['max_ray_distance_m']=float(ray_error)
+    return result
 
 
-def witnesses(rays,floor,doorway):
+def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.):
     """Find witnesses for no crossing, one entry/exit, or multiple crossings.
 
     DP minimizes peak segment speed within each reachable state/node. Endpoints
@@ -119,7 +127,8 @@ def witnesses(rays,floor,doorway):
     observed run duration. A missing witness is only grid/straight-segment failure.
     """
     if not rays: return {}
-    nodes=[ray_nodes(ray,floor) for ray in rays]
+    if nodes is None: nodes=[ray_nodes(ray,floor) for ray in rays]
+    if len(nodes)!=len(rays): raise ValueError('node count differs from ray count')
     if any(len(n)==0 for n in nodes): return {}
     score=np.full((5,len(nodes[0])),np.inf)
     score[0,nodes[0][:,1]<=-RADIUS+EPS]=0
@@ -150,7 +159,7 @@ def witnesses(rays,floor,doorway):
         points=[nodes[-1][j]]; previous=state
         for k in range(len(parents)-1,-1,-1):
             previous,j=map(int,parents[k][previous,j]); points.append(nodes[k][j])
-        result[name]=verify_witness(rays,points[::-1],floor,doorway,state)
+        result[name]=verify_witness(rays,points[::-1],floor,doorway,state,ray_tolerance)
     return result
 
 
