@@ -1,0 +1,735 @@
+{
+  "kind": "passage_joint_count_hypotheses_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "reason": "Uniform multiplicity of maximum-cardinality anonymous covers is not a useful transfer-count prior. Candidate 32/2/8 versus minimum-gap 34/1/6; both new false events occur in standalone negatives, counterflow loses a true event. Privileged exact-scoped grouping worsens 36/0/4 to 29/0/11. Truth joint count usually exists but does not dominate multiplicity; keep alternatives as uncertainty evidence, not a count selection rule.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-joint-count-hypotheses-v1-retry-freeze-20261126.json",
+  "freeze_sha256": "6e842a4e60454fbc239a7cf264a982a003217738188b83ef658489164044bc80",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/joint-count-hypotheses-v1/result.json",
+  "result_sha256": "3565b871a0e0a61f9f70ac069505beecf75ce0d9b0f2da348cb47f2ca0bc23e8",
+  "helper_revision": "a6f70efe776ba0fbdb1abfaa569f6fcdca42ed40",
+  "helper_sha256": "600d5059484e6a366607617e641c2eeb8ad70d87240f381d74d92e4bee6ee851",
+  "scope": "Exactly 26 consumed fold-0 scenes of presence settlement audit, 40 events; candidate presence-aware groups and privileged exact-scoped groups. Reuse frozen eligible anonymous time-only edges and unchanged event midpoint scorer. No fresh validation.",
+  "summary": {
+    "candidate": {
+      "all": {
+        "scenes": 26,
+        "covers": 124,
+        "ambiguous": 8,
+        "truth_joint_possible": 25,
+        "modal_count_exact": 20,
+        "modal_ties": 4,
+        "baseline_count_exact": 23,
+        "oracle_best_tp": 38,
+        "score": {
+          "tp": 32,
+          "fp": 2,
+          "fn": 8
+        },
+        "baseline": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 6
+        }
+      },
+      "focus": {
+        "scenes": 18,
+        "covers": 98,
+        "ambiguous": 5,
+        "truth_joint_possible": 18,
+        "modal_count_exact": 15,
+        "modal_ties": 2,
+        "baseline_count_exact": 17,
+        "oracle_best_tp": 24,
+        "score": {
+          "tp": 22,
+          "fp": 2,
+          "fn": 2
+        },
+        "baseline": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "counterflow": {
+        "scenes": 8,
+        "covers": 26,
+        "ambiguous": 3,
+        "truth_joint_possible": 7,
+        "modal_count_exact": 5,
+        "modal_ties": 2,
+        "baseline_count_exact": 6,
+        "oracle_best_tp": 14,
+        "score": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 6
+        },
+        "baseline": {
+          "tp": 11,
+          "fp": 1,
+          "fn": 5
+        }
+      },
+      "negative": {
+        "scenes": 2,
+        "covers": 14,
+        "ambiguous": 2,
+        "truth_joint_possible": 2,
+        "modal_count_exact": 1,
+        "modal_ties": 1,
+        "baseline_count_exact": 2,
+        "oracle_best_tp": 0,
+        "score": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "exact_scope": {
+      "all": {
+        "scenes": 26,
+        "covers": 76,
+        "ambiguous": 9,
+        "truth_joint_possible": 26,
+        "modal_count_exact": 20,
+        "modal_ties": 8,
+        "baseline_count_exact": 24,
+        "oracle_best_tp": 40,
+        "score": {
+          "tp": 29,
+          "fp": 0,
+          "fn": 11
+        },
+        "baseline": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "focus": {
+        "scenes": 18,
+        "covers": 60,
+        "ambiguous": 4,
+        "truth_joint_possible": 18,
+        "modal_count_exact": 17,
+        "modal_ties": 3,
+        "baseline_count_exact": 18,
+        "oracle_best_tp": 24,
+        "score": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1
+        },
+        "baseline": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "counterflow": {
+        "scenes": 8,
+        "covers": 16,
+        "ambiguous": 5,
+        "truth_joint_possible": 8,
+        "modal_count_exact": 3,
+        "modal_ties": 5,
+        "baseline_count_exact": 6,
+        "oracle_best_tp": 16,
+        "score": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 10
+        },
+        "baseline": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4
+        }
+      },
+      "negative": {
+        "scenes": 2,
+        "covers": 4,
+        "ambiguous": 2,
+        "truth_joint_possible": 2,
+        "modal_count_exact": 2,
+        "modal_ties": 2,
+        "baseline_count_exact": 2,
+        "oracle_best_tp": 0,
+        "score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    }
+  },
+  "localization": {
+    "candidate": {
+      "truth_unavailable": [
+        [
+          "train-16",
+          "counterflow"
+        ]
+      ],
+      "truth_available_nonmodal": 5,
+      "truth_count_best_tp": 38,
+      "changed_or_wrong": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            0,
+            0
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            1,
+            1
+          ],
+          "truth_mass": 0.7142857142857143,
+          "mode_tied": false,
+          "baseline_counts": [
+            1,
+            1
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "baseline": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-08",
+            "positive"
+          ],
+          "truth": [
+            2,
+            0
+          ],
+          "modal": [
+            1,
+            0
+          ],
+          "truth_mass": 0.14285714285714285,
+          "mode_tied": false,
+          "baseline_counts": [
+            1,
+            0
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "correct_links": 0,
+            "wrong_links": 1,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "correct_links": 0,
+            "wrong_links": 1,
+            "count_exact": false
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-16",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.0,
+          "mode_tied": false,
+          "baseline_counts": [
+            0,
+            0
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "best_tp": 0,
+          "truth_count_best_tp": null
+        },
+        {
+          "key": [
+            "train-28",
+            "positive"
+          ],
+          "truth": [
+            0,
+            2
+          ],
+          "modal": [
+            0,
+            1
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            0,
+            2
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-28",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.3333333333333333,
+          "mode_tied": true,
+          "baseline_counts": [
+            1,
+            1
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-negative-04",
+            "negative"
+          ],
+          "truth": [
+            0,
+            0
+          ],
+          "modal": [
+            1,
+            1
+          ],
+          "truth_mass": 0.3333333333333333,
+          "mode_tied": false,
+          "baseline_counts": [
+            0,
+            0
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 0,
+          "truth_count_best_tp": 0
+        }
+      ]
+    },
+    "exact_scope": {
+      "truth_unavailable": [],
+      "truth_available_nonmodal": 6,
+      "truth_count_best_tp": 40,
+      "changed_or_wrong": [
+        {
+          "key": [
+            "train-00",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            0,
+            0
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-04",
+            "positive"
+          ],
+          "truth": [
+            0,
+            2
+          ],
+          "modal": [
+            0,
+            2
+          ],
+          "truth_mass": 1.0,
+          "mode_tied": false,
+          "baseline_counts": [
+            0,
+            2
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 0,
+            "wrong_links": 2,
+            "count_exact": true
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            0,
+            0
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-08",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            1,
+            1
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-16",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            1,
+            1
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-28",
+            "positive"
+          ],
+          "truth": [
+            0,
+            2
+          ],
+          "modal": [
+            0,
+            1
+          ],
+          "truth_mass": 0.5,
+          "mode_tied": true,
+          "baseline_counts": [
+            0,
+            2
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        },
+        {
+          "key": [
+            "train-28",
+            "counterflow"
+          ],
+          "truth": [
+            1,
+            1
+          ],
+          "modal": [
+            0,
+            0
+          ],
+          "truth_mass": 0.3333333333333333,
+          "mode_tied": true,
+          "baseline_counts": [
+            1,
+            1
+          ],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          },
+          "baseline": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 2,
+            "wrong_links": 0,
+            "count_exact": true
+          },
+          "best_tp": 2,
+          "truth_count_best_tp": 2
+        }
+      ]
+    }
+  },
+  "verification": "Three focused tests including brute-force enumeration parity, actual receipt-bound smoke with scores suppressed, corrected unused-import preflight before scoring, guarded scientific run completed. All 52 graphs reproduce prior cardinality, minimum-gap cost, marginal ranges and settled scores; input/result bindings rechecked.",
+  "limits": "Consumed synthetic result, oracle exact-scoped control, finite small graphs, existing hard local groups and learned clearance, no new observations or true-return qualification. Covers can share episode evidence and are not independent statistical hypotheses. No probability or production performance claim.",
+  "next_action": "Reject the uniform cover mode; do not sweep hypothesis priors on consumed graphs. Exact enumeration establishes an optimistic best-TP bound of 38/40 for current candidate groups and 40/40 for exact scope, not a safe achievable score. Further gains need a distinct observable association or transfer cue or genuinely qualified synthetic sources. Keep the exact enumeration helper for diagnosing joint count feasibility; no production integration. Prioritize fresh clock-selected source-bound reviews before archive expiry."
+}

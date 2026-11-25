@@ -1,0 +1,31 @@
+{
+  "kind": "passage_joint_count_hypotheses_v1_freeze",
+  "date": "2026-11-26",
+  "revision": "a6f70efe776ba0fbdb1abfaa569f6fcdca42ed40",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/joint_count_hypotheses.py",
+  "prior_receipt": "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/joint-count-hypotheses-v1/result.json",
+  "bindings": {
+    "helper_sha256": "600d5059484e6a366607617e641c2eeb8ad70d87240f381d74d92e4bee6ee851",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+      "pipeline/passage/experiment/transfer_feasibility/output/presence-settlement-audit-v1/result.json": "e8f3dede22aa28d0c191df0fb37406404ca4b09ad14dbd7556dd44a7d3837e42",
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-freeze-20261125.json": "d01f1c757d2d967a76850225dc46296ce91c667b9fada3c4b5314811079207c2",
+      "pipeline/passage/experiment/transfer_feasibility/test_joint_count_hypotheses.py": "5eae4962e0dfa814407685afedf33187b168d05c4b9f33a066e047da3510b474",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "Exactly 26 consumed fold-0 scenes of presence settlement audit, 40 events; candidate presence-aware groups and privileged exact-scoped groups. Reuse frozen eligible anonymous time-only edges and unchanged event midpoint scorer. No fresh validation.",
+  "target": "17 historical close same-direction misses and 17 duplicate/wrong-direction false positives potentially involve anonymous assignment uncertainty; recovery unproven. Competing explanation: physically distinct hypotheses retain indistinguishable observations and combinatorial multiplicity has no reliable relationship to truth.",
+  "method": "Enumerate all distinct maximum-cardinality bipartite edge sets exactly, via cached suffix capacity; no dummy permutations. Verify prior cardinality, minimum total absolute gap, marginal directional ranges and settled score. Histogram joint entry/exit counts, select largest uniform cover multiplicity, ties fewer total events then lexicographic counts; within selected joint count choose minimum absolute total gap then lexicographic edge set. No actor ownership or roots in selection, no threshold/weight fit. Truth membership, truth cover mass, best possible TP and best TP conditional on truth count are privileged diagnostics only. Uniform multiplicities are not calibrated probabilities; maximum cardinality and prior time/clearance eligibility remain assumptions.",
+  "gate": "Candidate arm >=36 TP, 0 FP, <=4 FN, focus >=23 TP, counterflow >=13 TP; zero FP includes continuous standalone negative scenes in this scope. If failed reject this inference-only choice; distinguish lost joint truth count vs rank/multiplicity or timing ambiguity. Passing only warrants independent realistic synthetic controls, not real transfer.",
+  "limits": "Consumed synthetic result, oracle exact-scoped control, finite small graphs, existing hard local groups and learned clearance, no new observations or true-return qualification. Covers can share episode evidence and are not independent statistical hypotheses. No probability or production performance claim.",
+  "prior_preflight": {
+    "path": "pipeline/passage/benchmark/receipts/transfer-joint-count-hypotheses-v1-freeze-20261126.json",
+    "sha256": "8087acd3176893e2705c91aff0989e5f8e2301126c0d8fb0a65e251ab1801ceb",
+    "failure": "Unused import; stopped before scoring; no scientific change"
+  }
+}
