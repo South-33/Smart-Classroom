@@ -1,0 +1,259 @@
+{
+  "kind": "passage_physical_source_frontier_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_coverage_first_and_shape_independent_preflight",
+  "trial": "Retrospective audit of seven consumed source families plus direct replay of shape-independent toe gate on both previously consumed Notre Dame strides. No fresh footage or new source/shape fit.",
+  "source_frontier": [
+    {
+      "family": "Horst native walks",
+      "coverage": "close same-direction source proxy passes; return, counterflow and continuous occupied negatives not established",
+      "first_stop": "attachment / independent anatomical calibration",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-native-walk-source-v1-result-20261126.json",
+          "sha256": "fbb58bea62bf58441f0f310b17734451108bb46bd46826f68882aa232f80de81",
+          "decision": "native_close_source_candidate_only"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-native-walk-clusters-v1-result-20261126.json",
+          "sha256": "b57ed519374bcca6d19ef5606e41ecd3f0d3d2164d0e0eea58ed28d0579c499d",
+          "decision": "reject_fixed_rigid_surface"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-native-walk-joint-bound-v1-result-20261126.json",
+          "sha256": "9191440b30edc5dbeeaa7d88041127f1faf2089b1f7332f3391f9539cfe4a377",
+          "decision": "reject_walk_only_common_center_calibration"
+        }
+      ]
+    },
+    {
+      "family": "Notre Dame",
+      "coverage": "stride and stationary source proxies pass; matched return geometry fails; counterflow not established",
+      "first_stop": "return coverage for matched return bet; fixed sole transfer fails for walking bet",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-source-v4-result-20261126.json",
+          "sha256": "e89daab5488b8dac2979450b2d7686502f48f0f26e2e05cdd4872593a0eaa9bf",
+          "decision": "partial_or_reject_source"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-transfer-v1-result-20261126.json",
+          "sha256": "78fe70eef93db440e42dbd93788a2f6ac3cee6f93f3621c281120be8a0851d0f",
+          "decision": "reject_frozen_curved_sole_transfer"
+        }
+      ]
+    },
+    {
+      "family": "NEWBEE",
+      "coverage": "matched return/retreat geometry and crossing-window pressure support pass; no qualified complete comparison",
+      "first_stop": "rigid representation and material support",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+          "sha256": "7afab805b9d4c39dadc98007f34558f877825753954bdd5ca89524f3d8caae94",
+          "decision": "source_candidate_only"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-newbee-rigid-v1-result-20261125.json",
+          "sha256": "b9bed54bc4fad7a4e6fe1ef18dab23fee02d46c45bc0e13f3a8f1425488c5e83",
+          "decision": "reject_rigid_representation"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-newbee-support-motion-v1-result-20261125.json",
+          "sha256": "57518ba5ecab827583a68a1996bdab62ad85d14c8d6d57a86b95840961591c0a",
+          "decision": "reject_rigid_material_support"
+        }
+      ]
+    },
+    {
+      "family": "HOLD",
+      "coverage": "matched return geometry proxy passes; measured support not established",
+      "first_stop": "native anchor gate",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-hold-source-v1-result-20261125.json",
+          "sha256": "5b62f05248baf4525ef83d826b24fd318a01e8ddc7a240d59d207c7af3346fdd",
+          "decision": "geometry_pass_only"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-hold-native-sole-v1-result-20261125.json",
+          "sha256": "0b8ba652282da36f03c752b7daa259872e1e22376818f41ebb86149b832cecfe",
+          "decision": "reject_native_anchor_gate"
+        }
+      ]
+    },
+    {
+      "family": "CMU authored retarget",
+      "coverage": "matched return/retreat center geometry passes",
+      "first_stop": "independent visual contact gate",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json",
+          "sha256": "1bcfd3ddb91713f61161eb81087b8b9d956734c2bb07ea055f872272e32580fa",
+          "decision": "native_render_ready_for_visual_review"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-review-result-20261125.json",
+          "sha256": "2824401d8654ba7534013dd15a9bb340341898d94caeddcdf55fdce9c4cf6b7f",
+          "decision": "reject_retargeted_motion_contact"
+        }
+      ]
+    },
+    {
+      "family": "Kawabata",
+      "coverage": "no preselected full return pilot passes",
+      "first_stop": "source geometry and completeness",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/transfer-kawabata-source-v1-result-20261125.json",
+          "sha256": "bd1eead112f78b98a58d05f9b39b237b4ca4ad25b7bbd9cc82fcd3d2517f2d83",
+          "decision": "reject_pilot"
+        }
+      ]
+    },
+    {
+      "family": "Procedural contact body paths",
+      "coverage": "matched paths and native physical screen pass, not installed-view qualification",
+      "first_stop": "independent visual gait gate (0/4)",
+      "evidence": [
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-v1-result-20261125.json",
+          "sha256": "d48169ce657770e785db1b4eefe73a041322d2e218fb955577ac467c2444b4bc",
+          "decision": "await_independent_gait_review"
+        },
+        {
+          "path": "pipeline/passage/benchmark/receipts/contact-body-paths-visual-v1-result-20261125.json",
+          "sha256": "8ccca13656e2b5b60fcc42b088e45621863d1eda2f4a9e009e775b4261c7c6b0",
+          "decision": "rejected"
+        }
+      ]
+    }
+  ],
+  "notre_dame_followups_after_return_rejection": [
+    {
+      "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-sole-v1-result-20261126.json",
+      "sha256": "e06f6ea1cd5c06bd9f19c395611344becd662cf967d8c759c681a9d5f3383b80",
+      "decision": "reject_rigid_sole_proxy"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-cop-v1-result-20261126.json",
+      "sha256": "aa6f852d9e9a7eccf42f2143a514104e9db906ab745b29bb7131e078278df8f3",
+      "decision": "declared_cop_proxy_pass_only"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-shape-bound-v1-result-20261126.json",
+      "sha256": "d514bd4eada6bd1074b62ae36c817e564ce9c4f191c7b4f27878102d6a442108",
+      "decision": "strict_bound_pass_only"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-sole-v1-result-20261126.json",
+      "sha256": "1903135bb999d01c5a04d7141a8338a71806e4f724079b5a36b5411298b7b801",
+      "decision": "curved_sole_candidate_only"
+    },
+    {
+      "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-transfer-v1-result-20261126.json",
+      "sha256": "78fe70eef93db440e42dbd93788a2f6ac3cee6f93f3621c281120be8a0851d0f",
+      "decision": "reject_frozen_curved_sole_transfer"
+    }
+  ],
+  "shape_independent_witness": {
+    "rows": [
+      {
+        "side": "R",
+        "stride": 1,
+        "frames": 645,
+        "toe": {
+          "p95_m": 0.017379192767472625,
+          "max_m": 0.029608241719254993,
+          "rms_m": 0.00889655665615838,
+          "worst_sample": [
+            346,
+            0
+          ],
+          "passed": true
+        }
+      },
+      {
+        "side": "R",
+        "stride": 2,
+        "frames": 573,
+        "toe": {
+          "p95_m": 0.021614994813837995,
+          "max_m": 0.031571186143912466,
+          "rms_m": 0.010912349144064495,
+          "worst_sample": [
+            328,
+            0
+          ],
+          "passed": false
+        }
+      },
+      {
+        "side": "L",
+        "stride": 1,
+        "frames": 645,
+        "toe": {
+          "p95_m": 0.01862566983612158,
+          "max_m": 0.022118130978093127,
+          "rms_m": 0.008704693877275047,
+          "worst_sample": [
+            195,
+            0
+          ],
+          "passed": true
+        }
+      },
+      {
+        "side": "L",
+        "stride": 2,
+        "frames": 573,
+        "toe": {
+          "p95_m": 0.022060335843008587,
+          "max_m": 0.027648580412580847,
+          "rms_m": 0.010510786343246226,
+          "worst_sample": [
+            197,
+            0
+          ],
+          "passed": false
+        }
+      }
+    ],
+    "seconds": 0.1197251999983564,
+    "shape_or_cop_computed": false,
+    "bindings": {
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/eyes_closed_1.c3d": "3243c839f6e5e47f2ca0e7788e22f4f59ef448343ec5f2bbb4719992d9cbf265",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/stride_1.c3d": "136e13f8ce89d8695ab5802531037d63c92d2ad75cf2b8ef6842bfa6624569eb",
+      "pipeline/passage/experiment/contact_stepping/output/notre-dame-source-v1/stride_2.c3d": "cda45b16007eefe671faeb614d52402061d912b2fa653fcc274dd71907a1c950",
+      "pipeline/passage/experiment/contact_stepping/c3d_source.py": "ae4f895aeb06e5cd532047ef175935a839262a5ac1cea325760c59062a9b1508",
+      "pipeline/passage/experiment/contact_stepping/native_walk_clusters.py": "886ccd9b7d388e79c0eb4f5d55554918cf87e9b1de84dffdb925f71a12cc289e",
+      "pipeline/passage/experiment/contact_stepping/notre_dame_curved_sole.py": "78b2fbbafc7bda5c5b2a2512b824d99496f3ba468f882f1347632c5896e34399",
+      "pipeline/passage/experiment/contact_stepping/notre_dame_sole.py": "3fc2dff1ceece5ad2131463859726c6259785eb5001a198d57b9c63dbd232972",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/__init__.py": "834bab177e12bb1b5b3923ada72a2db226fcae3da3aecc18bad1b971ff2bce3f",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/c3d-reader/c3d/c3d.py": "3d82314daefbd92f42d16df5296655db832ed8607b3c79fdcdabee4acc24e9af"
+    },
+    "historical_comparisons": [
+      {
+        "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-sole-v1-result-20261126.json",
+        "sha256": "1903135bb999d01c5a04d7141a8338a71806e4f724079b5a36b5411298b7b801",
+        "decision": "curved_sole_candidate_only"
+      },
+      {
+        "path": "pipeline/passage/benchmark/receipts/transfer-notre-dame-curved-transfer-v1-result-20261126.json",
+        "sha256": "78fe70eef93db440e42dbd93788a2f6ac3cee6f93f3621c281120be8a0851d0f",
+        "decision": "reject_frozen_curved_sole_transfer"
+      }
+    ],
+    "parity": "All four p95, max and RMS errors agree with historical receipts within 1e-12 m; same verdicts. Timing includes three source reads and both foot fits; excludes startup and binding checks."
+  },
+  "summary": {
+    "families_reviewed": 7,
+    "complete_deciding_comparisons_qualified": 0,
+    "notre_dame_followup_scientific_runs": 5,
+    "before_checkpoint_chars": 12421,
+    "after_checkpoint_chars": 3861,
+    "removed_checkpoint_chars": 8560
+  },
+  "adoption": "Check complete control coverage and a shape-independent representation witness before expensive component refinement. Reserve transfer inputs before fitting; any development witness uses a separate consumed source-development repetition. Preserve partial evidence and allow a targeted component if it has a concrete path to an independently qualified deciding family. No new launcher.",
+  "limits": "Historical scope only; not a universal source census, not proof that all seven families are irrecoverable or that the five completed experiments were unnecessary. The witness is a necessary gate for that fixed calcaneus/toe representation, not every articulated or rigid foot. Timing is not an end-to-end speedup. No real accuracy or promotion evidence."
+}
