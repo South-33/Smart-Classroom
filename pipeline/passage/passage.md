@@ -134,6 +134,8 @@ For rendered-mask audits, preflight the actual measurement schedule for **every 
 
 Before freezing a new helper, exercise its actual input adapter and one core measurement on a small fixed **consumed synthetic** case set (positive, counterflow, negative or applicable extremes). Assert successful execution, finite/structurally valid output and coverage; discard scores, never use fresh validation or blind footage. Use a focused pytest target with the existing preflight, not another launcher. `benchmark.settlement_replay.load_consumed_episodes` provides receipt-bound presence-settlement inputs and explicit `audit_root_y()` / `audit_root_xy()` accessors for settlement diagnostics only; do not feed audit credit to anonymous inference. [Workflow trial](benchmark/receipts/settlement-smoke-workflow-20261126.json) reproduces all six old coordinate failures and accepts all six corrected calls. This is not full-scope validation or source-byte verification.
 
+For causal support diagnosis, use `benchmark.support_query_trace.capture_support_queries()` around single-thread offline replay only. Capture original query execution lines, edge-filter inventories and returned pairs without reimplementing settlement; require exact historical and uninstrumented output parity. [Workflow qualification](benchmark/receipts/support-query-trace-workflow-20261126.json): 89 calls, two sessions with parity; distinguishes out-of-window destination from exhausted destination capacity. Requalify on runtime changes; no production instrumentation or real tuning.
+
 **Closed diagnostic decisions (consumed training scenes; no real transfer):**
 
 | Evidence | Decision |

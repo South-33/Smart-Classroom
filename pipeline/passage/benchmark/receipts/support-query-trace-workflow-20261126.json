@@ -1,0 +1,35 @@
+{
+  "kind": "passage_support_query_trace_workflow_qualification",
+  "date": "2026-11-26",
+  "decision": "adopt_read_only_original_query_trace",
+  "trial_path": "pipeline/passage/benchmark/output/support-query-trace-workflow-trial.json",
+  "trial_sha256": "6fc6cf68ed257ffd4a96a8f525e2518a3b5ff64bc6045023e48cc76acb04bb1c",
+  "helper_sha256": "1b43f4a4710cec4d1dca754eb801a8ad68ae33b96f6d20ca0482b13526c1911c",
+  "test_sha256": "f1ad4e76e8c62d2b00fc42e4ed80f72e9a07944aea13cb0ed4a7bff6ac245bd3",
+  "report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "scope": "Two consumed historical P065 sessions with expired proposals; one lacking a recorded destination in the peak-relative window and one with ordered recorded endpoints. Original checkpoint and trace/truth bindings; no new candidate or tuning.",
+  "cases": [
+    {
+      "session_id": "20260923_083353_8a514ddc",
+      "queries": 33,
+      "matching_expired_queries": 33,
+      "matching_queries_returning_pair": 0,
+      "observed_reason": "Destination inventory contains one edge, outside query window; four ordinary source edges available."
+    },
+    {
+      "session_id": "20261005_164556_bc8a1c23",
+      "queries": 56,
+      "matching_expired_queries": 32,
+      "matching_queries_returning_pair": 0,
+      "observed_reason": "Destination inventory contains one in-window edge with exhausted capacity; two ordinary source edges available."
+    }
+  ],
+  "verification": "Focused regression test and static analysis pass. Across both sessions, historical event outcomes, missed IDs, score and support diagnostics match; instrumented and ordinary replays match complete metrics, observation/score/support diagnostics, source bindings and runtime snapshot except inference duration. All 89 actual query calls captured; 65 match the two expired proposals. No source or production runtime edit.",
+  "limits": [
+    "Offline single-thread replay only: temporary class method wrapper and thread-local Python tracing; not production instrumentation. Reject active debugger and unexpected nested inventory shape.",
+    "Execution lines are bound to actual method source; requalify on runtime changes. Trace does not establish physical actor ownership or how an alternative policy would score.",
+    "Two retrospective cases qualify evidence collection, not general causal or accuracy claims. Wall times are not a fair speed comparison because uninstrumented replay ran first and model caches can warm."
+  ],
+  "adoption": "Use capture_support_queries around bound offline P065 replay. Compare original event outcomes and diagnostics before interpreting trace, preserve source lines and exact returned pair. Diagnose all seven expired proposals before any synthetic candidate freeze. Do not change real thresholds or emit expired peaks."
+}
