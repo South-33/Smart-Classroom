@@ -1,0 +1,32 @@
+{
+  "kind": "passage_transfer_ordered_overlap_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/ordered-overlap-v1.json",
+  "continuity_result": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json",
+  "anonymous_result": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bindings": {
+    "helper_sha256": "85b29088c8ea87b43533bc5e9d3bdca080f0f8203a333796638157bce52cbb82",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json": "d5a2ebd9c9da63e3c707b9d4b95af1101137be73d9708bf214b519719fc050a1",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/benchmark/receipts/transfer-local-continuity-v1-freeze-20261125.json": "aaf2c9a13553f8521aa80f59bc9f5b29b96d7aa6b2a35ae46f09af642a8acffc",
+      "pipeline/passage/benchmark/receipts/transfer-local-continuity-v1-result-20261125.json": "0ce034b68ae75f834f53243a8fe46b5741fc32beeccbdca8c4feaddec0bbb8c3",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1-endpoint-audit.json": "a2699c77e1b989d91191f420f93df94e7e837fe7b8a6b9b7435fcb177f77976c",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/test_ordered_overlap.py": "1b92e73dd4ac78116f0cd42d791900c898a7fa6c3989be39c8eb2ed1d84ea9b0",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "All 104 consumed training scenes, same privileged duplicate/continuity repaired groups and held logits; no new rendering or fit.",
+  "method": "Retain opposite role, established source/destination outer clearance, finite assignment. Require source start < destination start and source end < destination end, allow absolute boundary gap <=24 native ticks (same 3s horizon). Maximize cardinality then minimize absolute boundary separation, score unchanged midpoint +/-500ms. Identical or contained lifetime intervals do not create an ordered link. Compare short local and full same-role grouping with both privileged and learned clearance. No sweep.",
+  "gate": "Full root and learned >=157 TP, zero FP, <=3 FN indicates overlap order explains residual loss under privileged continuity. Short local still needs its own gate. If failed inspect mismatches; no return safety claim. No real transfer from this diagnostic.",
+  "limits": [
+    "Full same-role merge uses actor truth and may bridge genuine return; not runtime grouping. Ordered lifetimes are only a hypothesis for these sources, not physical proof, causal settlement or installed camera calibration. All consumed synthetic, no real predictions."
+  ]
+}

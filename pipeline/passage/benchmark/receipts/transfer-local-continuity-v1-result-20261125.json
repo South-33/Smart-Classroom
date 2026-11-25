@@ -1,0 +1,129 @@
+{
+  "kind": "passage_transfer_local_continuity_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_duplicate_and_gap_repair_alone",
+  "freeze_sha256": "aaf2c9a13553f8521aa80f59bc9f5b29b96d7aa6b2a35ae46f09af642a8acffc",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json",
+  "result_sha256": "d5a2ebd9c9da63e3c707b9d4b95af1101137be73d9708bf214b519719fc050a1",
+  "helper_revision": "77b0e06c",
+  "scope": "All 104 consumed synthetic training scenes, exact frozen anonymous fragment observations and logits; no rendering, fit, fresh validation or real prediction access.",
+  "summary": {
+    "dedup": {
+      "role": {
+        "tp": 157,
+        "fp": 219,
+        "fn": 3,
+        "correct_links": 183,
+        "wrong_links": 193,
+        "count_exact": 8,
+        "relaxed_tp": 159,
+        "exact_scenes": 7
+      },
+      "root": {
+        "tp": 156,
+        "fp": 145,
+        "fn": 4,
+        "correct_links": 148,
+        "wrong_links": 153,
+        "count_exact": 29,
+        "relaxed_tp": 159,
+        "exact_scenes": 28
+      },
+      "mlp": {
+        "tp": 154,
+        "fp": 96,
+        "fn": 6,
+        "correct_links": 130,
+        "wrong_links": 120,
+        "count_exact": 50,
+        "relaxed_tp": 159,
+        "exact_scenes": 47
+      },
+      "groups": 1021
+    },
+    "local": {
+      "role": {
+        "tp": 151,
+        "fp": 40,
+        "fn": 9,
+        "correct_links": 118,
+        "wrong_links": 73,
+        "count_exact": 76,
+        "relaxed_tp": 156,
+        "exact_scenes": 73
+      },
+      "root": {
+        "tp": 151,
+        "fp": 29,
+        "fn": 9,
+        "correct_links": 116,
+        "wrong_links": 64,
+        "count_exact": 82,
+        "relaxed_tp": 156,
+        "exact_scenes": 78
+      },
+      "mlp": {
+        "tp": 150,
+        "fp": 29,
+        "fn": 10,
+        "correct_links": 115,
+        "wrong_links": 64,
+        "count_exact": 83,
+        "relaxed_tp": 155,
+        "exact_scenes": 80
+      },
+      "groups": 583
+    },
+    "full": {
+      "role": {
+        "tp": 138,
+        "fp": 1,
+        "fn": 22,
+        "correct_links": 122,
+        "wrong_links": 17,
+        "count_exact": 81,
+        "relaxed_tp": 143,
+        "exact_scenes": 81
+      },
+      "root": {
+        "tp": 137,
+        "fp": 0,
+        "fn": 23,
+        "correct_links": 122,
+        "wrong_links": 15,
+        "count_exact": 81,
+        "relaxed_tp": 142,
+        "exact_scenes": 81
+      },
+      "mlp": {
+        "tp": 137,
+        "fp": 0,
+        "fn": 23,
+        "correct_links": 122,
+        "wrong_links": 15,
+        "count_exact": 81,
+        "relaxed_tp": 142,
+        "exact_scenes": 81
+      },
+      "groups": 485
+    },
+    "dropped_duplicate_rows": 189
+  },
+  "gate": {
+    "pass": false
+  },
+  "endpoint_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1-endpoint-audit.json",
+    "sha256": "a2699c77e1b989d91191f420f93df94e7e837fe7b8a6b9b7435fcb177f77976c",
+    "summary": {
+      "same_actor_temporally_eligible": 135,
+      "overlap_or_reversed_visibility": 22,
+      "missing_role": 3
+    }
+  },
+  "interpretation": "Privileged dedup drops 189 rows, still 156/145/4 TP/FP/FN. Reconnecting same-person observations at existing <=2-tick gap gives 151/29/9; unrestricted same-role grouping eliminates all FP but gives 137/0/23. Of 160 true events, 22 same-person full-role intervals overlap or touch, three lack a role, 135 satisfy strict timing and clearance. Longer merging cannot alone establish transfer; positive-gap-only graph rejects actual simultaneous visibility. No tuning of gap or duration.",
+  "next_action": "Allow ordered overlapping visibility lifetimes using unchanged absolute 24-tick horizon, preserving outer clearance and finite capacity, compare same repaired partitions. Full merge remains privileged and unsafe for genuine returns.",
+  "limits": [
+    "Credit-based dedup and merge are privileged interventions, not anonymous runtime algorithms. Longest-fragment duplicate choice is fixed but not a proof of best observation. Full merge bridges potential true returns and cannot be accepted as event logic. Unknown observations retained. Consumed sources only, no new accuracy claim."
+  ]
+}
