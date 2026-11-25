@@ -1,0 +1,151 @@
+{
+  "kind": "passage_physical_phase_bound_v1_result",
+  "date": "2026-11-26",
+  "decision": "physical_phase_support_reject",
+  "reason": "Fixed 500ms local signed normal-motion windows before/after physical pivot support 151/160 crossings and 48/48 retreat reversals in renderer visibility; raw support 130/160 and 45/48, tracks 69/160 and 29/48. Close 40/37/19 of 40. Raw fails overall crossing and conflict gates; 31/45 conflict ticks supported, eight recovered and one lost (required 11 recovered). No ambiguous competing signs in these authored paths. Same-direction positives 61/49/25 of 64, counterflow 61/54/28 of 64. Cached alternate predicted segmentation on the 21 missing-but-visible crossings and three retreats recovers 20 crossings and two retreats, including two close crossings. Optimistic union 150/160,39/40 close,47/48 retreats, not a full alternate-source evaluation or a motion estimator. Reject raw-only phase gate; investigate distinct mask motion source. The real close-direction audit has 73 same-direction pairs and zero opposite-direction pairs in its reviewed population, so prioritize same-direction multiplicity and retreat discrimination, retain counterflow as regression rather than dominate fit.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-physical-phase-bound-v1-freeze-20261126.json",
+  "freeze_sha256": "a8d80c21e90c548de42f7a921da75da1f6bceae1644d5cb43caef4e5e001996e",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/result.json",
+  "result_sha256": "ed158b08972f9d0f5cfee1eb3cb547826b7994d20ffb548fb8a760109995d557",
+  "helper_revision": "4eb2a0559d185d8beaf18472da9997533c7612ef",
+  "helper_sha256": "78826677d1094f2018d9ee02d00ed271c50cfe961a5f36c5942a8d01879f21c4",
+  "summary": {
+    "visible": {
+      "crossing": {
+        "actors": 160,
+        "expected": 151,
+        "ambiguous": 0,
+        "same_direction": 151
+      },
+      "retreat": {
+        "actors": 48,
+        "expected": 48,
+        "ambiguous": 0,
+        "same_direction": 0
+      },
+      "close": {
+        "actors": 40,
+        "expected": 40,
+        "ambiguous": 0,
+        "same_direction": 40
+      },
+      "same_direction_positive": {
+        "actors": 64,
+        "expected": 61,
+        "ambiguous": 0,
+        "same_direction": 61
+      },
+      "counterflow": {
+        "actors": 64,
+        "expected": 61,
+        "ambiguous": 0,
+        "same_direction": 61
+      }
+    },
+    "raw": {
+      "crossing": {
+        "actors": 160,
+        "expected": 130,
+        "ambiguous": 0,
+        "same_direction": 130
+      },
+      "retreat": {
+        "actors": 48,
+        "expected": 45,
+        "ambiguous": 0,
+        "same_direction": 0
+      },
+      "close": {
+        "actors": 40,
+        "expected": 37,
+        "ambiguous": 0,
+        "same_direction": 37
+      },
+      "same_direction_positive": {
+        "actors": 64,
+        "expected": 49,
+        "ambiguous": 0,
+        "same_direction": 49
+      },
+      "counterflow": {
+        "actors": 64,
+        "expected": 54,
+        "ambiguous": 0,
+        "same_direction": 54
+      }
+    },
+    "tracked": {
+      "crossing": {
+        "actors": 160,
+        "expected": 69,
+        "ambiguous": 0,
+        "same_direction": 69
+      },
+      "retreat": {
+        "actors": 48,
+        "expected": 29,
+        "ambiguous": 0,
+        "same_direction": 0
+      },
+      "close": {
+        "actors": 40,
+        "expected": 19,
+        "ambiguous": 0,
+        "same_direction": 19
+      },
+      "same_direction_positive": {
+        "actors": 64,
+        "expected": 25,
+        "ambiguous": 0,
+        "same_direction": 25
+      },
+      "counterflow": {
+        "actors": 64,
+        "expected": 28,
+        "ambiguous": 0,
+        "same_direction": 28
+      }
+    },
+    "conflict": {
+      "ticks": 45,
+      "supported": 31,
+      "recovered": 8,
+      "lost_old": 1,
+      "scenes": 7
+    }
+  },
+  "gate": {
+    "crossing": false,
+    "close": true,
+    "retreat": true,
+    "conflict": false
+  },
+  "alternate_mask_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/alternate-mask-phase-diagnosis.json",
+    "sha256": "3932cf170e990e110e48f9f79bcd97f06830a3a2d9bd79b688e87a8c725dd363",
+    "method": "Post-result diagnostic restricted to target actors with renderer phase support but missing raw detector phase support. Historical source-bound predicted masks with >=.8 owned-pixel share (not target coverage); same fixed phase windows, roots, pivots and signs. No new inference, model selection or score. Does not measure full replacement-source performance or actual motion estimation.",
+    "summary": {
+      "scenes": 21,
+      "crossings": 21,
+      "retreats": 3,
+      "crossing_recovery": 20,
+      "retreat_recovery": 2,
+      "close_recovery": 2,
+      "cache_hits": 21
+    },
+    "acquisition_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+    "optimistic_union": {
+      "crossing": 150,
+      "close": 39,
+      "retreat": 47
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 481,
+    "focused_tests": 2,
+    "source_lineage": true
+  },
+  "next_action": "Keep physical_phase_bound.py as reusable optimistic availability measurement, not a runtime phase gate. Test the already-cached predicted instance masks across all 104 consumed training scenes, not only the post-result missing subset. Require fixed phase-window support and actual held-family signed normal-motion estimation; use local mask transport/shape changes and camera geometry without truth pivot, actor IDs, absolute scene clock or source/layout identity as inputs. Previous pixel-direction veto had sparse support (93/268 boundaries); do not repeat it or infer motion solely from mask visibility, fixed camera role or a single projected point. Compare half-second temporal motion features against simpler box/scale proxy and exact owner sign bound. Use same-direction positive and matched retreat/negative discrimination, neutral/unknown as uncertainty rather than hard veto. If no observable signed-motion gain, qualify genuinely different physical motion/source (including credible turns and returns) before more fits. Preserve original interval capacity; actual settled held-family and independent synthetic P065 comparison, genuine rapid returns and continuous occupied negatives remain required before frozen real evaluation.",
+  "limits": "Privileged source root and actor credit, truth-centred availability, not actual motion estimated from images. Cached mask credit >=.8 owned-pixel share does not require target coverage or reliable association. Missing subset selected after raw result and diagnostic only; combined availability is an oracle union, not an implementation, and conflict gate has not been re-evaluated with masks. No claim about real recoverability or synthetic independent accuracy. Latest catalog 06:52:40 has 414 background 2FPS and one 15FPS non-audit recording, zero eligible validation audits. No real scoring, training or production changes."
+}
