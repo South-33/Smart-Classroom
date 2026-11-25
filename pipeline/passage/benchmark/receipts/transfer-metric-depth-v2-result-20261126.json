@@ -1,0 +1,147 @@
+{
+  "kind": "passage_metric_depth_v2_result",
+  "date": "2026-11-26",
+  "decision": "depth_measurement_gate_failed",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-metric-depth-v2-freeze-20261126.json",
+  "freeze_sha256": "4d87e22b52df59c912c37f708fbfe70b644fd5f264ef2f79a8c0b497db9f2a28",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/metric-depth-v2/result.json",
+  "result_sha256": "aa19d9bfbf04f00ddb452b4020885b433eaefa647e31c07d18a89b6e43a1afad",
+  "helper_revision": "cb86f8412c5d4ab523afcfd9c278b362cc5bf5c7",
+  "scope": "Six consumed nominal-optics mesh observations from five families; three clipped and all three unclipped target masks with area >=100 in the earlier windows. First eligible mask per preselected scene. Two adjacent native frames per scene, original world clock, paths, animation phase and population.",
+  "model": {
+    "repo": "depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf",
+    "revision": "8078d68a9c75a972131914f6afd0c1723be0da7f",
+    "files": {
+      "config.json": "0b1d9fc591693d16b864249a9cfcf5264c8c00be999c1643fa1c64dc105d55f8",
+      "model.safetensors": "e990eb82fbf11b05b7813261196a2b841bdcf5a05f64396724a8987fa90504a3",
+      "preprocessor_config.json": "533b16a60445d7cab5086d39b45f92be45624b977972c62d5984d93e98366063",
+      "README.md": "521e7905b3df074a81f3c7e79a959e9226777b4a5765de1697a816d1965e927e"
+    },
+    "torch": "2.14.1+cu130",
+    "transformers": "5.23.0",
+    "smoke_shape": [
+      1,
+      392,
+      518
+    ]
+  },
+  "summary": {
+    "masks": 6,
+    "owned_reference_samples": 384,
+    "mask_pixel_parity": 6,
+    "within_25cm": 2,
+    "required_within_25cm": 5,
+    "clipped_within_25cm": 1,
+    "unclipped_within_25cm": 1,
+    "improved_over_mask_height": 6,
+    "median_mask_level_error_m": 0.4764137025922537,
+    "median_mask_proxy_error_m": 0.941422719162612,
+    "all_positive_median_bias": true,
+    "median_depth_ratio_range": [
+      1.246669795335788,
+      4.717390070184085
+    ]
+  },
+  "cases": [
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "unclipped": false,
+      "samples": 64,
+      "truth_median_m": 0.178881453583017,
+      "predicted_median_m": 0.8438535928726196,
+      "model_median_abs_error_m": 0.6659944236744195,
+      "mask_median_abs_error_m": 0.7565721303395503,
+      "model_signed_median_error_m": 0.6659944236744195,
+      "ratio": 4.717390070184085,
+      "reference_sha256": "27f4d4f5a82d973bfb88f66961a9d53291ee0c87a4dc5e9d0f6ad3ed14544cb0",
+      "rgb_sha256": "27e762f4b15f8c01a8ccbf692d0a5b3440af8ac0d9acc95bedf6c351e05e307f"
+    },
+    {
+      "key": [
+        "train-07",
+        "counterflow"
+      ],
+      "unclipped": false,
+      "samples": 64,
+      "truth_median_m": 0.523897860199213,
+      "predicted_median_m": 0.745559811592102,
+      "model_median_abs_error_m": 0.24212224083021283,
+      "mask_median_abs_error_m": 0.6218514906516832,
+      "model_signed_median_error_m": 0.24212224083021283,
+      "ratio": 1.4231014635345174,
+      "reference_sha256": "f976986ee00d10e9f78c36202f052df18dab78bc3d4caaabab489b1f1f5131e1",
+      "rgb_sha256": "0c0d68b82e00c7e047430a1726cf98dd1bafb3dfd450e744f3df35cb36936772"
+    },
+    {
+      "key": [
+        "train-23",
+        "retreat"
+      ],
+      "unclipped": false,
+      "samples": 64,
+      "truth_median_m": 0.4120197845622897,
+      "predicted_median_m": 0.9289932250976562,
+      "model_median_abs_error_m": 0.5138936378061771,
+      "mask_median_abs_error_m": 6.951751442108717,
+      "model_signed_median_error_m": 0.5138936378061771,
+      "ratio": 2.2547296511126875,
+      "reference_sha256": "a9c5173aa9ec10c82509b383c65ab68cdab0697d3b0ab472b58bf72947d9e503",
+      "rgb_sha256": "1424621447b88a2fb28fe2590aaa4fce044930db46cd6b8583d605a7e0ffbd82"
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "unclipped": true,
+      "samples": 64,
+      "truth_median_m": 0.730038158595562,
+      "predicted_median_m": 1.1641135215759277,
+      "model_median_abs_error_m": 0.43893376737833023,
+      "mask_median_abs_error_m": 0.9306547207276472,
+      "model_signed_median_error_m": 0.43893376737833023,
+      "ratio": 1.5945927043258046,
+      "reference_sha256": "281c0d328034e4a13dafecb44cb29ec2b773401f016cc57c635c34ae1e521fb5",
+      "rgb_sha256": "4fe78dd43bba3521736fac432891dbf27b86e1ccc890171af4998e49a8a7796d"
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "unclipped": true,
+      "samples": 64,
+      "truth_median_m": 0.7273736717179418,
+      "predicted_median_m": 0.9067947864532471,
+      "model_median_abs_error_m": 0.1869894191622734,
+      "mask_median_abs_error_m": 0.9521907175975768,
+      "model_signed_median_error_m": 0.1869894191622734,
+      "ratio": 1.246669795335788,
+      "reference_sha256": "e7e4bdb88359adf32ee6fe67bf5131a0b102d5d369f6a3ce5382c0febca539b6",
+      "rgb_sha256": "35fc5780c51988beebbc93a7574e24f078409f1f4a94ce7836587ed156486dda"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "unclipped": true,
+      "samples": 64,
+      "truth_median_m": 0.6791932340711355,
+      "predicted_median_m": 1.7410098314285278,
+      "model_median_abs_error_m": 1.0563045479357243,
+      "mask_median_abs_error_m": 3.9396088365465403,
+      "model_signed_median_error_m": 1.0563045479357243,
+      "ratio": 2.563349786323376,
+      "reference_sha256": "6bbda7605f6f276190cbb43dfa96096b1ad20d0d80a6edc89fcf1b216e802f0b",
+      "rgb_sha256": "280b029a252a0af006644c6129d55e140f67cb16ccc979c421b4641e5d35c6b9"
+    }
+  ],
+  "verification": "Two focused tests, static analysis, frozen preflight and guarded run passed. All frozen files, six reference and RGB hashes reverified; 384/384 owned ray hits, six selected masks exactly match original decoded pixels. Initial combined tool command rejected before execution; separated commit and freeze. v1 failed reference acquisition before model inference because glass was inside the 0.1m near clip; exact same failing slice passes 64/64 after ray correction. No measurement gate or sample changes.",
+  "interpretation": "Depth improves on crude mask-height proxy in all six observations but passes absolute 25cm threshold in only two (one per stratum). Median across mask-level absolute errors 0.476m vs 0.941m for mask proxy. All median signed errors positive; predicted/truth median ratios span 1.247 to 4.717. Raw surface depth not qualified for spatial settlement; no event score or fit. This sample cannot establish general relative depth or calibration limits.",
+  "limits": "Small purposive consumed sample; not independent accuracy or calibrated installed optics. Visible surface is not root. Mask-height proxy assumes full height even when clipped. Small weights declared Apache-2.0; training-data and deployment license review remains necessary. No real pixels, training, P065 comparison or production change.",
+  "next_action": "Preserve model and reference worker as diagnostic tools, not runtime code. Test a distinct, frozen static-scene geometric anchoring and simultaneous within-view ordinal-depth observation hypothesis, using only consumed synthetic RGB and independent ray truth, never fitting on the six person errors or real pixels. First test whether known static geometry anchors are visible and have consistent scale/offset across multiple fixed synthetic optics. Evaluate held-family person surface error and simultaneous near/far ordering on preselected clipped/unclipped and neighbor/retreat cases with no person truth in calibration. If static reference alignment does not materially improve the original absolute measurement gate or ordinal support is unreliable, reject this metric-depth mechanism rather than sweep checkpoints or fit settlement. If it passes, validate root-versus-surface uncertainty and actual joint settlement against prior privileged and observable controls. New independently qualified sources and frozen P065 comparison remain required."
+}
