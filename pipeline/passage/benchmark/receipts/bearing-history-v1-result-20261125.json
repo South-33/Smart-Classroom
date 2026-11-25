@@ -1,0 +1,53 @@
+{
+  "kind": "passage_bearing_history_v1_result",
+  "date": "2026-11-25",
+  "decision": "primary_gate_failed_clipping_retains_association_information",
+  "freeze_sha256": "fc6bc90bfb2964f61fcffe47b78e515d380b943e628b0cd824f3448ee005dca5",
+  "helper_revision": "6537ca2b",
+  "result_path": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "result_sha256": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+  "scope": "Five consumed synthetic training scenes with nine wrong links in prior time-only assignment. Original candidate graph, ideal run partitions, exact same prior credit cache. No fresh or real predictions.",
+  "summary": {
+    "predicted_all": {
+      "correct": 9,
+      "wrong": 0,
+      "missing": 0,
+      "oracle_available": 9
+    },
+    "predicted_unclipped": {
+      "correct": 7,
+      "wrong": 0,
+      "missing": 2,
+      "oracle_available": 7
+    },
+    "owned_all": {
+      "correct": 9,
+      "wrong": 0,
+      "missing": 0,
+      "oracle_available": 9
+    },
+    "owned_unclipped": {
+      "correct": 7,
+      "wrong": 0,
+      "missing": 2,
+      "oracle_available": 7
+    }
+  },
+  "fit_diagnostics": {
+    "valid_predicted_all_fits": 18,
+    "x_at_upper_doorway_bound": 18,
+    "abs_speed_range_mps": [
+      0.08698573663155014,
+      0.3248989091944303
+    ]
+  },
+  "gate": "Primary predicted_unclipped failed: 7 of 9 correct; two true links lack support after clip exclusion; zero wrong. Both all-mask variants recover all nine.",
+  "interpretation": "The observed upper silhouette bearing histories carry association information on the five known failures, even when clipped. Both exact-owned and predicted masks lose the same two links after clipping exclusion. Every all-mask fit collapses to the near-camera aperture boundary and fitted speeds far below the scripted 0.9?1.5 m/s; residual ranking is not physical position or speed recovery.",
+  "next_action": "Freeze unchanged all-mask residual as a diagnostic on the other 99 consumed training scenes; require full preservation of time-only counts and links. Do not call the primary gate passed or tune on these five. If broad preservation fails, stop this fit and inspect whether scale collapse or support is responsible.",
+  "limits": [
+    "Optimistic prior actor-local run partitions, synthetic camera poses, scripted straight doorway lanes; no runtime grouping or installed calibration. Not all conceivable trajectory representations bounded.",
+    "No physical-side state or repeated-return qualification; no synthetic independent settled P065 comparison or real accuracy.",
+    "Read historical immutable plan/checkpoints and source/observation bytes rather than execute changed renderer. Per-scene output checkpoints.",
+    "Known-failure selection, alternative all-mask observation selected for a subsequent distinct evaluation only. No claim of independent generalization, installed calibration, or real accuracy."
+  ]
+}
