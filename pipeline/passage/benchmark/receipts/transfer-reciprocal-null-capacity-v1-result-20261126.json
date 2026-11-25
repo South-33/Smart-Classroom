@@ -1,0 +1,165 @@
+{
+  "kind": "passage_reciprocal_null_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reciprocal_null_cue_reject",
+  "reason": "Two-sided local resource cover cannot reliably distinguish reciprocal transfers from paired retreats. 29/30 representable counterflow scenes retain a correct unopposed pair, but seven of eight negatives contain 1535 such false pairs. Train-15 only correct reciprocal pair is locally opposed. Negative audit: 1259 unopposed pairs join distinct owners on at least one local side, 106 have an uncredited endpoint, and 170 pair same credited owners on each side across seven negatives. Even privileged owner-consistent pairing does not remove the structural ambiguity. Reject absence/presence of the null as a sufficient decision rule. Preserve all 154/160 original oracle truths.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-reciprocal-null-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "4e1351eee0cad253b4645b7657771e68358966d0a694d672636cbfdeac9aeafc",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/reciprocal-null-capacity-v1/result.json",
+  "result_sha256": "12a930025c67fe6b49e47cc91e8534af44df915e2798ca883cc685cc714bfb84",
+  "helper_revision": "999f7c05ffd5025c5749d04bb4b5681aaa9ce967",
+  "helper_sha256": "c78eef7fa54130fc90277c7ae2a37be26257fa0d35c99d2444eeb56b6e262e33",
+  "summary": {
+    "all": {
+      "scenes": 104,
+      "truths": 160,
+      "oracle": 154,
+      "pairs": 9089,
+      "two_sided": 257,
+      "pure_two_sided": 191,
+      "unopposed": 8832,
+      "correct_pairs": 310,
+      "all_correct_pairs": 310,
+      "correct_unopposed": 308,
+      "correct_two_sided": 2,
+      "correct_pure_two_sided": 0,
+      "scenes_with_pairs": 61,
+      "scenes_with_unopposed": 60,
+      "scenes_with_correct": 30,
+      "scenes_with_correct_unopposed": 29,
+      "scenes_with_all_correct": 30
+    },
+    "counterflow": {
+      "scenes": 32,
+      "truths": 64,
+      "oracle": 61,
+      "pairs": 3040,
+      "two_sided": 5,
+      "pure_two_sided": 0,
+      "unopposed": 3035,
+      "correct_pairs": 310,
+      "all_correct_pairs": 310,
+      "correct_unopposed": 308,
+      "correct_two_sided": 2,
+      "correct_pure_two_sided": 0,
+      "scenes_with_pairs": 30,
+      "scenes_with_unopposed": 29,
+      "scenes_with_correct": 30,
+      "scenes_with_correct_unopposed": 29,
+      "scenes_with_all_correct": 30
+    },
+    "positive": {
+      "scenes": 32,
+      "truths": 64,
+      "oracle": 62,
+      "pairs": 2567,
+      "two_sided": 44,
+      "pure_two_sided": 37,
+      "unopposed": 2523,
+      "correct_pairs": 0,
+      "all_correct_pairs": 0,
+      "correct_unopposed": 0,
+      "correct_two_sided": 0,
+      "correct_pure_two_sided": 0,
+      "scenes_with_pairs": 10,
+      "scenes_with_unopposed": 10,
+      "scenes_with_correct": 0,
+      "scenes_with_correct_unopposed": 0,
+      "scenes_with_all_correct": 0
+    },
+    "retreat": {
+      "scenes": 32,
+      "truths": 32,
+      "oracle": 31,
+      "pairs": 1793,
+      "two_sided": 54,
+      "pure_two_sided": 12,
+      "unopposed": 1739,
+      "correct_pairs": 0,
+      "all_correct_pairs": 0,
+      "correct_unopposed": 0,
+      "correct_two_sided": 0,
+      "correct_pure_two_sided": 0,
+      "scenes_with_pairs": 14,
+      "scenes_with_unopposed": 14,
+      "scenes_with_correct": 0,
+      "scenes_with_correct_unopposed": 0,
+      "scenes_with_all_correct": 0
+    },
+    "negative": {
+      "scenes": 8,
+      "truths": 0,
+      "oracle": 0,
+      "pairs": 1689,
+      "two_sided": 154,
+      "pure_two_sided": 142,
+      "unopposed": 1535,
+      "correct_pairs": 0,
+      "all_correct_pairs": 0,
+      "correct_unopposed": 0,
+      "correct_two_sided": 0,
+      "correct_pure_two_sided": 0,
+      "scenes_with_pairs": 7,
+      "scenes_with_unopposed": 7,
+      "scenes_with_correct": 0,
+      "scenes_with_correct_unopposed": 0,
+      "scenes_with_all_correct": 0
+    }
+  },
+  "gate": {
+    "counterflow": true,
+    "negatives": false,
+    "difficult": false
+  },
+  "difficult": [
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "oracle": 2,
+      "correct_pairs": 1,
+      "correct_unopposed": 0,
+      "correct_two_sided": 1
+    },
+    {
+      "key": [
+        "train-23",
+        "counterflow"
+      ],
+      "oracle": 2,
+      "correct_pairs": 4,
+      "correct_unopposed": 4,
+      "correct_two_sided": 0
+    },
+    {
+      "key": [
+        "train-26",
+        "counterflow"
+      ],
+      "oracle": 2,
+      "correct_pairs": 2,
+      "correct_unopposed": 1,
+      "correct_two_sided": 1
+    }
+  ],
+  "negative_pair_diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/reciprocal-null-capacity-v1/negative-pair-diagnosis.json",
+    "sha256": "03b95338ecd3b609d6d50dbbac83bfe29ce5870a061f879603e19433163677c1",
+    "summary": {
+      "same_owner_on_each_side": 170,
+      "different_owner_on_at_least_one_side": 1259,
+      "uncredited_endpoint": 106
+    },
+    "scenes_with_same_owner_pairs": 7,
+    "method": "Post-result audit of all unopposed pairs in eight standalone negatives. Whole-path >=.8 majority credit per endpoint, compare outgoing source and reciprocal incoming destination owner within each camera. Unknown credit separate. Does not prove absence of any physically valid continuation or the internal cause of a missed bridge."
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 358,
+    "focused_tests": 1,
+    "original_capacity_parity": true
+  },
+  "next_action": "Do not fit another independent bridge or joint resource-count rule. Qualify an actual matched reciprocal-transfer vs paired-retreat source on the same consumed training layouts with identical cameras, nuisance actors, speeds, approach phases and matched visibility. Use preselected train-15/23/26 and one clear matched control as a cheap source preflight; avoid abrupt 180-degree heading artifacts, existing contact/turn branch failures and source-specific RGB residuals. Before rendering, choose a distinct credible source mechanism or restrict the diagnostic to physically valid partial paths; check contact, trajectory clearance and visibility, then compare motion evidence under matched alternatives, including continuous occupied negatives and genuine rapid returns. If no valid turn source qualifies, pursue a different measurable cue or ambiguity-bound diagnostic rather than fit invalid synthetic turns. No automatic paired transfer or same-role veto; keep the 104-scene interval evidence and exact resource-set machinery for qualified tests.",
+  "limits": "Consumed synthetic-only diagnostic. Pair counts are alternatives, not emitted events, accuracy or independent examples. Owner-consistent local pair credit does not certify physical continuity. Absence of the fixed bridge cover may be due to path fragmentation or the exact bridge conditions; no causal claim about detector internals. Eight paired-retreat negatives have different layouts and abrupt reversals; no matched natural-motion validation. No fit, new real truth, real score or production change. 06:27 catalog 389 background 2 FPS, no eligible audits."
+}
