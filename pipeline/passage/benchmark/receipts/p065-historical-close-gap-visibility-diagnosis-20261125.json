@@ -1,0 +1,183 @@
+{
+  "kind": "passage_historical_close_gap_visual_diagnosis",
+  "date": "2026-11-25",
+  "decision": "do_not_equate_strict_fragment_gap_with_optical_invisibility",
+  "scope": "Historical P065 Nov 8 reviewed diagnostic only; longest strict positive gap among close same-direction misses, not a representative sample. No new truth, real model selection, blind access or predictions.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/p065-close-direction-error-audit-20261125.json": "d82b233076893a7ade56211bb950dbd2987cce41435a63ea85badd4a9f9b5a3a",
+    "pipeline/passage/benchmark/receipts/p065-missed-crossing-role-evidence-20261125.json": "22c7fe9c0eab888881ab05b3d6be42523f45f613ed8cd395bf09de3e39f8fcc0",
+    "pipeline/passage/benchmark/receipts/transfer-gap-consistency-v2-result-20261125.json": "701c0ec0c492683c4f99b6ea94a7da84b2f2fea4e56e5021de2061f74c03b9c5",
+    "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+    "pipeline/passage/benchmark/output/p065-close-opposing-truth-gap-audit-20261125.json": "61ee5c8768c1bc56e4605157ca827dafb3cb6abfeb326e7b2792ab676f238af3",
+    "pipeline/passage/review/output/video_reviews/20260923_090339_f1fc32d7/review-000-18fe81f7eceb8139.mp4": "1bb80688e19f020746661fcd2ee34bc4a801ebe25557d80ed27ae89efbffa25b",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F537.png": "17cf037cd26a573b29d10e3c8ef44da5237f1e8ff884e35129ec1d38fe91af5e",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F538.png": "befa63b170f8d710afeb935cdb6fe3381de02023aa64873ae8b4975ea18cab74",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F539.png": "63388be9cf97052adccf1c4b326b1ce44b7e78e54d0c64a3340a138a41a3bf28",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F540.png": "d1fe608621dd69949ca5ec53531148221062bd8876ed2f466ebfcba1a4ac8955",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F541.png": "fe1cfb35f6003bce9bc816426d8296dc04c65fdd33a9f600af42fb9385ba2b2a",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F542.png": "74a11a092fcac9ae335ddcf03a903482b90678bdb59bcb1b0ea932d1cc926c70",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F543.png": "5f14663488448ac217e796bef5823ce48734da37a83aeb23f450fc31f0c69aaf",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F544.png": "bb21b341f172881a1f4bac42e1d04df5f118d36a0b04b9b7831f5fc76bd97631",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F545.png": "32970a230f0822524efb9a6eb795ccea1c11049e0525aba3b1e6e65c6a2c4ec7",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F546.png": "c82d48adc98b5dcc06f0906b596c212a5d78d5ba5389bbd08b8c4c3fc9e9a2a2",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F547.png": "04e00c72625ab31133c7f7b7d26d3eec13db5fefcd70c0fd5e7d84f9e3170645",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F548.png": "8958b5a69196b17070bee58b3b4f3adb0b1b8119421ddb7c84d51c8c072ce649",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F549.png": "076fa37f1c9ad835375bbe40aa4e04e752af15cf58ec7907faa58104c6dca11e",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F550.png": "f5c23ede0ed5e156a684e466a3d8da103451fdf1004585453776ea86ae594622",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F551.png": "bc31a0ce4d9ad4d341c2c94216405310b66f274dc7f7cf0224969b4fb20a8b44",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F552.png": "22431690a2946eba9305cf53beaa2b7bd45610d1424a003d736e28c637b8b67a",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F553.png": "35b4516ce59238a4b26a0070ca4729aea4f98c4c93b2f4a0912de0efd4e75466",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/F554.png": "0286a015db8a8a1445770744e0b05a091918af7e73cc277b11788ffb82585bd4",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/sheet-537.jpg": "6fef173c444f9736d27cdfc94525c07114d56d82eb537841d0ca53f9496b9704",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/sheet-543.jpg": "8b9a890e6550fb7e581d44b2a957f9276dd552df2fd26f438f4d95f5f1f5e3a5",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/sheet-549.jpg": "a7631281cf42865d02634a7015d3cdc3cf0539f31e77c42a37afb5491228bff5",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/schema.json": "b67261b842f3a78b41479f5cc2c10f541e321acb98c7e6fe8e962cb51c901633",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/raw.json": "14de3aa4821fef0838ab8bb91d6e67e84192808f698669f1ec09c2d2ddc690b7",
+    "pipeline/passage/review/output/historical-gap-visibility-20261125/case01/stderr.log": "ccfe272754e622e4a87f08acb320822e69d0bd4964f0d69645862b0ca3f02fef"
+  },
+  "population": {
+    "close_missed_events": 17,
+    "strict_handoff": 10,
+    "strict_positive_gap": 8,
+    "direct_reviewed": 1,
+    "independent_review_success": 0,
+    "remaining": 7
+  },
+  "strict_positive_cases": [
+    {
+      "session_id": "20260923_090339_f1fc32d7",
+      "event_id": "exit-00035933-00037467",
+      "handoff": [
+        541,
+        550
+      ],
+      "intervening_frames": 8
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00005333-00006133",
+      "handoff": [
+        83,
+        86
+      ],
+      "intervening_frames": 2
+    },
+    {
+      "session_id": "20260926_083147_f264d15d",
+      "event_id": "exit-00007067-00007933",
+      "handoff": [
+        106,
+        108
+      ],
+      "intervening_frames": 1
+    },
+    {
+      "session_id": "20260926_095952_0f954166",
+      "event_id": "exit-00029600-00031200",
+      "handoff": [
+        453,
+        456
+      ],
+      "intervening_frames": 2
+    },
+    {
+      "session_id": "20260926_100059_24f86057",
+      "event_id": "exit-00006067-00007667",
+      "handoff": [
+        103,
+        106
+      ],
+      "intervening_frames": 2
+    },
+    {
+      "session_id": "20260929_084635_5a16453e",
+      "event_id": "exit-00168667-00170733",
+      "handoff": [
+        2545,
+        2547
+      ],
+      "intervening_frames": 1
+    },
+    {
+      "session_id": "20260929_102235_7652d850",
+      "event_id": "exit-00194333-00195733",
+      "handoff": [
+        2916,
+        2921
+      ],
+      "intervening_frames": 4
+    },
+    {
+      "session_id": "20261005_100113_d9a075a2",
+      "event_id": "exit-00026267-00027667",
+      "handoff": [
+        402,
+        409
+      ],
+      "intervening_frames": 6
+    }
+  ],
+  "case": {
+    "session_id": "20260923_090339_f1fc32d7",
+    "event_id": "exit-00035933-00037467",
+    "direction": "exit",
+    "source_bounds": [
+      0,
+      816
+    ],
+    "nominal_fps": 15.0,
+    "measured_fps": 14.693003202678563,
+    "playback_fps": 3.75,
+    "media_shape": [
+      270,
+      960
+    ],
+    "decoded_frames": [
+      537,
+      538,
+      539,
+      540,
+      541,
+      542,
+      543,
+      544,
+      545,
+      546,
+      547,
+      548,
+      549,
+      550,
+      551,
+      552,
+      553,
+      554
+    ],
+    "handoff": [
+      541,
+      550
+    ],
+    "intervening_frames": [
+      542,
+      543,
+      544,
+      545,
+      546,
+      547,
+      548,
+      549
+    ],
+    "independent_audit_eligible": false,
+    "observation": "Direct inspection of three six-frame sheets: F542 has a large partial human body at the inside left/bottom edge after visible motion toward that edge. F544-549 have a substantial partial head/body silhouette at the outside right edge with changing position and extent. Outside tracking overlays also appear before the annotated destination start. Other people appear in both views. No cross-camera identity assignment or proof that all fragments belong to the crossing subject. This gap contains near-edge human pixels, not proof of a usable physical transfer cue."
+  },
+  "independent_review": {
+    "model": "gemini-3.8-flash-medium",
+    "status": "ERROR",
+    "error": "failed to start conversation: backend returned an empty conversation id",
+    "accepted_labels": false,
+    "invocation": "First PowerShell here-string parse failed; corrected before invocation. Backend failed at conversation start. Raw response retained in UTF-16 PowerShell output; parsed original bytes without rewriting."
+  },
+  "limits": [
+    "One purposively selected historical failure; no population extrapolation. 480x270 per view with overlays, not native raw camera pixels. The strict fragment gap does not establish absence of detections. Source indices verified by decoded extent and visible frame labels, playback clock differs. No identity inference, relabel, real training, selection, or accuracy claim. Independent review unavailable; direct host observation only. Prior synthetic 84/84 no-owned-pixel result remains valid for its sources."
+  ],
+  "next_action": "Complete the other seven strict positive-gap close-miss visual diagnostics as archive permits, plus frozen successful handoff and retreat controls. Distinguish visible local edge motion, annotation gaps and absent evidence. Use only to choose a synthetic measurement. Test partial-body temporal evidence on qualified new synthetic sources and nonprivileged settlement; stop if no separability. Preserve presence-aware association and independent P065 gate."
+}
