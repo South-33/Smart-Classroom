@@ -2,7 +2,8 @@ import math
 
 import numpy as np
 
-from pipeline.passage.experiment.contact_stepping.contact_first import pelvis, schedule, screen_motion
+from pipeline.passage.experiment.contact_stepping.contact_first import pelvis, schedule, screen_motion, turn_placements
+from pipeline.passage.training.classroom_scene import reference_classroom
 
 
 def test_constant_pressure_is_stationary():
@@ -29,3 +30,12 @@ def test_invalid_long_travel_rejected():
     _, result = screen_motion(data, 60)
     assert not result['checks']['travel']
     assert not result['passed']
+
+
+def test_placements_bind_positive_peak_and_negative_retreat():
+    scene, _ = reference_classroom()
+    root = np.array([[-.3, -.8], [0., .4], [.3, -.8]])
+    arms = turn_placements(root, scene, 60)
+    assert [[e['direction'] for e in a['events']] for a in arms]==[['entry', 'exit'], ['entry', 'exit'], []]
+    assert np.allclose([a['peak_y_m'] for a in arms], [.25, .45, -.1])
+    assert all(a['offset_m'][0]==arms[0]['offset_m'][0] for a in arms)

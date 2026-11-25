@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from shapely.geometry import LineString
 
-from pipeline.passage.experiment.contact_stepping.authored_motion import crossings, digest, placements
+from pipeline.passage.experiment.contact_stepping.authored_motion import crossings, digest
 from pipeline.passage.training.classroom_scene import reference_classroom
 from pipeline.passage.training.crowd_motion import walkable_floor
 
@@ -100,6 +100,26 @@ def straight_commands(start_y, end_y, steps, x):
     return ((x, start_y), math.pi/2), [((x, float(y)), math.pi/2) for y in ys[1:]] + [((x, end_y), math.pi/2)]
 
 
+def turn_placements(root, scene, fps):
+    """Outside-to-inside approach: maximum Y is the peak excursion."""
+    floor = walkable_floor(scene)
+    peak = float(root[:, 1].max())
+    pilot = crossings(root+[0., .25-peak], fps)
+    x_center = (sum(e['x_m'] for e in pilot)/len(pilot) if pilot
+                else float((root[:, 0].min()+root[:, 0].max())/2))
+    x_offset = (scene.doorway_min_x+scene.doorway_max_x)/2-x_center
+    rows = []
+    for depth in (.25, .45, -.10):
+        offset = [x_offset, depth-peak]
+        world = root+offset; path = LineString(world); events = crossings(world, fps)
+        rows.append(dict(depth_m=depth, offset_m=offset+[0.], events=events,
+                         peak_y_m=float(world[:, 1].max()),
+                         clearance_m=float(path.distance(floor.boundary)), contained=bool(floor.covers(path)),
+                         return_gap_s=events[1]['time_s']-events[0]['time_s'] if len(events)==2 else None,
+                         crossing_dx_m=abs(events[1]['x_m']-events[0]['x_m']) if len(events)==2 else None))
+    return rows
+
+
 def screen_motion(data, fps):
     root = pelvis(data['pressure'], fps)
     xy, z, support = data['xy'], data['z'], data['support']
@@ -144,8 +164,8 @@ def screen_motion(data, fps):
 def evaluate(fps):
     scene, _ = reference_classroom(); floor = walkable_floor(scene)
     root, turn = screen_motion(schedule(*turn_commands(), fps=fps), fps)
-    arms = placements(np.column_stack((root[:, 0], np.zeros(len(root)), -root[:, 1])), scene, fps)
-    turn_gate = ([len(a['events']) for a in arms]==[2, 2, 0]
+    arms = turn_placements(root, scene, fps)
+    turn_gate = ([[e['direction'] for e in a['events']] for a in arms]==[['entry', 'exit'], ['entry', 'exit'], []]
                  and all(a['contained'] and a['clearance_m']>=.20 for a in arms)
                  and arms[0]['return_gap_s']<=1.3 and arms[0]['crossing_dx_m']>=.25)
     x = (scene.doorway_min_x+scene.doorway_max_x)/2
