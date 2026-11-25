@@ -1,0 +1,526 @@
+{
+  "kind": "passage_body_paths_native_visual_discrepancy_audit",
+  "date": "2026-11-25",
+  "decision": "preserve_visual_rejection_pivot_to_contextual_association",
+  "reason": "Native path/sole records and sampled native image sheets show turning and stepping that independent native-video reviews report absent. All four decoded videos contain 89 frames, close to corresponding original PNGs. Contact geometry did not qualify natural cadence or visible motion, and short swing intervals are vulnerable to sparse sampling. Further gait parameter sweeps cannot settle installed-camera transfer observability.",
+  "source_result_sha256": "8ccca13656e2b5b60fcc42b088e45621863d1eda2f4a9e009e775b4261c7c6b0",
+  "visual_freeze_sha256": "1fa0d7ad27522aa89fd20598856188ac72389dabe72ab5077ab3bec64f369c7a",
+  "scope": "Four consumed synthetic inspection-only clips; no new reviews, rendering, training, heldout or real predictions.",
+  "cases": [
+    {
+      "id": "clip-1",
+      "motion": "return-45cm",
+      "actor": "second",
+      "bindings": {
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection-spec.json": "4b79165e9f94cd5f16836b2b170949163de3ec220015959fa1a2f502f8ad512b",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection/geometry.json": "457975894a10726531ffea2fd3326d195c967e9bc370861b6005880050254ac8",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection/intercepted-loop/contacts.json": "3fddfcb1a884f70c81c8b9a313de8a18360ccba868665144204dd5380272f9ee",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/review.mp4": "23c45adb5829f43d45cf26cd1e5bc1d1f30da46b840977ff8450ae5eb45c7d23"
+      },
+      "native_png_sequence_sha256": "ebb488a913783b61804eb2c4c6dd9bbc4cdc2fa89f3f574ac3e872061352b0ea",
+      "decoded_frames": 89,
+      "video_fps": 4.0,
+      "native_tick_seconds": 0.125,
+      "decoded_vs_native_mae_excluding_top_32px": {
+        "mean": 2.9465918543505887,
+        "maximum": 3.026190476190476
+      },
+      "moving_ticks": [
+        17,
+        53
+      ],
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "max_root_step_m": 0.13750000000000018,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              29
+            ],
+            [
+              33,
+              33
+            ],
+            [
+              37,
+              38
+            ],
+            [
+              42,
+              43
+            ],
+            [
+              47,
+              47
+            ],
+            [
+              51,
+              52
+            ]
+          ],
+          "single_tick_swings": 4,
+          "missed_at_four_tick_phases": [
+            6,
+            5,
+            6,
+            3
+          ],
+          "max_lowest_sole_z_m": 0.09990914911031723,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            -9.113696432905272e-05,
+            0.010898520238697529
+          ],
+          "last_swing_tick": 52,
+          "initial_knee_flexion_deg": 26.21200311298603,
+          "final_knee_flexion_deg": 25.067035712702406
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              31,
+              31
+            ],
+            [
+              35,
+              35
+            ],
+            [
+              40,
+              40
+            ],
+            [
+              45,
+              45
+            ],
+            [
+              49,
+              49
+            ],
+            [
+              54,
+              57
+            ]
+          ],
+          "single_tick_swings": 6,
+          "missed_at_four_tick_phases": [
+            6,
+            3,
+            6,
+            5
+          ],
+          "max_lowest_sole_z_m": 0.10041522979736328,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            0.00041426453390158713,
+            0.011403925716876984
+          ],
+          "last_swing_tick": 57,
+          "initial_knee_flexion_deg": 20.576746291778566,
+          "final_knee_flexion_deg": 20.57678186201099
+        }
+      }
+    },
+    {
+      "id": "clip-2",
+      "motion": "retreat",
+      "actor": "first",
+      "bindings": {
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection-spec.json": "6e00c7be13ba2f3f78d345a5323a13645294b6faf6985a7d8df474c3ce06cc51",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection/geometry.json": "7aafdca83a88c2acf2665430d5446451115fbe88d450a2407f48d951ef080f4d",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection/intercepted-loop/contacts.json": "58072248064626a50ea467cf3cbad78e7b06d9c7cc88a15548a8a72962cc3687",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/review.mp4": "2cb953c44a7a4e9da0c24869cbc63a5c14809adb957ab12d5c6fdd28ae9f22cd"
+      },
+      "native_png_sequence_sha256": "8ea176047f6fdaba2a99bb8a3d447d28caef7ec3e60194afcd6f0164e6bdade3",
+      "decoded_frames": 89,
+      "video_fps": 4.0,
+      "native_tick_seconds": 0.125,
+      "decoded_vs_native_mae_excluding_top_32px": {
+        "mean": 2.9185641448468425,
+        "maximum": 2.9887044270833334
+      },
+      "moving_ticks": [
+        14,
+        38
+      ],
+      "heading_range_deg": 0.0,
+      "max_heading_step_deg": 0.0,
+      "max_root_step_m": 0.13750000000000018,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              15,
+              16
+            ],
+            [
+              20,
+              20
+            ],
+            [
+              24,
+              24
+            ],
+            [
+              28,
+              28
+            ],
+            [
+              32,
+              32
+            ],
+            [
+              36,
+              36
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_four_tick_phases": [
+            0,
+            6,
+            6,
+            5
+          ],
+          "max_lowest_sole_z_m": 0.09989923238754272,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            -0.0001013466389849782,
+            0.011729525402188301
+          ],
+          "last_swing_tick": 36,
+          "initial_knee_flexion_deg": 25.378880166914463,
+          "final_knee_flexion_deg": 24.197201605880093
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              10,
+              13
+            ],
+            [
+              18,
+              18
+            ],
+            [
+              22,
+              22
+            ],
+            [
+              26,
+              26
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              34,
+              34
+            ],
+            [
+              38,
+              42
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_four_tick_phases": [
+            5,
+            5,
+            0,
+            5
+          ],
+          "max_lowest_sole_z_m": 0.10046122968196869,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            0.00046037841821089387,
+            0.011744418181478977
+          ],
+          "last_swing_tick": 42,
+          "initial_knee_flexion_deg": 19.519977826948992,
+          "final_knee_flexion_deg": 19.51985664235945
+        }
+      }
+    },
+    {
+      "id": "clip-3",
+      "motion": "return-25cm",
+      "actor": "second",
+      "bindings": {
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection-spec.json": "3faa2bcc1c99b8ed5a99f8ee9f5575580bf5241f0a521cff4e23299bc57e4196",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection/geometry.json": "436e8592d8f70881a74d4c2c89253bd577ad27a6af1c9892e2f06c0f3a9b992c",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection/intercepted-loop/contacts.json": "fa6c52fa222082bd28c9b380b9855128b76e194b8c38160321343512bfd4f1f0",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/review.mp4": "5305037b91fd6c0998438189bc0a806f929027c6bf7d96407f0a3b830592a73b"
+      },
+      "native_png_sequence_sha256": "ddc7a81343d943ac2b8d336aaab913fc2b146ffeb4e6d22cf3487ba6581b7e47",
+      "decoded_frames": 89,
+      "video_fps": 4.0,
+      "native_tick_seconds": 0.125,
+      "decoded_vs_native_mae_excluding_top_32px": {
+        "mean": 2.9427488971653735,
+        "maximum": 3.031442212301587
+      },
+      "moving_ticks": [
+        17,
+        50
+      ],
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "max_root_step_m": 0.13750000000000018,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              28
+            ],
+            [
+              32,
+              32
+            ],
+            [
+              36,
+              37
+            ],
+            [
+              41,
+              42
+            ],
+            [
+              46,
+              46
+            ],
+            [
+              50,
+              54
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_four_tick_phases": [
+            4,
+            5,
+            5,
+            5
+          ],
+          "max_lowest_sole_z_m": 0.09990913420915604,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            -9.113696432905272e-05,
+            0.010898520238697529
+          ],
+          "last_swing_tick": 54,
+          "initial_knee_flexion_deg": 26.21200311298603,
+          "final_knee_flexion_deg": 25.067035712702406
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              34,
+              34
+            ],
+            [
+              39,
+              39
+            ],
+            [
+              44,
+              44
+            ],
+            [
+              48,
+              48
+            ]
+          ],
+          "single_tick_swings": 6,
+          "missed_at_four_tick_phases": [
+            5,
+            5,
+            4,
+            6
+          ],
+          "max_lowest_sole_z_m": 0.1004151850938797,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            0.00041426453390158713,
+            0.011403925716876984
+          ],
+          "last_swing_tick": 48,
+          "initial_knee_flexion_deg": 20.576746291778566,
+          "final_knee_flexion_deg": 20.57678186201099
+        }
+      }
+    },
+    {
+      "id": "clip-4",
+      "motion": "retreat",
+      "actor": "second",
+      "bindings": {
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection-spec.json": "b3d9bf45f664cd70c61a54cc027cb7be0020f950c319bc6bf5e417bacb2776c3",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection/geometry.json": "f03358311d0090387e20ba8068236994ec8ef2ef33bef8c1c3b16ff22220ba54",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection/intercepted-loop/contacts.json": "104271e012b5c643c5951dfe86c4c5e34652e5a00b168c43ac2406651d66580d",
+        "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/review.mp4": "a4354532be849452a64f1d58ea310a53ee02be991f6ddf3ae035f674368cc54b"
+      },
+      "native_png_sequence_sha256": "5365243b508ae52b040626f7befcd091e8a8622a9fa1991312dabc37db94c860",
+      "decoded_frames": 89,
+      "video_fps": 4.0,
+      "native_tick_seconds": 0.125,
+      "decoded_vs_native_mae_excluding_top_32px": {
+        "mean": 2.9507057479768597,
+        "maximum": 3.026190476190476
+      },
+      "moving_ticks": [
+        17,
+        45
+      ],
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "max_root_step_m": 0.13750000000000018,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              29
+            ],
+            [
+              33,
+              34
+            ],
+            [
+              38,
+              39
+            ],
+            [
+              43,
+              44
+            ]
+          ],
+          "single_tick_swings": 2,
+          "missed_at_four_tick_phases": [
+            4,
+            4,
+            4,
+            2
+          ],
+          "max_lowest_sole_z_m": 0.09990908205509186,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            -9.113696432905272e-05,
+            0.010898520238697529
+          ],
+          "last_swing_tick": 44,
+          "initial_knee_flexion_deg": 26.21200311298603,
+          "final_knee_flexion_deg": 25.067035712702406
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              31,
+              31
+            ],
+            [
+              36,
+              36
+            ],
+            [
+              41,
+              41
+            ],
+            [
+              46,
+              49
+            ]
+          ],
+          "single_tick_swings": 4,
+          "missed_at_four_tick_phases": [
+            4,
+            2,
+            4,
+            4
+          ],
+          "max_lowest_sole_z_m": 0.10041515529155731,
+          "final_stance": true,
+          "final_sole_z_range_m": [
+            0.00041426453390158713,
+            0.011403925716876984
+          ],
+          "last_swing_tick": 49,
+          "initial_knee_flexion_deg": 20.576746291778566,
+          "final_knee_flexion_deg": 20.57678186201099
+        }
+      }
+    }
+  ],
+  "method": "Read all native ticks from bound specs and exact contact/geometry records, unwrap headings, compute root step and consecutive nonstance runs; compare every decoded frame to same-index original PNG excluding top 32 pixel text band using mean absolute BGR error; inspect contact sheets at native ticks 0,4,...,88. PNG sequence digest hashes concatenated lowercase per-file SHA256 strings. Four-tick sampling is a hypothetical sensitivity test, not proven reviewer sampling.",
+  "limits": [
+    "Source PNGs are lossy-video comparisons, not pixel-exact equivalence; static camera-tracking background contributes to mean error. Native sheet inspection is coordinator diagnosis, not a replacement independent gate.",
+    "Both feet in contact at final tick does not establish natural balance. Heading and sole targets are privileged; exact review sampling is unknown. Some reviewed pop reports coincide with real rapid turning; do not claim the source was credible or the reviewer caused all failures.",
+    "Installed-camera transfer visibility remains unqualified. No new counter accuracy."
+  ],
+  "next_action": "Use already-consumed synthetic role sequences as a diagnostic to bound anonymous endpoint association ambiguity separately from physical transfer-state ambiguity; preserve the qualified-source requirement before fresh synthetic validation. Do not re-run rejected gait trials without new evidence."
+}
