@@ -1,0 +1,1893 @@
+{
+  "kind": "passage_presence_settlement_audit_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_time_only_preserve_presence_association",
+  "reason": "Presence groups preserve the focused gate but time-only joint settlement fails counterflow. Learned clearance with privileged XY passes both gates, whereas removing XY produces 34/1/6. Even exact scoped groups cannot meet counterflow gate with joint temporal costs. All two exact-control misses have eligible true owned links; selected same-side continuations consume the same slots instead. The observed joint graph permits different direction counts at maximum cardinality; 17/26 force the correct marginal counts, 25/26 contain truth in marginal intervals, and exact grouping still forces only 17/26.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-freeze-20261125.json",
+  "freeze_sha256": "d01f1c757d2d967a76850225dc46296ce91c667b9fada3c4b5314811079207c2",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/presence-settlement-audit-v1/result.json",
+  "result_sha256": "e8f3dede22aa28d0c191df0fb37406404ca4b09ad14dbd7556dd44a7d3837e42",
+  "helper_revision": "dd1ab62ac409aee1de7143909b0539edece7a39e",
+  "scope": "Same 26 consumed synthetic fold-0 scenes, fixed presence-aware groups and scoped exact grouping control, no refit, no real data.",
+  "checks": {
+    "mlp_time_cross": {
+      "focus": false,
+      "counterflow": false
+    },
+    "mlp_time_joint": {
+      "focus": true,
+      "counterflow": false
+    }
+  },
+  "summary": {
+    "focus": {
+      "candidate": {
+        "root_xy_joint": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 24,
+          "wrong_links": 0
+        },
+        "mlp_xy_joint": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 23,
+          "wrong_links": 0
+        },
+        "mlp_time_cross": {
+          "tp": 24,
+          "fp": 6,
+          "fn": 0,
+          "correct_links": 18,
+          "wrong_links": 12
+        },
+        "mlp_time_joint": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 15,
+          "wrong_links": 8
+        },
+        "scenes": 18,
+        "counts_forced": 13,
+        "truth_in_marginal_range": 18,
+        "coverage": {
+          "ordered": {
+            "edges": 92,
+            "owned_edges": 27,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "root_clear": {
+            "edges": 92,
+            "owned_edges": 27,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "root_clear_xy": {
+            "edges": 47,
+            "owned_edges": 27,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "mlp_clear": {
+            "edges": 72,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "mlp_clear_xy": {
+            "edges": 44,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          }
+        }
+      },
+      "exact_scope": {
+        "root_xy_joint": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 24,
+          "wrong_links": 0
+        },
+        "mlp_xy_joint": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 24,
+          "wrong_links": 0
+        },
+        "mlp_time_cross": {
+          "tp": 24,
+          "fp": 4,
+          "fn": 0,
+          "correct_links": 20,
+          "wrong_links": 8
+        },
+        "mlp_time_joint": {
+          "tp": 24,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 21,
+          "wrong_links": 3
+        },
+        "scenes": 18,
+        "counts_forced": 14,
+        "truth_in_marginal_range": 18,
+        "coverage": {
+          "ordered": {
+            "edges": 64,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "root_clear": {
+            "edges": 64,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "root_clear_xy": {
+            "edges": 42,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "mlp_clear": {
+            "edges": 61,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          },
+          "mlp_clear_xy": {
+            "edges": 42,
+            "owned_edges": 26,
+            "owned_relaxed_tp": 24,
+            "relaxed_tp": 24
+          }
+        }
+      }
+    },
+    "counterflow": {
+      "candidate": {
+        "root_xy_joint": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 13,
+          "wrong_links": 1
+        },
+        "mlp_xy_joint": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 3,
+          "correct_links": 12,
+          "wrong_links": 1
+        },
+        "mlp_time_cross": {
+          "tp": 15,
+          "fp": 1,
+          "fn": 1,
+          "correct_links": 12,
+          "wrong_links": 4
+        },
+        "mlp_time_joint": {
+          "tp": 11,
+          "fp": 1,
+          "fn": 5,
+          "correct_links": 8,
+          "wrong_links": 4
+        },
+        "scenes": 8,
+        "counts_forced": 4,
+        "truth_in_marginal_range": 7,
+        "coverage": {
+          "ordered": {
+            "edges": 38,
+            "owned_edges": 20,
+            "owned_relaxed_tp": 15,
+            "relaxed_tp": 16
+          },
+          "root_clear": {
+            "edges": 38,
+            "owned_edges": 20,
+            "owned_relaxed_tp": 15,
+            "relaxed_tp": 16
+          },
+          "root_clear_xy": {
+            "edges": 23,
+            "owned_edges": 20,
+            "owned_relaxed_tp": 15,
+            "relaxed_tp": 16
+          },
+          "mlp_clear": {
+            "edges": 32,
+            "owned_edges": 19,
+            "owned_relaxed_tp": 15,
+            "relaxed_tp": 16
+          },
+          "mlp_clear_xy": {
+            "edges": 22,
+            "owned_edges": 19,
+            "owned_relaxed_tp": 15,
+            "relaxed_tp": 16
+          }
+        }
+      },
+      "exact_scope": {
+        "root_xy_joint": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 14,
+          "wrong_links": 0
+        },
+        "mlp_xy_joint": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 14,
+          "wrong_links": 0
+        },
+        "mlp_time_cross": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 14,
+          "wrong_links": 2
+        },
+        "mlp_time_joint": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 11,
+          "wrong_links": 1
+        },
+        "scenes": 8,
+        "counts_forced": 3,
+        "truth_in_marginal_range": 8,
+        "coverage": {
+          "ordered": {
+            "edges": 22,
+            "owned_edges": 18,
+            "owned_relaxed_tp": 16,
+            "relaxed_tp": 16
+          },
+          "root_clear": {
+            "edges": 22,
+            "owned_edges": 18,
+            "owned_relaxed_tp": 16,
+            "relaxed_tp": 16
+          },
+          "root_clear_xy": {
+            "edges": 18,
+            "owned_edges": 18,
+            "owned_relaxed_tp": 16,
+            "relaxed_tp": 16
+          },
+          "mlp_clear": {
+            "edges": 21,
+            "owned_edges": 18,
+            "owned_relaxed_tp": 16,
+            "relaxed_tp": 16
+          },
+          "mlp_clear_xy": {
+            "edges": 18,
+            "owned_edges": 18,
+            "owned_relaxed_tp": 16,
+            "relaxed_tp": 16
+          }
+        }
+      }
+    },
+    "all": {
+      "candidate": {
+        "root_xy_joint": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 37,
+          "wrong_links": 1
+        },
+        "mlp_xy_joint": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 35,
+          "wrong_links": 1
+        },
+        "mlp_time_cross": {
+          "tp": 39,
+          "fp": 7,
+          "fn": 1,
+          "correct_links": 30,
+          "wrong_links": 16
+        },
+        "mlp_time_joint": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 6,
+          "correct_links": 23,
+          "wrong_links": 12
+        },
+        "scenes": 26,
+        "counts_forced": 17,
+        "truth_in_marginal_range": 25,
+        "coverage": {
+          "ordered": {
+            "edges": 130,
+            "owned_edges": 47,
+            "owned_relaxed_tp": 39,
+            "relaxed_tp": 40
+          },
+          "root_clear": {
+            "edges": 130,
+            "owned_edges": 47,
+            "owned_relaxed_tp": 39,
+            "relaxed_tp": 40
+          },
+          "root_clear_xy": {
+            "edges": 70,
+            "owned_edges": 47,
+            "owned_relaxed_tp": 39,
+            "relaxed_tp": 40
+          },
+          "mlp_clear": {
+            "edges": 104,
+            "owned_edges": 45,
+            "owned_relaxed_tp": 39,
+            "relaxed_tp": 40
+          },
+          "mlp_clear_xy": {
+            "edges": 66,
+            "owned_edges": 45,
+            "owned_relaxed_tp": 39,
+            "relaxed_tp": 40
+          }
+        }
+      },
+      "exact_scope": {
+        "root_xy_joint": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 38,
+          "wrong_links": 0
+        },
+        "mlp_xy_joint": {
+          "tp": 38,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 38,
+          "wrong_links": 0
+        },
+        "mlp_time_cross": {
+          "tp": 40,
+          "fp": 4,
+          "fn": 0,
+          "correct_links": 34,
+          "wrong_links": 10
+        },
+        "mlp_time_joint": {
+          "tp": 36,
+          "fp": 0,
+          "fn": 4,
+          "correct_links": 32,
+          "wrong_links": 4
+        },
+        "scenes": 26,
+        "counts_forced": 17,
+        "truth_in_marginal_range": 26,
+        "coverage": {
+          "ordered": {
+            "edges": 86,
+            "owned_edges": 44,
+            "owned_relaxed_tp": 40,
+            "relaxed_tp": 40
+          },
+          "root_clear": {
+            "edges": 86,
+            "owned_edges": 44,
+            "owned_relaxed_tp": 40,
+            "relaxed_tp": 40
+          },
+          "root_clear_xy": {
+            "edges": 60,
+            "owned_edges": 44,
+            "owned_relaxed_tp": 40,
+            "relaxed_tp": 40
+          },
+          "mlp_clear": {
+            "edges": 82,
+            "owned_edges": 44,
+            "owned_relaxed_tp": 40,
+            "relaxed_tp": 40
+          },
+          "mlp_clear_xy": {
+            "edges": 60,
+            "owned_edges": 44,
+            "owned_relaxed_tp": 40,
+            "relaxed_tp": 40
+          }
+        }
+      }
+    }
+  },
+  "residual_exact_control": {
+    "key": [
+      "train-04",
+      "counterflow"
+    ],
+    "candidate": {
+      "selections": {
+        "root_xy_joint": {
+          "eligible": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "transfers": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          }
+        },
+        "mlp_xy_joint": {
+          "eligible": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "transfers": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          }
+        },
+        "mlp_time_cross": {
+          "eligible": [
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "selected": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "transfers": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          }
+        },
+        "mlp_time_joint": {
+          "eligible": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              8
+            ]
+          ],
+          "transfers": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "score": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          }
+        }
+      },
+      "coverage": {
+        "ordered": {
+          "edges": 6,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "root_clear": {
+          "edges": 6,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "root_clear_xy": {
+          "edges": 2,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "mlp_clear": {
+          "edges": 5,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "mlp_clear_xy": {
+          "edges": 2,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        }
+      },
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "range": {
+        "cardinality": 5,
+        "counts": {
+          "entry": [
+            0,
+            1
+          ],
+          "exit": [
+            0,
+            1
+          ]
+        }
+      },
+      "counts_forced": false,
+      "truth_in_marginal_range": true,
+      "groups": [
+        {
+          "indices": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            15,
+            17,
+            19,
+            21,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            36,
+            38,
+            40,
+            42,
+            44,
+            46,
+            49,
+            51,
+            53,
+            55,
+            57,
+            59,
+            63,
+            66,
+            69,
+            73
+          ],
+          "role": "inside",
+          "start": 0,
+          "end": 33,
+          "owners": [
+            "passby-3"
+          ]
+        },
+        {
+          "indices": [
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227,
+            228,
+            229,
+            230,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237,
+            238,
+            239,
+            240,
+            241,
+            242,
+            243,
+            244,
+            245,
+            246,
+            247,
+            248,
+            249,
+            250,
+            251,
+            252
+          ],
+          "role": "outside",
+          "start": 0,
+          "end": 34,
+          "owners": [
+            "second"
+          ]
+        },
+        {
+          "indices": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13,
+            14,
+            16,
+            18,
+            20,
+            23,
+            25,
+            27,
+            29,
+            31,
+            33,
+            35,
+            37,
+            39,
+            41,
+            43,
+            45,
+            47,
+            48,
+            50,
+            52,
+            54,
+            56,
+            58,
+            62,
+            65,
+            68,
+            71,
+            74,
+            75
+          ],
+          "role": "inside",
+          "start": 0,
+          "end": 35,
+          "owners": [
+            "first"
+          ]
+        },
+        {
+          "indices": [
+            60,
+            64,
+            67,
+            70,
+            72
+          ],
+          "role": "inside",
+          "start": 29,
+          "end": 33,
+          "owners": [
+            "passby-2"
+          ]
+        },
+        {
+          "indices": [
+            76,
+            77,
+            79,
+            81,
+            83,
+            85,
+            87,
+            89,
+            94,
+            97,
+            100,
+            103,
+            106,
+            109,
+            112,
+            114,
+            117,
+            120,
+            123,
+            126,
+            129,
+            132,
+            135,
+            139,
+            142,
+            145,
+            148,
+            151,
+            154,
+            157,
+            160,
+            163,
+            166,
+            169,
+            172,
+            175,
+            178,
+            181
+          ],
+          "role": "inside",
+          "start": 35,
+          "end": 72,
+          "owners": [
+            "passby-3"
+          ]
+        },
+        {
+          "indices": [
+            78,
+            80,
+            82,
+            84,
+            86,
+            88,
+            91,
+            93,
+            96,
+            99,
+            102,
+            105,
+            108,
+            111,
+            115,
+            118,
+            121,
+            124,
+            127,
+            130,
+            133,
+            136,
+            138,
+            141,
+            144,
+            147,
+            150,
+            152,
+            155,
+            158,
+            161,
+            164,
+            167,
+            171,
+            173,
+            176,
+            179,
+            182,
+            184,
+            186,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            202,
+            204,
+            206,
+            209,
+            212,
+            215
+          ],
+          "role": "inside",
+          "start": 36,
+          "end": 88,
+          "owners": [
+            "passby-2"
+          ]
+        },
+        {
+          "indices": [
+            254,
+            256,
+            257,
+            258,
+            259,
+            260,
+            261,
+            262,
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            287,
+            288,
+            289,
+            290,
+            291,
+            292,
+            293,
+            294,
+            295,
+            296,
+            297,
+            298,
+            299,
+            300,
+            301,
+            302,
+            303,
+            304,
+            305
+          ],
+          "role": "outside",
+          "start": 38,
+          "end": 88,
+          "owners": [
+            "first"
+          ]
+        },
+        {
+          "indices": [
+            90,
+            92,
+            95,
+            98,
+            101,
+            104,
+            107,
+            110,
+            113,
+            116,
+            119,
+            122,
+            125,
+            128,
+            131,
+            134,
+            137,
+            140,
+            143,
+            146,
+            149,
+            153,
+            156,
+            159,
+            162,
+            165,
+            168,
+            170,
+            174,
+            177,
+            180,
+            183,
+            185,
+            187,
+            189,
+            191,
+            193,
+            195,
+            197,
+            199,
+            201,
+            203,
+            205,
+            207,
+            210,
+            213,
+            216
+          ],
+          "role": "inside",
+          "start": 42,
+          "end": 88,
+          "owners": [
+            "second"
+          ]
+        },
+        {
+          "indices": [
+            208,
+            211,
+            214,
+            217
+          ],
+          "role": "inside",
+          "start": 85,
+          "end": 88,
+          "owners": [
+            "passby-3"
+          ]
+        }
+      ],
+      "true_edges": [
+        {
+          "edge": [
+            1,
+            7
+          ],
+          "stages": [
+            "ordered",
+            "root_clear",
+            "root_clear_xy",
+            "mlp_clear",
+            "mlp_clear_xy"
+          ]
+        },
+        {
+          "edge": [
+            2,
+            6
+          ],
+          "stages": [
+            "ordered",
+            "root_clear",
+            "root_clear_xy",
+            "mlp_clear",
+            "mlp_clear_xy"
+          ]
+        }
+      ]
+    },
+    "exact_scope": {
+      "selections": {
+        "root_xy_joint": {
+          "eligible": [
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "transfers": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          }
+        },
+        "mlp_xy_joint": {
+          "eligible": [
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "transfers": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          }
+        },
+        "mlp_time_cross": {
+          "eligible": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "transfers": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              5
+            ]
+          ],
+          "score": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "correct_links": 1,
+            "wrong_links": 1,
+            "count_exact": true
+          }
+        },
+        "mlp_time_joint": {
+          "eligible": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              6
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "selected": [
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "transfers": [],
+          "score": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "correct_links": 0,
+            "wrong_links": 0,
+            "count_exact": false
+          }
+        }
+      },
+      "coverage": {
+        "ordered": {
+          "edges": 4,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "root_clear": {
+          "edges": 4,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "root_clear_xy": {
+          "edges": 2,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "mlp_clear": {
+          "edges": 3,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        },
+        "mlp_clear_xy": {
+          "edges": 2,
+          "owned_edges": 2,
+          "owned_relaxed_tp": 2,
+          "relaxed_tp": 2
+        }
+      },
+      "truth": {
+        "entry": 1,
+        "exit": 1
+      },
+      "range": {
+        "cardinality": 4,
+        "counts": {
+          "entry": [
+            0,
+            1
+          ],
+          "exit": [
+            0,
+            1
+          ]
+        }
+      },
+      "counts_forced": false,
+      "truth_in_marginal_range": true,
+      "groups": [
+        {
+          "indices": [
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227,
+            228,
+            229,
+            230,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237,
+            238,
+            239,
+            240,
+            241,
+            242,
+            243,
+            244,
+            245,
+            246,
+            247,
+            248,
+            249,
+            250,
+            251,
+            252
+          ],
+          "role": "outside",
+          "start": 0,
+          "end": 34,
+          "owners": [
+            "second"
+          ]
+        },
+        {
+          "indices": [
+            1,
+            3,
+            5,
+            7,
+            9,
+            11,
+            13,
+            14,
+            16,
+            18,
+            20,
+            23,
+            25,
+            27,
+            29,
+            31,
+            33,
+            35,
+            37,
+            39,
+            41,
+            43,
+            45,
+            47,
+            48,
+            50,
+            52,
+            54,
+            56,
+            58,
+            62,
+            65,
+            68,
+            71,
+            74,
+            75
+          ],
+          "role": "inside",
+          "start": 0,
+          "end": 35,
+          "owners": [
+            "first"
+          ]
+        },
+        {
+          "indices": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            15,
+            17,
+            19,
+            21,
+            22,
+            24,
+            26,
+            28,
+            30,
+            32,
+            34,
+            36,
+            38,
+            40,
+            42,
+            44,
+            46,
+            49,
+            51,
+            53,
+            55,
+            57,
+            59,
+            63,
+            66,
+            69,
+            73,
+            76,
+            77,
+            79,
+            81,
+            83,
+            85,
+            87,
+            89,
+            94,
+            97,
+            100,
+            103,
+            106,
+            109,
+            112,
+            114,
+            117,
+            120,
+            123,
+            126,
+            129,
+            132,
+            135,
+            139,
+            142,
+            145,
+            148,
+            151,
+            154,
+            157,
+            160,
+            163,
+            166,
+            169,
+            172,
+            175,
+            178,
+            181
+          ],
+          "role": "inside",
+          "start": 0,
+          "end": 72,
+          "owners": [
+            "passby-3"
+          ]
+        },
+        {
+          "indices": [
+            60,
+            64,
+            67,
+            70,
+            72
+          ],
+          "role": "inside",
+          "start": 29,
+          "end": 33,
+          "owners": [
+            "passby-2"
+          ]
+        },
+        {
+          "indices": [
+            78,
+            80,
+            82,
+            84,
+            86,
+            88,
+            91,
+            93,
+            96,
+            99,
+            102,
+            105,
+            108,
+            111,
+            115,
+            118,
+            121,
+            124,
+            127,
+            130,
+            133,
+            136,
+            138,
+            141,
+            144,
+            147,
+            150,
+            152,
+            155,
+            158,
+            161,
+            164,
+            167,
+            171,
+            173,
+            176,
+            179,
+            182,
+            184,
+            186,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            202,
+            204,
+            206,
+            209,
+            212,
+            215
+          ],
+          "role": "inside",
+          "start": 36,
+          "end": 88,
+          "owners": [
+            "passby-2"
+          ]
+        },
+        {
+          "indices": [
+            254,
+            256,
+            257,
+            258,
+            259,
+            260,
+            261,
+            262,
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            287,
+            288,
+            289,
+            290,
+            291,
+            292,
+            293,
+            294,
+            295,
+            296,
+            297,
+            298,
+            299,
+            300,
+            301,
+            302,
+            303,
+            304,
+            305
+          ],
+          "role": "outside",
+          "start": 38,
+          "end": 88,
+          "owners": [
+            "first"
+          ]
+        },
+        {
+          "indices": [
+            90,
+            92,
+            95,
+            98,
+            101,
+            104,
+            107,
+            110,
+            113,
+            116,
+            119,
+            122,
+            125,
+            128,
+            131,
+            134,
+            137,
+            140,
+            143,
+            146,
+            149,
+            153,
+            156,
+            159,
+            162,
+            165,
+            168,
+            170,
+            174,
+            177,
+            180,
+            183,
+            185,
+            187,
+            189,
+            191,
+            193,
+            195,
+            197,
+            199,
+            201,
+            203,
+            205,
+            207,
+            210,
+            213,
+            216
+          ],
+          "role": "inside",
+          "start": 42,
+          "end": 88,
+          "owners": [
+            "second"
+          ]
+        },
+        {
+          "indices": [
+            208,
+            211,
+            214,
+            217
+          ],
+          "role": "inside",
+          "start": 85,
+          "end": 88,
+          "owners": [
+            "passby-3"
+          ]
+        }
+      ],
+      "true_edges": [
+        {
+          "edge": [
+            0,
+            6
+          ],
+          "stages": [
+            "ordered",
+            "root_clear",
+            "root_clear_xy",
+            "mlp_clear",
+            "mlp_clear_xy"
+          ]
+        },
+        {
+          "edge": [
+            1,
+            5
+          ],
+          "stages": [
+            "ordered",
+            "root_clear",
+            "root_clear_xy",
+            "mlp_clear",
+            "mlp_clear_xy"
+          ]
+        }
+      ]
+    },
+    "events": [
+      {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 4702.186287
+      },
+      {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 4827.186287
+      }
+    ]
+  },
+  "verification": "Two focused tests and static analysis passed; frozen preflight passed; result digest, all 26 presence and exact-scope root-joint scores replayed. Guard idle after run; scientific-run terminal output could not be retrieved, but result and bindings verified directly.",
+  "limits": [
+    "Consumed synthetic groups with previously selected observer, no new independent sources. Exact XY controls privileged. Endpoint credit not full trajectory identity; count extrema conditional on maximum cardinality and not physical feasibility. No real data or production change.",
+    "No proof of information-theoretic impossibility. Marginal count intervals conditional on maximum cardinality do not prove joint counts or correct timing. Exact endpoint credit is not full trajectory ownership. No new counter fit, independent source or real evaluation."
+  ],
+  "next_action": "Stop time-only ranking and clearance cutoff experiments. Inspect physically qualified matched crossing/noncrossing episode observations under counterflow and genuine returns; test whether additional observable motion through near-doorway gaps or multi-frame visibility can distinguish same-side and cross-role covers even when exact endpoint positions permit both. Before generating or fitting new sources, use existing gap/visibility and source qualification receipts to choose a decisive matched physical observation test; do not repeat the rejected gait or fixed-lane mechanisms. Preserve presence-aware association. Require independent new physical/visual sources and an observable settled P065 comparison before transfer."
+}
