@@ -1,0 +1,236 @@
+{
+  "kind": "passage_local_context_audit_result",
+  "date": "2026-11-25",
+  "decision": "accepted",
+  "reason": "Frozen next-bet gate passes narrowly on alternative ranking, decisively on exact-retained capacity. Temporal replacement alone reproduces the focused target; leave duplicate collapse unchanged for the next fit.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-context-audit-v1-freeze-20261125.json",
+  "freeze_sha256": "088b7e5f9dabf3ed58d7d88e67f2905b5f024761a1d85d16faaf5f947051193f",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/context-audit.json",
+  "result_sha256": "d1ce8a9cc8c902eb264b546425384511e7429168600fde55bb44d82714d870e6",
+  "summary": {
+    "focus": {
+      "errors": 48,
+      "alternatives": 37,
+      "no_correct_candidate_even_with_drops": 9,
+      "matched_controls": 44,
+      "raw_support": {
+        "2": 45,
+        "1": 3
+      },
+      "selected_support": {
+        "1": 11,
+        "2": 36,
+        "0": 1
+      },
+      "oracle_retained": {
+        "tp": 94,
+        "fp": 0,
+        "fn": 2
+      },
+      "correct_links_before": 16178,
+      "correct_links_after": 16268,
+      "matched_ranking": {
+        "motion": {
+          "correct": 31,
+          "wrong": 13
+        },
+        "scale": {
+          "correct": 35,
+          "wrong": 9
+        },
+        "overlap_loss": {
+          "correct": 35,
+          "wrong": 9
+        },
+        "raw_residual": {
+          "correct": 33,
+          "wrong": 8,
+          "unavailable": 3
+        },
+        "selected_residual": {
+          "correct": 28,
+          "unavailable": 10,
+          "wrong": 6
+        }
+      },
+      "alternative_ranking": {
+        "motion": {
+          "correct": 22,
+          "wrong": 15
+        },
+        "scale": {
+          "correct": 27,
+          "wrong": 10
+        },
+        "overlap_loss": {
+          "correct": 22,
+          "wrong": 14,
+          "tie": 1
+        },
+        "raw_residual": {
+          "correct": 28,
+          "wrong": 9
+        },
+        "selected_residual": {
+          "correct": 29,
+          "unavailable": 3,
+          "wrong": 5
+        }
+      }
+    },
+    "counterflow": {
+      "errors": 25,
+      "alternatives": 17,
+      "no_correct_candidate_even_with_drops": 8,
+      "matched_controls": 23,
+      "raw_support": {
+        "2": 25
+      },
+      "selected_support": {
+        "1": 3,
+        "2": 22
+      },
+      "oracle_retained": {
+        "tp": 53,
+        "fp": 0,
+        "fn": 11
+      },
+      "correct_links_before": 7102,
+      "correct_links_after": 7143,
+      "matched_ranking": {
+        "motion": {
+          "correct": 16,
+          "wrong": 7
+        },
+        "scale": {
+          "correct": 20,
+          "wrong": 3
+        },
+        "overlap_loss": {
+          "correct": 17,
+          "wrong": 6
+        },
+        "raw_residual": {
+          "correct": 18,
+          "wrong": 4,
+          "unavailable": 1
+        },
+        "selected_residual": {
+          "correct": 19,
+          "wrong": 1,
+          "unavailable": 3
+        }
+      },
+      "alternative_ranking": {
+        "motion": {
+          "correct": 11,
+          "wrong": 6
+        },
+        "scale": {
+          "correct": 12,
+          "wrong": 5
+        },
+        "overlap_loss": {
+          "correct": 10,
+          "wrong": 7
+        },
+        "raw_residual": {
+          "correct": 13,
+          "wrong": 4
+        },
+        "selected_residual": {
+          "correct": 12,
+          "wrong": 3,
+          "unavailable": 2
+        }
+      }
+    },
+    "all": {
+      "errors": 73,
+      "alternatives": 54,
+      "no_correct_candidate_even_with_drops": 17,
+      "matched_controls": 67,
+      "raw_support": {
+        "2": 70,
+        "1": 3
+      },
+      "selected_support": {
+        "1": 14,
+        "2": 58,
+        "0": 1
+      },
+      "oracle_retained": {
+        "tp": 147,
+        "fp": 0,
+        "fn": 13
+      },
+      "correct_links_before": 23280,
+      "correct_links_after": 23411,
+      "matched_ranking": {
+        "motion": {
+          "correct": 47,
+          "wrong": 20
+        },
+        "scale": {
+          "correct": 55,
+          "wrong": 12
+        },
+        "overlap_loss": {
+          "correct": 52,
+          "wrong": 15
+        },
+        "raw_residual": {
+          "correct": 51,
+          "wrong": 12,
+          "unavailable": 4
+        },
+        "selected_residual": {
+          "correct": 47,
+          "unavailable": 13,
+          "wrong": 7
+        }
+      },
+      "alternative_ranking": {
+        "motion": {
+          "correct": 33,
+          "wrong": 21
+        },
+        "scale": {
+          "correct": 39,
+          "wrong": 15
+        },
+        "overlap_loss": {
+          "correct": 32,
+          "wrong": 21,
+          "tie": 1
+        },
+        "raw_residual": {
+          "correct": 41,
+          "wrong": 13
+        },
+        "selected_residual": {
+          "correct": 41,
+          "unavailable": 5,
+          "wrong": 8
+        }
+      }
+    }
+  },
+  "gate": {
+    "pass_": true,
+    "focus_rank_wins": 28,
+    "focus_alternative_errors": 37,
+    "best_pair_only_wins": 27,
+    "minimum_required_wins": 25,
+    "focus_recovered_tp": 11,
+    "minimum_required_tp": 8,
+    "focus_fp_before": 1,
+    "focus_fp_after": 0
+  },
+  "interpretation": "Raw context favors at least one correct alternative in 28/37 focused errors, vs scale 27/37, motion and overlap each 22/37. Marginal advantage over scale; no proof of model separability. Matched correct selected controls favor raw context in 33/44 including three unavailable, compared with scale and overlap 35/44. 17/73 errors have no correct candidate at either direction endpoint even including dropped masks; missing support or true track ends must remain possible. Exact retained temporal links improve focus 83/1/13 to 94/0/2, counterflow 36/0/28 to 53/0/11, all 119/1/41 to 147/0/13. All-direction exact retained exceeds exact all-pair control by one TP under this settlement, not evidence of superior duplicate labels. Correct selected links increase 23280 to 23411; simply cutting wrong links misses this capacity. The frozen matching objective can produce adequate focused count with correct temporal evidence.",
+  "limits": [
+    "Privileged correct-person labels and root settlement; consumed training sources only. Optimistic rank statistic uses the best correct alternative, not a realizable joint assignment. Controls sampled with replacement. Raw context may use incompatible neighbor masks and future frames. Old learned logits unavailable, so cannot distinguish original logit errors from global assignment decisions. No real model or transfer result.",
+    "Current camera assumptions, fixed synthetic lanes, unqualified rapid returns and continuous occupied negatives remain limitations. Full accuracy gate unchanged."
+  ],
+  "next_action": "Freeze same held-family context continuation with learned duplicate partition fixed. Retain temporal logits and compare against the unchanged pair-only fit and exact-retained control. Keep context-only evidence actor-free; do not use selected-chain or credit as input. If insufficient improvement, change evidence/source rather than increase model size or tune thresholds."
+}
