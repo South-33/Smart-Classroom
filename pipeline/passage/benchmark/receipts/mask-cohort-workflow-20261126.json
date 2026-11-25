@@ -1,0 +1,75 @@
+{
+  "kind": "passage_mask_cohort_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_single_pass_frozen_mask_cohort",
+  "reason": "The last alternate-mask phase diagnostic called verified_mask_scene.observations then mask_audit_evidence.evidence, duplicating source verification and packed observation decode even on a cache hit. Existing temporal-transfer-state v1 result has all 104 receipt-bound audit hashes. Reuse it with the existing single-pass observation reader; no cache format change, new dataset or relaxed source verification.",
+  "bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+    "pipeline/passage/experiment/temporal_transfer_state/output/v1.json": "1233ffc00c26d42aa8d18fcaba2070771f3b6c9130ab377a937447b11bf2c682",
+    "pipeline/passage/benchmark/receipts/transfer-physical-phase-bound-v1-freeze-20261126.json": "a8d80c21e90c548de42f7a921da75da1f6bceae1644d5cb43caef4e5e001996e",
+    "pipeline/passage/benchmark/receipts/transfer-physical-phase-bound-v1-result-20261126.json": "9c3b6423b70542fe48dd597a076e230da59631a7ab24987588042cbda8c12ceb",
+    "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/result.json": "ed158b08972f9d0f5cfee1eb3cb547826b7994d20ffb548fb8a760109995d557",
+    "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/alternate-mask-phase-diagnosis.json": "3932cf170e990e110e48f9f79bcd97f06830a3a2d9bd79b688e87a8c725dd363",
+    "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-freeze-20261126.json": "24ebceeec8cba0405041744e8e360a34b81dff86158465016a66fc6dddaf2a33",
+    "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/mask-cohort-workflow-qualification.json": "7c50abfe2f231e988194639e4160456c7eb8332a1e37299cfbd181cb767d0af6",
+    "pipeline/passage/experiment/transfer_feasibility/output/physical-phase-bound-v1/mask-cohort-warm-qualification.json": "6fbd18c962dbe52317c917a70d3dae961c3002cc5c6b03fd9534fe9f234a9d08",
+    "pipeline/passage/experiment/transfer_feasibility/mask_cohort.py": "15e5cfcfa0ba20a7db7e1afa1e5e3da2319bb55692d08da6085b469cc88dd265",
+    "pipeline/passage/experiment/transfer_feasibility/test_mask_cohort.py": "23f9e862c2d2ab0b78a9c718cd1269309361334f22eb17b65b441bf47c6e90cf",
+    "pipeline/passage/benchmark/verified_mask_scene.py": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c",
+    "pipeline/passage/benchmark/mask_audit_evidence.py": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/experiment/transfer_feasibility/physical_phase_bound.py": "78826677d1094f2018d9ee02d00ed271c50cfe961a5f36c5942a8d01879f21c4",
+    "pipeline/passage/experiment/transfer_feasibility/production_cohort.py": "ae597e67468211b622b55969ba820dd6cb2a94a221c7dfeaa63c51259814e572"
+  },
+  "config": {
+    "manifest": "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json",
+    "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+    "acquisition": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+    "mask_audit": "pipeline/passage/experiment/temporal_transfer_state/output/v1.json",
+    "bindings": {
+      "files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+        "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+        "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+        "pipeline/passage/experiment/temporal_transfer_state/output/v1.json": "1233ffc00c26d42aa8d18fcaba2070771f3b6c9130ab377a937447b11bf2c682"
+      }
+    }
+  },
+  "trial": {
+    "cohort_scenes": 104,
+    "phase_windows": 204,
+    "actors": 24,
+    "crossing_recovery": 20,
+    "retreat_recovery": 2,
+    "scenes": 21,
+    "frames": 3738,
+    "masks": 4372,
+    "visible_credit_rows": 14952,
+    "setup_seconds": 0.7230070999939926,
+    "legacy_seconds": 36.88464659990859,
+    "unified_seconds": 33.10055779997492,
+    "exact_parity": true,
+    "focused_tests_passed": 5
+  },
+  "warm_trial": {
+    "scenes": 6,
+    "repetitions_per_scene": 3,
+    "seconds": {
+      "legacy": 3.8880216000252403,
+      "unified": 1.929041499941377
+    },
+    "calls": {
+      "warmup_source_verifications": 12,
+      "warmup_observation_decodes": 12,
+      "legacy_source_verifications": 36,
+      "legacy_observation_decodes": 36,
+      "unified_source_verifications": 18,
+      "unified_observation_decodes": 18
+    }
+  },
+  "rerun": "Construct MaskCohort(config) with bound manifest, plan, acquisition and mask_audit. Compare cohort.read(scene) and cohort.audit(scene,data) against verified_mask_scene.observations and mask_audit_evidence.evidence on the 21 keys in the alternate-mask phase diagnosis; alternate read order. Check equality of frame metadata, all packed mask arrays/offsets/box/confidence, all visible/credit rows, and recompute fixed physical_phase_bound.phases for the 24 previously missing actors, matching all saved windows. On the first two of those scenes per positive, retreat and counterflow arm, warm source once then repeat three paired reads alternating order and count source_rows/read_cache calls. Run dev.ps1 test for test_mask_cohort.py and test_verified_mask_scene.py.",
+  "adoption": "Use MaskCohort(freeze) for the next full 104-scene physical phase qualification, with keys manifest, plan, acquisition, mask_audit and binding files from this config. Use read(scene) for anonymous packed masks and spec(scene) only for explicit geometry/truth access; audit(scene,data) for frozen privileged credit after feature extraction. Preserve production folds, source hashes and separate supervision; bind helper and prior map. Do not reopen mask_audit_evidence.evidence for each scene when exact frozen credit is already bound.",
+  "limits": "Representative 21 missing-but-visible scenes from prior diagnosis; exact packed masks, offsets, geometry, confidence, frame metadata, audit credits and phase windows. Alternating legacy/unified order per scene, single paired measurement, setup time separately. All 104 scene metadata and historical credit digests checked, original RGB and mask bytes verified only for the 21 benchmark scenes. No inference, fit, independent accuracy, or real scoring. First two previously diagnosed scenes per positive, retreat and counterflow arm; source warmed once using legacy, then three paired reads in alternating order. Instrumented original source_rows/read_cache calls, exact credit parity. Timing excludes warmup, setup and parity checks. Does not measure cold disk speed or model inference. Cold first reads dominated the 21-scene comparison; 36.88s to 33.10s excludes .72s adapter initialization; not a general disk-speed claim. Warm prep 3.888s to 1.929s, half the verification and decode operations. No model accuracy change, no real footage or production changes."
+}
