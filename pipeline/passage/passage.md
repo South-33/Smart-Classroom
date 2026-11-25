@@ -128,6 +128,8 @@ Use the existing one-job guard: `dev.ps1 passage-job ACTION`, commit helper befo
 
 For rendered-mask audits, preflight the actual measurement schedule for **every selected scene** with `benchmark.mask_scope.validate_mask_scope(spec, manifest, scheduled, required)` before costly decoding. Derive required keys independently from the frozen contract, including background actors in replay links; use the returned path mapping for the measurement loop. Metadata coverage is not source-byte verification. [Qualified workflow trial](benchmark/receipts/mask-scope-workflow-20261125.json).
 
+Before freezing a new helper, exercise its actual input adapter and one core measurement on a small fixed **consumed synthetic** case set (positive, counterflow, negative or applicable extremes). Assert successful execution, finite/structurally valid output and coverage; discard scores, never use fresh validation or blind footage. Use a focused pytest target with the existing preflight, not another launcher. `benchmark.settlement_replay.load_consumed_episodes` provides receipt-bound presence-settlement inputs and explicit `audit_root_y()` / `audit_root_xy()` accessors for settlement diagnostics only; do not feed audit credit to anonymous inference. [Workflow trial](benchmark/receipts/settlement-smoke-workflow-20261126.json) reproduces all six old coordinate failures and accepts all six corrected calls. This is not full-scope validation or source-byte verification.
+
 **Closed diagnostic decisions (consumed training scenes; no real transfer):**
 
 | Evidence | Decision |

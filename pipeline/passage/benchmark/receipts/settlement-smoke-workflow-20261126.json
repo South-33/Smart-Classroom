@@ -1,0 +1,145 @@
+{
+  "kind": "passage_consumed_settlement_smoke_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_consumed_data_smoke_before_freeze",
+  "trial_path": "pipeline/passage/experiment/transfer_feasibility/output/settlement-smoke-workflow-trial.json",
+  "trial_sha256": "42a58457932709c3e54adac93fe872e40bc742d91fb3d2c525ecab58db949bd4",
+  "loader_sha256": "f43da025545c1ec73ed853bcc94c7e16d11ae8e10c0e0d885a6052814a8da8c7",
+  "tests_sha256": "035410a28faa3eaef0203fdf2615ddfb194dc51f4be3f96304cdc3a08d0d64f7",
+  "source_receipt": "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json",
+  "source_receipt_sha256": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+  "selected": [
+    [
+      "train-00",
+      "positive"
+    ],
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-negative-00",
+      "negative"
+    ]
+  ],
+  "versions": [
+    {
+      "revision": "2cdab120",
+      "helper_sha256": "ad69bbb539a99878931ac187046a3a6a2003246f15d4a6bbe2e8508c18532a34",
+      "freeze_sha256": "6c396dca31198cbc1e96cc15dc6d963a52dcd557b69a76f12c88de98bffddbfd",
+      "seconds": 0.005473700002767146,
+      "checks": [
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "partition": "candidate",
+          "outcome": "scalar_coordinate_type_error"
+        },
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "partition": "exact_scope",
+          "outcome": "scalar_coordinate_type_error"
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "partition": "candidate",
+          "outcome": "scalar_coordinate_type_error"
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "partition": "exact_scope",
+          "outcome": "scalar_coordinate_type_error"
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "partition": "candidate",
+          "outcome": "scalar_coordinate_type_error"
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "partition": "exact_scope",
+          "outcome": "scalar_coordinate_type_error"
+        }
+      ]
+    },
+    {
+      "revision": "81ec07ff",
+      "helper_sha256": "25a68cbb038b8190aa9d07a5040776a88a777c40916c6e465250f1c9cd260d40",
+      "freeze_sha256": "51e66d56dcfcfe8c3e607ceeaec6c91788968ea1bd30815a781a1be29c58b955",
+      "seconds": 0.007063600001856685,
+      "checks": [
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "partition": "candidate",
+          "outcome": "pass"
+        },
+        {
+          "key": [
+            "train-00",
+            "positive"
+          ],
+          "partition": "exact_scope",
+          "outcome": "pass"
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "partition": "candidate",
+          "outcome": "pass"
+        },
+        {
+          "key": [
+            "train-04",
+            "counterflow"
+          ],
+          "partition": "exact_scope",
+          "outcome": "pass"
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "partition": "candidate",
+          "outcome": "pass"
+        },
+        {
+          "key": [
+            "train-negative-00",
+            "negative"
+          ],
+          "partition": "exact_scope",
+          "outcome": "pass"
+        }
+      ]
+    }
+  ],
+  "load_seconds": 0.08686689999012742,
+  "verification": "Six focused unit/preflight tests and static analysis passed. Both historical helper byte hashes match their original freeze receipts; execute exact original adapter and evaluator in memory on three already consumed training cases, two partitions each. v1 reproduced the coordinate error in all six checks; v2 passed all six. Only pass/fail recorded.",
+  "limits": [
+    "Retrospective test on a known integration failure, not proof of universal failure detection or independent scientific accuracy. Timing excludes interpreter/import startup and source preparation. No rendered pixels, full source-byte verification, training or new candidate scores. Loader restricted to the consumed presence settlement lineage; future helpers need their own actual input adapter smoke, not just loader unit tests."
+  ],
+  "adoption": "Before committing/freezing new experiments, use actual input adapter and core measurement on a small fixed consumed positive/counterflow/negative case set (or appropriate consumed shape/optics extremes), assert valid outputs/coverage, suppress scores and never open fresh validation or blind cases. Use existing pytest/experiment preflight, no new launcher. Keep full scope and byte verification at scientific run."
+}
