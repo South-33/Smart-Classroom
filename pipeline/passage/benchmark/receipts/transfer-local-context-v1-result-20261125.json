@@ -1,0 +1,735 @@
+{
+  "kind": "passage_local_context_model_v1_result",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "First held fold makes frozen focused FN<=2 gate unreachable. Context arm regresses 1 focused TP and 3 counterflow TP vs exact pair-only replay. Stop remaining folds; no real transfer.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-context-v1-freeze-20261125.json",
+  "freeze_sha256": "fc0bc8f9956129e6aeab91a2a4fb537a14897487b1bd4856a85faa1f90a6b4ef",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json",
+  "result_sha256": "a472bedb60b36b8733e85ab855e846260f84e77988fac11dd121e8196b0bdf88",
+  "helper_revision": "265c1d99",
+  "scope": "Completed fold 0 only: 26 consumed training scenes, 18 focus and 8 counterflow. Fit on other 78 scenes. Pair-only selected link parity exact on all 26; learned duplicate decisions unchanged. Other 3 folds unmeasured.",
+  "summary": {
+    "focus": {
+      "scenes": 18,
+      "pair": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 4
+      },
+      "context": {
+        "tp": 19,
+        "fp": 0,
+        "fn": 5
+      },
+      "exact_retained": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_links": {
+        "pair": 3,
+        "context": 4
+      }
+    },
+    "counterflow": {
+      "scenes": 8,
+      "pair": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 3
+      },
+      "context": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 6
+      },
+      "exact_retained": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "wrong_links": {
+        "pair": 3,
+        "context": 3
+      }
+    },
+    "all": {
+      "scenes": 26,
+      "pair": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 7
+      },
+      "context": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 11
+      },
+      "exact_retained": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "wrong_links": {
+        "pair": 6,
+        "context": 7
+      }
+    }
+  },
+  "gate": {
+    "pass": false,
+    "stop_reason": "focused FN=5 exceeds total allowed 2 after fold 0",
+    "completed_folds": [
+      0
+    ],
+    "unmeasured_folds": [
+      1,
+      2,
+      3
+    ]
+  },
+  "fold_checkpoints": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/fold-0.json",
+      "sha256": "aa44dcaaf32888b1ad749f384fa6c5086bc905836f3ee3be16ce9a492df993e9"
+    }
+  ],
+  "feature_manifest": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/feature-manifest.json",
+    "sha256": "a3a0ed033611ba414d7f84ed8370e47666526a2900b3f7e0bc4cdd7b7b16c1f5"
+  },
+  "feature_cache": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-positive-context.npz",
+      "sha256": "63a772570feabaf5cfdc0ae9b9c978e0123cfbf4fbd09214f5d1dda498ba0255"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-retreat-context.npz",
+      "sha256": "648048960161cc72860468946880b85952bf05f992074100ee8bfebd1f99a434"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-counterflow-context.npz",
+      "sha256": "6aa0483449be2f0af92c8118c85c78bdd0711211992bc744ee33ab05a3a36f59"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-01-positive-context.npz",
+      "sha256": "1c8a19f3575b58f2dc14ddcde53e0cba2ee9289515a35da145ed97be749a50ab"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-01-retreat-context.npz",
+      "sha256": "f99fd7a18d230f168078997e837089181502c385be7a73187157e663090741a9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-01-counterflow-context.npz",
+      "sha256": "88fe115b05cb4ce06840bb41733e3738ef4d9c9e3a27d5c8912b2a4879e107cb"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-02-positive-context.npz",
+      "sha256": "0dbb10b4cefd149fb090494e00bceedc7593053e6f90649ecea8bd605314faef"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-02-retreat-context.npz",
+      "sha256": "9143543d3685081f961c6ce44b99930e5eff0631738cfd03d284e0a22ef3c8f6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-02-counterflow-context.npz",
+      "sha256": "501971637329c5c2eb6b3b199e3438077eab981b0d1a5e35021b8042ff04c5b0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-03-positive-context.npz",
+      "sha256": "7bf8cbaa477208894ea65b5fe8d0df236b6fe664a05589f63fb6a1ff24beae54"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-03-retreat-context.npz",
+      "sha256": "75ef4cf5be22df15499d7d973846a76e166df3e012788d2b6c0235b2007153e0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-03-counterflow-context.npz",
+      "sha256": "77d23c4eb80d4ed1ba294ed915bc32b29d174ebefc4f12c3f558ebd5fef5f8ce"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-positive-context.npz",
+      "sha256": "b0e8d6e28404b55a97a8a1d78a405c36b5e164d74047790f29e109a912dcf8ec"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-retreat-context.npz",
+      "sha256": "1bb1345e2bb4cbc53e5be8b29681b3377f824c8d33f131f8755d40ff4b844e71"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-counterflow-context.npz",
+      "sha256": "e8858438707df196a358eace65f4e69fc69ed07b6730abafe8ad4d60ef09c66a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-05-positive-context.npz",
+      "sha256": "6169088d947e75527d0b530bb7e3dac5dab5c2a27f0464aafc1bd0edbba87153"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-05-retreat-context.npz",
+      "sha256": "b2bf6bfa234fec6851a7d92b37b9b61f178c35351c72681f197711b196d03e24"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-05-counterflow-context.npz",
+      "sha256": "a015d95ab138731fee6d546f975c35c5b783ea538c5c11c3ccba3ea20530b745"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-06-positive-context.npz",
+      "sha256": "00f0fb623317df102613c1675410a688aaffab4f6939c48f9f5ae1e2566a5eb5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-06-retreat-context.npz",
+      "sha256": "fa45dc31e1a4004da100230eb03ce75a84a9bac7b73d58689a659d5808e7cd7d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-06-counterflow-context.npz",
+      "sha256": "3146cb8c1f50dc5a92e5358f65b3cf015c328e8809e182a10806ff5dc9f9be96"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-07-positive-context.npz",
+      "sha256": "9bfbfe07fca33498d9d52c52974d9f268e659ae3874a1f0228037323949c81ee"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-07-retreat-context.npz",
+      "sha256": "b4adc1617794d19bf811f05ade2ebd287ef8e9e6630961a6e26139ce22d134fa"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-07-counterflow-context.npz",
+      "sha256": "d40b886c55cecc90b63cd6823bfdbf35940c96692e7b179219071b0e52de013f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-positive-context.npz",
+      "sha256": "e909461668492bf9d2d5e4093a59d017ccb41a1c02b74af83b5ef24f98b3d7b0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-retreat-context.npz",
+      "sha256": "bf3d64bcf7207fea3ca9ced47b8bd72452e4b7f1fc899729683db5054a739954"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-counterflow-context.npz",
+      "sha256": "984d1218052c8cbc6859d5071f0e1289a74f144659297e75decd0766d837f825"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-09-positive-context.npz",
+      "sha256": "e964b1d9877983532b8461320490650cf6cd3a29ea1d395c15bc65e0f79f50fb"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-09-retreat-context.npz",
+      "sha256": "ff8afda76a5af2d910d1ae64256493d55ce0a35d27c00a5357a4526f3f233cf0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-09-counterflow-context.npz",
+      "sha256": "580f8c566e067dc3d13cda785a7672de0f427e0b2c79cf146433b499c5a83e59"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-10-positive-context.npz",
+      "sha256": "fc7e4031c1dc752bbf4f6c4cf0792be91f934d1b1355be4d4968b7f67e3ccca1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-10-retreat-context.npz",
+      "sha256": "5e9de563cd350319dc7933987c0a8d2b9fb55c53aec0708e6a4166eea3ced9da"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-10-counterflow-context.npz",
+      "sha256": "f4ba0364e5b05fe39ecc2c7090108c5b5982c3e46efba3a1e396639876873aca"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-11-positive-context.npz",
+      "sha256": "e055b593fb99bf71d7ef4ae7a765ed413e71db3a8c793a44668aa086eadbcf53"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-11-retreat-context.npz",
+      "sha256": "21e4e9dd60e3bc2f23e443871e09bad22136abcfb1fc7cd2a8fcf7c0b54a803d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-11-counterflow-context.npz",
+      "sha256": "3597f8260064984d1882d8f20684f6a009272bb29cefe950823cdd756388518d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-positive-context.npz",
+      "sha256": "61623e0a26c042c2e4558de41afffffce058fdb5566b35175968a9b865a98a20"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-retreat-context.npz",
+      "sha256": "8c7ba34c65f72b50dee0773ceaa9dffc38dd33a0df3188de2d656b9a05d8b131"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-counterflow-context.npz",
+      "sha256": "0c126c0d0b0797a010ab0260237fac1c1d8932fb6cacd049df12238261d3ecbf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-13-positive-context.npz",
+      "sha256": "84a37890ff3aef5143fd847e7d37b02ce98e80b30d8d5bc2c7cda782319278e3"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-13-retreat-context.npz",
+      "sha256": "c0fc22e276cee4e17cbeb693c491e70f601a050946b27bfc834d0e8fd68d381c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-13-counterflow-context.npz",
+      "sha256": "6bd132377f06ee3def3adee6ab0db4406fa77599df69ebd42d9fae80f14ba990"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-14-positive-context.npz",
+      "sha256": "62ccd1edce018cecb687e36f0df3ee21ead09d07df63d173943efcd196c4f636"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-14-retreat-context.npz",
+      "sha256": "33b8e5056b3cff5744edfa7f1c49f7eb7129838b378a26b441b9bd83d2631c01"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-14-counterflow-context.npz",
+      "sha256": "0256456d466b8bc7ea7f3d9b6a28601e919b59dd8d4ce553a958044285075bf8"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-15-positive-context.npz",
+      "sha256": "e755742c34912e90c77c6c462caf4543d3ce4451535d164a9d9aab159e199758"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-15-retreat-context.npz",
+      "sha256": "806ff0b0697ae81d7b8c54af7e596f43f8eb17534c3ce6e2c50ce197b7bc3dbf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-15-counterflow-context.npz",
+      "sha256": "afcc0c791d411b1deef9ce884545f0fcc87cdfb814ad1c25ab91cbee03ab1ba5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-positive-context.npz",
+      "sha256": "9c21ad7ff31e45ab22825dae02ab852f7ee9446eeb26b70ec0f00478738ea42a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-retreat-context.npz",
+      "sha256": "64aec2a0deb3dba002d0a1f63d7b8055535229e50fdc4b7308daef12628a74f6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-counterflow-context.npz",
+      "sha256": "1863c911c0b951aec66989bf0bf0d2dfd7fa6c954961628798a8803e03cd7fe5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-17-positive-context.npz",
+      "sha256": "7524523383dbce83477e9c7ec25eaded88ae70b93558a85a005814708a79c04d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-17-retreat-context.npz",
+      "sha256": "0ec8fd21c87bc3dc8104d48af2a02fe482820e17afa94629d84b4cee7099f464"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-17-counterflow-context.npz",
+      "sha256": "a20b5bac054a162bd86a9617bf45622ce933a0e7a3c3b9f88c9a3c2aa0653d77"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-18-positive-context.npz",
+      "sha256": "801d3c56fb93d4a4cb7ee5badb82762553e483314d8a19170bec7759fca6f250"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-18-retreat-context.npz",
+      "sha256": "f842dc5dd1d4eb98c86d2b87b02c5661add1025dd66849044f03efcde39868d6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-18-counterflow-context.npz",
+      "sha256": "d160307e4736ea1049b407f3e33b2095485324054019d34a6bfc09f53f80003f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-19-positive-context.npz",
+      "sha256": "82e313ff05a8ecd832cee70db5492adffae81606bb905d021d5f447323bc484d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-19-retreat-context.npz",
+      "sha256": "a1ebbd99569a83a12bd3a66ea62cff52a2106a138e8855d59fada99f8f7e4a26"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-19-counterflow-context.npz",
+      "sha256": "11950fc0aa609fbc17aa50990be7de94864e52798cef801eee2214eed2f60533"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-positive-context.npz",
+      "sha256": "5b5862c59f63fe08897fef7012d7fd81846dd418eb396e20b80a60d80356d5d7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-retreat-context.npz",
+      "sha256": "95b00b1cccbe844322ef092b26b4974bcea6d0af6bfe742bd8de9a8709252943"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-counterflow-context.npz",
+      "sha256": "39f122cb2a6a701a306640ddce20bf0f2b0fa10ee7bfdff631bdab74284f775a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-21-positive-context.npz",
+      "sha256": "28e6e2028145248a3fbfdcb08342a4ec41fa52ba97d9e1fbe29c9b1fc49841c5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-21-retreat-context.npz",
+      "sha256": "0aef1c3ad5e15429bce4b5081de67498e4f5982282a117c2bd31a190b0ddb602"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-21-counterflow-context.npz",
+      "sha256": "1f6dacbf00cb1a91070d083718da8feed220736ff134a489014bbbba499f8e06"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-22-positive-context.npz",
+      "sha256": "65fdfdb7ec5c46d8b9b366226a88eca0f9e96005f4f749032ec85598a8b6902f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-22-retreat-context.npz",
+      "sha256": "8e84cb130da5ebcac589c8973e849ae006a3b5d3d0b370c1448d0f750646da3d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-22-counterflow-context.npz",
+      "sha256": "9aa511bfa48c573bb463da8fee6d520ccaa3fbe03e314647f87ef6a05971b11c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-23-positive-context.npz",
+      "sha256": "bad00c24c61d135779cc241f53754741b62df41f1cf31bbe38ccad047dec3a5e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-23-retreat-context.npz",
+      "sha256": "58989618562a39ad3bb73f8fe193201a9e758c9c38551c1497fb09dcc3cf2910"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-23-counterflow-context.npz",
+      "sha256": "bb7a114c1bd1d60e4a87ffb5fc837a149a6d3661ec7ec75f4d1b66528ec90c98"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-positive-context.npz",
+      "sha256": "a43b927376fe40d64355fe16433030e48551f4e56007f59cbc7a3e79b12fdba8"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-retreat-context.npz",
+      "sha256": "d7eff3099e17101f699f51754a6ca1273d7d8f0a778295f5dad691f53322a614"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-counterflow-context.npz",
+      "sha256": "841b21e7cca743085f6d77e1e91757df8eca943755989bdff04a0479d49e912f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-25-positive-context.npz",
+      "sha256": "5cf867205a1179eb44062d9bb32d747a9c47fec977b9b94652b1175cab9dc36e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-25-retreat-context.npz",
+      "sha256": "5a591693a2b22476d4aff40b2582622981aaa59ed2aa1b8d35a3e1fb10154359"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-25-counterflow-context.npz",
+      "sha256": "8c76eb014926d1d84b2c15eb2e55077cc07fed6ddc845607d8d30d4f038ffcd7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-26-positive-context.npz",
+      "sha256": "ea78078237c8bd3e698b2edbf9683319b6d81f3e3ab32bb878206a06813efc49"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-26-retreat-context.npz",
+      "sha256": "4d903eebc36b601565ef5d4700f5c5dfe741e8a42c742da0f19801851fe446bf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-26-counterflow-context.npz",
+      "sha256": "46daf6173a2b17702dbf239f096cab38084852ace21f7119b247ca7ff8437455"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-27-positive-context.npz",
+      "sha256": "5e32af350e7534604b2e349b6c08ea70b2607b155b6854bfd0f52745512ffd0d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-27-retreat-context.npz",
+      "sha256": "e7a1ec1d9df90bbde9d9a9a9d0e95f73887029f95cc268cf764a51a452afafff"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-27-counterflow-context.npz",
+      "sha256": "ece773974b583715803ad3087334a5dc1442bce3e8c25982056a6251f88079e9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-positive-context.npz",
+      "sha256": "7827f0a502ecab54c550a35a0cc00f578aba9e54fa9081210b3c5c5c526a41b7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-retreat-context.npz",
+      "sha256": "e80569791cfbc60c0774aaf9452a194dddc618456b09634a3319291835ce6b85"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-counterflow-context.npz",
+      "sha256": "1b28fbe40354bf77c59cc07c7f123e19866d3a80cffc8980527345fab651d4d8"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-29-positive-context.npz",
+      "sha256": "6f4a4a57857b82d31f6ba764fb19c21d39708900e3c6f6e758ddec1894a1e8ff"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-29-retreat-context.npz",
+      "sha256": "b981d6871e424a77a8fde16b68a51015db4e097a3545cc5b37bbe7f71ffa38ff"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-29-counterflow-context.npz",
+      "sha256": "0a789960949be8341687f25ee880ab0d79947bf4b0f5874c33459763eb4bd34e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-30-positive-context.npz",
+      "sha256": "77e47656ef1f4fba8e47489b6c09a481f6ad6f401ab39e546be414f4b15afa4a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-30-retreat-context.npz",
+      "sha256": "1f30d8ac84a958fd611c87cfb33d4e6f4c398a500eeb730ed905947092d108c1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-30-counterflow-context.npz",
+      "sha256": "a1a21ec8a87effce3da3d9647dfe28917fa680f04229b823f72f991e2906b6fb"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-31-positive-context.npz",
+      "sha256": "ebd60a2278897b87c3c1e727d2a461155e885bc9e3974e999ebb20588cb9eebb"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-31-retreat-context.npz",
+      "sha256": "272c2b9e207e51ec363005e6c62f495cfcff74252e1585d57583d0ea80f4d867"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-31-counterflow-context.npz",
+      "sha256": "c8bdd1a027a2b357014a94646aadfec3b2d95c19e361cc26566e8ea4e19f363a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-00-negative-context.npz",
+      "sha256": "d43221b741b727bde34f70b7971a7c4ce0877fae0ef50289f812f975d23dc5f7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-01-negative-context.npz",
+      "sha256": "b79fc08444f0fc7c46a3a7c843b2560d350ec5c73a511ef98ef2c8aa17843bc3"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-02-negative-context.npz",
+      "sha256": "0d0ff44e2aba193ddf35286b11bada88e99fa450910d46fee2745d02434e5520"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-03-negative-context.npz",
+      "sha256": "368a0a8b5578376d7874e50fadfdb1084a32ac45cc9643a08abadbdc47a1eba1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-04-negative-context.npz",
+      "sha256": "53679178dee9cc6fb1950318af44bd60f2a2fa26250ad4086127baf3b554e4c1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-05-negative-context.npz",
+      "sha256": "3ee8313adb74a81fabd8c587ae3ae7bf1dc8534aa60ee82bfceccfbe27e08097"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-06-negative-context.npz",
+      "sha256": "4564eb54189b2d5e10cfefd9fc3e14417e97f6165370aa6ee9ee24096bbafd9e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-07-negative-context.npz",
+      "sha256": "7ca2fdae020b3ce067b52fa0f6ba11ef1bc6b9989eaf78f933873a0f569b545b"
+    }
+  ],
+  "held_logits": [
+    {
+      "key": [
+        "train-00",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-positive-logits.npz",
+      "sha256": "faf11a15eab1941fb81c08d7996f4a679724f238bf11a5ba3bc0eb60d2524107"
+    },
+    {
+      "key": [
+        "train-00",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-retreat-logits.npz",
+      "sha256": "e44f3081a54bb6fda6e79bc30546e52ca6a833dcf941aab2748c357af886ba60"
+    },
+    {
+      "key": [
+        "train-00",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-00-counterflow-logits.npz",
+      "sha256": "44231dcce4e92eda61b1b32c0094c17f4bae691b37ca2387ac750fc39cdaf65c"
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-positive-logits.npz",
+      "sha256": "84b283326fd61ba6ae77aa51c7eb8ef398fc4619ddb3cd072d01deb18a3348f9"
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-retreat-logits.npz",
+      "sha256": "801ba427a98e0912442c5066fd30463e4ee551be7cbd4238e5928e9ebc8a8044"
+    },
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-04-counterflow-logits.npz",
+      "sha256": "ce5abfb57af5073aa883ed57ee691be52e31c1186dae341b0baf29b6b51514bb"
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-positive-logits.npz",
+      "sha256": "2cd60f473d9da6ddd58dc1f8daf4c84482af056b24e8ae4c4662664367e18604"
+    },
+    {
+      "key": [
+        "train-08",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-retreat-logits.npz",
+      "sha256": "8d4d2496e05c2b839574599543e4e947c6afcf8a61286a15b966d49629c6c835"
+    },
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-08-counterflow-logits.npz",
+      "sha256": "522b4fb6d3e8f10f2f66e7fd4e072d4077178ef172cfcd46d4290e70ee466c2f"
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-positive-logits.npz",
+      "sha256": "cbd626d693425de5dbcd9482006ccc014468cbeb1af563bd0ee6965512a00963"
+    },
+    {
+      "key": [
+        "train-12",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-retreat-logits.npz",
+      "sha256": "2aa6a69de9c23b9d1fba442a0aa0c3a21609b9163d72ce574b0762d24a8db5d9"
+    },
+    {
+      "key": [
+        "train-12",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-12-counterflow-logits.npz",
+      "sha256": "b032137443c7ca5d13cd8d3e32f69e90eca0b9af916a28cec6a6039d883f7869"
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-positive-logits.npz",
+      "sha256": "56f80c42b589ea478a6450c23a00e7785d99bfcff9c335819f6684f51f0025ab"
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-retreat-logits.npz",
+      "sha256": "3f32db55a064abdd3b022a83cd52025c6d198a9de62a7e7e2594c58952280971"
+    },
+    {
+      "key": [
+        "train-16",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-16-counterflow-logits.npz",
+      "sha256": "b49ddd32e45361a78d651a1039ae805583be94fe965c7f6567c5bbca399ff3bb"
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-positive-logits.npz",
+      "sha256": "9efbe93222be8795a8b842b1e3c5f0d37fe683286a711f8d656b05256824e745"
+    },
+    {
+      "key": [
+        "train-20",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-retreat-logits.npz",
+      "sha256": "f09e79de0a2a6e825d66dd9af253e5922d7d31a6087095574ca7593d85246ee4"
+    },
+    {
+      "key": [
+        "train-20",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-20-counterflow-logits.npz",
+      "sha256": "01b9366d513aa8bac3323c6047e861fde62e0d3f3bc22c6cd447d45ca96e5648"
+    },
+    {
+      "key": [
+        "train-24",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-positive-logits.npz",
+      "sha256": "f542155739b1df4fa43a00efd008cede8623e17a48da99a834260b3d66c8034d"
+    },
+    {
+      "key": [
+        "train-24",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-retreat-logits.npz",
+      "sha256": "ee253f82d6bbac5652cb3fb567fb1b7822bdbf4f0a187d1769bff4dbfdc444ef"
+    },
+    {
+      "key": [
+        "train-24",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-24-counterflow-logits.npz",
+      "sha256": "51d77cde3ff371874052a453ebda0aa9fbaf262c55a192ce98ebe4f31ca889fe"
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-positive-logits.npz",
+      "sha256": "4226970d250b510fc7320174671a344eda863aadda76641f4857a20415329d93"
+    },
+    {
+      "key": [
+        "train-28",
+        "retreat"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-retreat-logits.npz",
+      "sha256": "435b832bb23e5c0a2f1899a3e6570603f407ad8b7d869b2f753d2dade612ad65"
+    },
+    {
+      "key": [
+        "train-28",
+        "counterflow"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-28-counterflow-logits.npz",
+      "sha256": "82c7f1f7813f4162fe9ac76a63a0ac6ed9996221e86a799fb9963ad52a40df87"
+    },
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-00-negative-logits.npz",
+      "sha256": "b13629cb1ffff9a5e6b904f375782e1553ddafedae5030a8d4feea8568c05909"
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/train-negative-04-negative-logits.npz",
+      "sha256": "b55663e372b4c242ca0594d9096fed822e14688b8939f2ec62b862ed5682e2ac"
+    }
+  ],
+  "limits": [
+    "Privileged settlement, consumed synthetic only. This is not a complete four-fold score or a comparison against deployed P065. Count and wrong-link measures need not move together. Raw context marginal rank advantage did not translate to better held-family count.",
+    "No real prediction opened; no new real score. No fit size or cutoff sweep."
+  ],
+  "next_action": "Use stored fold-0 temporal logits to compare oracle true-positive eligible matching with all-exact retained control, and distinguish score eligibility from false-link selection. Test cardinality-versus-logit competition as a fixed diagnostic only. If not sufficient, qualify richer observations and transverse-diverse matched sources rather than train another geometry-only context variant."
+}
