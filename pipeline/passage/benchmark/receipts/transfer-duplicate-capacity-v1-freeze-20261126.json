@@ -1,0 +1,41 @@
+{
+  "kind": "passage_duplicate_capacity_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/duplicate_capacity.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/duplicate-capacity-v1/result.json",
+  "audit": "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/privileged-grouping-audit.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "pair_receipt": "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "8b1dbfbb0329b6b25f758f7e1f4b15969ccf5c4156e4d3aa9e15e5f95cc39e2b",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-chain-clearance-regression-v1-result-20261126.json": "918cfd716f66615f977e1ef062b3573acc7784725c13acccc03ec8e1d891df7c",
+      "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/privileged-grouping-audit.json": "4fa748855741fa8db2b458b43bff1a53801e09f1d9945ab8ea7bf33f48c2a849",
+      "pipeline/passage/benchmark/receipts/transfer-chain-clearance-regression-v1-freeze-20261126.json": "bf5a248963d0a481c910ac70616406c3aa1c900809de7a71ebfb562825794e9b",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/result.json": "5f6f69c2d8dc768dc21a5d771e13e5df25fb9a653f737fec8b92d66b496f920b",
+      "pipeline/passage/experiment/transfer_feasibility/chain_clearance.py": "0e30332666a179102f609d791f169915f119e3c6e79ad1206bb8116cec4722bf",
+      "pipeline/passage/experiment/transfer_feasibility/joint_count_hypotheses.py": "600d5059484e6a366607617e641c2eeb8ad70d87240f381d74d92e4bee6ee851",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "3c0dba4f9e8a6fcc5cee7f776a4e6797845f97ed1006db14688038400d9ac7c4",
+      "pipeline/passage/experiment/transfer_feasibility/mask_memory_scope.py": "c88026b926df3f8e821e134c386a5a8e9bb70c1d0d37ca652e972829dabec2e8",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/presence_settlement_audit.py": "bea5c7f45805f21fb78ebad2ac08187f55795387486a5ced2c7c891ea6812e84",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/experiment/transfer_feasibility/test_duplicate_capacity.py": "c25ede387cc7d1c8d2ecd58278a5c2be91edad704ecebb1022aceb3f4941ace9"
+    }
+  },
+  "scope": "All 78 consumed folds 1-3, 120 crossings, prior exact-retained grouping reproduced; privileged oracle duplicate and temporal repair on identical predicted masks; exact physical compatibility diagnostic only.",
+  "target": "Eight persistent standalone negative FP, one remains after exact-retained local repair; 17 reviewed historical duplicate/wrong-direction FP motivate this diagnostic, real recovery unproven. Competing causes: wrong same-frame duplicate deletion versus unrelated same-side passers-by with overlapping timing.",
+  "method": "Repair same-tick same-role duplicate groups with exact frozen synthetic majority owner credit, keep largest mask per credited owner, preserve unknowns. Exact positive temporal links on retained or restored masks. Compare chain settlement with unchanged clearance/timing and a separate privileged existing exact XY compatibility control (2m/s, unchanged window). Truth only for oracle partition, physical diagnostic and scoring. Same graph objectives and timestamp scorer as prior.",
+  "gate": "Diagnostic only: if exact duplicate plus temporal repair removes forced negative, investigate observable duplicate evidence; if forced false transfer survives and exact physical compatibility removes it, prioritize distinct physical compatibility observation rather than another association fit. No candidate selection or fit. Reject sufficient duplicate explanation if any negative FP survives exact repair.",
+  "limits": "Consumed synthetic data, majority mask credit is not perfect segmentation; exact roots not observable or deployable. All scenes offline finite graph; no independent source, genuine-return or continuous-negative qualification. No real model evaluation.",
+  "revision": "b0c793f98fad9ba8331feaad2a2bcd7feec7619a"
+}
