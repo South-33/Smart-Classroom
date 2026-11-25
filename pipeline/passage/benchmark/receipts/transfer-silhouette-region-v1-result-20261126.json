@@ -1,0 +1,92 @@
+{
+  "kind": "passage_silhouette_region_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "reason": "All 488 root cells survive, but every target sample admits both clear physical sides under every arm. No forced side anchor, no qualified crossing or retreat and zero of six families; the frozen gate required four. Empty background and temporal propagation reduce space but do not resolve physical transfer.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-silhouette-region-v1-freeze-20261126.json",
+  "freeze_sha256": "a76f278ce691375d804225969ff6d5bdd632fb2cfd7b6d720ad04355a81e298b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/silhouette-region-v1/result.json",
+  "result_sha256": "6c115de7cc9bc9c5bd46a84dd6d561553e890aba1b1eddcc66d53a0a4be581f9",
+  "helper_revision": "ff4469c1995af527bd9679d2a16227d517d33e82",
+  "helper_sha256": "374eb3fbc87ea1d7f6703cf8704c77d1f7347111dff301834f5dde0c3ed3f48f",
+  "scope": "Exactly six consumed nominal 15Hz direct-action mesh families, 18 matched near-plane windows, full actor population and all retained frame times. Two target actors per scene, oracle owned silhouettes, anonymous union foreground; no fresh validation, fit or real data.",
+  "summary": {
+    "positive": {
+      "actors": 36,
+      "ticks": 488,
+      "retained": 488,
+      "clear_ticks": 0,
+      "crossing_qualified": 0,
+      "retreat_qualified": 0,
+      "families": [],
+      "mean_cells": 9812.790983606557
+    },
+    "combined": {
+      "actors": 36,
+      "ticks": 488,
+      "retained": 488,
+      "clear_ticks": 0,
+      "crossing_qualified": 0,
+      "retreat_qualified": 0,
+      "families": [],
+      "mean_cells": 6370.01024590164
+    },
+    "positive_temporal": {
+      "actors": 36,
+      "ticks": 488,
+      "retained": 488,
+      "clear_ticks": 0,
+      "crossing_qualified": 0,
+      "retreat_qualified": 0,
+      "families": [],
+      "mean_cells": 1991.1372950819673
+    },
+    "combined_temporal": {
+      "actors": 36,
+      "ticks": 488,
+      "retained": 488,
+      "clear_ticks": 0,
+      "crossing_qualified": 0,
+      "retreat_qualified": 0,
+      "families": [],
+      "mean_cells": 1973.8360655737704
+    }
+  },
+  "side_bounds": {
+    "positive": {
+      "both_signed_sides": 488,
+      "both_clear_sides": 488,
+      "mean_y_span_m": 4.61937871090554
+    },
+    "combined": {
+      "both_signed_sides": 488,
+      "both_clear_sides": 488,
+      "mean_y_span_m": 4.619173792872754
+    },
+    "positive_temporal": {
+      "both_signed_sides": 488,
+      "both_clear_sides": 488,
+      "mean_y_span_m": 2.3959155961514416
+    },
+    "combined_temporal": {
+      "both_signed_sides": 488,
+      "both_clear_sides": 488,
+      "mean_y_span_m": 2.393866415823573
+    }
+  },
+  "core_visibility_localization": {
+    "floor_cells": 24513,
+    "fully_framed_without_static_depth": {
+      "inside": 18660,
+      "outside": 0
+    },
+    "certified_after_static_depth": {
+      "inside": 10578,
+      "outside": 0
+    },
+    "method": "Post-result read-only framing diagnostic: unchanged core_boxes on the same geometry with an all-infinite static depth array, compare to frozen certified boxes. Outside lack of support precedes any static occlusion test; no scientific gate or parameter change."
+  },
+  "verification": "Five focused tests, including source adapter smoke on three consumed arms with no scores exposed. Static analysis, committed-helper and frozen preflight, guarded scientific wrapper all passed. All 18 complete mask schedules verified, original source digests rechecked, all frozen input and raw result hashes matched. 244 paired frames, 488 target actor samples; no fresh or real data.",
+  "limits": "Assumed coarse upper body envelope and core presence are not rigorously proven mesh bounds. Check containment, and invalidate instead of tuning on violations. Grid and approximate static AABBs/pixel-center optics are diagnostic proxies, not exact continuous impossibility or calibrated installed cameras. Slice omits far approach/departure; failure does not rule out full-episode anchors. Oracle actor grouping, exact union masks, and bidirectional temporal propagation are optimistic, not causal deployable inference. No P065 score comparison or real accuracy claim.",
+  "next_action": "Reject this broad envelope/core absence rule on the deciding windows. No envelope tightening or camera sweep on consumed cases. A future region-based approach needs an independently qualified restrictive physical observation beyond the positive silhouette envelope or full-core framing, e.g. valid partial core/ground-contact evidence; first test on wider full episodes and realistic true returns. Prioritize available prediction-blind coverage and a distinct upstream signal rather than another time/settlement heuristic. Retire single-use launcher/tests; exact source retained at helper revision."
+}

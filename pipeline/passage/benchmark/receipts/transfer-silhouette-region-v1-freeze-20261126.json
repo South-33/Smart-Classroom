@@ -1,0 +1,30 @@
+{
+  "kind": "passage_silhouette_region_v1_freeze",
+  "date": "2026-11-26",
+  "revision": "ff4469c1995af527bd9679d2a16227d517d33e82",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/silhouette_region.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/silhouette-region-v1/result.json",
+  "bindings": {
+    "helper_sha256": "374eb3fbc87ea1d7f6703cf8704c77d1f7347111dff301834f5dde0c3ed3f48f",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/test_silhouette_region.py": "2f0d24f670daf949c5305c38447da79940dd171ad6473a54052ef206df080056",
+      "pipeline/passage/benchmark/receipts/transfer-edge-mesh-confirmation-v1-result-20261125.json": "48f314e35e25556b711e8af68a370ca62756cb40f9e841abb6c1f0e58361ccb2",
+      "pipeline/passage/benchmark/receipts/transfer-edge-mesh-confirmation-v1-freeze-20261125.json": "0a319b323d3a79cc1ecef7df48393fd6183c46168efe2bab5f7cc1a7d1d9a006",
+      "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/result.json": "50cb4049b0f6c1bc982f311cc33e432441c4abc1390222cd30382560f8630f3d",
+      "pipeline/passage/experiment/transfer_feasibility/output/edge-mesh-confirmation-v1/plan.json": "d21448a7fcd83d4195059cfbdf803064d09ae2b8cefb34a177edebd4de044df7",
+      "D:/Project/SmartCampus2/pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/benchmark/mask_scope.py": "e6aa4d9a938b917317fa4cf09e7d3bcc2cdfa57d110437a43a346a66d41d6214",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229"
+    }
+  },
+  "scope": "Exactly six consumed nominal 15Hz direct-action mesh families, 18 matched near-plane windows, full actor population and all retained frame times. Two target actors per scene, oracle owned silhouettes, anonymous union foreground; no fresh validation, fit or real data.",
+  "target": "21/35 historical misses without above-threshold window peak, including 12 close same-direction misses. Retreatment/fragmentation distinction may also affect duplicate/wrong-direction FPs, without a proven recoverable fraction. Competing explanation: scale ambiguity, clipping and near-lens root alternatives leave both physical sides feasible even with ideal masks and perfect ownership.",
+  "method": "Compare four arms: necessary positive silhouette hull ray support, positive plus certified empty-background exclusion, and each with forward/backward feasible-cell speed propagation. Reference walkable floor with original 0.20m clearance and 0.05m grid, cell slack sqrt(2)*0.025m. Every occupied hull ray must admit a point within 0.75m+cell horizontal radius of root, at z -0.05 to 2.20m and axial t 0 to 100m. No range fit. Negative: assumed at least one opaque torso/body point within root-aligned square halfwidth 0.25m+cell and height 0.50 to 1.40m. Require entire core projection within image and before all static opaque-box ray depths (0.05m slack and expanded pixel bounds); keep if any union foreground in projection, otherwise prune. Larger original wall and fixture AABBs conservatively occlude. Propagation uses 2m/s and cell slack; ignores segment collisions and identity. Verify every target truth root nearest cell retained before interpreting results. No truth in region construction; use roots/events only for containment and scoring.",
+  "gate": "Combined temporal arm must retain every target root cell and qualify at least 4/6 matched families: every crossing actor has exactly ordered opposite clear anchors at +/-0.20m, every retreat has a clear initial-side anchor and no feasible opposite-side sampled root throughout window. If fails, stop this envelope/core hypothesis; report whether empty background reduces region without losing truth. No radius, camera, time or cutoff sweep. A pass is only an optimistic observation gate; independent full-length return and continuous-negative controls and anonymous association remain required.",
+  "limits": "Assumed coarse upper body envelope and core presence are not rigorously proven mesh bounds. Check containment, and invalidate instead of tuning on violations. Grid and approximate static AABBs/pixel-center optics are diagnostic proxies, not exact continuous impossibility or calibrated installed cameras. Slice omits far approach/departure; failure does not rule out full-episode anchors. Oracle actor grouping, exact union masks, and bidirectional temporal propagation are optimistic, not causal deployable inference. No P065 score comparison or real accuracy claim."
+}
