@@ -1,0 +1,245 @@
+{
+  "kind": "passage_transfer_feasibility_tube_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_current_settlement_gate_retain_metric_observation_bet",
+  "freeze_sha256": "0179510a36c3388e7ee17fb678f13efe040deebd153d246846b12a3c9066c255",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/tube-v1/result.json",
+  "result_sha256": "e29a552d8e56b9c9896d673b8d3209394a42a7c3c291f539759ae38e10e5f991",
+  "helper_revision": "3d4929c9",
+  "scope": "19 selected consumed training scenes: nine v1 confusers and ten observed-only count losses. No fresh validation, real predictions or fit.",
+  "summary": {
+    "exact": {
+      "tp": 31,
+      "fp": 0,
+      "fn": 1,
+      "correct_links": 22,
+      "wrong_links": 9,
+      "count_exact": 18
+    },
+    "observed": {
+      "tp": 21,
+      "fp": 0,
+      "fn": 11,
+      "correct_links": 12,
+      "wrong_links": 9,
+      "count_exact": 8
+    },
+    "tube": {
+      "tp": 31,
+      "fp": 1,
+      "fn": 1,
+      "correct_links": 23,
+      "wrong_links": 9,
+      "count_exact": 17
+    }
+  },
+  "grid_points": 24255,
+  "gate": {
+    "pass": false,
+    "expected_exact": {
+      "tp": 31,
+      "fp": 0,
+      "fn": 1
+    },
+    "reason": "one new retreat FP despite recovering all ten observed-only FN"
+  },
+  "false_retreat": {
+    "key": [
+      "train-05",
+      "retreat"
+    ],
+    "edge": [
+      3,
+      4
+    ],
+    "selected_hypotheses": [
+      "exit_once",
+      "multiple"
+    ],
+    "false_crossing_witness": {
+      "points": [
+        [
+          2.7,
+          0.2
+        ],
+        [
+          2.7,
+          0.15000000000000002
+        ],
+        [
+          2.7,
+          0.1
+        ],
+        [
+          2.7,
+          0.05
+        ],
+        [
+          2.7,
+          0.0
+        ],
+        [
+          2.7,
+          -0.05
+        ],
+        [
+          2.7,
+          -0.1
+        ],
+        [
+          2.7,
+          -0.15000000000000002
+        ],
+        [
+          2.7,
+          -0.2
+        ],
+        [
+          2.7,
+          -0.25
+        ],
+        [
+          2.6500000000000004,
+          -0.25
+        ],
+        [
+          2.6500000000000004,
+          -0.25
+        ],
+        [
+          2.6500000000000004,
+          -0.25
+        ]
+      ],
+      "times_s": [
+        5.0,
+        5.125,
+        5.25,
+        5.375,
+        5.5,
+        5.625,
+        5.75,
+        5.875,
+        6.0,
+        6.125,
+        6.25,
+        6.375,
+        6.5
+      ],
+      "crossings": [
+        {
+          "time_s": 5.5,
+          "x_m": 2.7,
+          "direction": "exit"
+        }
+      ],
+      "peak_speed_mps": 0.40000000000000013,
+      "peak_sample_acceleration_mps2": 4.525483399593895,
+      "min_swept_clearance_m": 0.3699998999999998,
+      "max_ray_distance_m": 0.19889176290325034
+    },
+    "actual_supported_root_path": {
+      "points": [
+        [
+          1.97890435,
+          -0.10704276
+        ],
+        [
+          1.97890435,
+          -0.21100085
+        ],
+        [
+          1.97890435,
+          -0.32904446
+        ],
+        [
+          1.97890435,
+          -0.45210012
+        ],
+        [
+          1.97890435,
+          -0.60585802
+        ],
+        [
+          1.97890435,
+          -0.75961591
+        ],
+        [
+          1.97890435,
+          -0.9133738
+        ],
+        [
+          1.97890435,
+          -1.06713169
+        ],
+        [
+          1.97890435,
+          -1.22088959
+        ],
+        [
+          1.97890435,
+          -1.27
+        ],
+        [
+          1.97890435,
+          -1.27
+        ],
+        [
+          1.97890435,
+          -1.27
+        ],
+        [
+          1.97890435,
+          -1.27
+        ]
+      ],
+      "times_s": [
+        5.0,
+        5.125,
+        5.25,
+        5.375,
+        5.5,
+        5.625,
+        5.75,
+        5.875,
+        6.0,
+        6.125,
+        6.25,
+        6.375,
+        6.5
+      ],
+      "ray_distance_m": [
+        0.13411653279764998,
+        0.16409713487992367,
+        0.10826736372051687,
+        0.0936268123638544,
+        0.08429836961179527,
+        0.07271326840862669,
+        0.056069233475369296,
+        0.04204245853986566,
+        0.035959142757258866,
+        0.030462073443196847,
+        0.030462073443196847,
+        0.030462073443196847,
+        0.030462073443196847
+      ],
+      "max_ray_distance_m": 0.16409713487992367,
+      "peak_speed_mps": 1.2300632,
+      "min_swept_clearance_m": 0.28,
+      "start_y_m": -0.10704276,
+      "end_y_m": -1.27,
+      "zero_root_crossings": true,
+      "fails_required_initial_margin": true
+    }
+  },
+  "interpretation": "Fixed 20cm forward-ray regions recover all ten lost true events on 19 targeted consumed scenes, but one retreat exit is falsely settled. The actual same-side retreat root remains within every tube, meets speed and swept clearance and never crosses Y=0; its first sample is only 10.704cm outside. The symmetric full-radius endpoint margin excludes this valid nontransfer hypothesis even though the root path is physically feasible. Grid may exclude additional alternatives; absence is not proof. The current crossing eligibility must not be accepted.",
+  "next_action": "Test asymmetric state settlement: completed transfers require established opposite-side endpoints, nontransfer/incomplete paths may start/end in the threshold band. Keep the finite metric ray region and motion constraints unchanged; include actual same-side witness, explicit competing ambiguous hypotheses and full contiguous episode context (rather than independently treating transient opposite-role runs as fresh births). First require all 31 TP, zero FP, <=1 FN on 19 deciding scenes, then broaden consumed training and genuine-return controls. If uncertainty makes true crossings indistinguishable, improve contextual observation/episode representation instead of width/speed sweeps. Then anonymous grouping and qualified fresh settled P065 comparison; no real transfer before those gates.",
+  "limits": [
+    "Grid and straight-segment search is incomplete; a witness is valid only under relaxed point-root/swept disk motion, not full body/acceleration/visibility/crowd interaction. No guarantee of physically credible rendered gait. Camera origins and exact bearings privileged; not real calibration.",
+    "Endpoint radius requirement is stronger than original root-plane truth. No claim about true rapid returns or unsupported arrivals. Pairwise witnesses do not prove a simultaneous multi-actor alternative; unobserved visibility not constrained.",
+    "Selected consumed training failures; no headline accuracy or real transfer.",
+    "V1 targeted cases inform this distinct consumed-population diagnostic, not an independent evaluation. Maximum-cardinality matching can assert unneeded links; directional invariance under maximum capacity follows from disjoint capacities and is not evidence. Offline event matching and ideal actor grouping are privileged. Gate is diagnostic not deployment; no fresh settled P065 comparison.",
+    "Cartesian sampling differs from exact-ray radial grid; absence is not continuous infeasibility. 20cm measurement allowance is a physically motivated test, not a guarantee of true root containment (334/11029 observations exceed it). A feasible path witness does not establish optical visibility, full articulated gait or joint interaction. No genuine-return qualification.",
+    "The false-retreat root path is privileged diagnostic evidence, not a runtime input or a new model. Source position witness is continuous piecewise-linear between supported samples only. A later run must not force partial endpoints to count or suppress true quick returns."
+  ]
+}
