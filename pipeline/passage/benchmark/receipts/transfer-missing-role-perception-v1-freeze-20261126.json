@@ -1,0 +1,229 @@
+{
+  "kind": "passage_missing_role_perception_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/missing_role_perception.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/result.json",
+  "output": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1",
+  "manifest": "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json",
+  "manifest_sha256": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "prior": "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/result.json",
+  "missing": "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/missing-role-diagnosis.json",
+  "keys": [
+    [
+      "train-03",
+      "counterflow"
+    ],
+    [
+      "train-03",
+      "positive"
+    ],
+    [
+      "train-03",
+      "retreat"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-07",
+      "positive"
+    ],
+    [
+      "train-07",
+      "retreat"
+    ],
+    [
+      "train-09",
+      "counterflow"
+    ],
+    [
+      "train-09",
+      "positive"
+    ],
+    [
+      "train-09",
+      "retreat"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "positive"
+    ],
+    [
+      "train-11",
+      "retreat"
+    ],
+    [
+      "train-19",
+      "counterflow"
+    ],
+    [
+      "train-19",
+      "positive"
+    ],
+    [
+      "train-19",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ]
+  ],
+  "runtime_source_sha256": "73aa5ef4bbd70d791bf519ff8bf526da38ce18b14de0ced142c78d5cea605dd1",
+  "artifact_sha256": [
+    "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+    "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+    "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  ],
+  "bindings": {
+    "helper_sha256": "52bf0844f001eacf119aef223e0f778425c6c6a25447d0fe1b04e3ef77ee05dd",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-result-20261126.json": "3f8d0341fc7a8cd2119df9140e2ccdcaf8a09bceb80ea5cf055ab84c788100c2",
+      "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-freeze-20261126.json": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+      "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json": "7e880fa397bf8b11ab4f6f0a0631cb91531094a39332603d17e6e70fc4e7abdc",
+      "pipeline/passage/benchmark/receipts/transfer-event-utility-expansion-v1-result-20261126.json": "c5539966e253d7f75a84ed0649f74bed6f9ebef2e9b8abc43afd86b094d73473",
+      "pipeline/passage/benchmark/receipts/transfer-event-utility-expansion-v1-freeze-20261126.json": "fb32dfbeaa2f7c888607754705d017a6585476525854ef832db5cad3ac963245",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/result.json": "ee615e11cef2d455a8077fffbba16ad9f6a09beb1d61aded294f59ca554fa887",
+      "pipeline/passage/benchmark/receipts/transfer-expanded-proposal-audit-v1-result-20261126.json": "87a5d873869fc2169b094eed4a2bb14c2df61b853420d6663b1f7b77de3f01ea",
+      "pipeline/passage/benchmark/receipts/transfer-expanded-proposal-audit-v1-freeze-20261126.json": "b9b574aa165fe84695be0cf5a526c4e35fc5c3304975d820af389cc0cee27e53",
+      "pipeline/passage/experiment/transfer_feasibility/output/expanded-proposal-audit-v1/result.json": "87c8c4cf63d5611df3ad4c97a33f6104115ad7083256e59d3800fdbe1e0607d5",
+      "pipeline/passage/benchmark/receipts/transfer-track-endpoint-capacity-v1-result-20261126.json": "ccfa3052d4ead9e643563431fe7cb2f83985d30884f37f638064083e0505a7e6",
+      "pipeline/passage/benchmark/receipts/transfer-track-endpoint-capacity-v1-freeze-20261126.json": "c38f56df0ee0423252c491ffe2f824b735eaa46c324a5059366257c7eb2b7e6a",
+      "pipeline/passage/experiment/transfer_feasibility/output/track-endpoint-capacity-v1/result.json": "9ddb38c72042366fa581daac5ba360a375af921685462f698bc2520d99176554",
+      "pipeline/passage/benchmark/receipts/track-audit-snapshot-workflow-20261126.json": "e2df3a16a7edc342f158965b1953455dc68918cfa9f2a4342a3eda030959c34b",
+      "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/result.json": "4f140e8b0f91e7e365ee8e6c2c2a3153cebd7432f73509f0c6368f4778e78036",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+      "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/all-cardinality-capacity-audit.json": "77e846de2d63aeac4668e9eb91d299f3899120c91354df8e3cac0283e03bedf1",
+      "pipeline/passage/experiment/transfer_feasibility/production_cohort.py": "ae597e67468211b622b55969ba820dd6cb2a94a221c7dfeaa63c51259814e572",
+      "pipeline/passage/experiment/transfer_feasibility/test_production_cohort.py": "6e6c30cbb442657631149f6fd9ed46ae701691577c9dea7f71d0d799a1eeee14",
+      "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+      "pipeline/passage/experiment/transfer_feasibility/track_endpoint_capacity.py": "99bdeba37a638b718114f2b4968f3bc2a78ab3a4bbb7fe97b883ce977f9dc0b7",
+      "pipeline/passage/benchmark/settlement_trace.py": "0ece430379d97283f3af4845523aa186c61625690b4af43870540dc4ba49be27",
+      "pipeline/passage/benchmark/track_audit_snapshot.py": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+      "pipeline/passage/benchmark/receipts/production-cohort-workflow-20261126.json": "3a2ccc4732dc93470de880495fa44827332361dc9fb4592fd6e0149c2f71698e",
+      "pipeline/passage/experiment/transfer_feasibility/output/production-cohort-workflow-20261126/manifest.json": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+      "pipeline/passage/benchmark/receipts/transfer-observed-transition-intervals-v1-result-20261126.json": "d19a537ce04a2fd04956c1306f1f1907fb1cf30ab3093798d780a8a900407f40",
+      "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/result.json": "05f5d4cb7bb976df50c5e66b5b69be6b56f3416ada30e3a088fa308089e0c89a",
+      "pipeline/passage/experiment/transfer_feasibility/output/observed-transition-intervals-v1/missing-role-diagnosis.json": "1c634df445456314631f1abaadca51c1b2c0ccbfaced7cf406b0ae7c499830bc",
+      "pipeline/passage/benchmark/receipts/transfer-observed-transition-intervals-v1-freeze-20261126.json": "24161cb486eb223cf68eef191d434f401d202e12708cd04ca1f60da99a6934b9",
+      "pipeline/passage/experiment/transfer_feasibility/observed_transition_intervals.py": "25aa027539237b4504e48852ed14f847554acd5f8ab8b55e569758afba60775e",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+      "pipeline/pose/topdown_pose.py": "e091343601f029ec5f1e8c336e9965cf868d077fcd5157d746b9eacb756fd87d",
+      "pipeline/runtime/backends.py": "98d2eea9bb2d35719c8fc3a6a5f712a66c3239ba753e0c902840051ccb733f67",
+      "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-freeze-20261126.json": "24ebceeec8cba0405041744e8e360a34b81dff86158465016a66fc6dddaf2a33",
+      "pipeline/passage/benchmark/receipts/p065-current-real-error-decomposition-20261108.json": "d84b0997daa5e1478da4e0813bea588fb39be2e1e1521907a304d5907596aec2",
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+      "pipeline/runtime/config.json": "ee47ac266ac03526828a375e9a8e673ef8c56a28fbfd6f99f245b782fb1d3725",
+      "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+      "pipeline/passage/training/train.py": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/detection/models/yolo26n.pt": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "pipeline/pose/models/yolo26n-pose.pt": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+      "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+      "pipeline/passage/experiment/transfer_feasibility/test_p065_rendered_control.py": "cbcd1b3d2dce90404c32bb1346382035b1fe9346bda66cadf4c0f981cfa8784c",
+      "pipeline/passage/benchmark/receipts/transfer-track-segment-frontier-v1-result-20261126.json": "dba4b68f9a96a9d098d754b6a5435222b0667ac15aff28bba81a052e013f345a",
+      "pipeline/passage/experiment/transfer_feasibility/track_split_capacity.py": "4fbb5358095257713d0c04541d5dfaa78778e07fa9fdef0e0614e2b91a42edfe",
+      "pipeline/passage/experiment/transfer_feasibility/track_segment_frontier.py": "550ebb49de8de579cb814b35319bb49f4c6a712ac3a4b0bd3686db7e0519c1fb",
+      "pipeline/passage/experiment/transfer_feasibility/test_event_utility_expansion.py": "012d3b6367e71ae74d5abaae34f86812916790adfa685de5529b1cf988e9cccb",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-counterflow-tape.json": "be19bb3e76013155fd1b98cdac8179de7f4acb7a0c9b135e34afb704e3aa1777",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-counterflow-audit.json": "0a7da02869f14b90269e56bf6a39827a6b0f873f8ce16a3d3a920769932ae68d",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-counterflow.json": "ab0769bc8971eba731263e8711292102806a02dd39eab069a0e97047e406104c",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-positive-tape.json": "41ec59c0f7cd3b6b463dffffb95ea51df2df9cdc15d438b9503535a6b10ca838",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-positive-audit.json": "393af15fa498600ac48806ff83508f4dad1e8ce22639f005935ee814dbe5a31c",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-positive.json": "16fdd95414e133e03074a22329d55756d8d8cfb855cde4cdf473bb9342957750",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-retreat-tape.json": "502029813db61330bf633eae57f3080ba76dd93dd34ab06ef76812816de32a6b",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-retreat-audit.json": "e1d215b5946e5e7e983cc6ef2a9ad76e35723f29d67e70a28efae9123cb25263",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-03-retreat.json": "e4bc2b2259a48ea6ebe462868cec7b754c74dede75606b3eed8a327bb9ec6a96",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-counterflow-tape.json": "4e8b92a92a680ac32d05907f1a5e6317d27f9979a8da0e111be775a9d2c9a1d9",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-counterflow-audit.json": "9126b4b77fdd821890a9cb7b6d78a127a2393ec8fd86fee46612f8a157308d3b",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-counterflow.json": "4c072a4023a6c226ad19f04b67af33576650fb40d51658850fb071b4a71ee384",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-positive-tape.json": "4aa2348cd271cc56ab40109d1e64cb8c1675334d591d46a765fee0900b7fdf99",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-positive-audit.json": "301258d09c192d127ce92638d3d34976784c51a4e0af6cefc777ce3dcf31c7d6",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-positive.json": "62971c93720117299f99e1ebfde4f9f31d676b1a1ee5cf43de0f4d45c1acf198",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-retreat-tape.json": "b957e4fd708335d771e1a1f3bf8673f77629972246a25ccee130146784f8e9b2",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-retreat-audit.json": "5f919cc528e70a4b19dd08396cb08c9b26bea776d211c08a0af644f8d4d3e950",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-07-retreat.json": "be2518fa92564fa7a1081aaadffebf7419cdd5c9900ae917acbffbb5d42eae98",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-counterflow-tape.json": "22d0308cb0951cc1a43d3980eb2b86ce5f67921ef100a9781297a109c09833db",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-counterflow-audit.json": "a45c250a923ddbafd6d27a935a0ff40008d496fc5d681c41f3cc935002a16c36",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-counterflow.json": "efdbf261bf31d0523addf74899cbffd70e5b56321b8980e733508e6f12c09d19",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-positive-tape.json": "9eb91213c2b228a98e8bafbab87add13c8c465a6e1a28a65487779f6c991ab23",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-positive-audit.json": "d62dfb56ef1e403a29be259f509e5eb17bae48700d72f1d43e21f47048ceb716",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-positive.json": "f259d3f1bb7d137fbf5099a551b5bfeb3e40df557c9b02a1c60d52673c14d2cd",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-retreat-tape.json": "970a8caec0c44c3bfbdbad969e5b85ea4dde9d49adf1005f9a6ee37aa6d75d0b",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-retreat-audit.json": "9a1ea474491f41a2f29ba1244e29e14cba5c9aea820b0d128b7d4172b811a251",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-09-retreat.json": "d895e5a7460d2c6f5179614ba0fa7d4edbba57f102088d46bab2b0386e79929d",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-counterflow-tape.json": "33b551e60d4d7fc2d868f88bff6b72b8a9e2e36cba314cf52c5caeda644e4eae",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-counterflow-audit.json": "9d332e8bb5428895ede6dfc5c96c29e7be65683f4b8616cdc883ae52348f0e78",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-counterflow.json": "94e2c99c7f21c3db79143e4ab10d41e0c06c171e7950d564a086913a2aee1501",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-positive-tape.json": "b7688a572115ae7a743c0f5e2f862f5d961b72442d78e8c42d4b9b6b62dcf48d",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-positive-audit.json": "8ea410633451d13447628a96a080b3dad61ce0c0bb109c8764153aba443ba4e4",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-positive.json": "f8b8c3cb5a7f83436444d52999407ca9f0262d43cf77c5ec063a0488dd1e6f9b",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-retreat-tape.json": "8894488a5ad427aa6e2b60fc7aa3e40e9900202b9b7d5376752def5a4c546bfa",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-retreat-audit.json": "4a452cc11531e94ce257e127e844d1b72b3cbc973c39689d70e8b8c16978393c",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-11-retreat.json": "43a0fa760d7a19b084f0560edb431e97d52073087d5d56a369e1c552dec7b5e2",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-counterflow-tape.json": "264c2ab5b689607db2697772b72e4a0bc08080cc355377c97963279c4af4f81e",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-counterflow-audit.json": "062d685dcbc81c1a2dd548cfaea1534dbedd72b5ebb3a7f4ae8db36ff61c48ab",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-counterflow.json": "3681de1d1e8a20e27d1f47783646718e23a79e31c0aef623d6a642482bf2da00",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-positive-tape.json": "8f883f6f5814550da242b2e14ad2b478e5fbc953520d0b8a61b4194fd9d000be",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-positive-audit.json": "c025c6a3ab9f3d048a32ea26e7765067485dc9346161e549c2e24735d951bab2",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-positive.json": "8ba9c8175e60cbafd719360d012bd71a84499195755234a26acc05d21b56074a",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-retreat-tape.json": "23d3f27c74f362b1110b46ced0f6e27579fba2b859df8e660cdb17171515caa5",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-retreat-audit.json": "14ff8aa8fd479675428e0cf7fdf69747e2b95d9793f8ce6ff8abe28c51b774d6",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-19-retreat.json": "d3483992af99b3d22eaf68723ac7a3655c00945a726a011dbede94febfee39ba",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-counterflow-tape.json": "5f81a5710bffa2974ce7ae909a98678a7e2c040d2bde0bdc3da57e5c69d379e6",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-counterflow-audit.json": "19bf485dcf8ae5c0d46068ebb6518e639ce869ac6101fc5ae786d0dc46262c31",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-counterflow.json": "54873c71c1ccaaab966ffa9174df5705413dd3568596d2e9a1b52c7c0e2a43cf",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-positive-tape.json": "18c810f341f77d072f60954f12decceb9602a73eb4179908e1bd5b47b6e3f0bc",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-positive-audit.json": "4797e4733258f5d5828175117e6d8970a816fa5fc4815a6559566354444865ff",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-positive.json": "c543a65b5ce0ee65633fad49e95e19719c4d99288bc493cafb8bc2bf5107742e",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-retreat-tape.json": "1f8ae31bfd4184f46f4cb6280cbc8b5d487c04b0993384949c0baf630273fa58",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-retreat-audit.json": "f1f68938e3754247dcb8c46181829249d7585c219b8c0a764cb27d45f945c95c",
+      "pipeline/passage/experiment/transfer_feasibility/output/event-utility-expansion-v1/train-27-retreat.json": "c7394f1b023d990235858bf1ec4cd6f95f9e612cb5bdcca5d2d76e20315fbc39",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-03/positive/render-spec.json": "af2b4137d214f257ef65234ec752536dfb1818412e3d7adf79476319a23f4b6f",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-03/retreat/render-spec.json": "21bc7f09c8e0ce34871d26c9b8c7b54463ca9a28b8eb07a2f1bea10ca312b448",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-03/counterflow/render-spec.json": "9d6693df49a6e3e2f876a0a51e062ed434aac2727c75555a4704a415e33391d7",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-07/positive/render-spec.json": "956873cc92235894b8f0c990e0c3defa46cfc54bdd81d7e2495915536f49cbfa",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-07/retreat/render-spec.json": "827eff356e465dc7ccf59f69300f3a4387d263ae4d0a09c782aac23a10cfc558",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-07/counterflow/render-spec.json": "06a540fa79d20d4110f11ad30bcd968528ca086cd2e25e4699c9e56de907d1ac",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-09/positive/render-spec.json": "54e4b627f8da6c30078c5896f1ada8217bc3ce43528109a0addf209776852e6f",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-09/retreat/render-spec.json": "8d1243a535f9d927773f8b29ad84b33d58febe9e8d25a886bc527e5a9dc9d850",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-09/counterflow/render-spec.json": "cc8179b1b0f6ecc9bb32f95c41954d6f4228059326e0ab806082aca4b61251fd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-11/positive/render-spec.json": "f29ed02ff7efeb8b29ec3f9135b7e5ac46f3d45a8bc0690ba01224920bcb7771",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-11/retreat/render-spec.json": "aa42a602340cd33da852cea50bba87e7d5e599c4566d436bd7a381a7e1e4ce9f",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-11/counterflow/render-spec.json": "abafc97a634d3315a1d1aa88123f5b5d1f5c3d31cee88d0d5b9567a5fec71824",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-19/positive/render-spec.json": "c93cc09f14bbf037b45ad5c89e86ccf807943d7c5a1991ada5f5e7cde76b580d",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-19/retreat/render-spec.json": "d4e3584909196c832508ed9c9d97b7aa7eb86134285114f80edd7379dab0f0a6",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-19/counterflow/render-spec.json": "6b59bd54cf2d2701d0e76d4fedd504ec51d36d6c6c49b5127f148ea467cc9562",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-27/positive/render-spec.json": "2d6e2a57ac8b26d0149c5352ac7c922a626618bc518745955ca3d38f01cb1a7d",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-27/retreat/render-spec.json": "139cb39d08ecef1d0f0c152283952d6d083ae22416bdcff69679dd04dcb51f0c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-27/counterflow/render-spec.json": "c6fe900f4817f467cc983b208dbc69ecb7c4a30c7c81262dd7262ad04d8f8acb",
+      "pipeline/passage/experiment/transfer_feasibility/test_missing_role_perception.py": "a661e506dc048b618a30b376d41855a77106cc655d9ecc7a7644f39bd8c3c368"
+    }
+  },
+  "scope": "Six consumed synthetic families train-03/07/09/11/19/27, all 18 matched positive, retreat and counterflow scenes. Fourteen previously missing credited camera-role truth intervals. No fresh footage or heldout source.",
+  "target": "Distinguish missing production detector seam evidence from TrackTrack admission/credit loss. At least six of 14 missing intervals would move full-cohort privileged capacity from 143 to >=149/160 if other scenes unchanged. Real historical close/duplicate error recoverability unknown. Competing explanation: visible renderer masks are not detectable whole persons, or tracker admission rejects weak/sporadic candidates.",
+  "method": "Use unchanged rendered production tape runner and its actual pre-TrackTrack person detection rows (post production row policy, original-pixel rounded bbox, confidence rounded to 6 decimals); no shadow detector or threshold changes. Verify full source, models and runtime digest. Require exact replayed tracked geometry/clock/local continuity up to bijective track ID renaming, all original owner credits and prior interval scores. Pose decorator preserves tracks, rendered runner has no extra ROI filter; do not claim live ROI parity. Credit pretracker rows using same unique best IoU>=.5 visible bbox owner proxy; record counts at actual tracker thresholds .25/.30 and three consecutive high-tier starting at >=.30 as descriptive necessary-pattern probe not sufficient admission rule. Compare tracked-only, detector-only, union actor-local role intervals at unchanged +/-125ms tolerance; retain raw timeline and full matched controls. Freeze entire six-family scope before inference; per-scene checkpoints.",
+  "gate": "Pass diagnostic if union recovers >=6 of 14 target intervals, net TP increase >=6 and <=3 extra false intervals on 18 matched scenes. If not, inspect confidence/box dimensions or alternate already acquired mask evidence before changing detector or tracker. If pass, prioritize the measured pretracker information path, not unconditional detection additions. No candidate or threshold fitting; independent synthetic genuine returns and continuous occupied negatives still required.",
+  "limits": "Pretracker seam is after detector row policy, not all logits; missing seam credit does not isolate detector from row-policy filter or bbox mismatch. Rounded confidence at thresholds is approximate. Union is privileged and may introduce false transitions. Replayed boxes/track continuity and credit parity not full pose or event parity. No standalone negatives in this targeted six-family diagnostic, no heldout real or production change.",
+  "revision": "ef0291edc286b961a86d8833a59b6cfab803e241"
+}

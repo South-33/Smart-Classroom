@@ -1,0 +1,533 @@
+{
+  "kind": "passage_missing_role_perception_v1_result",
+  "date": "2026-11-26",
+  "decision": "pretracker_evidence_capacity_pass",
+  "reason": "All 18 matched scenes reproduce original track geometry, clock, continuity up to ID renaming, original bbox credit and privileged track interval scores. Actual pre-TrackTrack production rows after person-row policy restore 13/14 previously missing intervals with no added false intervals (16/0/14 to 29/0/1). Eleven targets have some >=.25 confidence hit; zero have a >=.30 start followed by two >=.25 hits at consecutive ticks. This is consistent with weak/sporadic detection admission, not proof of each internal rejection cause. One target train-11/positive first outside has no credited detector row despite 31 owned visible ticks. Prioritize a passage-specific weak-observation representation separate from production tracking; do not relax production thresholds.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-missing-role-perception-v1-freeze-20261126.json",
+  "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/result.json",
+  "result_sha256": "08fc7cabe15d147c6e4a309f18b988fe08623b22abcc3fe100021682779248b1",
+  "helper_revision": "ef0291edc286b961a86d8833a59b6cfab803e241",
+  "helper_sha256": "52bf0844f001eacf119aef223e0f778425c6c6a25447d0fe1b04e3ef77ee05dd",
+  "summary": {
+    "all": {
+      "tracked": {
+        "tp": 16,
+        "fp": 0,
+        "fn": 14
+      },
+      "detector": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 1
+      },
+      "union": {
+        "tp": 29,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "positive": {
+      "tracked": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 6
+      },
+      "detector": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1
+      },
+      "union": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "retreat": {
+      "tracked": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 4
+      },
+      "detector": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "union": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "counterflow": {
+      "tracked": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 4
+      },
+      "detector": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0
+      },
+      "union": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "targets": {
+      "total": 14,
+      "any_detector": 13,
+      "any_high": 11,
+      "any_three_high": 0,
+      "recovered": 13
+    }
+  },
+  "targets": [
+    {
+      "key": [
+        "train-03",
+        "positive"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 43,
+      "detector_ticks": 37,
+      "high_ticks": 0,
+      "new_ticks": 0,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-03",
+        "positive"
+      ],
+      "actor": "second",
+      "role": "outside",
+      "owned_ticks": 41,
+      "detector_ticks": 37,
+      "high_ticks": 3,
+      "new_ticks": 3,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-03",
+        "retreat"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 43,
+      "detector_ticks": 43,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-07",
+        "positive"
+      ],
+      "actor": "second",
+      "role": "inside",
+      "owned_ticks": 38,
+      "detector_ticks": 22,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-09",
+        "counterflow"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 55,
+      "detector_ticks": 54,
+      "high_ticks": 6,
+      "new_ticks": 5,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-09",
+        "retreat"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 55,
+      "detector_ticks": 55,
+      "high_ticks": 6,
+      "new_ticks": 4,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 31,
+      "detector_ticks": 31,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "actor": "second",
+      "role": "outside",
+      "owned_ticks": 36,
+      "detector_ticks": 35,
+      "high_ticks": 33,
+      "new_ticks": 2,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-11",
+        "positive"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 31,
+      "detector_ticks": 0,
+      "high_ticks": 0,
+      "new_ticks": 0,
+      "three_high_starts": [],
+      "recovered": false
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 31,
+      "detector_ticks": 31,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-19",
+        "positive"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 37,
+      "detector_ticks": 36,
+      "high_ticks": 1,
+      "new_ticks": 0,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 33,
+      "detector_ticks": 33,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 33,
+      "detector_ticks": 33,
+      "high_ticks": 0,
+      "new_ticks": 0,
+      "three_high_starts": [],
+      "recovered": true
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "actor": "first",
+      "role": "outside",
+      "owned_ticks": 33,
+      "detector_ticks": 33,
+      "high_ticks": 1,
+      "new_ticks": 1,
+      "three_high_starts": [],
+      "recovered": true
+    }
+  ],
+  "checkpoints": [
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-03",
+          "counterflow"
+        ],
+        "source_sha256": "32eff3d907859e97b322c49fe6511cc101883845895a19c87e69b241d1e8f5c8",
+        "tape_sha256": "be19bb3e76013155fd1b98cdac8179de7f4acb7a0c9b135e34afb704e3aa1777"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-03-counterflow.json",
+      "checkpoint_sha256": "18c30c623e7d0a528bbec0a9f66cffb0f5c00b704d22cea5950eaeaf7086c5a5"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-03",
+          "positive"
+        ],
+        "source_sha256": "1f6489eeb1bd0d90879e225f0a888379000a30cda66b7a6cd27ed0c3510848b1",
+        "tape_sha256": "41ec59c0f7cd3b6b463dffffb95ea51df2df9cdc15d438b9503535a6b10ca838"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-03-positive.json",
+      "checkpoint_sha256": "66ec5b26d62739da6d7261e300186bd887466d0f0daa0337d3599328a807f706"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-03",
+          "retreat"
+        ],
+        "source_sha256": "a9810ba5257b67d739ba7b2058f571acdb61e1ccd72f4f6d7cdbaab3b56face6",
+        "tape_sha256": "502029813db61330bf633eae57f3080ba76dd93dd34ab06ef76812816de32a6b"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-03-retreat.json",
+      "checkpoint_sha256": "ad2f32a9290e77ceda2350d25ca89610ecc84f810a7bac0e12c1db066a776316"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-07",
+          "counterflow"
+        ],
+        "source_sha256": "7c55a9df5a9cfc3d530fc0dd7e6d82301078de57a4bf536492125f7be46bccd5",
+        "tape_sha256": "4e8b92a92a680ac32d05907f1a5e6317d27f9979a8da0e111be775a9d2c9a1d9"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-07-counterflow.json",
+      "checkpoint_sha256": "236219e365913d1f68248ebf4664fbb43b5446a8ff361d2e9dcab83a980c20d7"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-07",
+          "positive"
+        ],
+        "source_sha256": "cc7945c717cb93287a5439b478e7702e3ea888253c1b33ebb5e27920c1bcc1ca",
+        "tape_sha256": "4aa2348cd271cc56ab40109d1e64cb8c1675334d591d46a765fee0900b7fdf99"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-07-positive.json",
+      "checkpoint_sha256": "b8e9a10c656c773335aa02c3338be55958f4826e974a214ab7a5b7d45023c2d3"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-07",
+          "retreat"
+        ],
+        "source_sha256": "8c90d9bdcbcb689cf8e7ce79d8872c8e1d0510ad35e3b3468e7647383eaeeece",
+        "tape_sha256": "b957e4fd708335d771e1a1f3bf8673f77629972246a25ccee130146784f8e9b2"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-07-retreat.json",
+      "checkpoint_sha256": "c317b046de24debf772f4172bfb4a2ba73307ed4a791bd0a8dc33cc1b21cb073"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "source_sha256": "5b96a115f821d5a6f4122e96a6a6259a3e90ec86b4feae0ed4e262c6a424a281",
+        "tape_sha256": "22d0308cb0951cc1a43d3980eb2b86ce5f67921ef100a9781297a109c09833db"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-09-counterflow.json",
+      "checkpoint_sha256": "982d9c781dd63e992d728cdfba067175526e1fd40be19ce4032d49b537d8b130"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-09",
+          "positive"
+        ],
+        "source_sha256": "580f10649fdde5c13f593381696bd5636609e379d7a9e484e9944ed880d1312c",
+        "tape_sha256": "9eb91213c2b228a98e8bafbab87add13c8c465a6e1a28a65487779f6c991ab23"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-09-positive.json",
+      "checkpoint_sha256": "41775031748e131f6f83690a392b7031f7a3b02bbc3c721758510e0e2268797e"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-09",
+          "retreat"
+        ],
+        "source_sha256": "a15851b41b9dfadeb47f852ed3a1920b5034135c413238c5627e5ce667a9a223",
+        "tape_sha256": "970a8caec0c44c3bfbdbad969e5b85ea4dde9d49adf1005f9a6ee37aa6d75d0b"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-09-retreat.json",
+      "checkpoint_sha256": "ec7b6d0494a207fb4229c8a114513d41da4db07ceb550af3e34369bc465e3960"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-11",
+          "counterflow"
+        ],
+        "source_sha256": "247e53f3f8fdc6dba6f7af710752e1c4f6b494687210e945772c5931d9d23e12",
+        "tape_sha256": "33b551e60d4d7fc2d868f88bff6b72b8a9e2e36cba314cf52c5caeda644e4eae"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-counterflow.json",
+      "checkpoint_sha256": "936d21917ac3cb3c2b540e1feceb2514314139177ba9acad7b116ab0e128e768"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-11",
+          "positive"
+        ],
+        "source_sha256": "2db818d9468ab9a2251b7ebb1610a2d4ad7d47518a338e153dcf0c91139c4b43",
+        "tape_sha256": "b7688a572115ae7a743c0f5e2f862f5d961b72442d78e8c42d4b9b6b62dcf48d"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-positive.json",
+      "checkpoint_sha256": "88830f636cc317ae799baf107a05cd49fe97215e0ad84c48c28f22e6724cae78"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-11",
+          "retreat"
+        ],
+        "source_sha256": "5533a8368e65a254a2f5617dd67ab5c70b8a554757dfe2e9cbfca86c9825ddfa",
+        "tape_sha256": "8894488a5ad427aa6e2b60fc7aa3e40e9900202b9b7d5376752def5a4c546bfa"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-retreat.json",
+      "checkpoint_sha256": "b125e1b23efa0c7babec79ed710dd8b609d144ddc2f6e4de6fd7bb66268fcda4"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-19",
+          "counterflow"
+        ],
+        "source_sha256": "33fc4c22a84e09c69dfbcd43c4065f99ee02e5d5e64e379fccff92dae3629896",
+        "tape_sha256": "264c2ab5b689607db2697772b72e4a0bc08080cc355377c97963279c4af4f81e"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-19-counterflow.json",
+      "checkpoint_sha256": "1e469655e821133e1cb95ba78475d48b8cd2da53ceac1de58593c4db376face0"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-19",
+          "positive"
+        ],
+        "source_sha256": "dd470745af3128eee14c23f405db22b049ac669cc992995aaf4d7c9db06f2fa5",
+        "tape_sha256": "8f883f6f5814550da242b2e14ad2b478e5fbc953520d0b8a61b4194fd9d000be"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-19-positive.json",
+      "checkpoint_sha256": "2167f993fee2c7aee3322b3632ca50b9369811bc1adff1b63c8ca7b4c9928dda"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-19",
+          "retreat"
+        ],
+        "source_sha256": "216e2793cb582da0b9ffd087d49fc1132e4f5bcf3408cafda2cc9835622e6dce",
+        "tape_sha256": "23d3f27c74f362b1110b46ced0f6e27579fba2b859df8e660cdb17171515caa5"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-19-retreat.json",
+      "checkpoint_sha256": "f1f546442edf1e694bec4c5402ea79b4135d06af964626af11731411ad5fc4ab"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-27",
+          "counterflow"
+        ],
+        "source_sha256": "6e7ea7c2d401d67d3c7176324fc2884bb6c2a5b3ca6cdce17512cb3778c11ff5",
+        "tape_sha256": "5f81a5710bffa2974ce7ae909a98678a7e2c040d2bde0bdc3da57e5c69d379e6"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-27-counterflow.json",
+      "checkpoint_sha256": "9b8cb106d232e27303b798db32cb4c6a162caab763fac07da60f51b4060b77eb"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-27",
+          "positive"
+        ],
+        "source_sha256": "81568408082993076d3eaba77958a4e5144771c6727c5ee988718764dbce7091",
+        "tape_sha256": "18c810f341f77d072f60954f12decceb9602a73eb4179908e1bd5b47b6e3f0bc"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-27-positive.json",
+      "checkpoint_sha256": "736b1388b30ed0560e222b4af6d35644c6d9c6bda82eb40187f877637135a86b"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+        "key": [
+          "train-27",
+          "retreat"
+        ],
+        "source_sha256": "e293cb5f06c1ad687e732cf09c0dbd66f7e8c4c3f7a406f944bb25b5555b5396",
+        "tape_sha256": "1f8ae31bfd4184f46f4cb6280cbc8b5d487c04b0993384949c0baf630273fa58"
+      },
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-27-retreat.json",
+      "checkpoint_sha256": "4db0c9b99d6508823e07a6777585d1b09d636b36d4c490e7855191b5553355d1"
+    }
+  ],
+  "case_seconds": 183.9981734000903,
+  "verification": {
+    "valid": true,
+    "bound_files": 125,
+    "focused_tests": 2,
+    "geometry_credit_and_interval_parity_scenes": 18,
+    "verified_checkpoints": 18
+  },
+  "next_action": "Use retained detector timelines and original track observations in these 18 matched scenes, first measuring whether persistent weak rows can be linked within a camera with unique per-tick detection capacity and without cross-camera appearance. Test exact privileged weak episode capacity and observable causal continuity against retreat, fragment and counterflow controls; compare direct detector-only versus tracker-backed evidence, preserve original witnesses, require at least six newly covered target intervals and <=3 extra false intervals under privileged audit. Do not equate actor credit with observable linkage or use a global track admission threshold change. If evidence passes, preselect remaining consumed train scenes and all standalone negatives before acquiring comparable raw rows, then fit/evaluate a genuinely distinct local episode + interval objective on held families; require independent synthetic settled comparison against P065, qualified genuine returns and continuous occupied negatives before frozen real transfer. For the one detector-seam residual, inspect bbox dimensions and alternative existing synthetic mask evidence before any detector change.",
+  "limits": "Consumed synthetic 8Hz 320x240 RGB laptop PT pipeline; no Jetson engine parity, no heldout or real footage. Pretracker rows are after production row policy, not raw logits; bbox/confidence rounded. Confidence pattern is descriptive, not exact TrackTrack admission simulation. Pose enrichment preserves tracks, rendered runner lacks live ROI gate. Exact geometry/credit parity, not full pose or P065 event replay parity. All scores use privileged actor ownership and one-tick interval containment, not anonymous settled passage accuracy. Targeted six families only; no standalone negatives, rapid returns or continuous negatives. Initial preflight rejected unused import; corrected before freeze. Catalog 05:32:41 334 background 2FPS, zero audits. No candidate, real score or production change."
+}
