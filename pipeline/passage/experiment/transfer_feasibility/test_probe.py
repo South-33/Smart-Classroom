@@ -46,3 +46,22 @@ def test_clearance_certificate_preserves_exact_segment_checks():
                 expected.append((u,v,int(q[1]>0)-int(p[1]>0),np.linalg.norm(p-q)/2.))
     assert list(zip(i,j,change,strict=True))==[x[:3] for x in expected]
     np.testing.assert_allclose(speed,[x[3] for x in expected],rtol=0,atol=1e-12)
+
+
+def test_incomplete_path_can_start_in_band_and_cross_plane_without_completion():
+    floor=shapely.box(-2,-2,2,2)
+    rays=[(0.,0.,0.,0.,-1.),(1.,0.,0.,0.,1.)]
+    nodes=[np.array([[0.,-.3],[0.,-.1]]),np.array([[0.,.3],[0.,.1]])]
+    strict=witnesses(rays,floor,(-.5,.5),nodes=nodes)
+    result=witnesses(rays,floor,(-.5,.5),nodes=nodes,include_incomplete=True)
+    assert strict=={'entry_once':result['entry_once']}
+    assert 'outside_or_band' in result and 'inside_or_band' in result
+    assert all(p[1]<.2 for p in result['outside_or_band']['points'])
+    assert all(p[1]>-.2 for p in result['inside_or_band']['points'])
+
+
+def test_incomplete_cannot_reach_both_clear_sides():
+    floor=shapely.box(-2,-2,2,2)
+    rays=[(0.,0.,0.,0.,-1.),(1.,0.,0.,0.,1.)]
+    nodes=[np.array([[0.,-.3]]),np.array([[0.,.3]])]
+    assert set(witnesses(rays,floor,(-.5,.5),nodes=nodes,include_incomplete=True))=={'entry_once'}

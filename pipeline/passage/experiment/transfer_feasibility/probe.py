@@ -85,13 +85,13 @@ def next_state(state,change):
     return 4
 
 
-def verify_witness(rays,points,floor,doorway,state,ray_tolerance=0.):
+def verify_witness(rays,points,floor,doorway,state,ray_tolerance=0.,*,incomplete=False):
     p=np.asarray(points); times=np.array([r[0] for r in rays]); velocities=np.diff(p,axis=0)/np.diff(times)[:,None]
     speed=float(np.linalg.norm(velocities,axis=1).max(initial=0))
     intervals=np.diff(times)
     acceleration=np.linalg.norm(np.diff(velocities,axis=0),axis=1)/((intervals[1:]+intervals[:-1])/2)
     acc=float(acceleration.max(initial=0))
-    state_check=0 if p[0,1]<0 else 1
+    state_check=0 if p[0,1]<=0 else 1
     crossings=[]; clearance=float('inf'); ray_error=0.
     for ray,point in zip(rays,p,strict=True):
         d=point-np.asarray(ray[1:3]); direction=np.asarray(ray[3:5]); error=abs(d[0]*direction[1]-d[1]*direction[0])
@@ -114,7 +114,11 @@ def verify_witness(rays,points,floor,doorway,state,ray_tolerance=0.):
             f=-a[1]/(b[1]-a[1]); x=float(a[0]+f*(b[0]-a[0]))
             if not doorway[0]-EPS<=x<=doorway[1]+EPS: raise ValueError('crossing outside doorway')
             crossings.append(dict(time_s=float(t+f*(u-t)),x_m=x,direction='entry' if change==1 else 'exit'))
-    if state_check!=state or speed>SPEED+EPS or clearance<RADIUS-EPS or min(abs(p[0,1]),abs(p[-1,1]))<RADIUS-EPS:
+    if incomplete:
+        valid_state=(state==5 and np.all(p[:,1]<RADIUS-EPS)) or (state==6 and np.all(p[:,1]>-RADIUS+EPS))
+    else:
+        valid_state=state_check==state and min(abs(p[0,1]),abs(p[-1,1]))>=RADIUS-EPS
+    if not valid_state or speed>SPEED+EPS or clearance<RADIUS-EPS:
         raise ValueError('witness contract differs')
     result=dict(points=p.tolist(),times_s=times.tolist(),crossings=crossings,peak_speed_mps=speed,
                 peak_sample_acceleration_mps2=acc,min_swept_clearance_m=clearance)
@@ -122,7 +126,7 @@ def verify_witness(rays,points,floor,doorway,state,ray_tolerance=0.):
     return result
 
 
-def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.):
+def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.,include_incomplete=False):
     """Find witnesses for no crossing, one entry/exit, or multiple crossings.
 
     DP minimizes peak segment speed within each reachable state/node. Endpoints
@@ -133,19 +137,26 @@ def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.):
     if nodes is None: nodes=[ray_nodes(ray,floor) for ray in rays]
     if len(nodes)!=len(rays): raise ValueError('node count differs from ray count')
     if any(len(n)==0 for n in nodes): return {}
-    score=np.full((5,len(nodes[0])),np.inf)
+    states=STATES+('outside_or_band','inside_or_band') if include_incomplete else STATES
+    nstates=len(states)
+    score=np.full((nstates,len(nodes[0])),np.inf)
     score[0,nodes[0][:,1]<=-RADIUS+EPS]=0
     score[1,nodes[0][:,1]>=RADIUS-EPS]=0
+    if include_incomplete:
+        score[5,nodes[0][:,1]<RADIUS-EPS]=0
+        score[6,nodes[0][:,1]>-RADIUS+EPS]=0
     parents=[]
     for tick,(a,b) in enumerate(zip(nodes,nodes[1:])):
         i,j,change,speed=transitions(a,b,rays[tick+1][0]-rays[tick][0],floor,doorway)
-        new=np.full((5,len(b)),np.inf); parent=np.full((5,len(b),2),-1,dtype=np.int32)
-        for old in range(5):
+        new=np.full((nstates,len(b)),np.inf); parent=np.full((nstates,len(b),2),-1,dtype=np.int32)
+        for old in range(nstates):
             for delta in (-1,0,1):
                 active=(change==delta)&np.isfinite(score[old,i])
+                if old==5: active &= b[j,1]<RADIUS-EPS
+                if old==6: active &= b[j,1]>-RADIUS+EPS
                 ii,jj,ss=i[active],j[active],speed[active]
                 if not len(ii): continue
-                state=next_state(old,delta); values=np.maximum(score[old,ii],ss)
+                state=old if old>=5 else next_state(old,delta); values=np.maximum(score[old,ii],ss)
                 # A stable smallest-cost predecessor per destination.
                 order=np.lexsort((ii,values,jj)); ii,jj,values=ii[order],jj[order],values[order]
                 unique=np.r_[True,jj[1:]!=jj[:-1]]; ii,jj,values=ii[unique],jj[unique],values[unique]
@@ -154,13 +165,13 @@ def witnesses(rays,floor,doorway,*,nodes=None,ray_tolerance=0.):
                 new[state,jj]=values; parent[state,jj]=np.column_stack((np.full(len(ii),old),ii))
         score=new; parents.append(parent)
         if not np.isfinite(score).any(): return {}
-    score[:,abs(nodes[-1][:,1])<RADIUS-EPS]=np.inf
+    score[:5,abs(nodes[-1][:,1])<RADIUS-EPS]=np.inf
     result={}
-    for state,name in enumerate(STATES):
+    for state,name in enumerate(states):
         j=int(np.argmin(score[state]))
         if not np.isfinite(score[state,j]): continue
         points=[nodes[-1][j]]; previous=state
         for k in range(len(parents)-1,-1,-1):
             previous,j=map(int,parents[k][previous,j]); points.append(nodes[k][j])
-        result[name]=verify_witness(rays,points[::-1],floor,doorway,state,ray_tolerance)
+        result[name]=verify_witness(rays,points[::-1],floor,doorway,state,ray_tolerance,incomplete=state>=5)
     return result
