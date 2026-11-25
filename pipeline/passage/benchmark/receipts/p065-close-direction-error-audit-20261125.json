@@ -1,0 +1,120 @@
+{
+  "kind": "passage_p065_close_direction_error_audit",
+  "date": "2026-11-25",
+  "decision": "prioritize_same_direction_multiplicity_and_observable_local_continuation",
+  "raw_path": "pipeline/passage/benchmark/output/p065-close-opposing-truth-gap-audit-20261125.json",
+  "raw_sha256": "61ee5c8768c1bc56e4605157ca827dafb3cb6abfeb326e7b2792ab676f238af3",
+  "source_role_receipt_sha256": "22c7fe9c0eab888881ab05b3d6be42523f45f613ed8cd395bf09de3e39f8fcc0",
+  "source_report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+  "scope": {
+    "aggregate_sessions": 245,
+    "truth_crossings": 267,
+    "misses": 35,
+    "sessions_with_both_directions": 13,
+    "close_pair_sessions": 31
+  },
+  "summary": {
+    "same": {
+      "pairs": 73,
+      "distinct_events": 94,
+      "distinct_missed_events": 17,
+      "pairs_with_miss": 26,
+      "interval_overlap": 26,
+      "both_reviewed_two_role": 56,
+      "both_strict": 29,
+      "positive_strict_gap_overlap": 0
+    },
+    "opposite": {
+      "pairs": 0,
+      "distinct_events": 0,
+      "distinct_missed_events": 0,
+      "pairs_with_miss": 0,
+      "interval_overlap": 0,
+      "both_reviewed_two_role": 0,
+      "both_strict": 0,
+      "positive_strict_gap_overlap": 0
+    }
+  },
+  "missed_two_role_close": 16,
+  "missed_strict_two_role_close": 10,
+  "synthetic_strata": {
+    "receipt_sha256": "fd5a5d633ede0fa8e0cc0252c59dbc62d4b828781996832a41f25e07d4e3cccb",
+    "result_sha256": "ea8390d9d035ccbd20e331b69e55344353f18d745d69f8c5c5af3376c63b3c86",
+    "scores": {
+      "positive": {
+        "root_cross_distance": {
+          "tp": 63,
+          "fp": 2,
+          "fn": 1
+        },
+        "root_joint": {
+          "tp": 63,
+          "fp": 0,
+          "fn": 1
+        },
+        "mlp_joint": {
+          "tp": 61,
+          "fp": 0,
+          "fn": 3
+        }
+      },
+      "retreat": {
+        "root_cross_distance": {
+          "tp": 31,
+          "fp": 3,
+          "fn": 1
+        },
+        "root_joint": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 1
+        },
+        "mlp_joint": {
+          "tp": 31,
+          "fp": 0,
+          "fn": 1
+        }
+      },
+      "counterflow": {
+        "root_cross_distance": {
+          "tp": 63,
+          "fp": 2,
+          "fn": 1
+        },
+        "root_joint": {
+          "tp": 52,
+          "fp": 0,
+          "fn": 12
+        },
+        "mlp_joint": {
+          "tp": 52,
+          "fp": 0,
+          "fn": 12
+        }
+      },
+      "negative": {
+        "root_cross_distance": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 0
+        },
+        "root_joint": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "mlp_joint": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    }
+  },
+  "interpretation": "Same-session close event pairs (existing <=3s interval separation) comprise 73 same-direction pairs and zero opposite-direction pairs. 17 distinct misses occur in those close groups, 16 of the 31 misses with reviewed same-person two-role fragments. This is a broader diagnostic proximity definition than the previous 12 close crossing error classification, not a correction to labels. Counterflow is not the dominant supported failure on this benchmark. In consumed synthetic strata, privileged local joint spatial graph reaches 94/0/2 on positive+retreat and 0/0/0 on standalone negatives, vs cross-only 94/10/2 on those same strata. All 11 added misses arise in counterflow. Learned outer clearance loses two additional positive events. This motivates local continuity/duplicate capacity on same-direction and retreat cases, not a change to the overall promotion gate.",
+  "next_action": "Start with same-direction positive, retreat and standalone-negative synthetic strata: test anonymous same-camera continuity and duplicate capacity against the privileged local joint bound, then held-family observable geometry and clearance. Evaluate matched cases with lateral movement and genuine returns, preserve counterflow as a separate regression requirement and do not learn fixed transverse lanes. No real threshold selection or fit. If a useful synthetic gain qualifies on independent all-direction settled comparison, replay frozen candidate on the same real diagnostic cases.",
+  "limits": [
+    "Within-session pairing only; selected review coverage may omit counterflow and cross-session proximity. No claim about population prevalence or optical visibility. Historical real labels and report used for failure prioritization only; event interval proximity does not prove a cause. Existing synthetic strata are consumed, privileged local grouping and XY, not a candidate; no weakening of fresh evaluation gate."
+  ],
+  "method": "Historical diagnostic only. On exact 245 aggregate report sessions, count pairs of reviewed event intervals separated by <=3s (existing candidate horizon), separately by same/opposite direction. Strict reviewed fragment gap uses latest source end and earliest destination start within recorded reviewed event time, same-person membership and both roles required. Positive simultaneous track gaps are not optical invisibility; no cross-session pairing or real parameter selection."
+}
