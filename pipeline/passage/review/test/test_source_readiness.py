@@ -1,8 +1,12 @@
 import json
+import base64
+import hashlib
 
+import cv2
+import numpy as np
 import pytest
 
-from pipeline.passage.review.source_readiness import batch, check
+from pipeline.passage.review.source_readiness import batch, check, geometry_batch
 
 
 SID = "20261117_161612_d0cbde5b"
@@ -62,3 +66,37 @@ def test_invalid_batch_and_unknown_source(recording):
         check(recording.parent, "../elsewhere")
     with pytest.raises(FileNotFoundError):
         batch(recording / "absent", [SID])
+
+
+def test_geometry_extracts_exact_indices_and_camera_order(recording):
+    for role, name in enumerate(("camera_a.mp4", "camera_b.mp4")):
+        path = recording / name
+        writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 15, (64, 48))
+        assert writer.isOpened()
+        try:
+            for i in range(15):
+                frame = np.full((48, 64, 3), 10 + 5*i + 100*role, np.uint8)
+                writer.write(frame)
+        finally:
+            writer.release()
+    result = geometry_batch(recording.parent, [SID, "20261117_163056_7740e81b"])
+    row, missing = result["sessions"]
+    assert row["sampled"] and result["sampled_count"] == 1
+    assert row["sample_frames"] == [0, 7, 13]
+    data = base64.b64decode(row["sheet_base64"])
+    assert hashlib.sha256(data).hexdigest() == row["sheet_sha256"]
+    assert len(data) == row["sheet_bytes"]
+    sheet = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    assert sheet.shape == (612, 640, 3)
+    for n, i in enumerate(row["sample_frames"]):
+        assert abs(float(sheet[204*n+80, 160].mean()) - (110+5*i)) < 8
+        assert abs(float(sheet[204*n+80, 480].mean()) - (10+5*i)) < 8
+    assert not missing["sampled"] and "sheet_base64" not in missing
+    assert "do not expose" not in json.dumps(result)
+
+
+def test_geometry_decode_failure_is_not_a_negative_label(recording):
+    result = geometry_batch(recording.parent, [SID])
+    assert result["sampled_count"] == 0
+    assert not result["sessions"][0]["sampled"]
+    assert "sheet_base64" not in result["sessions"][0]

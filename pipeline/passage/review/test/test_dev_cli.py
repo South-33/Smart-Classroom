@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import base64
+import hashlib
 import json
 import os
 import re
@@ -579,6 +580,44 @@ function Invoke-CurrentRemotePython {
     )
     assert result.returncode != 0
     assert "UNEXPECTED_REMOTE_CALL" not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_source_geometry_checks_transport_and_keeps_pixels_in_review_cache(tmp_path, corrupt):
+    sid = "20261117_161612_d0cbde5b"
+    payload = b"synthetic geometry transport fixture"
+    row = dict(session_id=sid, sampled=True,
+               sheet_bytes=len(payload), sheet_sha256="0"*64 if corrupt else hashlib.sha256(payload).hexdigest(),
+               sheet_base64=base64.b64encode(payload).decode("ascii"))
+    remote = json.dumps(dict(kind="passage_geometry_samples", sessions=[row], sampled_count=1))
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-CurrentRemotePython {
+    param([string]$Script, [string[]]$Arguments, [switch]$CaptureOutput)
+    if ($Script -ne 'pipeline/passage/review/source_readiness.py' -or -not $CaptureOutput -or ($Arguments -join ' ') -ne '--root pipeline/recording/data --session 20261117_161612_d0cbde5b --geometry') {
+        throw 'Unexpected geometry call'
+    }
+    'RESPONSE'
+}
+'''.replace("RESPONSE", remote))
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "jetson", "passage-review", "source-geometry", "--session", sid],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    root = checkout / "pipeline/passage/review/output/geometry-samples"
+    assert row["sheet_base64"] not in result.stdout + result.stderr
+    if corrupt:
+        assert result.returncode != 0
+        assert "Geometry sheet bytes differ" in result.stdout + result.stderr
+        assert not list(root.rglob("*.jpg"))
+        assert not list(root.rglob("samples.json"))
+    else:
+        assert result.returncode == 0, result.stderr
+        actual = json.loads(result.stdout)
+        sheet = Path(actual["sessions"][0]["sheet_path"])
+        assert sheet.is_relative_to(root) and sheet.read_bytes() == payload
+        assert "sheet_base64" not in actual["sessions"][0]
+        assert json.loads((sheet.parent / "samples.json").read_bytes()) == actual
 
 
 def test_inline_review_save_preserves_watched_media_and_revision(tmp_path):

@@ -1,0 +1,793 @@
+{
+  "kind": "passage_source_geometry_workflow_result",
+  "date": "2026-11-26",
+  "decision": "accepted_for_geometry_preflight",
+  "reason": "Repeated full review of retained but misdirected camera footage wastes reviewer time. Batch raw paired-frame sampling gives a fast prediction-blind geometry warning without pulling videos or reading tracking/contact/prediction metadata.",
+  "scope": "All 26 chronological Nov25 periodic audit IDs from original frozen selection, plus previously independently reviewed Nov17 classroom-view control. Three paired sample indices per recording, coordinator visual inspection of all sheets. No activity selection.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/nov25-clock-confirmation-freeze-20261126.json": "733a17026f2f6a3b2f5797a685a27d8260c62892d732af118b3275077021c0ad",
+    "pipeline/passage/benchmark/receipts/nov25-confirmation-batch01-geometry-deferral-20261126.json": "ce9f25c957c618afeadd7c4296d32e0150544e9613734bd2f3a7670cd2d71761",
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-batch11-truth-20261126.json": "6356a277deca5066614611232e65a56f386d147850560fc66abc4f7e994bcc3e",
+    "jetson/deploy/jetson.ps1": "ae0a773c1e97fcd9301a8f7e36f29b78b1752f98ef6da678ffb791d2f105a0b4",
+    "pipeline/passage/review/source_readiness.py": "c8b58c4672ae11063fa63e635cf25429996e6e06d61abf5b9245928771e2f523",
+    "pipeline/passage/review/test/test_dev_cli.py": "d1c06f5d7327f7e0e39e8ab555b7c71c8dadafa8fbf50f6291cefb34ae59759e",
+    "pipeline/passage/review/test/test_source_readiness.py": "b05ac493d770c2ba3f4330a457901d7e23b72a87169a094f39504072385feaac",
+    "pipeline/passage/review/output/fresh-clock-20261126/geometry-workflow-trial.json": "84d9601553229e1b9e443334d20c77f80b4dba72c3824422ec6151428887d84f",
+    "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/samples.json": "2a0fa7c26b632d944a0261acce09eb9835bbbcec502f65395aacde92075e7963",
+    "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_080449_0921d033.jpg": "9c6b592c47aa3ac5284ec9651556fa95dcc65c360f7071e0a8b2bb8987e97bae",
+    "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_081912_a0e19b2c.jpg": "70acf78c7b66e821f06af4e53d2849e128d58f1cf6bf611084e31b8cf18ccbaf",
+    "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_083457_ba4f9ef7.jpg": "c8deaa6b5bf98b9ca1312ca036452a0adcf6cd6d1f39432a39f5308225403173",
+    "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_084654_45dbb245.jpg": "358b5206a82be9bfe53f1e7c05309c6aa28180a3c48e22dbf1db24e6b790eadb",
+    "pipeline/passage/review/output/fresh-clock-20261126/geometry-workflow-extension.json": "64363de081db4c8859d32adf8ec2799bb29674b079f092ea0ac8a1bd9f5cd90a",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/samples.json": "3d3eec3a4175fece5749f8d549d2e4a711b338912ebfbfb840276b63425fcb78",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_085805_0c387226.jpg": "e2bfc21e28fa3e306893c1cda7b245aa3c00e597920e8c77519815f24801df72",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_091154_5a660ed8.jpg": "a78a05ed2248f14a0b10616256a9d6cd7217254a2edee7f112cdef1f552059eb",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_093033_d0e41d94.jpg": "76b9dac905210376f7919b78c6ffbb2fea05773db98091cab1ed6db531d69c2b",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_094118_a5898543.jpg": "346630a07a0f5c3ccaa44a765a744a4c697d27cad3b23241bfad558cbd5126da",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_095128_e2364ae4.jpg": "82dcc0c3f67de6361f090bf4dc4a3baa1e6624b06a4c58785239b763f0e30c4c",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_100250_0792bd21.jpg": "c8ee6f9b7e2f5dee0dcda4dcdfe3b16bfb684ac014b4f6c78e873aa050233b78",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_102208_c47f8d7d.jpg": "3ab74ee445b976102db5e944f5bc96de5a0229d196bb4bec51219cad6092e787",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_103948_9764d7f6.jpg": "1b7d2529d8c472afdb25b319925af5b846be94cc628ba14e2a1c57d017a73eae",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_105405_58e34ed5.jpg": "31e472f5696eef1a127693d2c1baba23967c5d57c0752d8da5913e9857bdb7d8",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_140725_8098e7df.jpg": "b5443dbfedda531639fbe5765291e6d0f23e5bf1b239ed35a389b315f0e1fe49",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_142203_79962ad6.jpg": "840f0b2d8523f8e41623c6d3c6f4e14c2c476363f60857737124450e72fe370e",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_143641_c16f1369.jpg": "a2f8820fac83a9f8a31b4dd003353b993762b94efc48235e586d32ec62f3cfc3",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_145333_7e949eb7.jpg": "f0ce7cc3059e4269e6005d4bc66983b875dcc8bf49c011b30d951ba90ad59d4f",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_150432_2b16859e.jpg": "1bbbd8b3c029a3a247c05112c4785e69622c3a4062ce1f74d3c3e0eda3ed2aa7",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_151435_d48b44f6.jpg": "14fc11063e4163b79e4b4e4afb906afd566af4cde4bc78391fe9ac712de5d964",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_152629_6096cde4.jpg": "b519da51f0df3d574bd5c9eee522b4b08608174147d9493e52afd9d866774cfc",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_153921_0f9abe59.jpg": "f3af8335f7108b1885e87959cc658231d7b73810e4743d9597ac4eea497e05db",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_155214_5228c308.jpg": "747329bd9ac8c73647e2a70b933d1b6255005ddcdd5167977123b6202b109034",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_160806_e24ea4d0.jpg": "b65ed3f33d8e778ea75a52ec659d6d20e013e219ec25e90e12efae931bab299d",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_162615_088fc7ee.jpg": "06f2219ad70edbf63054191b590af464f0f1483e3fb0cb8fcdd8ec2aa725ec98",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_163839_786890da.jpg": "22fe60cf1eb0315d79c9f156b8751d9aa174e32890f3dc4448f8df10d68dfaa8",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_164849_1ec387f2.jpg": "2d299bc27106d789852878dba178ad9e2fbe383d1664d02374f98c0040150275",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261117_164736_5f0c831f.jpg": "48ef4965986bd5199ca52945e56d4802f2b3f157a7f6d212a14952dab002d893",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-1.jpg": "ec9597db851585256f62d39efd944e21685dd6b104aa09889f5b983a9fbfd40f",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-2.jpg": "cb79ec5cfff56f1e2cd5944973b61debf3543c2bf442d68b1971e54632dd514f",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-3.jpg": "550f80d1f9b6c6269336aba2a0e857a1de3f36a6da5a244029600290f2146288",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-4.jpg": "e7179ee2fe94351e4d99e0de82b1b29e04600e52d3209207769d2701004d80f3",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-5.jpg": "d890e1fcc2c8d58f495d46812506fa3cf7913b86634ef0ba532e13097dbfa396",
+    "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/grid-6.jpg": "81d9b99b16bab4607c188d77edbf90684b4095f8da56a80ff199f1ce3fd6bbc5"
+  },
+  "measurements": [
+    {
+      "wall_seconds": 4.1140278,
+      "sample_count": 4,
+      "sheet_bytes": 336512,
+      "manifest_path": "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/samples.json",
+      "manifest_sha256": "2a0fa7c26b632d944a0261acce09eb9835bbbcec502f65395aacde92075e7963"
+    },
+    {
+      "wall_seconds": 4.4020402,
+      "sample_count": 23,
+      "sheet_bytes": 1677310,
+      "manifest_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/samples.json",
+      "manifest_sha256": "3d3eec3a4175fece5749f8d549d2e4a711b338912ebfbfb840276b63425fcb78"
+    }
+  ],
+  "summary": {
+    "recordings_sampled": 27,
+    "paired_sample_positions": 81,
+    "wall_seconds": 8.516068,
+    "sheet_bytes": 2013822,
+    "nov25_missing_inside_at_all_samples": 26,
+    "nov25_classroom_view_present": 0,
+    "control_classroom_view_present": 1,
+    "nov25_nominal_seconds": 7800.20929,
+    "new_truth_crossings": 0,
+    "new_negative_minutes": 0,
+    "new_hard_negative_minutes": 0,
+    "new_attended_days": 0
+  },
+  "sessions": [
+    {
+      "session_id": "20261125_080449_0921d033",
+      "sampled": true,
+      "source_frames": 4481,
+      "sample_frames": [
+        0,
+        2240,
+        4479
+      ],
+      "manifest_sha256": "041378552531827adc45ab6398774786f0658e830238d8cf4023484190f339d3",
+      "source_stats": {
+        "outside": {
+          "bytes": 19042511,
+          "mtime_ns": 1795568989144979551
+        },
+        "inside": {
+          "bytes": 4040917,
+          "mtime_ns": 1795568989144979551
+        }
+      },
+      "sheet_sha256": "9c6b592c47aa3ac5284ec9651556fa95dcc65c360f7071e0a8b2bb8987e97bae",
+      "sheet_bytes": 84069,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_080449_0921d033.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_081912_a0e19b2c",
+      "sampled": true,
+      "source_frames": 4484,
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "manifest_sha256": "eff13ccea0e3176fb66ac1f219bf50f1c89a69e63ae83b5a1ef23b347f984d2e",
+      "source_stats": {
+        "outside": {
+          "bytes": 19997249,
+          "mtime_ns": 1795569852145455162
+        },
+        "inside": {
+          "bytes": 4016216,
+          "mtime_ns": 1795569852145455162
+        }
+      },
+      "sheet_sha256": "70acf78c7b66e821f06af4e53d2849e128d58f1cf6bf611084e31b8cf18ccbaf",
+      "sheet_bytes": 84284,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_081912_a0e19b2c.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_083457_ba4f9ef7",
+      "sampled": true,
+      "source_frames": 4484,
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "manifest_sha256": "65a28afb3c1f06c46d8a55fc4291f914ef2e3e7afc3936207367e2ab77bd377a",
+      "source_stats": {
+        "outside": {
+          "bytes": 18852596,
+          "mtime_ns": 1795570797813423918
+        },
+        "inside": {
+          "bytes": 3962432,
+          "mtime_ns": 1795570797813423918
+        }
+      },
+      "sheet_sha256": "c8deaa6b5bf98b9ca1312ca036452a0adcf6cd6d1f39432a39f5308225403173",
+      "sheet_bytes": 84236,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_083457_ba4f9ef7.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_084654_45dbb245",
+      "sampled": true,
+      "source_frames": 4488,
+      "sample_frames": [
+        0,
+        2244,
+        4486
+      ],
+      "manifest_sha256": "fec9a72525e9e3ab1f3b01d76a19a039f23a97aefdf9c566d48e31f1b20fc523",
+      "source_stats": {
+        "outside": {
+          "bytes": 19511504,
+          "mtime_ns": 1795571514017108238
+        },
+        "inside": {
+          "bytes": 3888674,
+          "mtime_ns": 1795571514017108238
+        }
+      },
+      "sheet_sha256": "358b5206a82be9bfe53f1e7c05309c6aa28180a3c48e22dbf1db24e6b790eadb",
+      "sheet_bytes": 83923,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/8da9c2c8e8354c099f3f4b9e52d2739f/20261125_084654_45dbb245.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_085805_0c387226",
+      "sampled": true,
+      "source_frames": 4486,
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "manifest_sha256": "b4ea9c4fe11f740f4862628b49d81bc5f8d4875082fe58897b1d658aecee6b3c",
+      "source_stats": {
+        "outside": {
+          "bytes": 19555879,
+          "mtime_ns": 1795572185322079775
+        },
+        "inside": {
+          "bytes": 3871817,
+          "mtime_ns": 1795572185322079775
+        }
+      },
+      "sheet_sha256": "e2bfc21e28fa3e306893c1cda7b245aa3c00e597920e8c77519815f24801df72",
+      "sheet_bytes": 84450,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_085805_0c387226.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_091154_5a660ed8",
+      "sampled": true,
+      "source_frames": 4485,
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "manifest_sha256": "9014ec669829aa19164277d60e70c6048832eacc13da47f0577631975ae0c4cc",
+      "source_stats": {
+        "outside": {
+          "bytes": 20974912,
+          "mtime_ns": 1795573014277384180
+        },
+        "inside": {
+          "bytes": 3852285,
+          "mtime_ns": 1795573014277384180
+        }
+      },
+      "sheet_sha256": "a78a05ed2248f14a0b10616256a9d6cd7217254a2edee7f112cdef1f552059eb",
+      "sheet_bytes": 84612,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_091154_5a660ed8.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_093033_d0e41d94",
+      "sampled": true,
+      "source_frames": 4486,
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "manifest_sha256": "314f742161c19efb40c89ade747ce8370f7c3c349733b6ca9dd44fadaeff43ad",
+      "source_stats": {
+        "outside": {
+          "bytes": 20222104,
+          "mtime_ns": 1795574133948317353
+        },
+        "inside": {
+          "bytes": 3909500,
+          "mtime_ns": 1795574133948317353
+        }
+      },
+      "sheet_sha256": "76b9dac905210376f7919b78c6ffbb2fea05773db98091cab1ed6db531d69c2b",
+      "sheet_bytes": 85048,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_093033_d0e41d94.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_094118_a5898543",
+      "sampled": true,
+      "source_frames": 4484,
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "manifest_sha256": "465d0f2eb503d899da45bfd69e9955e571782e9302395843d52464a76b497740",
+      "source_stats": {
+        "outside": {
+          "bytes": 20728756,
+          "mtime_ns": 1795574778751604532
+        },
+        "inside": {
+          "bytes": 3912108,
+          "mtime_ns": 1795574778751604532
+        }
+      },
+      "sheet_sha256": "346630a07a0f5c3ccaa44a765a744a4c697d27cad3b23241bfad558cbd5126da",
+      "sheet_bytes": 85161,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_094118_a5898543.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_095128_e2364ae4",
+      "sampled": true,
+      "source_frames": 4485,
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "manifest_sha256": "3ec4fa12aad150dfaeb648967f3ebc23db982d2d873b69aac572aa74c7a51de2",
+      "source_stats": {
+        "outside": {
+          "bytes": 21294106,
+          "mtime_ns": 1795575388741657948
+        },
+        "inside": {
+          "bytes": 3912689,
+          "mtime_ns": 1795575388741657948
+        }
+      },
+      "sheet_sha256": "82dcc0c3f67de6361f090bf4dc4a3baa1e6624b06a4c58785239b763f0e30c4c",
+      "sheet_bytes": 85207,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_095128_e2364ae4.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_100250_0792bd21",
+      "sampled": true,
+      "source_frames": 4486,
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "manifest_sha256": "585e984fbff09222a9e74d9eb8d1f34d6787d981135219e4f9ca4368cfa09ea3",
+      "source_stats": {
+        "outside": {
+          "bytes": 23379263,
+          "mtime_ns": 1795576070542707943
+        },
+        "inside": {
+          "bytes": 3866472,
+          "mtime_ns": 1795576070542707943
+        }
+      },
+      "sheet_sha256": "c8ee6f9b7e2f5dee0dcda4dcdfe3b16bfb684ac014b4f6c78e873aa050233b78",
+      "sheet_bytes": 85149,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_100250_0792bd21.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_102208_c47f8d7d",
+      "sampled": true,
+      "source_frames": 4485,
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "manifest_sha256": "9193d453425cda89c1cb33e6e6fed96c1e6e76c35cba25ce6cda712bc1b15c5f",
+      "source_stats": {
+        "outside": {
+          "bytes": 19763179,
+          "mtime_ns": 1795577229012435232
+        },
+        "inside": {
+          "bytes": 3846818,
+          "mtime_ns": 1795577229012435232
+        }
+      },
+      "sheet_sha256": "3ab74ee445b976102db5e944f5bc96de5a0229d196bb4bec51219cad6092e787",
+      "sheet_bytes": 85127,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_102208_c47f8d7d.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_103948_9764d7f6",
+      "sampled": true,
+      "source_frames": 4483,
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "manifest_sha256": "5053affabd9809f9b5f67df1e3b996adfbc06d1ad3b9cf3d087ae28263cdfb85",
+      "source_stats": {
+        "outside": {
+          "bytes": 21621920,
+          "mtime_ns": 1795578288326471429
+        },
+        "inside": {
+          "bytes": 3839652,
+          "mtime_ns": 1795578288326471429
+        }
+      },
+      "sheet_sha256": "1b7d2529d8c472afdb25b319925af5b846be94cc628ba14e2a1c57d017a73eae",
+      "sheet_bytes": 85070,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_103948_9764d7f6.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_105405_58e34ed5",
+      "sampled": true,
+      "source_frames": 4486,
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "manifest_sha256": "0d45a37245a316f594fa8ffe597a17e311f38d2689b0b9bf2fbe13567a65cef2",
+      "source_stats": {
+        "outside": {
+          "bytes": 19720246,
+          "mtime_ns": 1795579145314826693
+        },
+        "inside": {
+          "bytes": 3919297,
+          "mtime_ns": 1795579145314826693
+        }
+      },
+      "sheet_sha256": "31e472f5696eef1a127693d2c1baba23967c5d57c0752d8da5913e9857bdb7d8",
+      "sheet_bytes": 85198,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_105405_58e34ed5.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_140725_8098e7df",
+      "sampled": true,
+      "source_frames": 4487,
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "manifest_sha256": "46d6db809d9c4da5056eecb718fa3d99fb58be8541c6677fbb97f2ac3039c495",
+      "source_stats": {
+        "outside": {
+          "bytes": 3221883,
+          "mtime_ns": 1795590745216465570
+        },
+        "inside": {
+          "bytes": 3823518,
+          "mtime_ns": 1795590745212465401
+        }
+      },
+      "sheet_sha256": "b5443dbfedda531639fbe5765291e6d0f23e5bf1b239ed35a389b315f0e1fe49",
+      "sheet_bytes": 62807,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_140725_8098e7df.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_142203_79962ad6",
+      "sampled": true,
+      "source_frames": 4483,
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "manifest_sha256": "4908c8866fa3431960b5a7d975b6b4a74442499a34359dc60d405efb0e5cbe80",
+      "source_stats": {
+        "outside": {
+          "bytes": 3030949,
+          "mtime_ns": 1795591623177983260
+        },
+        "inside": {
+          "bytes": 3771477,
+          "mtime_ns": 1795591623177983260
+        }
+      },
+      "sheet_sha256": "840f0b2d8523f8e41623c6d3c6f4e14c2c476363f60857737124450e72fe370e",
+      "sheet_bytes": 62338,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_142203_79962ad6.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_143641_c16f1369",
+      "sampled": true,
+      "source_frames": 4484,
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "manifest_sha256": "630f1acb07d7d28c35404dbcab094d2fd584f10d60b6b915a029fb909a99d0e5",
+      "source_stats": {
+        "outside": {
+          "bytes": 3790452,
+          "mtime_ns": 1795592501391700899
+        },
+        "inside": {
+          "bytes": 4187131,
+          "mtime_ns": 1795592501391700899
+        }
+      },
+      "sheet_sha256": "a2f8820fac83a9f8a31b4dd003353b993762b94efc48235e586d32ec62f3cfc3",
+      "sheet_bytes": 62077,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_143641_c16f1369.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_145333_7e949eb7",
+      "sampled": true,
+      "source_frames": 4484,
+      "sample_frames": [
+        0,
+        2242,
+        4482
+      ],
+      "manifest_sha256": "3cc6f7b845959d406b26599b08d1255b376c5518c7df38ec1f2ed04d905cdfc0",
+      "source_stats": {
+        "outside": {
+          "bytes": 3771341,
+          "mtime_ns": 1795593513811107320
+        },
+        "inside": {
+          "bytes": 4567429,
+          "mtime_ns": 1795593513811107320
+        }
+      },
+      "sheet_sha256": "f0ce7cc3059e4269e6005d4bc66983b875dcc8bf49c011b30d951ba90ad59d4f",
+      "sheet_bytes": 64077,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_145333_7e949eb7.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_150432_2b16859e",
+      "sampled": true,
+      "source_frames": 4485,
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "manifest_sha256": "b35043c0a64d0021675fcc57669a976dd8d7627f92c03d50286291a272e83ee1",
+      "source_stats": {
+        "outside": {
+          "bytes": 3770199,
+          "mtime_ns": 1795594172196111626
+        },
+        "inside": {
+          "bytes": 3894096,
+          "mtime_ns": 1795594172196111626
+        }
+      },
+      "sheet_sha256": "1bbbd8b3c029a3a247c05112c4785e69622c3a4062ce1f74d3c3e0eda3ed2aa7",
+      "sheet_bytes": 64957,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_150432_2b16859e.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_151435_d48b44f6",
+      "sampled": true,
+      "source_frames": 4487,
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "manifest_sha256": "9cda94cf327d500ca2dd402fc2217c5720cd0470f6099c6aeeae53e2054c1a47",
+      "source_stats": {
+        "outside": {
+          "bytes": 5119441,
+          "mtime_ns": 1795594775678169844
+        },
+        "inside": {
+          "bytes": 4648829,
+          "mtime_ns": 1795594775678169844
+        }
+      },
+      "sheet_sha256": "14fc11063e4163b79e4b4e4afb906afd566af4cde4bc78391fe9ac712de5d964",
+      "sheet_bytes": 56643,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_151435_d48b44f6.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_152629_6096cde4",
+      "sampled": true,
+      "source_frames": 4482,
+      "sample_frames": [
+        0,
+        2241,
+        4480
+      ],
+      "manifest_sha256": "b20793d8a4e1c394e3d09e866ec7fd1d7c6c9b3a9962933430312eeeb9a4eb55",
+      "source_stats": {
+        "outside": {
+          "bytes": 4688222,
+          "mtime_ns": 1795595489516665766
+        },
+        "inside": {
+          "bytes": 3695003,
+          "mtime_ns": 1795595489516665766
+        }
+      },
+      "sheet_sha256": "b519da51f0df3d574bd5c9eee522b4b08608174147d9493e52afd9d866774cfc",
+      "sheet_bytes": 68160,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_152629_6096cde4.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_153921_0f9abe59",
+      "sampled": true,
+      "source_frames": 4489,
+      "sample_frames": [
+        0,
+        2244,
+        4487
+      ],
+      "manifest_sha256": "8c26bdeb8c59bede63b8928236f9ad39ffa1145ddfb83109a3dc2f7f2f9e8859",
+      "source_stats": {
+        "outside": {
+          "bytes": 5127814,
+          "mtime_ns": 1795596261280270491
+        },
+        "inside": {
+          "bytes": 3750818,
+          "mtime_ns": 1795596261280270491
+        }
+      },
+      "sheet_sha256": "f3af8335f7108b1885e87959cc658231d7b73810e4743d9597ac4eea497e05db",
+      "sheet_bytes": 66450,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_153921_0f9abe59.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_155214_5228c308",
+      "sampled": true,
+      "source_frames": 4485,
+      "sample_frames": [
+        0,
+        2242,
+        4483
+      ],
+      "manifest_sha256": "0723ea85d061b7d31e8cfc821bdad901462ce0f492f0ff27373edb805b76c51b",
+      "source_stats": {
+        "outside": {
+          "bytes": 4749109,
+          "mtime_ns": 1795597034744839422
+        },
+        "inside": {
+          "bytes": 3197002,
+          "mtime_ns": 1795597034744839422
+        }
+      },
+      "sheet_sha256": "747329bd9ac8c73647e2a70b933d1b6255005ddcdd5167977123b6202b109034",
+      "sheet_bytes": 66038,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_155214_5228c308.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_160806_e24ea4d0",
+      "sampled": true,
+      "source_frames": 4483,
+      "sample_frames": [
+        0,
+        2241,
+        4481
+      ],
+      "manifest_sha256": "0827a5a5d5038ffc17efcdb1f8260b18623d7c96abd6707fdb14d1f0816daa85",
+      "source_stats": {
+        "outside": {
+          "bytes": 4413241,
+          "mtime_ns": 1795597986665222094
+        },
+        "inside": {
+          "bytes": 3411034,
+          "mtime_ns": 1795597986665222094
+        }
+      },
+      "sheet_sha256": "b65ed3f33d8e778ea75a52ec659d6d20e013e219ec25e90e12efae931bab299d",
+      "sheet_bytes": 65292,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_160806_e24ea4d0.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_162615_088fc7ee",
+      "sampled": true,
+      "source_frames": 4486,
+      "sample_frames": [
+        0,
+        2243,
+        4484
+      ],
+      "manifest_sha256": "e6d67fc957a37e18747629292c7e18ea4ce2727347419dca607100a3c18880db",
+      "source_stats": {
+        "outside": {
+          "bytes": 3837813,
+          "mtime_ns": 1795599075815468566
+        },
+        "inside": {
+          "bytes": 3594913,
+          "mtime_ns": 1795599075815468566
+        }
+      },
+      "sheet_sha256": "06f2219ad70edbf63054191b590af464f0f1483e3fb0cb8fcdd8ec2aa725ec98",
+      "sheet_bytes": 65624,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_162615_088fc7ee.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_163839_786890da",
+      "sampled": true,
+      "source_frames": 4487,
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "manifest_sha256": "561e53ef9c8549857c2f1fb1c94076bd9176aa944f4c0a72dc3ffd9c703f89e7",
+      "source_stats": {
+        "outside": {
+          "bytes": 3549420,
+          "mtime_ns": 1795599819735749040
+        },
+        "inside": {
+          "bytes": 3551332,
+          "mtime_ns": 1795599819735749040
+        }
+      },
+      "sheet_sha256": "22fe60cf1eb0315d79c9f156b8751d9aa174e32890f3dc4448f8df10d68dfaa8",
+      "sheet_bytes": 65155,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_163839_786890da.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261125_164849_1ec387f2",
+      "sampled": true,
+      "source_frames": 4487,
+      "sample_frames": [
+        0,
+        2243,
+        4485
+      ],
+      "manifest_sha256": "96e13f574b14b635972b2a8d0599b7350cba6bb792ace88b4ad6e3c91543647c",
+      "source_stats": {
+        "outside": {
+          "bytes": 3284750,
+          "mtime_ns": 1795600429482435426
+        },
+        "inside": {
+          "bytes": 3456264,
+          "mtime_ns": 1795600429482435426
+        }
+      },
+      "sheet_sha256": "2d299bc27106d789852878dba178ad9e2fbe383d1664d02374f98c0040150275",
+      "sheet_bytes": 64196,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261125_164849_1ec387f2.jpg",
+      "visual_geometry_at_three_samples": "inside_view_missing_at_all_samples",
+      "disposition": "full_review_deferred_pending_usable_geometry"
+    },
+    {
+      "session_id": "20261117_164736_5f0c831f",
+      "sampled": true,
+      "source_frames": 1688,
+      "sample_frames": [
+        0,
+        844,
+        1686
+      ],
+      "manifest_sha256": "45d87485b3cd84273544d85a44855083bc56f5a14625bc74db1cea719c101764",
+      "source_stats": {
+        "outside": {
+          "bytes": 2080243,
+          "mtime_ns": 1794908965040564314
+        },
+        "inside": {
+          "bytes": 2746028,
+          "mtime_ns": 1794908965040564314
+        }
+      },
+      "sheet_sha256": "48ef4965986bd5199ca52945e56d4802f2b3f157a7f6d212a14952dab002d893",
+      "sheet_bytes": 78474,
+      "sheet_path": "pipeline/passage/review/output/geometry-samples/a1e2960eeaad4810b0152cbc2f8ef2a5/20261117_164736_5f0c831f.jpg",
+      "visual_geometry_at_three_samples": "classroom_view_present",
+      "disposition": "control_only"
+    }
+  ],
+  "verification": "18 focused and regression tests passed, including actual encoded test videos with exact indices and camera order, unreadable video fails closed, transport hash mismatch rejected, no base64 pixels in returned CLI output, original source-status and save/catalog routes. Both live batches returned all requested IDs in order and exact sheet digests; raw sheets and grids are ignored local review output. First Nov25 result agrees with independent full review; known Nov17 control agrees with previous geometry qualification and full review. No production files, service or retention changes.",
+  "limits": [
+    "Sparse geometry observations, not proof of continuous absence of usable geometry. All 26 remain in original denominator and are deferred, not negatives or deleted from selection. The first full review confirms one session only. No source video SHA, timing-index/cadence qualification, or attendance claim. File stats and manifest digest check source stability during extraction, normal full review and canonical save remain mandatory.",
+    "Measured extraction/transport/cache wall time for two batches; excludes visual inspection and DevSpace overhead. Sheet bytes are JPEG payload, not full network bytes (base64 transport adds overhead). Not a paired speed benchmark against a complete review. OpenCV thread setting limits OpenCV operations, not a measured CPU or service-load guarantee."
+  ],
+  "next_action": "Use source-status and source-geometry on each new clock-frozen cohort. Prioritize normal sampled geometry and independently review all usable spans, preserve bad/mixed/unreadable samples as coverage limits, do not infer full-span truth. Nov25 all 26 currently flagged; seek another clock-frozen date with usable geometry, or inspect suspected changes if evidence warrants. Alert owner to inside-camera view issue; no unauthorized hardware, service or retention changes."
+}

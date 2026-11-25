@@ -818,6 +818,8 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      List all retained sessions for one day using blind metadata, including off-filter footage. Redirect JSON to a local file."
             Write-Host "  .\dev.ps1 jetson passage-review source-status --session ID [--session ID ...]"
             Write-Host "      Check original paired videos and recorder sidecars before independent review; no pixels or predictions opened."
+            Write-Host "  .\dev.ps1 jetson passage-review source-geometry --session ID [--session ID ...]"
+            Write-Host "      Sample three paired raw source positions; save hashed sheets to the protected local review output."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch] [--inspection-fps 1|4|8]"
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
@@ -844,9 +846,9 @@ python jetson/deploy/check_deployment_alignment.py --summary
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
-        if ($reviewAction -eq "source-status") {
+        if ($reviewAction -in @("source-status", "source-geometry")) {
             if ($ForwardArgs.Count -lt 3 -or ($ForwardArgs.Count - 1) % 2 -ne 0) {
-                throw "Usage: passage-review source-status --session ID [--session ID ...]"
+                throw "Usage: passage-review $reviewAction --session ID [--session ID ...]"
             }
             $sourceArgs = @("--root", $recordingArchiveRelative)
             $sourceIds = @()
@@ -858,7 +860,34 @@ python jetson/deploy/check_deployment_alignment.py --summary
                 $sourceIds += $id
                 $sourceArgs += @("--session", $id)
             }
-            Invoke-CurrentRemotePython "pipeline/passage/review/source_readiness.py" $sourceArgs -CaptureOutput
+            if ($reviewAction -eq "source-status") {
+                Invoke-CurrentRemotePython "pipeline/passage/review/source_readiness.py" $sourceArgs -CaptureOutput
+                break
+            }
+            $result = (Invoke-CurrentRemotePython "pipeline/passage/review/source_readiness.py" ($sourceArgs + @("--geometry")) -CaptureOutput | Out-String | ConvertFrom-Json)
+            if ($result.kind -ne "passage_geometry_samples" -or ($result.sessions.session_id -join ",") -ne ($sourceIds -join ",")) {
+                throw "Geometry sample response membership differs."
+            }
+            $localRoot = Join-Path $repoRoot.Path "$passageReviewOutputRelative/geometry-samples/$([guid]::NewGuid().ToString('N'))"
+            New-Item -ItemType Directory -Path $localRoot -Force | Out-Null
+            foreach ($row in $result.sessions) {
+                if (-not $row.sampled) { continue }
+                $data = [Convert]::FromBase64String($row.sheet_base64)
+                $sha = [Security.Cryptography.SHA256]::Create()
+                try { $digest = [BitConverter]::ToString($sha.ComputeHash($data)).Replace("-", "").ToLowerInvariant() }
+                finally { $sha.Dispose() }
+                if ($digest -ne $row.sheet_sha256 -or $data.Length -ne $row.sheet_bytes) {
+                    throw "Geometry sheet bytes differ: $($row.session_id)"
+                }
+                $sheet = Join-Path $localRoot "$($row.session_id).jpg"
+                [IO.File]::WriteAllBytes($sheet, $data)
+                $row.PSObject.Properties.Remove("sheet_base64")
+                $row | Add-Member -NotePropertyName sheet_path -NotePropertyValue $sheet
+            }
+            $result | Add-Member -NotePropertyName cache_dir -NotePropertyValue $localRoot
+            $json = $result | ConvertTo-Json -Depth 10
+            [IO.File]::WriteAllText((Join-Path $localRoot "samples.json"), $json + "`n", [Text.UTF8Encoding]::new($false))
+            Write-Output $json
             break
         }
         if ($reviewAction -eq "catalog") {
