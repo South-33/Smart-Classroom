@@ -1,0 +1,318 @@
+{
+  "kind": "passage_verified_mask_scene_workflow_v1_result",
+  "date": "2026-11-25",
+  "decision": "retain_single_pass_verified_observation_loader",
+  "helper_path": "pipeline/passage/benchmark/verified_mask_scene.py",
+  "helper_sha256": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c",
+  "test_sha256": "b80ebf5febe2057b7a5f0c3b45f1a1701a8dd780664dee1f79d5d215f27a9a38",
+  "focused_tests_passed": 6,
+  "profile": {
+    "scene": [
+      "train-05",
+      "retreat"
+    ],
+    "total_seconds": 3.1143316,
+    "source_rows_calls": 2,
+    "source_rows_seconds": 2.899
+  },
+  "trial_path": "pipeline/passage/benchmark/output/verified-mask-scene-workflow-v1.json",
+  "trial_sha256": "7dedef4c9343585df135be2f28247507b677c28deb4329e1dfc61f3d95f08935",
+  "warm_trial_path": "pipeline/passage/benchmark/output/verified-mask-scene-workflow-v1-warm.json",
+  "warm_trial_sha256": "7cfa0e55bc1331f7610205bb721c573f4b40b4c31fea478b8272517481169cfe",
+  "first_trial": {
+    "kind": "passage_verified_mask_scene_workflow_trial",
+    "bindings": {
+      "freeze_sha256": "0e629488e0ef3ddd3deb2e1870a499c534fb5ed83dcae76da4d8f7c45f2b8325",
+      "prior_result_receipt_sha256": "b6e3da64bf33bce93a6732d018c7b5fc91395ddf6253a975854bbc5903da79d3",
+      "helper_sha256": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c",
+      "old_helper_sha256": "fd6be1205a2967de49788cec5a8f2ff6b7983bdd9aab7d39a153f39b86992a12"
+    },
+    "summary": {
+      "scenes": 6,
+      "historical_seconds": 11.991563800009317,
+      "improved_seconds": 5.604382300007273,
+      "index_seconds": 0.2891553999943426,
+      "observations": 1332,
+      "unknown": 1,
+      "duplicate_actor_ticks": 12,
+      "credited_selected": 1319,
+      "speedup_including_index": 2.034697054708928
+    },
+    "cases": [
+      {
+        "key": [
+          "train-00",
+          "positive"
+        ],
+        "seconds": {
+          "historical": 3.3693534000049112,
+          "improved": 0.1894641000108095
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 171,
+        "unknown": 0,
+        "duplicate_actor_ticks": 0,
+        "credited_selected": 171,
+        "feature_bytes": 26676,
+        "packed_mask_bytes": 1641600,
+        "audit_sha256": "424c97c0d732deb03d253c5d732f63b115026a0de81778fa4f9a0b5997caa522",
+        "checkpoint_sha256": "df295a3e7fe9f192aa61fb23a034fd22265eee4ccaa398cd0f585540fcc1fc3e"
+      },
+      {
+        "key": [
+          "train-05",
+          "retreat"
+        ],
+        "seconds": {
+          "improved": 0.48962740000570193,
+          "historical": 0.23382249999849591
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 177,
+        "unknown": 0,
+        "duplicate_actor_ticks": 3,
+        "credited_selected": 174,
+        "feature_bytes": 27612,
+        "packed_mask_bytes": 1699200,
+        "audit_sha256": "2e45de1675e2e594197dcdfd175a94dcb20f3adf7247acc0232dced892bf2d7c",
+        "checkpoint_sha256": "a03903622d8f0282348b4e5efb75e09e24c8f56ff6048000a483f1afe8f5ac4a"
+      },
+      {
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "seconds": {
+          "historical": 4.99912310000218,
+          "improved": 0.3222576999978628
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 366,
+        "unknown": 0,
+        "duplicate_actor_ticks": 3,
+        "credited_selected": 363,
+        "feature_bytes": 57096,
+        "packed_mask_bytes": 3513600,
+        "audit_sha256": "73ceda48ab76d66ec9eafcc20cb1a8eee95652c1e30a1098b6c7fdb255189682",
+        "checkpoint_sha256": "0dc5a4ae6f55e75baf0b2a23b4b7e3c66b165890bf563b08f74b6b3746419e01"
+      },
+      {
+        "key": [
+          "train-negative-06",
+          "negative"
+        ],
+        "seconds": {
+          "improved": 0.6229475000000093,
+          "historical": 0.367713100000401
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 261,
+        "unknown": 1,
+        "duplicate_actor_ticks": 2,
+        "credited_selected": 258,
+        "feature_bytes": 40716,
+        "packed_mask_bytes": 2505600,
+        "audit_sha256": "1a91b9e17085e9d702f863a054fd550fdfe48bace9110f0765aed58bc88d3158",
+        "checkpoint_sha256": "74363f02d530f45d1cc1bfedefa985d5683a8406fb56529310879a20440dcc7a"
+      },
+      {
+        "key": [
+          "train-31",
+          "positive"
+        ],
+        "seconds": {
+          "historical": 2.6415635000012117,
+          "improved": 0.14848729998630006
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 124,
+        "unknown": 0,
+        "duplicate_actor_ticks": 1,
+        "credited_selected": 123,
+        "feature_bytes": 19344,
+        "packed_mask_bytes": 1190400,
+        "audit_sha256": "3e5dc99932d7056cecd13951250ae9f198c9a596b80a69f4615f392b0aadbaed",
+        "checkpoint_sha256": "5a0d89a1d89c2a689f0901022e9663e463b88ba5d0266e1f0627b6fa770fa3c2"
+      },
+      {
+        "key": [
+          "train-03",
+          "counterflow"
+        ],
+        "seconds": {
+          "improved": 3.83159830000659,
+          "historical": 0.3799882000021171
+        },
+        "exact_ideal_feature_and_truth_parity": true,
+        "observations": 233,
+        "unknown": 0,
+        "duplicate_actor_ticks": 3,
+        "credited_selected": 230,
+        "feature_bytes": 36348,
+        "packed_mask_bytes": 2236800,
+        "audit_sha256": "79f881827c97a3c376c8430fec16fed63bf6be30bd61cf397d9b56a6c50ff425",
+        "checkpoint_sha256": "2bcd4a2bce08ba113ba3c83cf595e3d3e1ea942936f7e9f58ebd6bea5ab0e126"
+      }
+    ],
+    "method": "Six paired consumed training scenes with alternating measurement order, historical build_scene vs one-pass verified raw observations plus all-row shape/angular features and receipt-bound credit; exact ideal feature/target arrays compared to frozen checkpoints. Index construction included once in new total. Single timing per arm; no fit or new accuracy score."
+  },
+  "warm_trial": {
+    "summary": {
+      "scenes": 6,
+      "paired_repetitions": 3,
+      "median_sum_seconds": {
+        "historical": 1.9457245000230614,
+        "improved": 1.2799079999822425
+      },
+      "speedup": 1.5202065305084869,
+      "source_passes_per_scene": {
+        "historical": 2,
+        "improved": 1
+      }
+    },
+    "cases": [
+      {
+        "key": [
+          "train-00",
+          "positive"
+        ],
+        "seconds": {
+          "historical": [
+            0.2174994999950286,
+            0.23194490000605583,
+            0.22986340000352357
+          ],
+          "improved": [
+            0.1491292999999132,
+            0.16564560000551865,
+            0.18530399999872316
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.22986340000352357,
+          "improved": 0.16564560000551865
+        }
+      },
+      {
+        "key": [
+          "train-05",
+          "retreat"
+        ],
+        "seconds": {
+          "historical": [
+            0.31272960000205785,
+            0.2413937000092119,
+            0.24195740000868682
+          ],
+          "improved": [
+            0.2005120999965584,
+            0.15959809999912977,
+            0.16113569999288302
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.24195740000868682,
+          "improved": 0.16113569999288302
+        }
+      },
+      {
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "seconds": {
+          "historical": [
+            0.5004581999965012,
+            0.4772726999945007,
+            0.5043053999979747
+          ],
+          "improved": [
+            0.3337438999878941,
+            0.33492049999767914,
+            0.32984639999631327
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.5004581999965012,
+          "improved": 0.3337438999878941
+        }
+      },
+      {
+        "key": [
+          "train-negative-06",
+          "negative"
+        ],
+        "seconds": {
+          "historical": [
+            0.3594392999948468,
+            0.3582704000000376,
+            0.34137080000073183
+          ],
+          "improved": [
+            0.22775040000851732,
+            0.2677710999996634,
+            0.2273296999919694
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.3582704000000376,
+          "improved": 0.22775040000851732
+        }
+      },
+      {
+        "key": [
+          "train-31",
+          "positive"
+        ],
+        "seconds": {
+          "historical": [
+            0.23132439999608323,
+            0.23870020000322256,
+            0.23348770001030061
+          ],
+          "improved": [
+            0.15032859999337234,
+            0.16880279999168124,
+            0.1479795000050217
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.23348770001030061,
+          "improved": 0.15032859999337234
+        }
+      },
+      {
+        "key": [
+          "train-03",
+          "counterflow"
+        ],
+        "seconds": {
+          "historical": [
+            0.3816874000040116,
+            0.39198869999381714,
+            0.3723502000066219
+          ],
+          "improved": [
+            0.28082919999724254,
+            0.23960440000519156,
+            0.24130379999405704
+          ]
+        },
+        "median_seconds": {
+          "historical": 0.3816874000040116,
+          "improved": 0.24130379999405704
+        }
+      }
+    ],
+    "bindings": {
+      "trial_sha256": "7dedef4c9343585df135be2f28247507b677c28deb4329e1dfc61f3d95f08935",
+      "helper_sha256": "acdea47d0ce56f518780985c586f0d539c132532543c398859b14b2e2c86a28c"
+    },
+    "method": "Explicit warmup of both paths on each same scene, three alternating paired repetitions, sum of per-scene medians. Source verification call count asserted for every timed call. All ideal feature and truth arrays exact. One-time audit index excluded from warm timing; measured separately in first trial."
+  },
+  "interpretation": "The existing credited scene builder hashes source files twice and reads the observation cache twice. New loader verifies original source once and observation/model/producer bindings, retains all packed masks and original stable indices, and allows previously frozen synthetic credit to be read separately by receipt-bound digest. Six scenes reproduce all ideal features and truth exactly while retaining 1332 rows vs 1319 ideal-selected rows (one unknown, 12 duplicate actor-tick rows). Repeated warmed paired tests are 1.52x faster with source passes reduced from 2 to 1 for every measured call. Initial mixed-cache trial 2.03x including one-time index is order-sensitive and not a reliable cold-cache speed claim.",
+  "limits": [
+    "Representative six consumed synthetic scenes; no accuracy run, new source generation or production benchmark. Warm timing excludes 0.289s one-time audit path index; initial trial includes it. Actual filesystem cache state varies.",
+    "No new persistent mask cache or bypass of original byte verification. Reuse packed data in memory within a scene; retain existing source files and exact observation cache. Frozen credit reader requires a digest from an accepted receipt; generate and qualify new truth with existing mask_audit_evidence.evidence, not the frozen reader. Actor credit is synthetic supervision/scoring only, never an anonymous grouping input. Historical helpers and hashes unchanged."
+  ]
+}
