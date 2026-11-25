@@ -1,0 +1,665 @@
+{
+    "kind":  "passage_native_walk_joint_bound_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_walk_only_common_center_calibration",
+    "reason":  "Zero of six joints pass. Only two of twelve fit directions meet the fixed-design identifiability limit. All four hip and all four knee estimates fail the conservative anatomical bounds; the left hip also fails both fit and transfer separation. No pose adjustment or rendering.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-native-walk-joint-bound-v1-freeze-20261126.json",
+    "freeze_sha256":  "e7f75f3664ae28164fccb131ece4d85ffb3046554bd9a255ad102e12ba17ee5a",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/joint-bound-result.json",
+    "result_sha256":  "9a844016b8dfa92f774d045fdbd3717117d62574e2dc3f7e9bb2265d8e27fb27",
+    "helper_revision":  "9168e138e15c0b062d8e51d487856f5933b69115",
+    "helper_sha256":  "a85b4353f3ed1e641ccaf518ae5de295e34e5a559fdfa6b8b0533af105b10763",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  4,
+                         "bound_files":  25
+                     },
+    "joints":  {
+                   "R hip":  {
+                                 "arms":  [
+                                              {
+                                                  "calibration_take":  1,
+                                                  "center_offset_m":  [
+                                                                          -0.05169134756021754,
+                                                                          0.06460992705521823,
+                                                                          0.01684973829236014
+                                                                      ],
+                                                  "rank":  3,
+                                                  "singular_values":  [
+                                                                          0.29115871713605246,
+                                                                          0.28315091127487224,
+                                                                          0.10093871496285196
+                                                                      ],
+                                                  "sensitivity_bound_m":  0.01981400298920044,
+                                                  "identifiable":  true,
+                                                  "anatomy":  {
+                                                                  "medial_m":  0.05360196160577601,
+                                                                  "off_axis_m":  0.06524708023510148,
+                                                                  "width_m":  0.3596194696050099,
+                                                                  "passed":  false
+                                                              },
+                                                  "fit":  {
+                                                              "p95_m":  0.0218133532136869,
+                                                              "max_m":  0.023668236077929124,
+                                                              "rms_m":  0.014952251260837381,
+                                                              "worst_sample":  [
+                                                                                   309,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  false
+                                                          },
+                                                  "transfer":  {
+                                                                   "p95_m":  0.01999747748530611,
+                                                                   "max_m":  0.02296708235677897,
+                                                                   "rms_m":  0.013408011279730412,
+                                                                   "worst_sample":  [
+                                                                                        274,
+                                                                                        0
+                                                                                    ],
+                                                                   "passed":  true
+                                                               },
+                                                  "control_transfer":  {
+                                                                           "p95_m":  0.03440699303463635,
+                                                                           "max_m":  0.03763860778908214,
+                                                                           "rms_m":  0.026091269467435035,
+                                                                           "worst_sample":  [
+                                                                                                303,
+                                                                                                0
+                                                                                            ],
+                                                                           "passed":  false
+                                                                       }
+                                              },
+                                              {
+                                                  "calibration_take":  2,
+                                                  "center_offset_m":  [
+                                                                          -0.026449524491770515,
+                                                                          0.06628319716035436,
+                                                                          0.02339016500077795
+                                                                      ],
+                                                  "rank":  3,
+                                                  "singular_values":  [
+                                                                          0.3099609245651524,
+                                                                          0.3005983876518289,
+                                                                          0.09478439844195206
+                                                                      ],
+                                                  "sensitivity_bound_m":  0.021100518997594752,
+                                                  "identifiable":  false,
+                                                  "anatomy":  {
+                                                                  "medial_m":  0.02886653027492969,
+                                                                  "off_axis_m":  0.06933154275140113,
+                                                                  "width_m":  0.3596194696050099,
+                                                                  "passed":  false
+                                                              },
+                                                  "fit":  {
+                                                              "p95_m":  0.020638747942059936,
+                                                              "max_m":  0.024378399239215608,
+                                                              "rms_m":  0.013156505583255687,
+                                                              "worst_sample":  [
+                                                                                   274,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  false
+                                                          },
+                                                  "transfer":  {
+                                                                   "p95_m":  0.02303353504091653,
+                                                                   "max_m":  0.02487163396567805,
+                                                                   "rms_m":  0.015215811334440773,
+                                                                   "worst_sample":  [
+                                                                                        21,
+                                                                                        0
+                                                                                    ],
+                                                                   "passed":  false
+                                                               },
+                                                  "control_transfer":  {
+                                                                           "p95_m":  0.03301573891299981,
+                                                                           "max_m":  0.03492737556890845,
+                                                                           "rms_m":  0.026877515095636417,
+                                                                           "worst_sample":  [
+                                                                                                21,
+                                                                                                0
+                                                                                            ],
+                                                                           "passed":  false
+                                                                       }
+                                              }
+                                          ],
+                                 "cross_take_center_difference_m":  0.026129038370971705,
+                                 "passed":  false
+                             },
+                   "R knee":  {
+                                  "arms":  [
+                                               {
+                                                   "calibration_take":  1,
+                                                   "center_offset_m":  [
+                                                                           0.06705305635591174,
+                                                                           -0.02615550816260115,
+                                                                           0.004077470490859381
+                                                                       ],
+                                                   "rank":  3,
+                                                   "singular_values":  [
+                                                                           0.41937100218980794,
+                                                                           0.4163901373089487,
+                                                                           0.06256961007720457
+                                                                       ],
+                                                   "sensitivity_bound_m":  0.03196439929116071,
+                                                   "identifiable":  false,
+                                                   "anatomy":  {
+                                                                   "displacement_m":  0.07208917213782387,
+                                                                   "passed":  false
+                                                               },
+                                                   "fit":  {
+                                                               "p95_m":  0.011958372994266664,
+                                                               "max_m":  0.012740138715198778,
+                                                               "rms_m":  0.008470898547803416,
+                                                               "worst_sample":  [
+                                                                                    148,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                                   "transfer":  {
+                                                                    "p95_m":  0.012002411815501395,
+                                                                    "max_m":  0.013426683973835564,
+                                                                    "rms_m":  0.007324303609642216,
+                                                                    "worst_sample":  [
+                                                                                         254,
+                                                                                         0
+                                                                                     ],
+                                                                    "passed":  true
+                                                                },
+                                                   "control_transfer":  {
+                                                                            "p95_m":  0.02354101408595054,
+                                                                            "max_m":  0.025140414131554694,
+                                                                            "rms_m":  0.014741439978583811,
+                                                                            "worst_sample":  [
+                                                                                                 194,
+                                                                                                 0
+                                                                                             ],
+                                                                            "passed":  false
+                                                                        }
+                                               },
+                                               {
+                                                   "calibration_take":  2,
+                                                   "center_offset_m":  [
+                                                                           0.07608979372720226,
+                                                                           -0.02648170481528056,
+                                                                           0.0016239796153835195
+                                                                       ],
+                                                   "rank":  3,
+                                                   "singular_values":  [
+                                                                           0.43448798202251876,
+                                                                           0.4325918852215541,
+                                                                           0.05619679031803932
+                                                                       ],
+                                                   "sensitivity_bound_m":  0.03558922117582211,
+                                                   "identifiable":  false,
+                                                   "anatomy":  {
+                                                                   "displacement_m":  0.08058271966844395,
+                                                                   "passed":  false
+                                                               },
+                                                   "fit":  {
+                                                               "p95_m":  0.011916455485183629,
+                                                               "max_m":  0.013584197558185294,
+                                                               "rms_m":  0.007228827599677758,
+                                                               "worst_sample":  [
+                                                                                    204,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                                   "transfer":  {
+                                                                    "p95_m":  0.01249888517893547,
+                                                                    "max_m":  0.013253727363955498,
+                                                                    "rms_m":  0.00855478248244652,
+                                                                    "worst_sample":  [
+                                                                                         148,
+                                                                                         0
+                                                                                     ],
+                                                                    "passed":  true
+                                                                },
+                                                   "control_transfer":  {
+                                                                            "p95_m":  0.024674171420934178,
+                                                                            "max_m":  0.025918347918229823,
+                                                                            "rms_m":  0.014875434679380094,
+                                                                            "worst_sample":  [
+                                                                                                 209,
+                                                                                                 0
+                                                                                             ],
+                                                                            "passed":  false
+                                                                        }
+                                               }
+                                           ],
+                                  "cross_take_center_difference_m":  0.009369559437345023,
+                                  "passed":  false
+                              },
+                   "R ankle":  {
+                                   "arms":  [
+                                                {
+                                                    "calibration_take":  1,
+                                                    "center_offset_m":  [
+                                                                            0.0003068730717972201,
+                                                                            -0.004853234308758114,
+                                                                            0.017907347758089484
+                                                                        ],
+                                                    "rank":  3,
+                                                    "singular_values":  [
+                                                                            0.16091468778972928,
+                                                                            0.14606034098656867,
+                                                                            0.08809193918876569
+                                                                        ],
+                                                    "sensitivity_bound_m":  0.02270355288370197,
+                                                    "identifiable":  false,
+                                                    "anatomy":  {
+                                                                    "displacement_m":  0.018555892812447843,
+                                                                    "passed":  true
+                                                                },
+                                                    "fit":  {
+                                                                "p95_m":  0.012782225628587931,
+                                                                "max_m":  0.014251785001306864,
+                                                                "rms_m":  0.008605399341999312,
+                                                                "worst_sample":  [
+                                                                                     327,
+                                                                                     0
+                                                                                 ],
+                                                                "passed":  true
+                                                            },
+                                                    "transfer":  {
+                                                                     "p95_m":  0.01268854990260174,
+                                                                     "max_m":  0.013393573561247218,
+                                                                     "rms_m":  0.009072240048422988,
+                                                                     "worst_sample":  [
+                                                                                          200,
+                                                                                          0
+                                                                                      ],
+                                                                     "passed":  true
+                                                                 },
+                                                    "control_transfer":  {
+                                                                             "p95_m":  0.013806825183899866,
+                                                                             "max_m":  0.015715182626675737,
+                                                                             "rms_m":  0.009618833985029461,
+                                                                             "worst_sample":  [
+                                                                                                  200,
+                                                                                                  0
+                                                                                              ],
+                                                                             "passed":  true
+                                                                         }
+                                                },
+                                                {
+                                                    "calibration_take":  2,
+                                                    "center_offset_m":  [
+                                                                            0.012637023753616639,
+                                                                            -0.010948155624483424,
+                                                                            0.014765875023590655
+                                                                        ],
+                                                    "rank":  3,
+                                                    "singular_values":  [
+                                                                            0.16591799832327023,
+                                                                            0.14796906308735192,
+                                                                            0.08875668373597045
+                                                                        ],
+                                                    "sensitivity_bound_m":  0.022533514275381375,
+                                                    "identifiable":  false,
+                                                    "anatomy":  {
+                                                                    "displacement_m":  0.02230667044046864,
+                                                                    "passed":  true
+                                                                },
+                                                    "fit":  {
+                                                                "p95_m":  0.012064977263588895,
+                                                                "max_m":  0.013998974305389569,
+                                                                "rms_m":  0.008961462915222708,
+                                                                "worst_sample":  [
+                                                                                     313,
+                                                                                     0
+                                                                                 ],
+                                                                "passed":  true
+                                                            },
+                                                    "transfer":  {
+                                                                     "p95_m":  0.012667974785406792,
+                                                                     "max_m":  0.014936799335603212,
+                                                                     "rms_m":  0.008719663600911528,
+                                                                     "worst_sample":  [
+                                                                                          325,
+                                                                                          0
+                                                                                      ],
+                                                                     "passed":  true
+                                                                 },
+                                                    "control_transfer":  {
+                                                                             "p95_m":  0.013812486064680107,
+                                                                             "max_m":  0.014291928700351019,
+                                                                             "rms_m":  0.009083467843318463,
+                                                                             "worst_sample":  [
+                                                                                                  327,
+                                                                                                  0
+                                                                                              ],
+                                                                             "passed":  true
+                                                                         }
+                                                }
+                                            ],
+                                   "cross_take_center_difference_m":  0.014108491507700395,
+                                   "passed":  false
+                               },
+                   "L hip":  {
+                                 "arms":  [
+                                              {
+                                                  "calibration_take":  1,
+                                                  "center_offset_m":  [
+                                                                          0.05207551642240732,
+                                                                          0.05608435980864784,
+                                                                          0.012322923030320565
+                                                                      ],
+                                                  "rank":  3,
+                                                  "singular_values":  [
+                                                                          0.28937422650939554,
+                                                                          0.2803833143068985,
+                                                                          0.09237362297409867
+                                                                      ],
+                                                  "sensitivity_bound_m":  0.02165120231952789,
+                                                  "identifiable":  false,
+                                                  "anatomy":  {
+                                                                  "medial_m":  0.050351092255371196,
+                                                                  "off_axis_m":  0.05894011169406274,
+                                                                  "width_m":  0.3596194696050099,
+                                                                  "passed":  false
+                                                              },
+                                                  "fit":  {
+                                                              "p95_m":  0.029973168698468652,
+                                                              "max_m":  0.03344358264616386,
+                                                              "rms_m":  0.017089942718812146,
+                                                              "worst_sample":  [
+                                                                                   77,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  false
+                                                          },
+                                                  "transfer":  {
+                                                                   "p95_m":  0.030886439934562214,
+                                                                   "max_m":  0.032445474458172696,
+                                                                   "rms_m":  0.016434496254749003,
+                                                                   "worst_sample":  [
+                                                                                        61,
+                                                                                        0
+                                                                                    ],
+                                                                   "passed":  false
+                                                               },
+                                                  "control_transfer":  {
+                                                                           "p95_m":  0.03403396185866174,
+                                                                           "max_m":  0.03668717814630154,
+                                                                           "rms_m":  0.024098047895917775,
+                                                                           "worst_sample":  [
+                                                                                                147,
+                                                                                                0
+                                                                                            ],
+                                                                           "passed":  false
+                                                                       }
+                                              },
+                                              {
+                                                  "calibration_take":  2,
+                                                  "center_offset_m":  [
+                                                                          0.041820585077172456,
+                                                                          0.05833975535554531,
+                                                                          0.016457873662259925
+                                                                      ],
+                                                  "rank":  3,
+                                                  "singular_values":  [
+                                                                          0.2777465123302886,
+                                                                          0.26041818162328945,
+                                                                          0.10613277462693453
+                                                                      ],
+                                                  "sensitivity_bound_m":  0.018844320305675274,
+                                                  "identifiable":  true,
+                                                  "anatomy":  {
+                                                                  "medial_m":  0.03981721566046966,
+                                                                  "off_axis_m":  0.06195110437815016,
+                                                                  "width_m":  0.3596194696050099,
+                                                                  "passed":  false
+                                                              },
+                                                  "fit":  {
+                                                              "p95_m":  0.030146047436019355,
+                                                              "max_m":  0.03181267305782584,
+                                                              "rms_m":  0.016381709675333957,
+                                                              "worst_sample":  [
+                                                                                   61,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  false
+                                                          },
+                                                  "transfer":  {
+                                                                   "p95_m":  0.02982353538473815,
+                                                                   "max_m":  0.033000643063135826,
+                                                                   "rms_m":  0.017128124455939135,
+                                                                   "worst_sample":  [
+                                                                                        77,
+                                                                                        0
+                                                                                    ],
+                                                                   "passed":  false
+                                                               },
+                                                  "control_transfer":  {
+                                                                           "p95_m":  0.035552796514604926,
+                                                                           "max_m":  0.03657559135221896,
+                                                                           "rms_m":  0.025347332505584217,
+                                                                           "worst_sample":  [
+                                                                                                148,
+                                                                                                0
+                                                                                            ],
+                                                                           "passed":  false
+                                                                       }
+                                              }
+                                          ],
+                                 "cross_take_center_difference_m":  0.01128486786351622,
+                                 "passed":  false
+                             },
+                   "L knee":  {
+                                  "arms":  [
+                                               {
+                                                   "calibration_take":  1,
+                                                   "center_offset_m":  [
+                                                                           -0.03177509499302916,
+                                                                           -0.034116683777874385,
+                                                                           -0.0056788142629318195
+                                                                       ],
+                                                   "rank":  3,
+                                                   "singular_values":  [
+                                                                           0.5446652362955515,
+                                                                           0.5394641299946412,
+                                                                           0.08515824880107596
+                                                                       ],
+                                                   "sensitivity_bound_m":  0.023485687272314253,
+                                                   "identifiable":  false,
+                                                   "anatomy":  {
+                                                                   "displacement_m":  0.04696651685241713,
+                                                                   "passed":  false
+                                                               },
+                                                   "fit":  {
+                                                               "p95_m":  0.019687550460841214,
+                                                               "max_m":  0.023242831688266623,
+                                                               "rms_m":  0.011693458019933487,
+                                                               "worst_sample":  [
+                                                                                    142,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                                   "transfer":  {
+                                                                    "p95_m":  0.01899864257856851,
+                                                                    "max_m":  0.02195548179119003,
+                                                                    "rms_m":  0.011560267203730202,
+                                                                    "worst_sample":  [
+                                                                                         132,
+                                                                                         0
+                                                                                     ],
+                                                                    "passed":  true
+                                                                },
+                                                   "control_transfer":  {
+                                                                            "p95_m":  0.024149360560716215,
+                                                                            "max_m":  0.02587235212971438,
+                                                                            "rms_m":  0.018321264180969035,
+                                                                            "worst_sample":  [
+                                                                                                 63,
+                                                                                                 0
+                                                                                             ],
+                                                                            "passed":  false
+                                                                        }
+                                               },
+                                               {
+                                                   "calibration_take":  2,
+                                                   "center_offset_m":  [
+                                                                           -0.01736617984703087,
+                                                                           -0.03059380734170236,
+                                                                           -0.001845986398311239
+                                                                       ],
+                                                   "rank":  3,
+                                                   "singular_values":  [
+                                                                           0.5275930603747591,
+                                                                           0.5236361591232566,
+                                                                           0.07495549499948796
+                                                                       ],
+                                                   "sensitivity_bound_m":  0.02668250006238585,
+                                                   "identifiable":  false,
+                                                   "anatomy":  {
+                                                                   "displacement_m":  0.03522744549244768,
+                                                                   "passed":  false
+                                                               },
+                                                   "fit":  {
+                                                               "p95_m":  0.01948694657809415,
+                                                               "max_m":  0.022760077990344938,
+                                                               "rms_m":  0.011409953016727132,
+                                                               "worst_sample":  [
+                                                                                    131,
+                                                                                    0
+                                                                                ],
+                                                               "passed":  true
+                                                           },
+                                                   "transfer":  {
+                                                                    "p95_m":  0.02016765983569971,
+                                                                    "max_m":  0.024030277955464488,
+                                                                    "rms_m":  0.011812317181900652,
+                                                                    "worst_sample":  [
+                                                                                         142,
+                                                                                         0
+                                                                                     ],
+                                                                    "passed":  false
+                                                                },
+                                                   "control_transfer":  {
+                                                                            "p95_m":  0.024365139228078158,
+                                                                            "max_m":  0.025873518939956767,
+                                                                            "rms_m":  0.01897847024508499,
+                                                                            "worst_sample":  [
+                                                                                                 172,
+                                                                                                 0
+                                                                                             ],
+                                                                            "passed":  false
+                                                                        }
+                                               }
+                                           ],
+                                  "cross_take_center_difference_m":  0.015320511202597876,
+                                  "passed":  false
+                              },
+                   "L ankle":  {
+                                   "arms":  [
+                                                {
+                                                    "calibration_take":  1,
+                                                    "center_offset_m":  [
+                                                                            0.005374488282468837,
+                                                                            -0.00923079226962123,
+                                                                            0.002271613783570575
+                                                                        ],
+                                                    "rank":  3,
+                                                    "singular_values":  [
+                                                                            0.1901628589548349,
+                                                                            0.1765963855678293,
+                                                                            0.0865186609731418
+                                                                        ],
+                                                    "sensitivity_bound_m":  0.023116400294508312,
+                                                    "identifiable":  false,
+                                                    "anatomy":  {
+                                                                    "displacement_m":  0.010920296672023233,
+                                                                    "passed":  true
+                                                                },
+                                                    "fit":  {
+                                                                "p95_m":  0.006935127087069999,
+                                                                "max_m":  0.010012186255223763,
+                                                                "rms_m":  0.005119770603049382,
+                                                                "worst_sample":  [
+                                                                                     318,
+                                                                                     0
+                                                                                 ],
+                                                                "passed":  true
+                                                            },
+                                                    "transfer":  {
+                                                                     "p95_m":  0.006547009194883094,
+                                                                     "max_m":  0.007610138038967341,
+                                                                     "rms_m":  0.004679639927393659,
+                                                                     "worst_sample":  [
+                                                                                          40,
+                                                                                          0
+                                                                                      ],
+                                                                     "passed":  true
+                                                                 },
+                                                    "control_transfer":  {
+                                                                             "p95_m":  0.008244793431808825,
+                                                                             "max_m":  0.010537910203803312,
+                                                                             "rms_m":  0.005081587424081733,
+                                                                             "worst_sample":  [
+                                                                                                  40,
+                                                                                                  0
+                                                                                              ],
+                                                                             "passed":  true
+                                                                         }
+                                                },
+                                                {
+                                                    "calibration_take":  2,
+                                                    "center_offset_m":  [
+                                                                            0.007145633181474376,
+                                                                            -0.00767390755341385,
+                                                                            0.0033289882558784067
+                                                                        ],
+                                                    "rank":  3,
+                                                    "singular_values":  [
+                                                                            0.195437229383435,
+                                                                            0.18456648943792248,
+                                                                            0.07898669071844841
+                                                                        ],
+                                                    "sensitivity_bound_m":  0.02532072152673277,
+                                                    "identifiable":  false,
+                                                    "anatomy":  {
+                                                                    "displacement_m":  0.011001413250592222,
+                                                                    "passed":  true
+                                                                },
+                                                    "fit":  {
+                                                                "p95_m":  0.006425117984491807,
+                                                                "max_m":  0.007731563552272372,
+                                                                "rms_m":  0.004674066948279601,
+                                                                "worst_sample":  [
+                                                                                     40,
+                                                                                     0
+                                                                                 ],
+                                                                "passed":  true
+                                                            },
+                                                    "transfer":  {
+                                                                     "p95_m":  0.007055360734308875,
+                                                                     "max_m":  0.010073029937985714,
+                                                                     "rms_m":  0.005125689753395262,
+                                                                     "worst_sample":  [
+                                                                                          318,
+                                                                                          0
+                                                                                      ],
+                                                                     "passed":  true
+                                                                 },
+                                                    "control_transfer":  {
+                                                                             "p95_m":  0.007740064486403209,
+                                                                             "max_m":  0.011669106825403126,
+                                                                             "rms_m":  0.005497529017650916,
+                                                                             "worst_sample":  [
+                                                                                                  317,
+                                                                                                  0
+                                                                                              ],
+                                                                             "passed":  true
+                                                                         }
+                                                }
+                                            ],
+                                   "cross_take_center_difference_m":  0.0025843538936302316,
+                                   "passed":  false
+                               }
+               },
+    "next":  "Close walk-only common-anchor fitting on these two takes. Prefer a new measured source with broader motion or calibrated model. Candidate: Alizadeh Noghani et al. 2025 doi:10.1038/s41597-025-06227-7; data doi:10.7274/28689221, 57 markers static, six instrumented plates, stride, turn with documented per-foot plate sequence, reach and sustained stance/sitting tasks. Processed markers are gap-filled and 6Hz filtered; published static model residual 36-47mm RMS, 91-113mm max, so do not assume calibrated model is adequate. Inspect repository license, bounded download and actual native data before freezing selection; turn in place may not produce sufficient approach/retreat displacement. Alternative Lavikainen et al. 2024 doi:10.1016/j.dib.2024.110841 includes functional lower-limb calibration, force and walking; upper body coverage and actual archive access unverified. No source bytes acquired.",
+    "limits":  "Consumed same-subject takes, engineering anatomy bounds and deterministic RHS sensitivity, not independent clinical calibration or blind evidence. No real predictions, P065 scores, new rendered scenes or training. A different independently calibrated model is not ruled out."
+}
