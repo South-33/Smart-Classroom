@@ -1,0 +1,185 @@
+{
+  "kind": "passage_transfer_feasibility_v1_result",
+  "date": "2026-11-25",
+  "decision": "pairwise_physical_feasibility_not_unique_association_but_separates_role_changes",
+  "freeze_sha256": "56fe0749f8c607844e35d1f1e5561bf337b07478a6b41cdd5d2459b69173badb",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/v1/result.json",
+  "result_sha256": "6cdd0feb1bac77df92a9dbebc43068d3594a24dea8c28c1acacfa2331b54a5c5",
+  "helper_revision": "c6134a5c",
+  "scope": "Nine previously consumed synthetic scenes: five time-only misassociation confusers and four remaining bearing-history link defects (two counterflow substitutions, one retreat, one standalone negative). No fresh validation, real footage predictions, model fit or threshold tuning.",
+  "summary": {
+    "True": {
+      "edges": 18,
+      "desired": 14,
+      "no_cross": 4,
+      "both": 0
+    },
+    "False": {
+      "edges": 12,
+      "desired": 10,
+      "no_cross": 1,
+      "both": 0
+    }
+  },
+  "physical_truth_census": {
+    "genuine_links": 14,
+    "genuine_desired": 14,
+    "genuine_no_cross": 0,
+    "false_role_links": 4,
+    "false_role_desired": 0,
+    "false_role_no_cross": 4
+  },
+  "counterflow_passby_witness": {
+    "case": [
+      "train-09",
+      "counterflow"
+    ],
+    "edge": [
+      0,
+      6
+    ],
+    "entry": {
+      "points": [
+        [
+          2.38337938131821,
+          -0.20773688317664968
+        ],
+        [
+          2.380742454109433,
+          -0.20175262225473833
+        ],
+        [
+          2.378239187237998,
+          -0.19595322773745733
+        ],
+        [
+          2.3758610857896314,
+          -0.19033126786949678
+        ],
+        [
+          2.3736002857516083,
+          -0.18487962618269926
+        ],
+        [
+          2.3714495043925194,
+          -0.1795914989316899
+        ],
+        [
+          2.3694019893879217,
+          -0.17446037763732314
+        ],
+        [
+          2.367451477875133,
+          -0.16948004493472002
+        ],
+        [
+          2.3655921555540154,
+          -0.1646445608858309
+        ],
+        [
+          2.3638186195782085,
+          -0.15994824960302312
+        ],
+        [
+          2.3621258476835063,
+          -0.15538569393456325
+        ],
+        [
+          2.3605091655897157,
+          -0.15095171810348718
+        ],
+        [
+          2.8592340806617207,
+          0.1637430270301693
+        ],
+        [
+          2.8547600272477007,
+          0.1959029229700248
+        ],
+        [
+          2.8538029672388454,
+          0.22895937281561018
+        ],
+        [
+          2.856464425857335,
+          0.26173266498865355
+        ],
+        [
+          2.862466177909143,
+          0.29309208894282024
+        ],
+        [
+          2.8712265795464322,
+          0.322138441878632
+        ],
+        [
+          2.8820035460516182,
+          0.3483047047552673
+        ],
+        [
+          2.894042221358184,
+          0.37135923595838505
+        ],
+        [
+          2.906680950810078,
+          0.39133979951029896
+        ],
+        [
+          2.9194018495635805,
+          0.4084616201415672
+        ],
+        [
+          2.9318368235302703,
+          0.42303249101311446
+        ],
+        [
+          2.943748042826242,
+          0.43538993368543577
+        ]
+      ],
+      "times_s": [
+        0.875,
+        1.0,
+        1.125,
+        1.25,
+        1.375,
+        1.5,
+        1.625,
+        1.75,
+        1.875,
+        2.0,
+        2.125,
+        2.25,
+        5.25,
+        5.375,
+        5.5,
+        5.625,
+        5.75,
+        5.875,
+        6.0,
+        6.125,
+        6.25,
+        6.375,
+        6.5,
+        6.625
+      ],
+      "crossings": [
+        {
+          "time_s": 3.689029921259492,
+          "x_m": 2.5997358573451206,
+          "direction": "entry"
+        }
+      ],
+      "peak_speed_mps": 0.2645624118734031,
+      "peak_sample_acceleration_mps2": 0.23229315833004657,
+      "min_swept_clearance_m": 0.2124556897239341
+    }
+  },
+  "interpretation": "Exact physical root rays and a 20cm swept disk with <=2m/s speed separate all four false same-actor role changes from all fourteen true observed crossings on the targeted scenes. But ten wrong associations permit traversal, including the unrelated passby with 0.265m/s peak speed and 0.232m/s2 sampled acceleration, so cannot claim unique identity or eliminate the association failure by physical feasibility alone. Other wrong passby edge has no grid witness, not an impossibility proof. Count task is anonymous; wrong close-pair link swaps may conserve count.",
+  "next_action": "Freeze unchanged feasibility filter as exact-root and measured-mask count diagnostic on all 104 consumed scenes. Compare settled event matches and directional counts with time-only control; no new fit. If exact count fails, improve physical graph or representation; if exact passes but measured fails, isolate observable ray/scale uncertainty. Do not claim missing witness is proof or infer safety on genuine rapid returns.",
+  "limits": [
+    "Grid and straight-segment search is incomplete; a witness is valid only under relaxed point-root/swept disk motion, not full body/acceleration/visibility/crowd interaction. No guarantee of physically credible rendered gait. Camera origins and exact bearings privileged; not real calibration.",
+    "Endpoint radius requirement is stronger than original root-plane truth. No claim about true rapid returns or unsupported arrivals. Pairwise witnesses do not prove a simultaneous multi-actor alternative; unobserved visibility not constrained.",
+    "Selected consumed training failures; no headline accuracy or real transfer."
+  ]
+}
