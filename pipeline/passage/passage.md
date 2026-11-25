@@ -120,6 +120,8 @@ Other source leads: GroundLink lacks dedicated turn trials; Geneva public metada
 
 Use the existing one-job guard: `dev.ps1 passage-job ACTION`, commit helper before freezing, verify `dev.ps1 validate passage-experiment --helper ... --receipt ... --test ...`, then launch one guarded run. The [historical launch procedure](benchmark/receipts/passage-job-process-tree-workflow-20261125.json) and `git show cf959425:pipeline/passage/passage.md` preserve the commands. Follow an active job rather than launch a duplicate; CPU tree time is not an epoch count. Check the raw result before a new run. No completed experiment needs a rerun.
 
+For rendered-mask audits, preflight the actual measurement schedule for **every selected scene** with `benchmark.mask_scope.validate_mask_scope(spec, manifest, scheduled, required)` before costly decoding. Derive required keys independently from the frozen contract, including background actors in replay links; use the returned path mapping for the measurement loop. Metadata coverage is not source-byte verification. [Qualified workflow trial](benchmark/receipts/mask-scope-workflow-20261125.json).
+
 **Closed diagnostic decisions (consumed training scenes; no real transfer):**
 
 | Evidence | Decision |

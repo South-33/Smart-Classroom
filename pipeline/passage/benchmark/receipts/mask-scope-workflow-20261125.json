@@ -1,0 +1,24 @@
+{
+  "kind": "passage_mask_scope_workflow_qualification",
+  "date": "2026-11-25",
+  "decision": "adopt_metadata_scope_preflight",
+  "trial_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-scope-workflow-trial.json",
+  "trial_sha256": "5c79075a37f466eb15a0c4f9cf2dc14879f2f22f3a8cee1dd571a0408271ebd3",
+  "source_receipt": "pipeline/passage/benchmark/receipts/transfer-edge-visibility-preflight-v2-result-20261125.json",
+  "source_receipt_sha256": "62c8d44ef810a93130a069a6b146cfb2b098aa84d985c3718b3f9ee12e5bb2b3",
+  "helper_sha256": "e6aa4d9a938b917317fa4cf09e7d3bcc2cdfa57d110437a43a346a66d41d6214",
+  "tests_sha256": "a5f99b8d4dd1bc473937afc50f9ab9b38a090bfb8704174d06919e380146fa88",
+  "scope": "Metadata-only check on all 23 consumed training scenes from frozen v2 edge visibility preflight; replay requirements independently recovered from previous visibility audit; measurement schedule reconstructed from successful result. Simulate v1 omission by excluding replay_only actors. No pixel read, new scoring, fit or source-byte verification.",
+  "scene_count": 23,
+  "scheduled_mask_keys": 626,
+  "corrected_passes": 23,
+  "faulty_schedule_failures": 1,
+  "missing_required_keys": 92,
+  "elapsed_seconds": 0.3758022000110941,
+  "verification": "Three focused tests and static analysis pass; actual historical metadata and independently specified replay keys exercised in all 23 scenes.",
+  "limits": [
+    "Trial reconstructs the successful schedule from saved results; it does not repeat scientific inference or prove a general speedup. Timing excludes interpreter startup and initial receipt load.",
+    "Callers must derive required keys independently and use the validated schedule; metadata check does not verify pixels or replace frozen source-byte verification. Existing frozen helpers and results unchanged."
+  ],
+  "next_action": "Use the scope check before all-scene mask decoding and keep existing byte verification and guarded run."
+}
