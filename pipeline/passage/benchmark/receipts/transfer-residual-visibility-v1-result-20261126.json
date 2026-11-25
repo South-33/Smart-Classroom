@@ -1,0 +1,586 @@
+{
+  "kind": "passage_residual_visibility_v1_result",
+  "date": "2026-11-26",
+  "decision": "diagnostic_complete_reject_exclusive_role_as_transfer_state",
+  "reason": "Full privileged actor-role histories recover 117/120 events, including 12/14 in residual scenes, but three matched arms contain the same entirely unobserved pre-crossing actor and opposite-role one-tick exposures produce false pairs even with rendered ownership. All predicted and retained 0.5-credit scores agree; further duplicate-only repair or exclusive-role decoder tuning is not sufficient.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-freeze-20261126.json",
+  "freeze_sha256": "24ebceeec8cba0405041744e8e360a34b81dff86158465016a66fc6dddaf2a33",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/residual-visibility-v1/result.json",
+  "result_sha256": "ee86ec6545ea9002182e7abc622d5f46045184db90eff8286f8a7f5cbd12b89f",
+  "helper_revision": "687e4a72ee603a3177f88176600835bcdd2968cd",
+  "helper_sha256": "cd12f1f9bc71b150a89cfb2c73f61f7752eac7ecd843f2fa31c6d377ab1cb6e3",
+  "scope": "All 78 consumed deciding synthetic scenes (120 crossings); seven residual scenes named in output frontier and all 71 others. No fresh validation or real footage. Include prior exact root compatibility outputs omitted from earlier frontier.",
+  "summary": {
+    "all": {
+      "scenes": 78,
+      "truths": 120,
+      "owned": {
+        "tp": 117,
+        "fp": 6,
+        "fn": 3
+      },
+      "credit50": {
+        "tp": 117,
+        "fp": 4,
+        "fn": 3
+      },
+      "credit98": {
+        "tp": 116,
+        "fp": 2,
+        "fn": 4
+      },
+      "retained50": {
+        "tp": 117,
+        "fp": 4,
+        "fn": 3
+      },
+      "exact_physical": {
+        "tp": 112,
+        "fp": 2,
+        "fn": 8
+      },
+      "duplicate_physical": {
+        "tp": 111,
+        "fp": 2,
+        "fn": 9
+      },
+      "learned_graph": {
+        "perfect_any": 74,
+        "all_best_tp": 116,
+        "all_zero_fp_tp": 116
+      },
+      "exact_graph": {
+        "perfect_any": 76,
+        "all_best_tp": 118,
+        "all_zero_fp_tp": 118
+      }
+    },
+    "residual": {
+      "scenes": 7,
+      "truths": 14,
+      "owned": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 2
+      },
+      "credit50": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 2
+      },
+      "credit98": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 2
+      },
+      "retained50": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 2
+      },
+      "exact_physical": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 4
+      },
+      "duplicate_physical": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 5
+      },
+      "learned_graph": {
+        "perfect_any": 4,
+        "all_best_tp": 11,
+        "all_zero_fp_tp": 11
+      },
+      "exact_graph": {
+        "perfect_any": 5,
+        "all_best_tp": 12,
+        "all_zero_fp_tp": 12
+      }
+    },
+    "positive": {
+      "scenes": 24,
+      "truths": 48,
+      "owned": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "credit50": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "credit98": {
+        "tp": 46,
+        "fp": 0,
+        "fn": 2
+      },
+      "retained50": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "exact_physical": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "duplicate_physical": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "learned_graph": {
+        "perfect_any": 23,
+        "all_best_tp": 47,
+        "all_zero_fp_tp": 47
+      },
+      "exact_graph": {
+        "perfect_any": 23,
+        "all_best_tp": 47,
+        "all_zero_fp_tp": 47
+      }
+    },
+    "retreat": {
+      "scenes": 24,
+      "truths": 24,
+      "owned": {
+        "tp": 23,
+        "fp": 4,
+        "fn": 1
+      },
+      "credit50": {
+        "tp": 23,
+        "fp": 2,
+        "fn": 1
+      },
+      "credit98": {
+        "tp": 23,
+        "fp": 2,
+        "fn": 1
+      },
+      "retained50": {
+        "tp": 23,
+        "fp": 2,
+        "fn": 1
+      },
+      "exact_physical": {
+        "tp": 22,
+        "fp": 2,
+        "fn": 2
+      },
+      "duplicate_physical": {
+        "tp": 22,
+        "fp": 2,
+        "fn": 2
+      },
+      "learned_graph": {
+        "perfect_any": 24,
+        "all_best_tp": 24,
+        "all_zero_fp_tp": 24
+      },
+      "exact_graph": {
+        "perfect_any": 24,
+        "all_best_tp": 24,
+        "all_zero_fp_tp": 24
+      }
+    },
+    "counterflow": {
+      "scenes": 24,
+      "truths": 48,
+      "owned": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "credit50": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "credit98": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "retained50": {
+        "tp": 47,
+        "fp": 0,
+        "fn": 1
+      },
+      "exact_physical": {
+        "tp": 43,
+        "fp": 0,
+        "fn": 5
+      },
+      "duplicate_physical": {
+        "tp": 42,
+        "fp": 0,
+        "fn": 6
+      },
+      "learned_graph": {
+        "perfect_any": 21,
+        "all_best_tp": 45,
+        "all_zero_fp_tp": 45
+      },
+      "exact_graph": {
+        "perfect_any": 23,
+        "all_best_tp": 47,
+        "all_zero_fp_tp": 47
+      }
+    },
+    "negative": {
+      "scenes": 6,
+      "truths": 0,
+      "owned": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      "credit50": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      "credit98": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "retained50": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 0
+      },
+      "exact_physical": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "duplicate_physical": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "learned_graph": {
+        "perfect_any": 6,
+        "all_best_tp": 0,
+        "all_zero_fp_tp": 0
+      },
+      "exact_graph": {
+        "perfect_any": 6,
+        "all_best_tp": 0,
+        "all_zero_fp_tp": 0
+      }
+    }
+  },
+  "failure_spans": [
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "actor": "second",
+      "truth": [],
+      "predictions": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 4875.0,
+          "gap_ms": 250
+        },
+        {
+          "direction": "exit",
+          "timestamp_ms": 5062.5,
+          "gap_ms": 125
+        }
+      ],
+      "spans": [
+        [
+          0,
+          33,
+          "outside"
+        ],
+        [
+          34,
+          35,
+          "none"
+        ],
+        [
+          36,
+          38,
+          "outside"
+        ],
+        [
+          39,
+          39,
+          "none"
+        ],
+        [
+          40,
+          40,
+          "inside"
+        ],
+        [
+          41,
+          88,
+          "outside"
+        ]
+      ],
+      "root_start": [
+        1.97890435,
+        -1.27,
+        0.0
+      ],
+      "root_end": [
+        1.97890435,
+        -1.27,
+        0.0
+      ],
+      "source_sha256": "bb1cd8e52c5c730b516d86ac1b92282d4a61299f53b71f609b5f06d2278422da",
+      "manifest_sha256": "1c1d0d9e071760fb58c1bbaf65d742b176e719c5cfc73a4fe3d596121ba5d87d",
+      "spec_sha256": "cb9ee33f2a7d7df005343d937be6037b32cf13e4244ae70e8aee7767146442cd",
+      "audit_sha256": "2e45de1675e2e594197dcdfd175a94dcb20f3adf7247acc0232dced892bf2d7c"
+    },
+    {
+      "key": [
+        "train-13",
+        "retreat"
+      ],
+      "actor": "second",
+      "truth": [],
+      "predictions": [
+        {
+          "direction": "entry",
+          "timestamp_ms": 5562.5,
+          "gap_ms": 125
+        },
+        {
+          "direction": "exit",
+          "timestamp_ms": 5750.0,
+          "gap_ms": 250
+        }
+      ],
+      "spans": [
+        [
+          0,
+          44,
+          "outside"
+        ],
+        [
+          45,
+          45,
+          "inside"
+        ],
+        [
+          46,
+          46,
+          "none"
+        ],
+        [
+          47,
+          88,
+          "outside"
+        ]
+      ],
+      "root_start": [
+        1.9733827,
+        -1.27,
+        0.0
+      ],
+      "root_end": [
+        1.9733827,
+        -1.27,
+        0.0
+      ],
+      "source_sha256": "24f0184b7cb41f2a0cb8ad17572205086414906c65963b0964ca31fc83bb2faa",
+      "manifest_sha256": "d50699a7aa97248f08380bb2c2a2371a5566bbd2dfb729bad91d069e0a6e76b9",
+      "spec_sha256": "0ad70db5c3f770e94c7ffbed043d97643627add8a254dc7c385af5b3d47fadf0",
+      "audit_sha256": "6ba912a163ea02ff52317557c2e5747e7aca7a7f9949ef59cef3b8b2c6bbc497"
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "actor": "first",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205757
+        }
+      ],
+      "predictions": [],
+      "spans": [
+        [
+          0,
+          48,
+          "none"
+        ],
+        [
+          49,
+          88,
+          "inside"
+        ]
+      ],
+      "root_start": [
+        1.99463681,
+        -1.27,
+        0.0
+      ],
+      "root_end": [
+        1.99463681,
+        2.4,
+        0.0
+      ],
+      "source_sha256": "cc30868e8ab2a6fc6fdb6f78c854a71fe238db7acb7bb56d6ae139b1fde8073a",
+      "manifest_sha256": "81a9c877c7af9ecf9b551eaf2a681880a71c4d87e16e9a4520fe036d428a05f2",
+      "spec_sha256": "00a82bed4cd387ddbb048dd0c6ea52b2f29e5ad8758d055b16f9114b81ede8b6",
+      "audit_sha256": "faf186e9f156aa67d8f4badb59870f76323fe23c093704b6bc5ffd17d60f419d"
+    },
+    {
+      "key": [
+        "train-31",
+        "positive"
+      ],
+      "actor": "first",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205757
+        }
+      ],
+      "predictions": [],
+      "spans": [
+        [
+          0,
+          48,
+          "none"
+        ],
+        [
+          49,
+          88,
+          "inside"
+        ]
+      ],
+      "root_start": [
+        1.99463681,
+        -1.27,
+        0.0
+      ],
+      "root_end": [
+        1.99463681,
+        2.4,
+        0.0
+      ],
+      "source_sha256": "a4a11db168aa358dca5bd945c70afac61961dad43ea74e65424e9f033aec8645",
+      "manifest_sha256": "ff9e85348675787ec9f9bd2e13b0a1d4f45d2410d09cd94bb8b9aaeb5d59a7f1",
+      "spec_sha256": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6",
+      "audit_sha256": "3e5dc99932d7056cecd13951250ae9f198c9a596b80a69f4615f392b0aadbaed"
+    },
+    {
+      "key": [
+        "train-31",
+        "retreat"
+      ],
+      "actor": "first",
+      "truth": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205757
+        }
+      ],
+      "predictions": [],
+      "spans": [
+        [
+          0,
+          48,
+          "none"
+        ],
+        [
+          49,
+          88,
+          "inside"
+        ]
+      ],
+      "root_start": [
+        1.99463681,
+        -1.27,
+        0.0
+      ],
+      "root_end": [
+        1.99463681,
+        2.4,
+        0.0
+      ],
+      "source_sha256": "6e74a87c339f09ac8fe7d5f6e5f5022afdfa11837f0ab078c8f0f8420631c8f6",
+      "manifest_sha256": "2c4e4cd2bc548827606b04a7af3cb881bdb4b7f008a20a5454f930cdcc55cd5e",
+      "spec_sha256": "5f49b729eb6507d4bcd7868ba11130e2990c1da7ab8d429b314ee4e04eafbd72",
+      "audit_sha256": "eccdd189ad01099bae1910c34f6f4a044ba7621537e894c5f4da1c43c0039e8d"
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "actor": "second",
+      "truth": [],
+      "predictions": [
+        {
+          "direction": "exit",
+          "timestamp_ms": 4562.5,
+          "gap_ms": 125
+        },
+        {
+          "direction": "entry",
+          "timestamp_ms": 4687.5,
+          "gap_ms": 125
+        }
+      ],
+      "spans": [
+        [
+          0,
+          36,
+          "inside"
+        ],
+        [
+          37,
+          37,
+          "outside"
+        ],
+        [
+          38,
+          88,
+          "inside"
+        ]
+      ],
+      "root_start": [
+        2.7,
+        2.4,
+        0.0
+      ],
+      "root_end": [
+        2.7,
+        2.4,
+        0.0
+      ],
+      "source_sha256": "c1f539f18f5b16a05fc1190b88a1be75ad5195820ca7265e7c0520444f0f14e2",
+      "manifest_sha256": "e7cdf86e88c23d76fd3370835d85a1e73e02994c0e5cf10399a4564885b8207c",
+      "spec_sha256": "4b451e30e703e947054115b62112dfae131005201508465169ceb61fff84cd94",
+      "audit_sha256": "1a91b9e17085e9d702f863a054fd550fdfe48bace9110f0765aed58bc88d3158"
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 21,
+    "focused_tests": 3,
+    "source_observation_and_audit_parity_scenes": 78,
+    "reverified_failure_scene_sources": 6
+  },
+  "next_action": "Test an observable single-camera emergence/clearance sequence for the train-31 configuration against matched noncrossing emergence and same-side retreat, using fixed physical source geometry and independent held-out controls. First determine whether the observed post-crossing trajectory is separable at all from a same-side actor becoming visible; if observationally equivalent, report coverage limit rather than fit a prior. Retain counterflow and genuine returns as regression gates. Do not suppress all one-frame opposite-view exposures, because genuine rapid return controls remain unqualified.",
+  "limits": "Consumed synthetic data only. Privileged actor ID used exclusively for diagnosis; history scores match per actor while existing graph scores match anonymous direction/time, so not interchangeable. Three misses are repeated arms of one layout and path, not three independent failure families. Rendered visibility is source-specific, not real camera coverage. No fresh real truth, inference fit, new candidate, or production change. Catalog at 04:04 local: 246 background 2 FPS recordings, no periodic high-rate audits."
+}
