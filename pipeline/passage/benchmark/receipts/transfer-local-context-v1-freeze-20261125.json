@@ -1,0 +1,39 @@
+{
+  "kind": "passage_local_context_model_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/local_context_model.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json",
+  "pair_receipt": "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "audit_result": "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/context-audit.json",
+  "bindings": {
+    "helper_sha256": "72e54065b19a6a11b71491c1a4279c4379fda9903a46dc9cd4649412c8bd34b9",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-freeze-20261125.json": "a9f4c59971a168b870bdd5f14954ac835056c1e439741e62a782456915e921bd",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "e1db7070ab1595b46bebbdbf19502c3e74e3dd04267dc2ba0ef439f06496c21b",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_model.py": "09bf6ec049f74c051de51ceb81124205506a5289a11f11c22ffab45e86c54090",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_context_audit.py": "4e7f5f550a752845c500d70725d75cb916f14c4fff09855924334f8147d901f3",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/transfer_feasibility/local_context_audit.py": "cf28d9820906e5a67afb85b7d75b7339ade97c466d5e53e40b52dc36bac2a588",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-audit-v1-freeze-20261125.json": "088b7e5f9dabf3ed58d7d88e67f2905b5f024761a1d85d16faaf5f947051193f",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-audit-v1-result-20261125.json": "5ae91e8b27e469b8989e09a9e6458d752896f985c4c80fa1de418843a9137f92",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/context-audit.json": "d1ce8a9cc8c902eb264b546425384511e7429168600fde55bb44d82714d870e6",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_context_model.py": "0cfa1cff26b214c9594978ebaab2588a726943e3f730bafec25186474ec0fa85"
+    }
+  },
+  "scope": "104 consumed synthetic training scenes in the original plan order. Four held-family folds numeric group suffix mod4; 72 focus scenes 96 events, 32 counterflow 64 events. No new validation, no real training or scoring.",
+  "target": "Same-direction multiplicity: 17 missed real truths near other same-direction crossings; 16/31 two-role misses in that pool (not proven causal). Exact retained temporal replacement recovered all 11 extra focused synthetic misses with unchanged duplicate decisions; raw context beats best pair-only rank by one case (28/37 vs 27/37). Competing explanation: original scores rank correctly but maximum cardinality forces incompatible assignments. Save all temporal logits and selected edges for diagnosis.",
+  "method": "Original 42 pair features vs 50 features: append before/after raw minimum velocity residuals (zero only with explicit zero support count), log1p raw preceding/following, outgoing/incoming competitor, same-tick mask counts. Velocity as frozen context audit. No selected-chain feature or actor labels in input, no extra absolute lane features. Original balanced BCE fit, 32x32 GELU, AdamW .001 wd .01 seed17 40 epochs batch512 CPU2 logit>=0; train only temporal pairs, unknown excluded from training, retained in inference. Same training order as original freeze; pair-only selected links must exactly reproduce the original held-family learned groups under frozen duplicate clusters; otherwise invalidate comparison. Fixed duplicate cluster scores +1 within cluster -1 across clusters, original descending area and complete-link cluster and max-cardinality min 1/(1+logit) temporal assignment. Exact retained control from prior audit. Same privileged root-joint scoring for both arms. Prepare verified cache manifest before attached fit; save all temporal logits for completed held families, paired scores, selected edges, and resumable fold checkpoints. Stop at a fold boundary when focused FN>2 or any FP, counterflow FN>28 or any FP makes gate unreachable. No cutoff sweep.",
+  "gate": "Complete focus >=94 TP, 0 FP, <=2 FN; counterflow >=36 TP, 0 FP, <=28 FN and exact original pair replay, with same privileged settlement. This is diagnostic stage only. Full all-direction 157/0/3 gate and fresh settled synthetic comparison against P065 remain required before real evaluation. If gate fails, examine stored logits and joint competition/availability; do not refit larger model or sweep thresholds. Change assignment mechanism or observations/source as indicated.",
+  "limits": [
+    "Held-family training-only consumed sources, fixed duplicate decisions from historical held-family learners, exact XY/root settlement privileged, noncausal whole-clip association, existing synthetic camera assumptions. Absolute old pair geometry remains as control; no new fixed-lane distinction. Genuine rapid returns and transverse-diverse sources unqualified. No real transfer from this fit."
+  ]
+}
