@@ -1,0 +1,663 @@
+{
+    "kind":  "passage_native_walk_clusters_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_fixed_rigid_surface",
+    "reason":  "All static and dynamic cluster checks and fixed hand proxies pass, but the independent shared attachment gate fails on both walks; no rendering authorized. The static trochanter and C7/waist attachment proxies are not true joint centers. The two knees also fail the frozen p95 limit despite max below 30mm.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-native-walk-clusters-v1-freeze-20261126.json",
+    "freeze_sha256":  "180ae14d63695225a9df697acecd6cd031f49ba6fef8840855f6502ada10d887",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/horst-walk-source-v1/cluster-result.json",
+    "result_sha256":  "85282c3b449ccd8be411003e0f91e660b716543b8174c64f2268d57676fc94e7",
+    "helper_revision":  "6526ef20c950f11bb5fc717e95a224f241464d93",
+    "helper_sha256":  "886ccd9b7d388e79c0eb4f5d55554918cf87e9b1de84dffdb925f71a12cc289e",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  3,
+                         "bound_files":  20
+                     },
+    "trials":  {
+                   "static.c3d":  {
+                                      "frames":  102,
+                                      "passed":  true,
+                                      "clusters_passed":  13,
+                                      "clusters_total":  13,
+                                      "max_cluster_p95_m":  0.00043267388043107295,
+                                      "max_cluster_error_m":  0.00049323982368639592,
+                                      "hands":  {
+                                                    "R":  {
+                                                              "p95_m":  0.000563120136922631,
+                                                              "max_m":  0.0007074446635919525,
+                                                              "rms_m":  0.0003277481981750216,
+                                                              "worst_sample":  [
+                                                                                   45,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          },
+                                                    "L":  {
+                                                              "p95_m":  0.0005666539286832388,
+                                                              "max_m":  0.0006074405938112013,
+                                                              "rms_m":  0.0003925208299214642,
+                                                              "worst_sample":  [
+                                                                                   19,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          }
+                                                },
+                                      "anchor_metrics":  [
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0020684230763900586,
+                                                                 "max_m":  0.002124246566759156,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.00021116491051244302,
+                                                                 "max_m":  0.00026662264605502913,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0019612999672918427,
+                                                                 "max_m":  0.0020340432544230054,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/thorax",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0029361289442603198,
+                                                                 "max_m":  0.003076389049567788,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0007975735822901807,
+                                                                 "max_m":  0.001006643142506038,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0005048140015937258,
+                                                                 "max_m":  0.0005362085549318242,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0006161642625133629,
+                                                                 "max_m":  0.000743208431752112,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0008695555415332693,
+                                                                 "max_m":  0.001006845272388376,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.00041575162184908184,
+                                                                 "max_m":  0.00043952564949997184,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0007871797909558162,
+                                                                 "max_m":  0.0009715826272454389,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0012599889197111847,
+                                                                 "max_m":  0.0013692605644630568,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0012882479069512766,
+                                                                 "max_m":  0.0014075565227152703,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0008700755261108626,
+                                                                 "max_m":  0.0009619624298479178,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R thigh/R shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.00037045819167288616,
+                                                                 "max_m":  0.00041840250344304003,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R shank/R foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.00024250750193762426,
+                                                                 "max_m":  0.00026899842454493507,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0011972970410030243,
+                                                                 "max_m":  0.0013201897177998617,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.000841638442791806,
+                                                                 "max_m":  0.0008827407927733815,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0013057714659433727,
+                                                                 "max_m":  0.0014381781486925065,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0009935548863865143,
+                                                                 "max_m":  0.0012621124411974203,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0019494470803685727,
+                                                                 "max_m":  0.001960133914534401,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0019563121175198823,
+                                                                 "max_m":  0.002023557064084529,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.001577891965236246,
+                                                                 "max_m":  0.001652789458520591,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0005437412186490656,
+                                                                 "max_m":  0.0005950196720663198,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.0014952899424119672,
+                                                                 "max_m":  0.0015931708528183072,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L thigh/L shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.0006365275481682849,
+                                                                 "max_m":  0.0006827851252145008,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L shank/L foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.00037712699226552905,
+                                                                 "max_m":  0.0004124043158891455,
+                                                                 "passed":  true
+                                                             }
+                                                         ]
+                                  },
+                   "walk-1.c3d":  {
+                                      "frames":  330,
+                                      "passed":  false,
+                                      "clusters_passed":  13,
+                                      "clusters_total":  13,
+                                      "max_cluster_p95_m":  0.0080805572257576681,
+                                      "max_cluster_error_m":  0.010166556718647574,
+                                      "hands":  {
+                                                    "R":  {
+                                                              "p95_m":  0.012677861142434037,
+                                                              "max_m":  0.015691996818248816,
+                                                              "rms_m":  0.011166926199402658,
+                                                              "worst_sample":  [
+                                                                                   59,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          },
+                                                    "L":  {
+                                                              "p95_m":  0.00747598730138397,
+                                                              "max_m":  0.009158604418435665,
+                                                              "rms_m":  0.004925327872058378,
+                                                              "worst_sample":  [
+                                                                                   304,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          }
+                                                },
+                                      "anchor_metrics":  [
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.021528744576097016,
+                                                                 "max_m":  0.02206193654995923,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0020260354460580133,
+                                                                 "max_m":  0.0022278611936025093,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.02266157142008123,
+                                                                 "max_m":  0.023318253349036443,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/thorax",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.025171009485275276,
+                                                                 "max_m":  0.027159884783353426,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.01665090808495447,
+                                                                 "max_m":  0.01779875038497134,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.009242253195118809,
+                                                                 "max_m":  0.009932127026683335,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.009869395657554857,
+                                                                 "max_m":  0.010649463014139582,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.015146463492544969,
+                                                                 "max_m":  0.015953186679620028,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.004271965946650339,
+                                                                 "max_m":  0.004625933721697248,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.014275220644467445,
+                                                                 "max_m":  0.015470167724381513,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.03301573891299981,
+                                                                 "max_m":  0.03492737556890845,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.023998720304891818,
+                                                                 "max_m":  0.02586980546613064,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.027129825520005486,
+                                                                 "max_m":  0.029132715749751473,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "R thigh/R shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.024674171420934178,
+                                                                 "max_m":  0.025918347918229823,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "R shank/R foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.013812486064680107,
+                                                                 "max_m":  0.014291928700351019,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.018798261788360207,
+                                                                 "max_m":  0.020465194058814747,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.012419818979478523,
+                                                                 "max_m":  0.012963666030061615,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.009229548208870912,
+                                                                 "max_m":  0.009600236037164185,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.012621129357051444,
+                                                                 "max_m":  0.013118127419076454,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.007113019386217153,
+                                                                 "max_m":  0.008687709457388323,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.012551199153566827,
+                                                                 "max_m":  0.013691156840996723,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.035552796514604926,
+                                                                 "max_m":  0.03657559135221896,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.01913343717827146,
+                                                                 "max_m":  0.02318944052464758,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.031445142960725564,
+                                                                 "max_m":  0.034177732070148605,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "L thigh/L shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.024365139228078158,
+                                                                 "max_m":  0.025873518939956767,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "L shank/L foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.007740064486403209,
+                                                                 "max_m":  0.011669106825403126,
+                                                                 "passed":  true
+                                                             }
+                                                         ]
+                                  },
+                   "walk-2.c3d":  {
+                                      "frames":  314,
+                                      "passed":  false,
+                                      "clusters_passed":  13,
+                                      "clusters_total":  13,
+                                      "max_cluster_p95_m":  0.0079466355794514266,
+                                      "max_cluster_error_m":  0.010135610724866694,
+                                      "hands":  {
+                                                    "R":  {
+                                                              "p95_m":  0.010468930106318348,
+                                                              "max_m":  0.011955498722781874,
+                                                              "rms_m":  0.008940156269370045,
+                                                              "worst_sample":  [
+                                                                                   44,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          },
+                                                    "L":  {
+                                                              "p95_m":  0.011026035792054658,
+                                                              "max_m":  0.011357215279160315,
+                                                              "rms_m":  0.007335585292866655,
+                                                              "worst_sample":  [
+                                                                                   13,
+                                                                                   0
+                                                                               ],
+                                                              "passed":  true
+                                                          }
+                                                },
+                                      "anchor_metrics":  [
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.01720083834024541,
+                                                                 "max_m":  0.017783947936089253,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.0016191360496467869,
+                                                                 "max_m":  0.001993607790936042,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/head",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.018207265682820932,
+                                                                 "max_m":  0.01882399459023937,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/thorax",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.025865934013255983,
+                                                                 "max_m":  0.02699817025588635,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.020823531073139317,
+                                                                 "max_m":  0.022846345352584552,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.014452097162958632,
+                                                                 "max_m":  0.015318377310237847,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/R upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.012157480404117908,
+                                                                 "max_m":  0.013157764384518227,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.015599345456510738,
+                                                                 "max_m":  0.016472974030136447,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.003188358085488406,
+                                                                 "max_m":  0.0036731962682445382,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "R upper/R fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.014870109400058534,
+                                                                 "max_m":  0.017376735847505573,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.03440699303463635,
+                                                                 "max_m":  0.03763860778908214,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.024864862106915693,
+                                                                 "max_m":  0.028855838401917678,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/R thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.02629046318396689,
+                                                                 "max_m":  0.02902388375674415,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "R thigh/R shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.02354101408595054,
+                                                                 "max_m":  0.025140414131554694,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "R shank/R foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.013806825183899866,
+                                                                 "max_m":  0.015715182626675737,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.019602708658060228,
+                                                                 "max_m":  0.02085153907040878,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.01367138744032248,
+                                                                 "max_m":  0.014748153679238943,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "thorax/L upper",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.008807064303990888,
+                                                                 "max_m":  0.010190438255578103,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.012168276575937595,
+                                                                 "max_m":  0.013038229243455334,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.006192710282011958,
+                                                                 "max_m":  0.007311664132255888,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "L upper/L fore",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.010876556038468063,
+                                                                 "max_m":  0.01146442200470623,
+                                                                 "passed":  true
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.03403396185866174,
+                                                                 "max_m":  0.03668717814630154,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "parent_to_marker",
+                                                                 "p95_m":  0.020626175467703654,
+                                                                 "max_m":  0.02403347704177797,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "pelvis/L thigh",
+                                                                 "metric":  "child_to_marker",
+                                                                 "p95_m":  0.030312989530818894,
+                                                                 "max_m":  0.03509836904169761,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "L thigh/L shank",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.024149360560716215,
+                                                                 "max_m":  0.02587235212971438,
+                                                                 "passed":  false
+                                                             },
+                                                             {
+                                                                 "anchor":  "L shank/L foot",
+                                                                 "metric":  "shared",
+                                                                 "p95_m":  0.008244793431808825,
+                                                                 "max_m":  0.010537910203803312,
+                                                                 "passed":  true
+                                                             }
+                                                         ]
+                                  }
+               },
+    "next":  "Do not relax the limits or fit the segment poses. Test whether documented or independently calibrated anatomical joint centers can explain the gaps with native cluster transforms unchanged; require identifiability, bounded anatomy and independent trial transfer before a new surface candidate. Otherwise obtain a better calibrated source. Full-body contact, collision, natural gait and installed visibility unmeasured.",
+    "limits":  "Static skin landmark proxies, same subject, short walking takes. Native source qualification unchanged; no real prediction access, synthetic event scores, model fit or deployment changes. This rejects the stated proxy representation, not the motion data or all marker-driven surfaces."
+}
