@@ -1,0 +1,59 @@
+{
+  "kind": "passage_bearing_history_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/bearing_history/probe.py",
+  "result_path": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "prior_result_receipt": "pipeline/passage/benchmark/receipts/role-run-conservation-v2-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "f0872b1387ca5b31b18586075e14cb3730a45853aa1b7a59ff78e8a9da1592e6",
+    "files": {
+      "pipeline/passage/benchmark/receipts/role-run-conservation-v2-result-20261125.json": "263bd0a6e9f21b6bb1ddd268ae2696f5f9ba21a40bf58c8050ac596e01b7ccdb",
+      "pipeline/passage/benchmark/receipts/role-run-conservation-v2-freeze-20261125.json": "276d9f1746a78e1d0673cec8fd02b0a0331a40507c1a7e5ac3d31976d677589c",
+      "pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+      "pipeline/passage/benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+      "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/bearing_history/test_probe.py": "8af187539510b90a08d032b85512191080a847fb3eb12a9f3d6a4eb854f453a2",
+      "pipeline/passage/benchmark/mask_audit_evidence.py": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compare.py": "492fb1c656775ac2b193636339eed8d9d2003a7677453d3a8122f63c36ceef21",
+      "pipeline/passage/experiment/temporal_transfer_state/probe.py": "fd6be1205a2967de49788cec5a8f2ff6b7983bdd9aab7d39a153f39b86992a12",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "cases": [
+    [
+      "train-00",
+      "positive"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-29",
+      "positive"
+    ],
+    [
+      "train-31",
+      "positive"
+    ]
+  ],
+  "scope": "Five consumed synthetic training scenes with nine wrong links in prior time-only assignment. Original candidate graph, ideal run partitions, exact same prior credit cache. No fresh or real predictions.",
+  "target": "31 reviewed two-role misses (22 strict handoffs) and 17 duplicate/wrong-direction FP; attributable fraction unknown. Geometry/trajectory compatibility vs time-only ambiguity; physical transfer state remains separate.",
+  "method": "At each credited predicted observation, measure horizontal ray through median pixel in upper quarter of visible mask. Compare predicted and exact owned masks at the same credited ticks, using each prior run bounds, 12 native ticks at each end, all or excluding top/side-clipped samples. Require 3 samples each side, rank-3 fit, forward rays. Fit constant X (bounded to doorway) and linear Y jointly across both camera histories using least-squares perpendicular ray distance; assign maximum cardinality then minimum summed residual over unchanged candidates. No actor identity, nominal body height or root input to fit. No hyperparameter selection.",
+  "gate": "Primary predicted_unclipped must retain all nine oracle links and add zero wrong links across these five cases. Report other fixed variants as diagnostic, not candidate selection. If pass, freeze independent broader consumed-family check before fit; if fail, use owned/unclipped and all-mask contrast to localize measurement vs model failure. No retuning on these scenes.",
+  "limits": [
+    "Optimistic prior actor-local run partitions, synthetic camera poses, scripted straight doorway lanes; no runtime grouping or installed calibration. Not all conceivable trajectory representations bounded.",
+    "No physical-side state or repeated-return qualification; no synthetic independent settled P065 comparison or real accuracy.",
+    "Read historical immutable plan/checkpoints and source/observation bytes rather than execute changed renderer. Per-scene output checkpoints."
+  ]
+}
