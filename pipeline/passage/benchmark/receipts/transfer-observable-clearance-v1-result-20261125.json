@@ -1,0 +1,1163 @@
+{
+  "kind": "passage_transfer_observable_clearance_v1_result",
+  "date": "2026-11-25",
+  "decision": "held_family_clearance_gate_passed_ideal_grouping_only",
+  "freeze_sha256": "0e629488e0ef3ddd3deb2e1870a499c534fb5ed83dcae76da4d8f7c45f2b8325",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/result.json",
+  "result_sha256": "a20db6e7d995a1540abb422ad9df0246eccfd5c3ec7c6b6b5021fdf02da5315a",
+  "helper_revision": "955235a1",
+  "scope": "104 consumed training scenes, 160 truth events, 213 candidate edges, 329 distinct outer endpoints. Four held-family folds, all matched arms and negative families grouped by integer suffix modulo 4. No external validation or real predictions.",
+  "summary": {
+    "role": {
+      "tp": 157,
+      "fp": 4,
+      "fn": 3,
+      "correct_links": 152,
+      "wrong_links": 9,
+      "count_exact": 99,
+      "standalone_negative_fp": 2,
+      "exact_scenes": 99
+    },
+    "unclipped": {
+      "tp": 131,
+      "fp": 0,
+      "fn": 29,
+      "correct_links": 122,
+      "wrong_links": 9,
+      "count_exact": 76,
+      "standalone_negative_fp": 0,
+      "exact_scenes": 76
+    },
+    "root": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0,
+      "exact_scenes": 101
+    },
+    "linear": {
+      "tp": 136,
+      "fp": 0,
+      "fn": 24,
+      "correct_links": 128,
+      "wrong_links": 8,
+      "count_exact": 82,
+      "standalone_negative_fp": 0,
+      "exact_scenes": 82
+    },
+    "mlp": {
+      "tp": 157,
+      "fp": 0,
+      "fn": 3,
+      "correct_links": 148,
+      "wrong_links": 9,
+      "count_exact": 101,
+      "standalone_negative_fp": 0,
+      "exact_scenes": 101
+    }
+  },
+  "gate": {
+    "pass": true,
+    "primary": "mlp"
+  },
+  "parity": {
+    "eligible_identical": 103,
+    "selected_identical": 104
+  },
+  "fit_counts": [
+    {
+      "fold": 0,
+      "mode": "linear",
+      "positive": 17969,
+      "negative": 241
+    },
+    {
+      "fold": 0,
+      "mode": "mlp",
+      "positive": 17969,
+      "negative": 241
+    },
+    {
+      "fold": 1,
+      "mode": "linear",
+      "positive": 17298,
+      "negative": 153
+    },
+    {
+      "fold": 1,
+      "mode": "mlp",
+      "positive": 17298,
+      "negative": 153
+    },
+    {
+      "fold": 2,
+      "mode": "linear",
+      "positive": 16763,
+      "negative": 159
+    },
+    {
+      "fold": 2,
+      "mode": "mlp",
+      "positive": 16763,
+      "negative": 159
+    },
+    {
+      "fold": 3,
+      "mode": "linear",
+      "positive": 19184,
+      "negative": 266
+    },
+    {
+      "fold": 3,
+      "mode": "mlp",
+      "positive": 19184,
+      "negative": 266
+    }
+  ],
+  "all_observations": {
+    "linear": {
+      "all": {
+        "n": 24011,
+        "positive": 23738,
+        "false_clear": 1,
+        "missed_clear": 5177
+      },
+      "top_side_clipped": {
+        "n": 4185,
+        "positive": 3985,
+        "false_clear": 1,
+        "missed_clear": 3548
+      },
+      "band": {
+        "n": 267,
+        "positive": 0,
+        "false_clear": 1,
+        "missed_clear": 0
+      },
+      "opposite_clear": {
+        "n": 6,
+        "positive": 0,
+        "false_clear": 0,
+        "missed_clear": 0
+      },
+      "expected_clear": {
+        "n": 23738,
+        "positive": 23738,
+        "false_clear": 0,
+        "missed_clear": 5177
+      }
+    },
+    "mlp": {
+      "all": {
+        "n": 24011,
+        "positive": 23738,
+        "false_clear": 61,
+        "missed_clear": 517
+      },
+      "top_side_clipped": {
+        "n": 4185,
+        "positive": 3985,
+        "false_clear": 48,
+        "missed_clear": 425
+      },
+      "band": {
+        "n": 267,
+        "positive": 0,
+        "false_clear": 61,
+        "missed_clear": 0
+      },
+      "opposite_clear": {
+        "n": 6,
+        "positive": 0,
+        "false_clear": 0,
+        "missed_clear": 0
+      },
+      "expected_clear": {
+        "n": 23738,
+        "positive": 23738,
+        "false_clear": 0,
+        "missed_clear": 517
+      }
+    }
+  },
+  "endpoint_counts": {
+    "linear": {
+      "n": 329,
+      "positive": 325,
+      "clipped_true": 29,
+      "clipped_true_rejected": 23,
+      "false_clear": 0,
+      "missed_clear": 24
+    },
+    "mlp": {
+      "n": 329,
+      "positive": 325,
+      "clipped_true": 29,
+      "clipped_true_rejected": 1,
+      "false_clear": 0,
+      "missed_clear": 1
+    }
+  },
+  "endpoint_errors": {
+    "linear": [
+      {
+        "key": [
+          "train-01",
+          "counterflow"
+        ],
+        "fold": 1,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.8803271055221558,
+          "mlp": 3.5612118244171143
+        }
+      },
+      {
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "fold": 1,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.31270170211792,
+          "mlp": -0.08476439118385315
+        }
+      },
+      {
+        "key": [
+          "train-14",
+          "counterflow"
+        ],
+        "fold": 2,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.19920611381530762,
+          "mlp": 9.046906471252441
+        }
+      },
+      {
+        "key": [
+          "train-03",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.1293562650680542,
+          "mlp": 12.901408195495605
+        }
+      },
+      {
+        "key": [
+          "train-03",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.0655452013015747,
+          "mlp": 12.684663772583008
+        }
+      },
+      {
+        "key": [
+          "train-03",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.0655452013015747,
+          "mlp": 12.684663772583008
+        }
+      },
+      {
+        "key": [
+          "train-07",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.15043294429779053,
+          "mlp": 14.684127807617188
+        }
+      },
+      {
+        "key": [
+          "train-11",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.8639682531356812,
+          "mlp": 0.7780576944351196
+        }
+      },
+      {
+        "key": [
+          "train-11",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 2,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.40650641918182373,
+          "mlp": 13.183197975158691
+        }
+      },
+      {
+        "key": [
+          "train-11",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": false,
+        "logits": {
+          "linear": -0.1676255464553833,
+          "mlp": 14.359051704406738
+        }
+      },
+      {
+        "key": [
+          "train-11",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.406436562538147,
+          "mlp": 13.183950424194336
+        }
+      },
+      {
+        "key": [
+          "train-15",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.5047036409378052,
+          "mlp": 7.247898578643799
+        }
+      },
+      {
+        "key": [
+          "train-15",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.5047036409378052,
+          "mlp": 7.247898578643799
+        }
+      },
+      {
+        "key": [
+          "train-15",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.4677236080169678,
+          "mlp": 7.735339164733887
+        }
+      },
+      {
+        "key": [
+          "train-19",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 5,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -2.1863694190979004,
+          "mlp": 11.639881134033203
+        }
+      },
+      {
+        "key": [
+          "train-19",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 4,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -2.20736026763916,
+          "mlp": 11.602311134338379
+        }
+      },
+      {
+        "key": [
+          "train-19",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 5,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -2.207355499267578,
+          "mlp": 11.602365493774414
+        }
+      },
+      {
+        "key": [
+          "train-23",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 1,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.3174470663070679,
+          "mlp": 7.849684715270996
+        }
+      },
+      {
+        "key": [
+          "train-23",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 1,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.3174470663070679,
+          "mlp": 7.849684715270996
+        }
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 1,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.382947564125061,
+          "mlp": 7.868494987487793
+        }
+      },
+      {
+        "key": [
+          "train-27",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.56525719165802,
+          "mlp": 12.3904447555542
+        }
+      },
+      {
+        "key": [
+          "train-27",
+          "retreat"
+        ],
+        "fold": 3,
+        "record": 2,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.5642114877700806,
+          "mlp": 12.37821102142334
+        }
+      },
+      {
+        "key": [
+          "train-27",
+          "counterflow"
+        ],
+        "fold": 3,
+        "record": 3,
+        "end": -1,
+        "role": 1,
+        "tick": 88,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.5642114877700806,
+          "mlp": 12.37821102142334
+        }
+      },
+      {
+        "key": [
+          "train-31",
+          "positive"
+        ],
+        "fold": 3,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -0.7532037496566772,
+          "mlp": 16.01813316345215
+        }
+      }
+    ],
+    "mlp": [
+      {
+        "key": [
+          "train-09",
+          "counterflow"
+        ],
+        "fold": 1,
+        "record": 0,
+        "end": 0,
+        "role": 1,
+        "tick": 0,
+        "expected": true,
+        "clipped": true,
+        "logits": {
+          "linear": -1.31270170211792,
+          "mlp": -0.08476439118385315
+        }
+      }
+    ]
+  },
+  "deciding_cases": [
+    {
+      "key": [
+        "train-05",
+        "retreat"
+      ],
+      "score": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "nonclear_endpoints": [
+        {
+          "record": 3,
+          "end": -1,
+          "role": 0,
+          "tick": 40,
+          "expected": false,
+          "clipped": true,
+          "logits": {
+            "linear": -2.0288448333740234,
+            "mlp": -8.683177947998047
+          }
+        },
+        {
+          "record": 3,
+          "end": 0,
+          "role": 0,
+          "tick": 40,
+          "expected": false,
+          "clipped": true,
+          "logits": {
+            "linear": -2.0288448333740234,
+            "mlp": -8.683177947998047
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-negative-06",
+        "negative"
+      ],
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "nonclear_endpoints": [
+        {
+          "record": 4,
+          "end": -1,
+          "role": 1,
+          "tick": 37,
+          "expected": false,
+          "clipped": true,
+          "logits": {
+            "linear": -2.138589859008789,
+            "mlp": -5.226568698883057
+          }
+        },
+        {
+          "record": 4,
+          "end": 0,
+          "role": 1,
+          "tick": 37,
+          "expected": false,
+          "clipped": true,
+          "logits": {
+            "linear": -2.138589859008789,
+            "mlp": -5.226568698883057
+          }
+        }
+      ]
+    }
+  ],
+  "opposite_side_support_by_fold": [
+    {
+      "fold": 0,
+      "n": 0,
+      "false_clear": 0
+    },
+    {
+      "fold": 1,
+      "n": 0,
+      "false_clear": 0
+    },
+    {
+      "fold": 2,
+      "n": 6,
+      "false_clear": 0
+    },
+    {
+      "fold": 3,
+      "n": 0,
+      "false_clear": 0
+    }
+  ],
+  "feature_cache": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-00-counterflow.npz",
+      "sha256": "d7151432d27f2221333830c2d405f2ae63209142f32541a7688ab56458767b12"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-00-positive.npz",
+      "sha256": "df295a3e7fe9f192aa61fb23a034fd22265eee4ccaa398cd0f585540fcc1fc3e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-00-retreat.npz",
+      "sha256": "1d6f95522f098db4f19bdcff78199a131152a263569be6004457884e6e9ace1c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-01-counterflow.npz",
+      "sha256": "2b612a42d3f46854d785ac0ddb661a058f064ce4f08e571d832735c40e4977e0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-01-positive.npz",
+      "sha256": "9b45bd9e614c8d98d884c187537a83246cee1b1abb45c9ea8794dd5e41be0a3f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-01-retreat.npz",
+      "sha256": "15790d247b60b8eb9379a0af30663cc4b65bc22a1e89e3074bf1d3d5351b0753"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-02-counterflow.npz",
+      "sha256": "21bc82e83f81c52295a7c96dbdf3be5987e3a3b14d6ad6242b4402f9af1576f0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-02-positive.npz",
+      "sha256": "34e6843910debb74525d9ae91d6a3aaff255754aa6f754b36c21a80c1f18d41c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-02-retreat.npz",
+      "sha256": "48385007e57971d744f1b762cc00996553f302ca5c9c518467cc57cba465cb43"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-03-counterflow.npz",
+      "sha256": "2bcd4a2bce08ba113ba3c83cf595e3d3e1ea942936f7e9f58ebd6bea5ab0e126"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-03-positive.npz",
+      "sha256": "daf194c1b38943bb7b8254695c4bda68a822c9d90789baf0621d242cd2ca3553"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-03-retreat.npz",
+      "sha256": "08d307f4cb564811a57c73192485a6daade3c3d757864efef3feef8a1b2f30da"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-04-counterflow.npz",
+      "sha256": "fd91255e4c5d37f922c474c71b20d39f82ec83051f1bd29933e5f8a835cc70b6"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-04-positive.npz",
+      "sha256": "9179fae3378a1e13b8a5234b385774c34b50a1b9ef0a2116e9c085712bbb4401"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-04-retreat.npz",
+      "sha256": "17b57efb170c5fb59bdec138276028a78fd06114972bb104bb6cafad43c67b4c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-05-counterflow.npz",
+      "sha256": "10fc50f168f646a553a5fedb6bff03f5bf39a86c7ddba62ea94f515336f869af"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-05-positive.npz",
+      "sha256": "cfb810620ad95673caf8eb6b47965afa1ed012cb0e11440cc03ec5f53b2945ea"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-05-retreat.npz",
+      "sha256": "a03903622d8f0282348b4e5efb75e09e24c8f56ff6048000a483f1afe8f5ac4a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-06-counterflow.npz",
+      "sha256": "f3663c0cc9a3de707944426bbb21c252ca1f6669ed23841a76c09fdb1859c8e4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-06-positive.npz",
+      "sha256": "f8cc7f2f8bb97b68a19bb2d957e3998a81c6a3e8f8d7306a4eff8c968c026b86"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-06-retreat.npz",
+      "sha256": "24711c2558cac22751c45e0dd6e6337b1e2c577a0663c65bab7b5029f46f9fa1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-07-counterflow.npz",
+      "sha256": "7c9340665113855696f36830d75710851c51ad8cf03b4b320cd11b25f5c64e52"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-07-positive.npz",
+      "sha256": "1d5db7c2dc6dd86bb25e13d43b6d5d35c5bddd5ba1fe669dfb3b4cd895557a36"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-07-retreat.npz",
+      "sha256": "94e995595df9f3ac387010677edf5cbd6563e0e627859211b2fa6b66c8e276a1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-08-counterflow.npz",
+      "sha256": "6c8b619068ced682e1f496fa6f223dac22823ba12ac8e648412d5f9044d44958"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-08-positive.npz",
+      "sha256": "8fe70627d763a8c4f4061ae81494ed44684418a633eb87067a3d8b248255b400"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-08-retreat.npz",
+      "sha256": "65459c500c9d8b189a300e3006349cee7f64a3ad64374d1dff07578176d54adf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-09-counterflow.npz",
+      "sha256": "0dc5a4ae6f55e75baf0b2a23b4b7e3c66b165890bf563b08f74b6b3746419e01"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-09-positive.npz",
+      "sha256": "ca9ed51ff67ab48db9a636cbc9f5874ae31fbbd737c152cef5510e57558c74d7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-09-retreat.npz",
+      "sha256": "7e874acedabf91a6ac4cf50f631152c19ac6abf0f9f0b1644da6c5375499343a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-10-counterflow.npz",
+      "sha256": "13a80ab2870e2b9112d0f3698fe4ced5c433990c2c421c0325147350a4c2fede"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-10-positive.npz",
+      "sha256": "fa08d37d4bd6213a2db59c2e623bf466ada099474074affa9da1f474bd8bd782"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-10-retreat.npz",
+      "sha256": "01d460a6058f04522cc0244c8bc9b4a842b10154b082b4177171f968512eb826"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-11-counterflow.npz",
+      "sha256": "3595c1b3e5f399a9d150528bc8b21cf01682105d382a49b4cbe6c249bf804c58"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-11-positive.npz",
+      "sha256": "8926dd7818a4a936d2bb060d84383e9d5f65636159e0f2508452b1e40c1b9728"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-11-retreat.npz",
+      "sha256": "90c59cdd6c447fa9505f39c2f91f9e9f5de4737ab4a06b71f57a0d1fbd2b2909"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-12-counterflow.npz",
+      "sha256": "4b13c99c6c4723062e1e423d84d67b6b71fc0ef789c5b8ec6891348d97ddee43"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-12-positive.npz",
+      "sha256": "eb0d6c5bd233561f626b629726bd91b092792cc4e3946a7a4307b5c0aef5a06a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-12-retreat.npz",
+      "sha256": "b750f077bf9774260386cde2378da820f62348e7e58c1c2cf1463f4dcf947c6f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-13-counterflow.npz",
+      "sha256": "d7f25d4f3a7300f8c1c2e6e6e3cf768f54fce820cef1fac3697a2dd4a6d277cd"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-13-positive.npz",
+      "sha256": "db4a81c01425717b6389ffb88abf263becf780f8a1c4226248bf4d7f8ffdc93a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-13-retreat.npz",
+      "sha256": "9e98315adf0f2a4de01910a4ad5d74a5a611e22b285ab9801d42031ad1b0df5c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-14-counterflow.npz",
+      "sha256": "705fb4c7d39560c7c8bb7558cccca27573c7fd52f7836a4bf6783e59c82c5a27"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-14-positive.npz",
+      "sha256": "68440c3e3889525899de5b6217be682e336494a5f0348c0563c64dc7eef8baf8"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-14-retreat.npz",
+      "sha256": "8fe2115f478a850e281930c6c1f95d1c8b03be643bee15a5ce15a685e8a978e5"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-15-counterflow.npz",
+      "sha256": "d55681882bbf08b8480a74ea4ce1b13ff65ab492e5063838f7cead1a07e8938b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-15-positive.npz",
+      "sha256": "06e764d8d8ff22ef059f294df879233a7082e81c49dbfd8f7459c88e41bea8b3"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-15-retreat.npz",
+      "sha256": "5fec0f0128f51253376432ef7b77adf21eb01603af6698b8d065ade5276f2f2d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-16-counterflow.npz",
+      "sha256": "ac1bc8a50023d5ce6e3a7b792de2341b43ca74d456122e9d9db35b9ee217360a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-16-positive.npz",
+      "sha256": "dd03cf0aef350c9af0fa2f2132ec02ff44caaec25f718664d358b2a9db056b82"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-16-retreat.npz",
+      "sha256": "1623c3818acfba26cfa3acf6e10e0b2bd06000528dc0c9fc460b917f3ae7402b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-17-counterflow.npz",
+      "sha256": "8ecf16c09ff6a3e6996faadc2ecdbb7cebdf84bcbc5abfb916a18a9204cc4ec3"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-17-positive.npz",
+      "sha256": "af989d151406db6aeb6c4894f0a949930d41c35a642b37cfef17f69e00c46da7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-17-retreat.npz",
+      "sha256": "341dc64128c5a949cc51651b68843f4a03c928dfff0998b9c555d0aa73324b18"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-18-counterflow.npz",
+      "sha256": "1321e62e8fa905632cb54d7017069fd18b83fe7219bc686394b293931b4eb8c4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-18-positive.npz",
+      "sha256": "c22f446a1e0d7bd2817d54711733fd06665e1d225a235db029742ae4ee70596b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-18-retreat.npz",
+      "sha256": "3772e78473eefc4312f35d9e3213b66c45384f11edb2daf2596368de4e84d0c0"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-19-counterflow.npz",
+      "sha256": "b7effc4584bb540621fddbc934f4b317cb8894d4818c4570f66ed6f88e980e0f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-19-positive.npz",
+      "sha256": "23fe54d7c41404489bc2598287e62df6e2ea86163e5b163a6308d2e39a99555c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-19-retreat.npz",
+      "sha256": "84618716f8104fd9a9894b2f38cce1b106efed992946cf9c1f2b750ad9ffd489"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-20-counterflow.npz",
+      "sha256": "add0dde78892739ca2ed3e25cdb3eae741c9fc09b589e3bcab02d4c2ba08389c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-20-positive.npz",
+      "sha256": "7a6387ddfc900cf8a11d62d98d1d0278b091b13c763d524117e1a1f11a58ff9c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-20-retreat.npz",
+      "sha256": "60d70df8a387f1f46b7911fc5e509b8f1e58816ad89b28f1c44e79c218f9c078"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-21-counterflow.npz",
+      "sha256": "69eb4bb08e2c40d06706946ff03abae1d10a9466354bd5ac8e90165804103b7a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-21-positive.npz",
+      "sha256": "f35250b2b84b2f7d13d5ac2b2d8a26e0eacc97429b9b55277cc11f7814967163"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-21-retreat.npz",
+      "sha256": "e179f5a607485e99153bec3973d3825d1ef01ba8154e896b12f1ee33d6ccd83b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-22-counterflow.npz",
+      "sha256": "728a707c6a9c2aa3fc6cdca66ff3311d914df151e848c6a697fb214c698b3f77"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-22-positive.npz",
+      "sha256": "cb5829d22a9d7e58db76e36ddf7d107c2af30eea513a951e302e19f3a3d42b4c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-22-retreat.npz",
+      "sha256": "068d936920e0dc6b4eb8aa24d3cd746c839a0b90ffaa03223f71de41e91f8dbf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-23-counterflow.npz",
+      "sha256": "d5b74f52380aae38e542350a8b3f9a02a0b5ae69ab0759c99fa976f08a359ca2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-23-positive.npz",
+      "sha256": "2fc10445c1b6e0269a6354f9b59575d85a843efa34aa65ce6ba36f87a9adc93f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-23-retreat.npz",
+      "sha256": "758169770c672a20b63fc526652d3c265c9294e3b67cf56391ccdd3f3838d5ab"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-24-counterflow.npz",
+      "sha256": "9d77d14ec7016e32c66826e74bfdcf55f21977d5171898c67a58489ab4e783cd"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-24-positive.npz",
+      "sha256": "6705612a5f9fecec96f54a3068f0a6ba5f9740e057f7f52310f1676af3e8bd6d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-24-retreat.npz",
+      "sha256": "4b148e7df4321112aa0db76f39e4316d53bad0969602ab6d5255ad3f16c66d6a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-25-counterflow.npz",
+      "sha256": "02cd8d9fdd03c56f940ff1eb3766804935ab241d3684972aeffa5cc1d9517f08"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-25-positive.npz",
+      "sha256": "b6382c1f576dc66eff5ad9a100e263a4a5522d836278d5f72c24defdaa9353f3"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-25-retreat.npz",
+      "sha256": "4b588e872896013abc5d7cd5df487a3af75fef4eb71c2099cb67eb05ecfb216c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-26-counterflow.npz",
+      "sha256": "66ae1d25d16ba0ef6830902fd801de241f838f21c53707d30315f4315d0da7de"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-26-positive.npz",
+      "sha256": "245a7d8b65a626d33f96f903eb52afa38e162e8a7962ec36f75d08eed846eb18"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-26-retreat.npz",
+      "sha256": "b82b19bdd4742dbebc28ee484572e999199ea81c72a80a482eedd558d34b6e5d"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-27-counterflow.npz",
+      "sha256": "66820ed44072ada1fbd760cd276fecec96f8d7cccc20107f7a7e3d64ed54f873"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-27-positive.npz",
+      "sha256": "0ad140b323be5df79b6867f32592c0550cfe7c9b1fc29693b20decd819c32ed1"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-27-retreat.npz",
+      "sha256": "f64a753250b28c0c3104652474c94b7ba723a1de0791fe941d0d183faa8c1a20"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-28-counterflow.npz",
+      "sha256": "88349b6c3002a24d4ecfeb3d603e32d8eec32c195eec88a825dcb9d634fffadf"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-28-positive.npz",
+      "sha256": "b552ac17c8df34be34f2ec0556fd9cb696aa66a83cfdf79288ecea3a8ef4fb23"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-28-retreat.npz",
+      "sha256": "67d8c7a91341e3efe04182de9f230bf043eea269e46f0fcf86540189c143b5dd"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-29-counterflow.npz",
+      "sha256": "0e798d5a3851e9f3d199602603d89e328f9c7ba96f10b3b3d487444920b94353"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-29-positive.npz",
+      "sha256": "d4b1a0054738857760aee2172ff067a5464b99f6e5e59db85f1949b6f21eca7e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-29-retreat.npz",
+      "sha256": "efb38f6e849254c63910c0d9fed421020682b768e26a2a860c73d09314d2e3c4"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-30-counterflow.npz",
+      "sha256": "37adc253bdebb9df238e1800359d277186b50240f89e1e7bf3c4de2b2ff0a43c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-30-positive.npz",
+      "sha256": "8d495da45f7d395303d48ad972f9811935071bb7ffaca7ee93ec674608acc107"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-30-retreat.npz",
+      "sha256": "4bedae62c51d6efd83ed508e394879048e47be3196c104a9000025caf41ed10e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-31-counterflow.npz",
+      "sha256": "33894deb73df45294027fa41a017821152b9783a05cdef5d545f758f4c086003"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-31-positive.npz",
+      "sha256": "5a0d89a1d89c2a689f0901022e9663e463b88ba5d0266e1f0627b6fa770fa3c2"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-31-retreat.npz",
+      "sha256": "e074122c34b0ee600d029a5f1422d883cb54d14cd7c7ef6c45da01d6bcea9f2a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-00-negative.npz",
+      "sha256": "02a027ab9cd1468b085d81fd506b4dd0482da88d74e91b02844e90524894934c"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-01-negative.npz",
+      "sha256": "5516b51e11f570459c902359bb993c07b301d1ba0fdbfdae1bffefc0bb25af0f"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-02-negative.npz",
+      "sha256": "ca1cbb662334efa0ff58aac63cad14c25b4c759a7109099f610505d576fbf826"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-03-negative.npz",
+      "sha256": "dcb6a9975a68ebe502dcd1be59c3b09f533e5e89cda5a346c01753cf15ca12ad"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-04-negative.npz",
+      "sha256": "d8235edaeb9170e19eaa8e7a2b1e86bc4ef139cb8cfceec0649d51fb125ebf78"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-05-negative.npz",
+      "sha256": "aaa38b3cda3ebe8ef5abcadad5fec36cf3db68b4e4eb3a98a5bb6dabd6f281ca"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-06-negative.npz",
+      "sha256": "74363f02d530f45d1cc1bfedefa985d5683a8406fb56529310879a20440dcc7a"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/train-negative-07-negative.npz",
+      "sha256": "687ae33928868517aaf2adb18483cebd2b4da0dbb6fa667e3db7b9a8943e6ae8"
+    }
+  ],
+  "interpretation": "Held-family MLP achieves 157/0/3, identical selected assignments to privileged clearance in all 104 consumed scenes; eligible edges differ in one counterflow scene where a clipped endpoint of an unused alternative is rejected. Both decisive false-role changes rejected; 28/29 clear clipped endpoints retained. Linear ablation misses 21 additional events, primarily clipped positives in fold 3. Endpoint success is not general per-tick state accuracy: 61/267 band observations false-clear, 517/23738 clear observations missed; all six fully opposite-side observations are in fold 2, so training on other folds has no such example. Only two unique nonclear candidate endpoint observations, four uses. Do not count every predicted clearance change or treat the binary score as calibrated probability.",
+  "next_action": "Test finite anonymous episode conservation on the same consumed scenes using the unchanged held-family clearance head. First measure grouping/candidate graph capacity with privileged clearance on actual anonymous mask fragments, then compare observable clearance with the identical graph. Use every predicted mask including unknowns; preserve stable observation indices and finite capacity, no actor identity in grouping, no automatic count per fragment. Previous whole-fragment count and purity-only repairs failed; diagnose fragmentation, merged actors and loss-to-birth gaps before fitting additional ownership models. If current outer-endpoint shortcut fails on fragmented near-plane observations, qualify physically valid static/turn/return controls and improve episode-state evidence, not threshold sweeps. Qualify genuine returns and continuous occupied negatives, then independent fresh settled synthetic P065 comparison before real transfer.",
+  "limits": [
+    "Same consumed simulator source and ideal actor/run grouping. Feature extractors know synthetic camera orientation; installed calibration not validated. Outer endpoints overwhelmingly clear (325/329), false outer endpoints only two unique observations; classification of all near-plane observed ticks is secondary evidence, not independent evaluation. No genuine realistic return source or continuous hard-negative qualification, no real comparison.",
+    "Model weights not retained by this diagnostic; deterministic recipe, held logits, per-scene features and input hashes retained. Refit only under a new bound experiment using the exact recipe. No new real accuracy result. All event scores depend on ideal actor-credit runs. Static boundary examples and realistic true returns not qualified."
+  ]
+}

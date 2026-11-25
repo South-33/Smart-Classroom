@@ -1,20 +1,15 @@
 """Held-family clearance classification, with ideal local run partitions."""
 import json
-from pathlib import Path
 
-import cv2
 import numpy as np
 import torch
 from torch import nn
 
-from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P, read_bound, publish
+from pipeline.passage.experiment.joint_diverse_curriculum.acquire import P
 from pipeline.passage.experiment.temporal_transfer_state.probe import build_scene
 from pipeline.passage.experiment.transfer_feasibility import count_bound, probe
-from pipeline.passage.training.source_binding import sha256_file as h
 
-FREEZE=P/'benchmark/receipts/transfer-observable-clearance-v1-freeze-20261125.json'
 OUT=P/'experiment/transfer_feasibility/output/observable-clearance-v1'
-RESULT=OUT/'result.json'
 MODES=('linear','mlp')
 
 
@@ -124,49 +119,3 @@ def summarize(cases):
         summary[mode]['standalone_negative_fp']=sum(s['fp'] for c,s in zip(cases,scores,strict=True) if c['key'][1]=='negative')
         summary[mode]['exact_scenes']=sum(s['fp']==s['fn']==0 for s in scores)
     return summary
-
-
-def main():
-    if RESULT.exists(): raise FileExistsError(RESULT)
-    f=json.loads(FREEZE.read_bytes())
-    if h(Path(__file__))!=f['bindings']['helper_sha256']: raise ValueError('helper drift')
-    for path,digest in f['bindings']['files'].items():
-        if h(Path(path))!=digest: raise ValueError(f'input drift: {path}')
-    def load(key):
-        path=f[key]; return read_bound(Path(path),f['bindings']['files'][path])
-    plan=load('plan'); acquired=load('acquisition'); source=load('source_receipt'); old=load('temporal_result'); role=load('role_result'); audit=load('anchor_audit'); v1=load('bearing_v1'); v2=load('bearing_v2'); control=load('clearance_result')
-    rows=[r for r in plan['rows'] if r['split']=='train']; assert len(rows)==104 and sum(len(r['events']) for r in rows)==160
-    by_scene={(r['group'],r['arm']):r for r in acquired['rows'] if r['split']=='train'}
-    roles={(s['group'],s['arm']):s for s in role['scenes']}; anchors={tuple(c['key']):c for c in audit['scenes']}; controls={tuple(c['key']):c for c in control['cases']}
-    histories={tuple(c['binding']['key']):c['history'] for c in v1['cases']+v2['cases']}
-    keys={(r['group'],r['arm']) for r in rows}
-    if not all(set(v)==keys for v in (by_scene,roles,anchors,histories,controls)): raise ValueError('scope differs')
-    torch.set_num_threads(2); cv2.setNumThreads(1); OUT.mkdir(parents=True,exist_ok=True)
-    scenes=[]; freeze_digest=h(FREEZE)
-    for n,row in enumerate(rows,1):
-        key=(row['group'],row['arm']); a=by_scene[key]
-        s=load_scene(row,a,source['bindings'],old['audit_cache_sha256']['/'.join(key)],freeze_digest)
-        scenes.append(s)
-        if n%8==0: print('features',n,'/104',flush=True)
-    cases=[]; fits=[]
-    for fold in range(4):
-        train=[s for s in scenes if s['fold']!=fold]; held=[s for s in scenes if s['fold']==fold]
-        if len(held)!=26 or {s['group'] for s in train}&{s['group'] for s in held}: raise ValueError('family split differs')
-        models={}
-        for mode in MODES:
-            model,mean,std,census=fit(train,mode); models[mode]=(model,mean,std)
-            fits.append(dict(fold=fold,mode=mode,**census))
-        for s in held:
-            key=(s['group'],s['arm']); result=evaluate(s,roles[key],histories[key],anchors[key],models)
-            for mode,previous in (('role','baseline'),('unclipped','unclipped'),('root','root')):
-                expected=controls[key][previous]
-                if mode!='role': expected=expected['score']
-                if result['results'][mode]['score']!=expected: raise ValueError('control score differs')
-            cases.append(result)
-        print('held fold',fold,summarize([c for c in cases if c['fold']==fold]),flush=True)
-    summary=summarize(cases); primary=summary['mlp']; passed=primary['tp']>=157 and primary['fp']==0 and primary['fn']<=3 and primary['exact_scenes']>=101 and primary['standalone_negative_fp']==0
-    publish(RESULT,dict(summary=summary,cases=cases,fits=fits,decision='gate_passed' if passed else 'gate_failed',bindings=f['bindings']))
-    print(json.dumps(summary,indent=2),flush=True)
-
-
-if __name__=='__main__': main()
