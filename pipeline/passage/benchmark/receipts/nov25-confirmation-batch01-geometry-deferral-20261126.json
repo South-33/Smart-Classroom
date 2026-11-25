@@ -1,0 +1,83 @@
+{
+  "kind": "passage_nov25_blind_geometry_deferral",
+  "date": "2026-11-26",
+  "decision": "defer_unobservable_inside_view",
+  "session": "20261125_080449_0921d033",
+  "selection_freeze_path": "pipeline/passage/benchmark/receipts/nov25-clock-confirmation-freeze-20261126.json",
+  "selection_freeze_sha256": "733a17026f2f6a3b2f5797a685a27d8260c62892d732af118b3275077021c0ad",
+  "safe_inspection_sha256": "7e20c55a484bcbe48b07f24096e0cbc7513f132694420e858bef343a9b1b8048",
+  "source_cadence": {
+    "basis": "distinct_frame_keys_per_recorder_elapsed_time",
+    "cameras": {
+      "A": {
+        "distinct_source_frames": 4481,
+        "max_source_gap_ms": 168.68800000002375,
+        "measured_fps": 14.939917305089963,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      },
+      "B": {
+        "distinct_source_frames": 4481,
+        "max_source_gap_ms": 168.31099999998696,
+        "measured_fps": 14.939917305089963,
+        "repeated_samples": 0,
+        "trailing_source_gap_ms": 0.0,
+        "verified": true
+      }
+    },
+    "elapsed_seconds": 299.867791,
+    "verified": true
+  },
+  "review_media_sha256": "d71e3bdfbca65f0bfc160266027a2703ced45b610cb613eb58112fd774fd3aec",
+  "manifest_sha256": "f89d23edd590ea29d809f84bdc18aa220ff28753a739d35fc861d119eda70bca",
+  "attempts": [
+    {
+      "status": "failed_before_verified_review",
+      "bindings": {
+        "pipeline/passage/review/output/fresh-clock-20261126/nov25-batch01/20261125_080449_0921d033/invocation.json": "41312c706b1fc22328e269a96c6079eb9eeb46939a76198bfcc269359aa33b3f",
+        "pipeline/passage/review/output/fresh-clock-20261126/nov25-batch01/20261125_080449_0921d033/events.ndjson": "035dfe2e2d9133ce961478f492d465fe6832602a22c14572ad187e6ae40ba685",
+        "pipeline/passage/review/output/fresh-clock-20261126/nov25-batch01/20261125_080449_0921d033/stderr.log": "0ff93823df38d2a20506eee7eda02b657c4129f6198e662b148ea310c3380b98"
+      },
+      "reason": "Nonzero reviewer exit, no accepted tool trace or completed review receipt, Windows temporary directory cleanup error."
+    },
+    {
+      "status": "verified_partial_geometry",
+      "receipt_path": "pipeline/passage/review/output/fresh-clock-20261126/nov25-batch01-retry/20261125_080449_0921d033/receipt.json",
+      "receipt_sha256": "de552f6ddb05159efbf581ddd9dbb684f8fef4cf1cf450368a43f8687c4817f1",
+      "events_sha256": "850657ad95b3234d704c83b20f7b4ed2f1dde34c37a1a6580b4f569a1d149369",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "native_video_calls": 1,
+      "review": {
+        "attendance": "No classroom interior or occupants are visible; classroom activity cannot be observed as the inside camera only captures a wall/doorframe structure.",
+        "crossings": [],
+        "first_frame_observed": 1,
+        "hard_negatives": [],
+        "last_frame_observed": 4479,
+        "notes": "The entire video was inspected from beginning to end (F 1 to F 4479). The left view shows the exterior window looking out toward the balcony railing, trees, and sky. The right view does not capture the classroom interior, showing only a close-up of the door/window frame, wall, and a mounted fixture. Because the classroom transition is not observable, uncertainty is reported for the full duration of the video rather than certifying no crossings. No pedestrians or persons were visible in either view.",
+        "reviewed_all": true,
+        "unclear": [
+          {
+            "end_frame": 4479,
+            "reason": "The right (inside) camera view only shows a wall/window frame and fixture without showing the classroom interior, making the room transition unobservable.",
+            "start_frame": 1
+          }
+        ],
+        "view_quality": "partial"
+      }
+    }
+  ],
+  "deferred_source_frame_bounds": [
+    0,
+    4480
+  ],
+  "counts_added": {
+    "sessions": 0,
+    "crossings": 0,
+    "negative_minutes": 0,
+    "hard_negative_minutes": 0,
+    "attended_days": 0
+  },
+  "limits": "Full inspected span F1?4479 reported unusable inside geometry; edge frames not certified either. No source truth save, no predictions accessed, no count or attendance credit. Cadence eligibility alone is insufficient. Do not extrapolate this single geometry failure to the other 25 recordings.",
+  "next_action": "Use exact three-point source-frame geometry sampling on the remaining chronologically reserved sources before full independent visual review; preserve excluded/unclear intervals and selection membership. Only full independent review and canonical source-bound save qualify truth."
+}

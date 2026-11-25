@@ -1,0 +1,514 @@
+{
+  "kind": "passage_episode_motion_edges_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_local_motion_edge_veto",
+  "reason": "Both held-family veto classifiers reject the forced negative, but suppress too many true events. Full episode history worsens TP and FP relative to endpoint-only on deciding scenes. Loss occurs in eligibility: true compatible edge coverage 79/128, privileged best at maximal cardinality 80/120 vs baseline 116/120. No threshold or architecture sweep.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-episode-motion-edges-v1-freeze-20261126.json",
+  "freeze_sha256": "c9abd0f985effbd3698b63add1685c2d905bc037b180d67060376f1f15a30c80",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/result.json",
+  "result_sha256": "09c14bf975d520028aaeef3182ffaa0427d68eaf9297df43742549a5ef2f06e8",
+  "helper_revision": "85b9cc0b108ab898be0d91f4daa32ccc121f52f5",
+  "helper_sha256": "8396385d5be3f5919694abfb7889e648ccdd32a27532fdd41286e82723675ca1",
+  "scope": "104 consumed synthetic training scenes, four held-family modulo folds, exact retained local groups to isolate transfer discrimination; deciding 78 folds 1-3, 120 truths; reproduce prior exact retained graph and chain score.",
+  "summary": {
+    "all": {
+      "all": {
+        "scenes": 104,
+        "baseline": {
+          "tp": 145,
+          "fp": 10,
+          "fn": 15,
+          "correct_links": 121,
+          "wrong_links": 34
+        },
+        "endpoint": {
+          "tp": 107,
+          "fp": 5,
+          "fn": 53,
+          "correct_links": 89,
+          "wrong_links": 23
+        },
+        "history": {
+          "tp": 99,
+          "fp": 4,
+          "fn": 61,
+          "correct_links": 77,
+          "wrong_links": 26
+        }
+      },
+      "negative": {
+        "scenes": 8,
+        "baseline": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 1
+        },
+        "endpoint": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0
+        },
+        "history": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0
+        }
+      },
+      "counterflow": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 53,
+          "fp": 3,
+          "fn": 11,
+          "correct_links": 51,
+          "wrong_links": 5
+        },
+        "endpoint": {
+          "tp": 39,
+          "fp": 0,
+          "fn": 25,
+          "correct_links": 37,
+          "wrong_links": 2
+        },
+        "history": {
+          "tp": 30,
+          "fp": 1,
+          "fn": 34,
+          "correct_links": 30,
+          "wrong_links": 1
+        }
+      },
+      "retreat": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 30,
+          "fp": 4,
+          "fn": 2,
+          "correct_links": 24,
+          "wrong_links": 10
+        },
+        "endpoint": {
+          "tp": 22,
+          "fp": 2,
+          "fn": 10,
+          "correct_links": 19,
+          "wrong_links": 5
+        },
+        "history": {
+          "tp": 22,
+          "fp": 2,
+          "fn": 10,
+          "correct_links": 20,
+          "wrong_links": 4
+        }
+      },
+      "positive": {
+        "scenes": 32,
+        "baseline": {
+          "tp": 62,
+          "fp": 2,
+          "fn": 2,
+          "correct_links": 46,
+          "wrong_links": 18
+        },
+        "endpoint": {
+          "tp": 46,
+          "fp": 3,
+          "fn": 18,
+          "correct_links": 33,
+          "wrong_links": 16
+        },
+        "history": {
+          "tp": 47,
+          "fp": 1,
+          "fn": 17,
+          "correct_links": 27,
+          "wrong_links": 21
+        }
+      }
+    },
+    "deciding": {
+      "all": {
+        "scenes": 78,
+        "baseline": {
+          "tp": 107,
+          "fp": 10,
+          "fn": 13,
+          "correct_links": 88,
+          "wrong_links": 29
+        },
+        "endpoint": {
+          "tp": 77,
+          "fp": 3,
+          "fn": 43,
+          "correct_links": 65,
+          "wrong_links": 15
+        },
+        "history": {
+          "tp": 70,
+          "fp": 4,
+          "fn": 50,
+          "correct_links": 53,
+          "wrong_links": 21
+        }
+      },
+      "negative": {
+        "scenes": 6,
+        "baseline": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 1
+        },
+        "endpoint": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0
+        },
+        "history": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0
+        }
+      },
+      "counterflow": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 39,
+          "fp": 3,
+          "fn": 9,
+          "correct_links": 38,
+          "wrong_links": 4
+        },
+        "endpoint": {
+          "tp": 28,
+          "fp": 0,
+          "fn": 20,
+          "correct_links": 27,
+          "wrong_links": 1
+        },
+        "history": {
+          "tp": 22,
+          "fp": 1,
+          "fn": 26,
+          "correct_links": 22,
+          "wrong_links": 1
+        }
+      },
+      "retreat": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 22,
+          "fp": 4,
+          "fn": 2,
+          "correct_links": 16,
+          "wrong_links": 10
+        },
+        "endpoint": {
+          "tp": 15,
+          "fp": 2,
+          "fn": 9,
+          "correct_links": 12,
+          "wrong_links": 5
+        },
+        "history": {
+          "tp": 14,
+          "fp": 2,
+          "fn": 10,
+          "correct_links": 12,
+          "wrong_links": 4
+        }
+      },
+      "positive": {
+        "scenes": 24,
+        "baseline": {
+          "tp": 46,
+          "fp": 2,
+          "fn": 2,
+          "correct_links": 34,
+          "wrong_links": 14
+        },
+        "endpoint": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 14,
+          "correct_links": 26,
+          "wrong_links": 9
+        },
+        "history": {
+          "tp": 34,
+          "fp": 1,
+          "fn": 14,
+          "correct_links": 19,
+          "wrong_links": 16
+        }
+      }
+    }
+  },
+  "edge_census": {
+    "endpoint": {
+      "positive_edges": 128,
+      "negative_edges": 200,
+      "kept_positive": 90,
+      "kept_negative": 66,
+      "oracle_best_tp": 88,
+      "baseline_best": 116,
+      "max_gradient": 4.180548331890639e-07
+    },
+    "history": {
+      "positive_edges": 128,
+      "negative_edges": 200,
+      "kept_positive": 79,
+      "kept_negative": 70,
+      "oracle_best_tp": 80,
+      "baseline_best": 116,
+      "max_gradient": 4.363225761267603e-07
+    }
+  },
+  "deciding_negative": {
+    "key": [
+      "train-negative-02",
+      "negative"
+    ],
+    "fold": 2,
+    "baseline": {
+      "score": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "selected": [
+        [
+          0,
+          5
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          7,
+          8
+        ]
+      ],
+      "cardinality": 3,
+      "valid_covers": 10,
+      "maximal_covers": 1,
+      "oracle_best_tp": 0
+    },
+    "edges": [
+      [
+        0,
+        6
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ]
+    ],
+    "labels": [
+      0,
+      0,
+      0
+    ],
+    "endpoint": {
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "selected": [
+        [
+          0,
+          5
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "cardinality": 2,
+      "valid_covers": 5,
+      "maximal_covers": 1,
+      "oracle_best_tp": 0,
+      "logits": [
+        -2.280763954846342,
+        -0.6491875473141057,
+        -1.6401965559199563
+      ],
+      "eligible": []
+    },
+    "history": {
+      "score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "selected": [
+        [
+          0,
+          5
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "cardinality": 2,
+      "valid_covers": 5,
+      "maximal_covers": 1,
+      "oracle_best_tp": 0,
+      "logits": [
+        -3.6952793641297137,
+        -2.8177706296531193,
+        -2.3798534477705693
+      ],
+      "eligible": []
+    }
+  },
+  "verification": "Two focused tests including owner-independent features, 25-file seal, guarded run and exact verify; receipt-bound pair and mask cache hashes checked, all 78 prior exact-retained groups, selected links and scores reproduced. Eight fixed convex fits converged.",
+  "limits": "Consumed synthetic families, exact-retained local groups privileged; source gait not independently qualified, nominal synthetic optics not calibration; labels and scoring audit only on held folds. No independent model accuracy, real tuning, real evaluation or deployment.",
+  "next_action": "Retire standalone edge-veto trial. Freeze one structured settled-event supervision trial on all feasible covers of the existing learned groups, including lower cardinality and empty covers. Supervise anonymous settled event count/timing, not owner credit, with family holdout; compare to fixed unfiltered chain control. No new local motion feature or threshold sweep. Require improvement in settled FP and TP and standalone negative zero with no counterflow regression; independent synthetic qualification before real transfer. Continue blind coverage.",
+  "all_cardinality_capacity_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/all-cardinality-capacity-audit.json",
+    "sha256": "77e846de2d63aeac4668e9eb91d299f3899120c91354df8e3cac0283e03bedf1",
+    "method": "Post-result diagnostic only. Enumerate all chain-valid covers on frozen learned and exact-retained groups with all raw ordered cross and same-role edges, compare max cardinality versus any cardinality. Truth used only to report best achievable settled scores, not to choose an inference rule.",
+    "summary": {
+      "all": {
+        "learned": {
+          "scenes": 104,
+          "truth": 160,
+          "valid_covers": 62292,
+          "max_covers": 19372,
+          "max_best_tp": 155,
+          "all_best_tp": 156,
+          "max_zero_fp_tp": 153,
+          "max_no_zero_fp_cover": 4,
+          "all_zero_fp_tp": 156,
+          "perfect_any": 100,
+          "perfect_max": 96,
+          "perfect_only_lower": 4
+        },
+        "exact": {
+          "scenes": 104,
+          "truth": 160,
+          "valid_covers": 7328,
+          "max_covers": 2119,
+          "max_best_tp": 156,
+          "all_best_tp": 158,
+          "max_zero_fp_tp": 154,
+          "max_no_zero_fp_cover": 4,
+          "all_zero_fp_tp": 158,
+          "perfect_any": 102,
+          "perfect_max": 98,
+          "perfect_only_lower": 4
+        }
+      },
+      "deciding": {
+        "learned": {
+          "scenes": 78,
+          "truth": 120,
+          "valid_covers": 21624,
+          "max_covers": 9837,
+          "max_best_tp": 115,
+          "all_best_tp": 116,
+          "max_zero_fp_tp": 113,
+          "max_no_zero_fp_cover": 4,
+          "all_zero_fp_tp": 116,
+          "perfect_any": 74,
+          "perfect_max": 70,
+          "perfect_only_lower": 4
+        },
+        "exact": {
+          "scenes": 78,
+          "truth": 120,
+          "valid_covers": 6514,
+          "max_covers": 2119,
+          "max_best_tp": 116,
+          "all_best_tp": 118,
+          "max_zero_fp_tp": 114,
+          "max_no_zero_fp_cover": 4,
+          "all_zero_fp_tp": 118,
+          "perfect_any": 76,
+          "perfect_max": 72,
+          "perfect_only_lower": 4
+        }
+      }
+    },
+    "only_lower_perfect": [
+      {
+        "key": [
+          "train-17",
+          "retreat"
+        ],
+        "partitions": [
+          "learned",
+          "exact"
+        ]
+      },
+      {
+        "key": [
+          "train-18",
+          "retreat"
+        ],
+        "partitions": [
+          "exact"
+        ]
+      },
+      {
+        "key": [
+          "train-negative-02",
+          "negative"
+        ],
+        "partitions": [
+          "learned",
+          "exact"
+        ]
+      },
+      {
+        "key": [
+          "train-negative-06",
+          "negative"
+        ],
+        "partitions": [
+          "learned"
+        ]
+      },
+      {
+        "key": [
+          "train-27",
+          "counterflow"
+        ],
+        "partitions": [
+          "learned",
+          "exact"
+        ]
+      }
+    ],
+    "conclusion": "All-cardinality oracle covers learned groups 156/160 TP with zero FP, exact-retained 158/160, including four scenes per partition whose perfect cover requires lower cardinality. This is a truth-selected upper bound, not a model. Justifies a single structured event supervision trial on unchanged learned groups, without forcing cross-role link ownership or max cardinality."
+  }
+}
