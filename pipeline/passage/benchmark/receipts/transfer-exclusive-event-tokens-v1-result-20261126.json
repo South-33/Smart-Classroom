@@ -1,0 +1,44 @@
+{
+  "kind": "passage_exclusive_event_tokens_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_token_allocation_capacity",
+  "reason": "Privileged per-role/direction track token allocation covers only 117/160 and 28/40 supported close-scene truths against frozen 140/160 and 36/40 gates. No optimizer ran. Retrospective exact joint assignment yields identical coverage; three missed events have eligible tracks in both roles, other misses lack role-specific qualifying support. Role timing/visibility and observation sufficiency dominate under this representation, not the assignment algorithm alone. Retire untrained trial rather than alter eligibility gates.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-exclusive-event-tokens-v1-freeze-20261126.json",
+  "freeze_sha256": "e326a57841a94e87f64fce348a2ee3d99cdcb0d3d5c2f43234b5c052c72affd3",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/exclusive-event-tokens-v1/result.json",
+  "result_sha256": "326145013d62d2e41a647ad649e1da45412e9d986532b704cfc091c48742db45",
+  "helper_revision": "93c971fff0daf332ebbd38f330c8d0bbc9a818cf",
+  "helper_sha256": "0dcb929d050588b43915827b72656c7d3139a6b6934e770d799879d121a3179d",
+  "summary": {
+    "oracle_total": 117,
+    "oracle_close": 28,
+    "tokens": 1060,
+    "allocated": 274
+  },
+  "diagnosis_path": "pipeline/passage/experiment/transfer_feasibility/output/exclusive-event-tokens-v1/diagnosis.json",
+  "diagnosis_sha256": "1c856b0055de1df957a2b2845d3f1d464c48f6ed379a98d2126bcd7477212e62",
+  "diagnosis": {
+    "joint_coverage": 117,
+    "joint_close": 28,
+    "misses": 43,
+    "close_misses": 12,
+    "inside:no_near_anchor": 14,
+    "outside:fewer_than_three_correct_side_rows": 17,
+    "inside:fragmented_correct_side_rows": 2,
+    "inside:fewer_than_three_correct_side_rows": 1,
+    "outside:no_near_anchor": 3,
+    "inside:near_anchor_on_different_fragment": 5,
+    "both_roles_have_eligible_track_but_assignment_misses": 3,
+    "outside:near_anchor_on_different_fragment": 1
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 343,
+    "focused_tests": 3,
+    "scenes": 104,
+    "fit_runs": 0,
+    "retrospective_joint_assignment_parity": true
+  },
+  "next_action": "Do not fit this token classifier or sweep its time/count eligibility gates. Use the 104-scene verified cohort and native synthetic source geometry to measure the temporal relationship between physical crossing, camera-role visibility and credited observation runs (including all matched retreat and counterflow arms). Separate camera optical coverage, late/early local observation, detector/tracker loss and actual ambiguity. Determine whether an observable finite motion interval provides reliable directional transfer evidence without demanding a near-crossing observation on both sides. If role-time evidence is ambiguous even with privileged ownership, change the source/measurement before another objective; prioritize genuinely new observable information, not a relaxed gate or generic event-set rerank. Preserve independent genuine returns and continuous negatives requirements.",
+  "limits": "Consumed synthetic development folds. Approximate bbox credit; finite per-track/direction tokens and fixed side/time eligibility are choices for this diagnostic, not a bound on all possible representations. Retrospective exact subset analysis holds original eligibility fixed, multiple role failures can apply to one event. Whole-clip proposed readout was not streaming and never executed on a fitted model. Initial test found SciPy absent; substituted existing matcher before freeze. No new real truth, accuracy or production change. Catalog 05:19:41: 321 background 2FPS, zero high-rate audits. Rejected helper/test retained in Git at 93c971ff."
+}
