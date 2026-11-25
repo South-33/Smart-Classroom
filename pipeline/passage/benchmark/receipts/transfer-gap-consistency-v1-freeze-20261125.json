@@ -1,0 +1,83 @@
+{
+  "kind": "passage_transfer_gap_consistency_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/gap_consistency.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v1.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "continuity_result": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json",
+  "anonymous_result": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "spatial_result": "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1.json",
+  "bindings": {
+    "helper_sha256": "91d57e0b6981c13c09be0418f0326209b23905ee24bc2080ba45e809680601de",
+    "files": {
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json": "d5a2ebd9c9da63e3c707b9d4b95af1101137be73d9708bf214b519719fc050a1",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1.json": "ea8390d9d035ccbd20e331b69e55344353f18d745d69f8c5c5af3376c63b3c86",
+      "pipeline/passage/benchmark/receipts/transfer-spatial-continuation-v1-freeze-20261125.json": "1d06fc7ead7860140770b2f8895719b7d9cfe4945a488dfb8e3b7e0d4b79a2c9",
+      "pipeline/passage/benchmark/receipts/transfer-spatial-continuation-v1-result-20261125.json": "fd5a5d633ede0fa8e0cc0252c59dbc62d4b828781996832a41f25e07d4e3cccb",
+      "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1-velocity-audit.json": "f4233bcbcafe0857f160371c67cb6f496963c437fb5214b67329b4e12b5e6dec",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_gap_consistency.py": "ded9f5e0f93f14a966e02b9b394487e90c2da54c26ad827465043546ced736cc",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76"
+    }
+  },
+  "cases": [
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-negative-00",
+      "negative"
+    ],
+    [
+      "train-negative-04",
+      "negative"
+    ],
+    [
+      "train-negative-02",
+      "negative"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-23",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-31",
+      "counterflow"
+    ],
+    [
+      "train-negative-03",
+      "negative"
+    ],
+    [
+      "train-negative-07",
+      "negative"
+    ]
+  ],
+  "scope": "11 consumed deciding scenes from frozen velocity audit (6 counterflow, 5 standalone negatives). Privileged local repaired groups and exact observed XY only. No fit or real data.",
+  "method": "Enumerate every finite cover of existing root_joint eligible graph, descending total link count. Join full observed-tick histories on each chain, reject conflicting same-tick roots or speed violations. At each missing tick propagate outer-bounded reachable region at existing 2m/s, intersect raw walkable floor and outer-bounded reach to next exact observation. Exclude inscribed disks of 0.4m around other chain observed roots only when simultaneous distinct root positions establish that chains are distinct bodies. No hidden root or identity input to path consistency; exact coordinates use synthetic credit. This is a relaxed necessary test, not collision-free continuous witness. Keep all covers at highest surviving cardinality, report possible directional counts and event score of each; no distance/smoothness tie-break. Floor and all observed roots bound by source specs.",
+  "gate": "All 11 scenes have at least one surviving maximum-cardinality cover and every surviving maximum-cardinality cover gives true directional counts. If fail, report which are count-ambiguous, missing true count, or rejected by feasibility. No arbitrary ranking or further parameter sweep. Passing does not establish settled timing, runtime grouping or generalization.",
+  "limits": [
+    "Path covers assume maximum link cardinality and privileged pure deduplicated local groups; neither is an observable identity or known population. Distinct-body premise conditional on chain membership. No unknown-only group in this selected subset expected; fail closed if present. Propagation ignores collisions between simultaneously missing bodies and swept paths, wall clearance radius, velocity continuity and unobserved entry/exit. Surviving hypotheses are not guaranteed physically realizable. Excluded alternatives only relative to this graph and model. Consumed sources have fixed transverse lanes, no realistic rapid-return qualification."
+  ]
+}
