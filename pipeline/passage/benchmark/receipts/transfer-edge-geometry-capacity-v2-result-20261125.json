@@ -1,0 +1,57 @@
+{
+  "kind": "passage_edge_geometry_capacity_v2_result",
+  "date": "2026-11-25",
+  "decision": "render_confirmation_warranted",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-edge-geometry-capacity-v2-freeze-20261125.json",
+  "freeze_sha256": "0ab91c4910f771e20becab21dc1b78d59884bd176de24b7504e52802339a61eb",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/edge-geometry-capacity-v2/result.json",
+  "result_sha256": "07c6463d53869b376e5487587be97fefca94ba7737dc871ca889f278107d3861",
+  "helper_revision": "3b380d3fa8bc705566ef99c6c92c68deac2007bd",
+  "scope": "Same 18 consumed matched synthetic scenes, 36 target actors across six prior failed groups. Reconstruct continuous original seeded paths, verify every original 8Hz target position/heading before measurement.",
+  "summary": {
+    "original_8": {
+      "actors": 36,
+      "band_ticks": 126,
+      "edge_ticks": 55,
+      "adjacent_actors": 15,
+      "qualified_families": []
+    },
+    "original_15": {
+      "actors": 36,
+      "band_ticks": 225,
+      "edge_ticks": 96,
+      "adjacent_actors": 15,
+      "qualified_families": []
+    },
+    "nominal_8": {
+      "actors": 36,
+      "band_ticks": 126,
+      "edge_ticks": 97,
+      "adjacent_actors": 34,
+      "qualified_families": [
+        "train-04",
+        "train-11",
+        "train-23",
+        "train-27",
+        "train-31"
+      ]
+    },
+    "nominal_15": {
+      "actors": 36,
+      "band_ticks": 225,
+      "edge_ticks": 175,
+      "adjacent_actors": 35,
+      "qualified_families": [
+        "train-04",
+        "train-11",
+        "train-23",
+        "train-27",
+        "train-31"
+      ]
+    }
+  },
+  "verification": "One focused test, static analysis, frozen preflight and guarded run passed. All 36 original full trajectory samples reproduced exactly by source sampler; all 18 specs and frozen file bindings verified. Initial missing SciPy dependency replaced with NumPy before freeze; v1 failed before measurement on raw stationary heading. v2 uses source sampler, unchanged gate.",
+  "limits": "AABB encloses four analytic proxy phases, not guaranteed to enclose actual animation meshes. Ignores occlusion and treats even point contact as support; not actual owned pixels or a universal visibility bound. Native trajectory sampling is not native video rendering. No new independent motion families or real score. Initial unit test failed because SciPy not installed; replaced generic LP with NumPy bounded vertex feasibility before freeze.",
+  "interpretation": "Nominal camera payload clears 5/6 matched-family geometric opportunity gate at both cadences. Original optics clear 0/6 at both rates. Body proxy and ignored occlusion are optimistic; not actual rendered visibility or calibrated installed optics.",
+  "next_action": "Freeze actual mesh confirmation on all six previously selected matched families at nominal 15Hz with original paths, phase seeds and background actors; retain original 8Hz rendered control. Use source sampler at native clock, exact bound specs and mask-scope preflight. Measure same near-plane band and adjacent same-edge owned-pixel support. Require >=4/6 matched families before testing separability; if fails, reject this proxy as sufficient and investigate occlusion or source path assumptions, no parameter sweep. No training or transfer until physical/visual source qualification."
+}
