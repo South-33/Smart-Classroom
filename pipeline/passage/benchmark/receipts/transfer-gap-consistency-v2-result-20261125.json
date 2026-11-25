@@ -1,0 +1,276 @@
+{
+  "kind": "passage_transfer_gap_consistency_v2_result",
+  "date": "2026-11-25",
+  "decision": "reject_gap_geometry_as_sufficient_count_evidence",
+  "freeze_sha256": "f8989c02d489af55c6b0b1dfd32c85613692fa1451f6207df6a966bd3e2e92d8",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v2.json",
+  "result_sha256": "0c2d7b3d22148b3c8e9510f5b2906731e5d57cd7a1702b883bc2ad6827632461",
+  "helper_revision": "678d5e4b",
+  "scope": "11 consumed deciding scenes from frozen velocity audit (6 counterflow, 5 standalone negatives). Privileged local repaired groups and exact observed XY only. No fit or real data.",
+  "summary": {
+    "scenes": 11,
+    "forced_correct": 4,
+    "truth_possible": 10,
+    "ambiguous": 7,
+    "covers_examined": 19,
+    "rejected_covers": 0
+  },
+  "gate": {
+    "pass": false
+  },
+  "counts": [
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "truth": [
+        0,
+        0
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "truth": [
+        0,
+        0
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-02",
+        "negative"
+      ],
+      "truth": [
+        0,
+        0
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-07",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-23",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-31",
+        "counterflow"
+      ],
+      "truth": [
+        1,
+        1
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-03",
+        "negative"
+      ],
+      "truth": [
+        0,
+        0
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "key": [
+        "train-negative-07",
+        "negative"
+      ],
+      "truth": [
+        0,
+        0
+      ],
+      "possible_counts": [
+        [
+          0,
+          0
+        ]
+      ]
+    }
+  ],
+  "linear_witness_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v2-linear-witness-audit.json",
+    "sha256": "d0ff469e448f9027a2ea38b3ea8dcdbd6c41d646bd8e009ef48e83c4f3d38d88",
+    "summary": {
+      "covers": 19,
+      "witnesses": 17,
+      "scenes_with_both_counts": 6
+    },
+    "method": "Post hoc piecewise linear interpolation of each surviving chain through exact observed XY samples, every tick; checks continuous line segment wall/floor clearance >=0.20m, speed <=2m/s, analytic minimum pair distance >=0.40m over synchronized segment intervals for chains established distinct by simultaneous different roots. Other pair relationships unproven and not enforced. No hidden root positions, no ranking. Linear paths may have discontinuous velocity and are not articulated body witnesses."
+  },
+  "visibility_audit": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v2-visibility-audit.json",
+    "sha256": "32056094d07abadf5d030d1a19456c538615868de32ccf5290ac1bdaa80b1478",
+    "summary": {
+      "same_counterflow": {
+        "edges": 11,
+        "counts": {
+          "no_owned_mask": 84
+        },
+        "uncredited_visible_area_quantiles": []
+      },
+      "wrong_negative": {
+        "edges": 5,
+        "counts": {
+          "no_owned_mask": 59,
+          "credited": 67,
+          "visible_uncredited": 6
+        },
+        "uncredited_visible_area_quantiles": [
+          1.0,
+          7.0,
+          24.5,
+          39.0
+        ]
+      },
+      "other": {
+        "edges": 0,
+        "counts": {},
+        "uncredited_visible_area_quantiles": []
+      }
+    },
+    "method": "Source-byte-verified existing synthetic mask audit truth and frozen predicted credit. For selected local cross-distance links, census each endpoint actor at each strictly intervening tick across both camera roles; classify majority credited, visible owned pixels without credit, or neither. Pixel area is sum across views, not amodal area. No unobserved trajectory fed to association, no threshold/fit/real footage."
+  },
+  "interpretation": "All 19 maximum-cardinality covers survive relaxed observed-space checks; only four of 11 scenes force the correct count. Five complete counterflows allow 0/0 or 1/1, with continuous piecewise linear root witnesses satisfying speed, floor radius and distinct-body separation. One counterflow lacks support for one event. One negative remains ambiguous. The 11 selected true counterflow edges have zero native owned mask pixels at all 84 strictly intervening actor ticks across both views; detector improvement alone cannot fill those intervals. Five wrong negative links have 67 credited, six visible uncredited (1-39 pixels), 59 no-owned-mask intervening actor ticks. This is a synthetic observation limit, not proof about installed optics. No new fit or real prediction access.",
+  "next_action": "Measure close opposing events on existing reviewed real diagnostic truth only; distinguish track gaps from optical invisibility. Qualify transverse-diverse matched motion and realistic returns, with camera geometry variation within documented installation assumptions. Preserve ambiguity rather than rank it by lane distance or acceleration. Work on observable local continuation in negatives where evidence exists. Do not claim a real accuracy candidate.",
+  "limits": [
+    "Path covers assume maximum link cardinality and privileged pure deduplicated local groups; neither is an observable identity or known population. Distinct-body premise conditional on chain membership. No unknown-only group in this selected subset expected; fail closed if present. Propagation ignores collisions between simultaneously missing bodies and swept paths, wall clearance radius, velocity continuity and unobserved entry/exit. Surviving hypotheses are not guaranteed physically realizable. Excluded alternatives only relative to this graph and model. Consumed sources have fixed transverse lanes, no realistic rapid-return qualification.",
+    "Linear witnesses only enforce pair separation for established distinct chains; no gait, acceleration or rendering proof. Audits are post hoc selected consumed cases. Source geometry not calibrated installed optics. v1 unused import rejected before execution; correction script type error resolved before v2 freeze. Laptop connection interrupted after saving raw results; no run repeated."
+  ]
+}
