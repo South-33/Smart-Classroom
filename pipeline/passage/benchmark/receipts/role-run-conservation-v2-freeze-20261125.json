@@ -1,0 +1,51 @@
+{
+  "kind": "passage_role_run_conservation_v2_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/role_run_conservation/probe.py",
+  "result_path": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "bindings": {
+    "helper_sha256": "1c193826b88a397da26667488ddd2f29a9abee5733b9a5682984be2ccdf92db5",
+    "files": {
+      "pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-freeze-20261125.json": "78048b8a6742e0da34172032ec074044b78bf6d8a4dbcdd9099d2b9c077d8378",
+      "pipeline/passage/benchmark/receipts/joint-diverse-comparison-v1-result-20261125.json": "ef093459997eba8f30b9868dffa4ce0a545c0add046502e343b020184444be93",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compare.py": "492fb1c656775ac2b193636339eed8d9d2003a7677453d3a8122f63c36ceef21",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/benchmark/mask_audit_evidence.py": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/temporal_transfer_state/test_probe.py": "b990d05390834f8392564dc04d3366b3c527ccd0d96187ed1025ba1c385115a7",
+      "pipeline/passage/benchmark/receipts/temporal-transfer-oracle-v1-freeze-20261125.json": "59087fbd1464bcdd664ed0daaa8e8b9d45ba5849581b847a4c715894cdf90f04",
+      "pipeline/passage/benchmark/receipts/temporal-transfer-oracle-v1-result-20261125.json": "e6d49ab269dcf3d52788327b8cc8ba63af8df75da3f42a490b24a0d9ffd5f657",
+      "pipeline/passage/experiment/temporal_transfer_state/probe.py": "fd6be1205a2967de49788cec5a8f2ff6b7983bdd9aab7d39a153f39b86992a12",
+      "pipeline/passage/experiment/temporal_transfer_state/output/v1.json": "1233ffc00c26d42aa8d18fcaba2070771f3b6c9130ab377a937447b11bf2c682",
+      "pipeline/passage/experiment/role_run_conservation/test_probe.py": "852871a61724219ad22d9452c52ce1938fd4920fdef72171fde2d42a4c92eaaa",
+      "pipeline/passage/benchmark/receipts/role-run-conservation-v1-freeze-20261125.json": "495eea1f50a9950d42379f9db60341ba7a6e28158f2619e2246a4152c3f28601",
+      "pipeline/passage/benchmark/receipt_recover.py": "8db4eb9ed8c7f3872a0d0d51d2b89b7da72112f5a8206efad1538f449d17fb57",
+      "pipeline/passage/benchmark/receipts/joint-diverse-acquisition-v1-freeze-20261125.json": "004d070ad02f1b3f43debf38c920a47543777c61b13c9665de3b5fce9e44cacd",
+      "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1"
+    }
+  },
+  "scope": "104 consumed training scenes, 160 true events; no fresh validation or real predictions. Same exact prior credited observations and cached audit truth.",
+  "target": "31 reviewed P065 misses have same-person evidence both roles (22 strict handoffs), 17 duplicate/wrong-direction FP; attributable fraction unknown. Distinguish ambiguity of association from physical transfer ambiguity.",
+  "methods": {
+    "oracle": "Privileged per-actor maximal exclusive-role runs ignoring dual/empty ticks; adjacent opposite runs are reference links.",
+    "assignment": "Strip actor identity, candidate links opposite roles with strictly positive gap <=3 seconds (existing 24-tick support horizon at 125ms); maximize link count then minimize total gap, one incoming/outgoing per run, allow returns. Timestamp midpoint. Deterministic index tie-break; ties are not identity evidence.",
+    "mutual": "Only edges with unique incoming and outgoing endpoint candidates."
+  },
+  "scoring": "Scene-level direction and time +/-500 ms, correct/wrong/missing oracle links separately, ambiguous oracle edges, outside horizon, standalone negative FP.",
+  "gate": "No oracle links outside horizon; at least 95% oracle links correctly assigned, no additional FP/FN over scene-level oracle and no additional standalone negative FP. A pass supports investigating real anonymous run construction, not deployability. Any failure rejects time-only run matching; inspect ambiguity and require richer context, not another horizon sweep.",
+  "limits": [
+    "Oracle partitions and exclusive-role selection use privileged actor association; no deployable run builder. Coalescing same-role observations across absence is optimistic.",
+    "Offline assignment sees complete clip and does not establish causal settlement, repeated true returns, or physical-side state. Cross-actor matches may score coincident true events, hence link metrics.",
+    "Consumed training scope only; no model fit, fresh synthetic or real comparison."
+  ],
+  "next_action": "If gate fails, inspect lost links and confusers before choosing context; do not use scores to tune the horizon. If near-oracle, test anonymous role-run construction and separately require physical transfer-state controls.",
+  "retry": {
+    "v1_decision": "blocked before scoring: current rendered_observation_blender.py differs from frozen acquisition producer",
+    "historical_renderer_sha256": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+    "recovered_revision": "d0d3b1eb71af957af89ead78d44798393c5de1e1",
+    "change": "verify historical producer from Git without executing it; validate immutable plan, acquisition, all spec/checkpoint bindings and observation/source bytes; identical scoring and gate"
+  }
+}
