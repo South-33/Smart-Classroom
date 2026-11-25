@@ -1,0 +1,97 @@
+{
+  "kind": "passage_nov19_confirmation_batch05_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_negatives_defer_tail",
+  "selection": "Second of next two chronological geometry-present Nov 19 recordings from frozen clock cohort. Separate explicit save from uncertain first recording.",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov19_confirmation_batch05_20261125.json",
+  "manifest_sha256": "bd40777ddabcf7d0fe72ce3db5c35c66a6dd4e5a92149443f6bcb2f0505ecb49",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "af0963db76a918a54a94f986c2abd39d6ce8d12ee470ae2f01e35a8428a37789",
+  "sessions": [
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "review_sha256": "2589ea43b899997752dc2a8e0d4607ed407f6de4a9b0af46c863c10810ad120b",
+      "safe_inspection_sha256": "143583257f965c51c4563a0ad989617432f2c80ffb9117ec4a2422f88ad9b88f",
+      "review_media_sha256": "5e354ae1f42396fd714027d3d1bab63c97a113968766cdea2bd6628bbfdbf373",
+      "source_timing_sha256": "6be8430dd8ff3e0c39702ebe998b9b8f1cca5aefb3f5b6a4c2bc86b3af8defa6",
+      "source_frames": 4285,
+      "source_elapsed_seconds": 281.651468,
+      "inspected_source_frame_bounds": [
+        1,
+        4227
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 7,
+      "minimum_measured_source_fps": 15.210288199172462,
+      "independent_inspected_source_frame_bounds": [
+        1,
+        4284
+      ],
+      "deferred_tail_source_frame_bounds": [
+        4228,
+        4284
+      ],
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_102256_6c79d8b2_blind.json",
+      "truth_sha256": "e826bf0ad8203b58e8b7c792c5db7cffe8cfdd781164574315759bae6ebe6c34",
+      "labeled_media_seconds": 281.8,
+      "recorded_timestamp_span_seconds": 282.006,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "17d91bd8e6c1415214c7d26a4a2f3a1bf8b6abc36f27e0e6265095e509fd6dd3",
+        "camera_B.samples.jsonl.gz": "407e94ca93bcba670459b83d91e5ae18162e3cb0340b19fc86e399b1581c9ff4",
+        "report.json": "82a4ca1af035fbff092286bd538778ba8ef8ad452dd849696a152e97a8b3dd75"
+      },
+      "boundary_sheet_sha256": "36ffa48b7ebc91f157eba168f5078663bb3de00797c7d93c6796d8122f595812",
+      "calibrated_exposure_eligible": false
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 281.8
+  },
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 136,
+      "end_frame": 631
+    },
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 770,
+      "end_frame": 811
+    },
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 2139,
+      "end_frame": 2176
+    },
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 2589,
+      "end_frame": 2626
+    },
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 2998,
+      "end_frame": 3084
+    },
+    {
+      "session": "20261119_102256_6c79d8b2",
+      "kind": "corridor_activity",
+      "start_frame": 4029,
+      "end_frame": 4063
+    }
+  ],
+  "limits": [
+    "Independent review found no crossings; coordinator deferred F4228-4284 because corridor activity continues at the boundary. F0 not certified. No predictions opened.",
+    "Nominal labeled media 281.8s and recorded timestamp span 282.006s exceed recorder elapsed 281.651468s even after tail exclusion. Retain bounded frame truth; exclude from calibrated exposure pending reconciliation. Not all quiet media is targeted hard-negative exposure. No confirmed attended instructional day."
+  ]
+}

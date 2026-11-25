@@ -1,0 +1,72 @@
+{
+  "kind": "passage_nov19_confirmation_batch06_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_quiet_prefix_defer_disputed_crossings",
+  "selection": "First of next two chronological geometry-present Nov 19 recordings from frozen clock cohort. Explicit coordinator decisions, not negative-only shortcut.",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov19_confirmation_batch06_20261125.json",
+  "manifest_sha256": "995084e4b7c10e79c13fcc050133eee44be9f061b378672c628192befa3e9ff4",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "d6a322f1eba4a984ef7dfb75e7c6de3bf109a3dfcb82fcf846f6594a7334dc50",
+  "sessions": [
+    {
+      "session": "20261119_100457_d9b4ee73",
+      "review_sha256": "48a36130e5ab3c5525a733957dd302d33107bd1c956509896ede4cbbb537cd5e",
+      "safe_inspection_sha256": "84fe0d5a30ac9b3ae9dbf4eec8ccbd0af87867fb693515259a0fc630f8065bee",
+      "review_media_sha256": "dc274a1238440c976cac40d3b6241726a1b2fb5923bf85e129093575e6451aa8",
+      "source_timing_sha256": "cab5e06119437942ea01aa7e47148045bd7269df2f4d998eb02b61f64749d520",
+      "source_frames": 1862,
+      "source_elapsed_seconds": 120.052497,
+      "minimum_measured_source_fps": 15.501551791963143,
+      "inspected_source_frame_bounds": [
+        1,
+        1170
+      ],
+      "independent_inspected_source_frame_bounds": [
+        1,
+        1861
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 1,
+      "deferred_tail_source_frame_bounds": [
+        1171,
+        1861
+      ],
+      "boundary_sheet_sha256": "4eac6fc71ab9139311a5b52a970082415b4c64bebb80697d9223839ec0a50a3c",
+      "event_check_sheet_sha256": "e7e9c7645157282bba61e13e338768af6a8c48bdbc85386e296bcebe4e7d4ff9",
+      "calibrated_exposure_eligible": false,
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_100457_d9b4ee73_blind.json",
+      "truth_sha256": "4a7f85deedf4d4c08b763cb3955cbe7659ead0dc15703118244763b3d8deaaa8",
+      "labeled_media_seconds": 78.0,
+      "recorded_timestamp_span_seconds": 77.951,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "e4a6298f9427a00ed4841fafba75dd2ef5d28f3cac42ea928d81130d19d04833",
+        "camera_B.samples.jsonl.gz": "52e9355d1cb7f8467e287e2ee66c36e0f9a657c33a7d832626515aa05c4db9a5",
+        "report.json": "7f5e65d20f6a5730bb10a88d7c27488a31e71a1311b5fdf394cfb84c15bc56bb"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 78.0
+  },
+  "deferred_proposed_crossings": [
+    {
+      "direction": "entry",
+      "start_frame": 1190,
+      "end_frame": 1205
+    },
+    {
+      "direction": "exit",
+      "start_frame": 1850,
+      "end_frame": 1858
+    }
+  ],
+  "limits": [
+    "Independent reviewer proposed entry and exit. Coordinator source-frame check shows first visibility well inside the room, a partial person already visible by F1186, and last person still partly visible at F1861; neither threshold traversal established. Certify only quiet F1-1170. F0 and F1171-1861 unqualified; preserve independent raw verdict, not silently relabel disputed crossings.",
+    "Nominal full source duration 1862/15=124.13s differs from recorder elapsed 120.052497s. Retain frame truth, do not count calibrated exposure. No confirmed attended instructional day. No predictions opened."
+  ]
+}
