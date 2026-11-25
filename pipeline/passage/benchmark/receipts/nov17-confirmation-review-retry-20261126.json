@@ -1,0 +1,66 @@
+{
+  "kind": "passage_nov17_confirmation_review_retry_v1",
+  "date": "2026-11-26",
+  "decision": "one_verified_visual_review_not_saved_one_failed_reviewer",
+  "bindings": {
+    "pipeline/passage/review/output/blind-20261124/nov17-retry-20261126-manifest.json": "fd572c31dd18647c336430e870f60dc8b93e97eb7a9d0462b9bdaac4a1ffde6e",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry2-20261126-manifest.json": "8877382c815cdf52fba79f4544555495a30bf8c62d27cc9fd25f99d4cf957081",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry-20261126/20261117_161612_d0cbde5b/receipt.json": "ae5d5be86a710b4f54cadc185b36a61f3f60856ebd2439463d0de52cb02a3908",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry-20261126/20261117_161612_d0cbde5b/events.ndjson": "d9a33243fbbe3c025364f5349e3f9fa2c96691226b099e5ef6c9d55a6f45d1bc",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry-20261126/20261117_161612_d0cbde5b/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry-20261126/20261117_161612_d0cbde5b/invocation.json": "165f8c1bb7c7390872fa16f5ce07ef6145bea8d0331f87753f6c776b6e214a98",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_161612_d0cbde5b/raw.json": "2b13b4d0f8e23a248a0176e020a146b4f6810f57bece148039f2a9577078d511",
+    "pipeline/passage/review/output/blind-20261124/nov17-batch10-decisions-20261126.json": "97402475cc5a9aa462325b925eb5b18b5cea6e3f865d33e3ae039372ad242453",
+    "pipeline/passage/review/output/blind-20261124/safe-inspect-20261117_161612_d0cbde5b.json": "8b8fdf04469b38172afee4d5079e9fab1292548b32a78fb60970f5d227cb3935",
+    "pipeline/passage/review/output/blind-20261124/safe-inspect-20261117_163056_7740e81b.json": "63b2c63e5a67a4bdf9126ff3434f50c23ca85c07d383834c895ecf5bbbec2afe",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_161612_d0cbde5b/review.mp4": "b9dc7ff9752ad54686fa213085736911a78007133581a881cfd168137d81e5f6",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_163056_7740e81b/review.mp4": "388c1b624380b5562c4b2fbf0ec2d12af9d13b3ed2ff1d3228b8baaafc7fe362",
+    "pipeline/passage/review/output/blind-20261124/adjudicate-20261117_161612_d0cbde5b/boundary.jpg": "afe67e87040436b3997c50129e03c3b05d6c53b0a867128a371d741e0d98c7b1",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry2-20261126/20261117_163056_7740e81b/events.ndjson": "035dfe2e2d9133ce961478f492d465fe6832602a22c14572ad187e6ae40ba685",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry2-20261126/20261117_163056_7740e81b/stderr.log": "0ff93823df38d2a20506eee7eda02b657c4129f6198e662b148ea310c3380b98",
+    "pipeline/passage/review/output/blind-20261124/nov17-retry2-20261126/20261117_163056_7740e81b/invocation.json": "9f17f3d1403eaaea2c4ba2a3884a865497db1a547eb0ac0e98753b3b6c0c8509",
+    "pipeline/passage/benchmark/receipts/fresh-school-clock-blind-geometry-preflight-20261124.json": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+    "pipeline/passage/review/labels/passage_current_real_benchmark.json": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+    "pipeline/passage/benchmark/receipts/confirmation-queue-overlap-audit-20261125.json": "9208ae83c671d31f05d526dd2bf14d095b986da4dad4a3659c31fa024097749a",
+    "pipeline/passage/review/independent_video.py": "c3dd5767fdac056319a02e95aa34d8d189d3b02ab217da4483693552b081f312",
+    "pipeline/passage/review/blind_negative_batch.py": "5baa55269ca3727de6c4e593a150bda6420be0fe86c72866b452b69a4c9c1a7e"
+  },
+  "sessions": [
+    {
+      "session": "20261117_161612_d0cbde5b",
+      "review_status": "verified_success",
+      "native_video_calls": 1,
+      "reviewed_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "reviewed_crossings": 0,
+      "reported_hard_negatives": 0,
+      "reported_unclear": 0,
+      "coordinator_boundary_review": "F0/1/1125/2250/3375/4498/4499 all quiet, both normal views visible",
+      "save_status": "failed_before_durable_label",
+      "save_error": "FileNotFoundError: no video files in Jetson recording session. Normal save requires both original source-video digests and source observations. Local combined review clip is not a replacement.",
+      "raw_envelope_export": "Unique terminal nested result extracted without modifying its contents; exact equality to verified native video trace; raw event stream retained."
+    },
+    {
+      "session": "20261117_163056_7740e81b",
+      "review_status": "failed",
+      "terminal_status": "ERROR",
+      "completed_receipt": false,
+      "save_status": "not_attempted",
+      "failure": "Nonzero reviewer exit, Windows temporary-workspace cleanup WinError 32; no accepted structured review. Source-bound review clip cached."
+    }
+  ],
+  "counts_added": {
+    "sessions": 0,
+    "crossings": 0,
+    "bounded_negative_minutes": 0,
+    "hard_negative_minutes": 0,
+    "attended_days": 0
+  },
+  "limits": [
+    "Both IDs verified frozen queue membership and no diagnostic/heldout overlap. No predictions accessed. First independent review complete but save rejected missing original source; do not count any new confirmation coverage without canonical save and observations. Never substitute combined review pixels for original paired video digest.",
+    "Do not retry reviewer repeatedly on the same source during intermittent startup failures. Retain first review and second failed trace; no acceptance of partial result."
+  ],
+  "next_action": "Retire empty failed-save manifest. Check fresh clock-selected recordings while originals remain available; save completed review promptly. For expired first source, do not manufacture canonical observations. Remaining Nov 17 final ID 20261117_164736_5f0c831f unreviewed."
+}

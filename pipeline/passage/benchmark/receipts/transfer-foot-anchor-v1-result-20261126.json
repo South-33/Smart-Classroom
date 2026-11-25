@@ -1,0 +1,85 @@
+{
+  "kind": "passage_foot_anchor_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "reason": "No complete crossing and zero of six matched families qualified. Stationary filtering removes all four invalid intervals without providing both physical-side anchors on a crossing. High pose matching coverage is not usable lower-leg coverage. Do not fit or tune this proxy.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-foot-anchor-v1-freeze-20261126.json",
+  "freeze_sha256": "7de764d9d0bb03f0253045c12fc505c20b3b3b9b785e2105c42d41fbda9c7693",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/foot-anchor-v1/result.json",
+  "result_sha256": "23b29e2be0165e568b105c81928a5f9a11da65d7ddb54e65eacd19b520760bdb",
+  "helper_revision": "bb2bf13b1b2c5009698631167c4e3b1dc829c890",
+  "helper_sha256": "579112a57a76bc375d292f3e5791d0d532066d9d63574d40096aaa8e011d4502",
+  "scope": "All three arms of six previously consumed full-length 8Hz training families train-04/07/11/23/27/31, 18 scenes, 36 target actors, 89 samples each, 3204 paired-camera RGB frames. Original rendered source optics and NLA animation, not new qualified gait.",
+  "counts": {
+    "frames": 3204,
+    "visible_targets": 2803,
+    "matched_targets": 2779,
+    "visible_legs": 505,
+    "projectable_legs": 505
+  },
+  "summary": {
+    "all_supported": {
+      "families": [],
+      "qualified_crossing_actors": 0,
+      "qualified_retreat_actors": 1,
+      "supported_ticks": 325,
+      "anchors": 325,
+      "wrong_anchors": 0,
+      "conflicts": 0,
+      "invalid_intervals": 4
+    },
+    "stationary": {
+      "families": [],
+      "qualified_crossing_actors": 0,
+      "qualified_retreat_actors": 1,
+      "supported_ticks": 290,
+      "anchors": 290,
+      "wrong_anchors": 0,
+      "conflicts": 0,
+      "invalid_intervals": 0
+    }
+  },
+  "localization": {
+    "all_supported": {
+      "anchors_by_side": {
+        "inside": 325
+      },
+      "crossing_actor_side_support": [
+        {
+          "sides": [],
+          "actors": 16
+        },
+        {
+          "sides": [
+            "inside"
+          ],
+          "actors": 14
+        }
+      ]
+    },
+    "stationary": {
+      "anchors_by_side": {
+        "inside": 290
+      },
+      "crossing_actor_side_support": [
+        {
+          "sides": [],
+          "actors": 21
+        },
+        {
+          "sides": [
+            "inside"
+          ],
+          "actors": 9
+        }
+      ]
+    }
+  },
+  "projectable_legs_by_role": {
+    "inside": 505,
+    "outside": 0
+  },
+  "verification": "Four focused tests passed; actual adapter smoke on 178 frames of train-04 retreat with no scores exposed; all 18 complete schedules and source digests verified. Committed helper and frozen preflight passed; guarded scientific wrapper completed. Rechecked all bindings, case scope, result and per-tick summary counts. 36 target trajectories, 3204 target actor ticks, 3204 RGB frames.",
+  "limits": "Ground-projected ankle stationarity does not prove actual plantar contact or ankle height. Original source optics differ from nominal mesh confirmation, original NLA gait not independently qualified. Oracle visible masks and full episode grouping are optimistic. No full occupancy/return evaluation; event bracketing is not settled event scoring. No real data or production changes.",
+  "next_action": "Stop assuming ground contact can provide mandatory two-sided anchors. Keep the prior mask-presence association signal; seek a distinct observation with support in both views or a count model that represents unresolved hypotheses and uses broader anonymous motion without requiring metric position. Existing rejected source motions and no independent returns constrain scientific selection. Do not sweep pose models or train from real footage. Prioritize fresh source-bound review before archive expiration. Retire this one-use launcher and tests, exact code recoverable at helper revision."
+}

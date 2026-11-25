@@ -1,0 +1,38 @@
+{
+  "kind": "passage_foot_anchor_v1_freeze",
+  "date": "2026-11-26",
+  "revision": "bb2bf13b1b2c5009698631167c4e3b1dc829c890",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/foot_anchor.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/foot-anchor-v1/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "acquisition": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "production_config": "pipeline/runtime/config.json",
+  "model": "pipeline/pose/models/yolo26n-pose.pt",
+  "bindings": {
+    "helper_sha256": "579112a57a76bc375d292f3e5791d0d532066d9d63574d40096aaa8e011d4502",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/test_foot_anchor.py": "1b7b9246cf826bea9bb9a4cbc932eada47c46c3109525ac8504a62fed3718c11",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+      "pipeline/passage/benchmark/receipts/joint-diverse-acquisition-v1-result-20261125.json": "bd30c935db16c7437188fd3b6a3bdf868b48733ee6395fb63db42c7d9d6f4fa9",
+      "pipeline/passage/benchmark/receipts/transfer-local-articulation-v1-freeze-20261125.json": "bed1162048384ad8327e01e8e800b6d8857529b59c3fc59018ff1bfe19ea2391",
+      "pipeline/runtime/config.json": "ee47ac266ac03526828a375e9a8e673ef8c56a28fbfd6f99f245b782fb1d3725",
+      "pipeline/pose/models/yolo26n-pose.pt": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/mask_scope.py": "e6aa4d9a938b917317fa4cf09e7d3bcc2cdfa57d110437a43a346a66d41d6214",
+      "pipeline/passage/experiment/temporal_transfer_state/probe.py": "028e9a9a4bf4abbafe803315f7a8029a494a27369e411afa338a053df5cc2f2e",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/pose/yolo_pose_frame.py": "ee5475eb63c775fd4c67184ac90827da6fd705a94a3acc212ba400a3a13b68ff",
+      "pipeline/pose/body_pose.py": "ae954257887bcdad5a8ca3b79f460f4b5cdaeb665fd07d4c89efa51c678ea089",
+      "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+      "pipeline/runtime/config.py": "5d84be20fb9ea82e0bfa86f3b9085793247e7055657b92d93a4079006400b6ce",
+      "pipeline/runtime/tensorrt_graph.py": "031ef123a4276514c8b4ab46881c9e64910d66d0158e270ffcd0336417128766"
+    }
+  },
+  "scope": "All three arms of six previously consumed full-length 8Hz training families train-04/07/11/23/27/31, 18 scenes, 36 target actors, 89 samples each, 3204 paired-camera RGB frames. Original rendered source optics and NLA animation, not new qualified gait.",
+  "target": "21/35 historical P065 misses without an above-threshold window peak, including 12 close same-direction misses; physical-side ambiguity also affects retreat/duplicate rejection. Recoverability unproven. Competing explanation: feet clipped, predicted legs unreliable, or ground-plane stationarity not enough to recover physical side even with perfect grouping.",
+  "method": "Production pose PT runner and 640x384 input; match to all visible renderer-owned mask boxes with production one-to-one matching. Knee and ankle both >=.25 confidence and strictly >2px from image edges, owned-pixel membership, segment >=2px. Ray projection with +/-2px coordinate envelope and ankle height [0,.25]m, root reach +/-0.65m, clear side beyond +/-0.20m. Compare all-supported to stationary arm: keep 3 consecutive 125ms samples with all pairwise ground-projected ankle positions within 0.10m, per role and anatomical leg. Intersect signed intervals, abstain on conflict. Oracle grouping across full actor sequence only for audit, not a deployed cross-camera identity. Require ordered physical-event direction and timestamp bracket; for a retreat require at least one clear anchor and no transition. Root used only to score interval containment and side accuracy. No pose/confidence/reach/threshold sweep.",
+  "gate": "Primary stationary arm must qualify >=4/6 whole families, every target actor per family, with zero wrong anchors and zero invalid intervals globally. If failed stop this stationarity proxy before fit; audit whether lack of contact visibility or inaccurate ray/pose proxy causes failure. Raw all-supported descriptive. A pass only earns realistic independent motion/anonymous association and settled P065 comparison, no real transfer yet.",
+  "limits": "Ground-projected ankle stationarity does not prove actual plantar contact or ankle height. Original source optics differ from nominal mesh confirmation, original NLA gait not independently qualified. Oracle visible masks and full episode grouping are optimistic. No full occupancy/return evaluation; event bracketing is not settled event scoring. No real data or production changes."
+}
