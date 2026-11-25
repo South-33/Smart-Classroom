@@ -1,0 +1,567 @@
+{
+  "kind": "passage_edge_visibility_preflight_v2_result",
+  "date": "2026-11-25",
+  "decision": "fixture_insufficient_edge_support",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-edge-visibility-preflight-v2-freeze-20261125.json",
+  "freeze_sha256": "b010afc09990519e6c7f3654ca525f126bf30b981077859ab468d363049a88f6",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/edge-visibility-preflight-v2/result.json",
+  "result_sha256": "0e8658b40be2619789019081794dc98fa145475a8ff45e7652a2cb291eb82efb",
+  "helper_revision": "598c470b718c65d6c88a49b545f2b5b8f8f6126a",
+  "scope": "23 consumed training scenes: six previously ambiguous counterflow groups and their same-family positive and retreat arms, plus five standalone negatives. Both target actors per scene. No validation or real predictions.",
+  "summary": {
+    "positive_cross": {
+      "actors": 12,
+      "band_ticks": 43,
+      "visible_ticks": 4,
+      "both_views_ticks": 0,
+      "any_visible": 3,
+      "bracket_any": 2,
+      "adjacent_same_edge": 1
+    },
+    "retreat_cross": {
+      "actors": 6,
+      "band_ticks": 22,
+      "visible_ticks": 2,
+      "both_views_ticks": 0,
+      "any_visible": 1,
+      "bracket_any": 1,
+      "adjacent_same_edge": 1
+    },
+    "retreat_retreat": {
+      "actors": 6,
+      "band_ticks": 18,
+      "visible_ticks": 0,
+      "both_views_ticks": 0,
+      "any_visible": 0,
+      "bracket_any": 0,
+      "adjacent_same_edge": 0
+    },
+    "counterflow_cross": {
+      "actors": 12,
+      "band_ticks": 43,
+      "visible_ticks": 2,
+      "both_views_ticks": 0,
+      "any_visible": 1,
+      "bracket_any": 1,
+      "adjacent_same_edge": 1
+    },
+    "negative_retreat": {
+      "actors": 10,
+      "band_ticks": 28,
+      "visible_ticks": 8,
+      "both_views_ticks": 1,
+      "any_visible": 5,
+      "bracket_any": 2,
+      "adjacent_same_edge": 2
+    }
+  },
+  "qualified_families": 0,
+  "required_families": 4,
+  "replayed_gap_ticks": {
+    "true_counterflow": 84,
+    "wrong_negative": 132
+  },
+  "families": [
+    {
+      "group": "train-04",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 2,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              37,
+              38
+            ],
+            "bracket_visible": 1,
+            "edge_ticks": 2,
+            "adjacent_same_edge": true
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              38,
+              39
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 2,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              37,
+              38
+            ],
+            "bracket_visible": 1,
+            "edge_ticks": 2,
+            "adjacent_same_edge": true
+          },
+          "second": {
+            "band_ticks": 2,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              39
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 2,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              37,
+              38
+            ],
+            "bracket_visible": 1,
+            "edge_ticks": 2,
+            "adjacent_same_edge": true
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              38,
+              39
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    },
+    {
+      "group": "train-07",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              51,
+              52
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              47,
+              48
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              51,
+              52
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              51,
+              52
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              47,
+              48
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    },
+    {
+      "group": "train-11",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              41,
+              42
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              42
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              41,
+              42
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    },
+    {
+      "group": "train-23",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 2,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 1,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 1,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 2,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 2,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 4,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    },
+    {
+      "group": "train-27",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 5,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 1,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 1,
+            "edge_ticks": 1,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 5,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 5,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              48,
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    },
+    {
+      "group": "train-31",
+      "arms": {
+        "positive": {
+          "first": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              45,
+              46
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "retreat": {
+          "first": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              45,
+              46
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 2,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        },
+        "counterflow": {
+          "first": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              45,
+              46
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          },
+          "second": {
+            "band_ticks": 3,
+            "visible_ticks": 0,
+            "both_views_ticks": 0,
+            "bracket_ticks": [
+              49,
+              50
+            ],
+            "bracket_visible": 0,
+            "edge_ticks": 0,
+            "adjacent_same_edge": false
+          }
+        }
+      },
+      "qualified": false
+    }
+  ],
+  "verification": "Two tests, static analysis, frozen preflight, guarded run and all 23 source bindings verified. Initial run omitted background actors in one negative replay; corrected without altering target summaries or gate.",
+  "limits": "Consumed synthetic 8Hz sources, root-near band and actor ownership privileged. Two visible frames at the same image edge are only an observation opportunity, not proof of motion, actual cue separability, realistic optics, or anatomical qualification. No real footage access, source calibration, new model or production change.",
+  "next_action": "Check nominal and existing synthetic optical alternatives at a higher native cadence before rendering a new matched fixture. No fitting on the insufficient source."
+}

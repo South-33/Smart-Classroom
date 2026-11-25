@@ -1,0 +1,126 @@
+{
+  "kind": "passage_edge_visibility_preflight_v2_freeze",
+  "date": "2026-11-25",
+  "revision": "598c470b718c65d6c88a49b545f2b5b8f8f6126a",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/edge_visibility_preflight.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/edge-visibility-preflight-v2/result.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "acquisition": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "gap_visibility": "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v2-visibility-audit.json",
+  "bindings": {
+    "helper_sha256": "0b165cbccdfda3a3fda577751711b741e3a92b637c8db1c0eb8c4ef021051d0b",
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/edge_visibility_preflight.py": "0b165cbccdfda3a3fda577751711b741e3a92b637c8db1c0eb8c4ef021051d0b",
+      "pipeline/passage/experiment/transfer_feasibility/test_edge_visibility_preflight.py": "f3bc99e21c074b524b4d9612ca7a34db4815854a8c429d465b7aa6ed3c7405a8",
+      "pipeline/passage/benchmark/receipts/transfer-gap-consistency-v2-result-20261125.json": "701c0ec0c492683c4f99b6ea94a7da84b2f2fea4e56e5021de2061f74c03b9c5",
+      "pipeline/passage/benchmark/receipts/p065-historical-close-gap-visibility-followup-20261125.json": "6890787e9a1ef6ca0386c51066ff53feb662a463477c8898ecc56ca837983a11",
+      "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+      "pipeline/passage/experiment/transfer_feasibility/output/gap-consistency-v2-visibility-audit.json": "32056094d07abadf5d030d1a19456c538615868de32ccf5290ac1bdaa80b1478",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "3c0dba4f9e8a6fcc5cee7f776a4e6797845f97ed1006db14688038400d9ac7c4",
+      "pipeline/passage/benchmark/receipts/transfer-edge-visibility-preflight-v1-freeze-20261125.json": "3ba88b40c10fc2407243a0fe262610432fd48c415e37212494c7c96404eece57"
+    }
+  },
+  "cases": [
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-04",
+      "retreat"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-07",
+      "positive"
+    ],
+    [
+      "train-07",
+      "retreat"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "positive"
+    ],
+    [
+      "train-11",
+      "retreat"
+    ],
+    [
+      "train-23",
+      "counterflow"
+    ],
+    [
+      "train-23",
+      "positive"
+    ],
+    [
+      "train-23",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ],
+    [
+      "train-31",
+      "counterflow"
+    ],
+    [
+      "train-31",
+      "positive"
+    ],
+    [
+      "train-31",
+      "retreat"
+    ],
+    [
+      "train-negative-00",
+      "negative"
+    ],
+    [
+      "train-negative-02",
+      "negative"
+    ],
+    [
+      "train-negative-03",
+      "negative"
+    ],
+    [
+      "train-negative-04",
+      "negative"
+    ],
+    [
+      "train-negative-07",
+      "negative"
+    ]
+  ],
+  "scope": "23 consumed training scenes: six previously ambiguous counterflow groups and their same-family positive and retreat arms, plus five standalone negatives. Both target actors per scene. No validation or real predictions.",
+  "target": "Potential 17 close same-direction FN and 17 duplicate/wrong-direction FP, recoverability unproven. Historical reviewed annotation gaps contain human pixels but do not prove actor ownership. Prior actual synthetic counterflow gap ticks contain zero owned pixels. Competing explanation is current fixture has too little intermediate optical evidence even for an oracle, or near-edge fragments lack distinguishing motion.",
+  "method": "Verify original rendered source bytes and frozen plan. Replay all prior selected counterflow and wrong-negative gap actor-tick pixel areas exactly. Measure visible owned masks at physical crossing bracketing ticks (retreat nearest absolute Y sample) and within inclusive 0.25m of doorway center plane, fixed depth from previous rapid-return gate. Record mask pixel count, left/right border contact, same-role same-border adjacent native ticks, and simultaneous two-view support. Require both target actors in every matched arm to have at least one same-role same-horizontal-edge adjacent native tick pair within band. No detector fit, camera adjustment or threshold sweep. Edge contact is any owned pixel, intentionally optimistic.",
+  "gate": "At least four of six matched groups qualify in all three arms for a subsequent edge-motion trial. If fails, reject current source fixture as sufficient for that test, and design a new optical/motion fixture under documented camera assumptions; do not fit on missing pixels. If passes, only proceed to anonymous local motion discriminability test, not transfer. Standalone negatives descriptive; not a substitute for genuine near-lens retreats or return qualification.",
+  "limits": "Consumed synthetic 8Hz sources, root-near band and actor ownership privileged. Two visible frames at the same image edge are only an observation opportunity, not proof of motion, actual cue separability, realistic optics, or anatomical qualification. No real footage access, source calibration, new model or production change.",
+  "retry_reason": "v1 failed closed after 19 of 23 scenes: train-negative-02 uses passby-1 and passby-3 in historical gap audit. Replay those owners separately; gate and target-only summary unchanged. No completed v1 result."
+}
