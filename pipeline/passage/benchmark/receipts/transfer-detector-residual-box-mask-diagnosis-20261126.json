@@ -1,0 +1,135 @@
+{
+  "kind": "passage_residual_detector_box_mask_diagnosis",
+  "date": "2026-11-26",
+  "decision": "separate_instance_capacity_loss_at_production_detector_seam",
+  "reason": "Same first-actor visible box dimensions and mask area across three matched arms. In the positive arm, one production person row per tick for all 31 target-visible outside ticks; 30 cover at least half the first actor mask but are credited to the second actor, max first-actor box IoU .309. Median covering box area 3.19x target bbox. Matched controls each credit first on 31/31. Historical alternate segmentation has >=.98 majority first-actor ownership and >=.5 target coverage on all 31 ticks in all arms. A separate production instance is missing, not all foreground or detector response. Do not duplicate the second actor row or relax production confidence/credit. This is one synthetic residual, not evidence for replacing the deployed detector.",
+  "parent_freeze_path": "pipeline/passage/benchmark/receipts/transfer-missing-role-perception-v1-freeze-20261126.json",
+  "parent_freeze_sha256": "3993d1232a6ffee3d985a08fe211fa536f9ccec39336c8ce096797d9ee24ec18",
+  "parent_result_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/result.json",
+  "parent_result_sha256": "08fc7cabe15d147c6e4a309f18b988fe08623b22abcc3fe100021682779248b1",
+  "plan_sha256": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+  "acquisition_path": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "acquisition_sha256": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+  "cohort_manifest_sha256": "852dd5625070663df7a98569d71ca899f0ac2cb2dc507a10fa2268206ef9d8f5",
+  "raw_result_path": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/residual-box-mask-diagnosis.json",
+  "raw_result_sha256": "d06f4ce834e2a294e534fbcf06deb3a9fe7ad197e7b11ef113fdbc6f6a034dee",
+  "scope": "First actor outside, all 31 visible native ticks in each train-11 matched positive, retreat, counterflow scene. Fixed post-person-policy box rows and alternate cached segmentation, no new inference.",
+  "method": "Verify historical missing-role freeze and embedded/checkpoint payload equality, original audit snapshot and spec, acquisition report, full rendered RGB/mask source hash, cached segment observation SHA256/model/producer provenance. For each target-visible tick, measure each production bbox IoU with target bbox, fraction of target mask enclosed by bbox, original unique best >=.5 IoU actor credit. Measure each alternate predicted mask fraction belonging to each renderer actor and fraction of target mask covered. Count ticks with target credit .5/.98 and coverage .5, candidate counts and area ratios. Save all per-tick candidate measurements.",
+  "summary": [
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "visible_ticks": 31,
+      "width_range": [
+        22,
+        31
+      ],
+      "height_range": [
+        26,
+        91
+      ],
+      "median_mask_area": 997,
+      "raw_any": 31,
+      "raw_any_overlap": 31,
+      "raw_iou50": 31,
+      "raw_credited": 31,
+      "raw_max_iou": 0.9584335279972518,
+      "raw_mask_coverage50": 31,
+      "seg_credit50": 31,
+      "seg_credit98": 31,
+      "seg_coverage50": 31,
+      "raw_candidate_count_per_tick": {
+        "1": 2,
+        "2": 29
+      },
+      "covering_raw_candidate_credits": {
+        "first": 60
+      },
+      "median_best_covering_box_to_target_area_ratio": 1.0209145693016661,
+      "source_sha256": "247e53f3f8fdc6dba6f7af710752e1c4f6b494687210e945772c5931d9d23e12",
+      "raw_checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-counterflow.json",
+      "raw_sha256": "936d21917ac3cb3c2b540e1feceb2514314139177ba9acad7b116ab0e128e768",
+      "segmentation_cache": "pipeline/passage/benchmark/output/mask-observations/c8a097d90951dd933b29e09029254c7cc2ad4b4e85444a4111192a484a51546e.npz",
+      "segmentation_sha256": "e4b9b43a42196ca809d605b3eda27c173c17b77b9bbb206d3162a130b9e859e7"
+    },
+    {
+      "key": [
+        "train-11",
+        "positive"
+      ],
+      "visible_ticks": 31,
+      "width_range": [
+        22,
+        31
+      ],
+      "height_range": [
+        26,
+        91
+      ],
+      "median_mask_area": 997,
+      "raw_any": 31,
+      "raw_any_overlap": 30,
+      "raw_iou50": 0,
+      "raw_credited": 0,
+      "raw_max_iou": 0.3089358874986159,
+      "raw_mask_coverage50": 30,
+      "seg_credit50": 31,
+      "seg_credit98": 31,
+      "seg_coverage50": 31,
+      "raw_candidate_count_per_tick": {
+        "1": 31
+      },
+      "covering_raw_candidate_credits": {
+        "second": 30
+      },
+      "median_best_covering_box_to_target_area_ratio": 3.1903580290677063,
+      "source_sha256": "2db818d9468ab9a2251b7ebb1610a2d4ad7d47518a338e153dcf0c91139c4b43",
+      "raw_checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-positive.json",
+      "raw_sha256": "88830f636cc317ae799baf107a05cd49fe97215e0ad84c48c28f22e6724cae78",
+      "segmentation_cache": "pipeline/passage/benchmark/output/mask-observations/fa649ccdc3fc47bfb47cfe734471e70c6fc9bbd92aecf60f042ad4ebb7e3ee00.npz",
+      "segmentation_sha256": "1a92e2f4dbfce2004353f416111b16bc992d1f243a3188931105c641557600f9"
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "visible_ticks": 31,
+      "width_range": [
+        22,
+        31
+      ],
+      "height_range": [
+        26,
+        91
+      ],
+      "median_mask_area": 997,
+      "raw_any": 31,
+      "raw_any_overlap": 31,
+      "raw_iou50": 31,
+      "raw_credited": 31,
+      "raw_max_iou": 0.9584335279972518,
+      "raw_mask_coverage50": 31,
+      "seg_credit50": 31,
+      "seg_credit98": 31,
+      "seg_coverage50": 31,
+      "raw_candidate_count_per_tick": {
+        "1": 2,
+        "2": 29
+      },
+      "covering_raw_candidate_credits": {
+        "first": 60
+      },
+      "median_best_covering_box_to_target_area_ratio": 1.0209145693016661,
+      "source_sha256": "5533a8368e65a254a2f5617dd67ab5c70b8a554757dfe2e9cbfca86c9825ddfa",
+      "raw_checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/missing-role-perception-v1/train-11-retreat.json",
+      "raw_sha256": "b125e1b23efa0c7babec79ed710dd8b609d144ddc2f6e4de6fd7bb66268fcda4",
+      "segmentation_cache": "pipeline/passage/benchmark/output/mask-observations/391fa2cd0ae8eeda36bc4da41a2a57d772743be2f7f2a0bc1f779709e67f58ee.npz",
+      "segmentation_sha256": "23a1517d103cb5d0d7517711135092ecf0a718f423d7d8e6662418b74f71c42b"
+    }
+  ],
+  "next_action": "Keep track-backed weak episodes as primary path. If full cohort reveals material independent-instance shortages, evaluate existing segmentation evidence as a separate capacity source in synthetic-only trials, never just lower tracker thresholds. Do not spend a detector-change run for one targeted residual.",
+  "limits": "Privileged synthetic bbox/visible-mask credit; overlapping production box does not establish precise internal NMS, detector or row-policy cause. Alternate model and policy differ; no inference throughput or real recoverability claim. Historical segmentation result already showed both exits; this diagnostic adds exact comparative box coverage and count evidence. No fit, new real footage or production change."
+}
