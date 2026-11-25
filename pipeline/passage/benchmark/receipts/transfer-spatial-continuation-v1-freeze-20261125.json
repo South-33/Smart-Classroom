@@ -1,0 +1,32 @@
+{
+  "kind": "passage_transfer_spatial_continuation_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-continuation-v1.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "continuity_result": "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json",
+  "anonymous_result": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "bindings": {
+    "helper_sha256": "41ae88f4ea2c3f7b59a71ea88e9e1874b38c9ca56e6b5bf60fcbb1a47c76c00a",
+    "files": {
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-continuity-v1.json": "d5a2ebd9c9da63e3c707b9d4b95af1101137be73d9708bf214b519719fc050a1",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/benchmark/receipts/transfer-normal-motion-v1-freeze-20261125.json": "476e00b4657c61291f9e4d49c4738db7bfc402dd81c148df1b7a2b5f1d140f0d",
+      "pipeline/passage/benchmark/receipts/transfer-normal-motion-v1-result-20261125.json": "f7097549f2ddeb99610158ba52cb1551706eecf9d332a1f4b45dd52fdc5c984f",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/test_spatial_continuation.py": "75d0acd3f40c5872d070c67d03cd1de433808b66284b5d453511b6903fdae4cb",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "104 consumed synthetic training scenes, 160 events; same privileged local/full repaired groups and held clearance logits. No new fit or real prediction access.",
+  "method": "At observed inner endpoint support windows (existing 1.5s), use exact synthetic XY root positions, no identity in compatibility or assignment. Every source/destination sample pair must satisfy distance <= existing 2m/s times absolute time difference, including coincidence in overlap. This is necessary speed compatibility, not continuous path proof. Compare cross-only with prior absolute-gap ranking, cross-only minimum nearest-time-pair distance, and joint same-side continuation plus cross-role links with same finite incoming/outgoing capacity, max total links then min distance. Same-role positive gap <=24 ticks, opposite ordered lifetime graph unchanged. Outer root/MLP clearance required only on cross-role links; local continuations do not emit events. Score only selected transfers using unchanged midpoint +/-500ms. No new cutoffs.",
+  "gate": "Primary local root joint >=157 TP, zero FP, <=3 FN. Full graph cross-only controls diagnose observable spatial compatibility independent of local capacity. If local fails, identify competition/missing support vs association ambiguity; no distance or time sweep. If passes, establish whether useful position/continuation evidence is observable in masks and qualified genuine-return sources.",
+  "limits": [
+    "XY roots and repaired groups privileged, no runtime candidate. No actor identity in scoring cost but true position is privileged. Pairwise speed compatibility is only necessary, not a doorway or non-intersection proof. Exact same-tick coincidence is unrealistic with measurement error. Offline finite path cover not causal. Source families scripted, no qualified genuine-return controls. Full merging unsafe for true returns."
+  ]
+}

@@ -1,0 +1,294 @@
+{
+  "kind": "passage_transfer_normal_motion_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_required_bilateral_observed_normal_motion",
+  "freeze_sha256": "476e00b4657c61291f9e4d49c4738db7bfc402dd81c148df1b7a2b5f1d140f0d",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/normal-motion-v1.json",
+  "result_sha256": "b48be18064eafe99e26b5b76c354885269d52a90643732455a3debb0b7b7409a",
+  "helper_revision": "00a50668",
+  "scope": "All 104 consumed synthetic training scenes, 160 truth events. Same privileged local and full repaired groups, exact held-family clearance logits. No new fitting, rendering or real predictions.",
+  "summary": {
+    "local": {
+      "root": {
+        "tp": 151,
+        "fp": 10,
+        "fn": 9,
+        "correct_links": 135,
+        "wrong_links": 26,
+        "count_exact": 93,
+        "exact_scenes": 91,
+        "standalone_negative_fp": 8
+      },
+      "mlp": {
+        "tp": 150,
+        "fp": 10,
+        "fn": 10,
+        "correct_links": 134,
+        "wrong_links": 26,
+        "count_exact": 92,
+        "exact_scenes": 90,
+        "standalone_negative_fp": 8
+      }
+    },
+    "full": {
+      "root": {
+        "tp": 151,
+        "fp": 0,
+        "fn": 9,
+        "correct_links": 141,
+        "wrong_links": 10,
+        "count_exact": 95,
+        "exact_scenes": 95,
+        "standalone_negative_fp": 0
+      },
+      "mlp": {
+        "tp": 151,
+        "fp": 0,
+        "fn": 9,
+        "correct_links": 141,
+        "wrong_links": 10,
+        "count_exact": 95,
+        "exact_scenes": 95,
+        "standalone_negative_fp": 0
+      }
+    }
+  },
+  "gate": {
+    "pass": false
+  },
+  "losses": [
+    {
+      "key": [
+        "train-11",
+        "positive"
+      ],
+      "before": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "source_motion": {
+            "approach": 1.46275544,
+            "departure": -0.0
+          },
+          "dest_motion": {
+            "approach": -0.0,
+            "departure": 0.13708721000000001
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-11",
+        "retreat"
+      ],
+      "before": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            0,
+            2
+          ],
+          "source_motion": {
+            "approach": 1.46275544,
+            "departure": -0.0
+          },
+          "dest_motion": {
+            "approach": -0.0,
+            "departure": 0.13708721000000001
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-11",
+        "counterflow"
+      ],
+      "before": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "source_motion": {
+            "approach": 1.46275544,
+            "departure": -0.0
+          },
+          "dest_motion": {
+            "approach": -0.0,
+            "departure": 0.13708721000000001
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-23",
+        "positive"
+      ],
+      "before": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 2,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "source_motion": {
+            "approach": -0.0,
+            "departure": 0.0
+          },
+          "dest_motion": {
+            "approach": 0.0,
+            "departure": 1.4395937
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-23",
+        "retreat"
+      ],
+      "before": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "source_motion": {
+            "approach": -0.0,
+            "departure": 0.0
+          },
+          "dest_motion": {
+            "approach": 0.0,
+            "departure": 1.9643478399999998
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "train-23",
+        "counterflow"
+      ],
+      "before": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "lost_edges": [
+        {
+          "edge": [
+            1,
+            3
+          ],
+          "source_motion": {
+            "approach": -0.0,
+            "departure": 0.0
+          },
+          "dest_motion": {
+            "approach": 0.0,
+            "departure": 1.9643478399999998
+          }
+        }
+      ]
+    }
+  ],
+  "interpretation": "Full merge both outer-clearance arms 151/0/9 vs ordered overlap 156/2/4. Both passby confusers removed. Six new event misses in train-11 and train-23 matched arms, one previous miss recovered. In train-11 true destination first visible after most departure (0.137m observed progress); train-23 source vanishes before longitudinal approach (0m observed). Local privileged 151/10/9; eight standalone-negative FP pair different people retreating on opposite sides. Observed bilateral motion is not necessary evidence for a crossing. Do not lower progress cutoff or train this endpoint requirement.",
+  "next_action": "Compare exact root spatial compatibility across observed gap/overlap with same-side continuation competing for endpoint capacity. No need to observe movement on both sides; preserve same-side alternatives, avoid cross-only maximum cardinality.",
+  "limits": [
+    "Motion is exact synthetic root state, never a runtime feature. Full merge is privileged and unsafe for genuine returns. Scripted lateral passbys and straight crossings may make normal motion unusually separable; need physically realistic returns and continuous negatives. Consumed sources, not independent evaluation."
+  ]
+}
