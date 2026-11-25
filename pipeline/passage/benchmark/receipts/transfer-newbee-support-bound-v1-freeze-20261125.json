@@ -1,0 +1,72 @@
+{
+  "kind": "passage_newbee_support_bound_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/newbee_support_bound.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-newbee-support-bound-v1-result-20261125.json",
+  "source": "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe",
+  "source_result": "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json",
+  "revision": "609f50c16979aebb5b0695d7ba19b5fc284a016e",
+  "bindings": {
+    "helper_sha256": "2aab7cf042596c6d6893e428085ac44f7731c546064800e58ebd422ff7353993",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/newbee_support_bound.py": "2aab7cf042596c6d6893e428085ac44f7731c546064800e58ebd422ff7353993",
+      "pipeline/passage/experiment/contact_stepping/test_newbee_support_bound.py": "8ca6ea83af51192f4466498785770640776e6aa9db9d3e813a740428f4fe69f5",
+      "pipeline/passage/experiment/contact_stepping/newbee_source_probe.py": "ccc8d657384b8527d00a5614b6e98f209b27c1dfbc7c6b804e317a705293e7c8",
+      "pipeline/passage/experiment/contact_stepping/newbee_rigid_audit.py": "84efa6e8eddea39a259aacab36c3f9393d57e198488eac3a943d059adc202502",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/authored_sole_audit.py": "9a660de7a727160e4c33c036698cc785e34ecae4067a084eefc67e2355c84380",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-freeze-20261125.json": "81c73268798b6d133a29f79c50179bb8ac8461162ca3384ac530f18438ec3bee",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-source-v1-result-20261125.json": "7afab805b9d4c39dadc98007f34558f877825753954bdd5ca89524f3d8caae94",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-mesh-v1-freeze-20261125.json": "6fd0c5c9367e3bbe10b87b6f61b451bd7357b6874c345174d85844e8f3c8e8ba",
+      "pipeline/passage/benchmark/receipts/transfer-newbee-mesh-v1-result-20261125.json": "8ce1f50561abec5c68e387ea63b33b781e16a09c614767d9b987c2bdc3632a84",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/xsens.csv": "c20b1628aa750458bc9a57f360b5425d64f54aa9f4dd4ed412c5cdd053f52cf9",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/insoles.csv": "8e405e4bdcf0d86cfc7202c63924ac3105bad8e2bbeb42e5ce6fea4beb1cfee8",
+      "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/labels.csv": "b141580e8eac223514b86d90a3243a79f553d32917f2db3e0962857506075195"
+    }
+  },
+  "reader": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "path": "D:\\Project\\SmartCampus2\\pipeline\\passage\\experiment\\contact_stepping\\output\\kawabata-source-probe\\mat-reader-v2"
+  },
+  "target": "17 close same-direction FN and 17 duplicate/wrong-direction FP, not proven recoverable.",
+  "hypothesis": "Native rigid foot/toe segment poses admit a static anatomical surface that stays nonpenetrating and provides measured foot support, so shape mismatch could explain the mesh failure.",
+  "competing_explanation": "IMU drift or pressure synchronization mismatch may make even an optimistically arbitrary rigid surface incompatible with support. No fixed mesh should be fitted if this upper bound fails.",
+  "method": "Use only selected 333 native poses, z=0; each foot/toe local point must satisfy all 333 nonpenetration inequalities (z>=-10mm). Minimize z at each independently labeled pressure-support tick via linear programming, choose optimistic minimum across foot/toe. Two arms: loose fixed local box and unbounded point geometry. Box bounds are intentionally generous, no fit to observed contact. Independent per-tick witnesses allowed, no sliding/region constraints. Use unchanged left/right contact gate: >=90% ticks with possible z<=20mm and <=6 consecutive impossible support ticks.",
+  "bounds_m": {
+    "Foot": [
+      [
+        -0.12,
+        0.3
+      ],
+      [
+        -0.1,
+        0.1
+      ],
+      [
+        -0.18,
+        0.04
+      ]
+    ],
+    "Toe": [
+      [
+        -0.05,
+        0.15
+      ],
+      [
+        -0.1,
+        0.1
+      ],
+      [
+        -0.08,
+        0.04
+      ]
+    ]
+  },
+  "gate": "If bounded rigid points cannot meet support gate, reject bounded rigid representation; if even unbounded points cannot meet gate, reject rigid-patch representation on this source at native floor. If bounded passes, shape feasibility is not excluded, not contact proof. Do not change root, native clock, floor or source window. No additional real data or counter predictions.",
+  "limits": [
+    "Rigid foot/toe separate patch relaxation is not a bound on arbitrary skinned/deformable mesh.",
+    "Per-tick local witness can differ; no connected physical shape constructed.",
+    "No independent floor or absolute sync calibration."
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "kind": "passage_newbee_support_bound",
+  "freeze_sha256": "a08418f54fe42f5ae557227fa0076b852ec7ac4c20c78606bd76a32bb78c8c5e",
+  "frames": 333,
+  "bounded": [
+    {
+      "side": "Left",
+      "support_ticks": 186,
+      "possible_contact_ticks": 186,
+      "longest_impossible_hover_ticks": 0,
+      "impossible_source_indices": [],
+      "max_best_z_m": 0.011303182111489202,
+      "segments_feasible": {
+        "Foot": true,
+        "Toe": true
+      },
+      "witness_extent_m": {
+        "Foot": [
+          0.27244062679603365,
+          0.1,
+          0.13148552077523026
+        ],
+        "Toe": [
+          0.05991651567471779,
+          0.1,
+          0.028356
+        ]
+      },
+      "passes": true
+    },
+    {
+      "side": "Right",
+      "support_ticks": 210,
+      "possible_contact_ticks": 210,
+      "longest_impossible_hover_ticks": 0,
+      "impossible_source_indices": [],
+      "max_best_z_m": 0.006611256169341717,
+      "segments_feasible": {
+        "Foot": true,
+        "Toe": true
+      },
+      "witness_extent_m": {
+        "Foot": [
+          0.3,
+          0.1,
+          0.1369165679574994
+        ],
+        "Toe": [
+          0.09589440203770076,
+          0.1,
+          0.04
+        ]
+      },
+      "passes": true
+    }
+  ],
+  "unbounded": [
+    {
+      "side": "Left",
+      "support_ticks": 186,
+      "possible_contact_ticks": 186,
+      "longest_impossible_hover_ticks": 0,
+      "impossible_source_indices": [],
+      "max_best_z_m": 0.00975169915137164,
+      "segments_feasible": {
+        "Foot": true,
+        "Toe": true
+      },
+      "witness_extent_m": {
+        "Foot": [
+          0.3382513328199963,
+          1.5208670118847536,
+          0.19348776992339256
+        ],
+        "Toe": [
+          0.3473652166836132,
+          0.5823780786465397,
+          0.040543715336079575
+        ]
+      },
+      "passes": true
+    },
+    {
+      "side": "Right",
+      "support_ticks": 210,
+      "possible_contact_ticks": 210,
+      "longest_impossible_hover_ticks": 0,
+      "impossible_source_indices": [],
+      "max_best_z_m": 0.0025479791862924317,
+      "segments_feasible": {
+        "Foot": true,
+        "Toe": true
+      },
+      "witness_extent_m": {
+        "Foot": [
+          0.3834560227269656,
+          2.1779510787423377,
+          0.26539418289489575
+        ],
+        "Toe": [
+          0.30776491555672947,
+          1.0143272361287443,
+          0.2799273209298652
+        ]
+      },
+      "passes": true
+    }
+  ],
+  "decision": "shape_feasibility_not_excluded",
+  "limits": "Optimistic separate rigid foot/toe patches, fixed floor z=0, all native poses, independent pressure support labels. Per-tick witnesses may differ and may be anatomically implausible. No skinned mesh, regional pressure assignment, sliding, or physical floor calibration. Failure is specific to rigid patches at this floor, not a bound on arbitrary deformable skin."
+}
