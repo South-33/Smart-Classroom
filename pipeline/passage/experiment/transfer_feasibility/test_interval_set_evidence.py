@@ -5,8 +5,10 @@ import torch
 
 from pipeline.passage.experiment.transfer_feasibility.interval_set_evidence import (
     ConflictRecurrence, LogPartition, positive_sets, padded, set_scores, features,
+    bridge_options, pure_bridges, path_credits, eligible, eligible_from_credit,
 )
-from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, candidates
+from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, candidates
+from pipeline.passage.benchmark.track_audit_snapshot import audit_credit
 
 
 def test_exact_sets_null_conflicts_and_latent_assignment_dedup():
@@ -54,3 +56,28 @@ def test_features_anonymous_shape_and_missing_rows():
     x=features((a,b),candidates((a,b)),{'outside':(320,240),'inside':(320,240)})
     assert x.shape==(1,148)
     assert features((),[],{}).shape==(0,148)
+
+
+def test_bridge_indices_are_observable_and_do_not_assume_continuity():
+    def path(role,ticks,ids):
+        return LocalPath(role,'track',tuple(dict(camera_role=role,frame_index=t,bbox=[0,0,10,10]) for t in ticks),tuple(ids))
+    local=(path('inside',range(3),range(3)),path('outside',range(4,7),range(6,9)),
+           path('inside',range(7),[0,1,2,3,4,5,13]),path('outside',range(7),[9,10,11,12,6,7,8]))
+    # The source alternative has shared rows 0..2 and observed rows 4..6;
+    # the destination alternative has shared rows 4..6 and earlier rows 0..2.
+    q=Candidate(0,1,'exit',250,500,(2,6),frozenset())
+    options=bridge_options(local,(q,))
+    assert [(b.endpoint,b.path,b.shared,b.opposite) for b in options[0]]==[
+        ('source',2,(0,1,2),(4,5,6)),('destination',3,(4,5,6),(0,1,2))]
+    credits=(('a',)*3,('a',)*3,('a','a','a','a','b','b','b'),('a',)*7)
+    assert pure_bridges((q,),options,credits)==((options[0][1],),)
+
+
+def test_path_credit_batch_keeps_alternative_boxes_not_just_resource_ids():
+    a=LocalPath('inside','track',({'camera_role':'inside','frame_index':0,'bbox':[0,0,10,10]},),(0,))
+    b=LocalPath('inside','detector',({'camera_role':'inside','frame_index':0,'bbox':[10,0,20,10]},),(0,))
+    boxes=[dict(role='inside',source_frame=0,actor_id=actor,bbox=box)
+           for actor,box in [('a',[0,0,10,10]),('b',[10,0,20,10])]]
+    local=(a,b)
+    assert path_credits(local,boxes)==tuple(tuple(audit_credit(p.rows,boxes)) for p in local)==(('a',),('b',))
+    assert eligible(local,[],boxes,[])==eligible_from_credit([],path_credits(local,boxes),[])=={}

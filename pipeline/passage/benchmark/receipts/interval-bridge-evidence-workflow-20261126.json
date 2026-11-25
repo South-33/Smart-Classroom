@@ -1,0 +1,42 @@
+{
+  "kind": "passage_interval_bridge_evidence_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_single_scene_interval_and_bridge_evidence",
+  "reason": "The previous selection and pure-continuity diagnostics repeatedly rebuilt anonymous paths, proposal intervals and per-path actor-credit indexes. Reuse one scene reconstruction and bridge-row index; preserve geometry-specific credits even when alternatives share a resource. Avoid eager graph compilation for bridge-only work. No new persisted dataset.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-interval-set-model-v2-freeze-20261126.json": "40e41807d5408e0392ac7aad1176bd3c2a54ee213b2cb3e2cfe66cc94f5e3c5c",
+    "pipeline/passage/benchmark/receipts/transfer-interval-set-model-v2-result-20261126.json": "7a0ea78cba3b6d725fea76f787b87ecefc25005e007af75817da3061ddd7b84e",
+    "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/result.json": "609c6871d00567a60e55005586735fe43642945ae3365acb945cea34929f49ce",
+    "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/selection-diagnosis.json": "369d9313ab7b836e4ee829ed913a0653a5acb6921c151c25ea4deca0107a307f",
+    "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/privileged-bridge-diagnosis.json": "0f5f7991962c1643db30603d4241d7a4c504027b91e821deed17911cffdf6dc0",
+    "pipeline/passage/experiment/transfer_feasibility/output/interval-set-model-v2/interval-bridge-workflow-qualification.json": "b853a54f44b0a457b65b9551d4dbce52e5948c05fff3b840bad557cb49deeac0",
+    "pipeline/passage/experiment/transfer_feasibility/interval_set_evidence.py": "d0611b322c6c0cac76d6d20d27ac137792afca19b2a75fdb43440e25183498d8",
+    "pipeline/passage/experiment/transfer_feasibility/test_interval_set_evidence.py": "cc785dc10b2633a2e3ec0765559b01fb32ef7bb488f9fac1aa937fdc5f2f23c6"
+  },
+  "trial": {
+    "scenes": 104,
+    "paths": 1245,
+    "proposals": 2140,
+    "bridged": 761,
+    "pure_bridged": 646,
+    "bridge_options": 1512,
+    "pure_options": 1249,
+    "oracle": 154,
+    "bridge_free_oracle": 139,
+    "pure_bridge_free_oracle": 154,
+    "close_oracle": 40,
+    "close_bridge_free_oracle": 40,
+    "close_pure_bridge_free_oracle": 40,
+    "positive_sets": 885,
+    "feasible_sets": 1010051,
+    "states": 40068,
+    "held_map_parity": 26,
+    "legacy_seconds": 9.296213699999498,
+    "unified_seconds": 4.8298479999939445,
+    "exact_paths_credits_bridge_row_indices_targets_and_capacity_parity": true,
+    "focused_tests_passed": 6
+  },
+  "rerun": "Load the bound v2 freeze, construct IntervalEvidence(f). Iterate evidence.scenes and call read(scene), observed.bridges(), audit(scene, observed), cohort.control(scene), then targets(scene, observed, credits, truth). Compare exact bridge row indices against direct same-role scans using >=3 shared appropriate-side resources and >=3 opposite-endpoint rows. Compare batched credits with separate audit_credit per local path, pure_bridges with direct >=.8 majority-owner subset checks. Reproduce historical per-scene proposal/bridge/pure-bridge counts and restricted allocations in both bound diagnoses, all 885 latent target sets and 1010051 feasible sets/40068 states, and all 26 MAP selections from saved logits (NumPy array). Run dev.ps1 test pipeline/passage/experiment/transfer_feasibility/test_interval_set_evidence.py -q. Benchmark two independent scene reads/credit joins/bridge scans against one joined read; graph compilation and parity assertions after timing.",
+  "adoption": "Use IntervalEvidence.read(scene) and observed.bridges() as anonymous bridge evidence for the next event-conditioned competing-null experiment; read audit and control explicitly for supervision, never features. Bridge endpoint/path/shared/opposite are local row indices, not a continuity prediction. Use pure_bridges only for privileged oracle diagnosis. Bind this helper and historical input digests with new experiment; preserve all alternatives and same-camera continuity gate.",
+  "limits": "Single warm-process paired timing, legacy first. Two independently reconstructed observed/privileged diagnostic scans versus one shared scene read and credit join. Timed sections exclude later graph compilation and result comparison; no inference or training measured. No new accuracy claim. Initial qualification caller passed a Python list instead of NumPy array to MAP; fixed caller and completed exact parity. No real footage, new fit, score or production change. Historical receipts unchanged; recover earlier helper revision for original run."
+}

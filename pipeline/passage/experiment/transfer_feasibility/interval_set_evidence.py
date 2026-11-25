@@ -5,14 +5,15 @@ only to define the numerator during fitting and to diagnose oracle coverage.
 Whole-clip decoding is a development test, not a streaming implementation.
 """
 from collections import Counter
+from dataclasses import dataclass
 
 import numpy as np
 import torch
 
 from pipeline.passage.benchmark.track_audit_snapshot import audit_credit
 from pipeline.passage.experiment.transfer_feasibility.detector_evidence import DetectorEvidence
-from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import paths, candidates, allocate
-from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json
+from pipeline.passage.experiment.transfer_feasibility.interval_path_capacity import LocalPath, Candidate, paths, candidates, allocate
+from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json, unique_index
 from pipeline.passage.experiment.transfer_feasibility.weak_episodes import local_episodes
 
 
@@ -97,16 +98,80 @@ class LogPartition(torch.autograd.Function):
         return upstream*upstream.new_tensor(grad),None
 
 
-def eligible(local, proposals, boxes, truth):
-    owners=[]
-    for path in local:
-        counts=Counter(a for a in audit_credit(path.rows,boxes) if a is not None)
-        a,n=counts.most_common(1)[0] if counts else (None,0)
-        owners.append(a if n>=.8*len(path.rows) else None)
+def majority_owner(credits):
+    counts=Counter(a for a in credits if a is not None)
+    a,n=counts.most_common(1)[0] if counts else (None,0)
+    return a if n>=.8*len(credits) else None
+
+
+def path_credits(local, boxes):
+    """Build the mask-box index once, preserving each alternative's own bbox."""
+    credit=iter(audit_credit([r for p in local for r in p.rows],boxes))
+    return tuple(tuple(next(credit) for _ in p.rows) for p in local)
+
+
+def eligible_from_credit(proposals, credits, truth):
+    owners=[majority_owner(c) for c in credits]
     return {i:[j for j,p in enumerate(proposals) if p.direction==e['direction']
                and owners[p.source]==owners[p.destination]==e['actor_id']
                and p.lo_ms-125<=e['timestamp_ms']<=p.hi_ms+125]
             for i,e in enumerate(truth)}
+
+
+def eligible(local, proposals, boxes, truth):
+    return eligible_from_credit(proposals,path_credits(local,boxes),truth)
+
+
+@dataclass(frozen=True)
+class Bridge:
+    """An observed same-role alternative, not a continuity decision.
+
+    Indices refer to rows in the alternative path. No credit is included.
+    """
+    endpoint: str
+    path: int
+    shared: tuple[int, ...]
+    opposite: tuple[int, ...]
+
+
+def bridge_options(local, proposals):
+    """Reproduce the fixed post-result bridge definition for both endpoints."""
+    by_role={role:[(i,p) for i,p in enumerate(local) if p.role==role]
+             for role in ('inside','outside')}
+    result=[]
+    for q in proposals:
+        options=[]
+        for source in (True,False):
+            a=local[q.source if source else q.destination]
+            anchor=int((q.lo_ms if source else q.hi_ms)/125)
+            opposite=int((q.hi_ms if source else q.lo_ms)/125)
+            sign=1 if source else -1
+            before={rid for row,rid in zip(a.rows,a.resources,strict=True)
+                    if sign*(row['frame_index']-anchor)<=0}
+            for i,b in by_role[a.role]:
+                shared=tuple(j for j,rid in enumerate(b.resources) if rid in before)
+                if len(shared)<3:
+                    continue
+                after=tuple(j for j,row in enumerate(b.rows) if sign*(row['frame_index']-opposite)>=0)
+                if len(after)>=3:
+                    options.append(Bridge('source' if source else 'destination',i,shared,after))
+        result.append(tuple(options))
+    return tuple(result)
+
+
+def pure_bridges(proposals, options, credits):
+    """Privileged audit only: same majority owner in both bridge subsets."""
+    owners=[majority_owner(c) for c in credits]
+    result=[]
+    for q,bridges in zip(proposals,options,strict=True):
+        pure=[]
+        for b in bridges:
+            target=owners[q.source if b.endpoint=='source' else q.destination]
+            c=credits[b.path]
+            if target is not None and majority_owner([c[i] for i in b.shared])==majority_owner([c[i] for i in b.opposite])==target:
+                pure.append(b)
+        result.append(tuple(pure))
+    return tuple(result)
 
 
 def positive_sets(edges, proposals):
@@ -172,19 +237,48 @@ def set_scores(logits, indices):
     return torch.cat((logits,logits.new_zeros(1)))[indices].sum(dim=1)
 
 
-def prepare(f):
-    readers=[DetectorEvidence(r['freeze_path'],r['freeze_sha256'],r['result_sha256']) for r in f['acquisitions']]
-    cohort=readers[0].cohort
-    by_key={s.key:r for r in readers for s in r.scenes}
-    if len(by_key)!=104 or any(r.cohort.scenes!=cohort.scenes for r in readers):
-        raise ValueError('acquisition scope differs')
-    prior=bound_json(f['prior_capacity'],f['bindings']['files'][f['prior_capacity']])
-    old={tuple(c['key']):c for c in prior['cases']}
-    result=[]
-    for s in cohort.scenes:
-        tape,frames=by_key[s.key].read(s)
+@dataclass(frozen=True)
+class IntervalScene:
+    key: tuple[str, str]
+    tape_sha256: str
+    local: tuple[LocalPath, ...]
+    proposals: tuple[Candidate, ...]
+
+    def bridges(self):
+        return bridge_options(self.local,self.proposals)
+
+    def features(self):
+        return features(self.local,self.proposals,dict(inside=(320,240),outside=(320,240)))
+
+
+class IntervalEvidence:
+    """One anonymous path reconstruction; explicit audit and control access.
+
+    Consumers retain the scene only as long as needed. No duplicated on-disk
+    dataset or eager conflict-graph compilation for bridge-only diagnostics.
+    Bind the parent freeze and result hashes in the caller's receipt.
+    """
+    def __init__(self,f):
+        readers=[DetectorEvidence(r['freeze_path'],r['freeze_sha256'],r['result_sha256']) for r in f['acquisitions']]
+        self.cohort=readers[0].cohort
+        self.scenes=self.cohort.scenes
+        self._by_key={}
+        for reader in readers:
+            if reader.cohort.scenes!=self.scenes:
+                raise ValueError('acquisition cohort differs')
+            for s in reader.scenes:
+                if s.key in self._by_key:
+                    raise ValueError('duplicate acquired scene')
+                self._by_key[s.key]=reader
+        prior=bound_json(f['prior_capacity'],f['bindings']['files'][f['prior_capacity']])
+        self._old=unique_index(prior['cases'],lambda c:tuple(c['key']))
+        if not set(self._by_key)==set(self._old)=={s.key for s in self.scenes}:
+            raise ValueError('acquisition scope differs')
+
+    def read(self,s):
+        tape,frames=self._by_key[s.key].read(s)
         _,local=paths(tape,frames,local_episodes(tape,frames))
-        proposals=candidates(local)
+        proposals=tuple(candidates(local))
         sizes={}
         for r in tape.observations:
             size=tuple(r['frame_size'])
@@ -193,18 +287,36 @@ def prepare(f):
         # Frozen rendered source has the same 320x240 raster in both roles.
         if any(v!=(320,240) for v in sizes.values()):
             raise ValueError('unexpected raster')
-        sizes=dict(inside=(320,240),outside=(320,240))
-        control=cohort.control(s); truth=control['truth']
-        # Build all anonymous candidates and features before reading audit credit.
-        x=features(local,proposals,sizes)
-        graph=ConflictRecurrence(proposals)
-        edges=eligible(local,proposals,cohort.audit(s)['boxes'],truth)
-        positive,count=positive_sets(edges,proposals)
-        expected=old[s.key]['arms']['combined']
-        if len(proposals)!=expected['proposals'] or count!=expected['matched']:
+        if len(proposals)!=self._old[s.key]['arms']['combined']['proposals']:
+            raise ValueError('prior proposal parity differs: '+str(s.key))
+        return IntervalScene(s.key,s.tape_sha256,local,proposals)
+
+    def audit(self,s,observed):
+        if observed.key!=s.key or observed.tape_sha256!=s.tape_sha256:
+            raise ValueError('interval scene provenance differs')
+        return path_credits(observed.local,self.cohort.audit(s)['boxes'])
+
+    def targets(self,s,observed,credits,truth):
+        if observed.key!=s.key or observed.tape_sha256!=s.tape_sha256:
+            raise ValueError('interval scene provenance differs')
+        edges=eligible_from_credit(observed.proposals,credits,truth)
+        positive,count=positive_sets(edges,observed.proposals)
+        if count!=self._old[s.key]['arms']['combined']['matched']:
             raise ValueError('prior oracle parity differs: '+str(s.key))
+        return edges,positive,count
+
+
+def prepare(f):
+    evidence=IntervalEvidence(f)
+    result=[]
+    for s in evidence.scenes:
+        observed=evidence.read(s)
+        x=observed.features()
+        graph=ConflictRecurrence(observed.proposals)
+        control=evidence.cohort.control(s); truth=control['truth']
+        _,positive,count=evidence.targets(s,observed,evidence.audit(s,observed),truth)
         result.append(dict(key=s.key,fold=s.fold,close=bool(control['close_witnesses']),truth=truth,
-                           p065=control['scores'],proposals=proposals,graph=graph,
-                           positive=positive,indices=padded(sorted(positive),len(proposals)),
+                           p065=control['scores'],proposals=list(observed.proposals),graph=graph,
+                           positive=positive,indices=padded(sorted(positive),len(observed.proposals)),
                            x=torch.from_numpy(x),oracle=count))
     return result
