@@ -1,0 +1,42 @@
+{
+  "kind": "passage_transfer_hold_source_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/hold_source_probe.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-hold-source-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "efe4cafcd5d578041e2812e2d3c448c1b9dd9d4ee31b4f4da8980e166b22a2cb",
+    "files": {
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/experiment/contact_stepping/hold_source_probe.py": "efe4cafcd5d578041e2812e2d3c448c1b9dd9d4ee31b4f4da8980e166b22a2cb",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "3fede89ff1294589acb9ff29f9f4b0a31721385b85fb63ab690bb504ebffec52",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/Walk_Random_Take_002.bvh": "4b8c308a98816e31fca3b735d1c027b15e318b355d48d547dcc8e0c0762cbc9f",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/Walk_Random_Take_003.bvh": "9cfdf10a5aa7c83e9408103b9f7ce54e558a16ba2e0439af900235e4d886a578",
+      "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/u4_mixed_sharp_000.bvh": "726dfb9c0e33ed56e5e7e7a2cd3887dcad41d4d47ea36942df7d5ed5d51e40c8"
+    }
+  },
+  "takes": [
+    "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/Walk_Random_Take_002.bvh",
+    "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/Walk_Random_Take_003.bvh",
+    "pipeline/passage/experiment/contact_stepping/output/hold-source-probe/u4_mixed_sharp_000.bvh"
+  ],
+  "source_urls": [
+    "https://media.githubusercontent.com/media/rai-opensource/hold/f80b04d384d4ec8922c88deada878c88597a3cf9/data/bvh/100_percent_scale/Walk_Random_Take_002.bvh",
+    "https://media.githubusercontent.com/media/rai-opensource/hold/f80b04d384d4ec8922c88deada878c88597a3cf9/data/bvh/100_percent_scale/Walk_Random_Take_003.bvh",
+    "https://media.githubusercontent.com/media/rai-opensource/hold/f80b04d384d4ec8922c88deada878c88597a3cf9/data/bvh/100_percent_scale/u4_mixed_sharp_000.bvh"
+  ],
+  "source_license": "CC BY 4.0, https://github.com/rai-opensource/hold/tree/f80b04d384d4ec8922c88deada878c88597a3cf9",
+  "target": "17 close same-direction FN and 17 duplicate/wrong-direction FP; source adequacy only",
+  "competing_explanation": "Even native motion may fail matched return geometry; estimated sole anchors may still fail material contact, visibility and observation.",
+  "method": "Native 120 Hz, BVH rounded dt 0.008333 s (0.12 ms rounding over 360 intervals). Fixed 24 rigid yaw angles at 15-degree intervals. 361-frame crops centered on a local longitudinal minimum with both endpoints >=0.55 m above minimum. Same placement and geometry gate as CMU pilot; no scale, phase, heading or root warp. Record all candidate crops. Select first qualifying take in listed order, earliest center then smallest yaw. No extra search if none pass.",
+  "gate": "Three centerlines contained and each clearance >=0.20 m; matched 25/45 cm returns and 10 cm retreat counts 2/2/0; 25 cm gap <=1.3 s, transverse difference >=0.25 m. Geometry pass only permits contact/mesh investigation.",
+  "limits": [
+    "Take 002 root already inspected: six candidates, no passes. Takes 003 and mixed sharp 000 acquired and headers inspected before freeze; no root scores opened. All are training-source selection only, not independent validation.",
+    "HOLD sole anchors are estimated by stationary double-support heuristics, not force or pressure truth. No mesh or visibility check. Distinct takes need not be distinct performers.",
+    "Three-second crop and finite yaw grid do not exhaust all source motions."
+  ]
+}
