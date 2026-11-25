@@ -1,0 +1,705 @@
+{
+  "kind": "passage_pixel_direction_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_standalone_direction_veto_retain_measurement",
+  "reason": "Pixel direction removes the forced negative transfer with no settled TP loss, but misses the preregistered two-FP reduction gate. Only 93/268 boundaries supported. Exact root-direction veto also loses two counterflow events, so better flow alone is not a sufficient path. No new fit or sweep.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-pixel-direction-v1-freeze-20261126.json",
+  "freeze_sha256": "e534896761e077207b42e0d7a3982bd03eb30d65378895599eb1f39a7816e9ad",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/pixel-direction-v1/result.json",
+  "result_sha256": "e0b5b35416d083c2207b3a4ac96f21fb4a03a8a585ad5853c40a6fb93aaca61a",
+  "helper_revision": "7c4e93798a52dcbd2ff0d48d1c9f8e6334caca3d",
+  "helper_sha256": "ede697b9731f00061da8f6270fc1254c3a268d5d04ddb2f691b98fa817b0f19b",
+  "scope": "Six consumed matched families (all positive/retreat/counterflow arms) plus all eight standalone negative scenes; 26 scenes/30 crossings, exact retained local links; original 8Hz synthetic RGB and predicted masks with receipt-bound camera parameters.",
+  "summary": {
+    "all": {
+      "scenes": 26,
+      "baseline": {
+        "tp": 24,
+        "fp": 2,
+        "fn": 6,
+        "correct_links": 14,
+        "wrong_links": 12
+      },
+      "pixel": {
+        "tp": 24,
+        "fp": 1,
+        "fn": 6,
+        "correct_links": 14,
+        "wrong_links": 11
+      },
+      "box": {
+        "tp": 8,
+        "fp": 2,
+        "fn": 22,
+        "correct_links": 4,
+        "wrong_links": 6
+      },
+      "root": {
+        "tp": 22,
+        "fp": 1,
+        "fn": 8,
+        "correct_links": 13,
+        "wrong_links": 10
+      }
+    },
+    "negative": {
+      "scenes": 8,
+      "baseline": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1
+      },
+      "pixel": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0
+      },
+      "box": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1
+      },
+      "root": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 0
+      }
+    },
+    "counterflow": {
+      "scenes": 6,
+      "baseline": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 5,
+        "correct_links": 6,
+        "wrong_links": 2
+      },
+      "pixel": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 5,
+        "correct_links": 6,
+        "wrong_links": 2
+      },
+      "box": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 12,
+        "correct_links": 0,
+        "wrong_links": 1
+      },
+      "root": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 7,
+        "correct_links": 5,
+        "wrong_links": 1
+      }
+    },
+    "retreat": {
+      "scenes": 6,
+      "baseline": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 3,
+        "wrong_links": 3
+      },
+      "pixel": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 3,
+        "wrong_links": 3
+      },
+      "box": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 3,
+        "correct_links": 1,
+        "wrong_links": 2
+      },
+      "root": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 3,
+        "wrong_links": 3
+      }
+    },
+    "positive": {
+      "scenes": 6,
+      "baseline": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 5,
+        "wrong_links": 6
+      },
+      "pixel": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 5,
+        "wrong_links": 6
+      },
+      "box": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 7,
+        "correct_links": 3,
+        "wrong_links": 2
+      },
+      "root": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 5,
+        "wrong_links": 6
+      }
+    }
+  },
+  "support_census": {
+    "pixel": {
+      "intervals": 2984,
+      "supported_intervals": 844,
+      "boundaries": 268,
+      "supported_boundaries": 93,
+      "contrary_boundaries": 21,
+      "rejected_edges": 5,
+      "empty_boundaries": 10
+    },
+    "box": {
+      "intervals": 2984,
+      "supported_intervals": 744,
+      "boundaries": 268,
+      "supported_boundaries": 85,
+      "contrary_boundaries": 43,
+      "rejected_edges": 44,
+      "empty_boundaries": 10
+    },
+    "root": {
+      "intervals": 2984,
+      "supported_intervals": 1309,
+      "boundaries": 268,
+      "supported_boundaries": 139,
+      "contrary_boundaries": 62,
+      "rejected_edges": 12,
+      "empty_boundaries": 10
+    }
+  },
+  "changed_cases": {
+    "pixel": [
+      {
+        "key": [
+          "train-negative-02",
+          "negative"
+        ],
+        "baseline": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 1,
+          "count_exact": false
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "rejected": [
+          [
+            7,
+            8
+          ]
+        ]
+      }
+    ],
+    "box": [
+      {
+        "key": [
+          "train-04",
+          "positive"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 2,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            6
+          ],
+          [
+            0,
+            7
+          ],
+          [
+            1,
+            6
+          ],
+          [
+            1,
+            7
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            2,
+            7
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            3,
+            7
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-04",
+          "retreat"
+        ],
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 1,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            6
+          ],
+          [
+            1,
+            6
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            3,
+            6
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-04",
+          "counterflow"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 1,
+          "wrong_links": 1,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            5
+          ],
+          [
+            3,
+            5
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-07",
+          "positive"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 2,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            3
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-07",
+          "retreat"
+        ],
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 1,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-11",
+          "counterflow"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 2,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            3
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-23",
+          "positive"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 2,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 1,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-23",
+          "retreat"
+        ],
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 1,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-23",
+          "counterflow"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 2,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            3
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-27",
+          "positive"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 1,
+          "wrong_links": 1,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "correct_links": 0,
+          "wrong_links": 1,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-27",
+          "counterflow"
+        ],
+        "baseline": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "correct_links": 1,
+          "wrong_links": 1,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 1,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      }
+    ],
+    "root": [
+      {
+        "key": [
+          "train-04",
+          "counterflow"
+        ],
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 1,
+          "wrong_links": 1,
+          "count_exact": true
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": false
+        },
+        "rejected": [
+          [
+            0,
+            4
+          ],
+          [
+            3,
+            5
+          ]
+        ]
+      },
+      {
+        "key": [
+          "train-negative-02",
+          "negative"
+        ],
+        "baseline": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 1,
+          "count_exact": false
+        },
+        "result": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "correct_links": 0,
+          "wrong_links": 0,
+          "count_exact": true
+        },
+        "rejected": [
+          [
+            0,
+            6
+          ],
+          [
+            6,
+            7
+          ],
+          [
+            7,
+            8
+          ]
+        ]
+      }
+    ]
+  },
+  "verification": "Two focused tests, strict 27-file seal/run/verify, all 26 exact-retained prior baseline scores and valid cover counts reproduced; source RGB, actor-mask manifests, predicted mask and pair cache hashes checked. Support census uses frozen raw traces, not refit.",
+  "limits": "Consumed 8Hz NLA source gait not independently qualified; synthetic camera parameters are not actual installed optical calibration. Constant feature height approximation invalid for articulated motion; cycle consistency is not true flow. Oracle exact retained local grouping and root diagnostic privileged. No genuine-return/continuous occupied qualification, real fit, evaluation or deployment.",
+  "clock_inventory": {
+    "path": "pipeline/passage/review/output/fresh-clock-20261126/nov26-clock-catalog.json",
+    "sha256": "f6b779c3a966922908e59579661fd2ffa74eb772acd14a86c85f2a674875370a",
+    "rows": 142,
+    "periodic_audit_rows": 0,
+    "limits": "Point-in-time early-day catalog; no high-rate cohort selected and no geometry or truth inferred."
+  },
+  "next_action": "Keep pixel-direction measurement as diagnostic only; no threshold sweep. Prioritize the upstream motion-source realism bottleneck and qualification of genuine returns and continuous occupied negatives. Previous curved triplet passed physical checks but failed independent visual gait/installed-view review. A new physical source must pass independent gait and camera observability checks before fitting. Seek future clock-frozen fresh footage with normal geometry."
+}
