@@ -1,0 +1,56 @@
+{
+  "kind": "passage_emergence_alias_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/emergence_alias.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/result.json",
+  "output": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1",
+  "base_spec": "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-31/positive/render-spec.json",
+  "base_source_sha256": "a4a11db168aa358dca5bd945c70afac61961dad43ea74e65424e9f033aec8645",
+  "base_events": [
+    {
+      "actor_id": "first",
+      "direction": "entry",
+      "timestamp_ms": 5707.205757
+    },
+    {
+      "actor_id": "second",
+      "direction": "entry",
+      "timestamp_ms": 6157.205757
+    }
+  ],
+  "join_tick": 47,
+  "bindings": {
+    "helper_sha256": "9df477ab633b9da4ae08e9b6633dcd1b4459478b33c969be64c277854cb59bdc",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-result-20261126.json": "97d83b6c4cc2860ecfdbdcb2483a0763024d14836cfd4578e5e2047bf46c2e11",
+      "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-freeze-20261126.json": "24ebceeec8cba0405041744e8e360a34b81dff86158465016a66fc6dddaf2a33",
+      "pipeline/passage/experiment/transfer_feasibility/output/residual-visibility-v1/result.json": "ee86ec6545ea9002182e7abc622d5f46045184db90eff8286f8a7f5cbd12b89f",
+      "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/specs/train-31/positive/render-spec.json": "f01e11cd67df06919d6cbbf5b44d0e8685833c98a484ec95124a51ad3c6992a6",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "3c0dba4f9e8a6fcc5cee7f776a4e6797845f97ed1006db14688038400d9ac7c4",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/training/worlds.py": "c64793c9f524023228b7a8c98e5e41fdf50dc8919e0e48b65d153ec36dd911f4",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/rendered_observation_blender.py": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d",
+      "pipeline/passage/training/matched_curriculum_preflight.py": "00a53d624abd4a213c29bef5e382ec0c740f957783c01d11d63fac9908aad3f9",
+      "pipeline/passage/training/actor_masks.py": "f82c163fec9d79664e84725a49d903b91f8f893b0d3aaa1727924dc3e2aace70",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/scenes/classroom/classroom.glb": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e",
+      "pipeline/passage/training/assets/human-motion/locomotion.glb": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6",
+      "pipeline/passage/experiment/transfer_feasibility/test_emergence_alias.py": "28ed03ece084fa357db2029808f2ce5dedaab54adbbec92c73f3713f8592df66"
+    }
+  },
+  "scope": "Consumed train-31 positive layout, 89 native ticks. Historical renderer differs from current qualified direct action evaluator. Verify old source; render both arms anew with identical current renderer and report whether historical invisibility reproduces.",
+  "target": "Test identifiability of single-camera emergence against continuously present same-side emergence, relevant to 12 reviewed close crossing misses and 17 duplicate/wrong-direction FP, no established real recoverable count.",
+  "method": "Hold original inside pose at tick 47 (Y +0.24428635m) for entire prefix, preserving actor presence, clock, heading and phase coordinate; exact original suffix, all other actors unchanged. No teleport or first actor root crossing. Require swept center wall clearance >=0.20m and pair >=0.40m, exact rendered root/time/truth, valid masks, exact suffix actor state. Compare all 178 decoded RGB frames from same current renderer, any channel difference counts. Report prefix/suffix and visibility. No detector or fit, no alternate join search.",
+  "gate": "If exact RGB alias, constructed pair is unidentifiable, not prevalence. If distinct, inspect evidence and repeatability. If clearance fails reject control. Historical visibility reproduced separately.",
+  "limits": "Held walk pose and phase-distance origin, not independently qualified standing or gait, full body collision or real optics. 8Hz synthetic. Prior freeze preparation rejected historical renderer digest drift before any run; new pair uses current direct pose evaluator for both. No real prediction or fit.",
+  "revision": "ad6d5f4bb88aa945b3205d2f723b007a9577d6b3"
+}

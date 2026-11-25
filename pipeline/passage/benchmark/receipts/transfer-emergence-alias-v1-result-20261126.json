@@ -1,0 +1,114 @@
+{
+  "kind": "passage_emergence_alias_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_mask_only_emergence_identifiability",
+  "reason": "Same-side held-pose counterfactual removes one true entry while preserving all renderer-owned actor masks, the first actor's full visibility history, and all 84 post-join RGB frames. All 94 prefix RGB frames differ by small 8-bit channel amounts. Reject a deterministic mask-only crossing distinction for these exact observed mask sequences. RGB optical alias is not proven; no validated real cue.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-emergence-alias-v1-freeze-20261126.json",
+  "freeze_sha256": "9a70e4d7dc584745baaab8280eefd344048d1c1bb4c6c1caa0509158c14d8890",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/emergence-alias-v1/result.json",
+  "result_sha256": "1959ce9e477276b848744a2ccc57a3c2fcb6f7feac6325c80998c9d81c292bfb",
+  "helper_revision": "ad6d5f4bb88aa945b3205d2f723b007a9577d6b3",
+  "helper_sha256": "9df477ab633b9da4ae08e9b6633dcd1b4459478b33c969be64c277854cb59bdc",
+  "verification": {
+    "valid": true,
+    "bound_files": 23,
+    "focused_tests": 2
+  },
+  "summary": {
+    "base_events": [
+      {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 5707.205757
+      },
+      {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 6157.205757
+      }
+    ],
+    "counterfactual_events": [
+      {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 6157.205757
+      }
+    ],
+    "clearance": {
+      "wall_m": 0.28,
+      "pair_m": 0.7297481099999998
+    },
+    "decision": "distinct_rgb_evidence",
+    "control_spec_sha256": "6bde1518f1a0b7a873bc01bb65a789b2e9e4c3a8ba8135062cbb5328cdbadbf4",
+    "control_source_sha256": "ecd097797d2964aa975e3e209bc8963609265da23dde95927b6a5aeac7e25030",
+    "control_physical": {
+      "max_root_xy_error_m": 1.414213566338993e-07,
+      "rendered_events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 5707.205763
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6157.205749
+        }
+      ]
+    },
+    "control_masks": {
+      "kind": "renderer_visible_instance_mask_integrity_v1",
+      "actor_count": 3,
+      "source_frames": 89,
+      "paired_rgb_frames": 178,
+      "actor_mask_files": 534,
+      "visible_actor_camera_frames": 125,
+      "edge_clipped_visible_instances": 123,
+      "foreground_pixels": 404204,
+      "decoded_visible_mask_sha256": "68da4585cb58552ddffa8593cee873a4404fef61e1260ebb5d58e529c9e9f9a1"
+    },
+    "historical_invisibility_reproduced": true,
+    "counterfactual_spec_sha256": "1154e5118031937407faa50034a9ab4a0bc2b442d1a28bcfac70a6d1a259e24b",
+    "counterfactual_source_sha256": "39aee1f8e1a2902cf13b1eb33b356f47f0de24b9ac74eafa71ce86ee275badd0",
+    "physical": {
+      "max_root_xy_error_m": 1.414213566338993e-07,
+      "rendered_events": [
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6157.205749
+        }
+      ]
+    },
+    "masks": {
+      "kind": "renderer_visible_instance_mask_integrity_v1",
+      "actor_count": 3,
+      "source_frames": 89,
+      "paired_rgb_frames": 178,
+      "actor_mask_files": 534,
+      "visible_actor_camera_frames": 125,
+      "edge_clipped_visible_instances": 123,
+      "foreground_pixels": 404204,
+      "decoded_visible_mask_sha256": "68da4585cb58552ddffa8593cee873a4404fef61e1260ebb5d58e529c9e9f9a1"
+    },
+    "exact_frames": 84,
+    "changed_prefix": 94,
+    "changed_suffix": 0
+  },
+  "prefix_rgb": {
+    "inside": {
+      "frames": 47,
+      "changed_pixel_fraction": 0.024417109929078015,
+      "mean_absolute_channel_delta": 0.008847887115839243,
+      "max_channel_delta": 1
+    },
+    "outside": {
+      "frames": 47,
+      "changed_pixel_fraction": 0.0327734375,
+      "mean_absolute_channel_delta": 0.0278018801713948,
+      "max_channel_delta": 10
+    }
+  },
+  "limits": "Counterfactual holds a frozen walking pose rather than independently qualified standing or full-body natural motion; center-path clearance only. Current direct-action evaluator used for both arms after pre-seal rejection of historical worker hash mismatch; no old/current pixel comparison. Exact suffix is a repeatability check on unchanged scene states, not independent rerender of prefix. Prefix residual may reflect renderer illumination or occlusion; cause not independently established and magnitude is not a real-camera noise/codec bound. No inference, P065 comparison, fresh truth or promotion evidence.",
+  "next": "Do not fit a mask-only single-camera birth shortcut to this layout, or fit simulated one-channel RGB residuals without real optical evidence. Treat as a source-specific coverage/ambiguity witness, not proof all same-side arrivals are identical. Redirect to the observable crossing subset: joint temporal settlement preserving mask multiplicity and counterflow, with an independent synthetic comparison against P065 and matched genuine return/continuous negatives. Continue blind coverage checks; 04:14:55 catalog 257 background 2 FPS, zero audits."
+}
