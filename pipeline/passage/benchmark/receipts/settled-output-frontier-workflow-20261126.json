@@ -1,0 +1,563 @@
+{
+  "kind": "passage_settled_output_frontier_workflow",
+  "date": "2026-11-26",
+  "scope": "Same 78 deciding consumed synthetic scenes, 120 truth events; common plan hashes and settled count aggregate parity; per-scene chain clearance new = structured baseline exact.",
+  "method": "Hindsight chooses a complete scored output per scene, not individual events or new compositions. Learned menu: individual/chain clearance and structured learned-group settlement. Expanded menu adds privileged exact-group endpoint/history/baseline and exact-group pixel/box/root arms only where measured. Counterflow no regression relative to learned chain 38TP/1FP and zero standalone negative FP when constrained. No selected outputs are deployed or fit.",
+  "bindings": {
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+    "pipeline/passage/benchmark/receipts/transfer-chain-clearance-regression-v1-result-20261126.json": "918cfd716f66615f977e1ef062b3573acc7784725c13acccc03ec8e1d891df7c",
+    "pipeline/passage/benchmark/receipts/transfer-chain-clearance-regression-v1-freeze-20261126.json": "bf5a248963d0a481c910ac70616406c3aa1c900809de7a71ebfb562825794e9b",
+    "pipeline/passage/experiment/transfer_feasibility/output/chain-clearance-regression-v1/result.json": "d8f8e5539a992e2b03116ccfef2a4feed1d49ee5617fd4b8f3ac7b71180bed18",
+    "pipeline/passage/benchmark/receipts/transfer-structured-settlement-v1-result-20261126.json": "965bd77f635cf0a7e0c560bca51d094b288d0b1a4d9008ad535839e72f88f0b6",
+    "pipeline/passage/benchmark/receipts/transfer-structured-settlement-v1-freeze-20261126.json": "30d5e3aad312c060643aefa64fe3ee2a8188d4663503b0ce5c9be7f48c4fca70",
+    "pipeline/passage/experiment/transfer_feasibility/output/structured-settlement-v1/result.json": "93309148e556e5852f2bb0cd5c82f5042f4c2ae43f7d37f68d0a4d33d0f819eb",
+    "pipeline/passage/benchmark/receipts/transfer-episode-motion-edges-v1-result-20261126.json": "cf979490c7f92e3d702c8386d2ef277f99016a53affc2d80ed03e03c15e6caf2",
+    "pipeline/passage/benchmark/receipts/transfer-episode-motion-edges-v1-freeze-20261126.json": "c9abd0f985effbd3698b63add1685c2d905bc037b180d67060376f1f15a30c80",
+    "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/result.json": "09c14bf975d520028aaeef3182ffaa0427d68eaf9297df43742549a5ef2f06e8",
+    "pipeline/passage/benchmark/receipts/transfer-pixel-direction-v1-result-20261126.json": "2d89781fe049e7aac6b5ceb9ae339acac432dcf2f90aa415972166cbe5244067",
+    "pipeline/passage/benchmark/receipts/transfer-pixel-direction-v1-freeze-20261126.json": "e534896761e077207b42e0d7a3982bd03eb30d65378895599eb1f39a7816e9ad",
+    "pipeline/passage/experiment/transfer_feasibility/output/pixel-direction-v1/result.json": "e0b5b35416d083c2207b3a4ac96f21fb4a03a8a585ad5853c40a6fb93aaca61a",
+    "pipeline/passage/benchmark/settled_output_frontier.py": "8cd1cc2c06a9e90829cd33c8c1780eeae16e24bcf8ecc90d8a2590d68f83082a",
+    "pipeline/passage/benchmark/test/test_settled_output_frontier.py": "0991c95b2de3b513113d6f2ba9bdf24794ac64bd26be8c38619161f02568d4c6"
+  },
+  "partial_pixel_scenes": 21,
+  "results": {
+    "learned_unconstrained": {
+      "scenes": 78,
+      "truths": 120,
+      "frontier": [
+        {
+          "tp": 109,
+          "fp": 15,
+          "fn": 11
+        },
+        {
+          "tp": 108,
+          "fp": 14,
+          "fn": 12
+        },
+        {
+          "tp": 107,
+          "fp": 13,
+          "fn": 13
+        }
+      ],
+      "unresolved_scenes": [
+        {
+          "key": [
+            "train-01",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-01",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-03",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-18",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-18",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-22",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-22",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-23",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-27",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-29",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-30",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-31",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-negative-02",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-negative-03",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-negative-06",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-negative-07",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        }
+      ],
+      "minimum_scene_error": 26,
+      "gate_110_tp_8_fp_possible": false,
+      "milestone_96_93_possible": false,
+      "target_99_95_possible": false,
+      "unresolved_by_arm": {
+        "counterflow": 6,
+        "positive": 3,
+        "retreat": 4,
+        "negative": 4
+      },
+      "zero_negative_impossible_scenes": [
+        [
+          "train-negative-02",
+          "negative"
+        ],
+        [
+          "train-negative-03",
+          "negative"
+        ],
+        [
+          "train-negative-06",
+          "negative"
+        ],
+        [
+          "train-negative-07",
+          "negative"
+        ]
+      ]
+    },
+    "learned_regression": {
+      "scenes": 78,
+      "truths": 120,
+      "frontier": [],
+      "unresolved_scenes": [
+        {
+          "key": [
+            "train-01",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-01",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-03",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-18",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-18",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-22",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-22",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-23",
+            "retreat"
+          ],
+          "truths": 1,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-27",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-29",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-30",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-31",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-negative-02",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-negative-03",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-negative-06",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-negative-07",
+            "negative"
+          ],
+          "truths": 0,
+          "min_errors": 2
+        }
+      ],
+      "minimum_scene_error": 26,
+      "gate_110_tp_8_fp_possible": false,
+      "milestone_96_93_possible": false,
+      "target_99_95_possible": false,
+      "unresolved_by_arm": {
+        "counterflow": 6,
+        "positive": 3,
+        "retreat": 4,
+        "negative": 4
+      },
+      "zero_negative_impossible_scenes": [
+        [
+          "train-negative-02",
+          "negative"
+        ],
+        [
+          "train-negative-03",
+          "negative"
+        ],
+        [
+          "train-negative-06",
+          "negative"
+        ],
+        [
+          "train-negative-07",
+          "negative"
+        ]
+      ]
+    },
+    "expanded_privileged_unconstrained": {
+      "scenes": 78,
+      "truths": 120,
+      "frontier": [
+        {
+          "tp": 111,
+          "fp": 2,
+          "fn": 9
+        },
+        {
+          "tp": 110,
+          "fp": 0,
+          "fn": 10
+        }
+      ],
+      "unresolved_scenes": [
+        {
+          "key": [
+            "train-01",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-01",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-18",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-27",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-29",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        }
+      ],
+      "minimum_scene_error": 10,
+      "gate_110_tp_8_fp_possible": true,
+      "milestone_96_93_possible": false,
+      "target_99_95_possible": false,
+      "unresolved_by_arm": {
+        "counterflow": 4,
+        "positive": 3
+      },
+      "zero_negative_impossible_scenes": []
+    },
+    "expanded_privileged_regression": {
+      "scenes": 78,
+      "truths": 120,
+      "frontier": [
+        {
+          "tp": 111,
+          "fp": 2,
+          "fn": 9
+        },
+        {
+          "tp": 110,
+          "fp": 0,
+          "fn": 10
+        }
+      ],
+      "unresolved_scenes": [
+        {
+          "key": [
+            "train-01",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-01",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-18",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-27",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        },
+        {
+          "key": [
+            "train-29",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "counterflow"
+          ],
+          "truths": 2,
+          "min_errors": 2
+        },
+        {
+          "key": [
+            "train-31",
+            "positive"
+          ],
+          "truths": 2,
+          "min_errors": 1
+        }
+      ],
+      "minimum_scene_error": 10,
+      "gate_110_tp_8_fp_possible": true,
+      "milestone_96_93_possible": false,
+      "target_99_95_possible": false,
+      "unresolved_by_arm": {
+        "counterflow": 4,
+        "positive": 3
+      },
+      "zero_negative_impossible_scenes": []
+    }
+  },
+  "seconds": 0.02035149998846464,
+  "limits": "Retrospective synthetic diagnostics, exact groups/root privilege included only in expanded optimistic bound, not runtime inputs. Bound on choosing existing whole-scene outputs, not new composite mechanisms. Same scene plan and scoring window, not identity-equivalent grouping or identical baseline across menus. No new inference, train, footage, real accuracy or threshold tuning.",
+  "decision": "adopt_cross_receipt_scene_choice_frontier",
+  "raw_result_path": "pipeline/passage/benchmark/output/settled-output-frontier-workflow-20261126.json",
+  "raw_result_sha256": "4d54c83e54042e66b06c630086242dc4f2342ec05b0a07cc646ad201b41ca859",
+  "verification": {
+    "focused_tests": 2,
+    "all_bound_files_match": true,
+    "common_scene_plan": true,
+    "aggregate_score_parity": true,
+    "per_scene_chain_structured_baseline_parity": true
+  },
+  "adoption": "Before proposing a selector, switch, ensemble of existing settled outputs, or another measurement on a consumed common scene suite, compute the whole-scene output frontier from hash-verified receipts. Keep learned and privileged menus separate, preserve missing arm coverage, require truth-independent source plan parity and identical matching semantics. Report unresolved cases and standalone negatives, not just aggregate scores. Use residual cases to prioritize a genuinely new observable; do not train a hindsight selector or use real truth to tune."
+}
