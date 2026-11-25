@@ -1,0 +1,121 @@
+{
+  "kind": "passage_transfer_incomplete_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/incomplete_trial.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/incomplete-v1/result.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "tube_result": "pipeline/passage/experiment/transfer_feasibility/output/tube-v1/result.json",
+  "bindings": {
+    "helper_sha256": "1d8f390372f55f5fbe8d09393b6a2756a94fa7d3d973d1cb9d4bc2b02b1e15e7",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/experiment/transfer_feasibility/output/tube-v1/result.json": "e29a552d8e56b9c9896d673b8d3209394a42a7c3c291f539759ae38e10e5f991",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-tube-v1-freeze-20261125.json": "0179510a36c3388e7ee17fb678f13efe040deebd153d246846b12a3c9066c255",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-tube-v1-result-20261125.json": "eddae33752a9f24f271bc8da5e61ab79a228040cff042e0677848599769a7d3d",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-clearance-workflow-v1-result-20261125.json": "7ce5c70183c90df89a2b7716236a6f205cfbb87db77a151e8334bdab33eaa9a1",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/tube_bound.py": "3e5be092b27f538e8d70d9b33599163dc8e8fc14706f05ce23406542e7740559",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_probe.py": "b0b358084a05355c5359c599b5e3db7d09c72926e9ae8fbb6799e65174b9b105",
+      "pipeline/passage/experiment/transfer_feasibility/test_count_bound.py": "0ebaa793e8abb85924b7f3cad76df6542189e73dd9000d7a6021c29bca0bc28b",
+      "pipeline/passage/experiment/transfer_feasibility/test_tube_bound.py": "e070b0bb29a88563bbe74309cd0677f450b68081fe8ab46fd3cf77932a4ed089",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76"
+    }
+  },
+  "cases": [
+    [
+      "train-00",
+      "positive"
+    ],
+    [
+      "train-04",
+      "positive"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-29",
+      "positive"
+    ],
+    [
+      "train-31",
+      "positive"
+    ],
+    [
+      "train-05",
+      "retreat"
+    ],
+    [
+      "train-09",
+      "counterflow"
+    ],
+    [
+      "train-14",
+      "counterflow"
+    ],
+    [
+      "train-negative-06",
+      "negative"
+    ],
+    [
+      "train-12",
+      "positive"
+    ],
+    [
+      "train-12",
+      "retreat"
+    ],
+    [
+      "train-12",
+      "counterflow"
+    ],
+    [
+      "train-19",
+      "positive"
+    ],
+    [
+      "train-19",
+      "counterflow"
+    ],
+    [
+      "train-24",
+      "positive"
+    ],
+    [
+      "train-24",
+      "retreat"
+    ],
+    [
+      "train-24",
+      "counterflow"
+    ],
+    [
+      "train-29",
+      "retreat"
+    ],
+    [
+      "train-29",
+      "counterflow"
+    ]
+  ],
+  "scope": "19 consumed deciding synthetic scenes, same ideal run partitions, 50 candidate edges. No fresh validation, real predictions or fit.",
+  "method": "Preserve 20cm ray region, 5cm Cartesian lattice, 20cm clearance, 2m/s speed cap, exact geometry and strict completed traversal hypotheses. Add two incomplete witnesses: all supported positions and their connecting straight segments stay strictly below positive side clearance or strictly above negative side clearance; arbitrary plane touches and incomplete root crossings allowed. An incomplete hypothesis blocks edge settlement even if a strict once-cross witness exists. Compare previous 12-tick endpoint windows (ablation) with all available cached observations in the two runs (primary context; cache includes both 12-tick ends, not necessarily all intervening frames). Same finite assignment and midpoint event score; strict window witnesses must exactly equal prior result. No actor identity in path search.",
+  "gate": "Primary context >=31 TP, zero FP, <=1 FN, no standalone-negative FP. Census all 19 cheap cases to distinguish loss of physical crossing support from new ambiguous alternatives; no tuning. If failure, inspect explicit competing path witnesses before deciding whether richer measurement or episode context is needed. A pass justifies a separate broader consumed-scene test, not deployment.",
+  "limits": [
+    "Incomplete-state witness is an intentionally conservative alternative to full-clearance transfer; source root-plane events may not reach both margins during observations. No complete continuous-time or full-body proof. Missing grid witness is not impossibility.",
+    "Pairwise paths do not enforce joint crowd visibility, global episode consistency, or real calibrated camera geometry. Cached context can have unobserved middle ticks. Ideal local partitions, selected consumed scenes only."
+  ]
+}
