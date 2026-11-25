@@ -1,0 +1,49 @@
+{
+  "kind": "passage_transfer_authored_motion_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/contact_stepping/authored_motion.py",
+  "result_path": "pipeline/passage/benchmark/receipts/transfer-authored-motion-v1-result-20261125.json",
+  "bindings": {
+    "helper_sha256": "84d8ea2d1920769e644f2ecd60b290d414f70f2c34ce8637d01087accc5310d5",
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47.asf": "58d5d204a5c60ade4c7df08af19c049b43c5d0b484546494a44129e71abc606b",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.amc": "a1a89858f94d62fa90fcbf04ffec2b214221d0939a329ba1529a8118e892d77e",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb": "4fee3d9b224048b40451cdfe2730072396f6c272bf4c0664d977d2daddaec8df",
+      "pipeline/passage/experiment/contact_stepping/authored_motion.py": "84d8ea2d1920769e644f2ecd60b290d414f70f2c34ce8637d01087accc5310d5",
+      "pipeline/passage/experiment/contact_stepping/authored_motion_blender.py": "80f38bd3a545662e6daa9a719d10ade9d830f255ec5c2dfb519d67f4a490f302",
+      "pipeline/passage/training/inspection_view_blender.py": "a6021716141ec94096f63abf01a8c783ed05ec0842c73602944150a7312f644f",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      ".codex/tools/blender-4.5.10-windows-x64/blender.exe": "8b15ef73f352173d7836c5adc266fc45b94d729712d5ddbbb38557e1f326313c"
+    }
+  },
+  "sources": {
+    "asf": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47.asf",
+    "amc": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.amc",
+    "glb": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01-walk-forward-turn-around-walk-back.glb"
+  },
+  "source_urls": {
+    "asf": "https://mocap.cs.cmu.edu/subjects/47/47.asf",
+    "amc": "https://mocap.cs.cmu.edu/subjects/47/47_01.amc",
+    "glb": "https://huggingface.co/datasets/codepawl/cmu-mocap-glb/resolve/main/engine/47_01-walk-forward-turn-around-walk-back/47_01-walk-forward-turn-around-walk-back.glb",
+    "terms": "https://mocap.cs.cmu.edu/"
+  },
+  "crop_frames_inclusive": [
+    78,
+    258
+  ],
+  "render_output": "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/native-v1",
+  "target": "17 real close same-direction missed truths; synthetic temporal alternatives lack diverse transverse motion and visible support. First test source fidelity, not counter accuracy.",
+  "competing_explanation": "Procedural geometry passes but gait and observation fail; retargeting may still introduce unrealistic foot contacts even if root trajectory is retained.",
+  "method": "Use first native turn only, 120Hz original and 60Hz retarget. Rigid translation to doorway with 0.25 and 0.45 m returns and 0.10 m retreat, same X placement. No phase or heading warp. Inspect 181 poses and 46 chronological fixed-camera RGB frames at 15Hz for the 0.25m arm only.",
+  "gate": "Root scale within 5%, error <=0.01m, clock error <=0.0001s, root vertical motion <=0.001m; all three centerlines contained with >=0.20m clearance; return/return/retreat crossing counts 2/2/0; first return gap <=1.3s, transverse crossing separation >=0.25m. Render root error <=0.002m, full framing, min mesh Z >=-0.03m. Passing only allows visual inspection, not source qualification, fitting or real transfer.",
+  "limits": [
+    "Exploratory source/root geometry inspected before freeze; no counter scores.",
+    "Only subject 47 trial 01 used. Reserve separate motion families, e.g. CMU 39 and 69.",
+    "Source motion from public mocap used only to synthesize animation; no real footage or identity features. CMU source terms apply; retargeted asset stored ignored.",
+    "Center clearance is not body collision clearance. No stationary transitions, occupied negatives, paired actor geometry, installed-camera masks or independent visual approval in this probe."
+  ]
+}
