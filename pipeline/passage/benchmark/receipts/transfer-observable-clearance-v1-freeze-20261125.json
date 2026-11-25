@@ -1,0 +1,51 @@
+{
+  "kind": "passage_transfer_observable_clearance_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/observable_clearance.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-clearance-v1/result.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "acquisition": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "source_receipt": "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json",
+  "temporal_result": "pipeline/passage/experiment/temporal_transfer_state/output/v1.json",
+  "anchor_audit": "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/anchor-side-audit.json",
+  "clearance_result": "pipeline/passage/experiment/transfer_feasibility/output/endpoint-clearance-v1.json",
+  "bindings": {
+    "helper_sha256": "86db187fec0970d3d9720bf72978be15e4bb91ec2a4e38633acfc90fed9d45cf",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+      "pipeline/passage/benchmark/receipts/joint-diverse-curriculum-v1-plan-20261125.json": "d745ad546f94025303c9256033f57787811f6071c298a3c046c745d3bf3316b1",
+      "pipeline/passage/experiment/temporal_transfer_state/output/v1.json": "1233ffc00c26d42aa8d18fcaba2070771f3b6c9130ab377a937447b11bf2c682",
+      "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/anchor-side-audit.json": "db103765281eea41d90205a62faaf4390937e1b72c986e2111da8a2a762f8157",
+      "pipeline/passage/experiment/transfer_feasibility/output/endpoint-clearance-v1.json": "2e28a0c9e3827cd201a36d3a2858e1cfc5847fbc5d20690bd37eddd0780e97f9",
+      "pipeline/passage/benchmark/receipts/transfer-endpoint-clearance-v1-freeze-20261125.json": "8802fd6eb4f8a5e505ebe14aa353668d6ac28c42f59d25de1a7d600970186308",
+      "pipeline/passage/benchmark/receipts/transfer-endpoint-clearance-v1-result-20261125.json": "1f6c5f3d7cc7b8c774348daf64666c033c0352aa8c409caaef1ad25993a245d4",
+      "pipeline/passage/benchmark/receipts/transfer-range-remainder-v1-freeze-20261125.json": "138e1835a430e24213d35506d93062f1c26b81abe8a53c9e3bce042412f0c7c5",
+      "pipeline/passage/benchmark/receipts/temporal-transfer-oracle-v1-freeze-20261125.json": "59087fbd1464bcdd664ed0daaa8e8b9d45ba5849581b847a4c715894cdf90f04",
+      "pipeline/passage/benchmark/receipts/temporal-transfer-oracle-v1-result-20261125.json": "e6d49ab269dcf3d52788327b8cc8ba63af8df75da3f42a490b24a0d9ffd5f657",
+      "pipeline/passage/benchmark/receipts/joint-diverse-acquisition-v1-result-20261125.json": "bd30c935db16c7437188fd3b6a3bdf868b48733ee6395fb63db42c7d9d6f4fa9",
+      "pipeline/passage/experiment/temporal_transfer_state/probe.py": "fd6be1205a2967de49788cec5a8f2ff6b7983bdd9aab7d39a153f39b86992a12",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_observable_clearance.py": "e7fa1e7eb2165664ce1c3294e8cdd2cdb936088b1ef112027141be699afe7954",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/passage/benchmark/mask_audit_evidence.py": "596d32a94804e891849e84cdc8e61e62723fbea8cf156bf7129d063d99811184",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/benchmark/mask_state_rows.py": "27bbae176346fe042fd9296003138b6e90b9e43eb5a4aaafc4dcd8e4175f0d16",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c"
+    }
+  },
+  "scope": "104 consumed training scenes, 160 truth events, 213 candidate edges, 329 distinct outer endpoints. Four held-family folds, all matched arms and negative families grouped by integer suffix modulo 4. No external validation or real predictions.",
+  "method": "Reuse previous 39-feature per-observation block and actor-credit matching, source hashes and cache binding checked. Remove presence flag, append camera role, use only mask extent, shape, confidence, normalized world rays, clipping and role; no source clock, family, identity, true height or physical root features. Every visible credited actor/tick/role is a training example including band and opposite-side exposures. Binary target expected role signed root Y >= 0.20m. Fixed 32x32 GELU MLP primary, linear logistic ablation; normalize from training folds only, balanced BCE (equal total class weight), 40 epochs, AdamW lr .001 wd .01, seed17, batch512, CPU 2 threads, decision logit>=0. No tuning. Test all held folds to measure error anatomy; per-scene features checkpointed. For settlement preserve exact original outer endpoint selection and finite assignment; role, clipping and privileged root scores must reproduce earlier controls. Score event midpoint +/-500ms. Report all-observation and endpoint errors separately.",
+  "gate": "Primary MLP >=157 TP, zero FP, <=3 FN, >=101 exact scenes, zero standalone-negative FP. Require both known false-role-change cases resolved and clipped true endpoints preserved via event score. Linear is a prespecified capacity ablation not a post hoc winner. If failure inspect endpoint error anatomy and source support; no threshold tuning. Cheap full-fold census retained even if primary gate becomes unreachable; no costly additional fit.",
+  "limits": [
+    "Same consumed simulator source and ideal actor/run grouping. Feature extractors know synthetic camera orientation; installed calibration not validated. Outer endpoints overwhelmingly clear (325/329), false outer endpoints only two unique observations; classification of all near-plane observed ticks is secondary evidence, not independent evaluation. No genuine realistic return source or continuous hard-negative qualification, no real comparison."
+  ]
+}
