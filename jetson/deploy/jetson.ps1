@@ -816,6 +816,8 @@ python jetson/deploy/check_deployment_alignment.py --summary
             Write-Host "      Read current retained-session coverage from saved review state and benchmark truth."
             Write-Host "  .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"
             Write-Host "      List all retained sessions for one day using blind metadata, including off-filter footage. Redirect JSON to a local file."
+            Write-Host "  .\dev.ps1 jetson passage-review source-status --session ID [--session ID ...]"
+            Write-Host "      Check original paired videos and recorder sidecars before independent review; no pixels or predictions opened."
             Write-Host "  .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch] [--inspection-fps 1|4|8]"
             Write-Host "      Fill a review buffer. --watch refills it as save retires packages; run in a background terminal."
             Write-Host "      Pull returns one video per recording, with selected windows joined and source-clock gaps visible."
@@ -842,6 +844,23 @@ python jetson/deploy/check_deployment_alignment.py --summary
             break
         }
         $reviewAction = ([string]$ForwardArgs[0]).ToLowerInvariant()
+        if ($reviewAction -eq "source-status") {
+            if ($ForwardArgs.Count -lt 3 -or ($ForwardArgs.Count - 1) % 2 -ne 0) {
+                throw "Usage: passage-review source-status --session ID [--session ID ...]"
+            }
+            $sourceArgs = @("--root", $recordingArchiveRelative)
+            $sourceIds = @()
+            for ($i = 1; $i -lt $ForwardArgs.Count; $i += 2) {
+                $id = [string]$ForwardArgs[$i + 1]
+                if ($ForwardArgs[$i] -ne "--session" -or $id -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$' -or $id -in $sourceIds) {
+                    throw "Expected distinct recording IDs after --session."
+                }
+                $sourceIds += $id
+                $sourceArgs += @("--session", $id)
+            }
+            Invoke-CurrentRemotePython "pipeline/passage/review/source_readiness.py" $sourceArgs -CaptureOutput
+            break
+        }
         if ($reviewAction -eq "catalog") {
             if ($ForwardArgs.Count -ne 3 -or $ForwardArgs[1] -ne "--date" -or $ForwardArgs[2] -notmatch '^\d{4}-\d{2}-\d{2}$') {
                 throw "Usage: .\dev.ps1 jetson passage-review catalog --date YYYY-MM-DD"

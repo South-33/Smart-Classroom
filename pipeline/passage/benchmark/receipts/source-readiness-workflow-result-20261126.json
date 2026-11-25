@@ -1,0 +1,87 @@
+{
+  "kind": "passage_source_readiness_workflow_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "reason": "Independent visual review previously completed on a cached clip but canonical save failed because the original paired videos were no longer present. A cheap read-only preflight identifies unavailable sources before the independent reviewer spends time on them.",
+  "scope": "Three explicitly selected remaining frozen Nov 17 confirmation queue IDs, checked twice against the live recorder archive. No prediction content or new visual review.",
+  "bindings": {
+    "pipeline/passage/review/output/source-readiness-workflow-20261126/result.json": "ddc872f548dfb1cf94dc23413ab5db7439f0411eb7c594737c3d7e83920551d5",
+    "pipeline/passage/review/output/source-readiness-workflow-20261126/measurement.json": "e1f8cf2ae3f8de7ba21b3eba15235bfeea60f61ff22568c5faeaad80294cd5d1",
+    "pipeline/passage/benchmark/receipts/confirmation-queue-overlap-audit-20261125.json": "9208ae83c671d31f05d526dd2bf14d095b986da4dad4a3659c31fa024097749a",
+    "pipeline/passage/benchmark/receipts/nov17-confirmation-review-retry-20261126.json": "e06c621336e37e7c1d37161209c279ad720b37a52851ec8f16badcbdac555675",
+    "pipeline/passage/review/source_readiness.py": "71f18860a3ac8f13e47044b1b63e07a5eac987fbba98d36b8888ef58370b1d2e",
+    "pipeline/passage/review/test/test_source_readiness.py": "d7e9004ee7aebe694303a0adc4a51dc68cc2a16905b7a01b1760733b1b5379c3",
+    "pipeline/passage/review/test/test_dev_cli.py": "651be6bbfd7b93347ecd988b0b619a8951fb247ea3033424c4e9a4cb84ad5557",
+    "jetson/deploy/jetson.ps1": "5307b17331ae16b0afb976c8735634ba26f64ca998dbe6ea377efc56e5d0ae46"
+  },
+  "result_path": "pipeline/passage/review/output/source-readiness-workflow-20261126/result.json",
+  "result_sha256": "ddc872f548dfb1cf94dc23413ab5db7439f0411eb7c594737c3d7e83920551d5",
+  "measurement": {
+    "ready_count": 2,
+    "wall_seconds": 1.4953117999999999,
+    "action": "batched read-only check"
+  },
+  "summary": {
+    "kind": "passage_source_readiness",
+    "sessions": [
+      {
+        "session_id": "20261117_161612_d0cbde5b",
+        "ready": false,
+        "checks": {
+          "inside_video": false,
+          "outside_video": false,
+          "manifest": false,
+          "finalized": false,
+          "samples": false,
+          "source_clock": false,
+          "paired_extent": false
+        },
+        "missing": [
+          "inside_video",
+          "outside_video",
+          "manifest",
+          "finalized",
+          "samples",
+          "source_clock",
+          "paired_extent"
+        ]
+      },
+      {
+        "session_id": "20261117_163056_7740e81b",
+        "ready": true,
+        "checks": {
+          "inside_video": true,
+          "outside_video": true,
+          "manifest": true,
+          "finalized": true,
+          "samples": true,
+          "source_clock": true,
+          "paired_extent": true
+        },
+        "missing": []
+      },
+      {
+        "session_id": "20261117_164736_5f0c831f",
+        "ready": true,
+        "checks": {
+          "inside_video": true,
+          "outside_video": true,
+          "manifest": true,
+          "finalized": true,
+          "samples": true,
+          "source_clock": true,
+          "paired_extent": true
+        },
+        "missing": []
+      }
+    ],
+    "ready_count": 2,
+    "limits": "Point-in-time nonempty file and manifest checks only; normal save verifies source bytes and observations. No review, prediction, cadence, or truth qualification."
+  },
+  "verification": "14 focused and regression tests passed, including nonempty files, manifest state, missing and unsafe sidecars, legacy video alias, invalid IDs and CLI route without other review work. Live checks agreed: expired first source, two ready sources. Queue membership and no saved label overlap checked. No recorder or deployment changes.",
+  "limits": [
+    "Point-in-time availability only; no video digests or content validation, no guarantee against expiration between check and save. Normal save and independent review remain mandatory. No change to retention, source ownership, review provenance or truth qualification.",
+    "Measured 1.495s for the second three-ID live check including dev.ps1 and remote invocation, excluding outer DevSpace overhead. Not a paired speed benchmark of the full visual review. Actual reviewer time saved has not been measured."
+  ],
+  "next_action": "Run source-status on preselected IDs immediately before independent review, save qualified completed reviews promptly, and record unavailable IDs as coverage limits. Do not review an expired cached source for canonical confirmation without a supported original-source path. Retry the two still-available Nov 17 recordings while retained; no new truth added by this trial."
+}

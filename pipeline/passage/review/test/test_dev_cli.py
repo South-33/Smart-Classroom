@@ -541,6 +541,46 @@ function Invoke-CurrentRemotePython {
     assert json.loads(result.stdout)["sessions"][0]["review_windows"] == []
 
 
+def test_source_status_routes_distinct_ids_without_review_work(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-CurrentRemotePython {
+    param([string]$Script, [string[]]$Arguments, [switch]$CaptureOutput)
+    if ($Script -ne 'pipeline/passage/review/source_readiness.py' -or -not $CaptureOutput -or ($Arguments -join ' ') -ne '--root pipeline/recording/data --session 20261117_161612_d0cbde5b --session 20261117_163056_7740e81b') {
+        throw 'Unexpected source status call'
+    }
+    '{"ready_count":1}'
+}
+''')
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "jetson", "passage-review", "source-status", "--session", "20261117_161612_d0cbde5b",
+         "--session", "20261117_163056_7740e81b"],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"ready_count": 1}
+
+
+@pytest.mark.parametrize("args", [
+    ["--session", "../invalid"],
+    ["--session", "20261117_161612_d0cbde5b", "--session", "20261117_161612_d0cbde5b"],
+    ["--session"],
+])
+def test_source_status_rejects_invalid_ids_before_remote_call(tmp_path, args):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-CurrentRemotePython {
+    throw 'UNEXPECTED_REMOTE_CALL'
+}
+''')
+    result = subprocess.run(
+        [POWERSHELL, "-NoProfile", "-NonInteractive", "-File", str(checkout / "dev.ps1"),
+         "jetson", "passage-review", "source-status", *args],
+        cwd=checkout, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode != 0
+    assert "UNEXPECTED_REMOTE_CALL" not in result.stdout + result.stderr
+
+
 def test_inline_review_save_preserves_watched_media_and_revision(tmp_path):
     checkout = _review_checkout(tmp_path, r'''
 function Invoke-LocalPassageVideoCache {
