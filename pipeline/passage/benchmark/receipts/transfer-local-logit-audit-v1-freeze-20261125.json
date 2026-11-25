@@ -1,0 +1,43 @@
+{
+  "kind": "passage_local_logit_audit_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/local_logit_audit.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/logit-audit.json",
+  "pair_receipt": "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "anonymous": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json",
+  "model_result": "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json",
+  "bindings": {
+    "helper_sha256": "cbad5024e6caea958e7eda056d89243c6670867965c1047102a4059f9d492341",
+    "files": {
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-freeze-20261125.json": "a9f4c59971a168b870bdd5f14954ac835056c1e439741e62a782456915e921bd",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "e1db7070ab1595b46bebbdbf19502c3e74e3dd04267dc2ba0ef439f06496c21b",
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_model.py": "09bf6ec049f74c051de51ceb81124205506a5289a11f11c22ffab45e86c54090",
+      "pipeline/passage/experiment/transfer_feasibility/spatial_continuation.py": "dd0ced7ea751b37c25fb0d21b3d2e8a99020b8f70af159023ec62b2f810d297c",
+      "pipeline/passage/experiment/transfer_feasibility/anonymous_capacity.py": "a0f5897c3114b3361394b9b9fb599eb4b947dc2ada53d2b522f6a85274d85316",
+      "pipeline/passage/experiment/transfer_feasibility/ordered_overlap.py": "4ef9c62669d03a6fec93af2b2ce57f3b2a23b3ad544c0f6814c9df4b8f69c1d3",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_context_audit.py": "4e7f5f550a752845c500d70725d75cb916f14c4fff09855924334f8147d901f3",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/transfer_feasibility/output/anonymous-capacity-v1/result.json": "1ee746aa83d05c7b95d538ad9750108f16b6a7b28f871efc98578619a916bd3b",
+      "pipeline/passage/experiment/transfer_feasibility/local_context_audit.py": "cf28d9820906e5a67afb85b7d75b7339ade97c466d5e53e40b52dc36bac2a588",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-audit-v1-freeze-20261125.json": "088b7e5f9dabf3ed58d7d88e67f2905b5f024761a1d85d16faaf5f947051193f",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-audit-v1-result-20261125.json": "5ae91e8b27e469b8989e09a9e6458d752896f985c4c80fa1de418843a9137f92",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-pairs-v1/context-audit.json": "d1ce8a9cc8c902eb264b546425384511e7429168600fde55bb44d82714d870e6",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_context_model.py": "0cfa1cff26b214c9594978ebaab2588a726943e3f730bafec25186474ec0fa85",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-v1-freeze-20261125.json": "fc0bc8f9956129e6aeab91a2a4fb537a14897487b1bd4856a85faa1f90a6b4ef",
+      "pipeline/passage/benchmark/receipts/transfer-local-context-v1-result-20261125.json": "a9e88c97570822c478fb46bd943697a0360a6722db0fe83e77cdf10058259666",
+      "pipeline/passage/experiment/transfer_feasibility/output/local-context-v1/result.json": "a472bedb60b36b8733e85ab855e846260f84e77988fac11dd121e8196b0bdf88",
+      "pipeline/passage/experiment/transfer_feasibility/local_context_model.py": "72e54065b19a6a11b71491c1a4279c4379fda9903a46dc9cd4649412c8bd34b9",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_logit_audit.py": "dcf45f392a2b436aeb4e13026035b70b401db87dded932ce352a10292487354f"
+    }
+  },
+  "scope": "26 completed held-family fold-0 scenes only, 18 focus and 8 counterflow. Consumed training sources. Stored pair-only and context logits; no fit, no real evaluation.",
+  "method": "Verify result/logit hashes, replay both learned partitions and counts exactly with fixed duplicate decisions. Privileged positive-true oracle: set every wrong or unknown temporal score to -1, retain true logits and original logit>=0/max-cardinality assignment. Compare to exact-retained all-true constant-cost control to bound effect of rejected true links; differing positive true costs and duplicate representations may also influence count. Observable diagnostic: unchanged eligible positive logits and finite one-to-one incoming/outgoing capacity, maximize sum of positive logits with unmatched utility zero (zero ties left unmatched) rather than maximize link cardinality then minimize inverse logit cost. No new cutoff, threshold sweep, fitting, or truth input to weighted assignment. For every wrong selected edge report true retained outgoing/incoming alternatives and their logits, whether eligible/higher. Unchanged privileged root-joint settlement.",
+  "gate": "Only pursue assignment-first successor if the pair-only maximum-logit arm recovers at least 3 of 4 extra focused TPs (>=23 TP, 0 FP, <=1 FN) without counterflow regression (<13 TP or >0 FP fails). If true-positive oracle loses capacity relative to all-exact retained, eligibility/measurement or true-link ranking also matters. If weighted gate fails, do not sweep objectives or refit geometry-only context; prioritize richer local observations and source qualification. Strict all-direction and real gates unchanged.",
+  "limits": [
+    "Privileged settlement, consumed single fold; post hoc diagnostic not independent validation. Correct-positive oracle is not runtime. Balanced BCE logits are not calibrated probabilities or guaranteed additive utility. No cross-camera identity or appearance."
+  ]
+}
