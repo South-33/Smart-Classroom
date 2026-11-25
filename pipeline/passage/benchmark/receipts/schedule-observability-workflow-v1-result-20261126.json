@@ -1,0 +1,619 @@
+{
+  "kind": "passage_schedule_observability_workflow_result",
+  "date": "2026-11-26",
+  "decision": "accepted_pre_render_sampling_warning",
+  "reason": "Reproduce existing post-render native-frame schedule facts directly from frozen plan/schedule before any Blender or visual review, to identify temporal alias risk and preserve evidence at each swing and turn.",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/contact-body-paths-native-visual-audit-20261125.json": "8c9641987956b6d42c662c7d66ea473d39da530d168052bcf399e6af75413817",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-1/inspection-spec.json": "4b79165e9f94cd5f16836b2b170949163de3ec220015959fa1a2f502f8ad512b",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-45cm/geometry/schedule-second.json": "12e447504a9685d216725eeada957c84b35843dc7def2170ec3df24ed7d00993",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-45cm/geometry/neutral-second.json": "689505379587acdab9bc3211231aea73b2bb9bfd2357ee5cf6ea7d117b7c6ba5",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-2/inspection-spec.json": "6e00c7be13ba2f3f78d345a5323a13645294b6faf6985a7d8df474c3ce06cc51",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/schedule-first.json": "9e653e0cc08e82ba7df3ee44b91a41c3682b425008b00ea2d4cf2bab3d35ac67",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/neutral-first.json": "688b1755c377bd215a571bfb6875083504e2a6898d0a63ec56e9a01f8f914292",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-3/inspection-spec.json": "3faa2bcc1c99b8ed5a99f8ee9f5575580bf5241f0a521cff4e23299bc57e4196",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-25cm/geometry/schedule-second.json": "72716e28710e9008bfd94fada5fc3ed6843f2fbb52586dc99c9dfc2426aed2a1",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/return-25cm/geometry/neutral-second.json": "bbd7e4cbef93cda4ae89de1b90160f91afd060c7466e410e26c3afec3f135bcf",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-visual-v1/clip-4/inspection-spec.json": "b3d9bf45f664cd70c61a54cc027cb7be0020f950c319bc6bf5e417bacb2776c3",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/schedule-second.json": "00d2da0d52d4c5e0a23dd464c87a43e89ba5d057aa3d2dd3626951cf7eea53bb",
+    "pipeline/passage/experiment/contact_stepping/output/body-paths-v1/retreat/geometry/neutral-second.json": "ea0bc4597a0f79ad12456d70b1b5ef831a7601a09460a1722d0ad9fb736137c1",
+    "pipeline/passage/experiment/contact_stepping/schedule_observability.py": "fc31cbd3fb487877ef161aaedff8e9dcd178d57f585104c870b737a604caa917",
+    "pipeline/passage/experiment/contact_stepping/test_schedule_observability.py": "1ed09a790e97169641bde9742369e35865b8cf21c031d49be099d42474ca62dc"
+  },
+  "summary": {
+    "clips": 4,
+    "native_frames": 356,
+    "supplemental_review_ticks": 173,
+    "swing_intervals": 59,
+    "single_tick_swings": 37,
+    "missed_at_stride_phases": [
+      34,
+      35,
+      35,
+      35
+    ],
+    "schedule_audit_wall_seconds": 0.1132942000112962
+  },
+  "cases": [
+    {
+      "id": "clip-1",
+      "motion": "return-45cm",
+      "actor": "second",
+      "spec_sha256": "4b79165e9f94cd5f16836b2b170949163de3ec220015959fa1a2f502f8ad512b",
+      "schedule_sha256": "12e447504a9685d216725eeada957c84b35843dc7def2170ec3df24ed7d00993",
+      "neutral_sha256": "689505379587acdab9bc3211231aea73b2bb9bfd2357ee5cf6ea7d117b7c6ba5",
+      "native_frames": 89,
+      "native_tick_seconds": 0.125,
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "sample_stride": 4,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              29
+            ],
+            [
+              33,
+              33
+            ],
+            [
+              37,
+              38
+            ],
+            [
+              42,
+              43
+            ],
+            [
+              47,
+              47
+            ],
+            [
+              51,
+              52
+            ]
+          ],
+          "single_tick_swings": 4,
+          "missed_at_stride_phases": [
+            6,
+            5,
+            6,
+            3
+          ],
+          "final_stance": true
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              31,
+              31
+            ],
+            [
+              35,
+              35
+            ],
+            [
+              40,
+              40
+            ],
+            [
+              45,
+              45
+            ],
+            [
+              49,
+              49
+            ],
+            [
+              54,
+              57
+            ]
+          ],
+          "single_tick_swings": 6,
+          "missed_at_stride_phases": [
+            6,
+            3,
+            6,
+            5
+          ],
+          "final_stance": true
+        }
+      },
+      "review_ticks": [
+        0,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        88
+      ],
+      "limits": "Scheduled stance and root headings only. No evaluated mesh, measured floor contact, natural gait or full-motion visual qualification. Review ticks are supplemental evidence, not a substitute for full independent review."
+    },
+    {
+      "id": "clip-2",
+      "motion": "retreat",
+      "actor": "first",
+      "spec_sha256": "6e00c7be13ba2f3f78d345a5323a13645294b6faf6985a7d8df474c3ce06cc51",
+      "schedule_sha256": "9e653e0cc08e82ba7df3ee44b91a41c3682b425008b00ea2d4cf2bab3d35ac67",
+      "neutral_sha256": "688b1755c377bd215a571bfb6875083504e2a6898d0a63ec56e9a01f8f914292",
+      "native_frames": 89,
+      "native_tick_seconds": 0.125,
+      "heading_range_deg": 0.0,
+      "max_heading_step_deg": 0.0,
+      "sample_stride": 4,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              15,
+              16
+            ],
+            [
+              20,
+              20
+            ],
+            [
+              24,
+              24
+            ],
+            [
+              28,
+              28
+            ],
+            [
+              32,
+              32
+            ],
+            [
+              36,
+              36
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_stride_phases": [
+            0,
+            6,
+            6,
+            5
+          ],
+          "final_stance": true
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              10,
+              13
+            ],
+            [
+              18,
+              18
+            ],
+            [
+              22,
+              22
+            ],
+            [
+              26,
+              26
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              34,
+              34
+            ],
+            [
+              38,
+              42
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_stride_phases": [
+            5,
+            5,
+            0,
+            5
+          ],
+          "final_stance": true
+        }
+      },
+      "review_ticks": [
+        0,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        88
+      ],
+      "limits": "Scheduled stance and root headings only. No evaluated mesh, measured floor contact, natural gait or full-motion visual qualification. Review ticks are supplemental evidence, not a substitute for full independent review."
+    },
+    {
+      "id": "clip-3",
+      "motion": "return-25cm",
+      "actor": "second",
+      "spec_sha256": "3faa2bcc1c99b8ed5a99f8ee9f5575580bf5241f0a521cff4e23299bc57e4196",
+      "schedule_sha256": "72716e28710e9008bfd94fada5fc3ed6843f2fbb52586dc99c9dfc2426aed2a1",
+      "neutral_sha256": "bbd7e4cbef93cda4ae89de1b90160f91afd060c7466e410e26c3afec3f135bcf",
+      "native_frames": 89,
+      "native_tick_seconds": 0.125,
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "sample_stride": 4,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              28
+            ],
+            [
+              32,
+              32
+            ],
+            [
+              36,
+              37
+            ],
+            [
+              41,
+              42
+            ],
+            [
+              46,
+              46
+            ],
+            [
+              50,
+              54
+            ]
+          ],
+          "single_tick_swings": 5,
+          "missed_at_stride_phases": [
+            4,
+            5,
+            5,
+            5
+          ],
+          "final_stance": true
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              30,
+              30
+            ],
+            [
+              34,
+              34
+            ],
+            [
+              39,
+              39
+            ],
+            [
+              44,
+              44
+            ],
+            [
+              48,
+              48
+            ]
+          ],
+          "single_tick_swings": 6,
+          "missed_at_stride_phases": [
+            5,
+            5,
+            4,
+            6
+          ],
+          "final_stance": true
+        }
+      },
+      "review_ticks": [
+        0,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        88
+      ],
+      "limits": "Scheduled stance and root headings only. No evaluated mesh, measured floor contact, natural gait or full-motion visual qualification. Review ticks are supplemental evidence, not a substitute for full independent review."
+    },
+    {
+      "id": "clip-4",
+      "motion": "retreat",
+      "actor": "second",
+      "spec_sha256": "b3d9bf45f664cd70c61a54cc027cb7be0020f950c319bc6bf5e417bacb2776c3",
+      "schedule_sha256": "00d2da0d52d4c5e0a23dd464c87a43e89ba5d057aa3d2dd3626951cf7eea53bb",
+      "neutral_sha256": "ea0bc4597a0f79ad12456d70b1b5ef831a7601a09460a1722d0ad9fb736137c1",
+      "native_frames": 89,
+      "native_tick_seconds": 0.125,
+      "heading_range_deg": 180.0,
+      "max_heading_step_deg": 28.125012724127362,
+      "sample_stride": 4,
+      "feet": {
+        "l": {
+          "swing_intervals": [
+            [
+              19,
+              19
+            ],
+            [
+              23,
+              23
+            ],
+            [
+              28,
+              29
+            ],
+            [
+              33,
+              34
+            ],
+            [
+              38,
+              39
+            ],
+            [
+              43,
+              44
+            ]
+          ],
+          "single_tick_swings": 2,
+          "missed_at_stride_phases": [
+            4,
+            4,
+            4,
+            2
+          ],
+          "final_stance": true
+        },
+        "r": {
+          "swing_intervals": [
+            [
+              13,
+              17
+            ],
+            [
+              21,
+              21
+            ],
+            [
+              25,
+              26
+            ],
+            [
+              31,
+              31
+            ],
+            [
+              36,
+              36
+            ],
+            [
+              41,
+              41
+            ],
+            [
+              46,
+              49
+            ]
+          ],
+          "single_tick_swings": 4,
+          "missed_at_stride_phases": [
+            4,
+            2,
+            4,
+            4
+          ],
+          "final_stance": true
+        }
+      },
+      "review_ticks": [
+        0,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        88
+      ],
+      "limits": "Scheduled stance and root headings only. No evaluated mesh, measured floor contact, natural gait or full-motion visual qualification. Review ticks are supplemental evidence, not a substitute for full independent review."
+    }
+  ],
+  "verification": "Three focused tests passed. All four original clip schedules reproduce native frame count, swing intervals, per-phase missed counts, terminal stance, heading excursion and max turn step from the prior independent visual discrepancy audit; all supplemental review ticks cover every native swing and heading change. Bound source specs, schedule and neutral bytes verified. No rendering, pixel inspection, fit, or prior rejection change.",
+  "limits": "Timing is the in-process audit of four already cached local schedules including file reads and source binding verification, not a measured end-to-end rendering speedup. Review stride 4 is hypothetical; actual reviewer sampling unknown. Supplemental native ticks do not prove natural gait or measured contact; independent full-motion review and installed-view gates remain required.",
+  "next_action": "Use schedule_observability on candidate contact schedules before inspection rendering; report short swing support and preserve native ticks around all swings and turns for supplementary frame-level review. If the native schedule has insufficient temporal resolution, qualify a different source/clock instead of repeated visual verdict selection or gait parameter sweeps."
+}
