@@ -1,0 +1,199 @@
+{
+  "kind": "passage_local_articulation_v1_result",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "Neither joint-angle nor normalized displacement meets the frozen ranking or confirmed owned-segment availability gate. Even optimistic pose-to-owned-mask support is below the required coverage; the main failure precedes learned ranking. Do not fit another pose-based continuation head or sweep confidence, matching, or segment thresholds on these sources.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-local-articulation-v1-freeze-20261125.json",
+  "freeze_sha256": "bed1162048384ad8327e01e8e800b6d8857529b59c3fc59018ff1bfe19ea2391",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/local-articulation-v1/result.json",
+  "result_sha256": "b4d0f8df5139a12718f7a02af24f86ae3af085a241a301fd51f15c3a0c0c5286",
+  "helper_revision": "4d67fde411e33f6d8aa123c1d3e3ef2092a5e701",
+  "scope": "The exact 66 consumed synthetic training scenes, 73 incorrect selected temporal links, 54 alternative-bearing errors, 67 matched controls and 23 negative-logit exact-retained true links (275 distinct measured pairs) from the frozen mask transport audit. Only required endpoint frames. No validation or real predictions, training or fit.",
+  "summary": {
+    "focus": {
+      "scenes": 44,
+      "errors": 48,
+      "alternatives": 37,
+      "matched_controls": 44,
+      "raw_context_nonwins": 9,
+      "rejected_exact_links": 15,
+      "rejected_with_positive_wrong_competitor": 8,
+      "measured_pairs": 180,
+      "inferred_frames": 183,
+      "oracle_segments": {
+        "alternative_bearing_errors": 18,
+        "context_nonwins": 2,
+        "controls": 23,
+        "rejected_links": 4
+      },
+      "confirmed_segments": {
+        "alternative_bearing_errors": 16,
+        "context_nonwins": 2,
+        "controls": 19,
+        "rejected_links": 3
+      },
+      "measurement": {
+        "alternative_bearing_errors": 16,
+        "context_nonwins": 2,
+        "controls": 19,
+        "rejected_links": 3
+      },
+      "angle": {
+        "alternative_wins": 2,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 42,
+          "correct": 2
+        },
+        "rejected_beats_all_positive_wrong": 1
+      },
+      "displacement": {
+        "alternative_wins": 2,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 42,
+          "correct": 2
+        },
+        "rejected_beats_all_positive_wrong": 1
+      }
+    },
+    "counterflow": {
+      "scenes": 22,
+      "errors": 25,
+      "alternatives": 17,
+      "matched_controls": 23,
+      "raw_context_nonwins": 4,
+      "rejected_exact_links": 8,
+      "rejected_with_positive_wrong_competitor": 6,
+      "measured_pairs": 95,
+      "inferred_frames": 96,
+      "oracle_segments": {
+        "alternative_bearing_errors": 5,
+        "context_nonwins": 0,
+        "controls": 10,
+        "rejected_links": 1
+      },
+      "confirmed_segments": {
+        "alternative_bearing_errors": 3,
+        "context_nonwins": 0,
+        "controls": 9,
+        "rejected_links": 0
+      },
+      "measurement": {
+        "alternative_bearing_errors": 3,
+        "context_nonwins": 0,
+        "controls": 9,
+        "rejected_links": 0
+      },
+      "angle": {
+        "alternative_wins": 2,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 22,
+          "correct": 1
+        },
+        "rejected_beats_all_positive_wrong": 0
+      },
+      "displacement": {
+        "alternative_wins": 2,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 22,
+          "correct": 1
+        },
+        "rejected_beats_all_positive_wrong": 0
+      }
+    },
+    "all": {
+      "scenes": 66,
+      "errors": 73,
+      "alternatives": 54,
+      "matched_controls": 67,
+      "raw_context_nonwins": 13,
+      "rejected_exact_links": 23,
+      "rejected_with_positive_wrong_competitor": 14,
+      "measured_pairs": 275,
+      "inferred_frames": 279,
+      "oracle_segments": {
+        "alternative_bearing_errors": 23,
+        "context_nonwins": 2,
+        "controls": 33,
+        "rejected_links": 5
+      },
+      "confirmed_segments": {
+        "alternative_bearing_errors": 19,
+        "context_nonwins": 2,
+        "controls": 28,
+        "rejected_links": 3
+      },
+      "measurement": {
+        "alternative_bearing_errors": 19,
+        "context_nonwins": 2,
+        "controls": 28,
+        "rejected_links": 3
+      },
+      "angle": {
+        "alternative_wins": 4,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 64,
+          "correct": 3
+        },
+        "rejected_beats_all_positive_wrong": 1
+      },
+      "displacement": {
+        "alternative_wins": 4,
+        "raw_context_nonwins_recovered": 0,
+        "matched": {
+          "unavailable": 64,
+          "correct": 3
+        },
+        "rejected_beats_all_positive_wrong": 1
+      }
+    }
+  },
+  "support_gate": false,
+  "gate": {
+    "angle": false,
+    "displacement": false
+  },
+  "posthoc_endpoint_breakdown": {
+    "focus": {
+      "endpoints": 247,
+      "matched": 205,
+      "oracle_any": 143,
+      "observed_any": 128,
+      "confirmed_any": 126,
+      "wrong_pair_available": 3,
+      "any_comparable_alternative": 2,
+      "rejected_comparable": 1
+    },
+    "counterflow": {
+      "endpoints": 123,
+      "matched": 99,
+      "oracle_any": 56,
+      "observed_any": 49,
+      "confirmed_any": 49,
+      "wrong_pair_available": 2,
+      "any_comparable_alternative": 2,
+      "rejected_comparable": 0
+    },
+    "all": {
+      "endpoints": 370,
+      "matched": 304,
+      "oracle_any": 199,
+      "observed_any": 177,
+      "confirmed_any": 175,
+      "wrong_pair_available": 5,
+      "any_comparable_alternative": 4,
+      "rejected_comparable": 1
+    }
+  },
+  "checkpoint_count": 66,
+  "verification": "Committed-helper freeze guard, focused pyflakes and 3 pytest cases pass; scientific run wrapper reports valid; result and all 66 checkpoint hashes verified. Full 279 endpoint frames, 275 distinct pairs. No validation or real predictions, no fit, no production changes.",
+  "limits": [
+    "2px and strict mask membership are conservative engineering support criteria, not validated landmark truth. Predicted joints inside owned pixels do not prove anatomical correspondence. Oracle assumes arbitrary matching and can overstate support; no training or independent fresh-gait qualification. Angular change is a simple ranking diagnostic, not a learned physical association. Preserve genuine rapid returns, counterflow and continuous occupied negatives for later qualification.",
+    "The oracle is optimistic only over the frozen predicted pose candidates and conservative pixel support definition, not a bound on exact anatomical landmarks or all possible pose networks. Pose candidate association decorates frozen segmentation-mask boxes, not the live detector tracker. Rendered 320x240 imagery and installed optics are not equivalent. Do not conclude the real cameras lack pose evidence."
+  ],
+  "next_action": "Pivot from discrete articulation to a short-lived, same-camera prompt-conditioned mask correspondence observer on grayscale synthetic frames. First verify actual mask prompt and query semantics, reset memory, and exact source coordinate return. Use fixed predicted-mask prompts, no actor credit, no face/appearance descriptor or persistent cross-camera identity. Use same deciding ranking gate only after smoke; stop before fit if unavailable or unseparable. A pass still needs held-family ownership, genuine rapid returns, continuous occupied negatives and independent settled synthetic comparison against P065."
+}
