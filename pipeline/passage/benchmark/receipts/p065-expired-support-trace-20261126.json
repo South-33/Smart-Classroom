@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "passage_historical_expired_support_causal_confirmation",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "reason": "No distinct actionable expiry mechanism beyond the already diagnosed missing or consumed destination support and source motion veto. The previous count-cap repair failed on a synthetic occupied retreat; orphan rescue added a reviewed false positive and delay. Do not extend expiry or bypass support.",
+  "source_revision": "6c2c9c00c2ba28771863851fb9fac5f32b5dfbef",
+  "bindings": {
+    "helper_sha256": "1b43f4a4710cec4d1dca754eb801a8ad68ae33b96f6d20ca0482b13526c1911c",
+    "query_source_sha256": "7c7bd0fd455ba175987d9f6afc6af5fc385d125b5a3985475eae18fc68c3e974",
+    "report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "residual_audit_sha256": "7dd01335e2e72e857644b532256d0afec9171dc7ba2ae4b862f0877477fc36c4",
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "prior_trial_sha256": "6fc6cf68ed257ffd4a96a8f525e2518a3b5ff64bc6045023e48cc76acb04bb1c"
+  },
+  "result_path": "pipeline/passage/benchmark/output/p065-expired-support-trace-20261126.json",
+  "result_sha256": "1080330f5b844eb413350b1f558ab72c316ae8446c05b6799e008afd6cae7f1b",
+  "method": "Use the seven peak-matched deferred/expired misses in the bound residual census. Reuse the two exact qualified traces and evaluate the other five with evaluate_installed_scene_crossing before and inside capture_support_queries. Match direction and the logged rounding of evidence time (3 decimals) and confidence (6 decimals). All matching queries must return None. Read inventory filters and original source line hits, not hypothetical eligibility.",
+  "verification": "Exact historical event outcomes, missed IDs, count metrics, score/support/observation diagnostics, and runtime fields except inference_seconds for all five new ordinary and instrumented replays. Exact complete ordinary/instrumented report parity except inference_seconds, including source bindings. Verify all seven truth hashes, report/model/audit/prior-trial hashes and query source hash. Two earlier qualified cases reused unchanged.",
+  "summary": {
+    "historical_sessions": 7,
+    "new_replayed_sessions": 5,
+    "parity_sessions": 7,
+    "actual_queries": 351,
+    "matching_queries": 230,
+    "matching_returned_pairs": 0,
+    "out_of_window_destination_cases": 3,
+    "exhausted_destination_cases": 2,
+    "motion_veto_cases": 2,
+    "ordering_only_cases": 0,
+    "quantization_veto_cases": 0,
+    "extended_source_stability_veto_cases": 0
+  },
+  "cases": [
+    {
+      "session": "20260923_083353_8a514ddc",
+      "queries": 33,
+      "matching": 33,
+      "ordinary_source_available": 4,
+      "destination_total": 1,
+      "destination_outside_window": 1,
+      "destination_exhausted": 0,
+      "destination_available": 0,
+      "cause": "outside_window"
+    },
+    {
+      "session": "20260928_152835_778c690d",
+      "queries": 66,
+      "matching": 33,
+      "ordinary_source_available": 1,
+      "destination_total": 10,
+      "destination_outside_window": 8,
+      "destination_exhausted": 0,
+      "destination_available": 2,
+      "cause": "motion_veto"
+    },
+    {
+      "session": "20260929_082205_ad0ff099",
+      "queries": 32,
+      "matching": 32,
+      "ordinary_source_available": 2,
+      "destination_total": 1,
+      "destination_outside_window": 1,
+      "destination_exhausted": 0,
+      "destination_available": 0,
+      "cause": "outside_window"
+    },
+    {
+      "session": "20261005_152424_5f99520e",
+      "queries": 33,
+      "matching": 33,
+      "ordinary_source_available": 1,
+      "destination_total": 4,
+      "destination_outside_window": 1,
+      "destination_exhausted": 0,
+      "destination_available": 3,
+      "cause": "motion_veto"
+    },
+    {
+      "session": "20261005_164556_bc8a1c23",
+      "queries": 56,
+      "matching": 32,
+      "ordinary_source_available": 2,
+      "destination_total": 1,
+      "destination_outside_window": 0,
+      "destination_exhausted": 1,
+      "destination_available": 0,
+      "cause": "exhausted_capacity"
+    },
+    {
+      "session": "20261005_171914_bebe12f5",
+      "queries": 97,
+      "matching": 33,
+      "ordinary_source_available": 1,
+      "destination_total": 1,
+      "destination_outside_window": 0,
+      "destination_exhausted": 1,
+      "destination_available": 0,
+      "cause": "exhausted_capacity"
+    },
+    {
+      "session": "20261105_073819_8e1d2510",
+      "queries": 34,
+      "matching": 34,
+      "ordinary_source_available": 2,
+      "destination_total": 1,
+      "destination_outside_window": 1,
+      "destination_exhausted": 0,
+      "destination_available": 0,
+      "cause": "outside_window"
+    }
+  ],
+  "comparison": "Confirms the same seven-case 230-attempt Nov 24 actual-settlement diagnosis; does not add seven independent errors. In the previously described saturated cases the sole recorded destination is outside the allowed window, rather than an available edge with exhausted capacity.",
+  "limits": [
+    "Historical diagnosis only; no training, candidate score, truth changes, or production modification.",
+    "Inventory counts refer to recorded edges, not people or recoverable crossings. Motion veto and consumed capacity do not establish actor ownership.",
+    "The seven cases are defined by a peak-relative one-sample matching rule, not a census of all expired proposals. The other seven above-threshold misses may have competing decoded peaks outside that narrow matching window."
+  ],
+  "next": "Close expiry-only repair. Audit actual decoder peak acceptance on the seven above-threshold misses without matching decisions before treating them as decoder capacity loss. Distinguish a shoulder or prominence/refractory suppression from a differently timed accepted peak. If no distinct capacity mechanism with sufficient synthetic separability exists, return to upstream proposal and anonymous transfer-state representation rather than tune real peak parameters."
+}
