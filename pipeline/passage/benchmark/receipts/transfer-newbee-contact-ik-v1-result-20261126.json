@@ -1,0 +1,61 @@
+{
+    "kind":  "passage_newbee_contact_ik_v1_result",
+    "date":  "2026-11-26",
+    "decision":  "reject_contact_ik_preflight",
+    "reason":  "Exact 333-frame original mesh replay. Both optimistic translated material surface gates pass, but ankle targets outside native instantaneous two-link reach at left tick 29/right tick 1, correction speeds 1.293/1.406m/s exceed 0.5m/s. Reject deterministic greedy correction before corrected mesh evaluation.",
+    "freeze_path":  "pipeline/passage/benchmark/receipts/transfer-newbee-contact-ik-v1-freeze-20261126.json",
+    "freeze_sha256":  "b58184961a5b408497748a901bc193407aadbca351f2511ef957ff10aaec3625",
+    "result_path":  "pipeline/passage/experiment/contact_stepping/output/newbee-source-probe/contact-ik-result.json",
+    "result_sha256":  "4931dfd40a0cb81e2c463129f1c25602c7b45d40eb59f69a8739fdf4f6c736e1",
+    "helper_revision":  "bde2544c2ac395ce066cde08afa3a2c6b84301c5",
+    "helper_sha256":  "7699ff005a60d22e52489a1ff2a73b6f690a3d7c356f0cbaa9c6e2da52e7775d",
+    "verification":  {
+                         "valid":  true,
+                         "focused_tests":  3,
+                         "bound_files":  25
+                     },
+    "frames":  333,
+    "exact_baseline":  true,
+    "legs":  {
+                 "Left":  {
+                              "max_ankle_displacement_m":  0.028442795276641845,
+                              "max_correction_speed_m_s":  1.292927992694518,
+                              "optimistic_contact":  {
+                                                         "min_z_m":  -0.005000000000000001,
+                                                         "support_ticks":  186,
+                                                         "support_fraction":  1.0,
+                                                         "intervals":  179,
+                                                         "continuity_fraction":  0.9273743016759777,
+                                                         "longest_bad_ticks":  0,
+                                                         "longest_bad_intervals":  3,
+                                                         "passed":  true
+                                                     },
+                              "passed":  false,
+                              "failed_reach_tick":  29
+                          },
+                 "Right":  {
+                               "max_ankle_displacement_m":  0.022471302077174186,
+                               "max_correction_speed_m_s":  1.4061620219740685,
+                               "optimistic_contact":  {
+                                                          "min_z_m":  -0.005000000000000001,
+                                                          "support_ticks":  210,
+                                                          "support_fraction":  1.0,
+                                                          "intervals":  204,
+                                                          "continuity_fraction":  0.9068627450980392,
+                                                          "longest_bad_ticks":  0,
+                                                          "longest_bad_intervals":  3,
+                                                          "passed":  true
+                                                      },
+                               "passed":  false,
+                               "failed_reach_tick":  1
+                           }
+             },
+    "output_sha256":  {
+                          "baseline-blender.log":  "255ca56de6ff1bb04108ab481b6c2ee56270e522eae6389eb1d6c50e41acbc2f",
+                          "baseline-feet.npz":  "3f98adb995d8aae7c9507c3e84c5adc39995d3b4c81ffa5118ff8539a67923c1",
+                          "baseline-mesh.json":  "f302c41f288bbd2c33ff80384d0fe29192d464121cdc33224f8d9040021a6a4b",
+                          "baseline-spec.json":  "122ac22da5a3e65c9c9024bd227bf2aab592169c2b83e51745ea0359a901a6c3"
+                      },
+    "next":  "Before any alternative correction, test an optimistic necessary reach/floor/velocity bound with exact captured original material vertices and original per-tick hip/leg lengths. If even this fails, switch away from translating original foot orientations with fixed pelvis/hips. If it passes, do not claim feasibility of a complete corrected mesh; use a globally constrained contact-authoring solver only if it can cover full matched arms. No threshold/budget sweep.",
+    "limits":  "Correction method authored limb poses, not native measurement; rejected before actual corrected skin evaluation. Greedy XY choice and stricter construction height margins are not an impossibility bound. Inertial pose, pressure-derived support, unknown floor/synchronization. No collision, independent gait, installed views or accuracy. SciPy unavailable in current venv; used NumPy and existing Blender."
+}
