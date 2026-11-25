@@ -88,7 +88,10 @@ def run(freeze_path):
         ref=json.loads(reference_path.read_bytes()); m=json.loads((folder/'render-manifest.json').read_bytes()); q=r['probe']; a=ref['reference']; root=next(v for v in m['samples'][q['source_frame']]['actors'] if v['actor_id']==q['actor']); mask=next(v for v in m['actor_masks'] if (v['role'],v['source_frame'],v['actor_id'])==(q['role'],q['source_frame'],q['actor'])); im=next(v for v in m['images'] if (v['role'],v['source_frame'])==(q['role'],q['source_frame']));
         if ref['spec_sha256']!=r['spec_sha256'] or m['spec_sha256']!=r['spec_sha256'] or not np.allclose(root['root_m'],r['root_m'],atol=1e-6,rtol=0) or a['clipped']==r['unclipped'] or sha(folder/mask['path'])!=a['mask_sha256'] or (a['role'],a['source_frame'],a['actor'])!=(q['role'],q['source_frame'],q['actor']): raise ValueError('render reference binding differs')
         if sum(v['owned_hit'] for v in a['points'])/len(a['points'])<.9: raise ValueError('reference ownership insufficient')
-        cases.append(dict(row=r,reference=a,reference_sha256=sha(reference_path),rgb_path=str(folder/im['path']),rgb_sha256=sha(folder/im['path']),mask_parity=a['mask_sha256']==r['original_mask_sha256'])); print('reference',r['key'],len(a['points']),flush=True)
+        mask_pixels=cv2.imread(str(folder/mask['path']),0)
+        if mask_pixels is None or hashlib.sha256(mask_pixels.tobytes()).hexdigest()!=r['original_mask_pixel_sha256']:
+            raise ValueError('decoded selected mask differs from original render')
+        cases.append(dict(row=r,reference=a,reference_sha256=sha(reference_path),rgb_path=str(folder/im['path']),rgb_sha256=sha(folder/im['path']),mask_pixel_parity=True)); print('reference',r['key'],len(a['points']),flush=True)
     weights=BASE/'weights'; processor=AutoImageProcessor.from_pretrained(weights,local_files_only=True); model=AutoModelForDepthEstimation.from_pretrained(weights,local_files_only=True,use_safetensors=True).eval().cuda()
     for c in cases:
         with Image.open(c['rgb_path']) as im:

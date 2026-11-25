@@ -48,14 +48,21 @@ def reference(output, row, width, height):
     for y,x in candidates[indices]:
         ray=rotation@Vector((xmin+(int(x)+.5)/width*(xmax-xmin),ymax-(int(y)+.5)/height*(ymax-ymin),z))
         ray.normalize()
-        hit,location,_,_,obj,_=scene.ray_cast(graph,origin,ray)
+        # Rasterization clips against a plane at camera-forward clip_start,
+        # not a sphere around the camera. Match that plane in the reference.
+        cosine=ray.dot(forward)
+        start=origin+ray*(cam.data.clip_start/cosine)
+        raw_hit,raw_location,_,_,raw_obj,_=scene.ray_cast(graph,origin,ray)
+        hit,location,_,_,obj,_=scene.ray_cast(graph,start,ray,distance=(cam.data.clip_end-cam.data.clip_start)/cosine)
         owned=bool(hit and obj.pass_index==row['actor_index']+1 and not obj.hide_render)
         points.append(dict(x=int(x),y=int(y),owned_hit=owned,axial_m=float((location-origin).dot(forward)) if owned else None,
-                           world_m=list(location) if owned else None,hit_index=int(obj.pass_index) if hit else None))
+                           world_m=list(location) if owned else None,hit_index=int(obj.pass_index) if hit else None,
+                           hit_object=obj.name if hit else None,raw_hit_object=raw_obj.name if raw_hit else None,
+                           raw_hit_axial_m=float((raw_location-origin).dot(forward)) if raw_hit else None))
     yy,xx=np.nonzero(mask)
     return dict(role=row['role'],actor=row['actor_id'],source_frame=row['source_frame'],mask_area=int(mask.sum()),
                 clipped=bool(mask[0].any() or mask[-1].any() or mask[:,0].any() or mask[:,-1].any()),
-                mask_height=int(yy.max()-yy.min()+1),focal_y=float(height*(-z)/(ymax-ymin)),
+                mask_height=int(yy.max()-yy.min()+1),focal_y=float(height*(-z)/(ymax-ymin)),clip_start_m=float(cam.data.clip_start),
                 points=points,mask_sha256=hashlib.sha256((output/row['path']).read_bytes()).hexdigest())
 
 
