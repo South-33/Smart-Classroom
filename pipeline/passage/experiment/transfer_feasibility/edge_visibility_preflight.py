@@ -120,9 +120,13 @@ def main():
         actors=[measure_actor(actor,events.get(actor['actor_id']),spec['fps'],folder,masks,
                               (spec['height'],spec['width']),extra.get(actor['actor_id'],set()))
                 for actor in spec['actors'] if actor['actor_id'] in ('first','second')]
-        if len(actors)!=2 or not set(extra)<=set(a['actor'] for a in actors):
+        targets={a['actor'] for a in actors}
+        replay_only=[measure_actor(actor,events.get(actor['actor_id']),spec['fps'],folder,masks,
+                                   (spec['height'],spec['width']),extra[actor['actor_id']])
+                     for actor in spec['actors'] if actor['actor_id'] in set(extra)-targets]
+        if targets!={'first','second'} or not set(extra)<=targets|{a['actor'] for a in replay_only}:
             raise ValueError('target actor coverage differs')
-        census={(a['actor'],r['tick'],r['role']):r['area'] for a in actors for r in a['samples']}
+        census={(a['actor'],r['tick'],r['role']):r['area'] for a in actors+replay_only for r in a['samples']}
         if previous:
             for e in previous['edges']:
                 for t in e['ticks']:
@@ -131,7 +135,7 @@ def main():
                         raise ValueError('prior gap pixel audit differs')
                     replay['true_counterflow' if key[1]=='counterflow' else 'wrong_negative']+=1
         rows.append(dict(key=key,source_sha256=digest,spec_sha256=row['spec_sha256'],
-                         cameras=spec['cameras'],actors=actors))
+                         cameras=spec['cameras'],actors=actors,replay_only=replay_only))
         print('verified',key,[(a['actor'],a['support']) for a in actors],flush=True)
     if replay!={'true_counterflow':84,'wrong_negative':132}:
         raise ValueError(f'prior gap census differs: {replay}')
