@@ -1,0 +1,38 @@
+{
+  "kind": "passage_local_pair_evidence_workflow_result",
+  "date": "2026-11-25",
+  "decision": "accepted",
+  "reason": "Read and index frozen pair evidence once instead of rebuilding masks, fitting models or repeatedly scanning candidate pairs. Exact parity on the full consumed training scope qualifies the reader for the next local-continuation audit.",
+  "stage": "research workflow qualification; no new model or accuracy score",
+  "bindings": {
+    "files": {
+      "pipeline/passage/experiment/transfer_feasibility/local_pair_evidence.py": "e1db7070ab1595b46bebbdbf19502c3e74e3dd04267dc2ba0ef439f06496c21b",
+      "pipeline/passage/experiment/transfer_feasibility/test_local_pair_evidence.py": "11b637926cc1dcd000aaed3423e02fdad8e774c9351c0dd93e403ecc7b2ed4d3",
+      "pipeline/passage/benchmark/receipts/transfer-local-pairs-v1-result-20261125.json": "c3cf2330c23825b4d4152ba036c62adebf0c600ede010a2922411c3b927832a0"
+    },
+    "result_sha256": "5f6f69c2d8dc768dc21a5d771e13e5df25fb9a653f737fec8b92d66b496f920b"
+  },
+  "method": "Laptop, consumed synthetic training only. Read the result receipt and verify the original result and each of the 104 NPZ cache hashes before parsing. Check partition coverage, reconstruct selected edges and index every incident pair row including same-tick pairs and dropped masks. Compare each selected edge's neighborhood with independent np.flatnonzero(np.isin(scene.pairs[:, :2], scene.pairs[row, :2]).any(axis=1)).tolist(). Compare wrong selected edge keys, gaps and sets of retained same-owner alternatives with the hash-verified perfect-pair audit. No masks decoded, no fitting or settlement rerun, no real predictions accessed.",
+  "result": {
+    "scenes": 104,
+    "pair_rows": 102467,
+    "selected_links": 23353,
+    "neighborhood_mismatches": 0,
+    "wrong_links": 73,
+    "gap_1": 40,
+    "gap_2": 33,
+    "with_both_alternatives": 16,
+    "wrong_link_or_alternative_mismatches": 0,
+    "verified_load_and_index_seconds": 0.887906,
+    "indexed_neighborhood_seconds": 0.044013,
+    "direct_scan_neighborhood_seconds": 0.849556,
+    "query_speedup": 19.30
+  },
+  "reproduce": "From the repo root, iterate local_pair_evidence.load_evidence(Path(receipt)) in the repo Python environment. For each scene and sorted(scene.selected), compare scene.neighborhood(row) with the independent direct scan in method. For scene.incorrect(), join the original pair indices with scene.correct_alternatives(row) and compare the full sets to perfect-pair-audit.json's wrong_selected_links. The original result receipt supplies the audit path and hash. Run dev.ps1 test pipeline/passage/experiment/transfer_feasibility/test_local_pair_evidence.py -q for partition, credit separation and drift checks.",
+  "limits": [
+    "Single measured full-scope run; 19.30x is query-only, not end-to-end pipeline acceleration. The verified load includes index construction. No timed comparison against raw mask extraction or model fitting was made.",
+    "Pair geometry and native tick gaps suffice for many local context queries; absolute timestamps, explicit camera roles and original held-family pair logits are not in these caches. Do not treat outer-clearance logits as pair logits. Use independently bound source rows if these fields are needed and retain pair logits in a future frozen experiment.",
+    "Synthetic labels are audit-only; neighborhood lookup does not consult them. The reader does not establish separability, natural gait, candidate accuracy, or fresh validation."
+  ],
+  "next_action": "Use the cache reader to compare the 73 deciding errors with matched correct links and their alternatives, using observable multi-observation context. Preserve the exact-pair control and unchanged settlement. Freeze a successor only if the audit supports a new mechanism."
+}
