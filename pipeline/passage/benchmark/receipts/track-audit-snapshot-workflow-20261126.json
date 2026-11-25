@@ -1,0 +1,748 @@
+{
+  "kind": "passage_track_audit_snapshot_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_receipt_bound_track_audit_snapshot",
+  "bindings": {
+    "pipeline/passage/benchmark/receipts/transfer-track-split-capacity-v1-result-20261126.json": "4b647acff81be4a862c79ad80362d1142fcd9702504b9f651a13b8983f1b222e",
+    "pipeline/passage/benchmark/receipts/transfer-track-split-capacity-v1-freeze-20261126.json": "2e383e8da77ffd2854849399f5797b6ae9581a267051cd5f4395eefd544661b6",
+    "pipeline/passage/experiment/transfer_feasibility/output/track-split-capacity-v1/result.json": "c074e9d5a2556586ca822f568cd4e16234e5fd5bf3db57344b4f8c02e19fd34a",
+    "pipeline/passage/experiment/transfer_feasibility/output/track-endpoint-capacity-v1/result.json": "9ddb38c72042366fa581daac5ba360a375af921685462f698bc2520d99176554",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+    "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+    "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json": "7e880fa397bf8b11ab4f6f0a0631cb91531094a39332603d17e6e70fc4e7abdc",
+    "pipeline/passage/benchmark/track_audit_snapshot.py": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+    "pipeline/passage/benchmark/test/test_track_audit_snapshot.py": "9245113f72ebad1fe1ca2f3cb5ef62dc29f164e5b85002678d50d9f19b24a0da",
+    "pipeline/passage/benchmark/settlement_trace.py": "0ece430379d97283f3af4845523aa186c61625690b4af43870540dc4ba49be27",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/experiment/transfer_feasibility/track_endpoint_capacity.py": "99bdeba37a638b718114f2b4968f3bc2a78ab3a4bbb7fe97b883ce977f9dc0b7",
+    "pipeline/passage/experiment/transfer_feasibility/track_split_capacity.py": "4fbb5358095257713d0c04541d5dfaa78778e07fa9fdef0e0614e2b91a42edfe",
+    "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc"
+  },
+  "summary": {
+    "observations": 5129,
+    "credited": 5097,
+    "mask_rows": 19224,
+    "snapshot_bytes": 1461719,
+    "legacy_seconds": 60.31276440003421,
+    "build_seconds": 8.581483400019351,
+    "read_seconds": 0.17481490009231493,
+    "scenes": 26,
+    "all_exact_credit_parity": true,
+    "all_exact_endpoint_and_split_parity": true
+  },
+  "rows": [
+    {
+      "key": [
+        "train-00",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-00-counterflow.json",
+      "snapshot_sha256": "3d40cb430b98d0d0dd25b3f56a6d5099a2fb2524a21382128cb6d411387e80c4",
+      "binding": {
+        "source_sha256": "229f492043779e647ad35149d5abb4603a327337ab40cc7003169b52f2fe3b5c",
+        "tape_sha256": "797c5889ff844b1811bd8d3a9881c93e501b3ababe4a5b968ffdfc3ba50f4afc",
+        "spec_sha256": "28fecb3b8a9736b66d44d908c1c34ef10536c95ee5ed54cc0691a18b1bf6cd06",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-counterflow-tape.json",
+      "observations": 158,
+      "credited": 158,
+      "mask_rows": 356,
+      "snapshot_bytes": 28222,
+      "legacy_seconds": 2.327782100008335,
+      "build_seconds": 0.17494329999317415,
+      "read_seconds": 0.004512300016358495,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-00",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-00-positive.json",
+      "snapshot_sha256": "edcd5b90e2682310cbc4820f81eadbaf461288bc42d90b0658865a643cb79f0d",
+      "binding": {
+        "source_sha256": "22dfd0c8ef59eb9b5a80d0ad11f30f9ea7821a69e06f44e863f631cd029a32d8",
+        "tape_sha256": "f88fa039a806a02c99cf354879d215f79823e5f292471c6dcb0610daaa9bd0ee",
+        "spec_sha256": "ed70fd06d1ee439737d96285b1d522ef2aa532a91b704a150eb96671d5ecf3c0",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-positive-tape.json",
+      "observations": 147,
+      "credited": 147,
+      "mask_rows": 356,
+      "snapshot_bytes": 28138,
+      "legacy_seconds": 2.051310700015165,
+      "build_seconds": 0.3433943999989424,
+      "read_seconds": 0.004967899993062019,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-00",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-00-retreat.json",
+      "snapshot_sha256": "bab78ee1acb8cae833e9de8136627c11a31f7ba6d30946c9a34892a3d7d1fe17",
+      "binding": {
+        "source_sha256": "aa0ef56ae58b3fb7c202ecb4413dcdf13986f929f2cc5701c19815174d8b4222",
+        "tape_sha256": "9599293f1780de47a42e438bc4bbcc679584a01ba2c1378e740a78f38d216084",
+        "spec_sha256": "8aa764af3d3f084a766876a3e19ebb038788a58c0219d1cc4c323a2631456060",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-retreat-tape.json",
+      "observations": 164,
+      "credited": 164,
+      "mask_rows": 356,
+      "snapshot_bytes": 28309,
+      "legacy_seconds": 2.078358200000366,
+      "build_seconds": 0.33148439999786206,
+      "read_seconds": 0.004614600009517744,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-04",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-04-counterflow.json",
+      "snapshot_sha256": "b01c47fff78adc4d1968a99a10381632cdf6eef584edad27385e2869f2a53647",
+      "binding": {
+        "source_sha256": "014085e2efbe24a2cec0c0c01cb1757209515311072059f1fca9db49780fbe82",
+        "tape_sha256": "bcc066f7e995f8fcea83e7a4ca4896bc1e4019c02cb035fd5165b124ab7184fa",
+        "spec_sha256": "1562b1bb0a9180c1dc92aee1448373504272b8e26512237b03c840cc6c6a0f0a",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-counterflow-tape.json",
+      "observations": 270,
+      "credited": 259,
+      "mask_rows": 1068,
+      "snapshot_bytes": 81067,
+      "legacy_seconds": 1.688959999999497,
+      "build_seconds": 1.0006369999900926,
+      "read_seconds": 0.007796799996867776,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-04-positive.json",
+      "snapshot_sha256": "599ddc6599a4f674dedabc256fbb423962de2edfcfc217cc9a7aead37fc6f7ce",
+      "binding": {
+        "source_sha256": "c00b4dc8036f1ac3e14cde8bd6fdde631810e008174335c66577161aa8e0b941",
+        "tape_sha256": "f5030e11a04580f5ebc559c3f65864c2c16a04b44e50be7cf2c42cad26c2e339",
+        "spec_sha256": "bde4d10ee13e7b8f2ffa4937d3eb3ef6df6ecbe8460bb9a60eb5c25caed37795",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive-tape.json",
+      "observations": 246,
+      "credited": 239,
+      "mask_rows": 1068,
+      "snapshot_bytes": 80814,
+      "legacy_seconds": 1.8536155999754556,
+      "build_seconds": 0.41135000000940636,
+      "read_seconds": 0.007047099992632866,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-04",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-04-retreat.json",
+      "snapshot_sha256": "f7490c330eca79ba0e6164b15f359f5ef1dca0b7ae1b146314c4d3a44c20f2f2",
+      "binding": {
+        "source_sha256": "1b6efc1334d3da28102bb94af26b7674efbc28c5365d6cc317b8bdfe5b339a8a",
+        "tape_sha256": "e4d1f555a86fdb4ffe717443f13b93f65b00c245607683d000b5582e078e9a45",
+        "spec_sha256": "a93efa5bc151f06d58d767e9537c2249dd384ff0279129cc36893e93727a1806",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-retreat-tape.json",
+      "observations": 269,
+      "credited": 257,
+      "mask_rows": 1068,
+      "snapshot_bytes": 81045,
+      "legacy_seconds": 2.5726727999863215,
+      "build_seconds": 0.3873117000039201,
+      "read_seconds": 0.0071001999895088375,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-08-counterflow.json",
+      "snapshot_sha256": "984a65b196350418e5d218bcc6356627b5a3970a2ad853d264c89b4206ff9364",
+      "binding": {
+        "source_sha256": "7d06781bade5517159f637911dd11cd5b7e66ecd2ca0d092136d3e3f42a2cf13",
+        "tape_sha256": "cb691ffb26834c5bb729b735918588d46676d48664f7b14cc28b677b7a28500a",
+        "spec_sha256": "df40842a042bc49f2da140ba0af083b9006f68562c32925893dbec7a23296997",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-counterflow-tape.json",
+      "observations": 223,
+      "credited": 223,
+      "mask_rows": 890,
+      "snapshot_bytes": 67402,
+      "legacy_seconds": 2.3151140000263695,
+      "build_seconds": 0.4542598999978509,
+      "read_seconds": 0.008483100013108924,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-08-positive.json",
+      "snapshot_sha256": "a48b922e0de8b78c2b2e3a4eddf99858c12550e75a5fd3cfbffa64590b30d4f3",
+      "binding": {
+        "source_sha256": "d2798cdb2d59cec2e7c484c1cb6e1ae43e3e63d64927448d4b4526b9e103c081",
+        "tape_sha256": "6078b80617476cc1d586a9db211c01fd052a6037cbff1755b913372f30ee412b",
+        "spec_sha256": "8acc8a9333ff2ac308119ffe61bf969fb73f881fffa66b9dc3bd5be1e6101a99",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-positive-tape.json",
+      "observations": 229,
+      "credited": 229,
+      "mask_rows": 890,
+      "snapshot_bytes": 67489,
+      "legacy_seconds": 2.8041649000078905,
+      "build_seconds": 0.3634639999945648,
+      "read_seconds": 0.009393699991051108,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-08",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-08-retreat.json",
+      "snapshot_sha256": "421c2b7e49549dd66fae1f1f337ecaa43d640c30db0ca009be426cdd2b47334a",
+      "binding": {
+        "source_sha256": "87878f84f6e94c6ff8eebc571b1b5fd8d84058dae285d19e6fbcf7f43970259e",
+        "tape_sha256": "3f3b0a64e01b3a66135cbd55e65dba9ce2dda3eb10adfe3856ff95a4050a7864",
+        "spec_sha256": "ccfbfe905075eae712a3cd42acaf18ecdb2cf0b1c1905fbac8419e4a9f7f156c",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-retreat-tape.json",
+      "observations": 221,
+      "credited": 221,
+      "mask_rows": 890,
+      "snapshot_bytes": 67385,
+      "legacy_seconds": 2.1122808000072837,
+      "build_seconds": 0.32326979999197647,
+      "read_seconds": 0.00832079999963753,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-12",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-12-counterflow.json",
+      "snapshot_sha256": "d98d382f0a0d91be55bddae7dc2e7f12669a59b596b6bd79f62b38d38a8fffcd",
+      "binding": {
+        "source_sha256": "07e0dd19e4296093789966280762d7c9b69067af2589a38ce91e55ffae1a5bba",
+        "tape_sha256": "be609bd2ee727fd1ff84498f52da3d876ec7b11e85ce5f057ca53bd1f9f84ed1",
+        "spec_sha256": "bb5b74cd91ac1db16fc8aaf77764951abfa07d846a815b350f291f4c624f5506",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-counterflow-tape.json",
+      "observations": 158,
+      "credited": 158,
+      "mask_rows": 712,
+      "snapshot_bytes": 53432,
+      "legacy_seconds": 2.426191899983678,
+      "build_seconds": 0.3092624999990221,
+      "read_seconds": 0.005028299987316132,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-12-positive.json",
+      "snapshot_sha256": "034b9f07e7d92403630157982e484d73f94eccaf67c66879abb72678df88a47f",
+      "binding": {
+        "source_sha256": "0086b1b8134fac2ba0b20e7327cb879b1dc149e8f6deef99c9472223f3f34033",
+        "tape_sha256": "db8ebfe75a81a2b602aca5dd8b592f2ef820cc40fab22fc5a069939cf31bdd6d",
+        "spec_sha256": "f139dd79350f6ef60062030ddcfca2f3aacabdab5b2eb38a3031b8a53111282a",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-positive-tape.json",
+      "observations": 164,
+      "credited": 164,
+      "mask_rows": 712,
+      "snapshot_bytes": 53486,
+      "legacy_seconds": 2.3213014000211842,
+      "build_seconds": 0.2642830000258982,
+      "read_seconds": 0.005244800006039441,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-12",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-12-retreat.json",
+      "snapshot_sha256": "ac3587e7163389e76110e44bb8b07c72b67edc28ca95f5f2572846fcdef8ae4b",
+      "binding": {
+        "source_sha256": "bf5216ab54c527925f0afdae5b2d2c8310ba29bea041a0614709095110772b48",
+        "tape_sha256": "d358cd8e8d04c7946c3100a734804d9be7a79b2bf8e6a8ea58ee3e2a37ab6adc",
+        "spec_sha256": "606a83cc29a714a9ad8cf65f8a0e0fa254d608000082ff92089f73b9b03f9fb4",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-retreat-tape.json",
+      "observations": 158,
+      "credited": 158,
+      "mask_rows": 712,
+      "snapshot_bytes": 53415,
+      "legacy_seconds": 2.1906358000123873,
+      "build_seconds": 0.27913510001963004,
+      "read_seconds": 0.005001299985451624,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-16",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-16-counterflow.json",
+      "snapshot_sha256": "2e575ead43e4893e2c19b51a16e68aea33c252b93549496285fbfc6ec2a15ba1",
+      "binding": {
+        "source_sha256": "7be2d59a574cd2546aeb70dae0475ae8267a91e45092f4972d837870d904407e",
+        "tape_sha256": "d4553ff3331e689130c126fff099273fed2cd0976506c2472709d1d15d757c56",
+        "spec_sha256": "0b8184f2344b70e6dd6b6442b93cb1b19fecf8663d1d576572a974665bb40b71",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-counterflow-tape.json",
+      "observations": 152,
+      "credited": 152,
+      "mask_rows": 534,
+      "snapshot_bytes": 40677,
+      "legacy_seconds": 2.5380132000136655,
+      "build_seconds": 0.21370740002021194,
+      "read_seconds": 0.004668000008678064,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-16-positive.json",
+      "snapshot_sha256": "a99c4e1217378e15eff2b374ffe9fd796988593ab073b97ef367e022153ec704",
+      "binding": {
+        "source_sha256": "c879d126636689c1074fd406f34b435856898a5f12d6d1d62c7551c3087e98af",
+        "tape_sha256": "eec640a4c748c3b00e2bf11e5b9bdbc6de85d6f31737a5ee86e5e788c686ebd3",
+        "spec_sha256": "4f9527e3aef7cc52356354b39c74a88d2d1958a8670ba64d6330d94404c5817f",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-positive-tape.json",
+      "observations": 132,
+      "credited": 132,
+      "mask_rows": 534,
+      "snapshot_bytes": 40517,
+      "legacy_seconds": 2.1586352000012994,
+      "build_seconds": 0.2090543000085745,
+      "read_seconds": 0.00537680002162233,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-16-retreat.json",
+      "snapshot_sha256": "02137552c42a4678ad9f911b32a95f4ad8cd888bb8b4a20a36e72b1b8e5a4d6e",
+      "binding": {
+        "source_sha256": "0ec51d5cc8990860a4ece27f87560b21a019e1995be07f2398172d27a9471ac5",
+        "tape_sha256": "ad67c4dc2858c031a521b05f10eca38e3bab9c94fb490ba80947c73aba93f8c9",
+        "spec_sha256": "a74b35720529840c0d7d47eeaa0959edc2e0b8393cf206dc3bfe5a8dfe4d07b7",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-retreat-tape.json",
+      "observations": 155,
+      "credited": 155,
+      "mask_rows": 534,
+      "snapshot_bytes": 40735,
+      "legacy_seconds": 2.160370300000068,
+      "build_seconds": 0.21907189997727983,
+      "read_seconds": 0.00697390001732856,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-20",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-20-counterflow.json",
+      "snapshot_sha256": "910c9dd7ccd1697ea1a75e703b71408e684e72f03b24fb79b7965380929b12e2",
+      "binding": {
+        "source_sha256": "15ad9f339594971517390e7c92363d10209e297342a2c4126033c64ae917d21b",
+        "tape_sha256": "c0142072dda5d92d11900e0dd9d2085d19184227aca3e665035e7032d9ffe146",
+        "spec_sha256": "349fec6ffd213c1bb769034a435dd84ecebfbc36c87b9fb8f01db1f71cb145cc",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-counterflow-tape.json",
+      "observations": 154,
+      "credited": 154,
+      "mask_rows": 356,
+      "snapshot_bytes": 28219,
+      "legacy_seconds": 0.44760209997184575,
+      "build_seconds": 0.16123950001201592,
+      "read_seconds": 0.006505100027425215,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-20-positive.json",
+      "snapshot_sha256": "d61950b9ead2da7deb9c468d8fcf37b1f97e1c0cff48b74a3e105cc0129bb50a",
+      "binding": {
+        "source_sha256": "20cbbc7c9916cd5d795b122400a0c603653eeacebc528515aa97a9d67dc82a22",
+        "tape_sha256": "a7cd760eaf2722a57ef588b101c78c103f28a7c59f56862fa4f3c492aad8ee95",
+        "spec_sha256": "83962277eba2409d9b2a7dd40ef17d2570ed07bf2571ef4910f1459637ccef35",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-positive-tape.json",
+      "observations": 150,
+      "credited": 150,
+      "mask_rows": 356,
+      "snapshot_bytes": 28201,
+      "legacy_seconds": 0.9232361000031233,
+      "build_seconds": 0.1594106999982614,
+      "read_seconds": 0.005245400010608137,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-20",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-20-retreat.json",
+      "snapshot_sha256": "85c3f272433643cdd5eff466e1803be79ac2395f72b0ebe3f04f5894f919f980",
+      "binding": {
+        "source_sha256": "310cade48d264051bf341eb368b3dfda83b2d4c138bfd0f844fa4ace2a92ae52",
+        "tape_sha256": "e0b9f75eaa2983ee69a6da82f65a63aa6a72ce386caa93e84e4a59379182c197",
+        "spec_sha256": "e0254a7934dfd1bdc7c1328058ce9a53f084aedac337cd1621e46eee08558df3",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-retreat-tape.json",
+      "observations": 154,
+      "credited": 154,
+      "mask_rows": 356,
+      "snapshot_bytes": 28217,
+      "legacy_seconds": 0.4723913000198081,
+      "build_seconds": 0.1586251000117045,
+      "read_seconds": 0.006071299983887002,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-24",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-24-counterflow.json",
+      "snapshot_sha256": "d9739698cf17afc2c99658b56c523bfa700e4fd7e39e2a19c44f7d2b33b8cae0",
+      "binding": {
+        "source_sha256": "75b1426fe704f31ca88e503bf7a2f6c24a49d431e0174a6158a318be5e8630ec",
+        "tape_sha256": "9d1ca1f70d1d887bea55aa540ce72303ba3d665d26f871d087b9cc2aa9ee4f20",
+        "spec_sha256": "081c75171e9cc2efb8a432396eca6eddaa9275df08b7f89bacb37a2360fe655c",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-counterflow-tape.json",
+      "observations": 320,
+      "credited": 320,
+      "mask_rows": 1068,
+      "snapshot_bytes": 81997,
+      "legacy_seconds": 3.9515026999870315,
+      "build_seconds": 0.3756027999916114,
+      "read_seconds": 0.007934799999929965,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-24",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-24-positive.json",
+      "snapshot_sha256": "302a91ef8669a2a42780abeee6bb2abaf432da0db69fca7d0490462d9fb7989f",
+      "binding": {
+        "source_sha256": "753c66c9aca3a18b59374307dc8992ab78f5b641a1f0eac8305dbaff8b09f072",
+        "tape_sha256": "0d12e69f06c7e631986caa8ca36d9ddd6d9a0bd09d5657ba7a92c37833035fef",
+        "spec_sha256": "8fdedb1b71e79ee9b261ab9738c3d2e32272cb2c20a25b5f2eb9a3022ce162ab",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-positive-tape.json",
+      "observations": 325,
+      "credited": 325,
+      "mask_rows": 1068,
+      "snapshot_bytes": 82063,
+      "legacy_seconds": 3.4009890999877825,
+      "build_seconds": 0.3772568999847863,
+      "read_seconds": 0.011200300010386854,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-24",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-24-retreat.json",
+      "snapshot_sha256": "a3b5978da18ee8ccf638555e1a9a581b360068301bb3ac85c8c58042b3f3a0cb",
+      "binding": {
+        "source_sha256": "d1af65dfa86f2bd63c4eb37fc7e536788853c2ff728e5cb1fada30f1a00ad10c",
+        "tape_sha256": "3a0164d557fc2fb979e8102beedfa4ddfa264355c58b422899fa245647ea275a",
+        "spec_sha256": "188f2098678e7460b10396446bcb56614a6dbc6c80533b9da26a6a22c6f60fea",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-retreat-tape.json",
+      "observations": 327,
+      "credited": 327,
+      "mask_rows": 1068,
+      "snapshot_bytes": 82088,
+      "legacy_seconds": 3.550334700004896,
+      "build_seconds": 0.4017751000064891,
+      "read_seconds": 0.010604900016915053,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-28",
+        "counterflow"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-28-counterflow.json",
+      "snapshot_sha256": "ea75695547d58dc7379cb49a85a70b3261fb71bbfced1956849e4abedb05c12c",
+      "binding": {
+        "source_sha256": "f44ad8333a7d73cb9e56b7794026100fd66c48a5d5fd3c19148123b3333cb91f",
+        "tape_sha256": "7710111ced6d1307e99713f67bc0746a753e02902e3aafb0f84d399e54f602eb",
+        "spec_sha256": "5feafef4a1da7e50e46d230edea60965feb0bd4145d3930eb8bdcb427c950a66",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-counterflow-tape.json",
+      "observations": 153,
+      "credited": 152,
+      "mask_rows": 890,
+      "snapshot_bytes": 65949,
+      "legacy_seconds": 2.886777300009271,
+      "build_seconds": 0.34589080000296235,
+      "read_seconds": 0.007004200015217066,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-28-positive.json",
+      "snapshot_sha256": "63094fe51ca9dacd6ae43b7e9fcbd8ca9afb1fc29300a7365bf6dd3928b3396f",
+      "binding": {
+        "source_sha256": "a35a64a6365eade22935d79c831328f44928da00d8a420c15b16995b6784b092",
+        "tape_sha256": "985647b8a7de42d620b062b07c8f1e4298868f0eacf7d2492df4e286044db744",
+        "spec_sha256": "88a9fd7599338677634d29984ce330e4e7e2339598ed573d11a348ee05078499",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-positive-tape.json",
+      "observations": 151,
+      "credited": 151,
+      "mask_rows": 890,
+      "snapshot_bytes": 65909,
+      "legacy_seconds": 3.1154736000171397,
+      "build_seconds": 0.35746909998124465,
+      "read_seconds": 0.007417599990731105,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-28",
+        "retreat"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-28-retreat.json",
+      "snapshot_sha256": "050ff774eb19afe8df01de6970b5bf36d3d8b3457b862156d9d16ba2a67c34fb",
+      "binding": {
+        "source_sha256": "a5147516a204eb3adb37959d9e4646ec8fca4a8c9290de2a4806ff5f4526d092",
+        "tape_sha256": "4cf13aec23889d24465b29a7a4b4be82b9f990932f4ea0bf1976113cca9b4ce2",
+        "spec_sha256": "bfceb3e95b063ac40b71ad29271854095afd48830fcdfbbabb3fa3006934de52",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-retreat-tape.json",
+      "observations": 146,
+      "credited": 145,
+      "mask_rows": 890,
+      "snapshot_bytes": 65850,
+      "legacy_seconds": 2.7513132999883965,
+      "build_seconds": 0.35178080000332557,
+      "read_seconds": 0.005567600019276142,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-negative-00",
+        "negative"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-negative-00-negative.json",
+      "snapshot_sha256": "fcc17b16383280b12fa6d9a74c213c194db5329c8de747c55f7d63b40631fc93",
+      "binding": {
+        "source_sha256": "d30e11edb1770775cc2b6a997c7c258ec6b39b7e0c4e6d8ace5b345427e8cede",
+        "tape_sha256": "f8131a3d1c4feb6b130b8e0e6ff748d10954f61fa2731adbad8356a09c9024bd",
+        "spec_sha256": "0e5282a41c56a170a0f2d3c10c4e5dab3654cb1e6d4a7bd5ce632949efd72a7d",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative-tape.json",
+      "observations": 163,
+      "credited": 163,
+      "mask_rows": 712,
+      "snapshot_bytes": 53452,
+      "legacy_seconds": 2.8161046000022907,
+      "build_seconds": 0.2616617000021506,
+      "read_seconds": 0.006178699986776337,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    },
+    {
+      "key": [
+        "train-negative-04",
+        "negative"
+      ],
+      "snapshot_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/train-negative-04-negative.json",
+      "snapshot_sha256": "75a88d64123bb255093fefa874207cbcb25412db0b791a21964c76ac7e362579",
+      "binding": {
+        "source_sha256": "a680a1d49fa8ceb970b2821ef0c229ca47e26fd27a94cd6c06265cb6bc3c8c51",
+        "tape_sha256": "832bfbbf55a4dede41254002545c51ff4e3c3678918ec5e62631e25e316cbc40",
+        "spec_sha256": "ecb57fb29383a3cb6fa4c2f9596977e0edfda250c8f7129940610870135ec729",
+        "producer_sha256": "9646786a2cb60acb2887241beee1355e28e2eac4f61684aefb89e5e433058366",
+        "source_reader_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+        "opencv": "5.0.0",
+        "numpy": "2.5.4"
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative-tape.json",
+      "observations": 240,
+      "credited": 240,
+      "mask_rows": 890,
+      "snapshot_bytes": 67641,
+      "legacy_seconds": 2.39763269998366,
+      "build_seconds": 0.3461421999963932,
+      "read_seconds": 0.006555400002980605,
+      "exact_credit_parity": true,
+      "exact_endpoint_and_split_parity": true
+    }
+  ],
+  "limits": "Snapshot represents previously verified immutable synthetic evidence, not current on-disk render integrity. Reader verifies accepted snapshot and exact original tape, never substitutes for raw-source verification on changed inputs or new measurements. Approximate bbox owner credit only; synthetic audit/supervision, not runtime features. Timings are repeated evidence acquisition only, sequential warm-cache dependent, no perception, training, or real footage.",
+  "raw_result_path": "pipeline/passage/benchmark/output/track-audit-snapshot-workflow-20261126/result.json",
+  "raw_result_sha256": "4f140e8b0f91e7e365ee8e6c2c2a3153cebd7432f73509f0c6368f4778e78036",
+  "verification": {
+    "focused_tests": 2,
+    "source_tape_and_snapshot_parity_scenes": 26,
+    "exact_credit_rows": 5129,
+    "all_three_split_arms_exact": true,
+    "original_endpoint_rows_exact": true
+  },
+  "adoption": "For consumed synthetic scenes covered by this receipt, use benchmark.track_audit_snapshot.read_snapshot with each accepted row's snapshot path, SHA256, tape path and complete binding. Verify receipt and original source lineage before selection; the returned tape stays anonymous, while evidence is audit or synthetic supervision only. Do not reread masks merely for the same bbox credit. Rebuild from full source verification if raw inputs or measurement semantics change, or if a fresh source needs qualification."
+}
