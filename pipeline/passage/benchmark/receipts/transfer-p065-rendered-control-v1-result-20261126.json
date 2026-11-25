@@ -1,0 +1,664 @@
+{
+  "kind": "passage_p065_rendered_control_v1_result",
+  "date": "2026-11-26",
+  "decision": "source_reproduces_control_failure_pool",
+  "reason": "P065 canonical 18TP/1FP/22FN on full 26-scene consumed development fold; all 40 truths have two-role bbox support; six close misses across six positive families and one standalone negative FP pass the frozen source failure-pool pilot. Recall stress differs markedly from real diagnostic accuracy; this is not a complete precision or transfer source.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-p065-rendered-control-v1-freeze-20261126.json",
+  "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json",
+  "result_sha256": "7e880fa397bf8b11ab4f6f0a0631cb91531094a39332603d17e6e70fc4e7abdc",
+  "helper_revision": "f1bc3eb0c94dacf4b484974736cbff3f7132b785",
+  "helper_sha256": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+  "scope": "Complete previously consumed synthetic fold 0: 8 positive/retreat/counterflow matched groups plus 2 standalone negatives, 26 scenes, 40 truth events, 89 native 8Hz ticks per scene. No fresh validation or real footage.",
+  "summary": {
+    "all": {
+      "scenes": 26,
+      "truths": 40,
+      "two_role_track_support": 40,
+      "close_misses": 6,
+      "close_families": 6,
+      "canonical": {
+        "tp": 18,
+        "fp": 1,
+        "fn": 22
+      },
+      "midpoint500": {
+        "tp": 11,
+        "fp": 8,
+        "fn": 29
+      }
+    },
+    "positive": {
+      "scenes": 8,
+      "truths": 16,
+      "two_role_track_support": 16,
+      "close_misses": 6,
+      "close_families": 6,
+      "canonical": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 10
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 12
+      }
+    },
+    "retreat": {
+      "scenes": 8,
+      "truths": 8,
+      "two_role_track_support": 8,
+      "close_misses": 0,
+      "close_families": 0,
+      "canonical": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 4
+      },
+      "midpoint500": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 6
+      }
+    },
+    "counterflow": {
+      "scenes": 8,
+      "truths": 16,
+      "two_role_track_support": 16,
+      "close_misses": 0,
+      "close_families": 0,
+      "canonical": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 8
+      },
+      "midpoint500": {
+        "tp": 5,
+        "fp": 3,
+        "fn": 11
+      }
+    },
+    "negative": {
+      "scenes": 2,
+      "truths": 0,
+      "two_role_track_support": 0,
+      "close_misses": 0,
+      "close_families": 0,
+      "canonical": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0
+      }
+    }
+  },
+  "close_witnesses": [
+    {
+      "key": [
+        "train-04",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 4702.186287
+      },
+      "peer": {
+        "actor_id": "second",
+        "direction": "exit",
+        "timestamp_ms": 4827.186287
+      },
+      "gap_ms": 125.0,
+      "support": {
+        "source": {
+          "visible_ticks": 22,
+          "track_ticks": 18,
+          "nearest_track_ms": 827.1862870000004
+        },
+        "destination": {
+          "visible_ticks": 24,
+          "track_ticks": 20,
+          "nearest_track_ms": 547.8137129999996
+        },
+        "both_tracked": true
+      }
+    },
+    {
+      "key": [
+        "train-08",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 4420.143839
+      },
+      "peer": {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 4870.143839
+      },
+      "gap_ms": 450.0,
+      "support": {
+        "source": {
+          "visible_ticks": 23,
+          "track_ticks": 21,
+          "nearest_track_ms": 295.1438390000003
+        },
+        "destination": {
+          "visible_ticks": 23,
+          "track_ticks": 20,
+          "nearest_track_ms": 204.8561609999997
+        },
+        "both_tracked": true
+      }
+    },
+    {
+      "key": [
+        "train-12",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 4960.71074
+      },
+      "peer": {
+        "actor_id": "second",
+        "direction": "exit",
+        "timestamp_ms": 5860.71074
+      },
+      "gap_ms": 900.0,
+      "support": {
+        "source": {
+          "visible_ticks": 23,
+          "track_ticks": 22,
+          "nearest_track_ms": 335.71074000000044
+        },
+        "destination": {
+          "visible_ticks": 24,
+          "track_ticks": 24,
+          "nearest_track_ms": 39.28925999999956
+        },
+        "both_tracked": true
+      }
+    },
+    {
+      "key": [
+        "train-16",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "second",
+        "direction": "entry",
+        "timestamp_ms": 5942.198999
+      },
+      "peer": {
+        "actor_id": "first",
+        "direction": "entry",
+        "timestamp_ms": 6392.198997
+      },
+      "gap_ms": 449.99999800000023,
+      "support": {
+        "source": {
+          "visible_ticks": 22,
+          "track_ticks": 20,
+          "nearest_track_ms": 567.1989990000002
+        },
+        "destination": {
+          "visible_ticks": 22,
+          "track_ticks": 3,
+          "nearest_track_ms": 807.8010009999998
+        },
+        "both_tracked": true
+      }
+    },
+    {
+      "key": [
+        "train-20",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "second",
+        "direction": "exit",
+        "timestamp_ms": 5655.571774
+      },
+      "peer": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 6555.571776
+      },
+      "gap_ms": 900.0000019999998,
+      "support": {
+        "source": {
+          "visible_ticks": 22,
+          "track_ticks": 21,
+          "nearest_track_ms": 405.571774
+        },
+        "destination": {
+          "visible_ticks": 24,
+          "track_ticks": 11,
+          "nearest_track_ms": 719.428226
+        },
+        "both_tracked": true
+      }
+    },
+    {
+      "key": [
+        "train-28",
+        "positive"
+      ],
+      "missed": {
+        "actor_id": "second",
+        "direction": "exit",
+        "timestamp_ms": 4831.039086
+      },
+      "peer": {
+        "actor_id": "first",
+        "direction": "exit",
+        "timestamp_ms": 6331.039085
+      },
+      "gap_ms": 1499.9999990000006,
+      "support": {
+        "source": {
+          "visible_ticks": 20,
+          "track_ticks": 18,
+          "nearest_track_ms": 831.0390859999998
+        },
+        "destination": {
+          "visible_ticks": 24,
+          "track_ticks": 19,
+          "nearest_track_ms": 668.9609140000002
+        },
+        "both_tracked": true
+      }
+    }
+  ],
+  "negative_fp_keys": [
+    [
+      "train-negative-00",
+      "negative"
+    ]
+  ],
+  "tapes": [
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "229f492043779e647ad35149d5abb4603a327337ab40cc7003169b52f2fe3b5c",
+        "key": [
+          "train-00",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-counterflow-tape.json",
+      "tape_sha256": "797c5889ff844b1811bd8d3a9881c93e501b3ababe4a5b968ffdfc3ba50f4afc",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-counterflow.json",
+      "checkpoint_sha256": "e5c6597d4a557d6acbba8db7beb6f326396ab4a49ce9f3eb2c99cf7ad7c6f8fe"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "22dfd0c8ef59eb9b5a80d0ad11f30f9ea7821a69e06f44e863f631cd029a32d8",
+        "key": [
+          "train-00",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-positive-tape.json",
+      "tape_sha256": "f88fa039a806a02c99cf354879d215f79823e5f292471c6dcb0610daaa9bd0ee",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-positive.json",
+      "checkpoint_sha256": "f1abc0667290bfcca0b0ef117121809e7d87da0dc552f560a4656e1fd7eb056d"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "aa0ef56ae58b3fb7c202ecb4413dcdf13986f929f2cc5701c19815174d8b4222",
+        "key": [
+          "train-00",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-retreat-tape.json",
+      "tape_sha256": "9599293f1780de47a42e438bc4bbcc679584a01ba2c1378e740a78f38d216084",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-00-retreat.json",
+      "checkpoint_sha256": "fa00c2ab6842bccd56ffeed51660eb85a6be982a5796b564a7e7b2b8cca6c0f3"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "014085e2efbe24a2cec0c0c01cb1757209515311072059f1fca9db49780fbe82",
+        "key": [
+          "train-04",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-counterflow-tape.json",
+      "tape_sha256": "bcc066f7e995f8fcea83e7a4ca4896bc1e4019c02cb035fd5165b124ab7184fa",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-counterflow.json",
+      "checkpoint_sha256": "4dda7b3b3d54f01b6369531ae48fb2414a254bc60258d5a807b4158aee02db50"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "c00b4dc8036f1ac3e14cde8bd6fdde631810e008174335c66577161aa8e0b941",
+        "key": [
+          "train-04",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive-tape.json",
+      "tape_sha256": "f5030e11a04580f5ebc559c3f65864c2c16a04b44e50be7cf2c42cad26c2e339",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-positive.json",
+      "checkpoint_sha256": "1ca45f38a700a3476a9863fbf488dc835544c984e96e29c6235ea69737ea40f9"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "1b6efc1334d3da28102bb94af26b7674efbc28c5365d6cc317b8bdfe5b339a8a",
+        "key": [
+          "train-04",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-retreat-tape.json",
+      "tape_sha256": "e4d1f555a86fdb4ffe717443f13b93f65b00c245607683d000b5582e078e9a45",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-04-retreat.json",
+      "checkpoint_sha256": "b8e1d0e9f4c8ee2ba0167b4b894fce7964d167b1d22562be54aff9d2334a036b"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "7d06781bade5517159f637911dd11cd5b7e66ecd2ca0d092136d3e3f42a2cf13",
+        "key": [
+          "train-08",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-counterflow-tape.json",
+      "tape_sha256": "cb691ffb26834c5bb729b735918588d46676d48664f7b14cc28b677b7a28500a",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-counterflow.json",
+      "checkpoint_sha256": "2593d7e32584fa37fa20648ff58519b5ce9bdd7bff6cff9bf12ce679b7c629f5"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "d2798cdb2d59cec2e7c484c1cb6e1ae43e3e63d64927448d4b4526b9e103c081",
+        "key": [
+          "train-08",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-positive-tape.json",
+      "tape_sha256": "6078b80617476cc1d586a9db211c01fd052a6037cbff1755b913372f30ee412b",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-positive.json",
+      "checkpoint_sha256": "efe1a3ef016cd3ad7e858cd30337b6894e3c64342b6b165ce7186165730b176e"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "87878f84f6e94c6ff8eebc571b1b5fd8d84058dae285d19e6fbcf7f43970259e",
+        "key": [
+          "train-08",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-retreat-tape.json",
+      "tape_sha256": "3f3b0a64e01b3a66135cbd55e65dba9ce2dda3eb10adfe3856ff95a4050a7864",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-08-retreat.json",
+      "checkpoint_sha256": "46fe2c6d3c2dc8ea5ac62ed3ab4e3c9fc7b410b7479c781c67fb92ad2c2738e7"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "07e0dd19e4296093789966280762d7c9b69067af2589a38ce91e55ffae1a5bba",
+        "key": [
+          "train-12",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-counterflow-tape.json",
+      "tape_sha256": "be609bd2ee727fd1ff84498f52da3d876ec7b11e85ce5f057ca53bd1f9f84ed1",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-counterflow.json",
+      "checkpoint_sha256": "0d3da470c37cf230707bb69914d2b446b2da84118c2efaa06504c438a5a614e8"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "0086b1b8134fac2ba0b20e7327cb879b1dc149e8f6deef99c9472223f3f34033",
+        "key": [
+          "train-12",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-positive-tape.json",
+      "tape_sha256": "db8ebfe75a81a2b602aca5dd8b592f2ef820cc40fab22fc5a069939cf31bdd6d",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-positive.json",
+      "checkpoint_sha256": "8649ee2823e4bda025a16ef9b38a44301fd55d4f40f41c52ea24cea9f83c82e0"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "bf5216ab54c527925f0afdae5b2d2c8310ba29bea041a0614709095110772b48",
+        "key": [
+          "train-12",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-retreat-tape.json",
+      "tape_sha256": "d358cd8e8d04c7946c3100a734804d9be7a79b2bf8e6a8ea58ee3e2a37ab6adc",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-12-retreat.json",
+      "checkpoint_sha256": "8697b087d8dbd657a28ec5805cee4dc6601cc5c9a451463147d00a7e2386e23c"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "7be2d59a574cd2546aeb70dae0475ae8267a91e45092f4972d837870d904407e",
+        "key": [
+          "train-16",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-counterflow-tape.json",
+      "tape_sha256": "d4553ff3331e689130c126fff099273fed2cd0976506c2472709d1d15d757c56",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-counterflow.json",
+      "checkpoint_sha256": "2e5e9146686e4c6276c5a708ef12d0a63128e0bbfdaa0e235ba2a2ca3a84d697"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "c879d126636689c1074fd406f34b435856898a5f12d6d1d62c7551c3087e98af",
+        "key": [
+          "train-16",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-positive-tape.json",
+      "tape_sha256": "eec640a4c748c3b00e2bf11e5b9bdbc6de85d6f31737a5ee86e5e788c686ebd3",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-positive.json",
+      "checkpoint_sha256": "a99341517c7c9d4dbbe7f607c00afcbb4d5abded2cf6ff9e1932ce6c6c9075fd"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "0ec51d5cc8990860a4ece27f87560b21a019e1995be07f2398172d27a9471ac5",
+        "key": [
+          "train-16",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-retreat-tape.json",
+      "tape_sha256": "ad67c4dc2858c031a521b05f10eca38e3bab9c94fb490ba80947c73aba93f8c9",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-16-retreat.json",
+      "checkpoint_sha256": "95f34c92a4684966c46b6270183f5d10f06a0fbe042121e97c708b6d3215a966"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "15ad9f339594971517390e7c92363d10209e297342a2c4126033c64ae917d21b",
+        "key": [
+          "train-20",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-counterflow-tape.json",
+      "tape_sha256": "c0142072dda5d92d11900e0dd9d2085d19184227aca3e665035e7032d9ffe146",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-counterflow.json",
+      "checkpoint_sha256": "f543765ff85103269c2d0c0a66f38786734f8ee10a40afef07c3a00b40d75655"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "20cbbc7c9916cd5d795b122400a0c603653eeacebc528515aa97a9d67dc82a22",
+        "key": [
+          "train-20",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-positive-tape.json",
+      "tape_sha256": "a7cd760eaf2722a57ef588b101c78c103f28a7c59f56862fa4f3c492aad8ee95",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-positive.json",
+      "checkpoint_sha256": "e5bbd42c08619ca21e852ddcd52818ea21afc5e10937e6149efb9401f0a11c7f"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "310cade48d264051bf341eb368b3dfda83b2d4c138bfd0f844fa4ace2a92ae52",
+        "key": [
+          "train-20",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-retreat-tape.json",
+      "tape_sha256": "e0b9f75eaa2983ee69a6da82f65a63aa6a72ce386caa93e84e4a59379182c197",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-20-retreat.json",
+      "checkpoint_sha256": "f331c3d3d4811ba0a9fd5a2471e8d27771d3f8fd84342a584c0874a8e55f8547"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "75b1426fe704f31ca88e503bf7a2f6c24a49d431e0174a6158a318be5e8630ec",
+        "key": [
+          "train-24",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-counterflow-tape.json",
+      "tape_sha256": "9d1ca1f70d1d887bea55aa540ce72303ba3d665d26f871d087b9cc2aa9ee4f20",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-counterflow.json",
+      "checkpoint_sha256": "b490a726dfef10019edb0bdde95843d41f0c30d50e465eb8a619db9be29a5e62"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "753c66c9aca3a18b59374307dc8992ab78f5b641a1f0eac8305dbaff8b09f072",
+        "key": [
+          "train-24",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-positive-tape.json",
+      "tape_sha256": "0d12e69f06c7e631986caa8ca36d9ddd6d9a0bd09d5657ba7a92c37833035fef",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-positive.json",
+      "checkpoint_sha256": "d13ad95c2560ef9c6be18447ab554bdc51b3352ae1b3bd14988d9eb2436ca692"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "d1af65dfa86f2bd63c4eb37fc7e536788853c2ff728e5cb1fada30f1a00ad10c",
+        "key": [
+          "train-24",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-retreat-tape.json",
+      "tape_sha256": "3a0164d557fc2fb979e8102beedfa4ddfa264355c58b422899fa245647ea275a",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-24-retreat.json",
+      "checkpoint_sha256": "313922281190fb99bf15135c89c8fb9ffc5e479604168ccfdc927975b1a79a8c"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "f44ad8333a7d73cb9e56b7794026100fd66c48a5d5fd3c19148123b3333cb91f",
+        "key": [
+          "train-28",
+          "counterflow"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-counterflow-tape.json",
+      "tape_sha256": "7710111ced6d1307e99713f67bc0746a753e02902e3aafb0f84d399e54f602eb",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-counterflow.json",
+      "checkpoint_sha256": "72ae74f64064212e65c11733d8589d2a52ba9e3c346724a4abdb88624404fe66"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "a35a64a6365eade22935d79c831328f44928da00d8a420c15b16995b6784b092",
+        "key": [
+          "train-28",
+          "positive"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-positive-tape.json",
+      "tape_sha256": "985647b8a7de42d620b062b07c8f1e4298868f0eacf7d2492df4e286044db744",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-positive.json",
+      "checkpoint_sha256": "f4107673d3e7f35076b04e25eb35517838218d5193c0c4e827fc198982e4b957"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "a5147516a204eb3adb37959d9e4646ec8fca4a8c9290de2a4806ff5f4526d092",
+        "key": [
+          "train-28",
+          "retreat"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-retreat-tape.json",
+      "tape_sha256": "4cf13aec23889d24465b29a7a4b4be82b9f990932f4ea0bf1976113cca9b4ce2",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-28-retreat.json",
+      "checkpoint_sha256": "0f3c25b6d7b3b00a15b74f59807b6c3ef7cdf588647990e6b273240186c3a7ff"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "d30e11edb1770775cc2b6a997c7c258ec6b39b7e0c4e6d8ace5b345427e8cede",
+        "key": [
+          "train-negative-00",
+          "negative"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative-tape.json",
+      "tape_sha256": "f8131a3d1c4feb6b130b8e0e6ff748d10954f61fa2731adbad8356a09c9024bd",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-00-negative.json",
+      "checkpoint_sha256": "54f9fc55ab54f4af9405f160ab2b4590f4b39bba7075047ddbc67d64943447f5"
+    },
+    {
+      "binding": {
+        "freeze_sha256": "fb7ac707a6f16ec71aab090082c2b8e971dc59ac576fe3788045173f97582d31",
+        "source_sha256": "a680a1d49fa8ceb970b2821ef0c229ca47e26fd27a94cd6c06265cb6bc3c8c51",
+        "key": [
+          "train-negative-04",
+          "negative"
+        ]
+      },
+      "tape_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative-tape.json",
+      "tape_sha256": "832bfbbf55a4dede41254002545c51ff4e3c3678918ec5e62631e25e316cbc40",
+      "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/train-negative-04-negative.json",
+      "checkpoint_sha256": "e1e5e3fb2b3857eea27510d877a1c422e78998248f29ef0d1fb6e78923fa09b3"
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 18,
+    "focused_tests": 2,
+    "verified_tapes": 26,
+    "verified_checkpoints": 26
+  },
+  "case_seconds": 180.20980580002652,
+  "next_action": "Replay the retained 26 production observation tapes, require exact canonical emitted-event parity, capture the P065 native four-lane score traces and actual support-query/settlement decisions using existing runtime replay and support_query_trace. Decompose missed close counts into neural proposal deficit versus settlement rejection/capacity/timing, and check the matched retreat/standalone false event controls before choosing an intervention. Keep source geometry and production unchanged. No candidate fit or selection against real truth.",
+  "limits": "Previously consumed 8Hz 320x240 synthetic development fold; not independent layout or natural-contact validation. Bbox IoU support is per-frame approximate diagnostic credit, not proof of identity or usable neural support. Canonical 3s matcher and separate 500ms timestamp maximum matching yield different scores; prior episode-graph matching is not canonical and should not be directly compared. PT perception on laptop not Jetson engine parity, exact P065 checkpoint. Gate is minimal failure-pool adequacy, not representative real precision failure rates or promotion. Six close misses assigned by anonymous canonical matching, not verified actor-specific emissions. No new real truth. 04:25:35 catalog 267 background 2FPS, zero high-rate audits."
+}

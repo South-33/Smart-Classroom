@@ -1,0 +1,46 @@
+{
+  "kind": "passage_p065_rendered_control_v1_freeze",
+  "date": "2026-11-26",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/p065_rendered_control.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1/result.json",
+  "output": "pipeline/passage/experiment/transfer_feasibility/output/p065-rendered-control-v1",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "acquisition": "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json",
+  "capacity": "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/all-cardinality-capacity-audit.json",
+  "runtime_source_sha256": "4313a8732e74ffd53cfe49e320837454eb3e646c666e4aa5a2bcd2ad22d96805",
+  "artifact_sha256": [
+    "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+    "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+    "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  ],
+  "bindings": {
+    "helper_sha256": "a1ae977cfdab193f90497f839f595249ed34c77c3f0f212f693831a259bd80dc",
+    "files": {
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/acquisition.json": "2d63d435e585252e9a06a0d2ee069b784a43f748f6c4d2d3efece2b30d6c36f9",
+      "pipeline/passage/experiment/transfer_feasibility/output/episode-motion-edges-v1/all-cardinality-capacity-audit.json": "77e846de2d63aeac4668e9eb91d299f3899120c91354df8e3cac0283e03bedf1",
+      "pipeline/passage/benchmark/receipts/transfer-residual-visibility-v1-freeze-20261126.json": "24ebceeec8cba0405041744e8e360a34b81dff86158465016a66fc6dddaf2a33",
+      "pipeline/passage/benchmark/receipts/p065-current-real-error-decomposition-20261108.json": "d84b0997daa5e1478da4e0813bea588fb39be2e1e1521907a304d5907596aec2",
+      "pipeline/passage/benchmark/receipts/transfer-presence-settlement-audit-v1-result-20261125.json": "e4bcedb58288b1b0c4454fafdaba8674518b84ab1453120c8399332c75a77818",
+      "pipeline/runtime/config.json": "ee47ac266ac03526828a375e9a8e673ef8c56a28fbfd6f99f245b782fb1d3725",
+      "pipeline/passage/training/rendered_observation.py": "e137617270343b55a79848e3f734bdec922696b1c6605aa5fb970ad8c3698b73",
+      "pipeline/passage/training/runtime_replay.py": "691cd7c67b872856e6b3f15c31629b680c3ef1c454b1e0faf05a31c6c8171b10",
+      "pipeline/passage/training/train.py": "49fd6f80b812542a115a1db553d9bc5f7c6243d0ba6d3d0e89639a9badda4095",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76",
+      "pipeline/detection/models/yolo26n.pt": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef",
+      "pipeline/pose/models/yolo26n-pose.pt": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+      "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99",
+      "pipeline/passage/experiment/transfer_feasibility/test_p065_rendered_control.py": "cbcd1b3d2dce90404c32bb1346382035b1fe9346bda66cadf4c0f981cfa8784c"
+    }
+  },
+  "scope": "Complete previously consumed synthetic fold 0: 8 positive/retreat/counterflow matched groups plus 2 standalone negatives, 26 scenes, 40 truth events, 89 native 8Hz ticks per scene. No fresh validation or real footage.",
+  "target": "Measure whether current production control reproduces close same-direction misses with visible tracked support and confusable false events before further candidate fitting. Historical 12 classified close FN (17 wider proximity) and 17 duplicate/wrong-direction FP motivate the test, not known recoverability.",
+  "method": "Verify source RGB/masks/spec hashes against acquired plan, config and runtime source digest, detector/pose/tracker/P065 bytes against local production config and deployed P065 receipt. Replay complete source with existing production detector/pose/tracker and unchanged SceneCrossingRuntime via production tape adapter. Preserve tape and per-scene checkpoints. Canonical anonymous settlement match with existing 3000ms tolerance and separate maximum direction match of event timestamp within 500ms. For diagnostic support only, credit track bbox to unique best visible actor bbox IoU>=0.5, count correct source-role ticks up to 3000ms before physical event and destination-role ticks up to 3000ms after. A close witness is unmatched canonical truth with both-role tracked support and matched same-direction peer <=3000ms (including simultaneous).",
+  "gate": "Source failure-pool pilot requires >=3 supported close misses across >=2 positive families and >=1 canonical FP in retreat/negative arms. If insufficient, do not claim source reproduces the real target failure pool; use actual failures to decide next source/representation. If passes, existing tapes supply controlled development evidence; still require new qualified complete controls and independent comparison before real transfer.",
+  "limits": "Consumed 8Hz 320x240 synthetic scenes, not real optics or fully qualified contact/gait and genuine fast returns. Bbox credit proxy, not proof of track identity/causality, may miss clipped actor support. CPU/GPU laptop PT artifacts not exact Jetson engine parity; P065 checkpoint hash exact. Independent per-scene replay with normal flush, not continuous occupied-negative duration. No candidate fitting, no new real score.",
+  "revision": "f1bc3eb0c94dacf4b484974736cbff3f7132b785"
+}
