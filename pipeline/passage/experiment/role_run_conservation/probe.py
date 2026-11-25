@@ -7,12 +7,14 @@ import lap
 import numpy as np
 
 from pipeline.passage.experiment.joint_diverse_curriculum import compare, compact_control
+from pipeline.passage.experiment.joint_diverse_curriculum import acquire
 from pipeline.passage.experiment.temporal_transfer_state import probe as prior
-from pipeline.passage.training.source_binding import sha256_file as h
+from pipeline.passage.benchmark.receipt_recover import locate
+from pipeline.passage.training.source_binding import ROOT, sha256_file as h
 
 P = prior.P
-FREEZE = P / 'benchmark/receipts/role-run-conservation-v1-freeze-20261125.json'
-RESULT = P / 'experiment/role_run_conservation/output/v1.json'
+FREEZE = P / 'benchmark/receipts/role-run-conservation-v2-freeze-20261125.json'
+RESULT = P / 'experiment/role_run_conservation/output/v2.json'
 HORIZON = 24  # existing 3s support horizon, 125ms ticks
 
 
@@ -69,6 +71,33 @@ def evaluate(scene):
                 score={k:score(v) for k,v in [('oracle',oracle),('assignment',selected),('mutual',mutual)]})
 
 
+def bound_cached_sources():
+    # The renderer is not executed by this diagnostic. Verify historical
+    # producer provenance, and use only the immutable completed acquisition.
+    c = json.loads(compare.FREEZE.read_bytes())['bindings']
+    af = acquire.read_bound(acquire.FREEZE, c['acquisition_freeze_sha256'])
+    r = acquire.read_bound(acquire.RECEIPT, af['bindings']['plan_receipt_sha256'])
+    b = r['bindings']
+    historical = {}
+    for path,digest in {**b['dependencies'],**b['assets'],acquire.MODEL.as_posix():b['segmenter_sha256'],
+                        (acquire.OUT.parent/'plan.py').as_posix():b['helper_sha256']}.items():
+        if h(Path(path)) != digest:
+            if path != 'pipeline/passage/training/rendered_observation_blender.py':
+                raise ValueError(f'unexpected producer drift: {path}')
+            recovered = locate(ROOT,path,digest)
+            if recovered['status'] != 'git': raise ValueError('historical renderer unavailable')
+            historical[path] = recovered
+    if h(Path(acquire.__file__)) != af['bindings']['helper_sha256']:
+        raise ValueError('acquisition helper drift')
+    plan = acquire.read_bound(Path(r['plan_path']),r['plan_sha256'])
+    for row in plan['rows']:
+        acquire.read_bound(Path(row['spec_path']),row['spec_sha256'])
+    acquired = acquire.read_bound(compare.ACQUISITION,c['acquisition_sha256'])
+    if acquired['bindings']['helper_sha256'] != af['bindings']['helper_sha256']:
+        raise ValueError('acquisition provenance differs')
+    return r,plan,compare.index_acquisition(plan,r,acquired),historical
+
+
 def main():
     if RESULT.exists(): raise FileExistsError(RESULT)
     freeze=json.loads(FREEZE.read_bytes())
@@ -76,7 +105,7 @@ def main():
     for path,digest in freeze['bindings']['files'].items():
         if h(Path(path))!=digest: raise ValueError(f'input drift: {path}')
     cv2.setNumThreads(1)
-    receipt,plan,acquired=compare.bound_sources(json.loads(compare.FREEZE.read_bytes()))
+    receipt,plan,acquired,historical=bound_cached_sources()
     rows=[r for r in plan['rows'] if r['split']=='train']
     assert len(rows)==104 and sum(len(r['events']) for r in rows)==160
     results=[]; hashes={}
@@ -94,7 +123,8 @@ def main():
         summary[method]['exact_scenes']=sum(r['score'][method]['fp']==r['score'][method]['fn']==0 for r in results)
         summary[method]['standalone_negative_fp']=sum(r['score'][method]['fp'] for r in results if r['arm']=='negative')
     RESULT.parent.mkdir(parents=True,exist_ok=True)
-    prior.publish(RESULT,dict(bindings=freeze['bindings'],summary=summary,counts=counts,cache_hashes=hashes,scenes=results))
+    prior.publish(RESULT,dict(bindings=freeze['bindings'],summary=summary,counts=counts,cache_hashes=hashes,
+                             historical_producers=historical,scenes=results))
     print(json.dumps(dict(summary=summary,counts=counts),indent=2),flush=True)
 
 
