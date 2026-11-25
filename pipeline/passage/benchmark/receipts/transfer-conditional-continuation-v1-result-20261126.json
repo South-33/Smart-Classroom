@@ -1,0 +1,59 @@
+{
+  "kind": "passage_conditional_continuation_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_conditional_continuation",
+  "reason": "36 known links, 12 owner-change links across four independent source families. Fixed held-family ridge models each recover three endpoint witnesses, none lost, but base/motion unassigned endpoints 90/74 exceed 63. Link TP/FP 9/9 and 5/6 respectively. No candidate; motion evidence improves selectivity at cost of generic switch recall without changing crossing witness count.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-conditional-continuation-v1-freeze-20261126.json",
+  "freeze_sha256": "409eb484a82d9a1b9d903243316232fbfb946cfc03e00d83063942f177b50bad",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/conditional-continuation-v1/result.json",
+  "result_sha256": "89cee4b148de76636fdbac5ca04848c07c7437cd3f02182ab940b16ea72b6fc7",
+  "helper_revision": "8b48291d6bfdd1e7b977aae96572d28ba9ca1241",
+  "helper_sha256": "df5586bd9b52b72737eaf21784c2660cf401c7bd894fa3e110a361d981afaf7b",
+  "summary": {
+    "scenes": 26,
+    "candidate_links": 39,
+    "labeled_links": 36,
+    "switch_links": 12,
+    "switch_families": 4,
+    "base": {
+      "total": 37,
+      "close": 11,
+      "lost": 0,
+      "recovered": 3,
+      "unassigned": 90,
+      "splits": 21,
+      "negative_endpoints": 8,
+      "link_counts": {
+        "tp": 9,
+        "fp": 9,
+        "fn": 3,
+        "tn": 15
+      },
+      "passed": false
+    },
+    "motion": {
+      "total": 37,
+      "close": 11,
+      "lost": 0,
+      "recovered": 3,
+      "unassigned": 74,
+      "splits": 13,
+      "negative_endpoints": 8,
+      "link_counts": {
+        "tp": 5,
+        "fp": 6,
+        "fn": 7,
+        "tn": 18
+      },
+      "passed": false
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 69,
+    "focused_tests": 1,
+    "unconditional_split_parity_scenes": 26
+  },
+  "next": "Exact subset frontier over existing 39 uncertain links (132 possible per-scene subsets summed) to test whether an event-aware selector has sufficient capacity within unchanged distractor budget. Do not tune generic switch classifier on these consumed families. If bound passes, compare oracle selected links with owner-change targets to decide event-aware supervision versus source expansion.",
+  "limits": "Only four switch-bearing families in consumed synthetic development fold; not independent validation. Owner-change label is approximate bbox credit, not verified physical identity. Motion arm uses offline +/-500ms context. Artificial endpoint witnesses and unassigned counts are not settled TP or FP. No real fitting, evaluation, or production changes."
+}
