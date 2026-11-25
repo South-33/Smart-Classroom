@@ -1,0 +1,267 @@
+{
+  "kind": "passage_mask_memory_settlement_v1_result",
+  "date": "2026-11-25",
+  "decision": "reject_candidate_preserve_observation",
+  "reason": "The scope-constrained observer recovers all four focused misses with zero FP but loses three counterflow TP. Both frozen checks are mandatory. Positive-only oracle equals exact repair, so insufficient eligibility does not explain the remaining count loss. Two high-IoU wrong counterflow links have no true competitor sharing either directional slot in the measured scope; stronger ranking among alternatives alone cannot eliminate an isolated high-scoring wrong edge.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-mask-memory-settlement-v1-freeze-20261125.json",
+  "freeze_sha256": "3bca67099c9bd1334eea0f0e84b321375b78a120ee840a17709036948bccc574",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-memory-settlement-v1/result.json",
+  "result_sha256": "9a9f7ca3bde4ba400133b4f058768889356b5e0131b8fc6636dc275c64319c78",
+  "helper_revision": "69b8887a04b3e2695ab25395a2c52b637d4d26ce",
+  "scope": "All 26 previously consumed held-family fold-0 scenes, 1191 retained scoped edges, 455 predicted-mask prompts, 1167 directed frame queries. Exact same duplicates, fixed selected links and privileged root-joint settlement; no actor credit or real data used to select links.",
+  "checks": {
+    "focus": true,
+    "counterflow": false
+  },
+  "summary": {
+    "focus": {
+      "baseline": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 4
+      },
+      "scoped_exact": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "candidate": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "eligible_true_only": {
+        "tp": 24,
+        "fp": 0,
+        "fn": 0
+      },
+      "true_candidates": 336,
+      "true_eligible": 322,
+      "wrong_eligible": 4,
+      "wrong_selected": 1,
+      "directed_queries": 829,
+      "pairs": 826,
+      "prompts": 322
+    },
+    "counterflow": {
+      "baseline": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 3
+      },
+      "scoped_exact": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "candidate": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 6
+      },
+      "eligible_true_only": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 2
+      },
+      "true_candidates": 136,
+      "true_eligible": 131,
+      "wrong_eligible": 8,
+      "wrong_selected": 2,
+      "directed_queries": 338,
+      "pairs": 365,
+      "prompts": 133
+    },
+    "all": {
+      "baseline": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 7
+      },
+      "scoped_exact": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "candidate": {
+        "tp": 34,
+        "fp": 0,
+        "fn": 6
+      },
+      "eligible_true_only": {
+        "tp": 38,
+        "fp": 0,
+        "fn": 2
+      },
+      "true_candidates": 472,
+      "true_eligible": 453,
+      "wrong_eligible": 12,
+      "wrong_selected": 3,
+      "directed_queries": 1167,
+      "pairs": 1191,
+      "prompts": 455
+    }
+  },
+  "posthoc_selected_wrong": [
+    {
+      "key": [
+        "train-08",
+        "counterflow"
+      ],
+      "edge": [
+        73,
+        76
+      ],
+      "features": {
+        "edge": [
+          73,
+          76
+        ],
+        "forward": 0.9375979931012857,
+        "backward": 0.8666328600405679,
+        "score": 0.9007198041367035,
+        "presence": [
+          0.048655398190021515,
+          0.1460675597190857
+        ]
+      },
+      "gap": 1,
+      "prior_pair_logit": 0.39995306730270386,
+      "prior_selected": false,
+      "true_competing_scope_edges": [],
+      "baseline": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "eligible_true_only": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      }
+    },
+    {
+      "key": [
+        "train-16",
+        "retreat"
+      ],
+      "edge": [
+        131,
+        132
+      ],
+      "features": {
+        "edge": [
+          131,
+          132
+        ],
+        "forward": 0.7483443708609272,
+        "backward": 0.8408820023837902,
+        "score": 0.7919190414105668,
+        "presence": [
+          0.11668427288532257,
+          0.10104212909936905
+        ]
+      },
+      "gap": 1,
+      "prior_pair_logit": -17.333864212036133,
+      "prior_selected": false,
+      "true_competing_scope_edges": [],
+      "baseline": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "candidate": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 0,
+        "wrong_links": 1,
+        "count_exact": true
+      },
+      "eligible_true_only": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 1,
+        "wrong_links": 0,
+        "count_exact": true
+      }
+    },
+    {
+      "key": [
+        "train-16",
+        "counterflow"
+      ],
+      "edge": [
+        130,
+        131
+      ],
+      "features": {
+        "edge": [
+          130,
+          131
+        ],
+        "forward": 0.9696969696969697,
+        "backward": 0.8308780200353565,
+        "score": 0.8949362318265665,
+        "presence": [
+          0.0975453183054924,
+          0.055220142006874084
+        ]
+      },
+      "gap": 1,
+      "prior_pair_logit": -14.977094650268555,
+      "prior_selected": false,
+      "true_competing_scope_edges": [],
+      "baseline": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      },
+      "candidate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "correct_links": 0,
+        "wrong_links": 0,
+        "count_exact": false
+      },
+      "eligible_true_only": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "correct_links": 2,
+        "wrong_links": 0,
+        "count_exact": true
+      }
+    }
+  ],
+  "checkpoint_count": 26,
+  "verification": "Seven focused tests passed, committed-helper preflight and guarded scientific run passed, exact 26 checkpoints verified. All 1191 scoped pairs, 455 prompts, 1167 directed queries measured. Baseline and scope reproduced.",
+  "limits": [
+    "Consumed synthetic fold; pretrained observer selected by audit that includes this fold. Held-family baseline but not an independent observer validation. Exact XY/root settlement privileged, noncausal local grouping; no real model or deployment result. Genuine rapid returns and continuous occupied negatives remain unqualified.",
+    "Focused count success is not exact identity/ownership success: one retreat-arm true event is matched to a wrong-link transfer even though aggregate counts are correct. The oracle uses synthetic actor truth only for diagnosis, not a realizable candidate."
+  ],
+  "next_action": "Diagnose high-confidence false continuation as an abstention/episode ownership problem, not another IoU threshold or maximum-cardinality weight sweep. Inspect cached geometry/logits, prompt and query evidence, exact owner visibility and both role sequences on the three wrong links and all matched controls. Test if an independent observation can separate erroneous handoff from a real interrupted local continuation, or whether coupling same-camera link and cross-camera transfer hypotheses is necessary. Freeze the deciding scope and regression gate before any fit. Keep rapid returns and counterflow and continuous negatives; no real transfer."
+}
