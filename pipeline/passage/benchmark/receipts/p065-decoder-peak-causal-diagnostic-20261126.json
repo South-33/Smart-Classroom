@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "kind": "passage_historical_decoder_peak_causal_diagnostic",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "reason": "Do not pursue a blanket prominence or refractory relaxation. Only four of seven above-threshold/no-peak-matched misses have no accepted peak anywhere in their contiguous primary above-threshold run. Three already have a differently timed accepted proposal. Lowering prominence is not evidence of physical separability or a safe recall gain.",
+  "source_revision": "657352a8",
+  "bindings": {
+    "report_sha256": "1daa7d44590aa9b7a37d5fc11c664071a2af28bf3c22c274bc05f24e033b8076",
+    "residual_audit_sha256": "7dd01335e2e72e857644b532256d0afec9171dc7ba2ae4b862f0877477fc36c4",
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "decoder_source_sha256": "f5a6aec3094ecbace9f3ffcb5378600144eb10190260f06850832e0c9d98e2e1"
+  },
+  "result_path": "pipeline/passage/benchmark/output/p065-decoder-peak-causal-diagnostic-20261126.json",
+  "result_sha256": "0a49aaf0d9e2febe1827af4ff5fa7cdc52a626eea0ec166e6e90bd7aa875f22a",
+  "method": "Read only original SceneCrossingDecoder.observe_probabilities via a temporary single-thread offline wrapper and sys.settrace scoped to that method. At the original line if not accepted and last_score is not None, capture lane from the actual settle_frame caller, direction, middle evidence time, left/middle/right scores, threshold, local_peak and accepted, and actual enough_time/enough_prominence only on local peaks. Require two direction rows per lane call after the three-sample warmup, and accepted rows equal returned DecodedCrossing tuples. Re-run all five bound historical sessions before and within the wrapper. Join the seven primary window maxima to exact rounded logged evidence time and score, then inspect contiguous above-threshold sample runs and match their actual accepted peaks to logged competing decisions by direction, evidence time and confidence. No real parameter modification or candidate scoring.",
+  "verification": "All five ordinary and instrumented sessions match historical event outcomes, missed IDs, counts, observation/score/support diagnostics and runtime except inference_seconds; complete ordinary/instrumented reports otherwise identical, including source bindings. Raw result binds original decoder source lines and all 26612 per-direction middle-sample records. Seven exact maxima and all accepted outputs verified.",
+  "summary": {
+    "sessions": 5,
+    "parity_sessions": 5,
+    "decoder_rows": 26612,
+    "target_misses": 7,
+    "close_misses": 5,
+    "window_max_local_peaks": 6,
+    "local_peaks_rejected_by_prominence": 6,
+    "local_peaks_passing_time": 5,
+    "local_peaks_also_rejected_by_refractory": 1,
+    "nonlocal_window_maxima": 1,
+    "no_accepted_peak_in_run": 4,
+    "close_no_accepted_peak_in_run": 3,
+    "accepted_then_expired_in_run": 2,
+    "accepted_then_confirmed_in_run": 1
+  },
+  "cases": [
+    {
+      "session": "20260926_083147_f264d15d",
+      "event": "exit-00005333-00006133",
+      "close": true,
+      "window_max": {
+        "lane": 0,
+        "index": 91,
+        "direction": "exit",
+        "evidence_ms": 5675.144007,
+        "score": 0.5291533470153809,
+        "left_score": 0.41822174191474915,
+        "right_score": 0.4999641180038452,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": true,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 5675.144007,
+        "last_ms": 5747.596369,
+        "samples": 2,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 91,
+            "direction": "exit",
+            "evidence_ms": 5675.144007,
+            "score": 0.5291533470153809,
+            "left_score": 0.41822174191474915,
+            "right_score": 0.4999641180038452,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": []
+      },
+      "classification": "no_accepted_peak"
+    },
+    {
+      "session": "20260926_083147_f264d15d",
+      "event": "exit-00007067-00007933",
+      "close": true,
+      "window_max": {
+        "lane": 0,
+        "index": 120,
+        "direction": "exit",
+        "evidence_ms": 7780.455341000001,
+        "score": 0.49037444591522217,
+        "left_score": 0.46668392419815063,
+        "right_score": 0.477119117975235,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": true,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 7746.830748,
+        "last_ms": 8080.182573,
+        "samples": 6,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 120,
+            "direction": "exit",
+            "evidence_ms": 7780.455341000001,
+            "score": 0.49037444591522217,
+            "left_score": 0.46668392419815063,
+            "right_score": 0.477119117975235,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          },
+          {
+            "lane": 0,
+            "index": 122,
+            "direction": "exit",
+            "evidence_ms": 7947.315159,
+            "score": 0.48158058524131775,
+            "left_score": 0.477119117975235,
+            "right_score": 0.467462956905365,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": []
+      },
+      "classification": "no_accepted_peak"
+    },
+    {
+      "session": "20260926_100059_24f86057",
+      "event": "exit-00006067-00007667",
+      "close": true,
+      "window_max": {
+        "lane": 0,
+        "index": 109,
+        "direction": "exit",
+        "evidence_ms": 7208.612781,
+        "score": 0.7466228604316711,
+        "left_score": 0.7252189517021179,
+        "right_score": 0.6776039600372314,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": true,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 6847.373739,
+        "last_ms": 7347.474679,
+        "samples": 7,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 105,
+            "direction": "exit",
+            "evidence_ms": 6847.373739,
+            "score": 0.7059035897254944,
+            "left_score": 0.3848573863506317,
+            "right_score": 0.6598025560379028,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": true,
+            "enough_time": true,
+            "enough_prominence": true
+          },
+          {
+            "lane": 0,
+            "index": 109,
+            "direction": "exit",
+            "evidence_ms": 7208.612781,
+            "score": 0.7466228604316711,
+            "left_score": 0.7252189517021179,
+            "right_score": 0.6776039600372314,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": [
+          "deferred",
+          "expired"
+        ]
+      },
+      "classification": "expired"
+    },
+    {
+      "session": "20260929_085735_151476de",
+      "event": "exit-00039000-00040867",
+      "close": false,
+      "window_max": {
+        "lane": 0,
+        "index": 572,
+        "direction": "exit",
+        "evidence_ms": 40128.739003,
+        "score": 0.5383468866348267,
+        "left_score": 0.5267775654792786,
+        "right_score": 0.4833431541919708,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": true,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 40027.310847,
+        "last_ms": 40223.950761,
+        "samples": 4,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 572,
+            "direction": "exit",
+            "evidence_ms": 40128.739003,
+            "score": 0.5383468866348267,
+            "left_score": 0.5267775654792786,
+            "right_score": 0.4833431541919708,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": []
+      },
+      "classification": "no_accepted_peak"
+    },
+    {
+      "session": "20260929_102235_7652d850",
+      "event": "exit-00175333-00177067",
+      "close": true,
+      "window_max": {
+        "lane": 0,
+        "index": 2480,
+        "direction": "exit",
+        "evidence_ms": 178759.560355,
+        "score": 0.5301255583763123,
+        "left_score": 0.44772425293922424,
+        "right_score": 0.48798486590385437,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": true,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 178759.560355,
+        "last_ms": 178793.026033,
+        "samples": 2,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 2480,
+            "direction": "exit",
+            "evidence_ms": 178759.560355,
+            "score": 0.5301255583763123,
+            "left_score": 0.44772425293922424,
+            "right_score": 0.48798486590385437,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": true,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": []
+      },
+      "classification": "no_accepted_peak"
+    },
+    {
+      "session": "20260929_102235_7652d850",
+      "event": "exit-00194333-00195733",
+      "close": true,
+      "window_max": {
+        "lane": 0,
+        "index": 2755,
+        "direction": "exit",
+        "evidence_ms": 198420.893364,
+        "score": 0.48647066950798035,
+        "left_score": 0.4077420234680176,
+        "right_score": 0.5633423328399658,
+        "threshold": 0.45,
+        "local_peak": false,
+        "accepted": false
+      },
+      "above_run": {
+        "first_ms": 198420.893364,
+        "last_ms": 198888.081565,
+        "samples": 7,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 2757,
+            "direction": "exit",
+            "evidence_ms": 198554.229558,
+            "score": 0.574177086353302,
+            "left_score": 0.5633423328399658,
+            "right_score": 0.5724626779556274,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": true,
+            "enough_time": true,
+            "enough_prominence": true
+          }
+        ],
+        "accepted_statuses": [
+          "confirmed"
+        ]
+      },
+      "classification": "confirmed"
+    },
+    {
+      "session": "20260930_072638_08797036",
+      "event": "entry-00002333-00003733",
+      "close": false,
+      "window_max": {
+        "lane": 0,
+        "index": 63,
+        "direction": "entry",
+        "evidence_ms": 3608.729467,
+        "score": 0.7060180306434631,
+        "left_score": 0.6638481020927429,
+        "right_score": 0.6622465252876282,
+        "threshold": 0.45,
+        "local_peak": true,
+        "accepted": false,
+        "enough_time": false,
+        "enough_prominence": false
+      },
+      "above_run": {
+        "first_ms": 3408.9100019999996,
+        "last_ms": 3676.5321700000004,
+        "samples": 5,
+        "local_peaks": [
+          {
+            "lane": 0,
+            "index": 61,
+            "direction": "entry",
+            "evidence_ms": 3475.1694209999996,
+            "score": 0.6999267339706421,
+            "left_score": 0.5837717056274414,
+            "right_score": 0.6638481020927429,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": true,
+            "enough_time": true,
+            "enough_prominence": true
+          },
+          {
+            "lane": 0,
+            "index": 63,
+            "direction": "entry",
+            "evidence_ms": 3608.729467,
+            "score": 0.7060180306434631,
+            "left_score": 0.6638481020927429,
+            "right_score": 0.6622465252876282,
+            "threshold": 0.45,
+            "local_peak": true,
+            "accepted": false,
+            "enough_time": false,
+            "enough_prominence": false
+          }
+        ],
+        "accepted_statuses": [
+          "deferred",
+          "expired"
+        ]
+      },
+      "classification": "expired"
+    }
+  ],
+  "limits": [
+    "Historical diagnosis on consumed labels only. The contiguous score run is not an actor, truth episode or a proof of one-to-one proposal ownership. Four is the measured distinct unrepresented-run pool, not a recoverable-event guarantee or a bound on every possible decoder change.",
+    "The other two expired runs are outside the seven peak-matched expiry pool. They do not establish additional settlement causes or recovery; their support was not traced here. The confirmed run need not be a true positive for the missed actor.",
+    "A maximum inside a labelled window is not necessarily an independent local peak; do not infer decoder loss merely from the absence of a matched logged decision.",
+    "No training, independent synthetic comparison, fresh real evaluation or production changes. Ad hoc read-only diagnostic; method, source line mapping, per-sample evidence and case findings retained, no new reusable production or research helper."
+  ],
+  "next": "Prioritize upstream proposal and physical transfer-state evidence for the 21 no-above-threshold-window misses and the close-crossing/retreat distinction. Use consumed synthetic oracle capacity before any fit, preserve actual source timestamps and local silhouette shape/occupancy over entire episodes rather than compressed endpoint summaries. Require anonymous association and settlement with counterflow, genuine returns, and continuous occupied-negative controls; no privileged root in runtime. Resume independent blind review as available."
+}
