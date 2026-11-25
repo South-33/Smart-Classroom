@@ -1,0 +1,330 @@
+{
+  "kind": "passage_authored_c3d_source_diagnostic",
+  "date": "2026-11-25",
+  "decision": "rejected",
+  "reason": "Original marker coordinates do not establish floor height or contact; preserve retargeted source visual rejection. Low-motion toe/MT5 markers are present but not sole geometry. No force platforms, analog or contact events. No defensible repair based on this source.",
+  "stage": "posthoc consumed pilot source diagnostic, not new frozen gate",
+  "source_url": "https://mocap.cs.cmu.edu/subjects/47/47_01.c3d",
+  "bytes": 1339280,
+  "bindings": {
+    "files": {
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.c3d": "b12ce3a16dd499821e986d53ab37fb78e69b4bba84f7c5565641b2ab108413dd",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47_01.amc": "a1a89858f94d62fa90fcbf04ffec2b214221d0939a329ba1529a8118e892d77e",
+      "pipeline/passage/experiment/contact_stepping/output/authored-motion-probe/47.asf": "58d5d204a5c60ade4c7df08af19c049b43c5d0b484546494a44129e71abc606b",
+      "pipeline/passage/benchmark/receipts/transfer-authored-sole-audit-v1-result-20261125.json": "b535401aca860bc1aa97a30e41e99c7f40af44bb4835ea6c133b687b73e492c5"
+    }
+  },
+  "reader": "c3d==0.6.0 installed with --no-deps in ignored output/c3d-reader; numpy in repo venv",
+  "metadata": {
+    "first": 10,
+    "last": 1328,
+    "rate_hz": 120.0,
+    "analog_channels": 0,
+    "force_platforms": 0,
+    "events": 0,
+    "marker_diameter_mm": 14.0,
+    "units": "mm",
+    "point_count": 63,
+    "screen_axes": [
+      "+X",
+      "+Z"
+    ]
+  },
+  "completeness": {
+    "sequential_frames": 1319,
+    "amc_frames": 1319,
+    "checked_markers": [
+      "RFWT",
+      "LFWT",
+      "RBWT",
+      "LBWT",
+      "LANK",
+      "LTOE",
+      "LMT5",
+      "LHEE",
+      "RANK",
+      "RTOE",
+      "RMT5",
+      "RHEE"
+    ],
+    "all_checked_finite_nonzero_and_nonnegative_residual": true,
+    "limits": "Not proof of unfilled optical measurements; C3D includes extra/duplicate labels and camera masks, no raw visibility claim."
+  },
+  "registration": {
+    "method": "Pair first AMC row with C3D frame 10, native 120 Hz; AMC root converted to (TX,-TZ,TY)*25.4/0.45 mm; C3D pelvis mean of RFWT LFWT RBWT LBWT converted (Y,-X,Z). No fitted scale, offset or time warp. Median and centered RMS of root minus pelvis proxy, not exact joint registration. Inherited GLB native frame t maps to C3D 10+2*t.",
+    "median_root_minus_pelvis_mm": [
+      -0.1158319444443805,
+      0.043053684895852484,
+      -52.09146004774311
+    ],
+    "centered_rms_by_axis_mm": [
+      4.40545573798536,
+      6.03613503911354,
+      7.559529736905179
+    ],
+    "xy_speed_correlation": 0.9488330785108744
+  },
+  "method": "Reuse all six prior source-selected low-motion windows, no selection by marker scores. For each exact named marker in those windows include all 120Hz ticks inclusive; measure raw capture Z min/max and sum of successive XY distances plus endpoint displacement in mm. No floor fit, contact classification, root modification, rendering or scoring.",
+  "windows": [
+    {
+      "side": "L",
+      "landmark": "ankle",
+      "native_60hz_frames": [
+        141,
+        148
+      ],
+      "c3d_inclusive_frames": [
+        292,
+        306
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 89.28087615966797,
+          "z_max_mm": 92.528564453125,
+          "xy_path_mm": 5.497156620025635,
+          "xy_net_mm": 3.1378207206726074
+        },
+        "TOE": {
+          "z_min_mm": 55.589263916015625,
+          "z_max_mm": 58.560630798339844,
+          "xy_path_mm": 6.347143650054932,
+          "xy_net_mm": 5.403853416442871
+        },
+        "MT5": {
+          "z_min_mm": 55.83755111694336,
+          "z_max_mm": 59.274940490722656,
+          "xy_path_mm": 7.339375972747803,
+          "xy_net_mm": 5.360804080963135
+        },
+        "HEE": {
+          "z_min_mm": 64.17424011230469,
+          "z_max_mm": 73.33989715576172,
+          "xy_path_mm": 10.792072296142578,
+          "xy_net_mm": 9.059115409851074
+        }
+      },
+      "prior_sole_min_z_mm": 18.048936501145363,
+      "prior_sole_max_lowest_z_mm": 26.517359539866447
+    },
+    {
+      "side": "L",
+      "landmark": "ball",
+      "native_60hz_frames": [
+        141,
+        148
+      ],
+      "c3d_inclusive_frames": [
+        292,
+        306
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 89.28087615966797,
+          "z_max_mm": 92.528564453125,
+          "xy_path_mm": 5.497156620025635,
+          "xy_net_mm": 3.1378207206726074
+        },
+        "TOE": {
+          "z_min_mm": 55.589263916015625,
+          "z_max_mm": 58.560630798339844,
+          "xy_path_mm": 6.347143650054932,
+          "xy_net_mm": 5.403853416442871
+        },
+        "MT5": {
+          "z_min_mm": 55.83755111694336,
+          "z_max_mm": 59.274940490722656,
+          "xy_path_mm": 7.339375972747803,
+          "xy_net_mm": 5.360804080963135
+        },
+        "HEE": {
+          "z_min_mm": 64.17424011230469,
+          "z_max_mm": 73.33989715576172,
+          "xy_path_mm": 10.792072296142578,
+          "xy_net_mm": 9.059115409851074
+        }
+      },
+      "prior_sole_min_z_mm": 18.048936501145363,
+      "prior_sole_max_lowest_z_mm": 26.517359539866447
+    },
+    {
+      "side": "L",
+      "landmark": "ball",
+      "native_60hz_frames": [
+        215,
+        225
+      ],
+      "c3d_inclusive_frames": [
+        440,
+        460
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 96.16382598876953,
+          "z_max_mm": 104.43656921386719,
+          "xy_path_mm": 9.983697891235352,
+          "xy_net_mm": 6.820394039154053
+        },
+        "TOE": {
+          "z_min_mm": 52.77046203613281,
+          "z_max_mm": 56.28441619873047,
+          "xy_path_mm": 9.835038185119629,
+          "xy_net_mm": 5.825873374938965
+        },
+        "MT5": {
+          "z_min_mm": 54.65771484375,
+          "z_max_mm": 56.58134841918945,
+          "xy_path_mm": 6.813322067260742,
+          "xy_net_mm": 3.602856397628784
+        },
+        "HEE": {
+          "z_min_mm": 71.75387573242188,
+          "z_max_mm": 82.97651672363281,
+          "xy_path_mm": 13.255366325378418,
+          "xy_net_mm": 12.4954195022583
+        }
+      },
+      "prior_sole_min_z_mm": 30.26973269879818,
+      "prior_sole_max_lowest_z_mm": 33.98798033595085
+    },
+    {
+      "side": "R",
+      "landmark": "ankle",
+      "native_60hz_frames": [
+        236,
+        242
+      ],
+      "c3d_inclusive_frames": [
+        482,
+        494
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 87.26610565185547,
+          "z_max_mm": 89.60318756103516,
+          "xy_path_mm": 6.034849643707275,
+          "xy_net_mm": 2.9482734203338623
+        },
+        "TOE": {
+          "z_min_mm": 43.251277923583984,
+          "z_max_mm": 50.90339279174805,
+          "xy_path_mm": 4.956800937652588,
+          "xy_net_mm": 3.872558116912842
+        },
+        "MT5": {
+          "z_min_mm": 39.55921173095703,
+          "z_max_mm": 39.972984313964844,
+          "xy_path_mm": 3.0651261806488037,
+          "xy_net_mm": 1.2695374488830566
+        },
+        "HEE": {
+          "z_min_mm": 57.06895446777344,
+          "z_max_mm": 60.16306686401367,
+          "xy_path_mm": 2.2046167850494385,
+          "xy_net_mm": 1.150825023651123
+        }
+      },
+      "prior_sole_min_z_mm": 14.871971681714058,
+      "prior_sole_max_lowest_z_mm": 20.64613811671734
+    },
+    {
+      "side": "R",
+      "landmark": "ankle",
+      "native_60hz_frames": [
+        249,
+        257
+      ],
+      "c3d_inclusive_frames": [
+        508,
+        524
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 90.3331527709961,
+          "z_max_mm": 93.19486236572266,
+          "xy_path_mm": 8.910507202148438,
+          "xy_net_mm": 3.9305930137634277
+        },
+        "TOE": {
+          "z_min_mm": 41.748435974121094,
+          "z_max_mm": 43.62751007080078,
+          "xy_path_mm": 7.762611389160156,
+          "xy_net_mm": 3.117004156112671
+        },
+        "MT5": {
+          "z_min_mm": 38.968902587890625,
+          "z_max_mm": 40.785587310791016,
+          "xy_path_mm": 5.261241436004639,
+          "xy_net_mm": 1.7799369096755981
+        },
+        "HEE": {
+          "z_min_mm": 61.46581268310547,
+          "z_max_mm": 68.10587310791016,
+          "xy_path_mm": 9.391980171203613,
+          "xy_net_mm": 8.392762184143066
+        }
+      },
+      "prior_sole_min_z_mm": 24.07010644674301,
+      "prior_sole_max_lowest_z_mm": 28.349561616778374
+    },
+    {
+      "side": "R",
+      "landmark": "ball",
+      "native_60hz_frames": [
+        245,
+        258
+      ],
+      "c3d_inclusive_frames": [
+        500,
+        526
+      ],
+      "markers": {
+        "ANK": {
+          "z_min_mm": 87.2938461303711,
+          "z_max_mm": 94.6816635131836,
+          "xy_path_mm": 19.456710815429688,
+          "xy_net_mm": 2.974583148956299
+        },
+        "TOE": {
+          "z_min_mm": 41.748435974121094,
+          "z_max_mm": 43.62751007080078,
+          "xy_path_mm": 12.701478958129883,
+          "xy_net_mm": 5.05487585067749
+        },
+        "MT5": {
+          "z_min_mm": 38.968902587890625,
+          "z_max_mm": 41.28104782104492,
+          "xy_path_mm": 9.184531211853027,
+          "xy_net_mm": 0.44838947057724
+        },
+        "HEE": {
+          "z_min_mm": 60.66255187988281,
+          "z_max_mm": 68.30918884277344,
+          "xy_path_mm": 13.044398307800293,
+          "xy_net_mm": 8.226576805114746
+        }
+      },
+      "prior_sole_min_z_mm": 21.425718441605568,
+      "prior_sole_max_lowest_z_mm": 30.97185492515564
+    }
+  ],
+  "limits": [
+    "Source marker heights are not ground or sole heights; marker mounting and shoe morphology are unknown. Coordinate alignment supports matching trial clock, not independent synchronization proof.",
+    "The first metadata inspection failed on nonexistent group_list API; corrected to group_items. No changes to source, windows or metrics.",
+    "No fresh motion families, real media or predictions opened."
+  ],
+  "next": {
+    "GroundLink": {
+      "url": "https://csr.bu.edu/groundlink/",
+      "evidence": "Public per-subject C3D with raw force plates, separate left/right force and CoP, FBX and SMPL-X parameters. Check actual turn coverage, native coordinate/time alignment, data and body model terms before acquisition/fitting; MIT code license is not dataset permission."
+    },
+    "PRISM": {
+      "url": "https://github.com/RyosukeHori/PRISM",
+      "evidence": "100Hz switch-direction and sidestep with measured insole contacts; download gated by form, body model/data terms not verified. No form submitted."
+    },
+    "HOLD": {
+      "url": "https://github.com/rai-opensource/hold",
+      "evidence": "CC BY 4.0 BVH, 120Hz native captures, turning and sidestepping with postprocessed ground/sole estimates from stationary pose. No independent contact measurements established; skeleton retarget still requires mesh qualification."
+    },
+    "switching_rule": "Prefer independent measured contact with licensed usable full-body rendering. No further subject 47 gait/root/floor tuning. If no suitable measured source, qualify an independently contact-authored mesh. Preserve native clock/root, separate motion families, all prior physical/visible source gates."
+  }
+}
