@@ -1,0 +1,403 @@
+{
+  "kind": "passage_track_segment_frontier_v1_result",
+  "date": "2026-11-26",
+  "decision": "event_utility_selection_capacity",
+  "reason": "Exact subset frontier passes the original witness/distractor gates: three of 39 ambiguous boundaries recover all five recoverable witnesses, no loss, total 39/40 and close 11/12 with 52 unassigned versus original 51. The other nine known owner-change labels are unnecessary to this hindsight solution. Three selected links belong to only two synthetic families. Event utility, not generic owner-switch accuracy, is the next objective; no learnability or settled accuracy claim.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-track-segment-frontier-v1-freeze-20261126.json",
+  "freeze_sha256": "9959c54a05503b60c87453dc00a674e469a34b1beef5905dfb563f95d44a4a48",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/track-segment-frontier-v1/result.json",
+  "result_sha256": "f62011a3ab1031682738dd61d999929e15032f258eb12de98c7b19375959af66",
+  "helper_revision": "01996929c6d93d8241465f0f439d6346ccc9bcfa",
+  "helper_sha256": "550ebb49de8de579cb814b35319bb49f4c6a712ac3a4b0bd3686db7e0519c1fb",
+  "summary": {
+    "subsets": 132,
+    "feasible_points": 4,
+    "best": {
+      "total": 39,
+      "close": 11,
+      "unassigned": 52,
+      "splits": 3,
+      "option_indices": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    "selected": [
+      {
+        "key": [
+          "train-00",
+          "counterflow"
+        ],
+        "both": [
+          0,
+          1
+        ],
+        "recovered": [
+          0,
+          1
+        ],
+        "lost": [],
+        "selected": [
+          96
+        ],
+        "unassigned": 0,
+        "endpoints": 4,
+        "labels": [
+          1
+        ]
+      },
+      {
+        "key": [
+          "train-28",
+          "positive"
+        ],
+        "both": [
+          0,
+          1
+        ],
+        "recovered": [
+          0,
+          1
+        ],
+        "lost": [],
+        "selected": [
+          62
+        ],
+        "unassigned": 2,
+        "endpoints": 6,
+        "labels": [
+          1
+        ]
+      },
+      {
+        "key": [
+          "train-28",
+          "retreat"
+        ],
+        "both": [
+          0
+        ],
+        "recovered": [
+          0
+        ],
+        "lost": [],
+        "selected": [
+          62
+        ],
+        "unassigned": 7,
+        "endpoints": 9,
+        "labels": [
+          1
+        ]
+      }
+    ],
+    "all_known_switch_links": 12
+  },
+  "points": [
+    {
+      "total": 34,
+      "close": 9,
+      "unassigned": 51,
+      "splits": 0,
+      "option_indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 35,
+      "close": 9,
+      "unassigned": 52,
+      "splits": 1,
+      "option_indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 36,
+      "close": 9,
+      "unassigned": 51,
+      "splits": 1,
+      "option_indices": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 36,
+      "close": 11,
+      "unassigned": 51,
+      "splits": 1,
+      "option_indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 37,
+      "close": 9,
+      "unassigned": 52,
+      "splits": 2,
+      "option_indices": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 37,
+      "close": 11,
+      "unassigned": 52,
+      "splits": 2,
+      "option_indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 38,
+      "close": 11,
+      "unassigned": 51,
+      "splits": 2,
+      "option_indices": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 39,
+      "close": 11,
+      "unassigned": 52,
+      "splits": 3,
+      "option_indices": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 74,
+    "focused_tests": 1,
+    "baseline_and_unconditional_parity_scenes": 26,
+    "subsets": 132
+  },
+  "next_action": "Expand event-relevant uncertainty supervision using production tapes on the other 78 already-consumed synthetic train scenes (all three matched arms and negatives, preselect entire scope before P065 outputs). Reuse exact deployed P065 replay, snapshot builder and subset-frontier tool, not the rejected generic switch classifier. Before fitting require enough independent beneficial-link families and paired harmless-switch/fragment controls; distinguish local owner change from event utility with exact subset witness/cost labels. A fit must preserve event counts through actual runtime settlement, with independent synthetic layouts, true returns, counterflow and continuous occupied negatives. No real fitting or selection.",
+  "limits": "Privileged hindsight subset enumeration and approximate bbox actor credit on one consumed fold. Per-role endpoint witnesses are not settled events; 52 unassigned is not event FP. Three selected links come from two families only. No independent test of learnability, true returns, or real optics. Retire conditional classifier and test; source at 8b48291d for historical replay. Frontier freeze binds that historical source and was verified before retirement. 04:50:46 catalog 293 background recordings at 2 FPS, zero high-rate audits. No production or real accuracy change."
+}
