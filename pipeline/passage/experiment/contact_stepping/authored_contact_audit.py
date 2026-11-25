@@ -1,12 +1,10 @@
 """Compare native ASF/AMC and retargeted foot landmarks; not a sole-slip gate."""
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 import numpy as np
@@ -100,55 +98,7 @@ def worker(spec_path):
     (spec_path.parent/'landmarks.json').write_text(json.dumps(rows),encoding='utf-8')
 
 
-def main():
-    from pipeline.passage.training.rendered_observation import discover_blender
-
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--freeze',type=Path,required=True)
-    p.add_argument('--result',type=Path,required=True)
-    args = p.parse_args()
-    f = json.loads(args.freeze.read_bytes())
-    for path,digest in f['bindings']['files'].items():
-        if sha(path)!=digest:
-            raise ValueError(f'bound input changed: {path}')
-    prior = json.loads(Path(f['prior_result']).read_bytes())
-    reference = json.loads(Path(f['prior_frames']).read_bytes())
-    frames = [r['frame'] for r in reference]
-    offset = prior['arms'][0]['offset_m']
-    source = source_landmarks(Path(f['asf']),Path(f['amc']),frames,prior['root_scale'],offset)
-    out = Path(f['output'])
-    out.mkdir(parents=True,exist_ok=False)
-    spec = out/'spec.json'
-    spec.write_text(json.dumps(dict(glb=str(Path(f['glb']).resolve()),frames=frames,offset=offset)),encoding='utf-8')
-    subprocess.run([str(discover_blender()),'-b','--factory-startup','--python-exit-code','1','--python',str(Path(__file__)),'--','--worker',str(spec)],check=True)
-    rows = json.loads((out/'landmarks.json').read_bytes())
-    if [r['frame'] for r in rows]!=frames or any(np.linalg.norm(np.array(r['root'])-old['root'])>1e-6 or any(np.linalg.norm(np.array(r['feet'][s][0])-old['feet'][s])>1e-6 for s in 'lr') for r,old in zip(rows,reference,strict=True)):
-        raise ValueError('replayed evaluated root or ankle differs')
-    target = {s:np.array([r['feet'][s] for r in rows]) for s in 'lr'}
-    if not all(np.isfinite(a).all() for a in [*source.values(),*target.values()]):
-        raise ValueError('nonfinite landmark')
-    windows = []
-    quiet = []
-    for side in 'lr':
-        for index,landmark in enumerate(('ankle','ball','toe')):
-            a,b = source[side][:,index],target[side][:,index]
-            for lo,hi in f['review_windows']:
-                sl = slice(frames.index(lo),frames.index(hi)+1)
-                windows.append(dict(side=side,landmark=landmark,frames=[lo,hi],source=measure(a[sl]),target=measure(b[sl])))
-            # Candidate low-motion windows are selected only on source landmarks.
-            # They are not inferred physical ground contact or sole constraints.
-            stable = (np.linalg.norm(np.diff(a,axis=0),axis=1)*60<=.15) & (a[:-1,2]<=np.quantile(a[:,2],.4)) & (a[1:,2]<=np.quantile(a[:,2],.4))
-            indices = np.flatnonzero(stable)
-            for run in np.split(indices,np.where(np.diff(indices)!=1)[0]+1):
-                if len(run)>=6:
-                    lo,hi = int(run[0]),int(run[-1])+1
-                    quiet.append(dict(side=side,landmark=landmark,frames=[frames[lo],frames[hi]],source=measure(a[lo:hi+1]),target=measure(b[lo:hi+1])))
-    payload = dict(kind='passage_authored_contact_landmarks_audit',bindings=dict(helper_sha256=sha(__file__),freeze_sha256=sha(args.freeze)),decision='landmarks_diagnostic_only',frames=len(frames),replayed_root_and_ankles=True,landmark_rows_sha256=sha(out/'landmarks.json'),review_windows=windows,source_low_motion_windows=quiet,limits='Landmarks are joint endpoints, not mesh sole vertices or contact labels. Body proportions differ. Original ASF/AMC reconstruction is limited to the bound XYZ source; no transfer or qualification decision.')
-    args.result.write_bytes((json.dumps(payload,indent=2)+'\n').encode())
-
-
 if __name__=='__main__':
-    if '--worker' in sys.argv:
-        worker(Path(sys.argv[sys.argv.index('--worker')+1]))
-    else:
-        main()
+    if '--worker' not in sys.argv:
+        raise SystemExit('Use --worker SPEC after Blender --')
+    worker(Path(sys.argv[sys.argv.index('--worker')+1]))
