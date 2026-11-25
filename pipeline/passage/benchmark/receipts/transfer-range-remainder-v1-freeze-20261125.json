@@ -1,0 +1,389 @@
+{
+  "kind": "passage_transfer_range_remainder_v1_freeze",
+  "date": "2026-11-25",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/range_remainder.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/range-remainder-v1/result.json",
+  "role_result": "pipeline/passage/experiment/role_run_conservation/output/v2.json",
+  "plan": "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json",
+  "bearing_v1": "pipeline/passage/experiment/bearing_history/output/v1.json",
+  "bearing_v2": "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json",
+  "prior_result": "pipeline/passage/experiment/transfer_feasibility/output/range-anchor-v1/result.json",
+  "count_result": "pipeline/passage/experiment/transfer_feasibility/output/count-v1/result.json",
+  "bindings": {
+    "helper_sha256": "323c4365df436e11536170b0ae86fdadb4dcd96e93db09cabd9e7001f6c36eab",
+    "files": {
+      "pipeline/passage/experiment/role_run_conservation/output/v2.json": "ed15d1f934cb9ddb194cbb281f32ec27155fd0c8c68c3e8e41326c4cb62567cd",
+      "pipeline/passage/experiment/joint_diverse_curriculum/output/plan.json": "90da970a425393166ada4be7f3ba071ec57143e14b14437673811e3a77fd20ca",
+      "pipeline/passage/experiment/bearing_history/output/v1.json": "78121446b63a01b195afd1156236dbd05a769fc3cd2b3e665bbe7938d48738e0",
+      "pipeline/passage/experiment/bearing_history/output/remainder-v2/result.json": "eb1ae5ad8be1d3abb69f739dd158e8d0b8393a978e3d4c6cc50514a7cac9a9d6",
+      "pipeline/passage/experiment/transfer_feasibility/output/range-anchor-v1/result.json": "faa86797a6c8f6c39eeb7e1b7e3ae1329960e891dc3dd908647223f3c1fa3f68",
+      "pipeline/passage/experiment/transfer_feasibility/output/count-v1/result.json": "48861ba67d3a60309b54f45fc61d8a05550c34165a9444d0435932d81ac56a4c",
+      "pipeline/passage/benchmark/receipts/transfer-range-anchor-v1-freeze-20261125.json": "d1d23021a513319bd10853a2fdd73d46f641d1f1b6ecf977e45b235faa6c7853",
+      "pipeline/passage/benchmark/receipts/transfer-range-anchor-v1-result-20261125.json": "367f40e991fe15401934284c7398c5baccf58dfa9d76a105170a321916f584f8",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-count-v1-freeze-20261125.json": "b10b19c758eb363382528f086fa97c1b1fafb3219ca2bf80d1813d6b62044b95",
+      "pipeline/passage/benchmark/receipts/transfer-feasibility-count-v1-result-20261125.json": "66b2a9c7d02b51e987560c060f61816e2326db8eafcf6921b139ec9dea75db7e",
+      "pipeline/passage/experiment/transfer_feasibility/range_trial.py": "9e9bc03b47ca9baca2d1a7d7f8821c60fca18c0e3398a0e6301083fb016483d6",
+      "pipeline/passage/experiment/transfer_feasibility/probe.py": "901bf0061164f0446b637b55b7c92afaeb9d20e4e63764954fbf486f86cee229",
+      "pipeline/passage/experiment/transfer_feasibility/tube_bound.py": "3e5be092b27f538e8d70d9b33599163dc8e8fc14706f05ce23406542e7740559",
+      "pipeline/passage/experiment/transfer_feasibility/count_bound.py": "f082ca641a625529be2a6cf35024114c8bc5f3f98c9b3f19266494f380bbb003",
+      "pipeline/passage/experiment/transfer_feasibility/test_range_remainder.py": "822b18fa8669543923c33db45bff3e8937076bd68c2475673fc56332725891c8",
+      "pipeline/passage/experiment/transfer_feasibility/test_range_trial.py": "7ce3d0930d1b2ea33e9e1f1d94e50069a2981ad88fb4121da807ad788d7a7567",
+      "pipeline/passage/training/classroom_scene.py": "0c84c98e6fff5854af26248fc7cd7792e67303680436d0563a6973b38ea7b52d",
+      "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+      "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+      "pipeline/passage/training/source_binding.py": "061ea9a3603edd8deecbc716569bbbdcd7c9c82cfd2fdb7bcf409fc8a00c4a8c",
+      "pipeline/passage/experiment/joint_diverse_curriculum/acquire.py": "1331af3ef3853c4f115d2e63c58a09d0c09c341ac074ddd61183c90227a6a04a",
+      "pipeline/passage/experiment/joint_diverse_curriculum/compact_control.py": "2d3367b0f34c9567283bbc9333691c1f219802fc9da0e2a6c02298ece090ae76"
+    }
+  },
+  "cases": [
+    [
+      "train-00",
+      "retreat"
+    ],
+    [
+      "train-00",
+      "counterflow"
+    ],
+    [
+      "train-01",
+      "positive"
+    ],
+    [
+      "train-01",
+      "retreat"
+    ],
+    [
+      "train-01",
+      "counterflow"
+    ],
+    [
+      "train-02",
+      "positive"
+    ],
+    [
+      "train-02",
+      "retreat"
+    ],
+    [
+      "train-02",
+      "counterflow"
+    ],
+    [
+      "train-03",
+      "positive"
+    ],
+    [
+      "train-03",
+      "retreat"
+    ],
+    [
+      "train-03",
+      "counterflow"
+    ],
+    [
+      "train-04",
+      "retreat"
+    ],
+    [
+      "train-04",
+      "counterflow"
+    ],
+    [
+      "train-05",
+      "positive"
+    ],
+    [
+      "train-05",
+      "counterflow"
+    ],
+    [
+      "train-06",
+      "positive"
+    ],
+    [
+      "train-06",
+      "retreat"
+    ],
+    [
+      "train-06",
+      "counterflow"
+    ],
+    [
+      "train-07",
+      "positive"
+    ],
+    [
+      "train-07",
+      "retreat"
+    ],
+    [
+      "train-07",
+      "counterflow"
+    ],
+    [
+      "train-08",
+      "positive"
+    ],
+    [
+      "train-08",
+      "retreat"
+    ],
+    [
+      "train-08",
+      "counterflow"
+    ],
+    [
+      "train-09",
+      "positive"
+    ],
+    [
+      "train-09",
+      "retreat"
+    ],
+    [
+      "train-10",
+      "positive"
+    ],
+    [
+      "train-10",
+      "retreat"
+    ],
+    [
+      "train-10",
+      "counterflow"
+    ],
+    [
+      "train-11",
+      "positive"
+    ],
+    [
+      "train-11",
+      "retreat"
+    ],
+    [
+      "train-11",
+      "counterflow"
+    ],
+    [
+      "train-13",
+      "positive"
+    ],
+    [
+      "train-13",
+      "retreat"
+    ],
+    [
+      "train-13",
+      "counterflow"
+    ],
+    [
+      "train-14",
+      "positive"
+    ],
+    [
+      "train-14",
+      "retreat"
+    ],
+    [
+      "train-15",
+      "positive"
+    ],
+    [
+      "train-15",
+      "retreat"
+    ],
+    [
+      "train-15",
+      "counterflow"
+    ],
+    [
+      "train-16",
+      "positive"
+    ],
+    [
+      "train-16",
+      "retreat"
+    ],
+    [
+      "train-16",
+      "counterflow"
+    ],
+    [
+      "train-17",
+      "positive"
+    ],
+    [
+      "train-17",
+      "retreat"
+    ],
+    [
+      "train-17",
+      "counterflow"
+    ],
+    [
+      "train-18",
+      "positive"
+    ],
+    [
+      "train-18",
+      "retreat"
+    ],
+    [
+      "train-18",
+      "counterflow"
+    ],
+    [
+      "train-19",
+      "retreat"
+    ],
+    [
+      "train-20",
+      "positive"
+    ],
+    [
+      "train-20",
+      "retreat"
+    ],
+    [
+      "train-20",
+      "counterflow"
+    ],
+    [
+      "train-21",
+      "positive"
+    ],
+    [
+      "train-21",
+      "retreat"
+    ],
+    [
+      "train-21",
+      "counterflow"
+    ],
+    [
+      "train-22",
+      "positive"
+    ],
+    [
+      "train-22",
+      "retreat"
+    ],
+    [
+      "train-22",
+      "counterflow"
+    ],
+    [
+      "train-23",
+      "positive"
+    ],
+    [
+      "train-23",
+      "retreat"
+    ],
+    [
+      "train-23",
+      "counterflow"
+    ],
+    [
+      "train-25",
+      "positive"
+    ],
+    [
+      "train-25",
+      "retreat"
+    ],
+    [
+      "train-25",
+      "counterflow"
+    ],
+    [
+      "train-26",
+      "positive"
+    ],
+    [
+      "train-26",
+      "retreat"
+    ],
+    [
+      "train-26",
+      "counterflow"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-28",
+      "positive"
+    ],
+    [
+      "train-28",
+      "retreat"
+    ],
+    [
+      "train-28",
+      "counterflow"
+    ],
+    [
+      "train-30",
+      "positive"
+    ],
+    [
+      "train-30",
+      "retreat"
+    ],
+    [
+      "train-30",
+      "counterflow"
+    ],
+    [
+      "train-31",
+      "retreat"
+    ],
+    [
+      "train-31",
+      "counterflow"
+    ],
+    [
+      "train-negative-00",
+      "negative"
+    ],
+    [
+      "train-negative-01",
+      "negative"
+    ],
+    [
+      "train-negative-02",
+      "negative"
+    ],
+    [
+      "train-negative-03",
+      "negative"
+    ],
+    [
+      "train-negative-04",
+      "negative"
+    ],
+    [
+      "train-negative-05",
+      "negative"
+    ],
+    [
+      "train-negative-07",
+      "negative"
+    ]
+  ],
+  "scope": "85 other consumed training scenes, 128 crossings and 163 candidate edges. Disjoint from 19 prior deciding scenes. No fresh validation, real predictions, fitting or new rendering.",
+  "method": "Reuse range_trial.evaluate unchanged, same outermost privileged radial distance intervals +/-20cm, cached context, measured tube, incomplete-state hypotheses, grid, floor, speed, finite assignment and event matching. Compare prior exact-root and time-only scores on identical cases; combine previous 19 only when scope complete. Stop once remaining error budget exceeded.",
+  "gate": "Remainder >=126 TP, zero FP, <=2 FN; combined 104 scenes >=157 TP, zero FP, <=3 FN. Stop after any FP or cumulative FN>2. Report prefix counts only if early stop, not 104-scene results. If failed inspect incomplete vs absent paths and range support before fitting. If passed assess observable sparse range.",
+  "limits": [
+    "True root range is privileged synthetic evidence, not an available runtime signal. Outer observations may lie in a threshold band. No independent generalization, calibrated installed cameras, joint visibility, or articulated motion proof. Grid failure is not impossibility.",
+    "Cached full context contains the endpoint windows, not all intervening frames. Range annuli intersect an imperfect measured tube, so true root need not be present in the lattice. No genuine-return qualification.",
+    "Previously consumed data, ideal grouping, same synthetic optical family. No independent generalization or real accuracy claim."
+  ]
+}
