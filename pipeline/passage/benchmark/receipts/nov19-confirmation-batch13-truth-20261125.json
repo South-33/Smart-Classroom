@@ -1,0 +1,109 @@
+{
+  "kind": "passage_nov19_confirmation_batch13_truth",
+  "date": "2026-11-25",
+  "decision": "reserve_bounded_quiet_and_group_passby_negatives",
+  "selection": "Next two chronological geometry-present Nov 19 recordings from frozen clock cohort. No event prediction/activity selection.",
+  "reviewer_model": "gemini-3.8-flash-medium",
+  "adjudication_helper_sha256": "96b0a114ad1bc93971e492b7e6a32ac43fc37de8809987731b0fd34224e0ca69",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov19_confirmation_batch13_20261125.json",
+  "manifest_sha256": "7992b68baf63a718b89fc657eba071dfc18c9e6825f1193b2442ee1755202c82",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "c7114dcf218c2199d75592ca1cde555f5db435e869d956729df2fb0ecd2fb6ac",
+  "sessions": [
+    {
+      "session": "20261119_163200_b3f094aa",
+      "review_sha256": "fedfdbf023e2aa40b46c4e344bb893df3d6c022eb28c7de77ff3cc934df8e4c6",
+      "safe_inspection_sha256": "22049f4e1b14f63a88e3a3b0f58dfcf2af107c5ecc1f7201ea457cabc1046ef3",
+      "review_media_sha256": "6132ab0c2f0022e2bcbcbf63cd96b8f847b2cad6a3eb4d82e43fefcfcd3d5917",
+      "source_timing_sha256": "eed88c23a8cef9d333e00c7d3bedac756d7954e640e648a84a7534ac315721dd",
+      "source_frames": 4497,
+      "source_elapsed_seconds": 299.940507,
+      "inspected_source_frame_bounds": [
+        1,
+        4494
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 14.98963926202872,
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_163200_b3f094aa_blind.json",
+      "truth_sha256": "1da9e9adfbc90b4d738d88497c34daa0f19bde907c82daebfcc8310f4b9bab34",
+      "labeled_media_seconds": 299.6,
+      "recorded_timestamp_span_seconds": 299.72,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "951e4291eb1ff7f45c410bc204821e4dea8340a5a7f1211fc2df4cc6f6370b55",
+        "camera_B.samples.jsonl.gz": "2d477637bd403e59c3969f99539790ab85c7744dae3acaa6a8436975e585dfaa",
+        "report.json": "165fc921e1c3e51c3a420a092c1a9a5ad3bb1808aea08dafd2b745cbd78c7bdc"
+      },
+      "boundary_sheet_sha256": "ddc9a337ef5674d01450ce60e1849167e73fbaacd32fe8de9dc09d72eb02d6a6",
+      "calibrated_exposure_eligible": true
+    },
+    {
+      "session": "20261119_164717_70570121",
+      "review_sha256": "54be193a88585544b168a7b42f5f3c8fb93e8cecc1106fd96738ea1effb81d50",
+      "safe_inspection_sha256": "01b6f25d6097d71c899c8a261afef3048bc4e81b337c672ff9cc09249c89c6c9",
+      "review_media_sha256": "9737b27e054ea99f590a00001a6dc78020f18e7095a4379b7afd47a4c1f1499c",
+      "source_timing_sha256": "134553c3be2998b1c868c5c30d8c3eee6a88f7383558e59e1f173b4505e3a687",
+      "source_frames": 4496,
+      "source_elapsed_seconds": 299.837271,
+      "inspected_source_frame_bounds": [
+        1,
+        4494
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 6,
+      "minimum_measured_source_fps": 14.9914651537767,
+      "truth_path": "pipeline/passage/review/labels/passage_20261119_164717_70570121_blind.json",
+      "truth_sha256": "68eb156f9e2676de48e0221ece3d13853c75696ceae1f04d697ee245eb61377d",
+      "labeled_media_seconds": 299.6,
+      "recorded_timestamp_span_seconds": 299.775,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "1ae5132a45d247e06360064cfc642b2560ff9db94f62fa2ba695bdb4937a20e4",
+        "camera_B.samples.jsonl.gz": "f320e713ee1d9699213f6c80a33156cfcf2fc755ecd2542c2b201007ca559f0f",
+        "report.json": "3c125f358102dc614f9253a16c08e3b9068e4bf99acb14fccd0abc9d2d1aaa6b"
+      },
+      "boundary_sheet_sha256": "3980bf65c93bb1d9ccaa736097844b698fe1e763058dc49f3dcfb4c802eb0028",
+      "calibrated_exposure_eligible": true
+    }
+  ],
+  "totals": {
+    "sessions": 2,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 599.2
+  },
+  "observed_hard_negative_activity": [
+    {
+      "session": "20261119_164717_70570121",
+      "kind": "corridor_passby",
+      "start_frame": 699,
+      "end_frame": 774
+    },
+    {
+      "session": "20261119_164717_70570121",
+      "kind": "corridor_passby",
+      "start_frame": 796,
+      "end_frame": 905
+    },
+    {
+      "session": "20261119_164717_70570121",
+      "kind": "corridor_passby",
+      "start_frame": 2026,
+      "end_frame": 2128
+    },
+    {
+      "session": "20261119_164717_70570121",
+      "kind": "corridor_passby",
+      "start_frame": 2679,
+      "end_frame": 2739
+    },
+    {
+      "session": "20261119_164717_70570121",
+      "kind": "corridor_passby",
+      "start_frame": 3759,
+      "end_frame": 3826
+    }
+  ],
+  "limits": [
+    "Both independent reviews found no crossings; retain F1-4494 only in both, remaining boundary frames uncertified. First clip quiet; second reviewer reports six activity intervals, two touch at F860, merged for exposure (five disjoint intervals). Both source clocks consistent. Existing visual tracking overlays are not Passage event predictions. Quiet exposure is not targeted hard-negative exposure or attended day evidence."
+  ]
+}
