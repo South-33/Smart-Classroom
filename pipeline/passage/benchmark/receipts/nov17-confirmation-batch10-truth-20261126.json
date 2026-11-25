@@ -1,0 +1,59 @@
+{
+  "kind": "passage_blind_confirmation_truth_batch",
+  "date": "2026-11-26",
+  "decision": "saved_and_verified",
+  "selection": "Previously frozen Nov17 confirmation queue; original source readiness verified before reviewer, cached input hash bound before review; no predictions accessed.",
+  "geometry_receipt_sha256": "76ed6f934589165216d6d7e07fda6cbd9ccee860e717ecedaed791f38ab4a057",
+  "manifest_path": "pipeline/passage/review/labels/passage_nov17_confirmation_batch10_20261126.json",
+  "manifest_sha256": "d76fc3f77a0d0396e2df10210fc7acff465a35335ea2f66002f52038db0a0585",
+  "diagnostic_manifest_sha256": "65f8e2ab359bcd4a6cbfba94e0cd5d0e797b1e95db12b887de2f6071851067b8",
+  "save_decisions_sha256": "16e3093c872730aaa89607349cde0b5af3fbda629fdff6dd4b50b365a33c5d8e",
+  "sessions": [
+    {
+      "session": "20261117_163056_7740e81b",
+      "review_sha256": "8703d1292254c01587d68c7162298aae4c04ddc4ec5b1b9fe9422ae466c131a5",
+      "safe_inspection_sha256": "63b2c63e5a67a4bdf9126ff3434f50c23ca85c07d383834c895ecf5bbbec2afe",
+      "review_media_sha256": "388c1b624380b5562c4b2fbf0ec2d12af9d13b3ed2ff1d3228b8baaafc7fe362",
+      "source_timing_sha256": "3b35c095c965d8c996a127628c1031ccfe1a5c4e3e9f58a9eea237e97ef8e426",
+      "source_frames": 4499,
+      "source_elapsed_seconds": 299.872482,
+      "inspected_source_frame_bounds": [
+        1,
+        4498
+      ],
+      "truth_crossings": 0,
+      "nontraversal_review_intervals": 0,
+      "minimum_measured_source_fps": 14.999709109687496,
+      "truth_path": "pipeline/passage/review/labels/passage_20261117_163056_7740e81b_blind.json",
+      "truth_sha256": "636ece7705327d3c0ac19e6fa20e571062ac1add583090c75f781fda6e3a591f",
+      "labeled_media_seconds": 299.866666,
+      "recorded_timestamp_span_seconds": 299.853,
+      "observation_sha256": {
+        "camera_A.samples.jsonl.gz": "8920329f0058a2c4ee5f6b2a94334dfd88dc7f30f0e1ae034d3ac69542762745",
+        "camera_B.samples.jsonl.gz": "487967190695f139bfd758e31fb913d6b9b55e6ca2e7bdbe8789f71b6ff59fac",
+        "report.json": "34a3177b1ec51e6aa660e3238847623eb90c8dc4f36fc47e1d429bb9298cb08b"
+      }
+    }
+  ],
+  "totals": {
+    "sessions": 1,
+    "truth_crossings": 0,
+    "labeled_media_seconds": 299.866666
+  },
+  "independent_review": {
+    "manifest_path": "pipeline/passage/review/output/blind-20261124/nov17-retry2-20261126-manifest.json",
+    "manifest_sha256": "8877382c815cdf52fba79f4544555495a30bf8c62d27cc9fd25f99d4cf957081",
+    "receipt_path": "pipeline/passage/review/output/blind-20261124/nov17-retry3-20261126/20261117_163056_7740e81b/receipt.json",
+    "receipt_sha256": "5adab543dac9ad50b24aad8533ceb262e710b59206ffc4cbb1c9d833fc0cd07a",
+    "native_video_calls": 2,
+    "wall_seconds": 71.57419949999894,
+    "events_sha256": "e143d259a8193f475be33389f4c49facd6b6bfd3f9319644d9929ef3ef71250b",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "coverage": {
+    "new_crossings": 0,
+    "hard_negative_activity_minutes": 0,
+    "confirmed_attended_days": 0
+  },
+  "limits": "Only F1?4498 certified, unreviewed edge frame excluded. Quiet visible footage, no hard-negative activity, no school attendance evidence. Normal geometry is not proof of unseen traffic absence. No predictions opened, no candidate scored. Existing source-status preflight does not guarantee retention."
+}
