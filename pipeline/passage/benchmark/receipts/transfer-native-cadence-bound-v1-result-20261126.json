@@ -1,0 +1,419 @@
+{
+  "kind": "passage_native_cadence_bound_v1_result",
+  "date": "2026-11-26",
+  "decision": "native_cadence_bound_reject",
+  "reason": "Six matched consumed physical specs reconstructed at native16Hz, every common authored root/heading/path distance and metadata equal, event times within .000001ms. Historical dependency check exposed the old NLA animation worker rather than the corrected direct-action renderer. All 104 historical training manifests declare the previously rejected NLA evaluation, 414 actor-scene instances; old results are reproducible on their frozen inputs but not qualified evidence of natural motion. Corrected render and mask acquisition completed on six scenes, historical shared pixels differ substantially; both cadence arms use the same corrected native RGB and predicted masks at even anchors. Corrected decimation8/native16 faithful and measured bilateral support both 0/6 difficult crossings; retreat 1/2->2/2 measured, zero same-sign false evidence. Other actor measured phases 1/6->5/6, but this does not recover target crossings. All twelve difficult phases have credited half-second mask windows at both rates; nine fail survival and only three faithful at each rate, faithful correct sign 0->2 phases. Reject persistent point tracking for this bottleneck; no cutoff sweep or fit. Historical source change is not a clean ablation of pose correction; cadence comparison is controlled by exact shared samples.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-cadence-bound-v1-freeze-20261126.json",
+  "freeze_sha256": "cf99dd5f1b07ef46f8eece67b6f3c16ebd83b4aec2b03f2337c1e4c821cfad3a",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/result.json",
+  "result_sha256": "1ba64127bf12f16d4edddd2812fcbc9125492ac39b4408e7c68227322e128493",
+  "helper_revision": "efc63f7fca4a90a50fb41a8bf3c574583436166e",
+  "helper_sha256": "7185d8228194894f04aed44da0cc9d63cb365b4ba09dec58efca5e59f2c2b8b5",
+  "summary": {
+    "scenes": 6,
+    "matched_scenes": 6,
+    "focus": 6,
+    "retreats": 2,
+    "8": {
+      "faithful": 0,
+      "measured": 0,
+      "retreat": 1,
+      "retreat_same_sign": 0
+    },
+    "16": {
+      "faithful": 0,
+      "measured": 0,
+      "retreat": 2,
+      "retreat_same_sign": 0
+    }
+  },
+  "gate": {
+    "source": true,
+    "faithful": false,
+    "measured": false,
+    "retreat": true
+  },
+  "historical_renderer_census": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/historical-renderer-census.json",
+    "sha256": "b64c8d7cb7aeb5f5f39e0f62f108b367603db02a4331d8974e33a3f7226ecd1c",
+    "summary": {
+      "scenes": {
+        "keyframed_strip_time_on_world_frame": 104
+      },
+      "actors": {
+        "keyframed_strip_time_on_world_frame": 414
+      }
+    },
+    "old_renderer_sha256": "bad5cad9febb6b5b88374d29636c53ba4fbef53b3730704bcc52f85ca3d125d6",
+    "corrected_renderer_sha256": "d451e1f6e8b64b53033c66b55b2bcbd5d12b5cbbb27f8d796f01a3c5b6c8211d"
+  },
+  "historical_pixel_difference": {
+    "images": {
+      "frames": 1068,
+      "different_frames": 840,
+      "changed_values": 8489459,
+      "values": 328089600
+    },
+    "actor_masks": {
+      "frames": 3204,
+      "different_frames": 543,
+      "changed_values": 496606,
+      "values": 246067200
+    }
+  },
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/cadence-support-diagnosis.json",
+    "sha256": "cfcc3a4392191d021a9e9e0415e6b9bb35b311de508b3301d4accc0a83126df5",
+    "summary": {
+      "8": {
+        "survival": 9,
+        "mask_window_available": 12,
+        "faithful_correct_sign": 0,
+        "faithful": 3
+      },
+      "16": {
+        "survival": 9,
+        "mask_window_available": 12,
+        "faithful_correct_sign": 2,
+        "faithful": 3
+      }
+    },
+    "method": "Post-result audit of the twelve focus actor phases on both corrected sampling arms, using the same fixed even-start 500ms sign windows. Verify new source and frozen mask credit; record owner mask endpoint availability with >=3/5 or >=5/9 samples, and classify earliest point-trajectory failure from saved rows. Native odd-only anchor windows not considered. Availability is privileged, not physical motion estimate. No threshold change or fit."
+  },
+  "corrected_sources": [
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/positive/render-spec.json",
+      "spec_sha256": "6a89d975f17828fd8f7f4b1c97eb7f20a6758757861bfd5bf2e4a4c1bc94e910",
+      "source_sha256": "23a846f0aeaff1c9a8f3f5bb5d4b712e5049974892aea93093b5981970b9a961",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/25b095ff34eaa78c542a5adac2fad1be1be9791c0d296c7ec1ad620ccf62bf8f.npz",
+      "observation_sha256": "62c99559e2062eb6c4f0fb9a995c26bbf17ae061835778b2929bc8ddfb0d8484",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/1b8a63f6856069880203a123ceb20011c7c245e3a04e08e0c0e950214ea59189.json",
+      "audit_sha256": "ded41643371c2fdd84d5428f8a647695f434e8db5ff701b9959eb81299bfb073",
+      "physical": {
+        "max_root_xy_error_m": 3.337663855990336e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 6004.236062
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 6129.236069
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 4,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 1416,
+        "visible_actor_camera_frames": 321,
+        "edge_clipped_visible_instances": 321,
+        "foreground_pixels": 977999,
+        "decoded_visible_mask_sha256": "49adf363a30439707b925ddc7caa2c945c53747e9ec35b667c448a30d0597969"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 120,
+          "changed_values": 1331386,
+          "values": 54681600,
+          "max_difference": 177
+        },
+        "actor_masks": {
+          "frames": 712,
+          "different_frames": 92,
+          "changed_values": 65125,
+          "values": 54681600,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/retreat/render-spec.json",
+      "spec_sha256": "5023708e7f97cc2fb97b56c434b7f8a8c7088374b932d64365faeb3197fc4c11",
+      "source_sha256": "e56179acb8cbaa4cf2e1e7bef2e0e0116acb2e6a8d970dcb99253a02da2c30b5",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/0c511c6b380b7395d40f1a63d1664e6dde7532f4d4ad9a03803e0f07362439a9.npz",
+      "observation_sha256": "7d70a8685074c99f14bef72fd34e17f6f75d2119a2c483f45ddd3c54e4513a0e",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/f1fefccd7decde7242dba257310ef33658c31f373df44cb712a7d592deb615fc.json",
+      "audit_sha256": "e02e5e2ec570c109456ff5042d77048f9f1448ea9d27263df64e6556f389704c",
+      "physical": {
+        "max_root_xy_error_m": 3.337663855990336e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 6004.236062
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 4,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 1416,
+        "visible_actor_camera_frames": 319,
+        "edge_clipped_visible_instances": 319,
+        "foreground_pixels": 865772,
+        "decoded_visible_mask_sha256": "b16c2179ea05cf51d3568dd0433a551139b6985e8a502f27cb0474ca482e1d91"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 143,
+          "changed_values": 1205135,
+          "values": 54681600,
+          "max_difference": 177
+        },
+        "actor_masks": {
+          "frames": 712,
+          "different_frames": 91,
+          "changed_values": 61008,
+          "values": 54681600,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/counterflow/render-spec.json",
+      "spec_sha256": "c4c6c1480f40b40c6c6c8966ac3d96292eb376dc891680aa68b29c0d5f34f9ec",
+      "source_sha256": "dd3dbc12730340a48649a3954b0a55d81df896ea516870f062025e3c83e5a067",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/ddfddd894ca84a01d7a01acf8919382778982dc103a98f3948b91703cd4c5c3c.npz",
+      "observation_sha256": "83829cb84daad283c2bdcf1e4cbd3955a381024a77ac116d7d94715f55290c04",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/e8bc889f6f0b9db8726a82cc08bb2f3f9596b53b94f511fc6ccf2ed395760e5c.json",
+      "audit_sha256": "6c0a4cf5f65f61688b20f7679e1e1cb1be7b2550cb6bec7b7333c0c7ad201f3e",
+      "physical": {
+        "max_root_xy_error_m": 3.337663855990336e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 6004.236062
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 6129.236062
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 4,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 1416,
+        "visible_actor_camera_frames": 321,
+        "edge_clipped_visible_instances": 321,
+        "foreground_pixels": 1006437,
+        "decoded_visible_mask_sha256": "505b94fd58a98d5058f931dc7a2a57d9cabff6eb302d0aaa2c80879a1e5d66b5"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 143,
+          "changed_values": 1125905,
+          "values": 54681600,
+          "max_difference": 179
+        },
+        "actor_masks": {
+          "frames": 712,
+          "different_frames": 86,
+          "changed_values": 55802,
+          "values": 54681600,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/positive/render-spec.json",
+      "spec_sha256": "5841ee2f676cde23c0879924fc2aaa76d3ff72ab0b8985c4d86c0caa1b7299f6",
+      "source_sha256": "38a55bd3e9b880d03fe5036c61cd683e981bddf273112d23d9c16bd30aeda6f7",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/132620a1fdc479f8ae90f1e5f8d052f60c3670f240158ebb219fb7d5674d1c25.npz",
+      "observation_sha256": "0e4d9f011d36d0d1b653f08d56c74eb26516066f500059c9e559cf728da2ec98",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/30cc3e8a1f56639f0a3fd9ec7965c0bc6051f54965c667fb52db24b9ff935e27.json",
+      "audit_sha256": "8130fad39878dc89763add789fde2d99f0af62e673d9d87ba0540bd6515c811e",
+      "physical": {
+        "max_root_xy_error_m": 1.3453624061035485e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4877.087868
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 6377.08787
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 708,
+        "visible_actor_camera_frames": 324,
+        "edge_clipped_visible_instances": 313,
+        "foreground_pixels": 1209665,
+        "decoded_visible_mask_sha256": "2bb3ff7fc585aa6cf17748681bb229d71420b5ac9c2e481854c6ed9cf344cb0d"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 145,
+          "changed_values": 1342328,
+          "values": 54681600,
+          "max_difference": 185
+        },
+        "actor_masks": {
+          "frames": 356,
+          "different_frames": 88,
+          "changed_values": 92416,
+          "values": 27340800,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/retreat/render-spec.json",
+      "spec_sha256": "7a64351799a93f81405bbdd923797d0b313b007db7b14a1b733b23a612d25a0a",
+      "source_sha256": "96a8c6529953123a9fd0def9ce0355a6d4ba2e0f245074cbab00c39c5bb8f478",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/786ad29d7eb4590cede9c5123bb2cba36965328be281bf7de872881a25546e0b.npz",
+      "observation_sha256": "c7dafe01c98ac6a464814fe360d5d9a4800947035bdc8c05eb670a154abb9834",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/2c8b6778f6963298946a487e550a9965fc506d1dbc27af0907dd4d7826871189.json",
+      "audit_sha256": "10802265b8b825c4b95ac91db33bf72208e142473a4aa51570e7e7cb389c2a21",
+      "physical": {
+        "max_root_xy_error_m": 1.3453624061035485e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4877.087868
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 708,
+        "visible_actor_camera_frames": 328,
+        "edge_clipped_visible_instances": 328,
+        "foreground_pixels": 1370583,
+        "decoded_visible_mask_sha256": "d4d1ad7dc41e88e17ae58735a5d33c52a80cd3bf9ee9b1cebb19dea29b93431a"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 145,
+          "changed_values": 1727565,
+          "values": 54681600,
+          "max_difference": 182
+        },
+        "actor_masks": {
+          "frames": 356,
+          "different_frames": 90,
+          "changed_values": 115757,
+          "values": 27340800,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/counterflow/render-spec.json",
+      "spec_sha256": "f4e8a0b9ca2d47fd744629fec6dafe96ad4995b9cfd43cb86581df828f6b2191",
+      "source_sha256": "898f13d29265096ee5f47fafef61de010ab33f2c289527ad9e55f1e0bae34af3",
+      "observation_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-observations/371c21444b6dfdf53842397bee1124904b414c4c9aa3f92a029135cd49ad58d0.npz",
+      "observation_sha256": "7b40efdd8482602a81b1424376b622a5036042f4194323fda35902027ad3b5da",
+      "audit_path": "D:/Project/SmartCampus2/pipeline/passage/benchmark/output/mask-audit-evidence/0273ec38050f7841d26b8ce9b41011c02baa7d0b7a87b76048df717606cadaed.json",
+      "audit_sha256": "efbdb8bb2ca9265d8188bbfbf4f91105fdc1d0d9adbdf4f0948c7f6aa5ed337c",
+      "physical": {
+        "max_root_xy_error_m": 1.7262676506051592e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 4877.087868
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 6377.08787
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 177,
+        "paired_rgb_frames": 354,
+        "actor_mask_files": 708,
+        "visible_actor_camera_frames": 322,
+        "edge_clipped_visible_instances": 320,
+        "foreground_pixels": 1135726,
+        "decoded_visible_mask_sha256": "3c97cafc621489b9b2eba669f0a02bca6d09ca0db4aa4f1dd2eb7f7f942b08a6"
+      },
+      "historical_pixel_comparison": {
+        "images": {
+          "frames": 178,
+          "different_frames": 144,
+          "changed_values": 1757140,
+          "values": 54681600,
+          "max_difference": 182
+        },
+        "actor_masks": {
+          "frames": 356,
+          "different_frames": 96,
+          "changed_values": 106498,
+          "values": 27340800,
+          "max_difference": 255
+        }
+      },
+      "requested_pose_equal": false
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 157,
+    "focused_tests": 1,
+    "new_scene_source_and_observation_audit_verified": 6
+  },
+  "next_action": "Do not train on or expand the old NLA motion source as if physically qualified, and stop persistent point trajectories at 8/16Hz. All 12 deciding phases retain corrected mask windows: test a genuinely nonpersistent local temporal representation from a single instance anchor and its image/mask neighborhood, with anonymous per-frame foreground evidence and explicit uncertainty when another instance occludes the anchor. First cheap capacity/ambiguity preflight on these six source-bound corrected scenes and matched controls, compare actual temporal cue against static anchor geometry/scale and exact-owner sign oracle, no point survival or required endpoint association, no cross-camera appearance, source/layout/absolute time or truth pivot as features. If the cue exists, qualify corrected direct-action training sources with independent layouts, credible turns/returns and continuous occupied negatives before a held-family temporal model; do not fit on these six post-result cases alone. If cue absent, use a distinct observable mechanism rather than tune point links. Preserve prior interval capacity as historical control, but requalify on corrected sources before interpreting gains. Require independent synthetic settled TP/FP/FN and frozen P065 real comparison, no production changes.",
+  "limits": "Targeted consumed physical specs only; not independent accuracy. New renderer is independently pose-qualified, not proof of realistic gait/turn contact. Historical renderer comparison confounded by rendering and detector reacquisition, not causal estimate of pose defect. Native16 is sensitivity, installed historical actual 14.89FPS not current guarantee. Decimated8 uses the native16 even-frame observations, not an independent 8Hz render or detector run. Privileged actor/pivot grouping used for phase diagnosis. Initial draft dependency check stopped before seal; changed design to use corrected native sequence before observing any new results. No training or settled event score. 07:33 catalog 457 background2FPS and ten15FPS non-audits, no eligible audits. No production change."
+}
