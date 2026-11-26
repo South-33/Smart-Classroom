@@ -1,0 +1,591 @@
+{
+  "kind": "passage_observable_height_field_v1_early_rejection",
+  "date": "2026-11-26",
+  "decision": "rejected_early_gate",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-observable-height-field-v1-freeze-20261126.json",
+  "freeze_sha256": "6fa8c5289dbc945c54be481bb8359ae4d399a872814ebaca39e1b6288e2f33d0",
+  "helper_revision": "5180db17756dcd87fa4aa0083e74d6b371487121",
+  "helper_sha256": "08e41e0e3a75f5f1ce702e364d13c2573a5b6c0fe42b545243d87694aa014574",
+  "bound_files": 317,
+  "scope": "Six consumed dense synthetic training scenes, reciprocal continuation-00/02 height-field fits. Fixed pooled correlated flow calibration from both training families, exact admission/side/run and exact-height-scaled flow held privileged. No external or real scenes.",
+  "checkpoint_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-height-field-v1/continuation-00.json",
+  "checkpoint_sha256": "a96191ad58966f81990534ca81c067b6c73676487ac8e7d46241e6c948ae27b9",
+  "model_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-height-field-v1/continuation-00.pt",
+  "model_sha256": "48bbccfa85e52984d82d19b865e35c9777fe208cd1b4ada52d470cb9c5b46f71",
+  "fold": {
+    "training_layout": "continuation-00",
+    "fit": {
+      "samples": 70522,
+      "losses": [
+        0.12034209562331216,
+        0.009819215684517458,
+        0.007460252574591445,
+        0.006377535855798995,
+        0.005949388983109569,
+        0.005543759811366058,
+        0.00521730266386299,
+        0.004945826534872673,
+        0.004849004687542831,
+        0.004562072449293168,
+        0.004431581285500788,
+        0.004303372086718489,
+        0.004182976872247211,
+        0.004079639752134789,
+        0.003964545198777684,
+        0.004003806364561726,
+        0.0037592788221778506,
+        0.003724225158447524,
+        0.0036196375442956955,
+        0.003565695494050894,
+        0.0034982791207758767,
+        0.003524062761017195,
+        0.0032544892157631683,
+        0.0031427262226884907,
+        0.0031358108424656677,
+        0.0030724249452745325,
+        0.0030136581279515107,
+        0.0029921155580382615,
+        0.0028708177380153297,
+        0.0028286360188953534,
+        0.0027994537874455124,
+        0.0029135884804980397,
+        0.002749102945923628,
+        0.0026842301646611204,
+        0.002675865471834738,
+        0.0026020703905009737,
+        0.002668685906622066,
+        0.0025046497171371286,
+        0.002572873360805296,
+        0.0025074658552826255
+      ]
+    },
+    "expansion": [
+      0.1229760065899889,
+      0.25089169957823193,
+      0.3158835354758122,
+      0.2978485302789325,
+      0.18999248778531744,
+      0.2705381042421319,
+      0.40031160569290586,
+      0.4230081731050101,
+      0.32922320851645054,
+      0.13346542333413386,
+      1e-05,
+      1e-05,
+      0.025892468664889912,
+      0.14239996016269135,
+      0.18799570915346148,
+      0.156919826564821
+    ],
+    "cases": [
+      {
+        "key": [
+          "continuation-02",
+          "negative"
+        ],
+        "height": {
+          "supported": 250,
+          "pixel_mae": 0.12213767942216718,
+          "pixel_p90": 0.31237267255783085,
+          "pixels": 37389
+        },
+        "exact": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 1.0000009999999993,
+            "objective": -8.124730285669841,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 325,
+            "root_coverage": 325,
+            "definite_side": 325,
+            "wrong_side": 0,
+            "median_area_m2": 0.24823382274927697,
+            "median_depth_error_m": 0.0634743933969597
+          }
+        },
+        "coarse": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                4
+              ],
+              [
+                2,
+                3,
+                1
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": false,
+            "margin": -0.0016046930868967024,
+            "objective": -8.933966088719874,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 325,
+            "root_coverage": 325,
+            "definite_side": 0,
+            "wrong_side": 0,
+            "median_area_m2": 4.340756537867868,
+            "median_depth_error_m": 1.5397982287702248
+          }
+        },
+        "learned": {
+          "score": {
+            "scored": false,
+            "reason": "unresolved_or_missing_capacity"
+          },
+          "target_supported": false,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 325,
+            "root_coverage": 182,
+            "definite_side": 237,
+            "wrong_side": 0,
+            "median_area_m2": 0.4586356048951925,
+            "median_depth_error_m": 0.4590471837531944
+          }
+        }
+      },
+      {
+        "key": [
+          "continuation-02",
+          "positive"
+        ],
+        "height": {
+          "supported": 117,
+          "pixel_mae": 0.16125184293000852,
+          "pixel_p90": 0.37630335688591005,
+          "pixels": 21237
+        },
+        "exact": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 2.661233249085303,
+            "objective": -10.64578697777495,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1000.0,
+                "hi_ms": 1125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  176,
+                  19
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1250.0,
+                "hi_ms": 1437.5,
+                "timestamp_ms": 1343.75,
+                "anchors": [
+                  180,
+                  28
+                ]
+              }
+            ]
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 177,
+            "root_coverage": 177,
+            "definite_side": 162,
+            "wrong_side": 0,
+            "median_area_m2": 0.23750091947541474,
+            "median_depth_error_m": 0.05969699946760687
+          }
+        },
+        "coarse": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 2.5354980496040174,
+            "objective": -11.476453283452209,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1000.0,
+                "hi_ms": 1125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  176,
+                  19
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1250.0,
+                "hi_ms": 1437.5,
+                "timestamp_ms": 1343.75,
+                "anchors": [
+                  180,
+                  28
+                ]
+              }
+            ]
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 177,
+            "root_coverage": 177,
+            "definite_side": 0,
+            "wrong_side": 0,
+            "median_area_m2": 2.07593463537308,
+            "median_depth_error_m": 0.6614264963355398
+          }
+        },
+        "learned": {
+          "score": {
+            "scored": false,
+            "reason": "unresolved_or_missing_capacity"
+          },
+          "target_supported": false,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 177,
+            "root_coverage": 96,
+            "definite_side": 110,
+            "wrong_side": 0,
+            "median_area_m2": 0.5347669246305853,
+            "median_depth_error_m": 0.4965628734566284
+          }
+        }
+      },
+      {
+        "key": [
+          "continuation-02",
+          "counterflow"
+        ],
+        "height": {
+          "supported": 99,
+          "pixel_mae": 0.15838814482350289,
+          "pixel_p90": 0.3524273931980134,
+          "pixels": 20954
+        },
+        "exact": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6,
+                7
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 3.7738467208089155,
+            "objective": -22.39812254934467,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 1937.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1968.75,
+                "anchors": [
+                  143,
+                  145
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 2000.0,
+                "hi_ms": 2062.5,
+                "timestamp_ms": 2031.25,
+                "anchors": [
+                  146,
+                  148
+                ]
+              }
+            ]
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 172,
+            "root_coverage": 172,
+            "definite_side": 149,
+            "wrong_side": 0,
+            "median_area_m2": 0.2214724262381797,
+            "median_depth_error_m": 0.062487253080958594
+          }
+        },
+        "coarse": {
+          "score": {
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6,
+                7
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 3.9372425608098958,
+            "objective": -22.577773718161453,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 1937.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1968.75,
+                "anchors": [
+                  143,
+                  145
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 2000.0,
+                "hi_ms": 2062.5,
+                "timestamp_ms": 2031.25,
+                "anchors": [
+                  146,
+                  148
+                ]
+              }
+            ]
+          },
+          "target_supported": true,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 172,
+            "root_coverage": 172,
+            "definite_side": 0,
+            "wrong_side": 0,
+            "median_area_m2": 1.9326893777230774,
+            "median_depth_error_m": 0.3576849052747988
+          }
+        },
+        "learned": {
+          "score": {
+            "scored": false,
+            "reason": "unresolved_or_missing_capacity"
+          },
+          "target_supported": false,
+          "unresolved": 0,
+          "geometry": {
+            "rows": 172,
+            "root_coverage": 121,
+            "definite_side": 89,
+            "wrong_side": 1,
+            "median_area_m2": 0.6131028783919885,
+            "median_depth_error_m": 0.3276610813458121
+          }
+        }
+      }
+    ]
+  },
+  "summary": {
+    "exact": {
+      "rows": 674,
+      "root_coverage": 674,
+      "definite_side": 636,
+      "wrong_side": 0,
+      "target_supported": 3,
+      "unresolved": 0,
+      "scored": 3,
+      "exact_partitions": 3,
+      "scores": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "coarse": {
+      "rows": 674,
+      "root_coverage": 674,
+      "definite_side": 0,
+      "wrong_side": 0,
+      "target_supported": 3,
+      "unresolved": 0,
+      "scored": 3,
+      "exact_partitions": 2,
+      "scores": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        }
+      }
+    },
+    "learned": {
+      "rows": 674,
+      "root_coverage": 399,
+      "definite_side": 436,
+      "wrong_side": 1,
+      "target_supported": 0,
+      "unresolved": 0,
+      "scored": 0,
+      "exact_partitions": 0,
+      "scores": null
+    }
+  },
+  "not_run": [
+    "reciprocal continuation-02 fit and continuation-00 evaluation"
+  ],
+  "verification": {
+    "focused_tests": 4,
+    "preflight": true,
+    "full_result": false,
+    "completed_folds": 1,
+    "case_arms": 9,
+    "exact_score_replays": 3,
+    "runner_exit": 1
+  },
+  "reason": "First held training family learned height regions cover399/674 true roots,0/3 correct covers feasible, no numerical unresolved paths. Exact height replays3/3 correct,4/0/0 both scores; coarse retains3/3 capacity and4/0/0 both, but wrong partition in cont02 negative. Learned MAE122-161mm and p90 312-376mm despite training loss .002507. Training directional expansion does not transfer. Stopped after first fold checkpoint because gate unreachable; no second fold or full result, not a claim of universal height impossibility.",
+  "next_action": "Keep passing dense correlated geometry control; do not fit another mask-only metric point or per-pixel regressor. Test semantic/anatomical relative body height with unknown common scale and physically shared trajectory evidence, first privileged training-only capacity; separately test side ambiguity under exact height. Genuine turns and continuous occupied negatives remain unqualified; no external or real transfer until observable evidence and independent settled synthetic P065 gate.",
+  "limits": "No qualified new turn source; prior contact/visual rejections retained. Exact admission, side, run membership, height-derived flow scale privileged. Training height envelope from prior training layouts. Prediction from geometry/masks only, not real imagery or appearance. No real/production claim."
+}
