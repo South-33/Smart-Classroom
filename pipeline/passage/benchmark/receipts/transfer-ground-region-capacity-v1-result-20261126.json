@@ -1,0 +1,299 @@
+{
+  "kind": "passage_ground_region_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_coarse_silhouette_ground_regions",
+  "raw_decision": "ground_region_diagnostic_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-ground-region-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "abf64655ee156f1ba65e047d90ea498b19177a43367d7acaa725dc880a81deda",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/ground-region-capacity-v1/result.json",
+  "result_sha256": "c01ee06a96ba8d4c6c6d0214c061deda361f65689a37a6e1afefa0bb158f7df7",
+  "helper_revision": "d6669bece1d019743b143b1f74eacd01ccb128ab",
+  "helper_sha256": "cda9d5182be4493b981882e124ea9872542727460d9cb18bb463e947df2f3329",
+  "bound_files": 207,
+  "scope": "18 existing training synthetic layouts/3804 canonical rows for one envelope calibration; six consumed held dense scenes/8 truth crossings/1225 original detector rows. Existing native16 masks and camera metadata, frozen single-point and relative measurements. No real footage or additional fit.",
+  "expansion": 0.3557231047147318,
+  "training": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "rows": 106,
+      "maximum": 0.2617276416039802
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "rows": 79,
+      "maximum": 0.26058325157803175
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "rows": 66,
+      "maximum": 0.3557231047147318
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "rows": 123,
+      "maximum": 0.2829891113944347
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "rows": 116,
+      "maximum": 0.2825908760388338
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "rows": 124,
+      "maximum": 0.22516398972319918
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "rows": 320,
+      "maximum": 0.2325976459087804
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "rows": 318,
+      "maximum": 0.2325976459087804
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "rows": 320,
+      "maximum": 0.2325976459087804
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "rows": 317,
+      "maximum": 0.26403608402192713
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "rows": 328,
+      "maximum": 0.2525938868024409
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "rows": 320,
+      "maximum": 0.2525938868024409
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "rows": 267,
+      "maximum": 0.2876130828618533
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "rows": 325,
+      "maximum": 0.2896611564451095
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "rows": 172,
+      "maximum": 0.2511340843994967
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "rows": 154,
+      "maximum": 0.23167199687310314
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "rows": 177,
+      "maximum": 0.33124548733773107
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "rows": 172,
+      "maximum": 0.20809717699649632
+    }
+  ],
+  "summary": {
+    "rows": 1180,
+    "row_cover": 1178,
+    "side_definite": 0,
+    "side_correct": 0,
+    "row_area_median": 3.459388467479446,
+    "exact_run": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "exact_relative": {
+      "runs": 37,
+      "strict": 37,
+      "infeasible": 0,
+      "true_anchor_covered": 36,
+      "missing_motion": 0,
+      "median_region_area": 0.668915294741382,
+      "center": {
+        "actor_interval125": {
+          "tp": 5,
+          "fp": 1,
+          "fn": 3
+        },
+        "midpoint500": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      },
+      "joint": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 3,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 1
+        }
+      }
+    },
+    "flow_estimated_depth": {
+      "runs": 37,
+      "strict": 34,
+      "infeasible": 0,
+      "true_anchor_covered": 24,
+      "missing_motion": 32,
+      "median_region_area": 0.7386644441664314,
+      "center": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 4,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 6,
+          "fp": 2,
+          "fn": 2
+        }
+      },
+      "joint": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 4
+        },
+        "midpoint500": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 2
+        }
+      }
+    }
+  },
+  "gate": {
+    "exact_relative_center": {
+      "truth": false,
+      "excess": true,
+      "negative": true,
+      "counterflow": false,
+      "strict": true
+    },
+    "exact_relative_joint": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false,
+      "strict": true
+    },
+    "flow_estimated_depth_center": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false,
+      "strict": false
+    },
+    "flow_estimated_depth_joint": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false,
+      "strict": false
+    }
+  },
+  "passing": [],
+  "objective": {
+    "exact_relative": {
+      "feasible": 57010,
+      "upper": 57049,
+      "bound_equal_scenes": 4,
+      "wrong_joins": 4
+    },
+    "flow_estimated_depth": {
+      "feasible": 44669,
+      "upper": 45589,
+      "bound_equal_scenes": 4,
+      "wrong_joins": 3
+    }
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "train_scenes": 18,
+    "held_scenes": 6,
+    "exact_settlement_parity": 6
+  },
+  "reason": "Train-only expansion .355723m; held1178/1180 roots covered but zero rows have definite physical side, median row region3.459m2. Exact relative37/37 strict feasible runs,36 true anchors supported, median .669m2; flow34/37 strict and24 true anchor support,32 missing motion fallbacks. Exact run point control8/0/0. Exact relative center/joint actor5/1/3 and4/3/4; midpoint6/0/2 and7/0/1. Estimated flow center/joint actor4/4/4 and4/2/4, midpoint6/2/2 and6/0/2. All standalone negatives zero. Exact-relative joint objective reaches independent-pair upper bound in four scenes, one positive wrong pairing even at bound equality; remaining positive one objective unit below bound. Thus solver optimization alone is not a credible fix for the frozen objective. Finite grid not exhaustive continuous capacity. No passing arm, no real claim.",
+  "next_action": "Test privileged metric visible surface-height information (coarse height bands vs exact height) with original masks and fixed run/region inference to isolate missing absolute depth evidence. Qualify Blender no-RGB replay against previous AOV/ray counts, preserve unknown pixels and body-offset uncertainty; no fitting or tuning on held. If coarse height evidence lacks sufficient region discrimination even with exact motion, test a stronger semantic/body shape measurement or direct event evidence rather than another region optimizer. If promising, learn/calibrate only on training layouts and evaluate independent turns/continuous negatives and settled P065 before frozen real.",
+  "limits": "Approximate ray support and training-max calibration, not a rigorous mesh inverse or installed camera calibration; exact root-side, admission and run boundaries privileged; region side evidence audited only, not used for held predictions. Region center is heuristic; finite lattice shared-anchor solver is not complete or exact except matching bound equality. No continuous motion or wall checks, source cohort consumed, genuine turning returns and continuous negatives unqualified. No real or production change."
+}
