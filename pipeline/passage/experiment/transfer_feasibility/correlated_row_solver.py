@@ -25,7 +25,9 @@ BOUND_GAP=.001
 CHECK=100
 
 
-def fit(geometry,target,weights,limits,design,bias_variance):
+def fit(geometry,target,weights,limits,design,bias_variance,*,bound_gap=BOUND_GAP):
+    if not np.isfinite(bound_gap) or bound_gap<=0:
+        raise ValueError('expected positive finite cost-bound tolerance')
     planes,rhs,polys,inner=geometry;n=len(polys)
     if any(not len(p) for p in polys):return dict(strict=False,reason='empty_row')
     reachable=polys[0]
@@ -76,7 +78,7 @@ def fit(geometry,target,weights,limits,design,bias_variance):
         best_lower=max(best_lower,lower)
         if best_upper is not None:
             if best_lower>best_upper+1e-7:raise ValueError('dual exceeds feasible cost')
-            if best_upper-best_lower<=BOUND_GAP:break
+            if best_upper-best_lower<=bound_gap:break
         # Residual balancing changes only the numerical augmented penalty.
         new=rho
         if primal>10*dual:new=min(1e4,2*rho)
@@ -91,7 +93,7 @@ def fit(geometry,target,weights,limits,design,bias_variance):
         feasible_iteration=upper_iteration,**stats)
 
 
-def evaluate(item,cal,coupled):
+def evaluate(item,cal,coupled,*,bound_gap=BOUND_GAP):
     e=item['e'];groups=e['groups'];rows=e['rows'];dt=e['dt']
     feasible={};paths=[];unresolved=0
     for path in pc.path_candidates(groups,rows,dt):
@@ -116,7 +118,7 @@ def evaluate(item,cal,coupled):
         for i,(d,t,_,support) in enumerate(edges):
             if d is not None and support:
                 for k in support:design[i,run_index[k]]=t/len(support)
-        r=fit(geometry,target,weights,limits,design,cal['bias'])
+        r=fit(geometry,target,weights,limits,design,cal['bias'],bound_gap=bound_gap)
         r['clock_seconds']=clock;paths.append(dict(path=path,**r))
         if r['strict']:feasible[path]=r
         elif r['reason']=='unresolved':unresolved+=1
@@ -127,6 +129,29 @@ def evaluate(item,cal,coupled):
         for p in pc.covers(len(groups),feasible)]
     return dict(key=e['key'],target=item['true'],target_supported=all(p in feasible for p in item['true']),
                 failed_segments=[],unresolved_paths=unresolved,paths=paths,partitions=partitions)
+
+
+def settle_certified(item,scale,cal,coupled,*,first_gap=.05):
+    """Cheaper fixed-calibration settlement, with the original fine fallback.
+
+    Accept a coarse solve only when the same conservative cover margin used
+    by the scientific gate certifies its winner against all alternatives.
+    Do not use this to fit a new reward or variance: coarse cost bounds can
+    change the calibration interval. No truth-derived score selects a pass.
+    """
+    if not np.isfinite(first_gap) or first_gap<BOUND_GAP:
+        raise ValueError('first gap must be at least the fine bound tolerance')
+    result=evaluate(item,scale,coupled,bound_gap=first_gap)
+    score=pc.settle(result,cal,item['e'])
+    certified=(score['scored'] and (score['margin'] is None or score['margin']>pc.COST_TOL))
+    first=dict(bound_gap=first_gap,unresolved=result['unresolved_paths'],
+               iterations=sum(p.get('iterations',0) for p in result['paths']),
+               scored=score['scored'],margin=score.get('margin'),certified=certified)
+    if certified:
+        return result,score,dict(first=first,refined=False)
+    result=evaluate(item,scale,coupled)
+    score=pc.settle(result,cal,item['e'])
+    return result,score,dict(first=first,refined=True)
 
 
 def run(path):

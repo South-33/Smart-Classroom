@@ -1,0 +1,457 @@
+{
+  "kind": "passage_correlated_solver_certificate_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_for_fixed_calibration_diagnostics",
+  "source_receipt": "pipeline/passage/benchmark/receipts/transfer-correlated-pooled-calibration-v1-result-20261126.json",
+  "source_receipt_sha256": "da1bae575257d5ff37e84e1e0109a79af84a36f2d789d66ca1a0ffc182d9d7aa",
+  "freeze_sha256": "3b21bdd7236bd93eabc1d10005c8345363d90c25c297f65f1e66711929636b05",
+  "raw_sha256": "2b2be18f90378621ecb5780ec89bc6f97f86370e356b09f0abc69fe98a01f464",
+  "trial_path": "pipeline/passage/experiment/transfer_feasibility/output/solver-workflow-trial/adaptive-result.json",
+  "trial_sha256": "a3c886254a9ddfdf44a24845fbb4381f8578fa121670ef4f0b51693687550f00",
+  "trial_script_sha256": "a387dfbff75b34a34fbbbbe453c1e3841fde63a9479cee5eed9b08741fa1211d",
+  "helper_sha256": "2a8b917782bdd024ae8a6187512e45d45a5659aacfbf382ea1a97bf50f0cf65d",
+  "test_sha256": "54c561c287024d8abcb79c59fa316026da38d7b9199a4706daad9f0b5820fd3a",
+  "summary": {
+    "baseline_s": 55.07664150002529,
+    "adaptive_s": 18.30855460005114,
+    "baseline_iterations": 706201,
+    "adaptive_iterations": 182002
+  },
+  "speedup": 3.00824629268503,
+  "rows": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "baseline_s": 13.946481099992525,
+      "adaptive_s": 3.6537313000008,
+      "baseline_iterations": 149400,
+      "adaptive_iterations": 28000,
+      "paths": 23,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 28000,
+          "scored": true,
+          "margin": 2.5906025546938416,
+          "certified": true
+        },
+        "refined": false
+      },
+      "baseline_margin": 2.70719963416672,
+      "adaptive_margin": 2.5906025546938416,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5906025546938416,
+        "objective": -11.01597200612986,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "baseline_s": 10.16543520000414,
+      "adaptive_s": 3.5018852000066545,
+      "baseline_iterations": 105900,
+      "adaptive_iterations": 28200,
+      "paths": 18,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 28200,
+          "scored": true,
+          "margin": 0.8922824983264128,
+          "certified": true
+        },
+        "refined": false
+      },
+      "baseline_margin": 1.0000010000060477,
+      "adaptive_margin": 0.8922824983264128,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8922824983264128,
+        "objective": -8.097245271196641,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "baseline_s": 10.744994700013194,
+      "adaptive_s": 1.359564299986232,
+      "baseline_iterations": 175700,
+      "adaptive_iterations": 14500,
+      "paths": 22,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 14500,
+          "scored": true,
+          "margin": 2.5884622990410264,
+          "certified": true
+        },
+        "refined": false
+      },
+      "baseline_margin": 2.7180195822928113,
+      "adaptive_margin": 2.5884622990410264,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5884622990410264,
+        "objective": 14.129306137970339,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1125.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 1218.75,
+            "anchors": [
+              176,
+              21
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "baseline_s": 5.110059700004058,
+      "adaptive_s": 6.979159800015623,
+      "baseline_iterations": 69801,
+      "adaptive_iterations": 83302,
+      "paths": 26,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 13501,
+          "scored": true,
+          "margin": -0.009367373511606658,
+          "certified": false
+        },
+        "refined": true
+      },
+      "baseline_margin": 0.14112971679771746,
+      "adaptive_margin": 0.14112971679771746,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.14112971679771746,
+        "objective": -14.628623768496286,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              121,
+              122
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "baseline_s": 3.440497300005518,
+      "adaptive_s": 1.1072303000255488,
+      "baseline_iterations": 46900,
+      "adaptive_iterations": 12400,
+      "paths": 12,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 12400,
+          "scored": true,
+          "margin": 2.571213084121281,
+          "certified": true
+        },
+        "refined": false
+      },
+      "baseline_margin": 2.661233249085303,
+      "adaptive_margin": 2.571213084121281,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.571213084121281,
+        "objective": -10.598400321047082,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1000.0,
+            "hi_ms": 1125.0,
+            "timestamp_ms": 1062.5,
+            "anchors": [
+              176,
+              19
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1343.75,
+            "anchors": [
+              180,
+              28
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "baseline_s": 11.669173500005854,
+      "adaptive_s": 1.7069837000162806,
+      "baseline_iterations": 158500,
+      "adaptive_iterations": 15600,
+      "paths": 35,
+      "refinement": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 15600,
+          "scored": true,
+          "margin": 3.6655666033708023,
+          "certified": true
+        },
+        "refined": false
+      },
+      "baseline_margin": 3.7738467208089155,
+      "adaptive_margin": 3.6655666033708023,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.6655666033708023,
+        "objective": -22.30609776072236,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              143,
+              145
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 2000.0,
+            "hi_ms": 2062.5,
+            "timestamp_ms": 2031.25,
+            "anchors": [
+              146,
+              148
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "verification": {
+    "focused_tests": 6,
+    "scene_count": 6,
+    "certified_partitions": 6,
+    "refined_scenes": 1,
+    "all_candidate_feasibility_and_cost_intervals_match": true,
+    "event_payload_parity": true,
+    "alternated_execution_order": true
+  },
+  "limits": "Six consumed training scenes, fixed pooled calibration and privileged geometry. Numerical bounds differ. No training, calibration, real score, or production change. Historical solver and test bytes remain in Git; do not inherit stale producer code hashes when constructing a new freeze. Use the exact historical revision for full historical input verification."
+}
