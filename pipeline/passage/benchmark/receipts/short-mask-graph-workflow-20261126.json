@@ -1,0 +1,396 @@
+{
+  "kind": "passage_short_mask_graph_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_packed_short_graph_for_new_diagnostics",
+  "reason": "Avoid full-mask unpack/zero-displacement warp and unused long edges in repeated short-clock single-observation association audits. Direct packed intersections plus cached row geometry preserve exact original scalar costs, strict reciprocal ties and reachability. Reuse one cost table for history and owner-link audits.",
+  "method": "Three paired timings per scene, alternating order, median per method per scene then sum. Original temporal_graph filtered to <=300ms plus original single-observation motion_groups.cost versus packed_costs; all cost dictionaries exactly equal each trial. Compare histories against observable_history.anonymous and <=125ms oracle partitions/capacity against original graph. CPU, OpenCV one thread. No source verification, causal tracking or inference time included in timing.",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/short_mask_graph.py",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/short-mask-graph-workflow-v1/result.json",
+  "result_sha256": "5db74d31f56e448a9db2dc107dcb1b66b7194de6737e47c4eceaeb5e02c403c6",
+  "verification": {
+    "focused_tests": 4,
+    "exact_cost_parity": true,
+    "history_parity": true,
+    "partition_parity": true
+  },
+  "limits": "Only the single-observation zero-displacement cost and <=300ms graph; no replacement of multi-observation velocity tracking, long-horizon graph or previously frozen helper. No persistent cross-scene cache. Timing on Laptop, not end-to-end acceleration or production FPS.",
+  "scope": "all12 dense consumed native16 scenes; exact cost/edge/extent/125ms partition parity",
+  "numpy": "2.5.4",
+  "opencv": "5.0.0",
+  "cohort": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "helper_sha256": "a0f8d58636879f23e1f43a9178718de08fc01ce0fbc26af58f1d814acadd1971",
+  "reference_sha256": "adc495ec21e8515ce9f30d35d2824e559cd947d96b50664ca6767de3fa8c144e",
+  "summary": {
+    "frames": 2072,
+    "rows": 2544,
+    "edges": 18743,
+    "ref_seconds": 2.390084800106706,
+    "packed_seconds": 0.2827545999607537,
+    "matched": 15,
+    "maximum_all": 20,
+    "speedup": 8.452859123913278
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "frames": 258,
+      "rows": 278,
+      "edges": 2006,
+      "ref_seconds": 0.2572474000044167,
+      "packed_seconds": 0.03270630000042729,
+      "ref_trials": [
+        0.24929259999771602,
+        0.2572474000044167,
+        0.2946158999984618
+      ],
+      "packed_trials": [
+        0.03270630000042729,
+        0.032396099995821714,
+        0.03654080000706017
+      ],
+      "history_edge_counts": {
+        "causal": 272,
+        "all_125": 555,
+        "reciprocal_125": 538,
+        "all_300": 1092,
+        "reciprocal_300": 1054
+      },
+      "matched": 0,
+      "maximum_all": 1
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "frames": 258,
+      "rows": 286,
+      "edges": 2036,
+      "ref_seconds": 0.26484990000608377,
+      "packed_seconds": 0.03346639999654144,
+      "ref_trials": [
+        0.2471990000049118,
+        0.26484990000608377,
+        0.27590170002076775
+      ],
+      "packed_trials": [
+        0.03346639999654144,
+        0.03358790001948364,
+        0.029043599992292002
+      ],
+      "history_edge_counts": {
+        "causal": 281,
+        "all_125": 561,
+        "reciprocal_125": 556,
+        "all_300": 1104,
+        "reciprocal_300": 1089
+      },
+      "matched": 0,
+      "maximum_all": 1
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "frames": 258,
+      "rows": 348,
+      "edges": 2251,
+      "ref_seconds": 0.33172680001007393,
+      "packed_seconds": 0.035736599995289,
+      "ref_trials": [
+        0.3047056999930646,
+        0.33626290000393055,
+        0.33172680001007393
+      ],
+      "packed_trials": [
+        0.04682419999153353,
+        0.035736599995289,
+        0.03353190000052564
+      ],
+      "history_edge_counts": {
+        "causal": 342,
+        "all_125": 704,
+        "reciprocal_125": 678,
+        "all_300": 1387,
+        "reciprocal_300": 1337
+      },
+      "matched": 0,
+      "maximum_all": 1
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "frames": 258,
+      "rows": 257,
+      "edges": 1904,
+      "ref_seconds": 0.22769130000961013,
+      "packed_seconds": 0.028198899992275983,
+      "ref_trials": [
+        0.22769130000961013,
+        0.22481310000875965,
+        0.24840189999667928
+      ],
+      "packed_trials": [
+        0.03049860001192428,
+        0.028198899992275983,
+        0.023364399996353313
+      ],
+      "history_edge_counts": {
+        "causal": 253,
+        "all_125": 500,
+        "reciprocal_125": 500,
+        "all_300": 979,
+        "reciprocal_300": 979
+      },
+      "matched": 0,
+      "maximum_all": 1
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "frames": 130,
+      "rows": 177,
+      "edges": 1647,
+      "ref_seconds": 0.1832785999868065,
+      "packed_seconds": 0.021886499976972118,
+      "ref_trials": [
+        0.1832785999868065,
+        0.17860359998303466,
+        0.1876334999979008
+      ],
+      "packed_trials": [
+        0.021886499976972118,
+        0.020720900007290766,
+        0.024509800015948713
+      ],
+      "history_edge_counts": {
+        "causal": 162,
+        "all_125": 334,
+        "reciprocal_125": 313,
+        "all_300": 658,
+        "reciprocal_300": 590
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "frames": 130,
+      "rows": 155,
+      "edges": 807,
+      "ref_seconds": 0.10176630000933073,
+      "packed_seconds": 0.011764299997594208,
+      "ref_trials": [
+        0.09841510001569986,
+        0.10176630000933073,
+        0.10801199998240918
+      ],
+      "packed_trials": [
+        0.011497899977257475,
+        0.011764299997594208,
+        0.011957500013522804
+      ],
+      "history_edge_counts": {
+        "causal": 144,
+        "all_125": 278,
+        "reciprocal_125": 278,
+        "all_300": 524,
+        "reciprocal_300": 524
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "frames": 130,
+      "rows": 185,
+      "edges": 1769,
+      "ref_seconds": 0.16041830001631752,
+      "packed_seconds": 0.02019120001932606,
+      "ref_trials": [
+        0.16041830001631752,
+        0.1629436999792233,
+        0.1552320999908261
+      ],
+      "packed_trials": [
+        0.027512600005138665,
+        0.02019120001932606,
+        0.019997700001113117
+      ],
+      "history_edge_counts": {
+        "causal": 173,
+        "all_125": 337,
+        "reciprocal_125": 333,
+        "all_300": 637,
+        "reciprocal_300": 630
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "frames": 130,
+      "rows": 191,
+      "edges": 1237,
+      "ref_seconds": 0.13885340001434088,
+      "packed_seconds": 0.017846200003987178,
+      "ref_trials": [
+        0.13885340001434088,
+        0.1363975999993272,
+        0.15712280001025647
+      ],
+      "packed_trials": [
+        0.017846200003987178,
+        0.01947259998996742,
+        0.01600880001205951
+      ],
+      "history_edge_counts": {
+        "causal": 178,
+        "all_125": 351,
+        "reciprocal_125": 343,
+        "all_300": 668,
+        "reciprocal_300": 654
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "frames": 130,
+      "rows": 181,
+      "edges": 1633,
+      "ref_seconds": 0.17381590002332814,
+      "packed_seconds": 0.021759099996415898,
+      "ref_trials": [
+        0.17381590002332814,
+        0.17282010000781156,
+        0.2048108000017237
+      ],
+      "packed_trials": [
+        0.021759099996415898,
+        0.020101700007217005,
+        0.026771700009703636
+      ],
+      "history_edge_counts": {
+        "causal": 169,
+        "all_125": 355,
+        "reciprocal_125": 328,
+        "all_300": 704,
+        "reciprocal_300": 614
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "frames": 130,
+      "rows": 180,
+      "edges": 1068,
+      "ref_seconds": 0.15861499999300577,
+      "packed_seconds": 0.01921319999382831,
+      "ref_trials": [
+        0.13944379999884404,
+        0.15861499999300577,
+        0.17412599999806844
+      ],
+      "packed_trials": [
+        0.01921319999382831,
+        0.018482199986465275,
+        0.019248399999924004
+      ],
+      "history_edge_counts": {
+        "causal": 168,
+        "all_125": 330,
+        "reciprocal_125": 327,
+        "all_300": 628,
+        "reciprocal_300": 625
+      },
+      "matched": 1,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "frames": 130,
+      "rows": 161,
+      "edges": 1538,
+      "ref_seconds": 0.28004470001906157,
+      "packed_seconds": 0.025206999998772517,
+      "ref_trials": [
+        0.28004470001906157,
+        0.255760600004578,
+        0.2863577000098303
+      ],
+      "packed_trials": [
+        0.041208800015738234,
+        0.023632299999007955,
+        0.025206999998772517
+      ],
+      "history_edge_counts": {
+        "causal": 147,
+        "all_125": 302,
+        "reciprocal_125": 280,
+        "all_300": 560,
+        "reciprocal_300": 517
+      },
+      "matched": 2,
+      "maximum_all": 2
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "frames": 130,
+      "rows": 145,
+      "edges": 847,
+      "ref_seconds": 0.11177720001433045,
+      "packed_seconds": 0.01477889998932369,
+      "ref_trials": [
+        0.11334139999235049,
+        0.10353540000505745,
+        0.11177720001433045
+      ],
+      "packed_trials": [
+        0.013315899996086955,
+        0.015104600024642423,
+        0.01477889998932369
+      ],
+      "history_edge_counts": {
+        "causal": 130,
+        "all_125": 254,
+        "reciprocal_125": 248,
+        "all_300": 472,
+        "reciprocal_300": 462
+      },
+      "matched": 2,
+      "maximum_all": 2
+    }
+  ]
+}
