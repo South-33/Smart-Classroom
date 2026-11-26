@@ -1,0 +1,702 @@
+{
+  "kind": "passage_shared_body_scale_v1_result",
+  "date": "2026-11-26",
+  "decision": "not_qualified_inconclusive_scale_grid",
+  "raw_decision": "shared_body_scale_capacity_not_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-shared-body-scale-v1-freeze-20261126.json",
+  "freeze_sha256": "26f4901633459c27e648266094d95f5d8f3cc2e352b1362cbb8c7e54482fba54",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/result.json",
+  "result_sha256": "c9e170347e34527db1f17dcde06024c42d097220bd9aaf5092f7a11e4a71b614",
+  "helper_revision": "3b3d9e731a6377aa6e1e3d8947352a4554e80038",
+  "helper_sha256": "44558919124deebf705ec6f36c4eb6982c01d3d789111941ef220bf7cdacb36e",
+  "bound_files": 320,
+  "scope": "Six dense training scenes continuation-00/02 only. Exact normalized surface heights and original metric-flow scale, admission, side and run boundaries privileged. Body-height range from all synthetic training specs, no external labels or scores.",
+  "edges": [
+    1.4798865004691724,
+    1.5727648436852393,
+    1.6656431869013064,
+    1.7585215301173736,
+    1.8513998733334405
+  ],
+  "scale_case": {
+    "key": [
+      "continuation-00",
+      "negative"
+    ],
+    "target_possible": true,
+    "target_witness": false,
+    "score": {
+      "scored": false,
+      "reason": "no_complete_witness"
+    },
+    "bins": [
+      {
+        "lo": 1.4798865004691724,
+        "hi": 1.5727648436852393,
+        "midpoint": 1.5263256720772058,
+        "lower_strict": 1,
+        "lower_unresolved": 0,
+        "upper_strict": 1,
+        "upper_unresolved": 0,
+        "iterations": 200
+      },
+      {
+        "lo": 1.5727648436852393,
+        "hi": 1.6656431869013064,
+        "midpoint": 1.6192040152932727,
+        "lower_strict": 14,
+        "lower_unresolved": 0,
+        "upper_strict": 0,
+        "upper_unresolved": 0,
+        "iterations": 21300
+      },
+      {
+        "lo": 1.6656431869013064,
+        "hi": 1.7585215301173736,
+        "midpoint": 1.71208235850934,
+        "lower_strict": 14,
+        "lower_unresolved": 0,
+        "upper_strict": 0,
+        "upper_unresolved": 0,
+        "iterations": 37100
+      },
+      {
+        "lo": 1.7585215301173736,
+        "hi": 1.8513998733334405,
+        "midpoint": 1.804960701725407,
+        "lower_strict": 0,
+        "lower_unresolved": 0,
+        "upper_strict": 0,
+        "upper_unresolved": 0,
+        "iterations": 0
+      }
+    ],
+    "candidate_paths": 23,
+    "possible_paths": 16,
+    "witness_paths": 1,
+    "possible_covers": 27
+  },
+  "side_summary": {
+    "rows": 1267,
+    "definite": 1211,
+    "wrong": 0,
+    "scores": {
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "side_cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5906025546993146,
+        "objective": -11.015972006130351,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "definite": 267,
+      "wrong": 0,
+      "rows": 267,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 28000,
+          "scored": true,
+          "margin": 2.5906025546993146,
+          "certified": true
+        },
+        "refined": false
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8922824983263933,
+        "objective": -8.097245271196599,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "definite": 325,
+      "wrong": 0,
+      "rows": 325,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 28200,
+          "scored": true,
+          "margin": 0.8922824983263933,
+          "certified": true
+        },
+        "refined": false
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5884622990410264,
+        "objective": 14.129306137970339,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1125.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 1218.75,
+            "anchors": [
+              176,
+              21
+            ]
+          }
+        ]
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 625.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 968.75,
+            "anchors": [
+              165,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "definite": 164,
+      "wrong": 0,
+      "rows": 172,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 14500,
+          "scored": true,
+          "margin": 2.5884622990410264,
+          "certified": true
+        },
+        "refined": false
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.14112971679771746,
+        "objective": -14.628623768496286,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              121,
+              122
+            ]
+          }
+        ]
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1500.0,
+            "hi_ms": 2437.5,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              43,
+              129
+            ]
+          }
+        ]
+      },
+      "definite": 144,
+      "wrong": 0,
+      "rows": 154,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 13501,
+          "scored": true,
+          "margin": -0.009367373511606658,
+          "certified": false
+        },
+        "refined": true
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.571213084121281,
+        "objective": -10.598400321047082,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1000.0,
+            "hi_ms": 1125.0,
+            "timestamp_ms": 1062.5,
+            "anchors": [
+              176,
+              19
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1343.75,
+            "anchors": [
+              180,
+              28
+            ]
+          }
+        ]
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 875.0,
+            "anchors": [
+              161,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 812.5,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "definite": 162,
+      "wrong": 0,
+      "rows": 177,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 12400,
+          "scored": true,
+          "margin": 2.571213084121281,
+          "certified": true
+        },
+        "refined": false
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "control": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.6655666033708023,
+        "objective": -22.30609776072236,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              143,
+              145
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 2000.0,
+            "hi_ms": 2062.5,
+            "timestamp_ms": 2031.25,
+            "anchors": [
+              146,
+              148
+            ]
+          }
+        ]
+      },
+      "readout": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      },
+      "definite": 149,
+      "wrong": 0,
+      "rows": 172,
+      "solver": {
+        "first": {
+          "bound_gap": 0.05,
+          "unresolved": 0,
+          "iterations": 15600,
+          "scored": true,
+          "margin": 3.6655666033708023,
+          "certified": true
+        },
+        "refined": false
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-00-negative.json",
+      "sha256": "89cd9f6ec82714481986163408ee3755ae9aac9cc87bb021ea4fa7b332f539bc"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-02-negative.json",
+      "sha256": "52bb4f20bf32f58abc4b0755970c24cc6421e9d1afe6fd53d443a1817e1f450e"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-00-positive.json",
+      "sha256": "c391c777ec9cfb685d22de248ff62ee11b226a4a7714ba78b225ca3c698a4ac9"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-00-counterflow.json",
+      "sha256": "5301a06ddb711b8948d860bfe0245b23daf936e51be371826fd26fa2f4162e1b"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-02-positive.json",
+      "sha256": "7be580399104c85b0f82474e65e135c6d5c7959cc50e993b7f88621c691da2b7"
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/shared-body-scale-v1/continuation-02-counterflow.json",
+      "sha256": "4366a32a1e143b4bc5d98b0a092d48a1771682cc18b7727789f9452f93f2aee4"
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 9,
+    "scale_scenes": 1,
+    "side_scenes": 6,
+    "exact_scale_row_replays": 1267
+  },
+  "reason": "Cont00 negative true complete cover remains possible in continuous interval relaxation; only singleton path5 has a point witness across four midpoint scales, no complete witness. No numerical unresolved paths. Four bins too coarse; cannot reject continuous scale. Side readout using exact-height polygons has1211/1267 definite,0 wrong,8/0/0 both on fixed privileged paths; ambiguous rows skipped, intervals wider. Association side and run constraints still exact.",
+  "next_action": "Use cheap per-run geometric reachability with adaptive interval subdivision to localize scale before costly path optimization, first cont00 negative. Distinguish absence of common-scale geometry from coarse-grid failure; compare independent run vs shared path scale. Separate side-free association test with exact height and remove exact side constraints and side-derived split boundaries progressively. No external/real until complete observable evidence and independent synthetic P065 comparison.",
+  "limits": "Optimistic exact normalized heights and original metric-flow scale/side/admission/run boundaries privileged. Four bins may not suffice to certify; do not infer continuous-scale impossibility from failed discretization. Genuine turns and continuous occupied negatives remain unqualified. No new real data or production change."
+}
