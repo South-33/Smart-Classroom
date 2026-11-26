@@ -1,0 +1,326 @@
+{
+  "kind": "passage_physical_episode_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "joint_physical_episode_required",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-physical-episode-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "54a6fbc76fc197d967003b611b7fa4670874265b50d7df12d735dbe807ddd5bd",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/physical-episode-capacity-v1/result.json",
+  "result_sha256": "471226ce2bbecdac1c784b78c2991cba55f1432a5772c9f5fc9868c0945dedff",
+  "helper_revision": "c2b5c0e80e8cd71b0fecb6609937c09634007123",
+  "helper_sha256": "6af5e7ab16cd9c88f80b4796e50867cfd01cc1a62c42f6f48d210453a728fd93",
+  "bound_files": 140,
+  "scope": "All12 consumed dense scenes,2072 native camera frames,16 truth crossings. Reuse material-selected exact visible mask paths, all pure. No render, training, real footage or model selection.",
+  "summary": {
+    "role": {
+      "all": {
+        "paths": 122,
+        "proposals": 232,
+        "matched": 15,
+        "maximum_all": 36,
+        "maximum_same_owner": 27,
+        "extra_all": 21,
+        "census": {
+          "different_owner": 176,
+          "different_owner_side_consistent": 128,
+          "eligible": 51,
+          "eligible_side_consistent": 36,
+          "eligible_side_inconsistent": 15,
+          "different_owner_side_inconsistent": 48,
+          "same_owner_noneligible": 5,
+          "same_owner_noneligible_side_inconsistent": 5
+        }
+      },
+      "negative": {
+        "paths": 21,
+        "proposals": 0,
+        "matched": 0,
+        "maximum_all": 0,
+        "maximum_same_owner": 0,
+        "extra_all": 0,
+        "census": {}
+      },
+      "positive": {
+        "paths": 43,
+        "proposals": 84,
+        "matched": 8,
+        "maximum_all": 14,
+        "maximum_same_owner": 12,
+        "extra_all": 6,
+        "census": {
+          "different_owner": 63,
+          "different_owner_side_consistent": 54,
+          "eligible": 20,
+          "eligible_side_consistent": 17,
+          "different_owner_side_inconsistent": 9,
+          "eligible_side_inconsistent": 3,
+          "same_owner_noneligible": 1,
+          "same_owner_noneligible_side_inconsistent": 1
+        }
+      },
+      "counterflow": {
+        "paths": 58,
+        "proposals": 148,
+        "matched": 7,
+        "maximum_all": 22,
+        "maximum_same_owner": 15,
+        "extra_all": 15,
+        "census": {
+          "eligible": 31,
+          "eligible_side_inconsistent": 12,
+          "different_owner": 113,
+          "different_owner_side_consistent": 74,
+          "different_owner_side_inconsistent": 39,
+          "eligible_side_consistent": 19,
+          "same_owner_noneligible": 4,
+          "same_owner_noneligible_side_inconsistent": 4
+        }
+      }
+    },
+    "anchor_side": {
+      "all": {
+        "paths": 122,
+        "proposals": 164,
+        "matched": 12,
+        "maximum_all": 29,
+        "maximum_same_owner": 17,
+        "extra_all": 17,
+        "census": {
+          "different_owner": 128,
+          "different_owner_side_consistent": 128,
+          "eligible": 36,
+          "eligible_side_consistent": 36
+        }
+      },
+      "negative": {
+        "paths": 21,
+        "proposals": 0,
+        "matched": 0,
+        "maximum_all": 0,
+        "maximum_same_owner": 0,
+        "extra_all": 0,
+        "census": {}
+      },
+      "positive": {
+        "paths": 43,
+        "proposals": 71,
+        "matched": 7,
+        "maximum_all": 11,
+        "maximum_same_owner": 9,
+        "extra_all": 4,
+        "census": {
+          "different_owner": 54,
+          "different_owner_side_consistent": 54,
+          "eligible": 17,
+          "eligible_side_consistent": 17
+        }
+      },
+      "counterflow": {
+        "paths": 58,
+        "proposals": 93,
+        "matched": 5,
+        "maximum_all": 18,
+        "maximum_same_owner": 8,
+        "extra_all": 13,
+        "census": {
+          "different_owner": 74,
+          "different_owner_side_consistent": 74,
+          "eligible": 19,
+          "eligible_side_consistent": 19
+        }
+      }
+    },
+    "local_side": {
+      "all": {
+        "paths": 126,
+        "proposals": 229,
+        "matched": 16,
+        "maximum_all": 31,
+        "maximum_same_owner": 23,
+        "extra_all": 15,
+        "census": {
+          "different_owner": 163,
+          "different_owner_side_consistent": 163,
+          "eligible": 66,
+          "eligible_side_consistent": 66
+        }
+      },
+      "negative": {
+        "paths": 21,
+        "proposals": 0,
+        "matched": 0,
+        "maximum_all": 0,
+        "maximum_same_owner": 0,
+        "extra_all": 0,
+        "census": {}
+      },
+      "positive": {
+        "paths": 44,
+        "proposals": 84,
+        "matched": 8,
+        "maximum_all": 12,
+        "maximum_same_owner": 10,
+        "extra_all": 4,
+        "census": {
+          "different_owner": 62,
+          "different_owner_side_consistent": 62,
+          "eligible": 22,
+          "eligible_side_consistent": 22
+        }
+      },
+      "counterflow": {
+        "paths": 61,
+        "proposals": 145,
+        "matched": 8,
+        "maximum_all": 19,
+        "maximum_same_owner": 13,
+        "extra_all": 11,
+        "census": {
+          "eligible": 44,
+          "eligible_side_consistent": 44,
+          "different_owner": 101,
+          "different_owner_side_consistent": 101
+        }
+      }
+    },
+    "joint_side": {
+      "all": {
+        "paths": 52,
+        "proposals": 30,
+        "matched": 16,
+        "maximum_all": 16,
+        "maximum_same_owner": 16,
+        "extra_all": 0,
+        "census": {
+          "eligible": 16,
+          "eligible_side_consistent": 16,
+          "different_owner": 14,
+          "different_owner_side_consistent": 14
+        }
+      },
+      "negative": {
+        "paths": 12,
+        "proposals": 0,
+        "matched": 0,
+        "maximum_all": 0,
+        "maximum_same_owner": 0,
+        "extra_all": 0,
+        "census": {}
+      },
+      "positive": {
+        "paths": 20,
+        "proposals": 16,
+        "matched": 8,
+        "maximum_all": 8,
+        "maximum_same_owner": 8,
+        "extra_all": 0,
+        "census": {
+          "eligible": 8,
+          "eligible_side_consistent": 8,
+          "different_owner": 8,
+          "different_owner_side_consistent": 8
+        }
+      },
+      "counterflow": {
+        "paths": 20,
+        "proposals": 14,
+        "matched": 8,
+        "maximum_all": 8,
+        "maximum_same_owner": 8,
+        "extra_all": 0,
+        "census": {
+          "eligible": 8,
+          "eligible_side_consistent": 8,
+          "different_owner": 6,
+          "different_owner_side_consistent": 6
+        }
+      }
+    },
+    "joint_same_owner": {
+      "all": {
+        "paths": 52,
+        "proposals": 16,
+        "matched": 16,
+        "maximum_all": 16,
+        "maximum_same_owner": 16,
+        "extra_all": 0,
+        "census": {
+          "eligible": 16,
+          "eligible_side_consistent": 16
+        }
+      },
+      "negative": {
+        "paths": 12,
+        "proposals": 0,
+        "matched": 0,
+        "maximum_all": 0,
+        "maximum_same_owner": 0,
+        "extra_all": 0,
+        "census": {}
+      },
+      "positive": {
+        "paths": 20,
+        "proposals": 8,
+        "matched": 8,
+        "maximum_all": 8,
+        "maximum_same_owner": 8,
+        "extra_all": 0,
+        "census": {
+          "eligible": 8,
+          "eligible_side_consistent": 8
+        }
+      },
+      "counterflow": {
+        "paths": 20,
+        "proposals": 8,
+        "matched": 8,
+        "maximum_all": 8,
+        "maximum_same_owner": 8,
+        "extra_all": 0,
+        "census": {
+          "eligible": 8,
+          "eligible_side_consistent": 8
+        }
+      }
+    }
+  },
+  "gate": {
+    "anchor_side": {
+      "all_truth": false,
+      "negative_zero": true,
+      "excess_at_most_one": false,
+      "retain_previous_truths": false
+    },
+    "local_side": {
+      "all_truth": true,
+      "negative_zero": true,
+      "excess_at_most_one": false,
+      "retain_previous_truths": true
+    },
+    "joint_side": {
+      "all_truth": true,
+      "negative_zero": true,
+      "excess_at_most_one": true,
+      "retain_previous_truths": true
+    },
+    "joint_same_owner": {
+      "all_truth": true,
+      "negative_zero": true,
+      "excess_at_most_one": true,
+      "retain_previous_truths": true
+    }
+  },
+  "passing": [
+    "joint_side",
+    "joint_same_owner"
+  ],
+  "duplicate_view_rows": 7,
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 2,
+    "scene_count": 12,
+    "material_path_capacity_parity_scenes": 12
+  },
+  "reason": "Role/anchor-side/local-side/joint-side/joint-same-owner matched15/12/16/16/16, maximum36/29/31/16/16, same-owner maximum27/17/23/16/16, proposals232/164/229/30/16, paths122/122/126/52/52. Negative zero all. Counterflow matched7/5/8/8/8, max22/18/19/8/8. Anchor side removes15 eligible intervals and all5 same-owner noneligible, loses3 truths; physical-side local split recovers missing hard counterflow event but leaves15 excess, including7 same-owner excess. Privileged joint episodes merge across same-side observed ticks and collapse7 duplicate views, retain all16 physical transitions with zero excess; 14 wrong-owner candidates remain but no additional exclusive capacity. Only joint variants pass. Perfect side labels are not sufficient on fragmented local paths, and joint maximum is not a settled decoder or proof of correct pairing.",
+  "next_action": "Qualify anonymous joint episode evidence with separate physical-side measurement and same-side stitching/competition. Cheapest next control: use exact observed physical-side labels on original credited masks/fragmented paths (not only exact visible masks) and compare a finite joint side-episode association objective using anonymous observable geometry/temporal evidence, explicit same-side joins, transition and null alternatives versus privileged exact-owner grouping. Diagnose whether missing side support or competing episode assignment limits capacity. Preserve same-direction multiplicity and counterflow; add qualified matched retreat/genuine rapid-return layouts and continuous occupied negatives before fit. No identity appearance or cross-camera actor IDs at inference; no hard anchor veto, local side-only fit, generic longer horizon or isolated correspondence training. If capacity warrants, learn synthetic side/episode evidence jointly and require independent settled P065 comparison then frozen real.",
+  "limits": "Privileged physical roots and synthetic identity for diagnostic only. Exact joint grouping can bridge arbitrarily long observed same-side runs and collapse dual view resources; not a deployable association. Capacity is not settled FP/TP. Current straight/counterflow scenes do not qualify natural rapid returns; shared anchor constraint can forbid two transitions using a single intermediate observation. Genuine returns and continuous long negatives plus independent settled synthetic P065 before frozen real."
+}
