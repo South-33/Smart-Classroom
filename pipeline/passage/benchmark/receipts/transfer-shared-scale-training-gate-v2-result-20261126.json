@@ -1,0 +1,433 @@
+{
+  "kind": "passage_shared_scale_training_gate_v2_result",
+  "date": "2026-11-26",
+  "decision": "qualified_training_capacity",
+  "raw_decision": "shared_scale_training_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-shared-scale-training-gate-v2-freeze-20261126.json",
+  "freeze_sha256": "60d42d2dd1bc618a3fd81136738f7ed8742f66742a8f1b0364866e7777666e62",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/result.json",
+  "result_sha256": "5efd6ed37479939cccf57638fc8def63242f8b51db2ac12bea55497c21e5f1c5",
+  "helper_revision": "5433ac345182223fa53fc9202578db2ef828f1ef",
+  "helper_sha256": "ecd004c5474941472e0620cbf84daa93b32d6c699ac6ad00e409902ebd1f1709",
+  "bound_files": 344,
+  "scope": "Same six dense synthetic training scenes continuation-00/02, revalidate every scene after interval-bound correction; no reused scale lower bounds.",
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -10.990584451817107,
+        "margin": 2.5500585698406226,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-00-negative.json",
+      "sha256": "c336a54ebf8930fbc1cb610386002996d6c7b893e93bddf6e75686de8b5e9109",
+      "initial_margin": 2.5500585698406226,
+      "refined": false,
+      "prior_payload_parity": true,
+      "prior_refinement_parity": null,
+      "candidate_paths": 23,
+      "possible_paths": 13,
+      "witness_paths": 13,
+      "covers": 15,
+      "lower_fits": 16,
+      "point_fits": 64,
+      "refinement_cells": 0
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -8.070491344936443,
+        "margin": 0.8037805327452965,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-02-negative.json",
+      "sha256": "5ee88ff2e845e5f4d79efcb8e4cf2425bb4869f900738c13a1f3902033d6ad64",
+      "initial_margin": 0.8037805327452965,
+      "refined": false,
+      "prior_payload_parity": true,
+      "prior_refinement_parity": null,
+      "candidate_paths": 18,
+      "possible_paths": 11,
+      "witness_paths": 11,
+      "covers": 10,
+      "lower_fits": 14,
+      "point_fits": 55,
+      "refinement_cells": 0
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "objective": 14.313436352395641,
+        "margin": 1.5237655519288982,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1125.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 1218.75,
+            "anchors": [
+              176,
+              21
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-00-positive.json",
+      "sha256": "2bc34d8984c49692ee4472bd4e6f5a8cb53659e2939f280f8374e9b97a436851",
+      "initial_margin": 1.5237655519288982,
+      "refined": false,
+      "prior_payload_parity": true,
+      "prior_refinement_parity": null,
+      "candidate_paths": 22,
+      "possible_paths": 15,
+      "witness_paths": 15,
+      "covers": 35,
+      "lower_fits": 15,
+      "point_fits": 75,
+      "refinement_cells": 0
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -14.57646778269833,
+        "margin": 0.015976543796023535,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              121,
+              122
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-00-counterflow.json",
+      "sha256": "851743ae277a830dc96968423ce376919614d581131405b31203f873f863af09",
+      "initial_margin": -0.09189854640010608,
+      "refined": true,
+      "prior_payload_parity": true,
+      "prior_refinement_parity": true,
+      "candidate_paths": 26,
+      "possible_paths": 20,
+      "witness_paths": 18,
+      "covers": 54,
+      "lower_fits": 20,
+      "point_fits": 84,
+      "refinement_cells": 76
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -10.608940862036246,
+        "margin": 2.2446035145196426,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1000.0,
+            "hi_ms": 1125.0,
+            "timestamp_ms": 1062.5,
+            "anchors": [
+              176,
+              19
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1343.75,
+            "anchors": [
+              180,
+              28
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-02-positive.json",
+      "sha256": "2b1c95384b03712babfe9ea2a5bf2c38db9ba63156b97b8032b729766377eb68",
+      "initial_margin": 2.2446035145196426,
+      "refined": false,
+      "prior_payload_parity": null,
+      "prior_refinement_parity": null,
+      "candidate_paths": 12,
+      "possible_paths": 9,
+      "witness_paths": 9,
+      "covers": 8,
+      "lower_fits": 9,
+      "point_fits": 45,
+      "refinement_cells": 0
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -22.312046295238304,
+        "margin": 3.6715151378867468,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              143,
+              145
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 2000.0,
+            "hi_ms": 2062.5,
+            "timestamp_ms": 2031.25,
+            "anchors": [
+              146,
+              148
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/shared-scale-training-gate-v2/continuation-02-counterflow.json",
+      "sha256": "ef1657dfb8f91824288abe17da649b4b097810cb164fbcda36bc7419b88e2cb5",
+      "initial_margin": 3.6715151378867468,
+      "refined": false,
+      "prior_payload_parity": null,
+      "prior_refinement_parity": null,
+      "candidate_paths": 35,
+      "possible_paths": 20,
+      "witness_paths": 20,
+      "covers": 70,
+      "lower_fits": 21,
+      "point_fits": 100,
+      "refinement_cells": 0
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 8,
+    "case_solves": 6,
+    "prior_payload_parity": 4,
+    "prior_refinement_parity": 1,
+    "refined_scenes": 1
+  },
+  "reason": "Corrected interpolated quantile bound replays all four prior scale decisions with full payload parity; previously untested cont02 positive/counterflow qualify with margins2.24460/3.67152. Six complete partitions certified,8/0/0 both scores,min margin.015977. This revalidates the prior training results after the bound audit, not a deployable model. Exact normalized anatomy, original metric motion scale, side/admission/runs remain privileged.",
+  "next_action": "Stop scale-grid oracle development. On training scenes, test side-plane removal at fixed exact height with original runs and motion objective, then test observable anatomical cues with actual scale-dependent motion. Audit observability before learning. Genuine turns and continuous occupied negatives remain required, then independent settled synthetic P065 and frozen real comparison.",
+  "limits": "Privileged normalized visible surface labels, exact metric flow scale, side, admission and run membership. Outer reachability is conservative; five midpoint witnesses and merged interval cost bounds are not exhaustive exact-scale optimization. A noncertified result cannot establish continuous-scale impossibility. No genuine turn, real or production claim. All six training scenes previously consumed; not independent or real confirmation. Refinement only proves or leaves unresolved the existing decision; not a new observable or independent evaluation."
+}
