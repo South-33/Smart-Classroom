@@ -1,0 +1,806 @@
+{
+  "kind": "passage_all_clock_motion_v1_result",
+  "date": "2026-11-26",
+  "decision": "all_clock_motion_reject",
+  "reason": "Reject fixed nonpersistent aperture flow on independent corrected straight-walking sources. All 12 acquired with original frozen segmenter; 1368 clock windows, 900 anchored clock windows, 2105 endpoint-anchor measurements (2099 credited). Flow/mask/box bilateral 6/8/7 of 10 visible (12 total), close 3/5/4 of 7 visible (8 total). Opposite 77/172/114; flow reduction 55.2% vs mask, 32.5% vs box, fails both-control half gate. Correct moving 835/810/829; unknown 639/612/588, neutral-on-motion 96/60/115. Neutral-root standalone negatives false-motion 257/269/257; diagonal standalone negatives true normal signs do not imply crossing. Gates capacity and opposite fail, correct and neutral_control pass. All six missing phases are after-pivot: two source-absent, two all-unknown despite credited anchors (strong ambiguity and <=3 flow votes), two measured but neutral (one strongly ambiguous, one pure with up to 8 votes). No threshold sweep or fit.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-all-clock-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "d163bd261f97e9ccbe0a6f836068a0000a132a919e87fd66714a8665fd7102ea",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/all-clock-motion-v1/result.json",
+  "result_sha256": "b306ce2a15450d2d584a16d9589a732d87aab4068e669a4049b8012e1ea30ba4",
+  "helper_revision": "e1617f4b4159e802b6f8899e11a7e57fcb30682f",
+  "helper_sha256": "81cd722bb2da526c420a555d075a3dc38a9c92f6c1b1601534fc56932b67da68",
+  "summary": {
+    "capacity": {
+      "all": {
+        "flow": 6,
+        "mask": 8,
+        "box": 7
+      },
+      "close": {
+        "flow": 3,
+        "mask": 5,
+        "box": 4
+      }
+    },
+    "visibility_ceiling": {
+      "all": 10,
+      "close": 7
+    },
+    "counts": {
+      "all": {
+        "flow": {
+          "unknown": 639,
+          "neutral_on_motion": 96,
+          "correct": 835,
+          "false_motion": 369,
+          "correct_neutral": 83,
+          "opposite": 77,
+          "uncredited_unknown": 5,
+          "uncredited_signed": 1
+        },
+        "mask": {
+          "unknown": 612,
+          "neutral_on_motion": 60,
+          "correct": 810,
+          "opposite": 172,
+          "false_motion": 395,
+          "correct_neutral": 50,
+          "uncredited_unknown": 3,
+          "uncredited_signed": 3
+        },
+        "box": {
+          "unknown": 588,
+          "correct": 829,
+          "neutral_on_motion": 115,
+          "opposite": 114,
+          "correct_neutral": 77,
+          "false_motion": 376,
+          "uncredited_unknown": 3,
+          "uncredited_signed": 3
+        }
+      },
+      "pure": {
+        "flow": {
+          "neutral_on_motion": 78,
+          "correct": 811,
+          "unknown": 41,
+          "false_motion": 368,
+          "correct_neutral": 83,
+          "opposite": 70
+        },
+        "mask": {
+          "neutral_on_motion": 54,
+          "correct": 784,
+          "opposite": 138,
+          "unknown": 30,
+          "false_motion": 395,
+          "correct_neutral": 50
+        },
+        "box": {
+          "correct": 795,
+          "neutral_on_motion": 104,
+          "unknown": 15,
+          "opposite": 85,
+          "correct_neutral": 77,
+          "false_motion": 375
+        }
+      },
+      "negative": {
+        "flow": {
+          "unknown": 23,
+          "false_motion": 257,
+          "correct_neutral": 55,
+          "uncredited_unknown": 2,
+          "correct": 236,
+          "neutral_on_motion": 12,
+          "opposite": 43
+        },
+        "mask": {
+          "unknown": 27,
+          "false_motion": 269,
+          "correct_neutral": 39,
+          "uncredited_unknown": 1,
+          "uncredited_signed": 1,
+          "neutral_on_motion": 25,
+          "correct": 208,
+          "opposite": 58
+        },
+        "box": {
+          "unknown": 22,
+          "false_motion": 257,
+          "correct_neutral": 56,
+          "uncredited_unknown": 1,
+          "uncredited_signed": 1,
+          "opposite": 42,
+          "neutral_on_motion": 33,
+          "correct": 216
+        }
+      },
+      "mixed": {
+        "flow": {
+          "unknown": 114,
+          "correct": 393,
+          "false_motion": 112,
+          "correct_neutral": 28,
+          "opposite": 34,
+          "uncredited_unknown": 1,
+          "neutral_on_motion": 9,
+          "uncredited_signed": 1
+        },
+        "mask": {
+          "unknown": 104,
+          "opposite": 59,
+          "correct": 371,
+          "neutral_on_motion": 19,
+          "false_motion": 126,
+          "correct_neutral": 11,
+          "uncredited_signed": 2
+        },
+        "box": {
+          "unknown": 97,
+          "opposite": 32,
+          "correct": 395,
+          "neutral_on_motion": 26,
+          "correct_neutral": 21,
+          "false_motion": 119,
+          "uncredited_signed": 2
+        }
+      }
+    },
+    "by_scene": [
+      {
+        "key": [
+          "straight-00",
+          "positive"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 117,
+            "neutral_on_motion": 20,
+            "correct": 43
+          },
+          "mask": {
+            "unknown": 113,
+            "neutral_on_motion": 3,
+            "correct": 47,
+            "opposite": 17
+          },
+          "box": {
+            "unknown": 109,
+            "correct": 46,
+            "neutral_on_motion": 25
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-00",
+          "mixed"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 18,
+            "correct": 68,
+            "false_motion": 46,
+            "correct_neutral": 2
+          },
+          "mask": {
+            "unknown": 18,
+            "opposite": 6,
+            "correct": 63,
+            "neutral_on_motion": 2,
+            "false_motion": 42,
+            "correct_neutral": 3
+          },
+          "box": {
+            "unknown": 15,
+            "opposite": 1,
+            "correct": 67,
+            "neutral_on_motion": 3,
+            "correct_neutral": 14,
+            "false_motion": 34
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-00",
+          "negative"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 8,
+            "false_motion": 106,
+            "correct_neutral": 2
+          },
+          "mask": {
+            "unknown": 12,
+            "false_motion": 89,
+            "correct_neutral": 15
+          },
+          "box": {
+            "unknown": 8,
+            "false_motion": 83,
+            "correct_neutral": 25
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-01",
+          "positive"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 166,
+            "correct": 38,
+            "neutral_on_motion": 22
+          },
+          "mask": {
+            "unknown": 158,
+            "correct": 56,
+            "neutral_on_motion": 1,
+            "opposite": 11
+          },
+          "box": {
+            "unknown": 153,
+            "correct": 59,
+            "neutral_on_motion": 4,
+            "opposite": 10
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-01",
+          "mixed"
+        ],
+        "counts": {
+          "flow": {
+            "correct": 69,
+            "false_motion": 66,
+            "correct_neutral": 26,
+            "unknown": 75,
+            "opposite": 2
+          },
+          "mask": {
+            "correct": 60,
+            "false_motion": 84,
+            "correct_neutral": 8,
+            "unknown": 74,
+            "opposite": 11,
+            "neutral_on_motion": 1
+          },
+          "box": {
+            "correct": 63,
+            "false_motion": 85,
+            "correct_neutral": 7,
+            "unknown": 73,
+            "opposite": 5,
+            "neutral_on_motion": 5
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-01",
+          "negative"
+        ],
+        "counts": {
+          "flow": {
+            "false_motion": 151,
+            "correct_neutral": 53,
+            "uncredited_unknown": 2,
+            "unknown": 4
+          },
+          "mask": {
+            "false_motion": 180,
+            "correct_neutral": 24,
+            "uncredited_unknown": 1,
+            "unknown": 4,
+            "uncredited_signed": 1
+          },
+          "box": {
+            "false_motion": 174,
+            "correct_neutral": 31,
+            "uncredited_unknown": 1,
+            "unknown": 3,
+            "uncredited_signed": 1
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-02",
+          "positive"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 171,
+            "uncredited_unknown": 2,
+            "correct": 46,
+            "neutral_on_motion": 10
+          },
+          "mask": {
+            "unknown": 163,
+            "uncredited_unknown": 2,
+            "correct": 50,
+            "neutral_on_motion": 7,
+            "opposite": 7
+          },
+          "box": {
+            "unknown": 163,
+            "uncredited_unknown": 2,
+            "correct": 53,
+            "neutral_on_motion": 7,
+            "opposite": 4
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-02",
+          "mixed"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 19,
+            "correct": 178,
+            "uncredited_unknown": 1,
+            "neutral_on_motion": 6,
+            "opposite": 3,
+            "uncredited_signed": 1
+          },
+          "mask": {
+            "unknown": 8,
+            "correct": 163,
+            "opposite": 24,
+            "uncredited_signed": 2,
+            "neutral_on_motion": 11
+          },
+          "box": {
+            "unknown": 7,
+            "neutral_on_motion": 12,
+            "correct": 178,
+            "opposite": 9,
+            "uncredited_signed": 2
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-02",
+          "negative"
+        ],
+        "counts": {
+          "flow": {
+            "correct": 200,
+            "unknown": 2,
+            "neutral_on_motion": 5,
+            "opposite": 15
+          },
+          "mask": {
+            "neutral_on_motion": 19,
+            "correct": 173,
+            "unknown": 2,
+            "opposite": 28
+          },
+          "box": {
+            "opposite": 25,
+            "neutral_on_motion": 14,
+            "correct": 181,
+            "unknown": 2
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-03",
+          "positive"
+        ],
+        "counts": {
+          "flow": {
+            "correct": 79,
+            "unknown": 48,
+            "neutral_on_motion": 23
+          },
+          "mask": {
+            "correct": 78,
+            "neutral_on_motion": 5,
+            "unknown": 47,
+            "opposite": 20
+          },
+          "box": {
+            "opposite": 26,
+            "correct": 60,
+            "neutral_on_motion": 20,
+            "unknown": 44
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-03",
+          "mixed"
+        ],
+        "counts": {
+          "flow": {
+            "correct": 78,
+            "unknown": 2,
+            "opposite": 29,
+            "neutral_on_motion": 3
+          },
+          "mask": {
+            "correct": 85,
+            "unknown": 4,
+            "opposite": 18,
+            "neutral_on_motion": 5
+          },
+          "box": {
+            "correct": 87,
+            "neutral_on_motion": 6,
+            "unknown": 2,
+            "opposite": 17
+          }
+        }
+      },
+      {
+        "key": [
+          "straight-03",
+          "negative"
+        ],
+        "counts": {
+          "flow": {
+            "unknown": 9,
+            "opposite": 28,
+            "neutral_on_motion": 7,
+            "correct": 36
+          },
+          "mask": {
+            "unknown": 9,
+            "correct": 35,
+            "neutral_on_motion": 6,
+            "opposite": 30
+          },
+          "box": {
+            "unknown": 9,
+            "neutral_on_motion": 19,
+            "opposite": 17,
+            "correct": 35
+          }
+        }
+      }
+    ]
+  },
+  "gate": {
+    "capacity": false,
+    "opposite": false,
+    "correct": true,
+    "neutral_control": true
+  },
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/all-clock-motion-v1/phase-diagnosis.json",
+    "sha256": "832c766a2c0d5c17e1136b0f2c100ee79e020d791eb180df24e975ccdb95eadb",
+    "summary": {
+      "camera_clock_windows": 1368,
+      "anchored_clock_windows": 900,
+      "anchor_windows": 2105,
+      "phase_status": {
+        "correct": 18,
+        "all_unknown": 2,
+        "measured_without_correct_sign": 2,
+        "no_visible_window": 2
+      }
+    },
+    "method": "Post-result descriptive breakdown of all exact visibility phases, frozen predictions unchanged; verify all 12 source byte digests and 24 observation/audit hashes, verify exact historical measure source parity."
+  },
+  "sources": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "source_sha256": "af386c00e031b3ab59421de9331846a0f01e42132144b9194a176fac320e2df2",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/3af5c7e5ccd5dea490624e41ff9751ef920b7ca5c5d8edc2eb12973a2b25afdc.npz",
+      "observation_sha256": "b3f129e499d09fca502200cee78abc87e2e23cdb8b05d6002bcd187e68b5f6af",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/91f10770de6f679ffa6de01bd145baf2b2d871ef7f8f4615696c2e2e36e1de6d.json",
+      "audit_sha256": "6bc46fc83b6fc0e172c60a70ac48d8e9f63d70547ea7bcda79e76342e11d4d36",
+      "clock_windows": 114,
+      "anchored_windows": 58,
+      "anchor_windows": 180,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": false,
+            "box": false
+          }
+        },
+        {
+          "actor": "second",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "source_sha256": "a42a64996d1825f1e815cde2405444c442e5fbc96490e37da783431b085588c3",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/eae8bf95162543766c0cece4626ec333e09123dd0e71fd9109e717d021909570.npz",
+      "observation_sha256": "76365609e2fec8be543482ecbc769b130a831413a53758190af550f777c2ba62",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/1c8c6a6573f0e0b1753cbcba5006f25a68ddf5b5a09d1b15148d57b47a5f04d4.json",
+      "audit_sha256": "8df97f45c9ff3407c8d521b6a8caf8504190b739c218e21a15e9939de9e72b7f",
+      "clock_windows": 114,
+      "anchored_windows": 79,
+      "anchor_windows": 134,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "source_sha256": "66702968a8eee0b7eb8356362f0cda95e3c0a93931d6ace7d64b13e4abe6b064",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/7fc938c5d5b7159b0369ff9ca4deb24f334e2fb7a44df049947ab24ab2c5784c.npz",
+      "observation_sha256": "62aac810c51218be16e3ab3b1f8c04566828a4f6b8dce00f34faef90e34b5609",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/4e6351fc755859942c14cedf90f3dbbe9964f0025612da1226c07f5630a6b0d8.json",
+      "audit_sha256": "a61d8a4056a99acbc6f433ece55d54501609500e101641a444a0180d4931f1f1",
+      "clock_windows": 114,
+      "anchored_windows": 66,
+      "anchor_windows": 116,
+      "crossings": []
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "source_sha256": "c05aa925289cc2ff700202c88008e9d8978ea696e57729a21dff56647d799e88",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/08e3b1086a5b403245c1d7bdb5352efd9f8d05b78940193307d9b4859c38efd2.npz",
+      "observation_sha256": "9a2a00b77cd1f250c61d49fbbd45eac01a0ffb52d8e03e2d250254a5260d3dbc",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/39e2e964f8c414a74e368dc943baa83fee01a29829762f96b61d1bea6daabc4c.json",
+      "audit_sha256": "653fb84a3b18ef54805df820fc016f57e85fd7279648ec7a0d0f2996fe1fbdb4",
+      "clock_windows": 114,
+      "anchored_windows": 68,
+      "anchor_windows": 226,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": false,
+            "mask": false,
+            "box": false
+          }
+        },
+        {
+          "actor": "second",
+          "visible": true,
+          "capacity": {
+            "flow": false,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "source_sha256": "188c427621ff51cd60c1a16501c2e9dae77970f5789b45a16ae2510a9d5fdbd5",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/1525c193b3e2b57b47c3999e5f9856565f6f455719bda563f5eeb68160004faf.npz",
+      "observation_sha256": "ba8031904684e62c62d6100aaa0594f097574e938d659ca708a9e5593d648039",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/035a41414483906eec0d90057a179334589654ea67ad684c05aa29a8e9c4ed7d.json",
+      "audit_sha256": "76b702b94e2d601bed5597d58e033f7895587e0f19a5cdeab56ea2d5e2ddea78",
+      "clock_windows": 114,
+      "anchored_windows": 76,
+      "anchor_windows": 238,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "source_sha256": "1a1dae2f53e8fe1fbc4cc009b443aab4857e518d6386e3f233f11d83687d3860",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/d3d31123e6c53148035cf42bff06f03a8bb0eb84cb6ad9fa7e2590a477b37241.npz",
+      "observation_sha256": "189ac808c98396ce122b7f86050a972803249b601780f66eb93c19e94105d7c3",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/09dac5a30d3f4b7a18f304283baeb853484921e08301c26acc9bc0b91db1b001.json",
+      "audit_sha256": "45ac2fd58a1f8b7956e7e5730588ebb652fb47a9a956358c6663f5486ebaff84",
+      "clock_windows": 114,
+      "anchored_windows": 109,
+      "anchor_windows": 210,
+      "crossings": []
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "source_sha256": "774235353bc0f7c3857ee3b1aab560bd4257a6f6f0e7c9b3ad87fdd60bd749b0",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2b15594fa7fa817684ae4b4759b2d4c6e290f81c1e5db5aaa4f19f010a0aca10.npz",
+      "observation_sha256": "82096e896fa10ecb91970af57e7ac3db6ae70ee7f844fa4c2844f8d12dfa38f0",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cace247083f6ca669d3b2c4eb81f034e6d80e25cde6c7a054e57e258a8abece7.json",
+      "audit_sha256": "a322960640d7a55a5b4520e0a0dd48b8efdf25ebb9ad0970d9843fd465a01f77",
+      "clock_windows": 114,
+      "anchored_windows": 66,
+      "anchor_windows": 229,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": false,
+            "mask": true,
+            "box": true
+          }
+        },
+        {
+          "actor": "second",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "source_sha256": "c6c67b4edc4d14c0deb25b7b7e2de7701022b4681295b2d6f302ceec0b03131a",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/de4093e2b441f615cd6d4e48afc729175ea8e81b8339cc8f1e5053253b2ece82.npz",
+      "observation_sha256": "a102f34c8edd0c9254b738bbd90391011f767eb98edefe687326e099d489609f",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/5c284dd2a183ae5ca2f34d461b5bd29a7f9e35b0d84c27d7eb11f60c5b0fe0e3.json",
+      "audit_sha256": "fd15400a3f3fb3e750234d96fbe53908b02e557d7be2718a335fe73bf8b9b978",
+      "clock_windows": 114,
+      "anchored_windows": 104,
+      "anchor_windows": 208,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": true,
+          "capacity": {
+            "flow": true,
+            "mask": true,
+            "box": true
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "source_sha256": "dda3e85ca2c11a1ca2c7d1cc77e66ca669f7f9b177f9f79180566dddd78a4cdf",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/33f790621540be0bcdaeddec149d8b0fabd30cd0a02585dfb298d7be667f6fc6.npz",
+      "observation_sha256": "b9884d6b402a6f10764a66a4d58b5f6b7120dd8cd858f60ccbcc3cd44691b540",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cc429f47abb06669724fc39d195a46fa6787d417fcbc31e4feab8f3c362c60d8.json",
+      "audit_sha256": "2cc329ed1f2330db2edd27de2ec03116109504f8212c9d898c7ddd53a04ea557",
+      "clock_windows": 114,
+      "anchored_windows": 114,
+      "anchor_windows": 222,
+      "crossings": []
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "source_sha256": "f429109d85536b1e5a86869909cd158178ca2f8b9314dee3e53ce4b1f40025e0",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2b84e1b8ea1c1eb948a46ee48475b48bed86901010390b9d972e0b414381a21c.npz",
+      "observation_sha256": "67ef591dc639576b7b3ed85c398d4ebda941e67e55333307ccdfb9f29d45fad5",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/ccfdeb890adb4557c97135b454de0c03e52b58dedbeaff156af10e862a64d31c.json",
+      "audit_sha256": "b972cee54defe832452e4dca24de6e5ae434063f31df7b1ae972f59b6a8b5073",
+      "clock_windows": 114,
+      "anchored_windows": 56,
+      "anchor_windows": 150,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": false,
+          "capacity": {
+            "flow": false,
+            "mask": false,
+            "box": false
+          }
+        },
+        {
+          "actor": "second",
+          "visible": true,
+          "capacity": {
+            "flow": false,
+            "mask": true,
+            "box": false
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "source_sha256": "a945499b9dc681d84bc81fea87e9dd6e958e800fc76b3da4bcddd2bee662f826",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f5c236b234f12117b6284461e00b1c661b98364d108153b720de20e7ef38399a.npz",
+      "observation_sha256": "1bfb0288dd8b391d133cb66e0a50a8cb67d368ad14c98577a7eb22388817bda5",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/d215b7a7ddcc5c94afe15e54ae3636d1f686a1b6bd2440dbfe93b7df94b370f3.json",
+      "audit_sha256": "54e509cfc4a524c5d3006e8d3933bb3c04ef0ab93daebe1e8433c3b793a07abe",
+      "clock_windows": 114,
+      "anchored_windows": 57,
+      "anchor_windows": 112,
+      "crossings": [
+        {
+          "actor": "first",
+          "visible": false,
+          "capacity": {
+            "flow": false,
+            "mask": false,
+            "box": false
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "source_sha256": "b624198fff8d7293c42101ed089c91c44ae76a74b05950e98ea8ae6c7a61bccb",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f6ab23d069b8b0ad110cc3b508e90a5b48355f00ae30e5a774a3f26fe645aa1c.npz",
+      "observation_sha256": "944cc5f39e80a27c5c4438458c6209aa3bef8c39ccf13e9a7afeab2640c77a76",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/4d4e2bc5848ff51c74dd3ee2290ac721d89bfa4a4db3cfaf1fd64c4053011106.json",
+      "audit_sha256": "45c95beea5db1fb789365bde9e93adbeff6d2d63b6705b100a7fc70dabfcd871",
+      "clock_windows": 114,
+      "anchored_windows": 47,
+      "anchor_windows": 80,
+      "crossings": []
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 17,
+    "focused_tests": 3,
+    "scientific_run_valid": true,
+    "source_bytes_rechecked": 12,
+    "observation_and_audit_hashes_rechecked": 24,
+    "historical_measure_source_parity": true
+  },
+  "next_action": "Do not integrate or tune the rejected aperture-union flow or repeat persistent point tracking. Requalify anonymous resource-exclusive interval capacity on corrected native sources (historical interval code assumes 8Hz; use actual clock and preserve empty ticks). Use exact-owner oracle only after generating anonymous candidates; compare missing-capacity causes against visible ceiling and preserve local continuation/null alternatives. The strong ambiguity failures suggest instance-separated evidence rather than union abstention; establish a privileged representation bound before learning or a new motion fit. Pure neutral failure and lateral false signs show partition alone is insufficient. Qualify genuine retreats, rapid returns and long occupied negatives separately; require settled independent synthetic P065 comparison before frozen real transfer.",
+  "limits": "Overlapping synthetic windows, shared asset and four layouts, privileged anchor ownership and root/visibility credit, not event-level TP/FP/FN or natural gait qualification. Capacity criteria require evidence in exact visible role/time phases; no runtime actor/pivot/layout identity features. No new real scores or production change."
+}
