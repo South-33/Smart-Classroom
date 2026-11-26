@@ -1,0 +1,1325 @@
+{
+  "kind": "passage_path_continuity_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "raw_decision": "path_continuity_training_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-path-continuity-v1-freeze-20261126.json",
+  "freeze_sha256": "1a609923ef7e463e6f73ae64f975945a0cbe513ce175e4ff5b00d9efbae02103",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/path-continuity-v1/result.json",
+  "result_sha256": "146ad2b87dbf6e7c091f1567849a8ae5c6188fdce23d0ec9fab68edea9c10c22",
+  "helper_revision": "88157da99a5f7f8ad1a0fc1c1cc6dc0e0f43ba9c",
+  "helper_sha256": "778027a0a0a420df1fa1dbd81b71a00dc330b129348086c0c86b54fd51f538dc",
+  "bound_files": 64,
+  "scope": "Six already consumed dense training scenes, continuation-00 and continuation-02; 1267 admitted rows,40 privileged runs,8 truth crossings. Reciprocal training-layout calibration; external held layouts and real footage unscored.",
+  "summary": {
+    "exact": {
+      "gate": true,
+      "scored": 6,
+      "scores": {
+        "actor_interval125": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "target_supported": 6,
+      "failed_segments": 0,
+      "unresolved_paths": 0,
+      "feasible_paths": 100,
+      "partitions": 243,
+      "calibrations": [
+        {
+          "valid": true,
+          "variance": 1e-06,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 11,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 1.810160401939319,
+              "upper": null,
+              "same_count_margin": 1188779.6153280167,
+              "target_cost": 2.9240834525722303,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.9493817781836724,
+              "upper": null,
+              "same_count_margin": 459428.9299659667,
+              "target_cost": 3.7595073604621536,
+              "target_links": 4
+            },
+            {
+              "valid": true,
+              "lower": 2.6487378269439086,
+              "upper": null,
+              "same_count_margin": 375353.14364875684,
+              "target_cost": 4.3196229028932756,
+              "target_links": 4
+            }
+          ],
+          "reward": 3.6487378269439086,
+          "lower": 2.6487378269439086,
+          "upper": null
+        },
+        {
+          "valid": true,
+          "variance": 1e-06,
+          "mean_gap": 0.375,
+          "velocity_samples": 11,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 3.666669402033797,
+              "upper": null,
+              "same_count_margin": 566431.4188996362,
+              "target_cost": 6.166668402033797,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 2.1666676666879328,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 3.000000000021266,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.0004119400045661,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 1.8337442733378997,
+              "target_links": 5
+            }
+          ],
+          "reward": 4.666669402033797,
+          "lower": 3.666669402033797,
+          "upper": null
+        }
+      ]
+    },
+    "flow_region_depth": {
+      "gate": false,
+      "scored": 3,
+      "scores": {
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 1
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "target_supported": 6,
+      "failed_segments": 0,
+      "unresolved_paths": 0,
+      "feasible_paths": 96,
+      "partitions": 223,
+      "calibrations": [
+        {
+          "valid": false,
+          "reason": "training_partition_overlap",
+          "variance": 1.3057605781551216,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 17,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 2.275374085502179,
+              "upper": null,
+              "same_count_margin": 3.9113041419040657,
+              "target_cost": 4.13486365563178,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.9501086900863995,
+              "upper": null,
+              "same_count_margin": 0.5872661254864386,
+              "target_cost": 9.98415372595212,
+              "target_links": 4
+            },
+            {
+              "valid": false,
+              "lower": 2.6569746435223185,
+              "upper": null,
+              "same_count_margin": -0.011404023269153463,
+              "target_cost": 4.680151033351273,
+              "target_links": 4
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "variance": 0.029226284975449785,
+          "mean_gap": 0.375,
+          "velocity_samples": 14,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 20.52105975657509,
+              "upper": null,
+              "same_count_margin": 15.169936577555852,
+              "target_cost": 34.890413065135256,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 18.182916781353224,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 19.016249114686556,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 33.053131567936695,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 33.886463901270034,
+              "target_links": 5
+            }
+          ],
+          "reward": 34.053131567936695,
+          "lower": 33.053131567936695,
+          "upper": null
+        }
+      ]
+    },
+    "flow_depth": {
+      "gate": false,
+      "scored": 3,
+      "scores": {
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 1
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "target_supported": 6,
+      "failed_segments": 0,
+      "unresolved_paths": 0,
+      "feasible_paths": 98,
+      "partitions": 230,
+      "calibrations": [
+        {
+          "valid": false,
+          "reason": "training_partition_overlap",
+          "variance": 1.3250527734934028,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 17,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 2.263021096443074,
+              "upper": null,
+              "same_count_margin": 2.0175968555341033,
+              "target_cost": 3.933572835798847,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.950115243775097,
+              "upper": null,
+              "same_count_margin": 0.36930423148666414,
+              "target_cost": 10.082826159800423,
+              "target_links": 4
+            },
+            {
+              "valid": false,
+              "lower": 2.6540222918176193,
+              "upper": null,
+              "same_count_margin": -0.008446839596469857,
+              "target_cost": 4.659789605814294,
+              "target_links": 4
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "variance": 0.03057054454180529,
+          "mean_gap": 0.375,
+          "velocity_samples": 14,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 17.857682291816072,
+              "upper": null,
+              "same_count_margin": 15.668165516264132,
+              "target_cost": 30.90055867828366,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 16.707757624372057,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 17.54108995770539,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 31.022460437775294,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 31.855792771108625,
+              "target_links": 5
+            }
+          ],
+          "reward": 32.022460437775294,
+          "lower": 31.022460437775294,
+          "upper": null
+        }
+      ]
+    }
+  },
+  "folds": {
+    "exact": [
+      {
+        "calibration_layout": "continuation-00",
+        "calibration": {
+          "valid": true,
+          "variance": 1e-06,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 11,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 1.810160401939319,
+              "upper": null,
+              "same_count_margin": 1188779.6153280167,
+              "target_cost": 2.9240834525722303,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.9493817781836724,
+              "upper": null,
+              "same_count_margin": 459428.9299659667,
+              "target_cost": 3.7595073604621536,
+              "target_links": 4
+            },
+            {
+              "valid": true,
+              "lower": 2.6487378269439086,
+              "upper": null,
+              "same_count_margin": 375353.14364875684,
+              "target_cost": 4.3196229028932756,
+              "target_links": 4
+            }
+          ],
+          "reward": 3.6487378269439086,
+          "lower": 2.6487378269439086,
+          "upper": null
+        },
+        "evaluated": [
+          {
+            "key": [
+              "continuation-02",
+              "negative"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 0.5854449523362737,
+            "objective": -5.7943130112873815,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          {
+            "key": [
+              "continuation-02",
+              "positive"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                4,
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 1.838611244644163,
+            "objective": -8.43988436688641,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1000.0,
+                "hi_ms": 1125.0,
+                "timestamp_ms": 1062.5,
+                "anchors": [
+                  176,
+                  19
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1250.0,
+                "hi_ms": 1437.5,
+                "timestamp_ms": 1343.75,
+                "anchors": [
+                  180,
+                  28
+                ]
+              }
+            ]
+          },
+          {
+            "key": [
+              "continuation-02",
+              "counterflow"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6,
+                7
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 2.812883848964658,
+            "objective": -16.711632625094722,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "exit",
+                "lo_ms": 1937.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1968.75,
+                "anchors": [
+                  143,
+                  145
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 2000.0,
+                "hi_ms": 2062.5,
+                "timestamp_ms": 2031.25,
+                "anchors": [
+                  146,
+                  148
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "calibration_layout": "continuation-02",
+        "calibration": {
+          "valid": true,
+          "variance": 1e-06,
+          "mean_gap": 0.375,
+          "velocity_samples": 11,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 3.666669402033797,
+              "upper": null,
+              "same_count_margin": 566431.4188996362,
+              "target_cost": 6.166668402033797,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 2.1666676666879328,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 3.000000000021266,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.0004119400045661,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 1.8337442733378997,
+              "target_links": 5
+            }
+          ],
+          "reward": 4.666669402033797,
+          "lower": 3.666669402033797,
+          "upper": null
+        },
+        "evaluated": [
+          {
+            "key": [
+              "continuation-00",
+              "negative"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 2.499969915706293,
+            "objective": -10.499975386440553,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          {
+            "key": [
+              "continuation-00",
+              "positive"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 2.333322379124386,
+            "objective": -14.166663918559111,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 1562.5,
+                "timestamp_ms": 1125.0,
+                "anchors": [
+                  168,
+                  28
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1125.0,
+                "hi_ms": 1312.5,
+                "timestamp_ms": 1218.75,
+                "anchors": [
+                  176,
+                  21
+                ]
+              }
+            ]
+          },
+          {
+            "key": [
+              "continuation-00",
+              "counterflow"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 1.4968355286763853,
+            "objective": -13.496843734777777,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1312.5,
+                "hi_ms": 2500.0,
+                "timestamp_ms": 1906.25,
+                "anchors": [
+                  119,
+                  62
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1937.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1968.75,
+                "anchors": [
+                  121,
+                  122
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "flow_region_depth": [
+      {
+        "calibration_layout": "continuation-00",
+        "calibration": {
+          "valid": false,
+          "reason": "training_partition_overlap",
+          "variance": 1.3057605781551216,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 17,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 2.275374085502179,
+              "upper": null,
+              "same_count_margin": 3.9113041419040657,
+              "target_cost": 4.13486365563178,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.9501086900863995,
+              "upper": null,
+              "same_count_margin": 0.5872661254864386,
+              "target_cost": 9.98415372595212,
+              "target_links": 4
+            },
+            {
+              "valid": false,
+              "lower": 2.6569746435223185,
+              "upper": null,
+              "same_count_margin": -0.011404023269153463,
+              "target_cost": 4.680151033351273,
+              "target_links": 4
+            }
+          ]
+        },
+        "evaluated": []
+      },
+      {
+        "calibration_layout": "continuation-02",
+        "calibration": {
+          "valid": true,
+          "variance": 0.029226284975449785,
+          "mean_gap": 0.375,
+          "velocity_samples": 14,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 20.52105975657509,
+              "upper": null,
+              "same_count_margin": 15.169936577555852,
+              "target_cost": 34.890413065135256,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 18.182916781353224,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 19.016249114686556,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 33.053131567936695,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 33.886463901270034,
+              "target_links": 5
+            }
+          ],
+          "reward": 34.053131567936695,
+          "lower": 33.053131567936695,
+          "upper": null
+        },
+        "evaluated": [
+          {
+            "key": [
+              "continuation-00",
+              "negative"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": false,
+            "margin": 0.09033236756807383,
+            "objective": -44.65387011299988,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          {
+            "key": [
+              "continuation-00",
+              "positive"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 26.237647247682332,
+            "objective": 146.3904115169464,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 1562.5,
+                "timestamp_ms": 1125.0,
+                "anchors": [
+                  168,
+                  28
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1125.0,
+                "hi_ms": 1312.5,
+                "timestamp_ms": 1218.75,
+                "anchors": [
+                  176,
+                  21
+                ]
+              }
+            ]
+          },
+          {
+            "key": [
+              "continuation-00",
+              "counterflow"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                1,
+                6
+              ]
+            ],
+            "exact_partition": false,
+            "margin": 0.5058453648970129,
+            "objective": -115.30630973998065,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 1,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 1,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1312.5,
+                "hi_ms": 1875.0,
+                "timestamp_ms": 1593.75,
+                "anchors": [
+                  119,
+                  120
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1562.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1781.25,
+                "anchors": [
+                  46,
+                  122
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "flow_depth": [
+      {
+        "calibration_layout": "continuation-00",
+        "calibration": {
+          "valid": false,
+          "reason": "training_partition_overlap",
+          "variance": 1.3250527734934028,
+          "mean_gap": 0.44886363636363635,
+          "velocity_samples": 17,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 2.263021096443074,
+              "upper": null,
+              "same_count_margin": 2.0175968555341033,
+              "target_cost": 3.933572835798847,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 1.950115243775097,
+              "upper": null,
+              "same_count_margin": 0.36930423148666414,
+              "target_cost": 10.082826159800423,
+              "target_links": 4
+            },
+            {
+              "valid": false,
+              "lower": 2.6540222918176193,
+              "upper": null,
+              "same_count_margin": -0.008446839596469857,
+              "target_cost": 4.659789605814294,
+              "target_links": 4
+            }
+          ]
+        },
+        "evaluated": []
+      },
+      {
+        "calibration_layout": "continuation-02",
+        "calibration": {
+          "valid": true,
+          "variance": 0.03057054454180529,
+          "mean_gap": 0.375,
+          "velocity_samples": 14,
+          "clock_samples": 11,
+          "intervals": [
+            {
+              "valid": true,
+              "lower": 17.857682291816072,
+              "upper": null,
+              "same_count_margin": 15.668165516264132,
+              "target_cost": 30.90055867828366,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 16.707757624372057,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 17.54108995770539,
+              "target_links": 3
+            },
+            {
+              "valid": true,
+              "lower": 31.022460437775294,
+              "upper": null,
+              "same_count_margin": null,
+              "target_cost": 31.855792771108625,
+              "target_links": 5
+            }
+          ],
+          "reward": 32.022460437775294,
+          "lower": 31.022460437775294,
+          "upper": null
+        },
+        "evaluated": [
+          {
+            "key": [
+              "continuation-00",
+              "negative"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 7.062511465005755,
+            "objective": -48.810548882358745,
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": []
+          },
+          {
+            "key": [
+              "continuation-00",
+              "positive"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ]
+            ],
+            "exact_partition": true,
+            "margin": 16.00715994852726,
+            "objective": 150.48932097689465,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "wrong_owner_crossings": 0,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 687.5,
+                "hi_ms": 1562.5,
+                "timestamp_ms": 1125.0,
+                "anchors": [
+                  168,
+                  28
+                ]
+              },
+              {
+                "direction": "entry",
+                "lo_ms": 1125.0,
+                "hi_ms": 1312.5,
+                "timestamp_ms": 1218.75,
+                "anchors": [
+                  176,
+                  21
+                ]
+              }
+            ]
+          },
+          {
+            "key": [
+              "continuation-00",
+              "counterflow"
+            ],
+            "scored": true,
+            "paths": [
+              [
+                0,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                1,
+                6
+              ]
+            ],
+            "exact_partition": false,
+            "margin": 0.362043110845093,
+            "objective": -108.40714322148827,
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 1,
+              "fn": 1
+            },
+            "wrong_owner_crossings": 1,
+            "events": [
+              {
+                "direction": "entry",
+                "lo_ms": 1312.5,
+                "hi_ms": 1875.0,
+                "timestamp_ms": 1593.75,
+                "anchors": [
+                  119,
+                  120
+                ]
+              },
+              {
+                "direction": "exit",
+                "lo_ms": 1562.5,
+                "hi_ms": 2000.0,
+                "timestamp_ms": 1781.25,
+                "anchors": [
+                  46,
+                  122
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "decisive_same_count": {
+    "exact": {
+      "target": {
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 3.1672066907438428e-09,
+        "motion_lower": 0.0,
+        "clock_seconds": 1.9375
+      },
+      "competitor": {
+        "paths": [
+          [
+            0,
+            6
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            1,
+            2
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 0.37536374226208835,
+        "motion_lower": 0.37535314681596355,
+        "clock_seconds": 1.9375
+      },
+      "upper_difference": 375363.73909488163,
+      "lower_difference": 375353.14364875684
+    },
+    "flow_region_depth": {
+      "target": {
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 0.47489903370766295,
+        "motion_lower": 0.4747925505306899,
+        "clock_seconds": 1.9375
+      },
+      "competitor": {
+        "paths": [
+          [
+            0,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            1,
+            6
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 0.46000856974269927,
+        "motion_lower": 0.4600081096904379,
+        "clock_seconds": 1.9375
+      },
+      "upper_difference": -0.011403670944027056,
+      "lower_difference": -0.011404023269153463
+    },
+    "flow_depth": {
+      "target": {
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 0.4549355491653986,
+        "motion_lower": 0.45483085368260645,
+        "clock_seconds": 1.9375
+      },
+      "competitor": {
+        "paths": [
+          [
+            0,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            1,
+            6
+          ]
+        ],
+        "links": 4,
+        "motion_cost": 0.443762998636463,
+        "motion_lower": 0.443743040930842,
+        "clock_seconds": 1.9375
+      },
+      "upper_difference": -0.008431777777031968,
+      "lower_difference": -0.008446839596469857
+    }
+  },
+  "velocity_support_audit": {
+    "scene": [
+      "continuation-00",
+      "positive"
+    ],
+    "error_sample_per_axis_m2_s2": 10.896607644189707,
+    "repeated_samples": 2,
+    "measured_velocity_m_s": [
+      1.5111251204943628,
+      4.597313490211693
+    ],
+    "exact_velocity_m_s": [
+      0.7,
+      0.0
+    ],
+    "region_flow_calibration_variance_m2_s2": 1.3057605781551216,
+    "calibration_samples": 17,
+    "method": "Reconstruct raw endpoint velocity from each measured segment in the bound training evidence and compare to exact same-owner gap velocity. No model or cutoff change."
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 7,
+    "training_scenes": 6,
+    "arms": 3,
+    "failed_segments": 0,
+    "unresolved_paths": 0
+  },
+  "reason": "Exact-relative complete covers recover all6 partitions and 8/0/0 both scores; both flow arms support all true covers but cont00 counterflow same-link/same-clock wrong partition has strictly lower motion cost. Region-depth correct0.474899 vs wrong0.460009; exact-depth correct0.454936 vs wrong0.443763, with nonoverlapping cost bounds. One reciprocal calibration fails in both, other scores only3 scenes actor3/1/1 anonymous4/0/0. Null or gap clock reward alone cannot distinguish same-cardinality same-clock partitions. Segments split at missing links lose endpoint velocity, including several singleton segments on failed counterflow; two extreme calibration samples arise from one physically over-speed flow edge in cont00 positive. Exact geometry not sufficient with these local velocity estimates.",
+  "next_action": "Freeze training-only crossed shape/velocity capacity controls with same region-flow missing partitions. Preserve measured segment shape and replace only velocity with exact, then reverse privilege, to separate geometry from velocity. Test endpoint velocity from all observed displacements within original run endpoint window across missing links, explicit no support, and control excluding physically impossible per-edge motion from velocity evidence at unchanged 2m/s. No held tuning. If fails even with privileged velocity, improve joint shape/body evidence; if velocity restores capacity, compare material correspondence and observable motion before external dense gate. No real transfer.",
+  "limits": "Privileged exact admission/side/run/height; fixed training envelope includes both internal families, so reciprocal calibration is not independent validation. Motion-connected segment shapes remain rigid within whole paths; no claim of exhaustive full-row trajectory MAP. No observed return qualification, no production or real changes."
+}
