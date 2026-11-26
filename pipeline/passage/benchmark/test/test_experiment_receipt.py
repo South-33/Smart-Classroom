@@ -111,6 +111,87 @@ def test_verify_rejects_changed_input(experiment):
         receipt.verify(root, freeze)
 
 
+@pytest.fixture
+def completed(experiment):
+    root, draft, test = experiment
+    freeze = root / "freeze.json"
+    sealed = receipt.seal(root, draft, freeze, [test])
+    f = json.loads(freeze.read_bytes())
+    checkpoint = root / "scene.json"
+    write(checkpoint, {"measurement": 1})
+    raw = dict(freeze_sha256=sealed["freeze_sha256"], bindings=f["bindings"],
+               decision="passed", cases=[{"source": checkpoint.name,
+                                         "sha256": sha256_file(checkpoint)}],
+               scores={"tp": 1, "fp": 0, "fn": 0})
+    write(root / "result.json", raw)
+    authored = root / "decision-draft.json"
+    write(authored, dict(kind="demo_result", date="2026-11-26",
+                         decision="accepted", reason="fixture passed",
+                         next_action="next test"))
+    return root, freeze, sealed["freeze_sha256"], authored
+
+
+def test_record_and_derive_verified_parent(completed):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    r = receipt.record(root, freeze, digest, authored, decision,
+                       copy_fields=["scores", "cases"], case_path="source")
+    assert r["verified_cases"] == 1
+    parent = json.loads(decision.read_bytes())
+    assert parent["scores"] == {"tp": 1, "fp": 0, "fn": 0}
+    assert parent["raw_decision"] == "passed"
+    assert parent["decision"] == "accepted"
+    assert parent["limits"] == "synthetic only"
+    child = root / "child.json"
+    derived = root / "derived.json"
+    write(root / "extra.json", {"data": 2})
+    write(child, dict(kind="child", bindings={"files": {"extra.json": None}}))
+    receipt.derive(root, decision, child, derived, case_path="source")
+    files = json.loads(derived.read_bytes())["bindings"]["files"]
+    assert set(files) == {"source.json", "test_probe.py", "probe.py",
+                          "freeze.json", "result.json", "decision.json",
+                          "scene.json", "extra.json"}
+    assert all(sha256_file(root / name) == digest for name, digest in files.items())
+    with pytest.raises(FileExistsError):
+        receipt.derive(root, decision, child, derived, case_path="source")
+
+
+def test_record_rejects_checkpoint_drift_and_authored_header(completed):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    original = (root / "scene.json").read_bytes()
+    write(root / "scene.json", {"measurement": 2})
+    with pytest.raises(ValueError, match="bound input changed"):
+        receipt.record(root, freeze, digest, authored, decision, case_path="source")
+    (root / "scene.json").write_bytes(original)
+    draft = json.loads(authored.read_bytes())
+    write(authored, dict(draft, raw_decision="invented"))
+    with pytest.raises(ValueError, match="must not supply"):
+        receipt.record(root, freeze, digest, authored, decision)
+    assert not decision.exists()
+
+
+def test_derive_rejects_parent_drift_and_binding_override(completed):
+    root, freeze, digest, authored = completed
+    decision = root / "decision.json"
+    receipt.record(root, freeze, digest, authored, decision)
+    child = root / "child.json"
+    derived = root / "derived.json"
+    parent = json.loads(decision.read_bytes())
+    write(child, {"bindings": {"files": {"source.json": "0" * 64}}})
+    with pytest.raises(ValueError, match="cannot change inherited"):
+        receipt.derive(root, decision, child, derived)
+    write(child, {})
+    write(decision, dict(parent, result_sha256="0" * 64))
+    with pytest.raises(ValueError, match="parent receipt differs"):
+        receipt.derive(root, decision, child, derived)
+    write(decision, parent)
+    write(root / "source.json", {"data": 2})
+    with pytest.raises(ValueError, match="bound input changed"):
+        receipt.derive(root, decision, child, derived)
+    assert not derived.exists()
+
+
 def test_existing_result_and_path_collision_refused(experiment):
     root, draft, test = experiment
     write(root / "result.json", {"decision": "done"})

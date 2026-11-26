@@ -1,0 +1,33 @@
+{
+  "kind": "passage_experiment_receipt_derive_record_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt",
+  "parent_receipt": "pipeline/passage/benchmark/receipts/transfer-side-free-geometry-v1-result-20261126.json",
+  "parent_sha256": "f9892e84154b2c4d28f9e150d1e54c8725b99444fd0b02f3079a44d90c9a11e3",
+  "control_freeze": "pipeline/passage/benchmark/receipts/transfer-side-free-runs-v1-freeze-20261126.json",
+  "control_freeze_sha256": "57ce54ba07c631be9845dd8b482986d9b86fdd4c79f8b56653f04f09e8d4b449",
+  "control_receipt": "pipeline/passage/benchmark/receipts/transfer-side-free-runs-v1-result-20261126.json",
+  "control_receipt_sha256": "21c6784549694dff751c2bee995085f71c1bba97deb0d0cd1b83fae74a83bd50",
+  "helper_sha256": "33cd1e07ed4cb812c2d04a55be8c90960a5f00d6adf5f25bb88ab732b6c012e3",
+  "test_sha256": "f78121c4163e6aa27792d48241ffc77641a7787a335f54bf9698f355779e0a84",
+  "trial": {
+    "bound_source_bytes": 152895504,
+    "derived_bindings": 358,
+    "seal_added_test_bindings": 1,
+    "all_binding_hashes_match": true,
+    "all_scientific_draft_fields_match": true,
+    "decision_payload_matches": true,
+    "verified_cases": 6,
+    "derive_seconds": 1.1385475,
+    "record_seconds": 0.5998417,
+    "focused_tests_passed": 17
+  },
+  "trial_artifact_sha256": {
+    "child-authored.json": "6c88be86efa9dfd96762cb1cdacff52f074871e9391eef41ba0563281d504418",
+    "child-derived.json": "43e9366ebda08dd93fe9264a55f1a67a7550abb4d1f4dcf93504b2a9eb158c68",
+    "decision-authored.json": "f5f8b9ad90c4ba1f1b748c4b4182cef8eba354694be8dca8bfe3c5256c990825",
+    "decision-derived.json": "3ee1f87578deaf8137327f66ee47c8130b4711573025fed904b239e3408408bb"
+  },
+  "reason": "Replace repeated hand-written receipt inheritance and result envelope scripts with explicit verified derive/record commands. Representative completed side-free-runs control reproduces all359 eventual bindings and entire decision JSON payload, with six case references verified. Author retains scientific choices; historical bytes unchanged.",
+  "limits": "One representative consumed synthetic workflow; timings are absolute single measurements, no timed manual baseline. Derivation requires unchanged verified parent inputs and rejects drift; explicitly author drafts when changing historical dependencies. Case checks require an explicit cases path field paired with sha256; other schemas need source-specific verification. Authored scientific claims are not independently scored. Trial outputs disposable; regenerate from the control freeze and receipt."
+}

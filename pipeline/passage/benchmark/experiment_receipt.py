@@ -155,6 +155,120 @@ def verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None)
                 bound_files=len(frozen["bindings"]["files"]), summary=raw.get("summary"))
 
 
+_RECEIPT_FIELDS = (
+    "freeze_path", "freeze_sha256", "result_path", "result_sha256",
+    "helper_revision", "helper_sha256", "scope", "raw_decision", "bound_files",
+)
+
+
+def _case_files(root: Path, raw: dict, case_path: str | None) -> dict[str, str]:
+    """Verify explicit cases[].<path field>/sha256 references, not inferred files."""
+    if case_path is None:
+        return {}
+    cases = raw.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("case path requires a nonempty result cases list")
+    files = {}
+    for case in cases:
+        name, digest = case[case_path], case["sha256"]
+        if name in files and files[name] != digest:
+            raise ValueError(f"conflicting case digest: {name}")
+        files[name] = digest
+    return _file_hashes(root, files)
+
+
+def _checked_result(root: Path, verified: dict) -> dict:
+    raw_path = _path(root, verified["result_path"])
+    raw = _read(raw_path)
+    if sha256_file(raw_path) != verified["result_sha256"]:
+        raise ValueError("result changed after verification")
+    return raw
+
+
+def derive(root: Path, parent_path: Path, draft_path: Path, output_path: Path,
+           *, case_path: str | None = None) -> dict:
+    """Derive a draft from a verified completed parent and explicit additions.
+
+    Never silently refresh or drop inherited bindings. If old code has
+    changed, use an explicitly authored draft with historical provenance.
+    """
+    root = root.resolve()
+    parent_name = _relative(root, parent_path)
+    parent_sha = sha256_file(parent_path)
+    parent = _read(parent_path)
+    freeze = _path(root, parent["freeze_path"])
+    verified = verify(root, freeze, expected_sha256=parent["freeze_sha256"])
+    for key in _RECEIPT_FIELDS:
+        if parent.get(key) != verified[key]:
+            raise ValueError(f"parent receipt differs: {key}")
+    frozen = _read(freeze)
+    raw = _checked_result(root, verified)
+    files = dict(frozen["bindings"]["files"])
+    sources = {
+        parent_name: parent_sha,
+        verified["freeze_path"]: verified["freeze_sha256"],
+        verified["result_path"]: verified["result_sha256"],
+        frozen["helper_path"]: verified["helper_sha256"],
+    }
+    case_files = _case_files(root, raw, case_path)
+    draft = _read(draft_path)
+    additions = draft.get("bindings", {"files": {}})
+    if set(additions) != {"files"} or not isinstance(additions["files"], dict):
+        raise ValueError("draft bindings must contain only files")
+    for name, digest in [*sources.items(), *case_files.items(), *additions["files"].items()]:
+        if name in files and digest not in (None, files[name]):
+            raise ValueError(f"cannot change inherited binding: {name}")
+        if name not in files:
+            files[name] = digest
+    if sha256_file(parent_path) != parent_sha or sha256_file(freeze) != verified["freeze_sha256"]:
+        raise ValueError("parent changed during derivation")
+    # Check all final bytes, including explicit additions, before writing.
+    files = _file_hashes(root, files, draft=True)
+    output_name = _relative(root, output_path)
+    if output_name in files:
+        raise ValueError("derived draft collides with input")
+    _write_new(output_path, dict(draft, bindings={"files": files}))
+    return dict(kind="passage_experiment_derivation", valid=True, draft_path=output_name,
+                bound_files=len(files), parent_path=parent_name,
+                parent_sha256=parent_sha)
+
+
+def record(root: Path, freeze_path: Path, expected_sha256: str, draft_path: Path,
+           output_path: Path, *, copy_fields: Sequence[str] = (),
+           case_path: str | None = None) -> dict:
+    """Write a verified decision receipt; the author supplies interpretation."""
+    root = root.resolve()
+    verified = verify(root, freeze_path, expected_sha256=expected_sha256)
+    raw = _checked_result(root, verified)
+    case_files = _case_files(root, raw, case_path)
+    draft = _read(draft_path)
+    for key in ("kind", "date", "decision", "reason", "next_action"):
+        if not isinstance(draft.get(key), str) or not draft[key]:
+            raise ValueError(f"missing decision contract field: {key}")
+    header = {key: verified[key] for key in _RECEIPT_FIELDS}
+    if set(draft) & set(header):
+        raise ValueError("decision draft must not supply verified receipt fields")
+    payload = dict(draft, **header)
+    for key in copy_fields:
+        if key in payload or key in ("bindings", "freeze_sha256", "limits"):
+            raise ValueError(f"cannot copy reserved or duplicate result field: {key}")
+        payload[key] = raw[key]
+    # Limits always describe the frozen experiment, not a later interpretation.
+    limits = _read(freeze_path).get("limits")
+    if "limits" in draft and draft["limits"] != limits:
+        raise ValueError("decision limits differ from freeze")
+    payload["limits"] = limits
+    if sha256_file(freeze_path) != verified["freeze_sha256"] or sha256_file(
+        _path(root, verified["result_path"])
+    ) != verified["result_sha256"]:
+        raise ValueError("freeze/result changed during recording")
+    name = _relative(root, output_path)
+    _write_new(output_path, payload)
+    return dict(kind="passage_experiment_record", valid=True, receipt_path=name,
+                receipt_sha256=sha256_file(output_path), verified_cases=len(case_files),
+                **header)
+
+
 def run_or_verify(root: Path, freeze_path: Path, *, expected_sha256: str) -> dict:
     """Run a standard sealed module once, or strictly verify its existing result.
 
@@ -203,11 +317,28 @@ def main() -> None:
     run = actions.add_parser("run", help="run a sealed --freeze module or verify its existing result")
     run.add_argument("--freeze", type=Path, required=True)
     run.add_argument("--freeze-sha256", required=True)
+    child = actions.add_parser("derive", help="derive a new draft from an unchanged verified parent receipt")
+    child.add_argument("--parent", type=Path, required=True)
+    child.add_argument("--draft", type=Path, required=True)
+    child.add_argument("--output", type=Path, required=True)
+    child.add_argument("--case-path", help="explicit cases[].path field paired with sha256")
+    close = actions.add_parser("record", help="verify a result and write an authored decision receipt")
+    close.add_argument("--freeze", type=Path, required=True)
+    close.add_argument("--freeze-sha256", required=True)
+    close.add_argument("--draft", type=Path, required=True)
+    close.add_argument("--output", type=Path, required=True)
+    close.add_argument("--copy", action="append", default=[], dest="copy_fields")
+    close.add_argument("--case-path", help="explicit cases[].path field paired with sha256")
     args = parser.parse_args()
     if args.action == "seal":
         result = seal(ROOT, args.draft, args.freeze, args.test)
     elif args.action == "run":
         result = run_or_verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256)
+    elif args.action == "derive":
+        result = derive(ROOT, args.parent, args.draft, args.output, case_path=args.case_path)
+    elif args.action == "record":
+        result = record(ROOT, args.freeze, args.freeze_sha256, args.draft, args.output,
+                        copy_fields=args.copy_fields, case_path=args.case_path)
     else:
         result = verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256)
     print(json.dumps(result, indent=2, allow_nan=False))
