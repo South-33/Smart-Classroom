@@ -1,0 +1,249 @@
+{
+  "kind": "passage_detector_inspection_workflow",
+  "date": "2026-11-26",
+  "decision": "retain_batch_aligned_detector_inspection",
+  "reason": "Previous subset conf0 replay had count parity but incomplete exact mask parity. A stock predictor subclass captures pre-NMS decoded candidates, shared mask prototypes and pre-mutation selected rows from the same forward pass, keeping original per-role batches and output conversion. No second inference or alternate detector.",
+  "trial_path": "pipeline/passage/experiment/transfer_feasibility/output/detector-inspection-workflow-v1/trial.json",
+  "trial_sha256": "8e6e39d924f03e194763344af1bfd059c5384498be6e0638d9a9344ed42133a9",
+  "trial": {
+    "method": "Full exact per-role batches, original and both rejected checkpoints; compare stock observations against frozen cache, reconstruct selected masks from captured prototypes and coefficients; no actor truth.",
+    "source_result_sha256": "0fade3244f04041cd46c8745f63b3f168ca931ad08e4766a05d8300bbf29d200",
+    "records": [
+      {
+        "key": [
+          "straight-01",
+          "positive"
+        ],
+        "arm": "control",
+        "seconds": 5.527021699992474,
+        "counts": {
+          "frames": 130,
+          "masks": 129,
+          "raw_candidates": 819000,
+          "selected": 129,
+          "exact_observation": 130,
+          "exact_decoder": 130
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      },
+      {
+        "key": [
+          "straight-01",
+          "positive"
+        ],
+        "arm": "polygon",
+        "seconds": 1.9794674000004306,
+        "counts": {
+          "frames": 130,
+          "masks": 123,
+          "raw_candidates": 819000,
+          "selected": 123,
+          "exact_observation": 130,
+          "exact_decoder": 130
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      },
+      {
+        "key": [
+          "straight-01",
+          "positive"
+        ],
+        "arm": "raster",
+        "seconds": 1.5760443999897689,
+        "counts": {
+          "frames": 130,
+          "masks": 124,
+          "raw_candidates": 819000,
+          "selected": 124,
+          "exact_observation": 130,
+          "exact_decoder": 130
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      },
+      {
+        "key": [
+          "continuation-03",
+          "negative"
+        ],
+        "arm": "control",
+        "seconds": 3.000627400004305,
+        "counts": {
+          "frames": 258,
+          "masks": 257,
+          "raw_candidates": 1625400,
+          "selected": 257,
+          "exact_observation": 258,
+          "exact_decoder": 258
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      },
+      {
+        "key": [
+          "continuation-03",
+          "negative"
+        ],
+        "arm": "polygon",
+        "seconds": 2.7800848999759182,
+        "counts": {
+          "frames": 258,
+          "masks": 262,
+          "raw_candidates": 1625400,
+          "selected": 262,
+          "exact_observation": 258,
+          "exact_decoder": 258
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      },
+      {
+        "key": [
+          "continuation-03",
+          "negative"
+        ],
+        "arm": "raster",
+        "seconds": 2.790008299984038,
+        "counts": {
+          "frames": 258,
+          "masks": 261,
+          "raw_candidates": 1625400,
+          "selected": 261,
+          "exact_observation": 258,
+          "exact_decoder": 258
+        },
+        "shapes": [
+          [
+            [
+              480,
+              640
+            ],
+            [
+              32,
+              120,
+              160
+            ],
+            [
+              6300,
+              37
+            ]
+          ]
+        ],
+        "mismatches": []
+      }
+    ]
+  },
+  "totals": {
+    "frames": 1164,
+    "masks": 1156,
+    "raw_candidates": 7333200,
+    "selected": 1156,
+    "exact_observation": 1164,
+    "exact_decoder": 1164
+  },
+  "bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/detector_inspection.py": "00b6193797b5ba14a5248202820becf88d32d798181caf668d1c015ed7abb8d2",
+    "pipeline/passage/experiment/transfer_feasibility/test_detector_inspection.py": "fc59f83d2a3da6bfc2922f5b0d4855ab0fc835008f2731702fe9b3213dc168d6",
+    "pipeline/passage/benchmark/mask_observations.py": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+    "pipeline/passage/benchmark/receipts/transfer-raster-finetune-v1-result-20261126.json": "211af60d5a5bfb4e68750d65221b40b2c1c263af790337b414696d23e45ce038",
+    "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+    ".venv/Lib/site-packages/ultralytics/models/yolo/segment/predict.py": "2f80c259782f330b12b3f4b5eb11345416b83e99d6af86da3bbe594089bde01c",
+    ".venv/Lib/site-packages/ultralytics/models/yolo/detect/predict.py": "1711eaacf6f577d5277e0933a5437881e2c3ba833d13358d3dc4244424b5edc2",
+    ".venv/Lib/site-packages/ultralytics/engine/predictor.py": "0ad2c09c1869c3de55526778df30164c12f485564644dae195e51f0d799e3ea8",
+    ".venv/Lib/site-packages/ultralytics/nn/modules/head.py": "807525cef6eda79ad39b7997d2baa4961370410bf57d955a14e4a02aa545337b",
+    ".venv/Lib/site-packages/ultralytics/utils/ops.py": "400c4b1572bc074757440603bf4ea5b931a4a529fdaba3f6a4aeadf8c292c497",
+    ".venv/Lib/site-packages/ultralytics/utils/nms.py": "be377713d11365123f89d781250a45a387c5cfdeaabaaced60ecdb6c46acec60"
+  },
+  "verification": {
+    "focused_tests": 2,
+    "source_scenes": 2,
+    "checkpoints": 3,
+    "complete_frame_model_comparisons": 1164,
+    "exact_observation_parity": true,
+    "exact_selected_decoder_parity": true
+  },
+  "limits": "Single-class non-end2end segmentation predictor only; fails on unexpected output geometry or row order. Raw candidates are decoded pre-NMS candidates, not all possible masks or truth. CPU snapshots retain one inference batch while iterating, caller must not accumulate all snapshots. No scientific accuracy test or runtime speedup claim. Trial uses consumed synthetic scenes; no production change.",
+  "next_use": "Use inspect_scene with receipt-admitted source/model bytes, assert_observation_parity against the original frozen cache, then consume one frame at a time for prototype coefficient capacity and candidate geometry diagnostics. Actual inference input480x640, 32x120x160 mask basis,6300x37 pre-NMS candidates. Selected xyxy rows are pre-rescaling. Use the stock decoder and separate audit; bind this helper and relevant installed predictor/ops dependencies in the next freeze."
+}
