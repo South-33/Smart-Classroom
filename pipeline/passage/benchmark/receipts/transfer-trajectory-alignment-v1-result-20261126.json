@@ -1,0 +1,553 @@
+{
+  "kind": "passage_trajectory_alignment_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_point_anchor_alignment",
+  "raw_decision": "trajectory_alignment_diagnostic_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-trajectory-alignment-v1-freeze-20261126.json",
+  "freeze_sha256": "2d232b29d2d17593dde76ac929b7c65af4f602f55c572f6a04948086d08ec280",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/trajectory-alignment-v1/result.json",
+  "result_sha256": "21393c7f200cfd4a0591cb52f050a56944b44e2e92ede629d7e93b0e98f8d04d",
+  "helper_revision": "9c13f9b532e1597d0b69813232c4b78c92c86cd2",
+  "helper_sha256": "3cfcb30de0dd5505cf274d5860cc76b660792a08727c804a9bdc39a6d22dc4d1",
+  "bound_files": 192,
+  "scope": "Same six consumed held dense continuation scenes,8 crossing truths, frozen point and transport measurements. No new rendering, training, or real footage.",
+  "arms": {
+    "exact_relative_exact": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      },
+      "fragments": 35,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 0.0
+    },
+    "exact_relative_point": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 3,
+        "fn": 4
+      },
+      "fragments": 37,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.941294675024053
+    },
+    "exact_relative_mean": {
+      "midpoint500": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 3
+      },
+      "fragments": 37,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.1975527442058806
+    },
+    "exact_relative_median": {
+      "midpoint500": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 2
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 3
+      },
+      "fragments": 37,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.2309913325591422
+    },
+    "material_depth_exact": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 1,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 1,
+        "fn": 0
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 0.2944804698888486
+    },
+    "material_depth_point": {
+      "midpoint500": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 3
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 5,
+        "fn": 6
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 1,
+        "fp": 2,
+        "fn": 3
+      },
+      "median_scene_endpoint_p90_m": 1.7741935213441855
+    },
+    "material_depth_mean": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 4,
+        "fn": 4
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 2
+      },
+      "median_scene_endpoint_p90_m": 1.182519309802807
+    },
+    "material_depth_median": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 3,
+        "fn": 4
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 2
+      },
+      "median_scene_endpoint_p90_m": 1.2329235031205616
+    },
+    "flow_depth_exact": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 2,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 8,
+        "fp": 2,
+        "fn": 0
+      },
+      "fragments": 52,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 0.9395544651736548
+    },
+    "flow_depth_point": {
+      "midpoint500": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 3
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 3,
+        "fn": 6
+      },
+      "fragments": 53,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 1,
+        "fp": 1,
+        "fn": 3
+      },
+      "median_scene_endpoint_p90_m": 1.8817843453927692
+    },
+    "flow_depth_mean": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 2,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 6,
+        "fp": 4,
+        "fn": 2
+      },
+      "fragments": 53,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 1.4081134002407272
+    },
+    "flow_depth_median": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 3,
+        "fn": 3
+      },
+      "fragments": 53,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 2
+      },
+      "median_scene_endpoint_p90_m": 1.391202861020978
+    },
+    "material_estimated_depth_exact": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 4,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 6,
+        "fp": 5,
+        "fn": 2
+      },
+      "fragments": 70,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 3,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 0.5419573594158564
+    },
+    "material_estimated_depth_point": {
+      "midpoint500": {
+        "tp": 6,
+        "fp": 4,
+        "fn": 2
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 5,
+        "fn": 3
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 3,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.7746253654611364
+    },
+    "material_estimated_depth_mean": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 4,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 7,
+        "fn": 3
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 4,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.257643074703417
+    },
+    "material_estimated_depth_median": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 5,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 8,
+        "fn": 3
+      },
+      "fragments": 71,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 5,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.3323203387021678
+    },
+    "flow_estimated_depth_exact": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 4,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 6,
+        "fp": 5,
+        "fn": 2
+      },
+      "fragments": 68,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 3,
+        "fp": 4,
+        "fn": 1
+      },
+      "median_scene_endpoint_p90_m": 1.0519791542356527
+    },
+    "flow_estimated_depth_point": {
+      "midpoint500": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 3
+      },
+      "actor_interval125": {
+        "tp": 3,
+        "fp": 4,
+        "fn": 5
+      },
+      "fragments": 68,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 2
+      },
+      "median_scene_endpoint_p90_m": 2.0036738880517118
+    },
+    "flow_estimated_depth_mean": {
+      "midpoint500": {
+        "tp": 8,
+        "fp": 4,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 6,
+        "fp": 6,
+        "fn": 2
+      },
+      "fragments": 68,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 4,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 1.4254466031865225
+    },
+    "flow_estimated_depth_median": {
+      "midpoint500": {
+        "tp": 7,
+        "fp": 2,
+        "fn": 1
+      },
+      "actor_interval125": {
+        "tp": 6,
+        "fp": 3,
+        "fn": 2
+      },
+      "fragments": 68,
+      "negative_fp": 0,
+      "counterflow": {
+        "tp": 4,
+        "fp": 2,
+        "fn": 0
+      },
+      "median_scene_endpoint_p90_m": 1.43376649157311
+    }
+  },
+  "gate": {
+    "exact_relative_exact": {
+      "truth": true,
+      "excess": true,
+      "negative": true,
+      "counterflow": true
+    },
+    "exact_relative_point": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "exact_relative_mean": {
+      "truth": false,
+      "excess": true,
+      "negative": true,
+      "counterflow": false
+    },
+    "exact_relative_median": {
+      "truth": false,
+      "excess": true,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_depth_exact": {
+      "truth": true,
+      "excess": true,
+      "negative": true,
+      "counterflow": true
+    },
+    "material_depth_point": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_depth_mean": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_depth_median": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_depth_exact": {
+      "truth": true,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_depth_point": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_depth_mean": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_depth_median": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_estimated_depth_exact": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_estimated_depth_point": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_estimated_depth_mean": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "material_estimated_depth_median": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_estimated_depth_exact": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_estimated_depth_point": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_estimated_depth_mean": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "flow_estimated_depth_median": {
+      "truth": false,
+      "excess": false,
+      "negative": true,
+      "counterflow": false
+    }
+  },
+  "passing": [
+    "exact_relative_exact",
+    "material_depth_exact"
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 1,
+    "held_scenes": 6,
+    "measurement_replay": 6,
+    "transport_settlement_replay": 48,
+    "exact_control_parity": 6
+  },
+  "reason": "Exact relative plus first estimated/mean/median anchors gives actor TP/FP/FN4/3/4,5/1/3,5/1/3 and midpoint7/0/1,6/0/2,6/0/2; median scene endpoint p90 1.94/1.20/1.23m. Estimated-depth DIS first/mean/median anchor actor3/4/5,6/6/2,6/3/2 and midpoint5/2/3,8/4/0,7/2/1; no pass. All standalone negatives zero, but positive/counterflow fail. Exact-relative and exact-anchor control8/0/0, material exact-depth/anchor8/1/0 sole passing transport. Fixed-shape all-observation alignment can reduce endpoint error but cannot make the existing absolute estimates reliable enough; even exact motion fails with both alignment methods. Do not optimize the aggregation statistic on held cases. Retire alignment trial; recover helper/test at frozen helper revision.",
+  "next_action": "Replace absolute point measurement with calibrated region evidence. Cheapest next diagnostic on synthetic sources: construct camera-ground likelihood/feasible regions from projective silhouette or body-part evidence, including clip and visibility uncertainty, compare to point estimator and privileged region controls on held whole optical layouts. Retain relative motion as constraints, evaluate whether a joint region/relative trajectory representation has enough exclusive transition support and rejects same-side retreats/counterflow swaps; avoid treating every feasible pair as a crossing. Use training layouts only for any fit/calibration, retain exact side/admission/run controls for diagnosis, then remove privileges and settle. Genuine turning returns and continuous occupied negatives and independent synthetic P065 comparison remain necessary before frozen real.",
+  "limits": "Exact physical side, admitted rows and run boundaries privileged. Exact relative and exact anchor/depth arms privileged. All-observation alignment is offline and uses later observations within a run; no causal latency claim. No held tuning or independent confirmation, genuine turns and continuous occupied negatives unqualified. No real transfer or production change."
+}
