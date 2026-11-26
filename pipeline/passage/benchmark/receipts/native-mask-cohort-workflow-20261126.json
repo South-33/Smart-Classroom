@@ -1,0 +1,35 @@
+{
+  "kind": "passage_native_mask_cohort_workflow",
+  "date": "2026-11-26",
+  "decision": "retain_native_mask_cohort",
+  "reason": "Repeated receipt joins, absolute path normalization and duplicate hash dictionaries make new experiment setup error-prone. One receipt-indexed data contract exposes immutable scene metadata, explicit freeze data bindings, verified anonymous observations and separate audit/truth access. It reuses the existing motion admission and byte readers rather than introducing a second cache or verification policy.",
+  "manifest_path": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "manifest_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/native-mask-cohort-workflow-v1/result.json",
+  "result_sha256": "989e6a29d23c287dae9ad46dac116badfda5864b1067f38e5e0830642c704d8b",
+  "trial": {
+    "decision": "native_mask_cohort_parity_pass",
+    "manifest_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+    "prior_freeze_sha256": "f6706735579c96d070efb782541329d271faa34ccbd9d88cd0ad39565f1b8f21",
+    "scenes": 30,
+    "families": 10,
+    "layouts": 10,
+    "frames": 5756,
+    "masks": 5680,
+    "truths": 38,
+    "data_bindings_verified": 95,
+    "old_setup_seconds": 0.13590240001212806,
+    "new_setup_seconds": 0.09270430001197383,
+    "old_read_seconds": 46.76848770008655,
+    "new_read_seconds": 44.06887679998181,
+    "method": "Interleave old/new read order by scene; exact equality of every anonymous field, packed array, audit credit, truth, admission metadata and original row index; verify all manifest data bindings."
+  },
+  "verification": {
+    "focused_tests": 3,
+    "helper_sha256": "902ff88163b96b97a474fb036a4f68b5bd0209be7e27c553dc0d5e56f8eb8173",
+    "test_sha256": "00170c072d1b51868de4fde21e5e1d9a1fb252ec56e450e9c8adf1e318b7f74d",
+    "all_30_layouts_recomputed_from_bound_specs": true,
+    "tests": "Reject changed manifest, parent and duplicate keys; reject incompatible source cohort before observation reads; separate audit, reject changed audit and source, reject foreign scene metadata. Representative parity exact on full cohort and all 95 data bindings."
+  },
+  "limits": "One interleaved warm timing sample, not a controlled runtime speedup. No skipped hash or byte checks, no claims of scientific accuracy. Loader indexes consumed training data only. Caller still freezes algorithm and reader dependencies, chooses scientific scope/gates and partitions by layout/family; no new independent validation. Historical receipt readers unchanged."
+}

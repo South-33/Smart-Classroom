@@ -1,0 +1,708 @@
+{
+  "schema_version": 1,
+  "scope": "consumed_corrected_synthetic_training",
+  "fps": 16,
+  "scene_count": 30,
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+  "parents": {
+    "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-result-20261126.json": "914e5b0644340819b364224ec29c8ca26fcad4a9a50f963e7df79c28f272c87c",
+    "pipeline/passage/benchmark/receipts/transfer-all-clock-motion-v1-result-20261126.json": "1afaaf240b2b49e4f6a10e2fec56f3cf046da8197fae0f0f74b798f80b875fad",
+    "pipeline/passage/benchmark/receipts/transfer-native-cadence-bound-v1-result-20261126.json": "8a327c7b70e95b7a82fcdc91bbc2e0d744b91a9a00a3d87efd9815a1f5329730",
+    "pipeline/passage/benchmark/receipts/transfer-dense-native-graph-v1-result-20261126.json": "ece76e2d4d5f23a807f4f03f01bceda8d2562297916c6769341247ae70042d2f"
+  },
+  "rows": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "spec_sha256": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+      "source_sha256": "af386c00e031b3ab59421de9331846a0f01e42132144b9194a176fac320e2df2",
+      "observation_sha256": "b3f129e499d09fca502200cee78abc87e2e23cdb8b05d6002bcd187e68b5f6af",
+      "audit_sha256": "6bc46fc83b6fc0e172c60a70ac48d8e9f63d70547ea7bcda79e76342e11d4d36",
+      "cohort": "straight",
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/3af5c7e5ccd5dea490624e41ff9751ef920b7ca5c5d8edc2eb12973a2b25afdc.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/91f10770de6f679ffa6de01bd145baf2b2d871ef7f8f4615696c2e2e36e1de6d.json"
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "spec_sha256": "f748f670ce639c8722e63c33e8ea2ed237869df7193cb601f90de92f5d7ea1e8",
+      "source_sha256": "a42a64996d1825f1e815cde2405444c442e5fbc96490e37da783431b085588c3",
+      "observation_sha256": "76365609e2fec8be543482ecbc769b130a831413a53758190af550f777c2ba62",
+      "audit_sha256": "8df97f45c9ff3407c8d521b6a8caf8504190b739c218e21a15e9939de9e72b7f",
+      "cohort": "straight",
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/mixed/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/eae8bf95162543766c0cece4626ec333e09123dd0e71fd9109e717d021909570.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/1c8c6a6573f0e0b1753cbcba5006f25a68ddf5b5a09d1b15148d57b47a5f04d4.json"
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "0ef50b0075efb1ba88e43f9a37b36b1923b5ba5e6ec02b1850a0d9802a00ce48",
+      "source_sha256": "66702968a8eee0b7eb8356362f0cda95e3c0a93931d6ace7d64b13e4abe6b064",
+      "observation_sha256": "62aac810c51218be16e3ab3b1f8c04566828a4f6b8dce00f34faef90e34b5609",
+      "audit_sha256": "a61d8a4056a99acbc6f433ece55d54501609500e101641a444a0180d4931f1f1",
+      "cohort": "straight",
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/7fc938c5d5b7159b0369ff9ca4deb24f334e2fb7a44df049947ab24ab2c5784c.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/4e6351fc755859942c14cedf90f3dbbe9964f0025612da1226c07f5630a6b0d8.json"
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2912.5
+        }
+      ],
+      "spec_sha256": "451c102223ea60bd3c301ae091abbdd921baf5ba1d66273964ad09c1e50f530a",
+      "source_sha256": "c05aa925289cc2ff700202c88008e9d8978ea696e57729a21dff56647d799e88",
+      "observation_sha256": "9a2a00b77cd1f250c61d49fbbd45eac01a0ffb52d8e03e2d250254a5260d3dbc",
+      "audit_sha256": "653fb84a3b18ef54805df820fc016f57e85fd7279648ec7a0d0f2996fe1fbdb4",
+      "cohort": "straight",
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/08e3b1086a5b403245c1d7bdb5352efd9f8d05b78940193307d9b4859c38efd2.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/39e2e964f8c414a74e368dc943baa83fee01a29829762f96b61d1bea6daabc4c.json"
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        }
+      ],
+      "spec_sha256": "883ae4063d8e8d8e4e122eaf3fed7bfa4657782f73b2b3119f7dd2798d22812b",
+      "source_sha256": "188c427621ff51cd60c1a16501c2e9dae77970f5789b45a16ae2510a9d5fdbd5",
+      "observation_sha256": "ba8031904684e62c62d6100aaa0594f097574e938d659ca708a9e5593d648039",
+      "audit_sha256": "76b702b94e2d601bed5597d58e033f7895587e0f19a5cdeab56ea2d5e2ddea78",
+      "cohort": "straight",
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/mixed/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/1525c193b3e2b57b47c3999e5f9856565f6f455719bda563f5eeb68160004faf.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/035a41414483906eec0d90057a179334589654ea67ad684c05aa29a8e9c4ed7d.json"
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "1998dee44197040090300183503a80bf645005023551529f2ea6f88984bef46c",
+      "source_sha256": "1a1dae2f53e8fe1fbc4cc009b443aab4857e518d6386e3f233f11d83687d3860",
+      "observation_sha256": "189ac808c98396ce122b7f86050a972803249b601780f66eb93c19e94105d7c3",
+      "audit_sha256": "45ac2fd58a1f8b7956e7e5730588ebb652fb47a9a956358c6663f5486ebaff84",
+      "cohort": "straight",
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/d3d31123e6c53148035cf42bff06f03a8bb0eb84cb6ad9fa7e2590a477b37241.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/09dac5a30d3f4b7a18f304283baeb853484921e08301c26acc9bc0b91db1b001.json"
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1025.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1275.0
+        }
+      ],
+      "spec_sha256": "05cbb70df41a0d22ba9685007a37eb0e94dc2bf8345a2110a2035d71cb6d9fd9",
+      "source_sha256": "774235353bc0f7c3857ee3b1aab560bd4257a6f6f0e7c9b3ad87fdd60bd749b0",
+      "observation_sha256": "82096e896fa10ecb91970af57e7ac3db6ae70ee7f844fa4c2844f8d12dfa38f0",
+      "audit_sha256": "a322960640d7a55a5b4520e0a0dd48b8efdf25ebb9ad0970d9843fd465a01f77",
+      "cohort": "straight",
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2b15594fa7fa817684ae4b4759b2d4c6e290f81c1e5db5aaa4f19f010a0aca10.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cace247083f6ca669d3b2c4eb81f034e6d80e25cde6c7a054e57e258a8abece7.json"
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1025.0
+        }
+      ],
+      "spec_sha256": "00687b04d85e840c0ab56fa585b885268db643b8cc71c7193c499993a988491f",
+      "source_sha256": "c6c67b4edc4d14c0deb25b7b7e2de7701022b4681295b2d6f302ceec0b03131a",
+      "observation_sha256": "a102f34c8edd0c9254b738bbd90391011f767eb98edefe687326e099d489609f",
+      "audit_sha256": "fd15400a3f3fb3e750234d96fbe53908b02e557d7be2718a335fe73bf8b9b978",
+      "cohort": "straight",
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/mixed/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/de4093e2b441f615cd6d4e48afc729175ea8e81b8339cc8f1e5053253b2ece82.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/5c284dd2a183ae5ca2f34d461b5bd29a7f9e35b0d84c27d7eb11f60c5b0fe0e3.json"
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "d8cce06a5062b4401c267f7730bb555c502019615dfc70cd612366ca27668fe7",
+      "source_sha256": "dda3e85ca2c11a1ca2c7d1cc77e66ca669f7f9b177f9f79180566dddd78a4cdf",
+      "observation_sha256": "b9884d6b402a6f10764a66a4d58b5f6b7120dd8cd858f60ccbcc3cd44691b540",
+      "audit_sha256": "2cc329ed1f2330db2edd27de2ec03116109504f8212c9d898c7ddd53a04ea557",
+      "cohort": "straight",
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/33f790621540be0bcdaeddec149d8b0fabd30cd0a02585dfb298d7be667f6fc6.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cc429f47abb06669724fc39d195a46fa6787d417fcbc31e4feab8f3c362c60d8.json"
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3037.5
+        }
+      ],
+      "spec_sha256": "7af72275236ac662043a883ef0fa78a16e5831c35043eb7aed7616f9086a35c0",
+      "source_sha256": "f429109d85536b1e5a86869909cd158178ca2f8b9314dee3e53ce4b1f40025e0",
+      "observation_sha256": "67ef591dc639576b7b3ed85c398d4ebda941e67e55333307ccdfb9f29d45fad5",
+      "audit_sha256": "b972cee54defe832452e4dca24de6e5ae434063f31df7b1ae972f59b6a8b5073",
+      "cohort": "straight",
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2b84e1b8ea1c1eb948a46ee48475b48bed86901010390b9d972e0b414381a21c.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/ccfdeb890adb4557c97135b454de0c03e52b58dedbeaff156af10e862a64d31c.json"
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.5
+        }
+      ],
+      "spec_sha256": "677d96d751c63f923616729f045d4afe140fb3a2a6e93bdfcb7d7b86fca31523",
+      "source_sha256": "a945499b9dc681d84bc81fea87e9dd6e958e800fc76b3da4bcddd2bee662f826",
+      "observation_sha256": "1bfb0288dd8b391d133cb66e0a50a8cb67d368ad14c98577a7eb22388817bda5",
+      "audit_sha256": "54e509cfc4a524c5d3006e8d3933bb3c04ef0ab93daebe1e8433c3b793a07abe",
+      "cohort": "straight",
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/mixed/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f5c236b234f12117b6284461e00b1c661b98364d108153b720de20e7ef38399a.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/d215b7a7ddcc5c94afe15e54ae3636d1f686a1b6bd2440dbfe93b7df94b370f3.json"
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "452b0f0858cf8106d8a40b5e4b8e0d3ea1f3d80e5cf2f8ff5793f0ad2831ef7d",
+      "source_sha256": "b624198fff8d7293c42101ed089c91c44ae76a74b05950e98ea8ae6c7a61bccb",
+      "observation_sha256": "944cc5f39e80a27c5c4438458c6209aa3bef8c39ccf13e9a7afeab2640c77a76",
+      "audit_sha256": "45c95beea5db1fb789365bde9e93adbeff6d2d63b6705b100a7fc70dabfcd871",
+      "cohort": "straight",
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f6ab23d069b8b0ad110cc3b508e90a5b48355f00ae30e5a774a3f26fe645aa1c.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/4d4e2bc5848ff51c74dd3ee2290ac721d89bfa4a4db3cfaf1fd64c4053011106.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6004.236062
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 6129.236069
+        }
+      ],
+      "spec_sha256": "6a89d975f17828fd8f7f4b1c97eb7f20a6758757861bfd5bf2e4a4c1bc94e910",
+      "source_sha256": "23a846f0aeaff1c9a8f3f5bb5d4b712e5049974892aea93093b5981970b9a961",
+      "observation_sha256": "62c99559e2062eb6c4f0fb9a995c26bbf17ae061835778b2929bc8ddfb0d8484",
+      "audit_sha256": "ded41643371c2fdd84d5428f8a647695f434e8db5ff701b9959eb81299bfb073",
+      "cohort": "historical_corrected",
+      "layout_sha256": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/25b095ff34eaa78c542a5adac2fad1be1be9791c0d296c7ec1ad620ccf62bf8f.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/1b8a63f6856069880203a123ceb20011c7c245e3a04e08e0c0e950214ea59189.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6004.236062
+        }
+      ],
+      "spec_sha256": "5023708e7f97cc2fb97b56c434b7f8a8c7088374b932d64365faeb3197fc4c11",
+      "source_sha256": "e56179acb8cbaa4cf2e1e7bef2e0e0116acb2e6a8d970dcb99253a02da2c30b5",
+      "observation_sha256": "7d70a8685074c99f14bef72fd34e17f6f75d2119a2c483f45ddd3c54e4513a0e",
+      "audit_sha256": "e02e5e2ec570c109456ff5042d77048f9f1448ea9d27263df64e6556f389704c",
+      "cohort": "historical_corrected",
+      "layout_sha256": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/retreat/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/0c511c6b380b7395d40f1a63d1664e6dde7532f4d4ad9a03803e0f07362439a9.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/f1fefccd7decde7242dba257310ef33658c31f373df44cb712a7d592deb615fc.json"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 6004.236062
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6129.236062
+        }
+      ],
+      "spec_sha256": "c4c6c1480f40b40c6c6c8966ac3d96292eb376dc891680aa68b29c0d5f34f9ec",
+      "source_sha256": "dd3dbc12730340a48649a3954b0a55d81df896ea516870f062025e3c83e5a067",
+      "observation_sha256": "83829cb84daad283c2bdcf1e4cbd3955a381024a77ac116d7d94715f55290c04",
+      "audit_sha256": "6c0a4cf5f65f61688b20f7679e1e1cb1be7b2550cb6bec7b7333c0c7ad201f3e",
+      "cohort": "historical_corrected",
+      "layout_sha256": "48dbaa3883b2cc34c7dd2cf0453fd95d8f7df2e690cb327a2bacf924ca43ed91",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-27/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/ddfddd894ca84a01d7a01acf8919382778982dc103a98f3948b91703cd4c5c3c.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/e8bc889f6f0b9db8726a82cc08bb2f3f9596b53b94f511fc6ccf2ed395760e5c.json"
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4877.087868
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 6377.08787
+        }
+      ],
+      "spec_sha256": "5841ee2f676cde23c0879924fc2aaa76d3ff72ab0b8985c4d86c0caa1b7299f6",
+      "source_sha256": "38a55bd3e9b880d03fe5036c61cd683e981bddf273112d23d9c16bd30aeda6f7",
+      "observation_sha256": "0e4d9f011d36d0d1b653f08d56c74eb26516066f500059c9e559cf728da2ec98",
+      "audit_sha256": "8130fad39878dc89763add789fde2d99f0af62e673d9d87ba0540bd6515c811e",
+      "cohort": "historical_corrected",
+      "layout_sha256": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/132620a1fdc479f8ae90f1e5f8d052f60c3670f240158ebb219fb7d5674d1c25.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/30cc3e8a1f56639f0a3fd9ec7965c0bc6051f54965c667fb52db24b9ff935e27.json"
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4877.087868
+        }
+      ],
+      "spec_sha256": "7a64351799a93f81405bbdd923797d0b313b007db7b14a1b733b23a612d25a0a",
+      "source_sha256": "96a8c6529953123a9fd0def9ce0355a6d4ba2e0f245074cbab00c39c5bb8f478",
+      "observation_sha256": "c7dafe01c98ac6a464814fe360d5d9a4800947035bdc8c05eb670a154abb9834",
+      "audit_sha256": "10802265b8b825c4b95ac91db33bf72208e142473a4aa51570e7e7cb389c2a21",
+      "cohort": "historical_corrected",
+      "layout_sha256": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/retreat/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/786ad29d7eb4590cede9c5123bb2cba36965328be281bf7de872881a25546e0b.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/2c8b6778f6963298946a487e550a9965fc506d1dbc27af0907dd4d7826871189.json"
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 4877.087868
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 6377.08787
+        }
+      ],
+      "spec_sha256": "f4e8a0b9ca2d47fd744629fec6dafe96ad4995b9cfd43cb86581df828f6b2191",
+      "source_sha256": "898f13d29265096ee5f47fafef61de010ab33f2c289527ad9e55f1e0bae34af3",
+      "observation_sha256": "7b40efdd8482602a81b1424376b622a5036042f4194323fda35902027ad3b5da",
+      "audit_sha256": "efbdb8bb2ca9265d8188bbfbf4f91105fdc1d0d9adbdf4f0948c7f6aa5ed337c",
+      "cohort": "historical_corrected",
+      "layout_sha256": "ec64c6ed5666bfd93e72655273248d659577802b99ea587d73fcc584de854ca6",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/native-cadence-bound-v1/train-15/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/371c21444b6dfdf53842397bee1124904b414c4c9aa3f92a029135cd49ad58d0.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/0273ec38050f7841d26b8ce9b41011c02baa7d0b7a87b76048df717606cadaed.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "cb42d3d68058157d57ff67068a7fb706ce161242e65622e75c4557b66ab138a3",
+      "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+      "observation_sha256": "8f3d9c88b31e3ab47b7cdac17d8e9839a142b798c48b650445aae6224df1517d",
+      "audit_sha256": "aacaf8244cf88af5d6e63c286af5e81f9317afee873f29ab38a89780b4dad81d",
+      "cohort": "dense",
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/7ab3f5b91cb698c910387613ba7804786c33e09d531f8ea9c14b0ebd0ea3b6bd.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/815e99a6782be582016f72bea0fd088d10e785d7c6b4647c4566b3c958617c6b.json"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "230ad3bf399acc51bebe14d74a28d18ab70c1eefc83e1195be81be296f13459e",
+      "source_sha256": "3a2d317384a79983ba1ccf84a003b283308a3adb9504856cf2bca657fcb181ac",
+      "observation_sha256": "a0de8b8c915466d0c8100ce4c2c606baa1c9eefdccd98a7ae93e4bde6af03eea",
+      "audit_sha256": "0f4aa01bf85171e18bd3fb1dc2188b13ecebefa69e4c36e7a2f1272a0f7ccdee",
+      "cohort": "dense",
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/732b0ffcb2ab7175d8f8e9bdba98a95c2c646e9d912d69ffde95c47594ca90be.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/f7f5403626602b9d4e1d83c62a2e75b350bbccafcc33bf46292a70b073e8e61c.json"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "a3e48b7f902396009aaf17a8c217d1b440391f8ff46279c4ea403aafde61f188",
+      "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+      "observation_sha256": "2a1398bde68c91639dc4f33179bc199a28ec6aeb47598d4729b6100eef34bca4",
+      "audit_sha256": "3d29acb71ee6778cea8756b010b53294670d820eeed62582aa619cf1de0eb8a8",
+      "cohort": "dense",
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/ffcfc50f5a7b183120e451d11f1577267f072df6635de41826102d1eb10a01ee.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/32a7fb7d2d66f138cba0b12b098c57efeb97474bf2db06409099dc902e99e715.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "events": [],
+      "spec_sha256": "8b4eb6d3274d73d52edb9edd77de02a003d5abd03ee59efdb1f64c88bf8b00be",
+      "source_sha256": "70b534178ae5091bc4b85b79879364b1ead9f54fd0cd2753beb7626407cdf351",
+      "observation_sha256": "d7b6066151cf2846a00f097cf8a73885208620b27799abeba3dc35b2f6bc7cb1",
+      "audit_sha256": "5d7a2f8808774a0e136aac45b8d97e047456224e6c00e3f967a723f6276032cb",
+      "cohort": "dense",
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/negative/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f4c73e809fb034cbccf9e09abbe340196571a04ccd33f4886213535af9187ae8.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/a664995d77cc2cf5582059b26a696dca92f5b70d3ddbe40c727252a8f8b5080b.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "spec_sha256": "cfd930909b0421d87056766d793a704889c08e817e3df1deeafc26a5097f3f50",
+      "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+      "observation_sha256": "fa88fcdfdded0bef958dd0eca8febe4d9135484a6c6b0b32918cbafe4e0428fe",
+      "audit_sha256": "801b064916d4b34fd75f641a0d46af62414d0bafe6ec09ec4b7c052723572848",
+      "cohort": "dense",
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/9f0bd6e9173d0e858a648ee6bd5accd7215bc141a5c7be05015dc5f7323fe8b9.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/fc5b55bac35adbfd567300b17817ade3b35e6dd735c94ae51c3bb893f6f60357.json"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "spec_sha256": "cdd50195bd29f39b73271aa5601c7def310a9afb73242f0bcc35ef126e7d960b",
+      "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+      "observation_sha256": "fb991dc1d93c80a808c5b647badedccc49a0bd695138d625461a07f861c15b4b",
+      "audit_sha256": "67672eed4be9e5e737f41e092d9511dfd35234479fa546d45fbbb80486adb7a9",
+      "cohort": "dense",
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/44b3e644f58e4fe15041a7a0646754831bfb7a139f705fc77a98f1f58873caf8.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cf72b4906d1760db23013077f21f465121cee93192a5b48174286f5be48064aa.json"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2912.5
+        }
+      ],
+      "spec_sha256": "f49c989188644702b270e82ff338886b70b7813abeab9258c3291a345d4bf92e",
+      "source_sha256": "d31391e4ac03c9641f016f7ed57fdea1fa64904493bf9e57607983e368f8724d",
+      "observation_sha256": "799dd01b31e46de77be01ab9e8ac71b196d71b20dde1416d801c41c92c572049",
+      "audit_sha256": "b7dd58294b550c81065ab71fe2e7e13775bdc5c2bc6be479505d9c8ca28c83ed",
+      "cohort": "dense",
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/8d3f2e1b896165e7c958b414d5df9c988af7fa99b56ea525b764a30f614f3ea4.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/9f7bb7e59215d01320b02ff8b5403c32056076eeffb8a15f9fe65f90987a1250.json"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "spec_sha256": "29448675013d8ddc75ac9c7454825adbd2afe2cf287173fcc0547fd02e1745ca",
+      "source_sha256": "9a76690e7fff4cd0f94879bcfd40be31c330d83e7a3176d53d805f93a7e77162",
+      "observation_sha256": "59f45a8ffcc84c9751aed83e7aeb99301ae926b833dc037e893c584f151720f0",
+      "audit_sha256": "5e35e0808629f946d6c2e21274c34875941acb9dc177e115fdbfb6b426e9cad0",
+      "cohort": "dense",
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/04e578644f362afcea4ffee9fd62e79f87b3cf1d28632dbe663c928d4b7fa609.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/a332c2fb461f589060c6be6dbb36089c0ede5f3b1c20a251bfcd7283b9852e18.json"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1024.999995
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1274.999995
+        }
+      ],
+      "spec_sha256": "9fd668043a1a2281d0ea47c6bd1051e1b94bd472fbd0f9294efaf685b7273e42",
+      "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+      "observation_sha256": "a47b09ed7ceb24492531517f1513b8f6cae76e518c154fde4b29b38548416509",
+      "audit_sha256": "eb7c39eeb57528e8349962cf09e02dada92a8eb4ba0e31acd1224c567836da7b",
+      "cohort": "dense",
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/4c305cb5b5285540412bce1a4ec8c084252da09ae18d05209670e06ed34acda3.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/830d4902e9ffecccdb67d6047bd7dec22958ac7aca8522a95252b10ea9a1726d.json"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "spec_sha256": "61721303daefdad5ee1d315cffd50d8e7ebc8f15ff12965ea5fe83190f641afa",
+      "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+      "observation_sha256": "7b9c41f475369c5429007818485d19ba749da6103bf70e40c4cbd38359d25c26",
+      "audit_sha256": "cf409fa421dba3c4867a1b225f0abc06a993e42535cd9fc23fc4d8a4ea780a8a",
+      "cohort": "dense",
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2e3992bc38fef724390ddcb1a84a7b30713efcb4570fc91bb9da3c0d2efc78ac.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/d6896be5aab4e1d0428dfeda84433b87787cd69465d42ddf7b1bf77cfb1772b4.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.500002
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3037.500002
+        }
+      ],
+      "spec_sha256": "58d5b5a2d73dd0314f2209f16a8c1d2f703f1cbe30604ebf50e15ae31547eb0b",
+      "source_sha256": "988e046d60635c41224b50a8245e6924c1115363aba923d633e0ee24103013d6",
+      "observation_sha256": "05caa078cb8a7a4bbfb5be92a42370e7b86fdd316c62b978df98c4c90d7f372e",
+      "audit_sha256": "e9298b6762bd0cd5ab7db3061937882eddc18dbbf20809d951da7c5d37e65af8",
+      "cohort": "dense",
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/positive/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/cd59ad7cc6537e792aa27ac214aa9edbc6ebbbc5c38a97bd43c8530b978df4ae.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/416be6dface3c9bdb75b177a1a3c0d653ad60dbf9f0e355ac2a26ea6e071e373.json"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "spec_sha256": "d075028e2709bd18d29c5de958eb0234b339cdabe2e99779a3c80b121e115ff7",
+      "source_sha256": "bfd41ce3eeebb452475cb73dba790445ead6ea6c722474062c546d6f5299a5c2",
+      "observation_sha256": "e27f06898dbc7e0a70ca66f0bf84c899ba180803e3cf99e98d64bba6afcb9f76",
+      "audit_sha256": "b80e08ea8d25926f066012bbfd51570cabb2b635e64bab237c222dc665ecb91b",
+      "cohort": "dense",
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/counterflow/render-spec.json",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/8e788f8062460400ab599f0bcbefda421db875af9464d0b6f2ec040cfe617a93.npz",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/114bf0038f6294e0e7be51e35afc4772da62dd8297e8cdeb5fd741893abbdefd.json"
+    }
+  ]
+}
