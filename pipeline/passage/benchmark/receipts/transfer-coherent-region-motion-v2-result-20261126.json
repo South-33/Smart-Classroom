@@ -1,0 +1,101 @@
+{
+  "kind": "passage_coherent_region_motion_v2_result",
+  "date": "2026-11-26",
+  "decision": "reject_frozen_point_depth_for_coherent_motion",
+  "raw_decision": "coherent_region_motion_diagnostic_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-coherent-region-motion-v2-freeze-20261126.json",
+  "freeze_sha256": "aecdfe7a42c08889fafd5510f48d6a8f6884648a9bb1f45085c53e68593ae1ba",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/coherent-region-motion-v2/result.json",
+  "result_sha256": "3057183e53e6c2d1b3184eaa83707ab5ed76651178bd2dd257fcdb18549bb15f",
+  "helper_revision": "2a633993b1519e880271ce3b3757508865e5fda3",
+  "helper_sha256": "2e414c05e5038151db4c76ec92608ba3e151d02cdf4291ea2c2abb179e1ad42b",
+  "bound_files": 233,
+  "scope": "Same two consumed held dense positive scenes/332 admitted original rows/13 privileged runs/4 truths. Reuse verified exact-height surfaces and saved short transport measurements. No new rendering or training.",
+  "summary": {
+    "flow_estimated_depth": {
+      "runs": 13,
+      "strict": 13,
+      "measured": 308,
+      "median_error_m": 0.021665439660420845,
+      "raw_median_error_m": 0.02159415179033948,
+      "p90_error_m": 0.04874221605341716,
+      "max_iterations": 8520,
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 2
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "flow_depth": {
+      "runs": 13,
+      "strict": 13,
+      "measured": 312,
+      "median_error_m": 0.021124671048033502,
+      "raw_median_error_m": 0.020779724741852808,
+      "p90_error_m": 0.04280661484310913,
+      "max_iterations": 1950,
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "material_depth": {
+      "runs": 13,
+      "strict": 13,
+      "measured": 314,
+      "median_error_m": 0.024515912461452575,
+      "raw_median_error_m": 0.024159779349265553,
+      "p90_error_m": 0.05826506137891874,
+      "max_iterations": 2210,
+      "actor_interval125": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "midpoint500": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "gate": {
+    "flow_estimated_depth": {
+      "strict": true,
+      "truth": false
+    },
+    "flow_depth": {
+      "strict": true,
+      "truth": true
+    },
+    "material_depth": {
+      "strict": true,
+      "truth": true
+    }
+  },
+  "passing": [
+    "flow_depth",
+    "material_depth"
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "held_scenes": 2,
+    "completed_arms_replayed": 5,
+    "converged_fits_replayed": 38
+  },
+  "reason": "Numerical-only increase6000->24000 max iterations; prior failed run converges at8520, all13 strict. All previously completed arms and38 converged fits reproduce exactly. Estimated-depth flow settles anonymous4/0/0 but actor2/2/2 due to two wrong cross-owner joins in cont01 positive. Exact-depth DIS/material both4/0/0. Thus metric scale/association is a real issue after convergence. Fixed fit and finite shared-anchor objective have different objective gaps, not exhaustive global MAP. No real accuracy claim.",
+  "next_action": "Test common-depth flow using nominal root depth derived directly from height region, not rejected independent point estimator. Compare estimated and exact nominal-depth controls by exact replay of per-edge flow, then use same coherent fit and settlement. If region-derived scale fails, consider jointly coupling perspective scale to trajectory variables or stronger body geometry rather than further point-estimator training. All privilege remains diagnostic; expand negatives/counterflow/genuine returns before learning and independent P065 synthetic/real comparison.",
+  "limits": "Exact height, admission, side and run boundaries privileged; exact depth/material controls privileged. ADMM finite convergence, no infeasibility certificate; failure may be numerical. Motion fit is separate from event association and retains only one shape per run, not exhaustive joint trajectory inference. Consumed two positives, no counterflow/negative/turn qualification or real claim."
+}
