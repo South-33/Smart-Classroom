@@ -1,0 +1,366 @@
+{
+  "kind": "passage_material_surface_preflight_v1_result",
+  "date": "2026-11-26",
+  "decision": "material_gap_support_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-material-surface-preflight-v1-freeze-20261126.json",
+  "freeze_sha256": "4c7e07d1ac71081e1c1e1fe4a46d053799e5ac3d32ff9f08540a48a0db31b7d8",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/material-surface-preflight-v1/result.json",
+  "result_sha256": "fc053fa475ead299dbb576de59bd8daf443b479d6f6659864f22cb359fa81688",
+  "helper_revision": "eaaeb672645fb28f94a94b466b1d7d5ed878dd68",
+  "helper_sha256": "368bbb4e8059feb9ca82dafe0121b193f371cf0ce54fb6797fc3676ccf69f8cd",
+  "bound_files": 112,
+  "scope": "Two original occupied-negative gap windows continuation-00 inside ticks69..82 and continuation-03 inside ticks44..59, all visible actors and all native pixel centers, both directions at one/two ticks. Complete original pose replay; consumed synthetic only, no fit or real footage.",
+  "summary": {
+    "qualified": true,
+    "fixed_routes": 2,
+    "any_routes": 2,
+    "scenes": 2
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "worker_result": "pipeline/passage/experiment/transfer_feasibility/output/material-surface-preflight-v1/scenes/continuation-00/negative/surface/result.json",
+      "worker_sha256": "a1911ecc0c9484fb67400ccbeafa8128f892c69561fe9a94808c8d12954f6db4",
+      "blender": "4.5.10 LTS",
+      "measurement": {
+        "pixels": 11922,
+        "ray_hits": 11901,
+        "min_instance_coverage": 0.9841269841269841,
+        "max_projection_error_px": 3.0517578125e-05,
+        "focus_pixels": 2589,
+        "focus_ray_hits": 2584,
+        "any_common_route": true,
+        "fixed_common_route": true,
+        "gate": {
+          "ray_coverage": true,
+          "per_instance_coverage": true,
+          "projection": true,
+          "topology": true
+        }
+      },
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/material-surface-preflight-v1/scenes/continuation-00/negative/checkpoint.json",
+      "checkpoint_sha256": "7287d306c3b0224151dc1a9c4ec332636a9dea6b9ef567d459a0fe8bf5cbc2c9",
+      "pairs": 25,
+      "topology": {
+        "first": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ],
+        "second": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ],
+        "passby": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ]
+      },
+      "fixed_route_witness": [
+        {
+          "first": 69,
+          "last": 70,
+          "support": {
+            "forward": {
+              "common": 229,
+              "source_pixels": 284
+            },
+            "backward": {
+              "common": 234,
+              "source_pixels": 248
+            }
+          }
+        },
+        {
+          "first": 70,
+          "last": 72,
+          "support": {
+            "forward": {
+              "common": 171,
+              "source_pixels": 248
+            },
+            "backward": {
+              "common": 168,
+              "source_pixels": 208
+            }
+          }
+        },
+        {
+          "first": 72,
+          "last": 74,
+          "support": {
+            "forward": {
+              "common": 87,
+              "source_pixels": 208
+            },
+            "backward": {
+              "common": 90,
+              "source_pixels": 115
+            }
+          }
+        },
+        {
+          "first": 74,
+          "last": 76,
+          "support": {
+            "forward": {
+              "common": 27,
+              "source_pixels": 115
+            },
+            "backward": {
+              "common": 26,
+              "source_pixels": 63
+            }
+          }
+        },
+        {
+          "first": 76,
+          "last": 78,
+          "support": {
+            "forward": {
+              "common": 38,
+              "source_pixels": 63
+            },
+            "backward": {
+              "common": 38,
+              "source_pixels": 121
+            }
+          }
+        },
+        {
+          "first": 78,
+          "last": 80,
+          "support": {
+            "forward": {
+              "common": 111,
+              "source_pixels": 121
+            },
+            "backward": {
+              "common": 112,
+              "source_pixels": 234
+            }
+          }
+        },
+        {
+          "first": 80,
+          "last": 82,
+          "support": {
+            "forward": {
+              "common": 211,
+              "source_pixels": 234
+            },
+            "backward": {
+              "common": 208,
+              "source_pixels": 291
+            }
+          }
+        }
+      ],
+      "focus_projection_counts": {
+        "common": 6214,
+        "other_owner_projection": 1765,
+        "background_projection": 598,
+        "self_hidden": 98,
+        "out_of_frame": 0,
+        "absent": 0
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "worker_result": "pipeline/passage/experiment/transfer_feasibility/output/material-surface-preflight-v1/scenes/continuation-03/negative/surface/result.json",
+      "worker_sha256": "f2dcb30c61d9f3e4841a79e4c28a6a93e7275bf3d84c8e23063f5865b6314500",
+      "blender": "4.5.10 LTS",
+      "measurement": {
+        "pixels": 25809,
+        "ray_hits": 25785,
+        "min_instance_coverage": 0.9921465968586387,
+        "max_projection_error_px": 3.4332275390625e-05,
+        "focus_pixels": 3409,
+        "focus_ray_hits": 3400,
+        "any_common_route": true,
+        "fixed_common_route": true,
+        "gate": {
+          "ray_coverage": true,
+          "per_instance_coverage": true,
+          "projection": true,
+          "topology": true
+        }
+      },
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/material-surface-preflight-v1/scenes/continuation-03/negative/checkpoint.json",
+      "checkpoint_sha256": "05a8bbefac64315c7575cb2226ac831a1313b42cfe9d5a65f930b75c24438b06",
+      "pairs": 29,
+      "topology": {
+        "first": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ],
+        "second": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ],
+        "passby": [
+          8546,
+          13743,
+          "538c25f2bf4fb932d057b2bfa34e248d9d2c1d0443d9fa5a91bd878bffb392b1"
+        ]
+      },
+      "fixed_route_witness": [
+        {
+          "first": 44,
+          "last": 46,
+          "support": {
+            "forward": {
+              "common": 191,
+              "source_pixels": 355
+            },
+            "backward": {
+              "common": 197,
+              "source_pixels": 285
+            }
+          }
+        },
+        {
+          "first": 46,
+          "last": 48,
+          "support": {
+            "forward": {
+              "common": 77,
+              "source_pixels": 285
+            },
+            "backward": {
+              "common": 75,
+              "source_pixels": 141
+            }
+          }
+        },
+        {
+          "first": 48,
+          "last": 49,
+          "support": {
+            "forward": {
+              "common": 46,
+              "source_pixels": 141
+            },
+            "backward": {
+              "common": 48,
+              "source_pixels": 69
+            }
+          }
+        },
+        {
+          "first": 49,
+          "last": 51,
+          "support": {
+            "forward": {
+              "common": 14,
+              "source_pixels": 69
+            },
+            "backward": {
+              "common": 16,
+              "source_pixels": 70
+            }
+          }
+        },
+        {
+          "first": 51,
+          "last": 52,
+          "support": {
+            "forward": {
+              "common": 35,
+              "source_pixels": 70
+            },
+            "backward": {
+              "common": 35,
+              "source_pixels": 76
+            }
+          }
+        },
+        {
+          "first": 52,
+          "last": 53,
+          "support": {
+            "forward": {
+              "common": 45,
+              "source_pixels": 76
+            },
+            "backward": {
+              "common": 46,
+              "source_pixels": 84
+            }
+          }
+        },
+        {
+          "first": 53,
+          "last": 55,
+          "support": {
+            "forward": {
+              "common": 50,
+              "source_pixels": 84
+            },
+            "backward": {
+              "common": 56,
+              "source_pixels": 199
+            }
+          }
+        },
+        {
+          "first": 55,
+          "last": 57,
+          "support": {
+            "forward": {
+              "common": 134,
+              "source_pixels": 199
+            },
+            "backward": {
+              "common": 134,
+              "source_pixels": 314
+            }
+          }
+        },
+        {
+          "first": 57,
+          "last": 59,
+          "support": {
+            "forward": {
+              "common": 271,
+              "source_pixels": 314
+            },
+            "backward": {
+              "common": 273,
+              "source_pixels": 452
+            }
+          }
+        }
+      ],
+      "focus_projection_counts": {
+        "common": 6525,
+        "other_owner_projection": 3694,
+        "background_projection": 654,
+        "self_hidden": 413,
+        "out_of_frame": 0,
+        "absent": 0
+      }
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 1,
+    "worker_lint": true,
+    "checkpoints": 2,
+    "worker_results": 2,
+    "exact_original_pose_replay": true
+  },
+  "reason": "Both gap windows replay all original actor/sample metadata exactly and retain stable 8546-vertex/13743-triangle topology per actor. 11901/11922 and25785/25809 ray-hit pixels, minimum >=16px instance coverage .9841/.9921, max projection error .000031/.000035px. Both any-common and fixed mutual10-pixel/20-percent routes exist at <=125ms. Focus route weakest edge second gap49->51 has14/69 forward and16/70 backward; no threshold sweep. Focus other-owner projections1765/3694 across repeated directed pairs, proving that naive projected endpoints without visibility/competition can alias occluders. Qualified source and privileged common material support only; no anonymous detector or event result.",
+  "next_action": "Expand exact native material transport maps to all12 dense scenes and both roles, one/two tick pairs with bounded scene memory. Preserve per-pixel source/target indices and explicit valid/self-hidden/occluded-other/background/null disposition, not just actor aggregates. Construct candidate evidence from anonymous original masks and exact-mask controls using maps, then score competing owner links separately. Require both decisive routes, same-owner short capacity retention and reduce negative/overall excess without close/counterflow regression; use exact path-slot matching for disjoint partition capacity. No privileged owner inputs to a learned/runtime model, no generic DIS or SAM2 repeat. If qualified, compare fixed synthetic-only temporal correspondence learner vs geometry with held complete layouts and finite null/competition supervision; independent settled synthetic P065, genuine returns/long continuous negatives and frozen real before promotion.",
+  "limits": "Privileged synthetic material/ownership and discrete AOV visibility, not a learnable prediction or proof of optical identifiability. Pixel-center rays versus antialiased mask threshold, target same-actor AOV and actor self-occlusion check; no full continuous inter-object occlusion reconstruction. No settled events, independent validation, real score, production change or training."
+}
