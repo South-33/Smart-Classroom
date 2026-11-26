@@ -1,0 +1,388 @@
+{
+  "kind": "passage_adaptive_body_scale_cohort_v1_result",
+  "date": "2026-11-26",
+  "decision": "not_qualified_uncertified_counterflow",
+  "raw_decision": "adaptive_body_scale_training_not_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-adaptive-body-scale-cohort-v1-freeze-20261126.json",
+  "freeze_sha256": "2823a4c27be418c779a960f653cd4becd30720d13a775650520ce4ad1455fdb5",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-cohort-v1/result.json",
+  "result_sha256": "46f0e3190a4e5c2c1ac179082b3741ef91d9109785698b75a9ebf5d998770590",
+  "helper_revision": "c601a2bdcfde5c850dc5c34f26d373985cb83cb7",
+  "helper_sha256": "161ad08a2bf080a1b8eb455a9ae5470b488f20ee58b571e6f4ebbf79caba3e6b",
+  "bound_files": 330,
+  "scope": "Same six dense training scenes continuation-00/02. Reuse qualified first negative; five remaining scenes in original manifest order. Exact normalized ray-hit heights and prior metric flow scale, side/admission/runs privileged.",
+  "scores": {
+    "actor_interval125": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-v1/result.json",
+      "sha256": "18c6a586f2deffa628f782f92783adf29f01e463eb8e7040ee3ce527111a0f09",
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -10.990584451817107,
+        "margin": 2.5500585698406226,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "candidate_paths": 23,
+      "possible_paths": 13,
+      "witness_paths": 13,
+      "covers": 15,
+      "lower_fits": 16,
+      "point_fits": 64,
+      "unresolved": 0
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-cohort-v1/continuation-02-negative.json",
+      "sha256": "0749ddbb700a3291fc569ae3489de011869a9e34166cbf811eac28fb356b5dcc",
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -8.070491344936443,
+        "margin": 0.8037805327452965,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "candidate_paths": 18,
+      "possible_paths": 11,
+      "witness_paths": 11,
+      "covers": 10,
+      "lower_fits": 14,
+      "point_fits": 55,
+      "unresolved": 0
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-cohort-v1/continuation-00-positive.json",
+      "sha256": "fd838073722581440465264c7a26541d53dc65f2e6aa5f143e831b9de77d9bbd",
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "objective": 14.313436352395641,
+        "margin": 1.5237655519288982,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 1125.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 1218.75,
+            "anchors": [
+              176,
+              21
+            ]
+          }
+        ]
+      },
+      "candidate_paths": 22,
+      "possible_paths": 15,
+      "witness_paths": 15,
+      "covers": 35,
+      "lower_fits": 15,
+      "point_fits": 75,
+      "unresolved": 0
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-cohort-v1/continuation-00-counterflow.json",
+      "sha256": "fcd70222606a305372f75d76f9284059b84e156ce88f73ec261ce8aca97ff116",
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "objective": -14.57646778269833,
+        "margin": -0.09189854640010608,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              121,
+              122
+            ]
+          }
+        ]
+      },
+      "candidate_paths": 26,
+      "possible_paths": 20,
+      "witness_paths": 18,
+      "covers": 54,
+      "lower_fits": 20,
+      "point_fits": 84,
+      "unresolved": 0
+    }
+  ],
+  "not_run": [
+    [
+      "continuation-02",
+      "positive"
+    ],
+    [
+      "continuation-02",
+      "counterflow"
+    ]
+  ],
+  "decisive_competitor": {
+    "paths": [
+      [
+        0,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5,
+        1,
+        6
+      ]
+    ],
+    "lower": -14.668366329098436,
+    "upper": -12.960654698793128,
+    "chosen": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5,
+        6
+      ]
+    ],
+    "chosen_upper": -14.57646778269833,
+    "margin": -0.09189854640010608,
+    "path_bounds": [
+      {
+        "path": [
+          0,
+          1,
+          2
+        ],
+        "excluded": false,
+        "motion_lower": 0.0,
+        "motion_cost": 0.03319566843799246,
+        "clock_seconds": 0.375,
+        "witness_index": 0,
+        "possible_bins": 1,
+        "witness_bins": 1
+      },
+      {
+        "path": [
+          0,
+          2
+        ],
+        "excluded": false,
+        "motion_lower": 0.0,
+        "motion_cost": 0.03830736877301975,
+        "clock_seconds": 0.4375,
+        "witness_index": 0,
+        "possible_bins": 1,
+        "witness_bins": 1
+      },
+      {
+        "path": [
+          3,
+          4
+        ],
+        "excluded": false,
+        "motion_lower": 0.0,
+        "motion_cost": 0.06893755975550292,
+        "clock_seconds": 0.375,
+        "witness_index": 0,
+        "possible_bins": 1,
+        "witness_bins": 1
+      },
+      {
+        "path": [
+          5,
+          1,
+          6
+        ],
+        "excluded": false,
+        "motion_lower": 0.02733724204622194,
+        "motion_cost": 1.6278039438230083,
+        "clock_seconds": 1.125,
+        "witness_index": 0,
+        "possible_bins": 1,
+        "witness_bins": 1
+      },
+      {
+        "path": [
+          5,
+          6
+        ],
+        "excluded": false,
+        "motion_lower": 0.0,
+        "motion_cost": 0.0171025602528318,
+        "clock_seconds": 1.1875,
+        "witness_index": 0,
+        "possible_bins": 1,
+        "witness_bins": 1
+      }
+    ]
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 4,
+    "reused_scenes": 1,
+    "new_scenes": 3
+  },
+  "reason": "Both negatives and first positive certify correct paths; first counterflow selects correct partition and2/0/0 both but margin-.091899. Stop before cont02 positives/counterflow. Chosen upper-14.57647; competitor0->2,3->4,5->1->6 lower-14.66837, witnessed upper-12.96065. Main loose path5->1->6 lower.02734 upper1.62780, three possible leaf bins. No demonstrated wrong lower cost; no certificate. Not a qualified cohort.",
+  "next_action": "Refine only paths in covers whose lower bound overlaps current best witnessed upper, using existing scale intervals split to original dyadic leaves and original fine solver; retain conservative bounds for all other paths. No truth-selected refinement or calibration change. If cost overlap persists, distinguish actual rival witness from interval looseness; prioritize stronger anatomical/side evidence over blind global grids.",
+  "limits": "Privileged normalized visible surface labels, exact metric flow scale, side, admission and run membership. Outer reachability is conservative; five midpoint witnesses and merged interval cost bounds are not exhaustive exact-scale optimization. A noncertified result cannot establish continuous-scale impossibility. No genuine turn, real or production claim. All six training scenes previously consumed; not independent or real confirmation."
+}
