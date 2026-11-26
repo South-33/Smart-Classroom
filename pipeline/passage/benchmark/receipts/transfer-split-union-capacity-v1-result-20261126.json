@@ -1,0 +1,761 @@
+{
+  "kind": "passage_split_union_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualify_privileged_split_union_capacity",
+  "reason": "All six consumed dense training scenes certify correct partitions and 8/0/0 both event scores under unchanged pooled motion calibration and side-free solver. Actual detector union intersected with disjoint visible synthetic actor masks gives 1371 nonempty split masks; 1354 valid geometry/root-covered, 1275 definite sides/0 wrong, all1267 canonical slots retained, 87 additional root-covered observations (one coincident cross-view duplicate excluded, 1353 admitted). Seventeen insufficient-support split rows remain excluded. Owner-side-free runs 34 versus37 canonical owner runs and46 prior anonymous local runs; max35 candidate paths. Both negatives now each three runs, no crossings. Both counterflow scenes and both positives certify. Min finite margin .151424. This establishes conditional physical capacity, not pixel-separation learnability or an accuracy improvement over the already qualified canonical control.",
+  "next_action": "Test observable motion-supported pixel assignment without restoring missed pixels. First bound bidirectional flow transport from nearby separated visible masks on consumed layouts, especially formerly omitted mixed-mask actor slots; quantify purity, coverage, conflicting and unsupported pixels and same-direction/co-motion ambiguity. Compare independent seeds with privileged seed control to distinguish transport failure from seed failure. If transport capacity insufficient, switch to supervised local spatial/temporal instance representation rather than force flow labels. Otherwise hold entire layouts out during synthetic-only fitting/selection and qualify anonymous grouping, admission, height evidence and fixed settlement. One cross-view coincident root still uses privileged dedup. Genuine turns, continuous occupied negatives, independent settled synthetic P065 and frozen real transfer remain required.",
+  "verification": {
+    "focused_tests": 2,
+    "scenes": 6,
+    "certified_partitions": 6,
+    "canonical_slots": 1267,
+    "canonical_retained": 1267,
+    "split_nonempty_masks": 1371,
+    "root_covered": 1354,
+    "new_root_covered": 87,
+    "admitted": 1353,
+    "min_finite_margin": 0.1514239933637036,
+    "max_candidate_paths": 35
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-split-union-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "3667dd92f0f61366b720a39960aabdd6be6fac7b47d79b6c48e20e21cc2aff00",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/result.json",
+  "result_sha256": "be30232cbf35ba8f83bad471fdfeb6a4e780cc7f449cadc8f96264374e10d471",
+  "helper_revision": "5ddc0fb70deeb8d9626c87c3eafca2f3a56024df",
+  "helper_sha256": "fac27c5ec452102966d9e0d1325d9f124c732a2f829e6f52f9f53532590ed00e",
+  "scope": "Same six consumed dense training scenes, all actual detector union pixels intersected with disjoint visible synthetic actor masks; no new source or external score.",
+  "raw_decision": "split_union_capacity_qualified",
+  "bound_files": 432,
+  "summary": {
+    "rows": 1371,
+    "canonical": 1267,
+    "canonical_retained": 1267,
+    "admitted": 1353,
+    "supported": 1354,
+    "nonempty": 1354,
+    "covered": 1354,
+    "new_covered": 87,
+    "definite": 1275,
+    "wrong_side": 0,
+    "cross_view_duplicate": 1
+  },
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "census": {
+        "rows": 288,
+        "canonical": 267,
+        "canonical_retained": 267,
+        "admitted": 288,
+        "supported": 288,
+        "nonempty": 288,
+        "covered": 288,
+        "new_covered": 21,
+        "definite": 288,
+        "wrong_side": 0,
+        "cross_view_duplicate": 0
+      },
+      "geometry_ok": true,
+      "runs": 3,
+      "candidate_paths": 3,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "exact_partition": true,
+        "margin": null,
+        "objective": 0.17220926957777744,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6400773643462774,
+        "objective": -11.11086695832152,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-00-negative.json",
+      "sha256": "a0bfc04b48711d66b4a0a6afd5398f99fa257e8d66578d068af1bcb064e30ee1"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "census": {
+        "rows": 362,
+        "canonical": 325,
+        "canonical_retained": 325,
+        "admitted": 362,
+        "supported": 362,
+        "nonempty": 362,
+        "covered": 362,
+        "new_covered": 37,
+        "definite": 362,
+        "wrong_side": 0,
+        "cross_view_duplicate": 0
+      },
+      "geometry_ok": true,
+      "runs": 3,
+      "candidate_paths": 3,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "exact_partition": true,
+        "margin": null,
+        "objective": 0.3566409092440112,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.0358240399875696,
+        "objective": -8.34653463509802,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-02-negative.json",
+      "sha256": "9034b3e21a0281d3dbefadb51f98f729d7d2cf198db7b7a0258987c2fb3f9edf"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "census": {
+        "rows": 169,
+        "canonical": 154,
+        "canonical_retained": 154,
+        "admitted": 163,
+        "supported": 163,
+        "nonempty": 163,
+        "covered": 163,
+        "new_covered": 9,
+        "definite": 148,
+        "wrong_side": 0,
+        "cross_view_duplicate": 0
+      },
+      "geometry_ok": true,
+      "runs": 8,
+      "candidate_paths": 35,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.1514239933637036,
+        "objective": -16.890653080275154,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              42,
+              147
+            ]
+          }
+        ]
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.16667725454246352,
+        "objective": -9.89197404034051,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "00f050c1d59bddbd89cc6781f14b5dc77678d25c04cd386784f069c376c5a05a"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "census": {
+        "rows": 188,
+        "canonical": 172,
+        "canonical_retained": 172,
+        "admitted": 183,
+        "supported": 184,
+        "nonempty": 184,
+        "covered": 184,
+        "new_covered": 12,
+        "definite": 149,
+        "wrong_side": 0,
+        "cross_view_duplicate": 1
+      },
+      "geometry_ok": true,
+      "runs": 7,
+      "candidate_paths": 18,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.397517644426671,
+        "objective": 19.1656401673956,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              135,
+              61
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              40,
+              165
+            ]
+          }
+        ]
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.7579586592753778,
+        "objective": -31.491169188406158,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "a380b2034819831b6e823a1ca66a56e086151b04616eaf87fa7c2785a52752ce"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "census": {
+        "rows": 178,
+        "canonical": 172,
+        "canonical_retained": 172,
+        "admitted": 174,
+        "supported": 174,
+        "nonempty": 174,
+        "covered": 174,
+        "new_covered": 2,
+        "definite": 165,
+        "wrong_side": 0,
+        "cross_view_duplicate": 0
+      },
+      "geometry_ok": true,
+      "runs": 7,
+      "candidate_paths": 22,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6135741721615897,
+        "objective": 0.7438373974844623,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              166,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            8,
+            9,
+            1
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8500352041599335,
+        "objective": -3.780709619832532,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-00-positive.json",
+      "sha256": "2a231c5fde60eb1fdfc27d57facaa59d5c6e6548c05bef5b14a77ccad9c74bab"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "census": {
+        "rows": 186,
+        "canonical": 177,
+        "canonical_retained": 177,
+        "admitted": 183,
+        "supported": 183,
+        "nonempty": 183,
+        "covered": 183,
+        "new_covered": 6,
+        "definite": 163,
+        "wrong_side": 0,
+        "cross_view_duplicate": 0
+      },
+      "geometry_ok": true,
+      "runs": 6,
+      "candidate_paths": 12,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.1428280686856063,
+        "objective": -11.865799068937473,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              164,
+              20
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              173,
+              36
+            ]
+          }
+        ]
+      },
+      "control_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            7,
+            1,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6755408472356663,
+        "objective": -20.873766489315123,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-capacity-v1/continuation-02-positive.json",
+      "sha256": "2aafddc5e91bd32aa9171d322bbf76473ea6e5c04acef2ab46c0ada54d41ad6c"
+    }
+  ],
+  "limits": "Privileged visible owner separation, exact human-pixel validity/surface height, coincident-root dedup and local run ownership. No new real or external score, no learned admission or runtime separation. Empty/unsupported split geometry excluded; no missed or amodal pixels restored."
+}
