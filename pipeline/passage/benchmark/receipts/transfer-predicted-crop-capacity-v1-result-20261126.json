@@ -1,0 +1,165 @@
+{
+  "kind": "passage_predicted_crop_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "actual_crop_capacity_supports_new_mask_mechanism",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-predicted-crop-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "0667b657a898a543162c2332e2ea2f2813a59bcd36b71043cda4bd317912ec08",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/result.json",
+  "result_sha256": "7e7839bb9d0eedddad1978ab20149b218d9d3358e30010c3b83438f6beb3275f",
+  "helper_revision": "04d88dec4d25ab4046dab2856ffc2cee590d5758",
+  "helper_sha256": "79b35d00b8f5be44fe3b64cbc596e10ca169c1378901650a86a9464b4dd33c20",
+  "bound_files": 144,
+  "scope": "All40 fixed original small crowded misses in six held continuation scenes; all original matched visible neighbors in the same frames are mandatory resources. Consumed synthetic diagnostics, not independent confirmation.",
+  "summary": {
+    "targets": 40,
+    "mandatory": 32,
+    "prior_raw_support": 14,
+    "selected_candidates": 54,
+    "raw_candidates": 725,
+    "fits": 46,
+    "successful_fits": 31,
+    "selected_upper": 20,
+    "raw_upper": 40,
+    "raw_original": 14,
+    "selected_witness": 17,
+    "raw_witness": 39
+  },
+  "gate": {
+    "raw_geometry": true,
+    "raw_witness": true,
+    "selected_geometry": true,
+    "selected_witness": true
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "counts": {
+        "targets": 14,
+        "mandatory": 5,
+        "prior_raw_support": 7,
+        "selected_candidates": 18,
+        "raw_candidates": 237,
+        "fits": 12,
+        "successful_fits": 11,
+        "selected_upper": 13,
+        "raw_upper": 14,
+        "raw_original": 7,
+        "selected_witness": 12,
+        "raw_witness": 14
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "counts": {
+        "targets": 14,
+        "mandatory": 11,
+        "prior_raw_support": 1,
+        "selected_candidates": 16,
+        "raw_candidates": 254,
+        "fits": 27,
+        "successful_fits": 13,
+        "selected_upper": 5,
+        "raw_upper": 14,
+        "raw_original": 1,
+        "selected_witness": 3,
+        "raw_witness": 13
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "counts": {
+        "targets": 4,
+        "mandatory": 7,
+        "prior_raw_support": 4,
+        "selected_candidates": 10,
+        "raw_candidates": 80,
+        "fits": 1,
+        "successful_fits": 1,
+        "selected_upper": 1,
+        "raw_upper": 4,
+        "raw_original": 4,
+        "selected_witness": 1,
+        "raw_witness": 4
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "counts": {
+        "targets": 2,
+        "mandatory": 2,
+        "prior_raw_support": 0,
+        "selected_candidates": 2,
+        "raw_candidates": 40,
+        "fits": 2,
+        "successful_fits": 2,
+        "selected_upper": 0,
+        "raw_upper": 2,
+        "raw_original": 0,
+        "selected_witness": 0,
+        "raw_witness": 2
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "counts": {
+        "targets": 1,
+        "mandatory": 2,
+        "prior_raw_support": 0,
+        "selected_candidates": 2,
+        "raw_candidates": 22,
+        "fits": 1,
+        "successful_fits": 1,
+        "selected_upper": 0,
+        "raw_upper": 1,
+        "raw_original": 0,
+        "selected_witness": 0,
+        "raw_witness": 1
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "counts": {
+        "targets": 5,
+        "mandatory": 5,
+        "prior_raw_support": 2,
+        "selected_candidates": 6,
+        "raw_candidates": 92,
+        "fits": 3,
+        "successful_fits": 3,
+        "selected_upper": 1,
+        "raw_upper": 5,
+        "raw_original": 2,
+        "selected_witness": 1,
+        "raw_witness": 5
+      }
+    }
+  ],
+  "checkpoint_sha256": {
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-01/counterflow.json": "47806313b8b1b67ce2754c7bbff2e711cdd5b6bd8457246cdda03b05fc29d058",
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-01/negative.json": "5396c08ab8cdf408777a69b205c97fd0c39f97af7717317b9b629c7d1ab546ce",
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-01/positive.json": "88b1a9d6c93dca57168db44b7ef2ea576c6e1d7049c3bf586ae91baf93a5c490",
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-03/counterflow.json": "7dc0f6d48184462f59779e1783105e92813f908b796efb6bef08aeea35c3860f",
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-03/negative.json": "8f03cf41892da7cd65fff9b37ad372df5b3e03fc0202f0fc1de123ff444c78a1",
+    "pipeline/passage/experiment/transfer_feasibility/output/predicted-crop-capacity-v1/scenes/continuation-03/positive.json": "b7d7fbd39fad4c8ac4f861c74ac9a965b5f8d8976847103f38e048c4b087a971"
+  },
+  "reason": "Actual predicted crop ideal distinct capacity raw40/selected20; stock raw14; fitted original prototype coefficient witnesses raw39/selected17 while preserving32 currently matched neighbors. All four gates pass. Stock selected resources cap the recoverable target pool at half; mask inference remains limiting within those resources. Do not enlarge prototypes or repeat coefficient-only regression. Next qualify direct spatial query-to-pixel ownership, with separately constrained candidate selection if fixed selected resources limit event capacity.",
+  "limits": "Privileged synthetic diagnostics only; fixed raw candidate subset, not all-anchor capacity. Geometry bound applies to original selected rows; fitted witness is empirical. No real or event score, no production change."
+}
