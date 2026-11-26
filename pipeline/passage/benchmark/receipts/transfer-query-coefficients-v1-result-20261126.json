@@ -1,0 +1,254 @@
+{
+  "kind": "passage_query_coefficients_v1_result",
+  "date": "2026-11-26",
+  "decision": "query_coefficient_reject_early",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-query-coefficients-v1-freeze-20261126.json",
+  "freeze_sha256": "a338ee536bde57ca025db88c41b1efe4e5a0730428ee09adec32d700c7d18819",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/query-coefficients-v1/result.json",
+  "result_sha256": "ceda82bca8efe5a19416ba8e68c204d886d72a229202fb2abf1c6e25eebb2d1f",
+  "helper_revision": "3eb2ae53059692989033aa14f4981c5cfe4e272c",
+  "helper_sha256": "f9f42dfe8d1ea9924f114c94130a763f034df250b8e9f4f5b0cef19367f7efe3",
+  "bound_files": 168,
+  "training": {
+    "anchor": {
+      "freeze_sha256": "a338ee536bde57ca025db88c41b1efe4e5a0730428ee09adec32d700c7d18819",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/query-coefficients-v1/anchor.pt",
+      "model_sha256": "a423390863fa06ff0b3de956ab832db2a766a148063685c99a282bb0c6c4b92b",
+      "frozen_sha256": "d38a5d2aaef003a888e1678b4350850494542f8e7b8733294076dfecbeccb281",
+      "steps": 256,
+      "history": [
+        [
+          0.14235488709528,
+          0.1464929077483248
+        ],
+        [
+          0.1153743761824444,
+          0.20509138412307948
+        ],
+        [
+          0.10702554794261232,
+          0.18503112584585324
+        ],
+        [
+          0.1027390617527999,
+          0.18567104206886142
+        ]
+      ],
+      "seconds": 55.31447529999423,
+      "trainable": 144928
+    },
+    "local": {
+      "freeze_sha256": "a338ee536bde57ca025db88c41b1efe4e5a0730428ee09adec32d700c7d18819",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/query-coefficients-v1/local.pt",
+      "model_sha256": "6ee689ac3c2e463dd7deb68e79aa2fce0d08523cbecf195286ce77d35397216a",
+      "frozen_sha256": "d38a5d2aaef003a888e1678b4350850494542f8e7b8733294076dfecbeccb281",
+      "steps": 256,
+      "history": [
+        [
+          0.12833911314373836,
+          0.28797452413709834
+        ],
+        [
+          0.10455587069736794,
+          0.3606827047187835
+        ],
+        [
+          0.09775655122939497,
+          0.3446444720029831
+        ],
+        [
+          0.0929071840364486,
+          0.3283712596166879
+        ]
+      ],
+      "seconds": 52.07210670001223,
+      "trainable": 144928
+    }
+  },
+  "scope": "All30 admitted corrected native16 consumed synthetic scenes; train18 scenes/six layouts/1012 stride4 images; held12 scenes/four disjoint layouts, all native camera frames. First evaluate six continuation scenes containing all40 fixed original small crowded misses. No real training or selection.",
+  "completed_scenes": 1,
+  "planned_scenes": 12,
+  "summary": {
+    "all": {
+      "control": {
+        "visible": 297,
+        "matched": 273,
+        "predicted": 286,
+        "unmatched": 13,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 13,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 99,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 95,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "anchor": {
+        "visible": 297,
+        "matched": 276,
+        "predicted": 286,
+        "unmatched": 10,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 10,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 102,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 98,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "local": {
+        "visible": 297,
+        "matched": 277,
+        "predicted": 286,
+        "unmatched": 9,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 9,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 103,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 99,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      }
+    },
+    "dense_negative": {
+      "control": {
+        "visible": 297,
+        "matched": 273,
+        "predicted": 286,
+        "unmatched": 13,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 13,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 99,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 95,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "anchor": {
+        "visible": 297,
+        "matched": 276,
+        "predicted": 286,
+        "unmatched": 10,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 10,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 102,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 98,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "local": {
+        "visible": 297,
+        "matched": 277,
+        "predicted": 286,
+        "unmatched": 9,
+        "duplicates": 0,
+        "merges": 9,
+        "impure": 9,
+        "empty_fp": 0,
+        "large_truth": 183,
+        "large_matched": 174,
+        "small16_truth": 113,
+        "small16_matched": 103,
+        "multi_small16_truth": 109,
+        "multi_small16_matched": 99,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      }
+    },
+    "raw": {
+      "targets": 14,
+      "control": 7,
+      "anchor": {
+        "qualifying": 8,
+        "above": 3,
+        "selected": 3,
+        "new": 2,
+        "lost": 1
+      },
+      "local": {
+        "qualifying": 9,
+        "above": 4,
+        "selected": 4,
+        "new": 3,
+        "lost": 1
+      }
+    }
+  },
+  "gate": {
+    "anchor": {
+      "scope": false,
+      "raw_gain": false,
+      "raw_no_loss": false,
+      "small_gain": false,
+      "large_retention": false,
+      "unmatched": true,
+      "duplicates": true,
+      "merges": true,
+      "empty_fp": true,
+      "dense_negative": true
+    },
+    "local": {
+      "scope": false,
+      "raw_gain": false,
+      "raw_no_loss": false,
+      "small_gain": false,
+      "large_retention": false,
+      "unmatched": true,
+      "duplicates": true,
+      "merges": true,
+      "empty_fp": true,
+      "dense_negative": true
+    }
+  },
+  "irreversible": {
+    "anchor": {
+      "unmatched": false,
+      "duplicates": false,
+      "merges": false,
+      "empty_fp": false,
+      "dense_negative": false,
+      "raw_gain": false,
+      "raw_loss": true
+    },
+    "local": {
+      "unmatched": false,
+      "duplicates": false,
+      "merges": false,
+      "empty_fp": false,
+      "dense_negative": false,
+      "raw_gain": false,
+      "raw_loss": true
+    }
+  },
+  "checkpoint_sha256": {
+    "pipeline/passage/experiment/transfer_feasibility/output/query-coefficients-v1/scenes/continuation-01/negative.json": "e9ac2ea12e6e80b415b39f1eeb9c6004bcee3cc92dd3a71648114b0a2100d63e"
+  },
+  "reason": "Both arms lost one originally qualifying raw target in the first held scene, making the frozen zero-loss gate unreachable. Local evidence modestly improves selected matches (273/276/277) but does not qualify. Remaining eleven held scenes not evaluated. Next measure actual predicted-crop coefficient capacity and exclusive candidate allocation; prior fitted oracle used privileged truth boxes.",
+  "limits": "Partial consumed synthetic evaluation, no full-suite recall or event claim. Frozen original detector, raw geometry, scores, prototypes and NMS; research-only residual replay. No real or production change."
+}
