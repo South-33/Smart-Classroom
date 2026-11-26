@@ -1,0 +1,1075 @@
+{
+  "kind": "passage_prompt_interruption_v1_result",
+  "date": "2026-11-26",
+  "decision": "prompt_interruption_reject",
+  "reason": "Full30 corrected native16 consumed scenes,38 truths,328 endpoints/1307 competitor pairs/1496 directed queries. Fixed bidirectional harmonic overlap >.5 and reciprocal best selects130 links:110 same,16 different,4 unknown. 56 scoped missing-visible samples; recover11 distinct samples,14 of39 proposals correct (13 wrong/unknown pairs,12 poor masks). Dense negatives22 scoped missing/4 recovered. Conditional short graph baseline35 matched/max40; causal35/max38 and10/35 conflicts; prompt31/max33 and26/35 conflicts,7 wrong conflict flags,4 eligible flagged; exact endpoint classification34/max37,30/35 conflicts,3 wrong flags,1 eligible flagged; full owner history35/max36. Dense negative short max4 baseline/3 causal/1 prompt/2 exact endpoint/0 full history. Actual original groups35/max82 -> prompt31/max71, exact endpoint34/max74; no hard veto or settled predictions. On deciding negative00 true link rows139->154 has forward IoU .005997 and backward .706349, harmonic .011893, not accepted; deciding negative03 true gap rows89->107 absent from endpoint scope (unknown93->107 selected). Neither decisive gap recovered. Scope and association both insufficient; no cutoff sweep.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-prompt-interruption-v1-freeze-20261126.json",
+  "freeze_sha256": "14245ce5251494a31389374a5ff6070956accccbbd328f4bbfff317d181cd094",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/result.json",
+  "result_sha256": "f90e1c2af3f06371e4df58cfdfdf9303a389963f0735a2dd95e61b66c7da6565",
+  "helper_revision": "e35aa362a75d4b9e94fbf54118e620439aad6922",
+  "helper_sha256": "3040517a2b4d77f397cae3e40a61903da0c59040b4793df2d01f597eea74e83f",
+  "cohort": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "model": "pipeline/passage/experiment/transfer_feasibility/output/local-mask-correspondence-v1/weights/sam2.1_t.pt",
+  "model_sha256": "3c1e81ca9b037dd39d70a014ddb9a813d6c4c4e12555420db7eaff31689bd4e3",
+  "summary": {
+    "all": {
+      "truths": 38,
+      "endpoints": 328,
+      "pairs": 1307,
+      "queries": 1496,
+      "scenes": 30,
+      "endpoint_labels": {
+        "different": 140,
+        "same": 173,
+        "unknown": 15
+      },
+      "selected_labels": {
+        "same": 110,
+        "unknown": 4,
+        "different": 16
+      },
+      "proposed_masks": {
+        "wrong_or_unknown_pair": 13,
+        "recovered": 14,
+        "poor_mask": 12
+      },
+      "missing_visible_ticks": 56,
+      "recovered_visible_ticks": 11,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 35,
+            "maximum_all": 82,
+            "proposals": 466
+          },
+          "causal": {
+            "matched": 35,
+            "maximum_all": 82,
+            "census": {
+              "different_owner": 249,
+              "different_owner_flag": 1,
+              "target_negative": 267,
+              "tn": 267,
+              "eligible": 176,
+              "eligible_flag": 0,
+              "target_positive": 177,
+              "fn": 176,
+              "other": 41,
+              "other_flag": 0,
+              "tp": 1
+            }
+          },
+          "prompt": {
+            "matched": 31,
+            "maximum_all": 71,
+            "census": {
+              "different_owner": 249,
+              "different_owner_flag": 75,
+              "target_negative": 267,
+              "tn": 252,
+              "eligible": 176,
+              "eligible_flag": 15,
+              "target_positive": 177,
+              "tp": 80,
+              "other": 41,
+              "other_flag": 15,
+              "fn": 97,
+              "fp": 15
+            }
+          },
+          "exact_endpoint": {
+            "matched": 34,
+            "maximum_all": 74,
+            "census": {
+              "different_owner": 249,
+              "different_owner_flag": 117,
+              "target_negative": 267,
+              "tn": 267,
+              "eligible": 176,
+              "eligible_flag": 1,
+              "target_positive": 177,
+              "tp": 129,
+              "other": 41,
+              "other_flag": 14,
+              "fn": 48
+            }
+          },
+          "exact_history": {
+            "matched": 34,
+            "maximum_all": 65,
+            "census": {
+              "different_owner": 249,
+              "different_owner_flag": 163,
+              "target_negative": 267,
+              "tn": 267,
+              "eligible": 176,
+              "eligible_flag": 3,
+              "target_positive": 177,
+              "tp": 177,
+              "other": 41,
+              "other_flag": 15
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 35,
+            "maximum_all": 40,
+            "proposals": 96
+          },
+          "causal": {
+            "matched": 35,
+            "maximum_all": 38,
+            "census": {
+              "different_owner": 57,
+              "different_owner_flag": 11,
+              "target_negative": 61,
+              "tn": 59,
+              "eligible": 38,
+              "eligible_flag": 0,
+              "target_positive": 35,
+              "fn": 25,
+              "tp": 10,
+              "other": 1,
+              "other_flag": 1,
+              "fp": 2
+            }
+          },
+          "prompt": {
+            "matched": 31,
+            "maximum_all": 33,
+            "census": {
+              "different_owner": 57,
+              "different_owner_flag": 28,
+              "target_negative": 61,
+              "tn": 54,
+              "eligible": 38,
+              "eligible_flag": 4,
+              "target_positive": 35,
+              "fn": 9,
+              "tp": 26,
+              "fp": 7,
+              "other": 1,
+              "other_flag": 1
+            }
+          },
+          "exact_endpoint": {
+            "matched": 34,
+            "maximum_all": 37,
+            "census": {
+              "different_owner": 57,
+              "different_owner_flag": 31,
+              "target_negative": 61,
+              "tn": 58,
+              "eligible": 38,
+              "eligible_flag": 1,
+              "target_positive": 35,
+              "tp": 30,
+              "fn": 5,
+              "fp": 3,
+              "other": 1,
+              "other_flag": 1
+            }
+          },
+          "exact_history": {
+            "matched": 35,
+            "maximum_all": 36,
+            "census": {
+              "different_owner": 57,
+              "different_owner_flag": 35,
+              "target_negative": 61,
+              "tn": 61,
+              "eligible": 38,
+              "eligible_flag": 0,
+              "target_positive": 35,
+              "tp": 35,
+              "other": 1,
+              "other_flag": 0
+            }
+          }
+        }
+      }
+    },
+    "dense": {
+      "truths": 16,
+      "endpoints": 174,
+      "pairs": 888,
+      "queries": 914,
+      "scenes": 12,
+      "endpoint_labels": {
+        "different": 83,
+        "same": 81,
+        "unknown": 10
+      },
+      "selected_labels": {
+        "same": 45,
+        "unknown": 2,
+        "different": 9
+      },
+      "proposed_masks": {
+        "recovered": 8,
+        "poor_mask": 12,
+        "wrong_or_unknown_pair": 9
+      },
+      "missing_visible_ticks": 45,
+      "recovered_visible_ticks": 8,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 39,
+            "proposals": 236
+          },
+          "causal": {
+            "matched": 15,
+            "maximum_all": 39,
+            "census": {
+              "different_owner": 139,
+              "different_owner_flag": 1,
+              "target_positive": 117,
+              "fn": 116,
+              "other": 23,
+              "other_flag": 0,
+              "target_negative": 105,
+              "tn": 105,
+              "eligible": 74,
+              "eligible_flag": 0,
+              "tp": 1
+            }
+          },
+          "prompt": {
+            "matched": 11,
+            "maximum_all": 30,
+            "census": {
+              "different_owner": 139,
+              "different_owner_flag": 56,
+              "target_positive": 117,
+              "fn": 57,
+              "tp": 60,
+              "other": 23,
+              "other_flag": 11,
+              "target_negative": 105,
+              "tn": 91,
+              "eligible": 74,
+              "eligible_flag": 14,
+              "fp": 14
+            }
+          },
+          "exact_endpoint": {
+            "matched": 14,
+            "maximum_all": 34,
+            "census": {
+              "different_owner": 139,
+              "different_owner_flag": 89,
+              "target_positive": 117,
+              "fn": 21,
+              "tp": 96,
+              "other": 23,
+              "other_flag": 9,
+              "target_negative": 105,
+              "tn": 105,
+              "eligible": 74,
+              "eligible_flag": 1
+            }
+          },
+          "exact_history": {
+            "matched": 14,
+            "maximum_all": 28,
+            "census": {
+              "different_owner": 139,
+              "different_owner_flag": 110,
+              "target_positive": 117,
+              "tp": 117,
+              "other": 23,
+              "other_flag": 10,
+              "target_negative": 105,
+              "tn": 105,
+              "eligible": 74,
+              "eligible_flag": 1
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 20,
+            "proposals": 56
+          },
+          "causal": {
+            "matched": 15,
+            "maximum_all": 18,
+            "census": {
+              "different_owner": 40,
+              "different_owner_flag": 11,
+              "target_positive": 29,
+              "fn": 19,
+              "tp": 10,
+              "target_negative": 27,
+              "tn": 25,
+              "eligible": 15,
+              "eligible_flag": 0,
+              "other": 1,
+              "other_flag": 1,
+              "fp": 2
+            }
+          },
+          "prompt": {
+            "matched": 11,
+            "maximum_all": 13,
+            "census": {
+              "different_owner": 40,
+              "different_owner_flag": 24,
+              "target_positive": 29,
+              "fn": 7,
+              "tp": 22,
+              "target_negative": 27,
+              "tn": 20,
+              "eligible": 15,
+              "eligible_flag": 4,
+              "fp": 7,
+              "other": 1,
+              "other_flag": 1
+            }
+          },
+          "exact_endpoint": {
+            "matched": 14,
+            "maximum_all": 17,
+            "census": {
+              "different_owner": 40,
+              "different_owner_flag": 27,
+              "target_positive": 29,
+              "fn": 3,
+              "tp": 26,
+              "target_negative": 27,
+              "tn": 24,
+              "eligible": 15,
+              "eligible_flag": 1,
+              "fp": 3,
+              "other": 1,
+              "other_flag": 1
+            }
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16,
+            "census": {
+              "different_owner": 40,
+              "different_owner_flag": 29,
+              "target_positive": 29,
+              "tp": 29,
+              "target_negative": 27,
+              "tn": 27,
+              "eligible": 15,
+              "eligible_flag": 0,
+              "other": 1,
+              "other_flag": 0
+            }
+          }
+        }
+      }
+    },
+    "dense_negative": {
+      "truths": 0,
+      "endpoints": 6,
+      "pairs": 16,
+      "queries": 61,
+      "scenes": 4,
+      "endpoint_labels": {
+        "different": 1,
+        "same": 4,
+        "unknown": 1
+      },
+      "selected_labels": {
+        "same": 3,
+        "unknown": 1
+      },
+      "proposed_masks": {
+        "recovered": 4,
+        "poor_mask": 6,
+        "wrong_or_unknown_pair": 5
+      },
+      "missing_visible_ticks": 22,
+      "recovered_visible_ticks": 4,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 6,
+            "proposals": 10
+          },
+          "causal": {
+            "matched": 0,
+            "maximum_all": 6,
+            "census": {
+              "different_owner": 9,
+              "different_owner_flag": 0,
+              "target_positive": 9,
+              "fn": 9,
+              "other": 1,
+              "other_flag": 0
+            }
+          },
+          "prompt": {
+            "matched": 0,
+            "maximum_all": 4,
+            "census": {
+              "different_owner": 9,
+              "different_owner_flag": 3,
+              "target_positive": 9,
+              "fn": 6,
+              "tp": 3,
+              "other": 1,
+              "other_flag": 0
+            }
+          },
+          "exact_endpoint": {
+            "matched": 0,
+            "maximum_all": 4,
+            "census": {
+              "different_owner": 9,
+              "different_owner_flag": 4,
+              "target_positive": 9,
+              "fn": 5,
+              "tp": 4,
+              "other": 1,
+              "other_flag": 0
+            }
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0,
+            "census": {
+              "different_owner": 9,
+              "different_owner_flag": 9,
+              "target_positive": 9,
+              "tp": 9,
+              "other": 1,
+              "other_flag": 1
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 4,
+            "proposals": 11
+          },
+          "causal": {
+            "matched": 0,
+            "maximum_all": 3,
+            "census": {
+              "different_owner": 11,
+              "different_owner_flag": 6,
+              "target_positive": 11,
+              "fn": 5,
+              "tp": 6
+            }
+          },
+          "prompt": {
+            "matched": 0,
+            "maximum_all": 1,
+            "census": {
+              "different_owner": 11,
+              "different_owner_flag": 8,
+              "target_positive": 11,
+              "fn": 3,
+              "tp": 8
+            }
+          },
+          "exact_endpoint": {
+            "matched": 0,
+            "maximum_all": 2,
+            "census": {
+              "different_owner": 11,
+              "different_owner_flag": 8,
+              "target_positive": 11,
+              "fn": 3,
+              "tp": 8
+            }
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0,
+            "census": {
+              "different_owner": 11,
+              "different_owner_flag": 11,
+              "target_positive": 11,
+              "tp": 11
+            }
+          }
+        }
+      }
+    },
+    "earlier": {
+      "truths": 22,
+      "endpoints": 154,
+      "pairs": 419,
+      "queries": 582,
+      "scenes": 18,
+      "endpoint_labels": {
+        "different": 57,
+        "same": 92,
+        "unknown": 5
+      },
+      "selected_labels": {
+        "same": 65,
+        "unknown": 2,
+        "different": 7
+      },
+      "proposed_masks": {
+        "wrong_or_unknown_pair": 4,
+        "recovered": 6
+      },
+      "missing_visible_ticks": 11,
+      "recovered_visible_ticks": 3,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 20,
+            "maximum_all": 43,
+            "proposals": 230
+          },
+          "causal": {
+            "matched": 20,
+            "maximum_all": 43,
+            "census": {
+              "different_owner": 110,
+              "different_owner_flag": 0,
+              "target_negative": 162,
+              "tn": 162,
+              "eligible": 102,
+              "eligible_flag": 0,
+              "target_positive": 60,
+              "fn": 60,
+              "other": 18,
+              "other_flag": 0
+            }
+          },
+          "prompt": {
+            "matched": 20,
+            "maximum_all": 41,
+            "census": {
+              "different_owner": 110,
+              "different_owner_flag": 19,
+              "target_negative": 162,
+              "tn": 161,
+              "eligible": 102,
+              "eligible_flag": 1,
+              "target_positive": 60,
+              "tp": 20,
+              "other": 18,
+              "other_flag": 4,
+              "fn": 40,
+              "fp": 1
+            }
+          },
+          "exact_endpoint": {
+            "matched": 20,
+            "maximum_all": 40,
+            "census": {
+              "different_owner": 110,
+              "different_owner_flag": 28,
+              "target_negative": 162,
+              "tn": 162,
+              "eligible": 102,
+              "eligible_flag": 0,
+              "target_positive": 60,
+              "tp": 33,
+              "other": 18,
+              "other_flag": 5,
+              "fn": 27
+            }
+          },
+          "exact_history": {
+            "matched": 20,
+            "maximum_all": 37,
+            "census": {
+              "different_owner": 110,
+              "different_owner_flag": 53,
+              "target_negative": 162,
+              "tn": 162,
+              "eligible": 102,
+              "eligible_flag": 2,
+              "target_positive": 60,
+              "tp": 60,
+              "other": 18,
+              "other_flag": 5
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 20,
+            "maximum_all": 20,
+            "proposals": 40
+          },
+          "causal": {
+            "matched": 20,
+            "maximum_all": 20,
+            "census": {
+              "different_owner": 17,
+              "different_owner_flag": 0,
+              "target_negative": 34,
+              "tn": 34,
+              "eligible": 23,
+              "eligible_flag": 0,
+              "target_positive": 6,
+              "fn": 6
+            }
+          },
+          "prompt": {
+            "matched": 20,
+            "maximum_all": 20,
+            "census": {
+              "different_owner": 17,
+              "different_owner_flag": 4,
+              "target_negative": 34,
+              "tn": 34,
+              "eligible": 23,
+              "eligible_flag": 0,
+              "target_positive": 6,
+              "fn": 2,
+              "tp": 4
+            }
+          },
+          "exact_endpoint": {
+            "matched": 20,
+            "maximum_all": 20,
+            "census": {
+              "different_owner": 17,
+              "different_owner_flag": 4,
+              "target_negative": 34,
+              "tn": 34,
+              "eligible": 23,
+              "eligible_flag": 0,
+              "target_positive": 6,
+              "tp": 4,
+              "fn": 2
+            }
+          },
+          "exact_history": {
+            "matched": 20,
+            "maximum_all": 20,
+            "census": {
+              "different_owner": 17,
+              "different_owner_flag": 6,
+              "target_negative": 34,
+              "tn": 34,
+              "eligible": 23,
+              "eligible_flag": 0,
+              "target_positive": 6,
+              "tp": 6
+            }
+          }
+        }
+      }
+    }
+  },
+  "gate": {
+    "scope": true,
+    "mask_recovery": false,
+    "mask_precision": false,
+    "wrong_links": false,
+    "conflict_recall": false,
+    "retain_capacity": false,
+    "negative": false
+  },
+  "query_caches": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "queries": 9,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-00/positive.npz",
+      "query_sha256": "252f1a43c49b405db38d141fd28bbc14a2bd8a3feb4701ace6a96c1e44d87e40"
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "queries": 4,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-00/mixed.npz",
+      "query_sha256": "770228c4eeda631846afb914cbff78c5dd1820859e58255d60ea516a1f217611"
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "queries": 4,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-00/negative.npz",
+      "query_sha256": "de4afecf658d1ade80d87d6a2a0237cda65daafef5877c1e996a9d58cca2cf23"
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "queries": 62,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-01/positive.npz",
+      "query_sha256": "8e862778f7bf61c0d2ef2f50e47bc148c06b19788a3bc757440fe632c5965646"
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "queries": 36,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-01/mixed.npz",
+      "query_sha256": "5ee3593f7c79ca76e12c1e3b6f1d7a1ed78a8a86d4eccee3841525874255a085"
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "queries": 2,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-01/negative.npz",
+      "query_sha256": "d142ec128ce5198f5fca6945391ca00aaf6cf82ce9f4e3364cb815ccb618b52a"
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "queries": 69,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-02/positive.npz",
+      "query_sha256": "8a10a332fd22de03fda7abcb7c18a5e34cb8823342acc0210e704e3add4bd2db"
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "queries": 10,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-02/mixed.npz",
+      "query_sha256": "48938bd481be7c57b9ce5ed43de01f01e35a1d49ac5c5a2aca818052cf02ebbe"
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "queries": 0,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-02/negative.npz",
+      "query_sha256": "a3f0ecb51051e7fd3b9c537aa76a8d52203fcc2cdf70c556652691fcf186bce0"
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "queries": 65,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-03/positive.npz",
+      "query_sha256": "de89053d0e4e2fc3dcc8e738dc2e142b71f8736ae9ba8cdfcd8b9e081fa4c6fc"
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "queries": 29,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-03/mixed.npz",
+      "query_sha256": "731f799510a6e00b3748d5860cd691d57a58d1175e0758d74374a9dac5f87fa4"
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "queries": 2,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/straight-03/negative.npz",
+      "query_sha256": "029a522be23b6880f51b5d1bb09ce448fec9613ecd0f33d32ce3e53994fb4ddb"
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "queries": 79,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-27/positive.npz",
+      "query_sha256": "b8f6d2ca89ec7c3fd5b611ce22050de9d44389836061f5f48a6f8c0e144caee6"
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "queries": 82,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-27/retreat.npz",
+      "query_sha256": "25a271a093947a851fe9d67387b75ebef1da24212239891bda6fece4245b494b"
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "queries": 8,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-27/counterflow.npz",
+      "query_sha256": "c18836c3c5505115d148122893a4fb1ced7051f30f5d56a27b5a8a6be011619c"
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "queries": 79,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-15/positive.npz",
+      "query_sha256": "4ea4f32fd429889384e8be3d0299f906dd5028e2a8f685033a770ce832efca04"
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "queries": 18,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-15/retreat.npz",
+      "query_sha256": "51da56788a51c1291de8668fd6d10ec7fa33d1109679099c228aae9ffea4747e"
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "queries": 24,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/train-15/counterflow.npz",
+      "query_sha256": "2f29626df062c9c6382270de85377312ae06f41a21d61ed9d32fede41f601382"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "queries": 7,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-00/negative.npz",
+      "query_sha256": "3251adf7b81b19bc75f8f33d541a5daf4160310f44805f0a30a0f9ed56773c99"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "queries": 26,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-01/negative.npz",
+      "query_sha256": "9856db11f1263c32f22965c1e1c8ffb6cf0fec4f70dd27af1f198714c15626e8"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "queries": 0,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-02/negative.npz",
+      "query_sha256": "a3f0ecb51051e7fd3b9c537aa76a8d52203fcc2cdf70c556652691fcf186bce0"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "queries": 28,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-03/negative.npz",
+      "query_sha256": "3bef336cabb5db5e3c06c22b9036c4483a3124eff17a0e0600e977b76534bf54"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "queries": 140,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-00/positive.npz",
+      "query_sha256": "2a98d51001dd1a4b17c3ac03b1de80b4221582b356bed9bd4ed0bec12db5735c"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "queries": 142,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-00/counterflow.npz",
+      "query_sha256": "b9e8bc5094333298328d138acd4cbcb60d77a3ccb51a905362d1b613f9249c36"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "queries": 126,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-01/positive.npz",
+      "query_sha256": "39a91400d661c87b63615348a00f8a30b2ae3df3d42b48182e657cd408b37407"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "queries": 57,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-01/counterflow.npz",
+      "query_sha256": "c48ef78283ba1a872d153a19781f86611b38af6041146253852900c7ad78e35b"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "queries": 111,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-02/positive.npz",
+      "query_sha256": "1ba14d8252d2dc79857599116fd9d101cd8108b402d33bb97126fb62b2a73a36"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "queries": 84,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-02/counterflow.npz",
+      "query_sha256": "cb725ed51458cc94093e0c29a28c1badeb679c716dab3e4d1166722313a119f5"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "queries": 130,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-03/positive.npz",
+      "query_sha256": "4348a46cdac81303a3c0b150c975d35fc81de281e5b356be5696d2cc56c255ac"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "queries": 63,
+      "query_path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/scenes/continuation-03/counterflow.npz",
+      "query_sha256": "2b16e9579b84e4b9f455c80ade2ff71a5f82fe4f226ac8c9554b81e2b69b1040"
+    }
+  ],
+  "diagnoses": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/missed-mask-geometry-diagnosis.json",
+      "sha256": "4d9067c1d384bc2ece39e6817d87a16e1123eaa9e342827e15c50424911d2dc6",
+      "method": "Post-result synthetic audit: exact visible mask area, bbox and original detected union coverage for all scoped missing-visible ticks plus prior decisive gaps; no threshold selection.",
+      "summary": {
+        "scoped": {
+          "n": 56,
+          "area_min": 2,
+          "area_median": 80.5,
+          "area_max": 2270,
+          "area_le_400": 54,
+          "min_side_median": 13.5,
+          "union_coverage_median": 0.7070234113712375,
+          "union_coverage_ge_half": 36,
+          "best_iou_ge_half": 1,
+          "any_owner_credit": 1
+        },
+        "recovered": {
+          "n": 11,
+          "area_min": 36,
+          "area_median": 124.0,
+          "area_max": 395,
+          "area_le_400": 11,
+          "min_side_median": 15.0,
+          "union_coverage_median": 0.4444444444444444,
+          "union_coverage_ge_half": 4,
+          "best_iou_ge_half": 0,
+          "any_owner_credit": 0
+        },
+        "unrecovered": {
+          "n": 45,
+          "area_min": 2,
+          "area_median": 63.0,
+          "area_max": 2270,
+          "area_le_400": 43,
+          "min_side_median": 13.0,
+          "union_coverage_median": 0.7368421052631579,
+          "union_coverage_ge_half": 32,
+          "best_iou_ge_half": 1,
+          "any_owner_credit": 1
+        },
+        "decisive": {
+          "n": 26,
+          "area_min": 50,
+          "area_median": 175.0,
+          "area_max": 382,
+          "area_le_400": 26,
+          "min_side_median": 18.5,
+          "union_coverage_median": 0.8955563540543778,
+          "union_coverage_ge_half": 24,
+          "best_iou_ge_half": 1,
+          "any_owner_credit": 2
+        },
+        "decisive_out_of_scope": {
+          "n": 14,
+          "area_min": 50,
+          "area_median": 174.0,
+          "area_max": 382,
+          "area_le_400": 14,
+          "min_side_median": 19.0,
+          "union_coverage_median": 0.9092676759594149,
+          "union_coverage_ge_half": 13,
+          "best_iou_ge_half": 1,
+          "any_owner_credit": 2
+        }
+      }
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/prompt-interruption-v1/old-label-representation-diagnosis.json",
+      "sha256": "38be0178dd60d038a3977029d8d243c713c46d58b3e879ccbe9297addcf78888",
+      "method": "Reproduce historical minimum64, largest external contour and 0.005 perimeter simplification, native fill and nominal half-native raster proxy; no augmentation or actual training-loss claim.",
+      "summary": {
+        "scoped": {
+          "n": 56,
+          "skipped": 24,
+          "multi_component": 35,
+          "native_recall_ge_half": 30,
+          "native_iou_ge_half": 30,
+          "proxy_iou_ge_half": 30,
+          "median_native_recall": 0.725,
+          "median_proxy_iou": 0.5780916074626004
+        },
+        "decisive": {
+          "n": 26,
+          "skipped": 2,
+          "multi_component": 26,
+          "native_recall_ge_half": 20,
+          "native_iou_ge_half": 20,
+          "proxy_iou_ge_half": 17,
+          "median_native_recall": 0.6952380952380952,
+          "median_proxy_iou": 0.5670571245186136
+        },
+        "unrecovered": {
+          "n": 45,
+          "skipped": 23,
+          "multi_component": 29,
+          "native_recall_ge_half": 20,
+          "native_iou_ge_half": 20,
+          "proxy_iou_ge_half": 20,
+          "median_native_recall": 0.0,
+          "median_proxy_iou": 0.0
+        }
+      },
+      "original_dataset_revision": "96e1ddc7",
+      "original_checkpoint_training_args": {
+        "imgsz": 640,
+        "mask_ratio": 4,
+        "overlap_mask": true,
+        "minimum_visible_pixels": 64,
+        "polygon": "largest external contour, .005 perimeter simplification"
+      }
+    }
+  ],
+  "next_action": "Pivot from local endpoint propagation to visible instance separation. On all26 decisive gap samples exact owned area50..382px, detector union median89.6% target coverage,24/26 >=half, but only1 mask IoU>=.5,2 have any target credit and neither>=.8. Of56 scoped misses,54 <=400px,35 multicomponent; old native polygon policy skips24, only30 achieve IoU>=.5; all26 decisive multicomponent, 20 native polygon IoU>=.5,17 nominal half-native raster proxy. Freeze an exact visible raster instance label representation comparison across complete corrected cohort (not just selected misses), keep disjoint owned components and no silent size cutoff; stratify by area and occlusion/neighbor competition. Check existing model architecture loss and dataset API for true raster masks, preserve exclusive per-actor truth; compare original polygon/ratio4 label reconstruction to raster/full-native supervision and observable low-conf vs separation ceiling as diagnostic only. If representability gap is material, train synthetic-only segmentation successor on qualified layout-disjoint families, fixed original control and matched data/objective ablation, use held-family instance recall/purity/duplicate/merge/negative measurements with same camera clocks and event capacity before actual settled synthetic P065. Do not repeat generic geometry or endpoint fit, simply lower confidence, or claim label proxy causal proof. New independently qualified motion and true rapid return controls still required; real labels diagnosis/evaluation only.",
+  "verification": {
+    "valid": true,
+    "bound_files": 124,
+    "focused_tests": 3,
+    "source_scene_count": 30,
+    "query_cache_hashes_rechecked": 30,
+    "scientific_run_valid": true
+  },
+  "limits": "All consumed synthetic training sources. Direct independent queries are not recurrent video propagation. Added masks were audited but not integrated into partition/decoder; event figures are diagnostic conflict-removal capacities, not TP/FP/FN. Privileged short graph conditional only. Old label raster proxy approximates nominal no-augmentation half-native mask raster and does not reproduce actual training loss or prove cause. No new real score, fit or production change."
+}
