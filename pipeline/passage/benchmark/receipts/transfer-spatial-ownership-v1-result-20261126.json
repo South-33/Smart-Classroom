@@ -1,0 +1,1285 @@
+{
+  "kind": "passage_spatial_ownership_v1_result",
+  "date": "2026-11-26",
+  "decision": "spatial_ownership_reject",
+  "reason": "Both arms fail selected small-instance and raw qualifying gain in the first complete internal layout fold; all regression gates pass. Second reciprocal fold and external held evaluation not opened.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-spatial-ownership-v1-freeze-20261126.json",
+  "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/result.json",
+  "result_sha256": "7229b37bb973a3241e24739e9d3bf7c09b5eae3e1a42bd437d28de8cd1d6b583",
+  "helper_revision": "966b72e67b2ee49711821159cbf7c7379cf95276",
+  "helper_sha256": "083e3b965c8f8378f4f0e95291ba9beb940d3b995cf16026b745dcec5ced5655",
+  "bound_files": 150,
+  "scope": "18 training scenes, internal complete-layout fold continuation-00; external 12 held scenes not opened for this fit.",
+  "exposure": {
+    "full_frames": 3940,
+    "full_small": 418,
+    "full_missed": 78,
+    "stride_frames": 1012,
+    "stride_small": 107,
+    "stride_missed": 24,
+    "sampled_frames": 1303,
+    "sampled_small": 418,
+    "sampled_missed": 78
+  },
+  "sample_caches": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "af386c00e031b3ab59421de9331846a0f01e42132144b9194a176fac320e2df2",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-00/positive.npz",
+      "sha256": "f54da74c5ce76009e0ad3c218928343d24d731ebbebdbfdbb771bb28de0926bb",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 1,
+        "full_missed": 1,
+        "stride_frames": 34,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 35,
+        "sampled_small": 1,
+        "sampled_missed": 1
+      },
+      "baseline": {
+        "visible": 108,
+        "matched": 106,
+        "predicted": 106,
+        "unmatched": 0,
+        "duplicates": 0,
+        "merges": 1,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 105,
+        "large_matched": 105,
+        "small16_truth": 2,
+        "small16_matched": 1,
+        "multi_small16_truth": 1,
+        "multi_small16_matched": 0,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "candidates": 296
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "a42a64996d1825f1e815cde2405444c442e5fbc96490e37da783431b085588c3",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-00/mixed.npz",
+      "sha256": "7859a7245934eeebe03006aaa55646f95f47910cda4e397aaf668f524d606f09",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 0,
+        "full_missed": 0,
+        "stride_frames": 34,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 34,
+        "sampled_small": 0,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 80,
+        "matched": 79,
+        "predicted": 79,
+        "unmatched": 0,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "small16_truth": 9,
+        "small16_matched": 8,
+        "large_truth": 71,
+        "large_matched": 71
+      },
+      "candidates": 210
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "66702968a8eee0b7eb8356362f0cda95e3c0a93931d6ace7d64b13e4abe6b064",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-00/negative.npz",
+      "sha256": "1addf82c2c556702fe824b0ae6e313c4a28536d5bfe8db5f31bddce0c02be348",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 0,
+        "full_missed": 0,
+        "stride_frames": 34,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 34,
+        "sampled_small": 0,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 67,
+        "matched": 66,
+        "predicted": 66,
+        "unmatched": 0,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "tiny_truth": 1,
+        "tiny_matched": 0,
+        "small16_truth": 15,
+        "small16_matched": 15,
+        "large_truth": 51,
+        "large_matched": 51
+      },
+      "candidates": 172
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "774235353bc0f7c3857ee3b1aab560bd4257a6f6f0e7c9b3ad87fdd60bd749b0",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-02/positive.npz",
+      "sha256": "92e3de0930c3ad309a4d75e60392ffb7c0132b07a43ee8f8c625271857af7e33",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 1,
+        "full_missed": 0,
+        "stride_frames": 34,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 35,
+        "sampled_small": 1,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 125,
+        "matched": 123,
+        "predicted": 131,
+        "unmatched": 8,
+        "duplicates": 5,
+        "merges": 1,
+        "impure": 1,
+        "empty_fp": 0,
+        "small16_truth": 2,
+        "small16_matched": 2,
+        "large_truth": 123,
+        "large_matched": 121,
+        "multi_small16_truth": 1,
+        "multi_small16_matched": 1
+      },
+      "candidates": 340
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "c6c67b4edc4d14c0deb25b7b7e2de7701022b4681295b2d6f302ceec0b03131a",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-02/mixed.npz",
+      "sha256": "74007fa32bcf62f40f0dd3e4ea67cb6d2b6ea364f14a9950010a70ca1d6b685e",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 8,
+        "full_missed": 3,
+        "stride_frames": 34,
+        "stride_small": 1,
+        "stride_missed": 0,
+        "sampled_frames": 41,
+        "sampled_small": 8,
+        "sampled_missed": 3
+      },
+      "baseline": {
+        "visible": 123,
+        "matched": 116,
+        "predicted": 117,
+        "unmatched": 1,
+        "duplicates": 0,
+        "merges": 6,
+        "impure": 1,
+        "empty_fp": 0,
+        "small16_truth": 9,
+        "small16_matched": 6,
+        "large_truth": 111,
+        "large_matched": 110,
+        "tiny_truth": 3,
+        "tiny_matched": 0,
+        "multi_small16_truth": 8,
+        "multi_small16_matched": 5
+      },
+      "candidates": 421
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "dda3e85ca2c11a1ca2c7d1cc77e66ca669f7f9b177f9f79180566dddd78a4cdf",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/straight-02/negative.npz",
+      "sha256": "18b828162a325d9b48982a8fa7676df330d1f5ad847f70b7372848e876dd8389",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 0,
+        "full_missed": 0,
+        "stride_frames": 34,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 34,
+        "sampled_small": 0,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 125,
+        "matched": 124,
+        "predicted": 124,
+        "unmatched": 0,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 116,
+        "large_matched": 116,
+        "tiny_truth": 1,
+        "tiny_matched": 0,
+        "small16_truth": 8,
+        "small16_matched": 8
+      },
+      "candidates": 320
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "23a846f0aeaff1c9a8f3f5bb5d4b712e5049974892aea93093b5981970b9a961",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-27/positive.npz",
+      "sha256": "f8e35e90c3095ea9156473a0d21fddb769ff8d47e53200ca4785643a54963600",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 2,
+        "full_missed": 0,
+        "stride_frames": 90,
+        "stride_small": 1,
+        "stride_missed": 0,
+        "sampled_frames": 91,
+        "sampled_small": 2,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 321,
+        "matched": 320,
+        "predicted": 321,
+        "unmatched": 1,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 318,
+        "large_matched": 318,
+        "small16_truth": 2,
+        "small16_matched": 2,
+        "multi_small16_truth": 2,
+        "multi_small16_matched": 2,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "candidates": 840
+    },
+    {
+      "key": [
+        "train-27",
+        "retreat"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "e56179acb8cbaa4cf2e1e7bef2e0e0116acb2e6a8d970dcb99253a02da2c30b5",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-27/retreat.npz",
+      "sha256": "19ddca4fb5a9cb742bb265707d0373d9b418a5f702391844c82b957a9c297204",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 1,
+        "full_missed": 0,
+        "stride_frames": 90,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 91,
+        "sampled_small": 1,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 319,
+        "matched": 318,
+        "predicted": 319,
+        "unmatched": 1,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 316,
+        "large_matched": 316,
+        "small16_truth": 2,
+        "small16_matched": 2,
+        "multi_small16_truth": 1,
+        "multi_small16_matched": 1,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "candidates": 830
+    },
+    {
+      "key": [
+        "train-27",
+        "counterflow"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "dd3dbc12730340a48649a3954b0a55d81df896ea516870f062025e3c83e5a067",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-27/counterflow.npz",
+      "sha256": "7c4b77e1823144336cc2c30958aa36a8ff19c6ce3f96e98b78130d252abde57a",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 0,
+        "full_missed": 0,
+        "stride_frames": 90,
+        "stride_small": 0,
+        "stride_missed": 0,
+        "sampled_frames": 90,
+        "sampled_small": 0,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 321,
+        "matched": 320,
+        "predicted": 321,
+        "unmatched": 1,
+        "duplicates": 0,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 318,
+        "large_matched": 318,
+        "small16_truth": 2,
+        "small16_matched": 2,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "candidates": 810
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "38a55bd3e9b880d03fe5036c61cd683e981bddf273112d23d9c16bd30aeda6f7",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-15/positive.npz",
+      "sha256": "d0b97fea8a59ab9e3e09539a8f9904112a112a947a2001c1999b0b6bed4e4cb2",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 11,
+        "full_missed": 4,
+        "stride_frames": 90,
+        "stride_small": 3,
+        "stride_missed": 1,
+        "sampled_frames": 98,
+        "sampled_small": 11,
+        "sampled_missed": 4
+      },
+      "baseline": {
+        "visible": 324,
+        "matched": 317,
+        "predicted": 321,
+        "unmatched": 4,
+        "duplicates": 2,
+        "merges": 1,
+        "impure": 2,
+        "empty_fp": 0,
+        "small16_truth": 13,
+        "small16_matched": 9,
+        "large_truth": 311,
+        "large_matched": 308,
+        "multi_small16_truth": 11,
+        "multi_small16_matched": 7
+      },
+      "candidates": 968
+    },
+    {
+      "key": [
+        "train-15",
+        "retreat"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "96a8c6529953123a9fd0def9ce0355a6d4ba2e0f245074cbab00c39c5bb8f478",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-15/retreat.npz",
+      "sha256": "028ddcbdf15dfae390952117a337940a2efa88ee613ccc7ece39dac63a4a92b0",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 1,
+        "full_missed": 0,
+        "stride_frames": 90,
+        "stride_small": 1,
+        "stride_missed": 0,
+        "sampled_frames": 90,
+        "sampled_small": 1,
+        "sampled_missed": 0
+      },
+      "baseline": {
+        "visible": 328,
+        "matched": 328,
+        "predicted": 329,
+        "unmatched": 1,
+        "duplicates": 1,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "small16_truth": 3,
+        "small16_matched": 3,
+        "large_truth": 325,
+        "large_matched": 325,
+        "multi_small16_truth": 1,
+        "multi_small16_matched": 1
+      },
+      "candidates": 840
+    },
+    {
+      "key": [
+        "train-15",
+        "counterflow"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "898f13d29265096ee5f47fafef61de010ab33f2c289527ad9e55f1e0bae34af3",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/train-15/counterflow.npz",
+      "sha256": "5876c04ef5e8d467ad1b71f5b7ca411652ac773fcceed57788dcb175be26724c",
+      "counts": {
+        "full_frames": 354,
+        "full_small": 4,
+        "full_missed": 2,
+        "stride_frames": 90,
+        "stride_small": 1,
+        "stride_missed": 1,
+        "sampled_frames": 93,
+        "sampled_small": 4,
+        "sampled_missed": 2
+      },
+      "baseline": {
+        "visible": 322,
+        "matched": 320,
+        "predicted": 322,
+        "unmatched": 2,
+        "duplicates": 1,
+        "merges": 1,
+        "impure": 0,
+        "empty_fp": 0,
+        "large_truth": 317,
+        "large_matched": 317,
+        "small16_truth": 5,
+        "small16_matched": 3,
+        "multi_small16_truth": 4,
+        "multi_small16_matched": 2
+      },
+      "candidates": 875
+    },
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-00/negative.npz",
+      "sha256": "54d559ecb01f47f57a8855ed6cf8fb93706f86ad90e820f0904b68dc9ced891e",
+      "counts": {
+        "full_frames": 258,
+        "full_small": 103,
+        "full_missed": 14,
+        "stride_frames": 66,
+        "stride_small": 27,
+        "stride_missed": 4,
+        "sampled_frames": 142,
+        "sampled_small": 103,
+        "sampled_missed": 14
+      },
+      "baseline": {
+        "visible": 295,
+        "matched": 267,
+        "predicted": 278,
+        "unmatched": 11,
+        "duplicates": 2,
+        "merges": 11,
+        "impure": 9,
+        "empty_fp": 0,
+        "large_truth": 182,
+        "large_matched": 175,
+        "small16_truth": 106,
+        "small16_matched": 92,
+        "multi_small16_truth": 103,
+        "multi_small16_matched": 89,
+        "tiny_truth": 7,
+        "tiny_matched": 0
+      },
+      "candidates": 2217
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-02/negative.npz",
+      "sha256": "d5c8fc629b3bc28fecdbe512f17636f31738eb534e7c2d6dd68d8c6e499ce3c0",
+      "counts": {
+        "full_frames": 258,
+        "full_small": 150,
+        "full_missed": 24,
+        "stride_frames": 66,
+        "stride_small": 38,
+        "stride_missed": 8,
+        "sampled_frames": 162,
+        "sampled_small": 150,
+        "sampled_missed": 24
+      },
+      "baseline": {
+        "visible": 363,
+        "matched": 325,
+        "predicted": 348,
+        "unmatched": 23,
+        "duplicates": 1,
+        "merges": 18,
+        "impure": 22,
+        "empty_fp": 0,
+        "small16_truth": 167,
+        "small16_matched": 143,
+        "multi_small16_truth": 150,
+        "multi_small16_matched": 126,
+        "large_truth": 195,
+        "large_matched": 182,
+        "tiny_truth": 1,
+        "tiny_matched": 0
+      },
+      "candidates": 2780
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-00/positive.npz",
+      "sha256": "9fb0dcef7d9e55ab68b76414ee9619001dc76947aee505b3f352d3df851b042f",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 17,
+        "full_missed": 4,
+        "stride_frames": 34,
+        "stride_small": 4,
+        "stride_missed": 1,
+        "sampled_frames": 47,
+        "sampled_small": 17,
+        "sampled_missed": 4
+      },
+      "baseline": {
+        "visible": 178,
+        "matched": 172,
+        "predicted": 177,
+        "unmatched": 5,
+        "duplicates": 4,
+        "merges": 0,
+        "impure": 0,
+        "empty_fp": 0,
+        "small16_truth": 29,
+        "small16_matched": 25,
+        "large_truth": 147,
+        "large_matched": 147,
+        "multi_small16_truth": 17,
+        "multi_small16_matched": 13,
+        "tiny_truth": 2,
+        "tiny_matched": 0
+      },
+      "candidates": 832
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-00/counterflow.npz",
+      "sha256": "7cea032c78c7dc5674b471397c0d1ba98e727558444a2369db99f356e70bfb4d",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 25,
+        "full_missed": 12,
+        "stride_frames": 34,
+        "stride_small": 8,
+        "stride_missed": 4,
+        "sampled_frames": 51,
+        "sampled_small": 25,
+        "sampled_missed": 12
+      },
+      "baseline": {
+        "visible": 170,
+        "matched": 154,
+        "predicted": 155,
+        "unmatched": 1,
+        "duplicates": 0,
+        "merges": 8,
+        "impure": 1,
+        "empty_fp": 0,
+        "large_truth": 137,
+        "large_matched": 137,
+        "small16_truth": 29,
+        "small16_matched": 17,
+        "multi_small16_truth": 25,
+        "multi_small16_matched": 13,
+        "tiny_truth": 4,
+        "tiny_matched": 0
+      },
+      "candidates": 777
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-02/positive.npz",
+      "sha256": "aa6945fd63f01102c7b6af6f8f15dd8fba5c307b2c1a9d91cbd5e2fc51c366a5",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 42,
+        "full_missed": 5,
+        "stride_frames": 34,
+        "stride_small": 11,
+        "stride_missed": 2,
+        "sampled_frames": 63,
+        "sampled_small": 42,
+        "sampled_missed": 5
+      },
+      "baseline": {
+        "visible": 188,
+        "matched": 177,
+        "predicted": 181,
+        "unmatched": 4,
+        "duplicates": 1,
+        "merges": 4,
+        "impure": 3,
+        "empty_fp": 0,
+        "small16_truth": 61,
+        "small16_matched": 54,
+        "multi_small16_truth": 42,
+        "multi_small16_matched": 37,
+        "large_truth": 125,
+        "large_matched": 123,
+        "tiny_truth": 2,
+        "tiny_matched": 0
+      },
+      "candidates": 1300
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+      "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/samples/continuation-02/counterflow.npz",
+      "sha256": "84e7df685422883615e4438234405d22bc2bf92b82749cf0dd46838d027ffa96",
+      "counts": {
+        "full_frames": 130,
+        "full_small": 52,
+        "full_missed": 9,
+        "stride_frames": 34,
+        "stride_small": 12,
+        "stride_missed": 3,
+        "sampled_frames": 72,
+        "sampled_small": 52,
+        "sampled_missed": 9
+      },
+      "baseline": {
+        "visible": 190,
+        "matched": 172,
+        "predicted": 180,
+        "unmatched": 8,
+        "duplicates": 2,
+        "merges": 12,
+        "impure": 2,
+        "empty_fp": 0,
+        "large_truth": 125,
+        "large_matched": 123,
+        "small16_truth": 59,
+        "small16_matched": 49,
+        "multi_small16_truth": 52,
+        "multi_small16_matched": 43,
+        "tiny_truth": 6,
+        "tiny_matched": 0
+      },
+      "candidates": 1222
+    }
+  ],
+  "sample_candidates": 16050,
+  "completed_folds": 1,
+  "fold": {
+    "fold": "continuation-00",
+    "training_keys": [
+      [
+        "straight-00",
+        "positive"
+      ],
+      [
+        "straight-00",
+        "mixed"
+      ],
+      [
+        "straight-00",
+        "negative"
+      ],
+      [
+        "straight-02",
+        "positive"
+      ],
+      [
+        "straight-02",
+        "mixed"
+      ],
+      [
+        "straight-02",
+        "negative"
+      ],
+      [
+        "train-27",
+        "positive"
+      ],
+      [
+        "train-27",
+        "retreat"
+      ],
+      [
+        "train-27",
+        "counterflow"
+      ],
+      [
+        "train-15",
+        "positive"
+      ],
+      [
+        "train-15",
+        "retreat"
+      ],
+      [
+        "train-15",
+        "counterflow"
+      ],
+      [
+        "continuation-02",
+        "negative"
+      ],
+      [
+        "continuation-02",
+        "positive"
+      ],
+      [
+        "continuation-02",
+        "counterflow"
+      ]
+    ],
+    "training": {
+      "static": {
+        "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+        "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/models/continuation-00/static.pt",
+        "sha256": "ae8ec6a4af8526409868429fb970d1107f9ddd5f54d0508e177f07a088177b0e",
+        "steps": 384,
+        "candidates": 12224,
+        "history": [
+          [
+            0.14851251671401164,
+            0.11281118029728532
+          ],
+          [
+            0.1267773009991894,
+            0.1565067070381095
+          ],
+          [
+            0.1211416102014482,
+            0.1803788331647714
+          ],
+          [
+            0.11757219846670826,
+            0.18439259310252964
+          ]
+        ],
+        "seconds": 3.281734599993797
+      },
+      "spatial": {
+        "freeze_sha256": "b08b33b523071d941ee872a9ddb83e9a754250d6d99b939a800bf7b210dfc934",
+        "path": "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/models/continuation-00/spatial.pt",
+        "sha256": "66e5ab7e00f4882f33b6947d7a6fce3cddcfcd0e2ec83d6e2c1d62dddc82ed2a",
+        "steps": 384,
+        "candidates": 12224,
+        "history": [
+          [
+            0.1456414747517556,
+            0.10970035796829809
+          ],
+          [
+            0.12231221244049569,
+            0.13142670729818443
+          ],
+          [
+            0.11503771971911192,
+            0.15415304654743522
+          ],
+          [
+            0.11001626774668694,
+            0.14333755313418806
+          ]
+        ],
+        "seconds": 2.6227116999798454
+      }
+    },
+    "cases": [
+      {
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "frames": 258,
+        "counts": {
+          "control": {
+            "visible": 295,
+            "matched": 267,
+            "predicted": 278,
+            "unmatched": 11,
+            "duplicates": 2,
+            "merges": 11,
+            "impure": 9,
+            "empty_fp": 0,
+            "large_truth": 182,
+            "large_matched": 175,
+            "small16_truth": 106,
+            "small16_matched": 92,
+            "multi_small16_truth": 103,
+            "multi_small16_matched": 89,
+            "tiny_truth": 7,
+            "tiny_matched": 0
+          },
+          "static": {
+            "visible": 295,
+            "matched": 270,
+            "predicted": 278,
+            "unmatched": 8,
+            "duplicates": 2,
+            "merges": 8,
+            "impure": 4,
+            "empty_fp": 0,
+            "large_truth": 182,
+            "large_matched": 176,
+            "small16_truth": 106,
+            "small16_matched": 94,
+            "multi_small16_truth": 103,
+            "multi_small16_matched": 91,
+            "tiny_truth": 7,
+            "tiny_matched": 0
+          },
+          "spatial": {
+            "visible": 295,
+            "matched": 272,
+            "predicted": 278,
+            "unmatched": 6,
+            "duplicates": 2,
+            "merges": 8,
+            "impure": 4,
+            "empty_fp": 0,
+            "large_truth": 182,
+            "large_matched": 178,
+            "small16_truth": 106,
+            "small16_matched": 94,
+            "multi_small16_truth": 103,
+            "multi_small16_matched": 91,
+            "tiny_truth": 7,
+            "tiny_matched": 0
+          }
+        },
+        "raw": {
+          "control": {
+            "targets": 14,
+            "qualifying": 5
+          },
+          "static": {
+            "targets": 14,
+            "qualifying": 6,
+            "new": 1,
+            "lost": 0
+          },
+          "spatial": {
+            "targets": 14,
+            "qualifying": 6,
+            "new": 1,
+            "lost": 0
+          }
+        }
+      },
+      {
+        "key": [
+          "continuation-00",
+          "positive"
+        ],
+        "frames": 130,
+        "counts": {
+          "control": {
+            "visible": 178,
+            "matched": 172,
+            "predicted": 177,
+            "unmatched": 5,
+            "duplicates": 4,
+            "merges": 0,
+            "impure": 0,
+            "empty_fp": 0,
+            "small16_truth": 29,
+            "small16_matched": 25,
+            "large_truth": 147,
+            "large_matched": 147,
+            "multi_small16_truth": 17,
+            "multi_small16_matched": 13,
+            "tiny_truth": 2,
+            "tiny_matched": 0
+          },
+          "static": {
+            "visible": 178,
+            "matched": 172,
+            "predicted": 177,
+            "unmatched": 5,
+            "duplicates": 4,
+            "merges": 3,
+            "impure": 0,
+            "empty_fp": 0,
+            "small16_truth": 29,
+            "small16_matched": 25,
+            "large_truth": 147,
+            "large_matched": 147,
+            "multi_small16_truth": 17,
+            "multi_small16_matched": 13,
+            "tiny_truth": 2,
+            "tiny_matched": 0
+          },
+          "spatial": {
+            "visible": 178,
+            "matched": 172,
+            "predicted": 177,
+            "unmatched": 5,
+            "duplicates": 4,
+            "merges": 3,
+            "impure": 0,
+            "empty_fp": 0,
+            "small16_truth": 29,
+            "small16_matched": 25,
+            "large_truth": 147,
+            "large_matched": 147,
+            "multi_small16_truth": 17,
+            "multi_small16_matched": 13,
+            "tiny_truth": 2,
+            "tiny_matched": 0
+          }
+        },
+        "raw": {
+          "control": {
+            "targets": 4,
+            "qualifying": 2
+          },
+          "static": {
+            "targets": 4,
+            "qualifying": 2,
+            "new": 0,
+            "lost": 0
+          },
+          "spatial": {
+            "targets": 4,
+            "qualifying": 2,
+            "new": 0,
+            "lost": 0
+          }
+        }
+      },
+      {
+        "key": [
+          "continuation-00",
+          "counterflow"
+        ],
+        "frames": 130,
+        "counts": {
+          "control": {
+            "visible": 170,
+            "matched": 154,
+            "predicted": 155,
+            "unmatched": 1,
+            "duplicates": 0,
+            "merges": 8,
+            "impure": 1,
+            "empty_fp": 0,
+            "large_truth": 137,
+            "large_matched": 137,
+            "small16_truth": 29,
+            "small16_matched": 17,
+            "multi_small16_truth": 25,
+            "multi_small16_matched": 13,
+            "tiny_truth": 4,
+            "tiny_matched": 0
+          },
+          "static": {
+            "visible": 170,
+            "matched": 154,
+            "predicted": 155,
+            "unmatched": 1,
+            "duplicates": 0,
+            "merges": 6,
+            "impure": 1,
+            "empty_fp": 0,
+            "large_truth": 137,
+            "large_matched": 137,
+            "small16_truth": 29,
+            "small16_matched": 17,
+            "multi_small16_truth": 25,
+            "multi_small16_matched": 13,
+            "tiny_truth": 4,
+            "tiny_matched": 0
+          },
+          "spatial": {
+            "visible": 170,
+            "matched": 154,
+            "predicted": 155,
+            "unmatched": 1,
+            "duplicates": 0,
+            "merges": 6,
+            "impure": 1,
+            "empty_fp": 0,
+            "large_truth": 137,
+            "large_matched": 137,
+            "small16_truth": 29,
+            "small16_matched": 17,
+            "multi_small16_truth": 25,
+            "multi_small16_matched": 13,
+            "tiny_truth": 4,
+            "tiny_matched": 0
+          }
+        },
+        "raw": {
+          "control": {
+            "targets": 12,
+            "qualifying": 8
+          },
+          "static": {
+            "targets": 12,
+            "qualifying": 8,
+            "new": 0,
+            "lost": 0
+          },
+          "spatial": {
+            "targets": 12,
+            "qualifying": 7,
+            "new": 0,
+            "lost": 1
+          }
+        }
+      }
+    ],
+    "summary": {
+      "control": {
+        "counts": {
+          "visible": 643,
+          "matched": 593,
+          "predicted": 610,
+          "unmatched": 17,
+          "duplicates": 6,
+          "merges": 19,
+          "impure": 10,
+          "empty_fp": 0,
+          "large_truth": 466,
+          "large_matched": 459,
+          "small16_truth": 164,
+          "small16_matched": 134,
+          "multi_small16_truth": 145,
+          "multi_small16_matched": 115,
+          "tiny_truth": 13,
+          "tiny_matched": 0
+        },
+        "raw": {
+          "targets": 30,
+          "qualifying": 15
+        },
+        "negative": {
+          "visible": 295,
+          "matched": 267,
+          "predicted": 278,
+          "unmatched": 11,
+          "duplicates": 2,
+          "merges": 11,
+          "impure": 9,
+          "empty_fp": 0,
+          "large_truth": 182,
+          "large_matched": 175,
+          "small16_truth": 106,
+          "small16_matched": 92,
+          "multi_small16_truth": 103,
+          "multi_small16_matched": 89,
+          "tiny_truth": 7,
+          "tiny_matched": 0
+        }
+      },
+      "static": {
+        "counts": {
+          "visible": 643,
+          "matched": 596,
+          "predicted": 610,
+          "unmatched": 14,
+          "duplicates": 6,
+          "merges": 17,
+          "impure": 5,
+          "empty_fp": 0,
+          "large_truth": 466,
+          "large_matched": 460,
+          "small16_truth": 164,
+          "small16_matched": 136,
+          "multi_small16_truth": 145,
+          "multi_small16_matched": 117,
+          "tiny_truth": 13,
+          "tiny_matched": 0
+        },
+        "raw": {
+          "targets": 30,
+          "qualifying": 16,
+          "new": 1,
+          "lost": 0
+        },
+        "negative": {
+          "visible": 295,
+          "matched": 270,
+          "predicted": 278,
+          "unmatched": 8,
+          "duplicates": 2,
+          "merges": 8,
+          "impure": 4,
+          "empty_fp": 0,
+          "large_truth": 182,
+          "large_matched": 176,
+          "small16_truth": 106,
+          "small16_matched": 94,
+          "multi_small16_truth": 103,
+          "multi_small16_matched": 91,
+          "tiny_truth": 7,
+          "tiny_matched": 0
+        }
+      },
+      "spatial": {
+        "counts": {
+          "visible": 643,
+          "matched": 598,
+          "predicted": 610,
+          "unmatched": 12,
+          "duplicates": 6,
+          "merges": 17,
+          "impure": 5,
+          "empty_fp": 0,
+          "large_truth": 466,
+          "large_matched": 462,
+          "small16_truth": 164,
+          "small16_matched": 136,
+          "multi_small16_truth": 145,
+          "multi_small16_matched": 117,
+          "tiny_truth": 13,
+          "tiny_matched": 0
+        },
+        "raw": {
+          "targets": 30,
+          "qualifying": 15,
+          "new": 1,
+          "lost": 1
+        },
+        "negative": {
+          "visible": 295,
+          "matched": 272,
+          "predicted": 278,
+          "unmatched": 6,
+          "duplicates": 2,
+          "merges": 8,
+          "impure": 4,
+          "empty_fp": 0,
+          "large_truth": 182,
+          "large_matched": 178,
+          "small16_truth": 106,
+          "small16_matched": 94,
+          "multi_small16_truth": 103,
+          "multi_small16_matched": 91,
+          "tiny_truth": 7,
+          "tiny_matched": 0
+        }
+      }
+    },
+    "gate": {
+      "static": {
+        "scope": true,
+        "small_gain": false,
+        "raw_gain": false,
+        "large_retention": true,
+        "unmatched": true,
+        "duplicates": true,
+        "merges": true,
+        "empty_fp": true,
+        "dense_negative": true
+      },
+      "spatial": {
+        "scope": true,
+        "small_gain": false,
+        "raw_gain": false,
+        "large_retention": true,
+        "unmatched": true,
+        "duplicates": true,
+        "merges": true,
+        "empty_fp": true,
+        "dense_negative": true
+      }
+    },
+    "complete": true,
+    "irreversible": {
+      "static": {
+        "unmatched": false,
+        "duplicates": false,
+        "merges": false,
+        "empty_fp": false,
+        "dense_negative": false
+      },
+      "spatial": {
+        "unmatched": false,
+        "duplicates": false,
+        "merges": false,
+        "empty_fp": false,
+        "dense_negative": false
+      }
+    }
+  },
+  "scene_checkpoint_sha256": {
+    "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/scenes/continuation-00/negative.json": "e80ee5c1ae3cc2de105019a83aaee1e378e7164164697fb7f72a75b254fcf085",
+    "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/scenes/continuation-00/positive.json": "b8b3dcdb4e84d60599605f6e73faa9bb55edfb32b225c5b945c81c2559feb5d4",
+    "pipeline/passage/experiment/transfer_feasibility/output/spatial-ownership-v1/scenes/continuation-00/counterflow.json": "1db80e0562fae48b7f590648137f56f8e5cb4e538b9f578782afe0c905009004"
+  },
+  "passing": [],
+  "selected": null,
+  "verification": {
+    "strict_result": true,
+    "sample_cache_hashes": 18,
+    "model_hashes": 2,
+    "scene_checkpoints": 3,
+    "focused_tests": 4,
+    "zero_residual_selected_parity": true
+  },
+  "next_action": "Before another fit, measure event capacity of finite candidate alternatives with exclusive owner allocation and original matched support preserved. Distinguish accessible stock-mask selection capacity from actual-crop fitted-mask capacity on consumed occupied-negative gaps and close/counterflow controls. If event capacity is insufficient even with fitted masks, change the observation/temporal representation; if fitted masks alone unlock capacity, favor joint ownership and candidate competition rather than another isolated query residual. Require genuine returns, continuous negatives and independent settled synthetic P065 comparison before frozen real transfer.",
+  "limits": "Consumed synthetic diagnostics only; one internal layout fold, no event or real score. Net raw gain gate rather than per-target zero loss because selected performance is the operative endpoint. Training exposure totals cover all 18 cached scenes, not the 15-scene fold fit."
+}
