@@ -1,0 +1,626 @@
+{
+  "kind": "passage_ground_state_residuals_v1_result",
+  "date": "2026-11-26",
+  "decision": "residual_decomposition_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-ground-state-residuals-v1-freeze-20261126.json",
+  "freeze_sha256": "b04757a6320b4c5e307209e18a558bb61e7b5a5d5b103ea457e50cb9dbbd1a77",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/ground-state-residuals-v1/result.json",
+  "result_sha256": "ae417bbee0666fc58057903c385375716b4d3f297ff696119bc39229f2738ba7",
+  "helper_revision": "2763d88be1af6f265b90be1a299faff394ade01a",
+  "helper_sha256": "5aee340b3449bb7a5fea35fe15f837d0ef32c5222ca3116038b764de3dce982c",
+  "bound_files": 164,
+  "scope": "Same12 consumed held synthetic layouts/1816 frames/14 truths,6 dense scenes/8 truths; original canonical rows and exact side only. No fit or real footage.",
+  "summary": {
+    "all": {
+      "single": {
+        "energy": {
+          "total": 1744.809210288248,
+          "bias": 1022.8041918162412,
+          "centered": 722.0050184720075
+        },
+        "displacement": {
+          "same_view": {
+            "pairs": 1689,
+            "speed_rejected": 705,
+            "median_m": 0.0936801319771881,
+            "p90_m": 0.3552213054568654
+          },
+          "cross_view": {
+            "pairs": 3,
+            "speed_rejected": 3,
+            "median_m": 0.7157892069168708,
+            "p90_m": 1.0847591347378711
+          }
+        },
+        "arms": {
+          "raw": {
+            "midpoint500": {
+              "tp": 13,
+              "fp": 48,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 49,
+              "fn": 2
+            },
+            "fragments": 588
+          },
+          "raw_fixed_partition": {
+            "midpoint500": {
+              "tp": 5,
+              "fp": 0,
+              "fn": 9
+            },
+            "actor_interval125": {
+              "tp": 5,
+              "fp": 0,
+              "fn": 9
+            }
+          },
+          "bias_only": {
+            "midpoint500": {
+              "tp": 10,
+              "fp": 0,
+              "fn": 4
+            },
+            "actor_interval125": {
+              "tp": 10,
+              "fp": 0,
+              "fn": 4
+            },
+            "fragments": 54
+          },
+          "bias_only_fixed_partition": {
+            "midpoint500": {
+              "tp": 9,
+              "fp": 0,
+              "fn": 5
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 1,
+              "fn": 6
+            }
+          },
+          "centered": {
+            "midpoint500": {
+              "tp": 13,
+              "fp": 41,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 42,
+              "fn": 2
+            },
+            "fragments": 586
+          },
+          "centered_fixed_partition": {
+            "midpoint500": {
+              "tp": 5,
+              "fp": 0,
+              "fn": 9
+            },
+            "actor_interval125": {
+              "tp": 4,
+              "fp": 1,
+              "fn": 10
+            }
+          },
+          "exact": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "fragments": 51
+          },
+          "exact_fixed_partition": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            }
+          }
+        }
+      },
+      "temporal": {
+        "energy": {
+          "total": 1768.9556374822832,
+          "bias": 893.9432830654633,
+          "centered": 875.0123544168192
+        },
+        "displacement": {
+          "same_view": {
+            "pairs": 1689,
+            "speed_rejected": 652,
+            "median_m": 0.0898975170375275,
+            "p90_m": 0.29306035582706197
+          },
+          "cross_view": {
+            "pairs": 3,
+            "speed_rejected": 3,
+            "median_m": 0.7258685175991216,
+            "p90_m": 0.9445277426645626
+          }
+        },
+        "arms": {
+          "raw": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 60,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 11,
+              "fp": 61,
+              "fn": 3
+            },
+            "fragments": 565
+          },
+          "raw_fixed_partition": {
+            "midpoint500": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 10
+            },
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 2,
+              "fn": 12
+            }
+          },
+          "bias_only": {
+            "midpoint500": {
+              "tp": 11,
+              "fp": 0,
+              "fn": 3
+            },
+            "actor_interval125": {
+              "tp": 10,
+              "fp": 1,
+              "fn": 4
+            },
+            "fragments": 54
+          },
+          "bias_only_fixed_partition": {
+            "midpoint500": {
+              "tp": 9,
+              "fp": 0,
+              "fn": 5
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 1,
+              "fn": 6
+            }
+          },
+          "centered": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 48,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 11,
+              "fp": 49,
+              "fn": 3
+            },
+            "fragments": 567
+          },
+          "centered_fixed_partition": {
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 12
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 2,
+              "fn": 14
+            }
+          },
+          "exact": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "fragments": 51
+          },
+          "exact_fixed_partition": {
+            "midpoint500": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 12,
+              "fp": 0,
+              "fn": 2
+            }
+          }
+        }
+      }
+    },
+    "dense": {
+      "single": {
+        "energy": {
+          "total": 1464.3973915589852,
+          "bias": 907.5022586878949,
+          "centered": 556.8951328710908
+        },
+        "displacement": {
+          "same_view": {
+            "pairs": 1143,
+            "speed_rejected": 471,
+            "median_m": 0.09623369642529064,
+            "p90_m": 0.32789013797939687
+          },
+          "cross_view": {
+            "pairs": 2,
+            "speed_rejected": 2,
+            "median_m": 0.6053812302453785,
+            "p90_m": 0.6937076115825723
+          }
+        },
+        "arms": {
+          "raw": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 23,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 23,
+              "fn": 0
+            },
+            "fragments": 378
+          },
+          "raw_fixed_partition": {
+            "midpoint500": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 4
+            },
+            "actor_interval125": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 4
+            }
+          },
+          "bias_only": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "fragments": 37
+          },
+          "bias_only_fixed_partition": {
+            "midpoint500": {
+              "tp": 7,
+              "fp": 0,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 7,
+              "fp": 0,
+              "fn": 1
+            }
+          },
+          "centered": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 20,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 20,
+              "fn": 0
+            },
+            "fragments": 380
+          },
+          "centered_fixed_partition": {
+            "midpoint500": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 4
+            },
+            "actor_interval125": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 4
+            }
+          },
+          "exact": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "fragments": 35
+          },
+          "exact_fixed_partition": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            }
+          }
+        }
+      },
+      "temporal": {
+        "energy": {
+          "total": 1392.3097761713896,
+          "bias": 707.8266505264323,
+          "centered": 684.4831256449568
+        },
+        "displacement": {
+          "same_view": {
+            "pairs": 1143,
+            "speed_rejected": 445,
+            "median_m": 0.09649288706107002,
+            "p90_m": 0.2979094741648806
+          },
+          "cross_view": {
+            "pairs": 2,
+            "speed_rejected": 2,
+            "median_m": 0.8625305332650223,
+            "p90_m": 0.9718601457977428
+          }
+        },
+        "arms": {
+          "raw": {
+            "midpoint500": {
+              "tp": 7,
+              "fp": 37,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 7,
+              "fp": 37,
+              "fn": 1
+            },
+            "fragments": 379
+          },
+          "raw_fixed_partition": {
+            "midpoint500": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 5
+            },
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 2,
+              "fn": 7
+            }
+          },
+          "bias_only": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 7,
+              "fp": 1,
+              "fn": 1
+            },
+            "fragments": 37
+          },
+          "bias_only_fixed_partition": {
+            "midpoint500": {
+              "tp": 6,
+              "fp": 0,
+              "fn": 2
+            },
+            "actor_interval125": {
+              "tp": 6,
+              "fp": 0,
+              "fn": 2
+            }
+          },
+          "centered": {
+            "midpoint500": {
+              "tp": 7,
+              "fp": 28,
+              "fn": 1
+            },
+            "actor_interval125": {
+              "tp": 7,
+              "fp": 28,
+              "fn": 1
+            },
+            "fragments": 381
+          },
+          "centered_fixed_partition": {
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 7
+            },
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 1,
+              "fn": 8
+            }
+          },
+          "exact": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "fragments": 35
+          },
+          "exact_fixed_partition": {
+            "midpoint500": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            },
+            "actor_interval125": {
+              "tp": 8,
+              "fp": 0,
+              "fn": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "gate": {
+    "single_raw": {
+      "truth": true,
+      "excess": false,
+      "counterflow": false,
+      "negative": false
+    },
+    "single_raw_fixed_partition": {
+      "truth": false,
+      "excess": true,
+      "counterflow": false,
+      "negative": true
+    },
+    "single_bias_only": {
+      "truth": true,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "single_bias_only_fixed_partition": {
+      "truth": false,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "single_centered": {
+      "truth": true,
+      "excess": false,
+      "counterflow": false,
+      "negative": true
+    },
+    "single_centered_fixed_partition": {
+      "truth": false,
+      "excess": true,
+      "counterflow": false,
+      "negative": true
+    },
+    "single_exact": {
+      "truth": true,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "single_exact_fixed_partition": {
+      "truth": true,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "temporal_raw": {
+      "truth": false,
+      "excess": false,
+      "counterflow": false,
+      "negative": false
+    },
+    "temporal_raw_fixed_partition": {
+      "truth": false,
+      "excess": false,
+      "counterflow": false,
+      "negative": true
+    },
+    "temporal_bias_only": {
+      "truth": false,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "temporal_bias_only_fixed_partition": {
+      "truth": false,
+      "excess": true,
+      "counterflow": false,
+      "negative": true
+    },
+    "temporal_centered": {
+      "truth": false,
+      "excess": false,
+      "counterflow": false,
+      "negative": false
+    },
+    "temporal_centered_fixed_partition": {
+      "truth": false,
+      "excess": true,
+      "counterflow": false,
+      "negative": true
+    },
+    "temporal_exact": {
+      "truth": true,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    },
+    "temporal_exact_fixed_partition": {
+      "truth": true,
+      "excess": true,
+      "counterflow": true,
+      "negative": true
+    }
+  },
+  "passing": [
+    "single_bias_only",
+    "single_exact",
+    "single_exact_fixed_partition",
+    "temporal_exact",
+    "temporal_exact_fixed_partition"
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 1,
+    "held_scenes": 12,
+    "measurement_replay_arms": 24,
+    "full_settlement_replay_arms": 48
+  },
+  "reason": "Constant owner/view bias accounts for 58.62/50.54 percent of squared error for single/temporal. Same-view true consecutive same-side links rejected705/652 of1689 despite exact side; median displacement error93.68/89.90mm, p90 355.22/293.06mm. All3 cross-view links rejected (tiny sample). Removing constant bias leaves dense8/20/0 and7/28/1 actor interval with380/381 fragments versus35 exact. Keeping only constant bias (exact relative movement) yields dense8/0/0 and7/1/1, all10/0/4 and10/1/4. Fixed exact partition with raw state yields dense4/0/4 and1/2/7, so preventing fragmentation alone loses correct long joins. Short displacement instability is decisive, but absolute bias and side are also material; the single bias-only dense pass is privileged and not a candidate.",
+  "next_action": "Test a different physical measurement: jointly estimate relative trajectory displacement and absolute region/side evidence, not independent point coordinates. First qualify a geometry-normalized temporal measurement with synthetic held-layout displacement and cross-view uncertainty controls; retain null/competitor handling and measure settled events. Use the frozen decomposition as the requirement: preserve short links and long joins with uncertain absolute position, rather than relax speed or add smoothing blindly. If relative motion cannot be measured reliably, change representation before more fitting. Genuine turns, continuous occupied negatives and independent synthetic P065 remain mandatory before frozen real.",
+  "limits": "All substitutions use privileged labels, observed roots, held residual means and exact side/admission; cannot become runtime features or tuning. Fixed partition also privileged. Consumed synthetic data only; no credible turns/long negatives, real or production claims. No retraining."
+}
