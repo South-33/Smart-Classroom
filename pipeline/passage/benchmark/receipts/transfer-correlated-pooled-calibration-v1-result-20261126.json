@@ -1,0 +1,398 @@
+{
+  "kind": "passage_correlated_pooled_calibration_v1_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "raw_decision": "correlated_pooled_calibration_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-correlated-pooled-calibration-v1-freeze-20261126.json",
+  "freeze_sha256": "3b21bdd7236bd93eabc1d10005c8345363d90c25c297f65f1e66711929636b05",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/correlated-pooled-calibration-v1/result.json",
+  "result_sha256": "2b2be18f90378621ecb5780ec89bc6f97f86370e356b09f0abc69fe98a01f464",
+  "helper_revision": "6f062d46023cc54a967830f091380c2894315b83",
+  "helper_sha256": "31ef6f05cc6c82d670c5e0764455e12229fb78f0549209af20ddb0a72af155ac",
+  "bound_files": 93,
+  "scope": "All six synthetic dense training scenes continuation-00/02 only. Fixed simpler observed-only correlated region-scaled flow arm selected by prior reciprocal training gate.",
+  "mode": "flow_region_depth",
+  "coupled": false,
+  "scale": {
+    "observed": 0.05425229241765736,
+    "bias": 0.30858192005386376,
+    "gap": 0.022492067701911467,
+    "observed_samples": 1211,
+    "bias_runs": 38,
+    "gap_samples": 35,
+    "mean_gap": 0.4119318181818182
+  },
+  "calibration": {
+    "valid": true,
+    "intervals": [
+      {
+        "valid": true,
+        "lower": 2.142589327583682,
+        "upper": null,
+        "same_count_margin": 54.914194108815884,
+        "target_cost": 3.480696064245123,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 3.8497879617516824,
+        "upper": null,
+        "same_count_margin": 21.678011386905553,
+        "target_cost": 6.424633599585205,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 2.131769379458869,
+        "upper": null,
+        "same_count_margin": 10.2237151519451,
+        "target_cost": 33.43204623508525,
+        "target_links": 4
+      },
+      {
+        "valid": true,
+        "lower": 2.8889475182271784,
+        "upper": null,
+        "same_count_margin": 0.14112971679771924,
+        "target_cost": 4.7705280785104405,
+        "target_links": 4
+      },
+      {
+        "valid": true,
+        "lower": 2.1885557126663793,
+        "upper": null,
+        "same_count_margin": null,
+        "target_cost": 3.9035769074800957,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 1.0759422409427641,
+        "upper": null,
+        "same_count_margin": null,
+        "target_cost": 1.850817259413739,
+        "target_links": 5
+      }
+    ],
+    "lower": 3.8497879617516824,
+    "upper": null,
+    "reward": 4.849787961751682,
+    "variance": 1.0,
+    "mean_gap": 0.4119318181818182
+  },
+  "scores": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 2.707199634168001,
+      "objective": -11.068667821009923,
+      "midpoint500": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": []
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 1.0000009999999993,
+      "objective": -8.124730285669841,
+      "midpoint500": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": []
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 2.7180195822928113,
+      "objective": 14.032894388078525,
+      "midpoint500": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": [
+        {
+          "direction": "entry",
+          "lo_ms": 687.5,
+          "hi_ms": 1562.5,
+          "timestamp_ms": 1125.0,
+          "anchors": [
+            168,
+            28
+          ]
+        },
+        {
+          "direction": "entry",
+          "lo_ms": 1125.0,
+          "hi_ms": 1312.5,
+          "timestamp_ms": 1218.75,
+          "anchors": [
+            176,
+            21
+          ]
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 0.14112971679771746,
+      "objective": -14.628623768496286,
+      "midpoint500": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": [
+        {
+          "direction": "entry",
+          "lo_ms": 1312.5,
+          "hi_ms": 2500.0,
+          "timestamp_ms": 1906.25,
+          "anchors": [
+            119,
+            62
+          ]
+        },
+        {
+          "direction": "exit",
+          "lo_ms": 1937.5,
+          "hi_ms": 2000.0,
+          "timestamp_ms": 1968.75,
+          "anchors": [
+            121,
+            122
+          ]
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 2.661233249085303,
+      "objective": -10.64578697777495,
+      "midpoint500": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": [
+        {
+          "direction": "entry",
+          "lo_ms": 1000.0,
+          "hi_ms": 1125.0,
+          "timestamp_ms": 1062.5,
+          "anchors": [
+            176,
+            19
+          ]
+        },
+        {
+          "direction": "entry",
+          "lo_ms": 1250.0,
+          "hi_ms": 1437.5,
+          "timestamp_ms": 1343.75,
+          "anchors": [
+            180,
+            28
+          ]
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "scored": true,
+      "paths": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7
+        ]
+      ],
+      "exact_partition": true,
+      "margin": 3.7738467208089155,
+      "objective": -22.39812254934467,
+      "midpoint500": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "actor_interval125": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "wrong_owner_crossings": 0,
+      "events": [
+        {
+          "direction": "exit",
+          "lo_ms": 1937.5,
+          "hi_ms": 2000.0,
+          "timestamp_ms": 1968.75,
+          "anchors": [
+            143,
+            145
+          ]
+        },
+        {
+          "direction": "entry",
+          "lo_ms": 2000.0,
+          "hi_ms": 2062.5,
+          "timestamp_ms": 2031.25,
+          "anchors": [
+            146,
+            148
+          ]
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "case_solves": 6,
+    "unresolved_paths": 0
+  },
+  "reason": "Pooled six training scenes qualify the unchanged observed-only correlated model with six certified exact partitions and8/0/0 both scores. No external score was opened for calibration.",
+  "next_action": "Bind the pooled raw result and the five prior height and flow measures, then run the external six dense gate. No parameter change.",
+  "limits": "Privileged height/admission/side/run membership, material arm privileged correspondences/depth. Training-layout reciprocal folds share fixed training envelope. Run-mean variance uses method of moments; composite loss with gap targets derived from same measurements is not a calibrated joint probability. No genuine turn/real/production claim."
+}
