@@ -1,0 +1,514 @@
+{
+  "kind": "passage_surface_height_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "metric_surface_height_qualified_with_exact_relative_only",
+  "raw_decision": "height_preflight_complete",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-surface-height-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "f5ab395b3635fbc646de105a1190be79cad2967f9f4fc30e75a99b5710f4a2a3",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/result.json",
+  "result_sha256": "df0807a9a6d8752d0c640c75d1235b2482f853563f8f17f9a1374b94809e7322",
+  "helper_revision": "943a0e6c37edf4d8c49986c357e4b67ea555d03c",
+  "helper_sha256": "24db6628b0eabbf433260160bbf9fb810a082e42de12bf771ccd55015961d556",
+  "bound_files": 213,
+  "scope": "Six training positive scenes from six existing disjoint layout families for conservative mesh-radius calibration. Two consumed held dense positive scenes, continuation-01 and continuation-03, four crossing truths. Original detector masks, exact AOV-owned visible surface hits, frozen relative evidence and admission/side/run controls. No real footage.",
+  "radius": [
+    0.3740739508872858,
+    0.5539222544423058,
+    0.5163397410665582,
+    0.3999223996191033,
+    0.508831246994835,
+    0.5085080721082211,
+    0.38777451679769215,
+    0.3175289766223626,
+    0.2704879471017049,
+    0.0
+  ],
+  "training": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "poses": 130,
+      "radius": [
+        0.3401457859126668,
+        0.5035627644378314,
+        0.4382070649418126,
+        0.3726894284546688,
+        0.4614098977140966,
+        0.3998509781629415,
+        0.3115095788065508,
+        0.24535148902938583,
+        0.0,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/straight-00/positive/surface/result.json": "0cd956d4729920e9eee5cd2ae0c9d99f87b5d67408fe059a29e091a3288b1f69"
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "poses": 130,
+      "radius": [
+        0.31676261926978627,
+        0.47348951627855734,
+        0.42317591312650565,
+        0.3999223996191033,
+        0.43566772086691197,
+        0.34620498930370425,
+        0.2718654903759212,
+        0.2316502807811513,
+        0.0,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/straight-02/positive/surface/result.json": "62afbddb1a5ecc5ce674ae1162ecd90d5b0eb53796de51b9b165ed21bcce3c05"
+      }
+    },
+    {
+      "key": [
+        "train-27",
+        "positive"
+      ],
+      "poses": 708,
+      "radius": [
+        0.3740739508872858,
+        0.5539222544423058,
+        0.5163397410665582,
+        0.3940655090432025,
+        0.508831246994835,
+        0.5085080721082211,
+        0.38777451679769215,
+        0.3175289766223626,
+        0.2704879471017049,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/train-27/positive/surface/result.json": "53c62aea01a13e14eafae13b34002336cd6c23310dfb1950b2f600619262f1a9"
+      }
+    },
+    {
+      "key": [
+        "train-15",
+        "positive"
+      ],
+      "poses": 354,
+      "radius": [
+        0.33762221290770966,
+        0.5106199126511335,
+        0.46815632547215863,
+        0.34914987027083927,
+        0.46966564705868796,
+        0.4061886761631833,
+        0.3214800260934298,
+        0.24963140711392032,
+        0.0,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/train-15/positive/surface/result.json": "c5a2952ffab1d6cfcf880ec9d0e6d9742a60c3252580bdccd0c38bbad2be9002"
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "poses": 195,
+      "radius": [
+        0.3400912667248518,
+        0.5038526767597618,
+        0.4585567387276804,
+        0.39964466741483307,
+        0.4631325264146641,
+        0.4004448592101239,
+        0.31204095326715325,
+        0.2462873462541737,
+        0.0,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/continuation-00/positive/surface/result.json": "592148e0cd9df94febb2b258cc108d766f7940938d6a0a4315a4f4ef08244a86"
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "poses": 195,
+      "radius": [
+        0.3541715891985373,
+        0.5244841374850575,
+        0.4822045960220209,
+        0.3997153133629823,
+        0.4819071226342091,
+        0.41662430510101345,
+        0.3424026386435299,
+        0.28487600472717783,
+        0.24445808726738594,
+        0.0
+      ],
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/continuation-02/positive/surface/result.json": "781dd7b5a416e87400f3cad7b5264b97e337748d43e6c06059e9e39834969e52"
+      }
+    }
+  ],
+  "summary": {
+    "band": {
+      "admitted": 332,
+      "row_cover": 332,
+      "side_definite": 298,
+      "side_correct": 298,
+      "supported": 332,
+      "median_row_area": 0.5912260236134546,
+      "exact_relative": {
+        "runs": 13,
+        "strict": 13,
+        "infeasible": 0,
+        "true_anchor_covered": 13,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "flow_estimated_depth": {
+        "runs": 13,
+        "strict": 9,
+        "infeasible": 0,
+        "true_anchor_covered": 6,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 2
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    "height": {
+      "admitted": 332,
+      "row_cover": 332,
+      "side_definite": 317,
+      "side_correct": 317,
+      "supported": 332,
+      "median_row_area": 0.28231049321852286,
+      "exact_relative": {
+        "runs": 13,
+        "strict": 13,
+        "infeasible": 0,
+        "true_anchor_covered": 13,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "flow_estimated_depth": {
+        "runs": 13,
+        "strict": 6,
+        "infeasible": 0,
+        "true_anchor_covered": 4,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 2
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    },
+    "surface": {
+      "admitted": 332,
+      "row_cover": 332,
+      "side_definite": 318,
+      "side_correct": 318,
+      "supported": 332,
+      "median_row_area": 0.2783210267717007,
+      "exact_relative": {
+        "runs": 13,
+        "strict": 13,
+        "infeasible": 0,
+        "true_anchor_covered": 13,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "flow_estimated_depth": {
+        "runs": 13,
+        "strict": 6,
+        "infeasible": 0,
+        "true_anchor_covered": 4,
+        "center": {
+          "actor_interval125": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        },
+        "joint": {
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 2
+          },
+          "midpoint500": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    }
+  },
+  "gate": {
+    "band_exact_relative_center": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": false
+    },
+    "band_exact_relative_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": false
+    },
+    "band_flow_estimated_depth_center": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    },
+    "band_flow_estimated_depth_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    },
+    "height_exact_relative_center": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": false
+    },
+    "height_exact_relative_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": true
+    },
+    "height_flow_estimated_depth_center": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    },
+    "height_flow_estimated_depth_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    },
+    "surface_exact_relative_center": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": false
+    },
+    "surface_exact_relative_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": true,
+      "truth": true
+    },
+    "surface_flow_estimated_depth_center": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    },
+    "surface_flow_estimated_depth_joint": {
+      "support": true,
+      "coverage": true,
+      "strict": false,
+      "truth": false
+    }
+  },
+  "passing": [
+    "height_exact_relative_joint",
+    "surface_exact_relative_joint"
+  ],
+  "objective": {
+    "band": {
+      "exact_relative": {
+        "feasible": 22349,
+        "upper": 22350,
+        "bound_equal_scenes": 1,
+        "wrong_joins": 2
+      },
+      "flow_estimated_depth": {
+        "feasible": 14550,
+        "upper": 14557,
+        "bound_equal_scenes": 1,
+        "wrong_joins": 2
+      }
+    },
+    "height": {
+      "exact_relative": {
+        "feasible": 18441,
+        "upper": 22347,
+        "bound_equal_scenes": 1,
+        "wrong_joins": 0
+      },
+      "flow_estimated_depth": {
+        "feasible": 10791,
+        "upper": 10791,
+        "bound_equal_scenes": 2,
+        "wrong_joins": 2
+      }
+    },
+    "surface": {
+      "exact_relative": {
+        "feasible": 22301,
+        "upper": 22348,
+        "bound_equal_scenes": 1,
+        "wrong_joins": 0
+      },
+      "flow_estimated_depth": {
+        "feasible": 10765,
+        "upper": 10765,
+        "bound_equal_scenes": 2,
+        "wrong_joins": 2
+      }
+    }
+  },
+  "worker_files": {
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/straight-00/positive/surface/result.json": "0cd956d4729920e9eee5cd2ae0c9d99f87b5d67408fe059a29e091a3288b1f69",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/straight-02/positive/surface/result.json": "62afbddb1a5ecc5ce674ae1162ecd90d5b0eb53796de51b9b165ed21bcce3c05",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/train-27/positive/surface/result.json": "53c62aea01a13e14eafae13b34002336cd6c23310dfb1950b2f600619262f1a9",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/train-15/positive/surface/result.json": "c5a2952ffab1d6cfcf880ec9d0e6d9742a60c3252580bdccd0c38bbad2be9002",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/continuation-00/positive/surface/result.json": "592148e0cd9df94febb2b258cc108d766f7940938d6a0a4315a4f4ef08244a86",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/calibrate/continuation-02/positive/surface/result.json": "781dd7b5a416e87400f3cad7b5264b97e337748d43e6c06059e9e39834969e52",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/inside.npz": "21f871fff1fbace75aea3873248e620cf148169896653d0241c8d95a0c9310dc",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/outside.npz": "3ec3d434812d1462ebb7c0b03669c9e640b0fecf888cabe1a352824475afdd07",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/result.json": "a1552ec54018e05398a9a6b71f190526ddf9b02a224020dd89567f024800e23c",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/inside.npz": "8ce2f1e17cf8b3909b96ff56ce8759872db3e4f44efaddf2e87f059dbc992631",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/outside.npz": "3b6ee94bafe1658fdaba1d57b052dfd2dd9e07dedd78e13356ea9f8be5c77c59",
+    "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/result.json": "6559e4708a3f3dc43ea5f751c9daec5ac916484418b743f99c1b3d4a2d336205"
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 1,
+    "train_scenes": 6,
+    "held_scenes": 2,
+    "original_pose_replay": 8,
+    "coarse_region_parity": 2,
+    "prior_material_ray_census_parity": 2
+  },
+  "reason": "Train-only height-conditioned mesh envelope maximum .553922m. All332 admitted original masks have >=10 and>=20% known surface pixels; all roots covered. Band/height/surface definite and correct side298/317/318, median region .591/.282/.278m2; coarse had no definite sides. Exact-relative13/13 strict feasible runs and all true anchors supported; band joint actor3/1/1 (midpoint4/0/0), height/surface joint4/0/0 both scores. All center arms3/0/1. Estimated-depth DIS band/height/surface strict9/6/6 of13, true anchor6/4/4; joint2/1/2 actor and3/0/1 midpoint all. Height and surface oracle pass only with exact relative motion; joint motion drift conflicts with tighter absolute evidence. Coarse bands can conceal wrong pairing under midpoint match. Two consumed positives only, not independent or negative/counterflow qualification. No learnability, real accuracy or production claim.",
+  "next_action": "Test whether consistent per-run relative trajectory can be recovered by joint estimation from dense metric surface/height regions and short relative constraints rather than fixing integrated displacement shape. First use exact height oracle and same privileged runs on the two saved positive scenes; compare strict feasibility, relative measurement residuals and shared-anchor settlement to exact motion and flow. Do not widen physical speed or tune on held; constrain one coherent trajectory, explicit missing/null evidence, not independent per-edge favorable positions. If exact-height/flow joint inference cannot pass, stronger motion/body geometry is necessary before learning. If it passes, expand all held dense negatives/counterflow and qualify genuine turns/long negatives; train observable metric state only on training layouts, independent settled synthetic P065 then frozen real.",
+  "limits": "Known AOV ownership, exact ray intersections, side/admission/run boundaries and exact-relative arm are privileged. Training triangle envelope is conservative over sampled poses, not a formal bound over unseen people or motions. Projection uses simulator camera metadata, not installed calibration. Two held positives alone cannot qualify negatives, counterflow or returns; consumed diagnostic only. Exact-surface arm uses depth, not height-only observation. No training model, real footage, production or Jetson change."
+}
