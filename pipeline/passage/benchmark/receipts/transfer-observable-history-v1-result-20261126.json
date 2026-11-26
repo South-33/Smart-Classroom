@@ -1,0 +1,1917 @@
+{
+  "kind": "passage_observable_history_v1_result",
+  "date": "2026-11-26",
+  "decision": "observable_history_reject",
+  "reason": "All five fixed observable history arms fail. Thirty corrected consumed scenes,38 truths; both original and conditional short-oracle proposals retain35 initially. Conditional short baseline max40, dense-negative max4. Exact full-owner history flags35/35 conflict-positive and0/38 eligible, retains35/max36, dense-negative max0. Causal history recovers10/35, flags2 other target-negatives, retains35/max38, dense-negative max3. All125 recovers13/35 and flags3 target-negatives including1 eligible, retains34/max37, dense-negative max2. All300 recovers15/35 with same loss and max; reciprocal125/300 recover10/12, flag3 target-negatives incl1 eligible, retain34/max38, dense-negative max3. Original max82: causal unchanged, all125/300 retain34/max76, reciprocal retain34/max80. Exact history on original mixed/fragmented proposal set itself flags3 eligible and retains34, so a hard veto is unsafe even with perfect anchor history. No trained or settled event prediction.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-observable-history-v1-freeze-20261126.json",
+  "freeze_sha256": "f6706735579c96d070efb782541329d271faa34ccbd9d88cd0ad39565f1b8f21",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-history-v1/result.json",
+  "result_sha256": "a2a102436999c00f7036c59315f8906fc1c9b4c295cc080c0c5a8868c638d8f7",
+  "helper_revision": "3270685baa6bae480c7279ef8d74678c6a56aae9",
+  "helper_sha256": "58b105c44d0dbccfd10ffd0976b887b9705ee77cf534f0f6e94bbcadcf830103",
+  "summary": {
+    "all": {
+      "scenes": 30,
+      "truths": 38,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 35,
+            "maximum_all": 82,
+            "proposals": 466
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 34,
+              "maximum_all": 65,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 163,
+                "target_negative": 267,
+                "tn": 267,
+                "eligible": 176,
+                "eligible_flag": 3,
+                "target_positive": 177,
+                "tp": 177,
+                "other": 41,
+                "other_flag": 15
+              }
+            },
+            "causal": {
+              "matched": 35,
+              "maximum_all": 82,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 1,
+                "target_negative": 267,
+                "tn": 267,
+                "eligible": 176,
+                "eligible_flag": 0,
+                "target_positive": 177,
+                "fn": 176,
+                "other": 41,
+                "other_flag": 0,
+                "tp": 1
+              }
+            },
+            "all_125": {
+              "matched": 34,
+              "maximum_all": 76,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 29,
+                "target_negative": 267,
+                "tn": 265,
+                "eligible": 176,
+                "eligible_flag": 7,
+                "target_positive": 177,
+                "fn": 146,
+                "other": 41,
+                "other_flag": 1,
+                "tp": 31,
+                "fp": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 34,
+              "maximum_all": 80,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 3,
+                "target_negative": 267,
+                "tn": 267,
+                "eligible": 176,
+                "eligible_flag": 3,
+                "target_positive": 177,
+                "fn": 174,
+                "other": 41,
+                "other_flag": 0,
+                "tp": 3
+              }
+            },
+            "all_300": {
+              "matched": 34,
+              "maximum_all": 76,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 42,
+                "target_negative": 267,
+                "tn": 264,
+                "eligible": 176,
+                "eligible_flag": 7,
+                "target_positive": 177,
+                "fn": 134,
+                "fp": 3,
+                "other": 41,
+                "other_flag": 1,
+                "tp": 43
+              }
+            },
+            "reciprocal_300": {
+              "matched": 34,
+              "maximum_all": 80,
+              "census": {
+                "different_owner": 249,
+                "different_owner_flag": 8,
+                "target_negative": 267,
+                "tn": 266,
+                "eligible": 176,
+                "eligible_flag": 3,
+                "target_positive": 177,
+                "fn": 170,
+                "fp": 1,
+                "other": 41,
+                "other_flag": 0,
+                "tp": 7
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 35,
+            "maximum_all": 40,
+            "proposals": 96
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 35,
+              "maximum_all": 36,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 35,
+                "target_negative": 61,
+                "tn": 61,
+                "eligible": 38,
+                "eligible_flag": 0,
+                "target_positive": 35,
+                "tp": 35,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "causal": {
+              "matched": 35,
+              "maximum_all": 38,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 11,
+                "target_negative": 61,
+                "tn": 59,
+                "eligible": 38,
+                "eligible_flag": 0,
+                "target_positive": 35,
+                "fn": 25,
+                "tp": 10,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            },
+            "all_125": {
+              "matched": 34,
+              "maximum_all": 37,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 14,
+                "target_negative": 61,
+                "tn": 58,
+                "eligible": 38,
+                "eligible_flag": 1,
+                "fp": 3,
+                "target_positive": 35,
+                "fn": 22,
+                "tp": 13,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_125": {
+              "matched": 34,
+              "maximum_all": 38,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 11,
+                "target_negative": 61,
+                "tn": 58,
+                "eligible": 38,
+                "eligible_flag": 1,
+                "fp": 3,
+                "target_positive": 35,
+                "fn": 25,
+                "tp": 10,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "all_300": {
+              "matched": 34,
+              "maximum_all": 37,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 16,
+                "target_negative": 61,
+                "tn": 58,
+                "eligible": 38,
+                "eligible_flag": 1,
+                "fp": 3,
+                "target_positive": 35,
+                "fn": 20,
+                "tp": 15,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_300": {
+              "matched": 34,
+              "maximum_all": 38,
+              "census": {
+                "different_owner": 57,
+                "different_owner_flag": 13,
+                "target_negative": 61,
+                "tn": 58,
+                "eligible": 38,
+                "eligible_flag": 1,
+                "fp": 3,
+                "target_positive": 35,
+                "fn": 23,
+                "tp": 12,
+                "other": 1,
+                "other_flag": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "dense": {
+      "scenes": 12,
+      "truths": 16,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 39,
+            "proposals": 236
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 14,
+              "maximum_all": 28,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 110,
+                "target_positive": 117,
+                "tp": 117,
+                "other": 23,
+                "other_flag": 10,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 1
+              }
+            },
+            "causal": {
+              "matched": 15,
+              "maximum_all": 39,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 1,
+                "target_positive": 117,
+                "fn": 116,
+                "other": 23,
+                "other_flag": 0,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "tp": 1
+              }
+            },
+            "all_125": {
+              "matched": 15,
+              "maximum_all": 34,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 23,
+                "target_positive": 117,
+                "tp": 23,
+                "fn": 94,
+                "other": 23,
+                "other_flag": 1,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 0
+              }
+            },
+            "reciprocal_125": {
+              "matched": 15,
+              "maximum_all": 38,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 3,
+                "target_positive": 117,
+                "fn": 114,
+                "tp": 3,
+                "other": 23,
+                "other_flag": 0,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 0
+              }
+            },
+            "all_300": {
+              "matched": 15,
+              "maximum_all": 34,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 35,
+                "target_positive": 117,
+                "tp": 35,
+                "fn": 82,
+                "other": 23,
+                "other_flag": 1,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 0
+              }
+            },
+            "reciprocal_300": {
+              "matched": 15,
+              "maximum_all": 38,
+              "census": {
+                "different_owner": 139,
+                "different_owner_flag": 7,
+                "target_positive": 117,
+                "fn": 110,
+                "tp": 7,
+                "other": 23,
+                "other_flag": 0,
+                "target_negative": 105,
+                "tn": 105,
+                "eligible": 74,
+                "eligible_flag": 0
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 20,
+            "proposals": 56
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 15,
+              "maximum_all": 16,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 29,
+                "target_positive": 29,
+                "tp": 29,
+                "target_negative": 27,
+                "tn": 27,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "causal": {
+              "matched": 15,
+              "maximum_all": 18,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 11,
+                "target_positive": 29,
+                "fn": 19,
+                "tp": 10,
+                "target_negative": 27,
+                "tn": 25,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            },
+            "all_125": {
+              "matched": 15,
+              "maximum_all": 17,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 14,
+                "target_positive": 29,
+                "tp": 13,
+                "fn": 16,
+                "target_negative": 27,
+                "tn": 25,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 15,
+              "maximum_all": 18,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 11,
+                "target_positive": 29,
+                "fn": 19,
+                "tp": 10,
+                "target_negative": 27,
+                "tn": 25,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            },
+            "all_300": {
+              "matched": 15,
+              "maximum_all": 17,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 16,
+                "target_positive": 29,
+                "tp": 15,
+                "fn": 14,
+                "target_negative": 27,
+                "tn": 25,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            },
+            "reciprocal_300": {
+              "matched": 15,
+              "maximum_all": 18,
+              "census": {
+                "different_owner": 40,
+                "different_owner_flag": 13,
+                "target_positive": 29,
+                "tp": 12,
+                "fn": 17,
+                "target_negative": 27,
+                "tn": 25,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "historical": {
+      "scenes": 18,
+      "truths": 22,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 20,
+            "maximum_all": 43,
+            "proposals": 230
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 20,
+              "maximum_all": 37,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 53,
+                "target_negative": 162,
+                "tn": 162,
+                "eligible": 102,
+                "eligible_flag": 2,
+                "target_positive": 60,
+                "tp": 60,
+                "other": 18,
+                "other_flag": 5
+              }
+            },
+            "causal": {
+              "matched": 20,
+              "maximum_all": 43,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 0,
+                "target_negative": 162,
+                "tn": 162,
+                "eligible": 102,
+                "eligible_flag": 0,
+                "target_positive": 60,
+                "fn": 60,
+                "other": 18,
+                "other_flag": 0
+              }
+            },
+            "all_125": {
+              "matched": 19,
+              "maximum_all": 42,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 6,
+                "target_negative": 162,
+                "tn": 160,
+                "eligible": 102,
+                "eligible_flag": 7,
+                "target_positive": 60,
+                "fn": 52,
+                "other": 18,
+                "other_flag": 0,
+                "tp": 8,
+                "fp": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 19,
+              "maximum_all": 42,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 0,
+                "target_negative": 162,
+                "tn": 162,
+                "eligible": 102,
+                "eligible_flag": 3,
+                "target_positive": 60,
+                "fn": 60,
+                "other": 18,
+                "other_flag": 0
+              }
+            },
+            "all_300": {
+              "matched": 19,
+              "maximum_all": 42,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 7,
+                "target_negative": 162,
+                "tn": 159,
+                "eligible": 102,
+                "eligible_flag": 7,
+                "target_positive": 60,
+                "fn": 52,
+                "fp": 3,
+                "other": 18,
+                "other_flag": 0,
+                "tp": 8
+              }
+            },
+            "reciprocal_300": {
+              "matched": 19,
+              "maximum_all": 42,
+              "census": {
+                "different_owner": 110,
+                "different_owner_flag": 1,
+                "target_negative": 162,
+                "tn": 161,
+                "eligible": 102,
+                "eligible_flag": 3,
+                "target_positive": 60,
+                "fn": 60,
+                "fp": 1,
+                "other": 18,
+                "other_flag": 0
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 20,
+            "maximum_all": 20,
+            "proposals": 40
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 20,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 6,
+                "target_negative": 34,
+                "tn": 34,
+                "eligible": 23,
+                "eligible_flag": 0,
+                "target_positive": 6,
+                "tp": 6
+              }
+            },
+            "causal": {
+              "matched": 20,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 0,
+                "target_negative": 34,
+                "tn": 34,
+                "eligible": 23,
+                "eligible_flag": 0,
+                "target_positive": 6,
+                "fn": 6
+              }
+            },
+            "all_125": {
+              "matched": 19,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 0,
+                "target_negative": 34,
+                "tn": 33,
+                "eligible": 23,
+                "eligible_flag": 1,
+                "fp": 1,
+                "target_positive": 6,
+                "fn": 6
+              }
+            },
+            "reciprocal_125": {
+              "matched": 19,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 0,
+                "target_negative": 34,
+                "tn": 33,
+                "eligible": 23,
+                "eligible_flag": 1,
+                "fp": 1,
+                "target_positive": 6,
+                "fn": 6
+              }
+            },
+            "all_300": {
+              "matched": 19,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 0,
+                "target_negative": 34,
+                "tn": 33,
+                "eligible": 23,
+                "eligible_flag": 1,
+                "fp": 1,
+                "target_positive": 6,
+                "fn": 6
+              }
+            },
+            "reciprocal_300": {
+              "matched": 19,
+              "maximum_all": 20,
+              "census": {
+                "different_owner": 17,
+                "different_owner_flag": 0,
+                "target_negative": 34,
+                "tn": 33,
+                "eligible": 23,
+                "eligible_flag": 1,
+                "fp": 1,
+                "target_positive": 6,
+                "fn": 6
+              }
+            }
+          }
+        }
+      }
+    },
+    "negative": {
+      "scenes": 8,
+      "truths": 0,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 8,
+            "proposals": 14
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 0,
+              "maximum_all": 0,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 13,
+                "target_positive": 13,
+                "tp": 13,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "causal": {
+              "matched": 0,
+              "maximum_all": 8,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 0,
+                "target_positive": 13,
+                "fn": 13,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "all_125": {
+              "matched": 0,
+              "maximum_all": 4,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 6,
+                "target_positive": 13,
+                "fn": 7,
+                "tp": 6,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_125": {
+              "matched": 0,
+              "maximum_all": 7,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 1,
+                "target_positive": 13,
+                "fn": 12,
+                "tp": 1,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "all_300": {
+              "matched": 0,
+              "maximum_all": 4,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 6,
+                "target_positive": 13,
+                "fn": 7,
+                "tp": 6,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_300": {
+              "matched": 0,
+              "maximum_all": 7,
+              "census": {
+                "different_owner": 13,
+                "different_owner_flag": 1,
+                "target_positive": 13,
+                "fn": 12,
+                "tp": 1,
+                "other": 1,
+                "other_flag": 0
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 4,
+            "proposals": 11
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 0,
+              "maximum_all": 0,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 11,
+                "target_positive": 11,
+                "tp": 11
+              }
+            },
+            "causal": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 6,
+                "target_positive": 11,
+                "fn": 5,
+                "tp": 6
+              }
+            },
+            "all_125": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 9,
+                "target_positive": 11,
+                "tp": 9,
+                "fn": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 6,
+                "target_positive": 11,
+                "fn": 5,
+                "tp": 6
+              }
+            },
+            "all_300": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 9,
+                "target_positive": 11,
+                "tp": 9,
+                "fn": 2
+              }
+            },
+            "reciprocal_300": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 8,
+                "target_positive": 11,
+                "tp": 8,
+                "fn": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "dense_negative": {
+      "scenes": 4,
+      "truths": 0,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 6,
+            "proposals": 10
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 0,
+              "maximum_all": 0,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 9,
+                "target_positive": 9,
+                "tp": 9,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "causal": {
+              "matched": 0,
+              "maximum_all": 6,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 0,
+                "target_positive": 9,
+                "fn": 9,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "all_125": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 6,
+                "target_positive": 9,
+                "tp": 6,
+                "fn": 3,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_125": {
+              "matched": 0,
+              "maximum_all": 5,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 1,
+                "target_positive": 9,
+                "fn": 8,
+                "tp": 1,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "all_300": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 6,
+                "target_positive": 9,
+                "tp": 6,
+                "fn": 3,
+                "other": 1,
+                "other_flag": 1
+              }
+            },
+            "reciprocal_300": {
+              "matched": 0,
+              "maximum_all": 5,
+              "census": {
+                "different_owner": 9,
+                "different_owner_flag": 1,
+                "target_positive": 9,
+                "fn": 8,
+                "tp": 1,
+                "other": 1,
+                "other_flag": 0
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 0,
+            "maximum_all": 4,
+            "proposals": 11
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 0,
+              "maximum_all": 0,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 11,
+                "target_positive": 11,
+                "tp": 11
+              }
+            },
+            "causal": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 6,
+                "target_positive": 11,
+                "fn": 5,
+                "tp": 6
+              }
+            },
+            "all_125": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 9,
+                "target_positive": 11,
+                "tp": 9,
+                "fn": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 6,
+                "target_positive": 11,
+                "fn": 5,
+                "tp": 6
+              }
+            },
+            "all_300": {
+              "matched": 0,
+              "maximum_all": 2,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 9,
+                "target_positive": 11,
+                "tp": 9,
+                "fn": 2
+              }
+            },
+            "reciprocal_300": {
+              "matched": 0,
+              "maximum_all": 3,
+              "census": {
+                "different_owner": 11,
+                "different_owner_flag": 8,
+                "target_positive": 11,
+                "tp": 8,
+                "fn": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "close": {
+      "scenes": 8,
+      "truths": 16,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 29,
+            "proposals": 212
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 14,
+              "maximum_all": 28,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 45,
+                "target_negative": 153,
+                "tn": 153,
+                "eligible": 74,
+                "eligible_flag": 1,
+                "other": 22,
+                "other_flag": 9,
+                "target_positive": 55,
+                "tp": 55
+              }
+            },
+            "causal": {
+              "matched": 15,
+              "maximum_all": 29,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 0,
+                "target_negative": 153,
+                "tn": 153,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "other": 22,
+                "other_flag": 0,
+                "target_positive": 55,
+                "fn": 55
+              }
+            },
+            "all_125": {
+              "matched": 15,
+              "maximum_all": 29,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 4,
+                "target_negative": 153,
+                "tn": 153,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "other": 22,
+                "other_flag": 0,
+                "target_positive": 55,
+                "fn": 51,
+                "tp": 4
+              }
+            },
+            "reciprocal_125": {
+              "matched": 15,
+              "maximum_all": 29,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 0,
+                "target_negative": 153,
+                "tn": 153,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "other": 22,
+                "other_flag": 0,
+                "target_positive": 55,
+                "fn": 55
+              }
+            },
+            "all_300": {
+              "matched": 15,
+              "maximum_all": 29,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 17,
+                "target_negative": 153,
+                "tn": 152,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "fp": 1,
+                "other": 22,
+                "other_flag": 0,
+                "target_positive": 55,
+                "fn": 39,
+                "tp": 16
+              }
+            },
+            "reciprocal_300": {
+              "matched": 15,
+              "maximum_all": 29,
+              "census": {
+                "different_owner": 116,
+                "different_owner_flag": 5,
+                "target_negative": 153,
+                "tn": 152,
+                "eligible": 74,
+                "eligible_flag": 0,
+                "fp": 1,
+                "other": 22,
+                "other_flag": 0,
+                "target_positive": 55,
+                "fn": 51,
+                "tp": 4
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 15,
+            "maximum_all": 15,
+            "proposals": 42
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 12,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "tp": 12
+              }
+            },
+            "causal": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 2,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "fn": 10,
+                "tp": 2
+              }
+            },
+            "all_125": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 2,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "fn": 10,
+                "tp": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 2,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "fn": 10,
+                "tp": 2
+              }
+            },
+            "all_300": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 4,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "tp": 4,
+                "fn": 8
+              }
+            },
+            "reciprocal_300": {
+              "matched": 15,
+              "maximum_all": 15,
+              "census": {
+                "different_owner": 27,
+                "different_owner_flag": 2,
+                "target_negative": 30,
+                "tn": 30,
+                "eligible": 15,
+                "eligible_flag": 0,
+                "target_positive": 12,
+                "fn": 10,
+                "tp": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 6,
+      "truths": 12,
+      "partitions": {
+        "original": {
+          "base": {
+            "matched": 11,
+            "maximum_all": 26,
+            "proposals": 137
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 11,
+              "maximum_all": 22,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 66,
+                "target_positive": 70,
+                "tp": 70,
+                "eligible": 55,
+                "eligible_flag": 2,
+                "target_negative": 58,
+                "tn": 58,
+                "other": 15,
+                "other_flag": 5
+              }
+            },
+            "causal": {
+              "matched": 11,
+              "maximum_all": 26,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 1,
+                "target_positive": 70,
+                "fn": 69,
+                "eligible": 55,
+                "eligible_flag": 0,
+                "target_negative": 58,
+                "tn": 58,
+                "other": 15,
+                "other_flag": 0,
+                "tp": 1
+              }
+            },
+            "all_125": {
+              "matched": 11,
+              "maximum_all": 25,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 15,
+                "target_positive": 70,
+                "fn": 53,
+                "eligible": 55,
+                "eligible_flag": 4,
+                "target_negative": 58,
+                "tn": 56,
+                "fp": 2,
+                "other": 15,
+                "other_flag": 0,
+                "tp": 17
+              }
+            },
+            "reciprocal_125": {
+              "matched": 11,
+              "maximum_all": 26,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 2,
+                "target_positive": 70,
+                "fn": 68,
+                "eligible": 55,
+                "eligible_flag": 0,
+                "target_negative": 58,
+                "tn": 58,
+                "other": 15,
+                "other_flag": 0,
+                "tp": 2
+              }
+            },
+            "all_300": {
+              "matched": 11,
+              "maximum_all": 25,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 15,
+                "target_positive": 70,
+                "fn": 53,
+                "eligible": 55,
+                "eligible_flag": 4,
+                "target_negative": 58,
+                "tn": 56,
+                "fp": 2,
+                "other": 15,
+                "other_flag": 0,
+                "tp": 17
+              }
+            },
+            "reciprocal_300": {
+              "matched": 11,
+              "maximum_all": 26,
+              "census": {
+                "different_owner": 67,
+                "different_owner_flag": 2,
+                "target_positive": 70,
+                "fn": 68,
+                "eligible": 55,
+                "eligible_flag": 0,
+                "target_negative": 58,
+                "tn": 58,
+                "other": 15,
+                "other_flag": 0,
+                "tp": 2
+              }
+            }
+          }
+        },
+        "short_oracle": {
+          "base": {
+            "matched": 11,
+            "maximum_all": 12,
+            "proposals": 23
+          },
+          "arms": {
+            "exact_history": {
+              "matched": 11,
+              "maximum_all": 12,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 16,
+                "different_owner": 10,
+                "different_owner_flag": 7,
+                "target_positive": 7,
+                "tp": 7,
+                "other": 1,
+                "other_flag": 0
+              }
+            },
+            "causal": {
+              "matched": 11,
+              "maximum_all": 11,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 14,
+                "different_owner": 10,
+                "different_owner_flag": 3,
+                "target_positive": 7,
+                "fn": 5,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2,
+                "tp": 2
+              }
+            },
+            "all_125": {
+              "matched": 11,
+              "maximum_all": 11,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 14,
+                "different_owner": 10,
+                "different_owner_flag": 3,
+                "target_positive": 7,
+                "fn": 5,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2,
+                "tp": 2
+              }
+            },
+            "reciprocal_125": {
+              "matched": 11,
+              "maximum_all": 11,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 14,
+                "different_owner": 10,
+                "different_owner_flag": 3,
+                "target_positive": 7,
+                "fn": 5,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2,
+                "tp": 2
+              }
+            },
+            "all_300": {
+              "matched": 11,
+              "maximum_all": 11,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 14,
+                "different_owner": 10,
+                "different_owner_flag": 3,
+                "target_positive": 7,
+                "fn": 5,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2,
+                "tp": 2
+              }
+            },
+            "reciprocal_300": {
+              "matched": 11,
+              "maximum_all": 11,
+              "census": {
+                "eligible": 12,
+                "eligible_flag": 0,
+                "target_negative": 16,
+                "tn": 14,
+                "different_owner": 10,
+                "different_owner_flag": 3,
+                "target_positive": 7,
+                "fn": 5,
+                "other": 1,
+                "other_flag": 1,
+                "fp": 2,
+                "tp": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "gate": {
+    "causal": {
+      "short_retention": true,
+      "original_retention": true,
+      "short_negative": false,
+      "original_negative": false,
+      "conflict_recall": false,
+      "eligible_flags": true
+    },
+    "all_125": {
+      "short_retention": false,
+      "original_retention": false,
+      "short_negative": false,
+      "original_negative": true,
+      "conflict_recall": false,
+      "eligible_flags": false
+    },
+    "reciprocal_125": {
+      "short_retention": false,
+      "original_retention": false,
+      "short_negative": false,
+      "original_negative": false,
+      "conflict_recall": false,
+      "eligible_flags": false
+    },
+    "all_300": {
+      "short_retention": false,
+      "original_retention": false,
+      "short_negative": false,
+      "original_negative": true,
+      "conflict_recall": false,
+      "eligible_flags": false
+    },
+    "reciprocal_300": {
+      "short_retention": false,
+      "original_retention": false,
+      "short_negative": false,
+      "original_negative": false,
+      "conflict_recall": false,
+      "eligible_flags": false
+    }
+  },
+  "diagnoses": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-history-v1/decisive-route-diagnosis.json",
+      "sha256": "c0f5672b2348a248face621982a34af62d5148f15619dc4e76a7d4fa9ab79211",
+      "method": "Post-result shortest-hop routes under all300 and consecutive exact-owner history blockers on three decisive short-oracle proposals. No new fit or gate.",
+      "cases": [
+        {
+          "key": [
+            "straight-02",
+            "mixed"
+          ],
+          "proposal": {
+            "direction": "entry",
+            "lo_ms": 812.5,
+            "hi_ms": 1125.0,
+            "anchors": [
+              64,
+              0
+            ],
+            "label": "eligible",
+            "exact_conflict": false,
+            "flags": {
+              "causal": false,
+              "all_125": true,
+              "reciprocal_125": true,
+              "all_300": true,
+              "reciprocal_300": true
+            }
+          },
+          "ends": [
+            {
+              "end": "source",
+              "bound_tick": 18,
+              "owner": "first",
+              "exact_target_exists": false,
+              "exact_required_rows": 0,
+              "exact_required_breaks": [],
+              "observable_route": [
+                {
+                  "row": 64,
+                  "tick": 13,
+                  "owner": "first",
+                  "share": 0.9709595959595959
+                },
+                {
+                  "row": 68,
+                  "tick": 16,
+                  "owner": "second",
+                  "share": 0.9777530589543938
+                },
+                {
+                  "row": 71,
+                  "tick": 19,
+                  "owner": "second",
+                  "share": 0.9715210355987055
+                }
+              ]
+            },
+            {
+              "end": "destination",
+              "bound_tick": 13,
+              "owner": "first",
+              "exact_target_exists": false,
+              "exact_required_rows": 0,
+              "exact_required_breaks": [],
+              "observable_route": []
+            }
+          ]
+        },
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "proposal": {
+            "direction": "exit",
+            "lo_ms": 4312.5,
+            "hi_ms": 6187.5,
+            "anchors": [
+              139,
+              248
+            ],
+            "label": "different_owner",
+            "exact_conflict": true,
+            "flags": {
+              "causal": false,
+              "all_125": false,
+              "reciprocal_125": false,
+              "all_300": false,
+              "reciprocal_300": false
+            }
+          },
+          "ends": [
+            {
+              "end": "source",
+              "bound_tick": 99,
+              "owner": "second",
+              "exact_target_exists": true,
+              "exact_required_rows": 19,
+              "exact_required_breaks": [
+                {
+                  "rows": [
+                    139,
+                    154
+                  ],
+                  "ticks": [
+                    69,
+                    82
+                  ],
+                  "gap_ms": 812.5,
+                  "cost": 0.8486721325963179
+                }
+              ],
+              "observable_route": []
+            },
+            {
+              "end": "destination",
+              "bound_tick": 69,
+              "owner": "passby",
+              "exact_target_exists": false,
+              "exact_required_rows": 0,
+              "exact_required_breaks": [],
+              "observable_route": []
+            }
+          ]
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "proposal": {
+            "direction": "entry",
+            "lo_ms": 625.0,
+            "hi_ms": 3687.5,
+            "anchors": [
+              256,
+              107
+            ],
+            "label": "different_owner",
+            "exact_conflict": true,
+            "flags": {
+              "causal": false,
+              "all_125": false,
+              "reciprocal_125": false,
+              "all_300": false,
+              "reciprocal_300": false
+            }
+          },
+          "ends": [
+            {
+              "end": "source",
+              "bound_tick": 59,
+              "owner": "passby",
+              "exact_target_exists": false,
+              "exact_required_rows": 0,
+              "exact_required_breaks": [],
+              "observable_route": []
+            },
+            {
+              "end": "destination",
+              "bound_tick": 10,
+              "owner": "second",
+              "exact_target_exists": true,
+              "exact_required_rows": 37,
+              "exact_required_breaks": [
+                {
+                  "rows": [
+                    89,
+                    107
+                  ],
+                  "ticks": [
+                    44,
+                    59
+                  ],
+                  "gap_ms": 937.5,
+                  "cost": 0.8813266009147676
+                }
+              ],
+              "observable_route": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/observable-history-v1/gap-visibility-diagnosis.json",
+      "sha256": "f3a6aa05f770596d974e40fec0987eb9f9e1547493d37de826fceb8399a41e84",
+      "method": "Post-result exact owned mask visibility and detector credit on interior ticks of the two decisive negative gaps",
+      "cases": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "role": "inside",
+          "owner": "second",
+          "break_": {
+            "rows": [
+              139,
+              154
+            ],
+            "ticks": [
+              69,
+              82
+            ],
+            "gap_ms": 812.5,
+            "cost": 0.8486721325963179
+          },
+          "frames": [
+            {
+              "tick": 70,
+              "visible_pixels": 248,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 71,
+              "visible_pixels": 239,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 72,
+              "visible_pixels": 208,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 73,
+              "visible_pixels": 165,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 74,
+              "visible_pixels": 115,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 75,
+              "visible_pixels": 90,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 76,
+              "visible_pixels": 63,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 77,
+              "visible_pixels": 80,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 78,
+              "visible_pixels": 121,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 79,
+              "visible_pixels": 185,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 80,
+              "visible_pixels": 234,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 81,
+              "visible_pixels": 266,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            }
+          ],
+          "visible_ticks": 12,
+          "any_owner_credit_ticks": 0
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "role": "inside",
+          "owner": "second",
+          "break_": {
+            "rows": [
+              89,
+              107
+            ],
+            "ticks": [
+              44,
+              59
+            ],
+            "gap_ms": 937.5,
+            "cost": 0.8813266009147676
+          },
+          "frames": [
+            {
+              "tick": 45,
+              "visible_pixels": 324,
+              "predicted_rows": 2,
+              "max_owner_credit": 0.760806916426513
+            },
+            {
+              "tick": 46,
+              "visible_pixels": 285,
+              "predicted_rows": 2,
+              "max_owner_credit": 0.6219931271477663
+            },
+            {
+              "tick": 47,
+              "visible_pixels": 222,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 48,
+              "visible_pixels": 141,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 49,
+              "visible_pixels": 69,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 50,
+              "visible_pixels": 50,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 51,
+              "visible_pixels": 70,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 52,
+              "visible_pixels": 76,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 53,
+              "visible_pixels": 84,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 54,
+              "visible_pixels": 149,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 55,
+              "visible_pixels": 199,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 56,
+              "visible_pixels": 237,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 57,
+              "visible_pixels": 314,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            },
+            {
+              "tick": 58,
+              "visible_pixels": 382,
+              "predicted_rows": 1,
+              "max_owner_credit": 0.0
+            }
+          ],
+          "visible_ticks": 14,
+          "any_owner_credit_ticks": 2
+        }
+      ]
+    }
+  ],
+  "next_action": "Pivot to recovering local visible masks through partial occlusion, not tuning geometric reach. Decisive lost true entry straight-02 mixed has shortest all300 route from first actor row64 tick13 to second actor row68 tick16 then row71 tick19 (owner switch in187.5ms). Two remaining dense negative proposals require same-owner observation gaps812.5ms and937.5ms, both longer than300ms. Exact visible mask has nonzero pixels at all26 interior ticks (max266/382), original segmenter credits same actor at only2 ticks, neither >=.8. Freeze a candidate-scoped same-camera prompt correspondence / propagation observation qualification, using anonymous endpoint interruptions and competitors before credit. Compare unchanged detector coverage with fixed SAM2.1 Tiny ephemeral mask prompt and bidirectional observed-mask support, all eligible and nuisance alternatives, including those with no continuation and negative controls; measure held-family coverage of weak visible actor pixels and wrong/hallucinated masks, plus exact capacity and conflict discrimination after anonymous proposals. Do not pick only these three consumed cases as validation, do not simply lower detection threshold, lengthen every graph edge, hard-veto or use cross-camera appearance. If propagated observations cannot recover the gaps without wrong links, change representation or perception rather than fit history scores. Credible rapid returns and continuous negative settlement remain required before independent settled synthetic P065 and frozen real transfer.",
+  "verification": {
+    "valid": true,
+    "bound_files": 129,
+    "focused_tests": 3,
+    "source_scene_count": 30,
+    "scientific_run_valid": true
+  },
+  "limits": "Both cohorts consumed. Short-oracle proposals condition on privileged partition, exact anchor history and visible pixels are audit-only; 34/35/38 counts are event capacity or proposals, not accuracy. Whole-clip geometry diagnostic not online, no threshold tune, training, new real score or production change."
+}
