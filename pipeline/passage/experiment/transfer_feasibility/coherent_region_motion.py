@@ -40,7 +40,7 @@ def project_rows(x,polys,planes,limits):
     return out
 
 
-def fit(bounds,sides,delta,observed,limits):
+def fit(bounds,sides,delta,observed,limits,max_iterations=MAX_ITER):
     """ADMM for min .5 sum observed ||D p - delta||².
 
     Split polygon projection and displacement disk projection. Fixed rho=1;
@@ -63,7 +63,7 @@ def fit(bounds,sides,delta,observed,limits):
     inv=np.linalg.inv(np.eye(n)+D.T@D)
     z=D@p;u=np.zeros_like(p);w=np.zeros_like(z)
     cap=np.maximum(0,limits-MARGIN)
-    for it in range(1,MAX_ITER+1):
+    for it in range(1,max_iterations+1):
         p=inv@(a-u+D.T@(z-w))
         old_a=a;old_z=z
         a=project_rows(p+u,polys,planes,rhs)
@@ -82,7 +82,7 @@ def fit(bounds,sides,delta,observed,limits):
     return p,result
 
 
-def evaluate(obs,aud,b,prior):
+def evaluate(obs,aud,b,prior,max_iterations=MAX_ITER):
     rows,_,_,dt=tape.observation(obs)
     ids,exact,side,credits,truth,_,_=tape.supervision(obs,aud)
     groups=relative.runs(ids,rows,credits,side,dt)
@@ -96,7 +96,7 @@ def evaluate(obs,aud,b,prior):
             known=np.array([x is not None for x in measured],bool)
             delta=np.array([x['delta'] if x is not None else [0.,0.] for x in measured]).reshape(-1,2)
             limits=np.array([joint.SPEED*(rows[j]['frame_index']-rows[i]['frame_index'])*dt/1000 for i,j in edges])
-            p,stats=fit(b[g],[side[i] for i in g],delta,known,limits)
+            p,stats=fit(b[g],[side[i] for i in g],delta,known,limits,max_iterations)
             fits.append(dict(rows=g,measured=int(known.sum()),**stats))
             if p is None:continue
             count+=1
@@ -131,6 +131,10 @@ def run(path):
     material={tuple(c['key']):c for c in json.loads(Path(f['material_raw']).read_bytes())['cases']}
     expansion=json.loads(Path(f['region_raw']).read_bytes())['expansion']
     specs={tuple(c['key']):c['spec_path'] for c in json.loads(Path(f['cohort']).read_bytes())['rows']}
+    max_iterations=f.get('max_iterations',MAX_ITER)
+    retry={}
+    if 'retry_raw' in f:
+        retry={tuple(c['key']):c['arms'] for c in json.loads(Path(f['retry_raw']).read_bytes())['cases']}
     cv2.setNumThreads(1);cases=[]
     for s in co.scenes:
         if s.key not in prior:continue
@@ -152,7 +156,19 @@ def run(path):
             b[i]=height.height_support(p[keep],z[keep],shape,cal[role],radius,'height')
         base=region.evaluate(obs,aud,b,motion[s.key])
         if json.loads(json.dumps(base))!=prior[s.key]['arms']['height']:raise ValueError('height replay differs')
-        a=evaluate(obs,aud,b,motion[s.key]);cases.append(dict(key=s.key,arms=a))
+        a=evaluate(obs,aud,b,motion[s.key],max_iterations)
+        if retry:
+            serialized=json.loads(json.dumps(a))
+            for mode,old in retry[s.key].items():
+                current=serialized[mode]
+                if 'joint' in old and current!=old:
+                    raise ValueError('completed trajectory replay differs: '+mode)
+                if len(old['fits'])!=len(current['fits']):
+                    raise ValueError('run count differs')
+                for before,after in zip(old['fits'],current['fits'],strict=True):
+                    if before.get('iterations',0)<MAX_ITER and before!=after:
+                        raise ValueError('converged fit replay differs')
+        cases.append(dict(key=s.key,arms=a))
         print(s.key,{m:(x['strict'],x['runs'],x.get('joint',{}).get('actor_interval125')) for m,x in a.items()},flush=True)
     if len(cases)!=2:raise ValueError('scope differs')
     summary={};gates={}
