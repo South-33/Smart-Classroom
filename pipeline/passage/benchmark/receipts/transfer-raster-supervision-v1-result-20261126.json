@@ -1,0 +1,237 @@
+{
+  "kind": "passage_raster_supervision_v1_result",
+  "date": "2026-11-26",
+  "decision": "raster_supervision_qualifies",
+  "reason": "Full30 corrected native16 consumed synthetic scenes,5756 frames (1794 empty,1651 multiple visible actors),5764 visible actor-camera instances,5555 majority-credit and IoU>=.5 recovered by original frozen segmenter. 209 misses,147 with detector union covering >=half of target. Historical nominal min64/largest-contour/ratio4 label policy retains5675 labels,5657 achieve IoU>=.5. 97/209 original detector misses also lack adequate historical label (IoU<.5). Deciding >=16px multi-visible stratum3427 truth instances,3267 detected,160 misses of which50 inadequate historical label and129 union coverage>=half. Frozen material gate >=20 and >=10% passes (50/160). All308 multicomponent instances include88 misses,40 also poor historical labels. 42/42 1..15px misses,38/47 16..63px misses,87/778 64..399px misses,42/4897 >=400px misses. The old policy accounts for a possible contributing supervision deficit, not causal proof or all misses. Exact per-instance native raster labels retain every visible pixel and no arbitrary minimum. Unchanged YOLO26 segmentation criterion with overlap_mask=False accepts native320x320 padded rasters and normalized exclusive boxes on a 640x640 input. First preselected dense multi-person sample (continuation-00 negative, inside tick65, areas662/335), plus first empty sample (straight-00 positive inside tick0): both targets assigned in one2many and one2one branches, no empty assignment, finite loss6.9277153,176 nonzero head gradient tensors. No optimizer step or saved weights.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raster-supervision-v1-retry-freeze-20261126.json",
+  "freeze_sha256": "b9391f1ebbaf6c7c21f732d8a5ec53fd31bfc51d7d96ff6bce069546dfb7ff31",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/raster-supervision-v1/retry-result.json",
+  "result_sha256": "eafe731bbf7808920b15b01f17b63b74d769af2a66c3c712bf3f00c31e713762",
+  "helper_revision": "9d9b80d91adf9d6ff9ccac369273b1ea576fa91a",
+  "helper_sha256": "5ea8c41e2a2dbfb6ca48b024f4fffb3e91699609637fd642eca3f69aa814bf56",
+  "cohort": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "model": "pipeline/passage/experiment/synthetic_instance_finetune/output/train-v1/best.pt",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "initial_attempt": {
+    "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raster-supervision-v1-freeze-20261126.json",
+    "freeze_sha256": "55bf56a3b7d3ffce1fe81ebd8b3b982aa4238c63b02094be43ee51b7164fc109",
+    "status": "failed_before_result_publication",
+    "cause": "Loaded inference checkpoint parameters have requires_grad=False; backward failed. Explicitly enable gradients, same source selection, audit, loss and gate, verify retry. No scientific result from failed attempt."
+  },
+  "summary": {
+    "frames": {
+      "total": 5756,
+      "empty": 1794,
+      "multi": 1651,
+      "empty_with_prediction": 0
+    },
+    "all": {
+      "visible": 5764,
+      "majority": 5555,
+      "good": 5555,
+      "old_label": 5675,
+      "old_iou50": 5657,
+      "multi_component": 308,
+      "missed_majority": 209,
+      "missed_majority_label_loss": 97,
+      "missed_quality": 209,
+      "missed_quality_label_loss": 97,
+      "missed_majority_union_half": 147
+    },
+    "400+": {
+      "visible": 4897,
+      "majority": 4855,
+      "good": 4855,
+      "old_label": 4897,
+      "old_iou50": 4895,
+      "multi_component": 174,
+      "missed_majority": 42,
+      "missed_majority_label_loss": 2,
+      "missed_quality": 42,
+      "missed_quality_label_loss": 2,
+      "missed_majority_union_half": 40
+    },
+    "single_visible": {
+      "visible": 2311,
+      "majority": 2288,
+      "good": 2288,
+      "old_label": 2283,
+      "old_iou50": 2283,
+      "multi_component": 85,
+      "missed_majority": 23,
+      "missed_majority_label_loss": 21,
+      "missed_quality": 23,
+      "missed_quality_label_loss": 21,
+      "missed_majority_union_half": 3
+    },
+    "single_component": {
+      "visible": 5456,
+      "majority": 5335,
+      "good": 5335,
+      "old_label": 5390,
+      "old_iou50": 5390,
+      "multi_component": 0,
+      "missed_majority": 121,
+      "missed_majority_label_loss": 57,
+      "missed_quality": 121,
+      "missed_quality_label_loss": 57,
+      "missed_majority_union_half": 79
+    },
+    "16-63": {
+      "visible": 47,
+      "majority": 9,
+      "good": 9,
+      "old_label": 0,
+      "old_iou50": 0,
+      "multi_component": 17,
+      "missed_majority": 38,
+      "missed_majority_label_loss": 38,
+      "missed_quality": 38,
+      "missed_quality_label_loss": 38,
+      "missed_majority_union_half": 23
+    },
+    "multi_visible": {
+      "visible": 3453,
+      "majority": 3267,
+      "good": 3267,
+      "old_label": 3392,
+      "old_iou50": 3374,
+      "multi_component": 223,
+      "missed_majority": 186,
+      "missed_majority_label_loss": 76,
+      "missed_quality": 186,
+      "missed_quality_label_loss": 76,
+      "missed_majority_union_half": 144
+    },
+    "deciding_multi_16plus": {
+      "visible": 3427,
+      "majority": 3267,
+      "good": 3267,
+      "old_label": 3392,
+      "old_iou50": 3374,
+      "multi_component": 218,
+      "missed_majority": 160,
+      "missed_majority_label_loss": 50,
+      "missed_quality": 160,
+      "missed_quality_label_loss": 50,
+      "missed_majority_union_half": 129
+    },
+    "multi_component": {
+      "visible": 308,
+      "majority": 220,
+      "good": 220,
+      "old_label": 285,
+      "old_iou50": 267,
+      "multi_component": 308,
+      "missed_majority": 88,
+      "missed_majority_label_loss": 40,
+      "missed_quality": 88,
+      "missed_quality_label_loss": 40,
+      "missed_majority_union_half": 68
+    },
+    "1-15": {
+      "visible": 42,
+      "majority": 0,
+      "good": 0,
+      "old_label": 0,
+      "old_iou50": 0,
+      "multi_component": 6,
+      "missed_majority": 42,
+      "missed_majority_label_loss": 42,
+      "missed_quality": 42,
+      "missed_quality_label_loss": 42,
+      "missed_majority_union_half": 15
+    },
+    "64-399": {
+      "visible": 778,
+      "majority": 691,
+      "good": 691,
+      "old_label": 778,
+      "old_iou50": 762,
+      "multi_component": 111,
+      "missed_majority": 87,
+      "missed_majority_label_loss": 15,
+      "missed_quality": 87,
+      "missed_quality_label_loss": 15,
+      "missed_majority_union_half": 69
+    }
+  },
+  "smoke": {
+    "frames": [
+      {
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "role": "inside",
+        "tick": 65,
+        "areas": [
+          662,
+          335
+        ]
+      },
+      {
+        "key": [
+          "straight-00",
+          "positive"
+        ],
+        "role": "inside",
+        "tick": 0,
+        "areas": []
+      }
+    ],
+    "loss": 6.927715301513672,
+    "loss_items": {
+      "box_loss": 0.8945324420928955,
+      "seg_loss": 1.2703962326049805,
+      "cls_loss": 0.25726720690727234,
+      "l1_loss": 0.004121811129152775,
+      "sem_loss": 0.8531748056411743
+    },
+    "finite": true,
+    "nonzero_head_gradient_tensors": 176,
+    "assigned": {
+      "one2many": [
+        [
+          0,
+          1
+        ],
+        []
+      ],
+      "one2one": [
+        [
+          0,
+          1
+        ],
+        []
+      ]
+    },
+    "expected_targets": [
+      0,
+      1
+    ],
+    "all_targets_assigned": true,
+    "native_raster_shape": [
+      2,
+      320,
+      320
+    ],
+    "checkpoint_written": false
+  },
+  "gate": {
+    "scope": true,
+    "material": true,
+    "raster_loss": true,
+    "target_assignment": true
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 116,
+    "focused_tests": 2,
+    "source_scene_count": 30,
+    "scientific_run_valid": true
+  },
+  "next_action": "Freeze matched synthetic-only raster-versus-historical-label continuation fine-tuning ablation from identical original YOLO26n-seg checkpoint and data/order/steps/optimizer on layout-disjoint training and held development families; compare unchanged original weights as control too. Use existing exact-raster sample/collator path and same nominal square 640 image geometry for both training arms, reconstruct historical label targets at ratio4 with bounding boxes matching historical contours and preserve historical omitted labels; raster ratio2 native disjoint masks and full visible bounding boxes. Hold whole family and layout together, include dense negatives and close/counterflow arms, no real training or selection, no score-based split or threshold tuning. Preflight both loss arms and representative optimizer step with gradient/assignment coverage and memory, verify frozen data labels and inference parity of unmodified model; choose fixed adequate budget and checkpoint before held predictions. Evaluate distinct one-to-one mask recall/purity/IoU, duplicate and merge counts, false masks in empty and occupied negatives, area bins, exact original inference settings and old observation control. Require meaningful held-family gain specifically on multi-visible partially occluded misses without regression of large instances or new false masks, then recompute native graph role/root/interval capacity on challenger and independently settled synthetic P065 before frozen real comparison. If gain insufficient, investigate crowded target assignment or mask basis/architecture rather than another generic association fit. Genuine rapid return motion and long continuous negatives remain unqualified. All current cohorts consumed, not independent confirmation.",
+  "limits": "Old label reconstruction is nominal no-augmentation using installed current library, not historical training loss replay; no causal claim. GPU smoke verifies only two target assignments, not universal assignment or trained accuracy. No optimizer step, fit, fresh real score, production change or promotion."
+}
