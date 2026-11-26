@@ -4,7 +4,6 @@ This preflight uses privileged time windows for measurement, never to select
 points or infer their motion. Synthetic visible ownership audits the tracks.
 """
 import argparse
-from collections import defaultdict
 import json
 from pathlib import Path
 
@@ -100,7 +99,7 @@ def inspect(cohort,s,prior):
             truth_masks[k]=m>0
         return truth_masks[k]
     roots={a['actor_id']:[v['position_m'][1] for v in a['trajectory']['samples']] for a in spec['actors']}
-    actors=[];unknown=0
+    actors=[]
     for a in prior['actors']:
         name=a['actor'];rows=[]
         for i,role,t,rev,n,history,estimated,count,dy in predicted:
