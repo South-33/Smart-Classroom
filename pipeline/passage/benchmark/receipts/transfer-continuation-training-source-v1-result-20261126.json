@@ -1,0 +1,1229 @@
+{
+  "kind": "passage_continuation_training_source_v1_result",
+  "date": "2026-11-26",
+  "decision": "continuation_training_source_pass",
+  "reason": "All 12 preselected corrected native16 straight-walking scenes passed 10 frozen gates. Four new optical layouts distinct from the 60 unique layouts of the 144 historical specs plus prior 12 straight scenes. 16 truth crossings, 36 actor-scenes, all actors visible >=8 ticks in at least one camera. Every scene has continuous inside-camera occupancy. Close pair exact visible-role intervals 8 TP/0 FP/0 FN, counterflow 7/1/1, negatives 0/0/0; simultaneous visible camera ticks 226/214/516, respectively. Four independent 8s negative clips each have two inside actors visible all 129 ticks plus outside passby, 32 seconds total not one continuous sequence. Wall >=.209375m, pair >=.660718m, straight speeds .65-.854m/s. The one counterflow miss is timing rather than wrong direction or missing role: second actor exit truth 2000ms; visible-role interval 1562.5-1687.5ms (312.5ms before truth at upper endpoint), root interval on visible ticks 1937.5-2000ms; both roles have continuous coverage and overlap at tick26. Exact-root credit recovers both events. No model inference or fit.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-continuation-training-source-v1-freeze-20261126.json",
+  "freeze_sha256": "e5e450e394d3b5868d446a2f45aee11d97dc6d8995b25f90f3b64a548f656221",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/result.json",
+  "result_sha256": "d0202310bba582625cc32812fcfa13fcbcd5b7805f4d8fc47c0783cb52c9aa1b",
+  "helper_revision": "ef23f020c8c0ddd2e89e1a47af35aced900ade35",
+  "helper_sha256": "fb491dda5baf07ea665a56da5473eaea871910a85c7ef29768d54f6db2dbd545",
+  "plan_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/plan.json",
+  "plan_sha256": "8b7a95e69d722bed42c439c6dc79e3c2f4c321edee0f35d877cfb3fd34508ca3",
+  "summary": {
+    "positive": {
+      "scenes": 4,
+      "planned_scenes": 4,
+      "events": 8,
+      "actors": 12,
+      "visible_actors": 12,
+      "continuous_single": 4,
+      "continuous_any": 4,
+      "simultaneous_ticks": 226,
+      "role_score": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "counterflow": {
+      "scenes": 4,
+      "planned_scenes": 4,
+      "events": 8,
+      "actors": 12,
+      "visible_actors": 12,
+      "continuous_single": 4,
+      "continuous_any": 4,
+      "simultaneous_ticks": 214,
+      "role_score": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 1
+      }
+    },
+    "negative": {
+      "scenes": 4,
+      "planned_scenes": 4,
+      "events": 0,
+      "actors": 12,
+      "visible_actors": 12,
+      "continuous_single": 4,
+      "continuous_any": 4,
+      "simultaneous_ticks": 516,
+      "role_score": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      }
+    }
+  },
+  "gate": {
+    "positive_visibility": true,
+    "positive_competition": true,
+    "positive_crossing_capacity": true,
+    "counterflow_visibility": true,
+    "counterflow_competition": true,
+    "counterflow_crossing_capacity": true,
+    "negative_visibility": true,
+    "negative_competition": true,
+    "occupancy": true,
+    "scope": true
+  },
+  "sources": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.695,
+        "pair_m": 0.8500000000000001,
+        "speed_m_s": [
+          0.6875,
+          0.6875,
+          0.7125
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/negative/render-spec.json",
+      "spec_sha256": "cb42d3d68058157d57ff67068a7fb706ce161242e65622e75c4557b66ab138a3",
+      "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+      "physical": {
+        "max_root_xy_error_m": 1.9026297607851297e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 129,
+        "paired_rgb_frames": 258,
+        "actor_mask_files": 774,
+        "visible_actor_camera_frames": 295,
+        "edge_clipped_visible_instances": 37,
+        "foreground_pixels": 228213,
+        "decoded_visible_mask_sha256": "674fb13ad0eab863bc69a9be618358029b669e215521c90f902da124db4b1038"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 129,
+            "outside": 0
+          },
+          "second": {
+            "inside": 129,
+            "outside": 0
+          },
+          "passby": {
+            "inside": 0,
+            "outside": 37
+          }
+        },
+        "occupied_ticks": {
+          "inside": 129,
+          "outside": 37
+        },
+        "simultaneous_ticks": {
+          "inside": 129,
+          "outside": 0
+        },
+        "clock_ticks": 129,
+        "role_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.695,
+        "pair_m": 0.8500000000000001,
+        "speed_m_s": [
+          0.6875,
+          0.6875,
+          0.7125
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/negative/render-spec.json",
+      "spec_sha256": "230ad3bf399acc51bebe14d74a28d18ab70c1eefc83e1195be81be296f13459e",
+      "source_sha256": "3a2d317384a79983ba1ccf84a003b283308a3adb9504856cf2bca657fcb181ac",
+      "physical": {
+        "max_root_xy_error_m": 1.720465053535435e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 129,
+        "paired_rgb_frames": 258,
+        "actor_mask_files": 774,
+        "visible_actor_camera_frames": 297,
+        "edge_clipped_visible_instances": 57,
+        "foreground_pixels": 278822,
+        "decoded_visible_mask_sha256": "d43c217595111833b6a524fc7774933ef20c73bdd11a8c1eb22b090f275fd265"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 129,
+            "outside": 0
+          },
+          "second": {
+            "inside": 129,
+            "outside": 0
+          },
+          "passby": {
+            "inside": 0,
+            "outside": 39
+          }
+        },
+        "occupied_ticks": {
+          "inside": 129,
+          "outside": 39
+        },
+        "simultaneous_ticks": {
+          "inside": 129,
+          "outside": 0
+        },
+        "clock_ticks": 129,
+        "role_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.695,
+        "pair_m": 0.8500000000000001,
+        "speed_m_s": [
+          0.6875,
+          0.6875,
+          0.7125
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/negative/render-spec.json",
+      "spec_sha256": "a3e48b7f902396009aaf17a8c217d1b440391f8ff46279c4ea403aafde61f188",
+      "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+      "physical": {
+        "max_root_xy_error_m": 2.9017236258272574e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 129,
+        "paired_rgb_frames": 258,
+        "actor_mask_files": 774,
+        "visible_actor_camera_frames": 363,
+        "edge_clipped_visible_instances": 103,
+        "foreground_pixels": 307481,
+        "decoded_visible_mask_sha256": "1ba8421a4e25d93288292d016daef28e8056ba46b7a10442ab0555ae024e7691"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 129,
+            "outside": 0
+          },
+          "second": {
+            "inside": 129,
+            "outside": 0
+          },
+          "passby": {
+            "inside": 0,
+            "outside": 105
+          }
+        },
+        "occupied_ticks": {
+          "inside": 129,
+          "outside": 105
+        },
+        "simultaneous_ticks": {
+          "inside": 129,
+          "outside": 0
+        },
+        "clock_ticks": 129,
+        "role_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.695,
+        "pair_m": 0.8500000000000001,
+        "speed_m_s": [
+          0.6875,
+          0.6875,
+          0.7125
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/negative/render-spec.json",
+      "spec_sha256": "8b4eb6d3274d73d52edb9edd77de02a003d5abd03ee59efdb1f64c88bf8b00be",
+      "source_sha256": "70b534178ae5091bc4b85b79879364b1ead9f54fd0cd2753beb7626407cdf351",
+      "physical": {
+        "max_root_xy_error_m": 1.9026297607851297e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 129,
+        "paired_rgb_frames": 258,
+        "actor_mask_files": 774,
+        "visible_actor_camera_frames": 270,
+        "edge_clipped_visible_instances": 62,
+        "foreground_pixels": 284407,
+        "decoded_visible_mask_sha256": "abf5c5d7bdcd650569ee7299afd8122361ea1036448954b8c7017c079f764f81"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 129,
+            "outside": 0
+          },
+          "second": {
+            "inside": 129,
+            "outside": 0
+          },
+          "passby": {
+            "inside": 0,
+            "outside": 12
+          }
+        },
+        "occupied_ticks": {
+          "inside": 129,
+          "outside": 12
+        },
+        "simultaneous_ticks": {
+          "inside": 129,
+          "outside": 0
+        },
+        "clock_ticks": 129,
+        "role_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.34256622394833475,
+        "pair_m": 0.7331638659317776,
+        "speed_m_s": [
+          0.847673539691749,
+          0.847673539691749,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/positive/render-spec.json",
+      "spec_sha256": "cfd930909b0421d87056766d793a704889c08e817e3df1deeafc26a5097f3f50",
+      "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+      "physical": {
+        "max_root_xy_error_m": 3.49999999649242e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1149.999995
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1150.000005
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 178,
+        "edge_clipped_visible_instances": 104,
+        "foreground_pixels": 480999,
+        "decoded_visible_mask_sha256": "80d498e5a56bf45a04a338437b620528e89e041a913ae79e2b4f95a4daf325e9"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 41,
+            "outside": 12
+          },
+          "second": {
+            "inside": 44,
+            "outside": 19
+          },
+          "passby": {
+            "inside": 62,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 19
+        },
+        "simultaneous_ticks": {
+          "inside": 43,
+          "outside": 12
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.25,
+        "pair_m": 0.7331638659317776,
+        "speed_m_s": [
+          0.65,
+          0.65,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/counterflow/render-spec.json",
+      "spec_sha256": "cdd50195bd29f39b73271aa5601c7def310a9afb73242f0bcc35ef126e7d960b",
+      "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+      "physical": {
+        "max_root_xy_error_m": 2.1470910582356437e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 2000.0
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2000.0
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 170,
+        "edge_clipped_visible_instances": 109,
+        "foreground_pixels": 575961,
+        "decoded_visible_mask_sha256": "04bb1fe832cf6ebc96e66f76a97d35287ca999e44c5880fc8df170ccd87cdcda"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 26,
+            "outside": 22
+          },
+          "second": {
+            "inside": 26,
+            "outside": 35
+          },
+          "passby": {
+            "inside": 61,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 57
+        },
+        "simultaneous_ticks": {
+          "inside": 48,
+          "outside": 0
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2912.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.3617753187669119,
+        "pair_m": 0.7161161428595215,
+        "speed_m_s": [
+          0.8220767690774464,
+          0.8220767690774464,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/positive/render-spec.json",
+      "spec_sha256": "f49c989188644702b270e82ff338886b70b7813abeab9258c3291a345d4bf92e",
+      "source_sha256": "d31391e4ac03c9641f016f7ed57fdea1fa64904493bf9e57607983e368f8724d",
+      "physical": {
+        "max_root_xy_error_m": 2.0248456725593394e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2787.5
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2912.5
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 185,
+        "edge_clipped_visible_instances": 122,
+        "foreground_pixels": 709856,
+        "decoded_visible_mask_sha256": "2d8f24ceb801d294454920350c17fe1987b38b518354039d9cce34422fe9ae11"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 41,
+            "outside": 14
+          },
+          "second": {
+            "inside": 46,
+            "outside": 21
+          },
+          "passby": {
+            "inside": 63,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 21
+        },
+        "simultaneous_ticks": {
+          "inside": 46,
+          "outside": 14
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.2093750000000001,
+        "pair_m": 0.7087050130105161,
+        "speed_m_s": [
+          0.65,
+          0.65,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/counterflow/render-spec.json",
+      "spec_sha256": "29448675013d8ddc75ac9c7454825adbd2afe2cf287173fcc0547fd02e1745ca",
+      "source_sha256": "9a76690e7fff4cd0f94879bcfd40be31c330d83e7a3176d53d805f93a7e77162",
+      "physical": {
+        "max_root_xy_error_m": 1.7804493786374672e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 1937.5
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 2062.5
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 190,
+        "edge_clipped_visible_instances": 127,
+        "foreground_pixels": 724479,
+        "decoded_visible_mask_sha256": "002e8d83de4903a37655a0ee4520150b8c47f45cd4a465419ab3c4e4c9b70c2b"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 33,
+            "outside": 26
+          },
+          "second": {
+            "inside": 34,
+            "outside": 34
+          },
+          "passby": {
+            "inside": 63,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 60
+        },
+        "simultaneous_ticks": {
+          "inside": 63,
+          "outside": 0
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1024.999995
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1274.999995
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.3648719983720792,
+        "pair_m": 0.7394899462375989,
+        "speed_m_s": [
+          0.8435289481902546,
+          0.8435289481902546,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/positive/render-spec.json",
+      "spec_sha256": "9fd668043a1a2281d0ea47c6bd1051e1b94bd472fbd0f9294efaf685b7273e42",
+      "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+      "physical": {
+        "max_root_xy_error_m": 3.067572331081088e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1024.999983
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1275.000009
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 188,
+        "edge_clipped_visible_instances": 112,
+        "foreground_pixels": 464399,
+        "decoded_visible_mask_sha256": "0b2bce04906fb641d59b27fabd4a8d02daab082e74c508aafd9c89337567f6dc"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 47,
+            "outside": 17
+          },
+          "second": {
+            "inside": 43,
+            "outside": 22
+          },
+          "passby": {
+            "inside": 59,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 22
+        },
+        "simultaneous_ticks": {
+          "inside": 47,
+          "outside": 17
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.25,
+        "pair_m": 0.7087835090380574,
+        "speed_m_s": [
+          0.65,
+          0.65,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/counterflow/render-spec.json",
+      "spec_sha256": "61721303daefdad5ee1d315cffd50d8e7ebc8f15ff12965ea5fe83190f641afa",
+      "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+      "physical": {
+        "max_root_xy_error_m": 3.067572331081088e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 2000.0
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2000.0
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 190,
+        "edge_clipped_visible_instances": 132,
+        "foreground_pixels": 618463,
+        "decoded_visible_mask_sha256": "5d15af4a8d6743bd4558faec5741ae50484db5226989c696ee55f7501aea8c30"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 31,
+            "outside": 35
+          },
+          "second": {
+            "inside": 27,
+            "outside": 39
+          },
+          "passby": {
+            "inside": 58,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 65
+        },
+        "simultaneous_ticks": {
+          "inside": 51,
+          "outside": 9
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.500002
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3037.500002
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.364207184108889,
+        "pair_m": 0.7341702017207826,
+        "speed_m_s": [
+          0.8535716635634454,
+          0.8535716635634454,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/positive/render-spec.json",
+      "spec_sha256": "58d5b5a2d73dd0314f2209f16a8c1d2f703f1cbe30604ebf50e15ae31547eb0b",
+      "source_sha256": "988e046d60635c41224b50a8245e6924c1115363aba923d633e0ee24103013d6",
+      "physical": {
+        "max_root_xy_error_m": 2.158703314333216e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2662.5
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 3037.5
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 157,
+        "edge_clipped_visible_instances": 94,
+        "foreground_pixels": 308235,
+        "decoded_visible_mask_sha256": "e4bb5d31ceef5792d1c152e0b7a1973d2ec84555ae378e4435474c72a2e9c810"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 35,
+            "outside": 7
+          },
+          "second": {
+            "inside": 40,
+            "outside": 11
+          },
+          "passby": {
+            "inside": 64,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 11
+        },
+        "simultaneous_ticks": {
+          "inside": 40,
+          "outside": 7
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.2093750000000001,
+        "pair_m": 0.6607183044625184,
+        "speed_m_s": [
+          0.65,
+          0.65,
+          0.7
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/counterflow/render-spec.json",
+      "spec_sha256": "d075028e2709bd18d29c5de958eb0234b339cdabe2e99779a3c80b121e115ff7",
+      "source_sha256": "bfd41ce3eeebb452475cb73dba790445ead6ea6c722474062c546d6f5299a5c2",
+      "physical": {
+        "max_root_xy_error_m": 1.772004515801796e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 1937.5
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 2062.5
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 3,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 390,
+        "visible_actor_camera_frames": 146,
+        "edge_clipped_visible_instances": 83,
+        "foreground_pixels": 286179,
+        "decoded_visible_mask_sha256": "671062743e2a8e4b822d226f7e4cb6b1334bdac4f12f311a4c05bd7b14377dbf"
+      },
+      "visibility": {
+        "visible_ticks": {
+          "first": {
+            "inside": 20,
+            "outside": 16
+          },
+          "second": {
+            "inside": 24,
+            "outside": 22
+          },
+          "passby": {
+            "inside": 64,
+            "outside": 0
+          }
+        },
+        "occupied_ticks": {
+          "inside": 65,
+          "outside": 38
+        },
+        "simultaneous_ticks": {
+          "inside": 43,
+          "outside": 0
+        },
+        "clock_ticks": 65,
+        "role_score": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_single": true,
+        "continuous_any": true
+      }
+    }
+  ],
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/role-clock-diagnosis.json",
+    "sha256": "f4c4450b489ef6f5ab76e91bfde3e5056ccfa753c4d9dd04b2efe2103145a701",
+    "method": "Post-result descriptive per-actor visible role versus root state at visible ticks. Recompute exact mask integrity. No prediction or fit.",
+    "actors": [
+      {
+        "actor": "first",
+        "truth": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 2000.0
+          }
+        ],
+        "visible_runs": {
+          "inside": [
+            [
+              34,
+              64
+            ]
+          ],
+          "outside": [
+            [
+              0,
+              34
+            ]
+          ]
+        },
+        "role_intervals": [
+          {
+            "direction": "entry",
+            "lo_ms": 2062.5,
+            "hi_ms": 2187.5,
+            "preceding_exclusive_count": 34,
+            "following_exclusive_count": 30
+          }
+        ],
+        "root_intervals": [
+          {
+            "direction": "entry",
+            "lo_ms": 2000.0,
+            "hi_ms": 2062.5,
+            "preceding_exclusive_count": 33,
+            "following_exclusive_count": 32
+          }
+        ],
+        "role_score": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "pairs": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "root_score": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "pairs": [
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "actor": "second",
+        "truth": [
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2000.0
+          }
+        ],
+        "visible_runs": {
+          "inside": [
+            [
+              0,
+              26
+            ]
+          ],
+          "outside": [
+            [
+              26,
+              64
+            ]
+          ]
+        },
+        "role_intervals": [
+          {
+            "direction": "exit",
+            "lo_ms": 1562.5,
+            "hi_ms": 1687.5,
+            "preceding_exclusive_count": 26,
+            "following_exclusive_count": 38
+          }
+        ],
+        "root_intervals": [
+          {
+            "direction": "exit",
+            "lo_ms": 1937.5,
+            "hi_ms": 2000.0,
+            "preceding_exclusive_count": 32,
+            "following_exclusive_count": 33
+          }
+        ],
+        "role_score": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 1,
+          "pairs": []
+        },
+        "root_score": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "pairs": [
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "actor": "passby",
+        "truth": [],
+        "visible_runs": {
+          "inside": [
+            [
+              0,
+              16
+            ],
+            [
+              20,
+              55
+            ],
+            [
+              60,
+              64
+            ]
+          ],
+          "outside": []
+        },
+        "role_intervals": [],
+        "root_intervals": [],
+        "role_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "pairs": []
+        },
+        "root_score": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "pairs": []
+        }
+      }
+    ]
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 44,
+    "focused_tests": 3,
+    "source_bytes_rechecked": 12,
+    "scientific_run_valid": true
+  },
+  "next_action": "Acquire original frozen segmenter observations and synthetic credit on all 12 sources, never select favorable arms. Freeze a training-only held-family local continuation/duplicate/null test with short (<=125ms) same-camera candidates. First recheck exact-owner and graph event capacity vs visible role/root ceiling, including timing loss. Compare existing causal groups and fixed geometry to contextual correspondence; consider fixed SAM2.1 Tiny prompt correspondence as stronger observable cue because prior focused ranking passed while fine silhouette, DIS and generic context fits failed. Require meaningful discrimination on ambiguous slots and improved partition/count capacity, not just edge AUC; keep new and previously consumed families separate in validation and no fit using real labels. Genuine retreat/return source and long continuous negative settlement remain unqualified; require independent settled synthetic P065 and frozen real transfer.",
+  "limits": "Four new layouts with straight walking only. No claim of credible turns, natural gait/contact, independent confirmation, long hard-negative duration, observed model accuracy or real transfer. Role interval score uses privileged actor association and 125ms tolerance, not settled TP/FP/FN. P065 remains deployed; no production change."
+}
