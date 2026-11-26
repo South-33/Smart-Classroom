@@ -1,3 +1,6 @@
+import json
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -29,3 +32,11 @@ def test_missing_and_out_of_domain_depth():
     unit=dict(forward=[0,1],backward=[0,-1],condition=1.,support=[20,20])
     assert cache.scale_value(unit,0.,1.,100.) is None
     with pytest.raises(ValueError,match='domain'):cache.scale_value(unit,1e-14,1.,100.)
+
+
+def test_context_json_roundtrip():
+    scene=SimpleNamespace(source=SimpleNamespace(source_sha256='source'))
+    data=dict(binding='observations',shape=np.array([100,160],dtype=np.int64))
+    rows=[dict(index=0,camera_role='inside',frame_index=0)]
+    context=cache.context(scene,data,rows,{},62.5)
+    assert json.loads(json.dumps(context))==context

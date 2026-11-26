@@ -21,7 +21,7 @@ from pipeline.passage.training.source_binding import sha256_file
 
 def context(scene,data,rows,cameras,dt):
     return dict(version=1,source_sha256=scene.source.source_sha256,
-        observation_binding=data['binding'],shape=list(data['shape']),
+        observation_binding=data['binding'],shape=list(map(int,data['shape'])),
         cameras=cameras,dt=dt,rows=rows,
         engine=dict(opencv=cv2.__version__,numpy=np.__version__,
             build=hashlib.sha256(cv2.getBuildInformation().encode()).hexdigest(),
