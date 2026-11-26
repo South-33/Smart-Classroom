@@ -1,0 +1,712 @@
+{
+  "kind": "passage_straight_motion_source_v1_result",
+  "date": "2026-11-26",
+  "decision": "straight_source_pass",
+  "reason": "All 12 preselected 4-second native16Hz corrected direct-action straight-walking sources passed physical root/count, visible-mask integrity and source admission. Four exact-new optical layouts relative to all 144 historical train/validation specs, matched 2/1/0 truth arms, 12 crossing truths and 24 actors. Positive close gaps 0/125/250/375ms; minimum swept wall .245m and pair .642m, linear speeds .82?.952m/s, no stops or heading reversals. Initial mixed-arm geometry failed swept clearance before freeze; source-side pass-by substitution resolved collision. Post-result descriptive byte re-verification and exact visible-mask audit: bilateral half-second motion availability 10/12 crossings, 7/8 close; both missing truths are first actor in straight-03 positive/mixed, zero outside visibility. Two of four standalone negatives have a single camera continuously occupied at all 65 samples; other two are partially occupied. Diagonal noncrossers in last two families have true normal motion without crossing. Retain all cases, no inference or fit. This is a bounded independent-layout source qualification, not evidence of natural gait/foot contact, genuine return or event accuracy.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-straight-motion-source-v1-freeze-20261126.json",
+  "freeze_sha256": "51c0be86859fcb672668a557ccded5be5ba0d3eeebea9834f1b7a9e42164a15b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/result.json",
+  "result_sha256": "fca534766b60b69b4316181a4e34c43c92ef4a9ce37cb446cb10f476f577cd02",
+  "helper_revision": "4b551c8cee8946623f089b196a215c07e4d1b233",
+  "helper_sha256": "04e91a39c9987bbe3c95f05b2ca478b1916b10a79e4eee2a40170d8c900f6377",
+  "summary": {
+    "scenes": 12,
+    "events": 12,
+    "layouts": 4,
+    "visible_actors": 24,
+    "actors": 24,
+    "occupied_negative_scenes": 4
+  },
+  "gate": {
+    "source": true,
+    "visibility": true
+  },
+  "plan_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/plan.json",
+  "plan_sha256": "278f97e7b2916126441ed9ee72fa04e0ec8fc421884b978d9dcd04baa2d6668d",
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/visibility-phase-diagnosis.json",
+    "sha256": "a4e74aef78c27e6e0afeaa532a7a804d7fefff5610ebf3e6d1acfd91803741cb",
+    "summary": {
+      "crossings": 12,
+      "bilateral": 10,
+      "close_bilateral": 7,
+      "negative_full_any": 2,
+      "negative_full_single": 2
+    },
+    "method": "Post-result descriptive exact visible-mask audit, no predictions. For each crossing count same-camera half-second windows with both endpoints and >=5/9 native visible ticks within 1.5s before/after physical pivot. Count occupied union and longest contiguous runs over all 65 samples; physical continuous motion is not guaranteed continuous visibility. Hash all rendered source bytes and recompute mask integrity."
+  },
+  "sources": [
+    {
+      "key": [
+        "straight-00",
+        "positive"
+      ],
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.3514556370096851,
+        "pair_m": 0.6894310730897582,
+        "speed_m_s": [
+          0.8199999999999998,
+          0.8199999999999998
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/positive/render-spec.json",
+      "spec_sha256": "868ad9364a11a562ab24862c459044715a0b122949d2387fa07d90ba3514ccbc",
+      "source_sha256": "af386c00e031b3ab59421de9331846a0f01e42132144b9194a176fac320e2df2",
+      "physical": {
+        "max_root_xy_error_m": 1.486606878243563e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1149.999937
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1150.0
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 108,
+        "edge_clipped_visible_instances": 105,
+        "foreground_pixels": 350689,
+        "decoded_visible_mask_sha256": "79b22568984ba9c6788ac894370a9341c3328a3e242ee013d6bb2854646cf53b"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 38,
+          "outside": 12
+        },
+        "second": {
+          "inside": 42,
+          "outside": 16
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "mixed"
+      ],
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.39911318990055683,
+        "pair_m": 1.8028785456483676,
+        "speed_m_s": [
+          0.8199999999999998,
+          0.925
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/mixed/render-spec.json",
+      "spec_sha256": "f748f670ce639c8722e63c33e8ea2ed237869df7193cb601f90de92f5d7ea1e8",
+      "source_sha256": "a42a64996d1825f1e815cde2405444c442e5fbc96490e37da783431b085588c3",
+      "physical": {
+        "max_root_xy_error_m": 1.9026297607851297e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1149.999937
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 80,
+        "edge_clipped_visible_instances": 77,
+        "foreground_pixels": 219341,
+        "decoded_visible_mask_sha256": "f9255401556b69b530098c7750147f45033526a05da50aba8e67bf52606acb46"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 38,
+          "outside": 12
+        },
+        "second": {
+          "inside": 0,
+          "outside": 30
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-00",
+        "negative"
+      ],
+      "layout_sha256": "1dca9c5ae4bbad9ffcfe298f69ccc45342c4e7a9b623db6053968f29ad47030b",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.675,
+        "pair_m": 1.6,
+        "speed_m_s": [
+          0.925,
+          0.925
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-00/negative/render-spec.json",
+      "spec_sha256": "0ef50b0075efb1ba88e43f9a37b36b1923b5ba5e6ec02b1850a0d9802a00ce48",
+      "source_sha256": "66702968a8eee0b7eb8356362f0cda95e3c0a93931d6ace7d64b13e4abe6b064",
+      "physical": {
+        "max_root_xy_error_m": 1.9026297607851297e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 67,
+        "edge_clipped_visible_instances": 67,
+        "foreground_pixels": 228264,
+        "decoded_visible_mask_sha256": "108bf2cd325a2d85ec44b0488216347fefbd7549e9758eea7c082e8a8883830e"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 37,
+          "outside": 0
+        },
+        "second": {
+          "inside": 0,
+          "outside": 30
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2912.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.3991691900536689,
+        "pair_m": 0.642058681513405,
+        "speed_m_s": [
+          0.8199999999999998,
+          0.8199999999999998
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/positive/render-spec.json",
+      "spec_sha256": "451c102223ea60bd3c301ae091abbdd921baf5ba1d66273964ad09c1e50f530a",
+      "source_sha256": "c05aa925289cc2ff700202c88008e9d8978ea696e57729a21dff56647d799e88",
+      "physical": {
+        "max_root_xy_error_m": 1.8027756390924966e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2787.500005
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 2912.500063
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 126,
+        "edge_clipped_visible_instances": 126,
+        "foreground_pixels": 578346,
+        "decoded_visible_mask_sha256": "70606aed431742c70518971a5e4b54bad126040ee23ae5ec3900a93503dc83a5"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 41,
+          "outside": 17
+        },
+        "second": {
+          "inside": 46,
+          "outside": 22
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.40700652256726627,
+        "pair_m": 0.8033330810413476,
+        "speed_m_s": [
+          0.8199999999999998,
+          0.925
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/mixed/render-spec.json",
+      "spec_sha256": "883ae4063d8e8d8e4e122eaf3fed7bfa4657782f73b2b3119f7dd2798d22812b",
+      "source_sha256": "188c427621ff51cd60c1a16501c2e9dae77970f5789b45a16ae2510a9d5fdbd5",
+      "physical": {
+        "max_root_xy_error_m": 1.8027756390924966e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2787.500005
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 128,
+        "edge_clipped_visible_instances": 104,
+        "foreground_pixels": 404484,
+        "decoded_visible_mask_sha256": "8e62c6dc27479e9cd73f7e9dc3ea5e73e02eb287c2b7f4ac93b0f42aab2380e2"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 44,
+          "outside": 19
+        },
+        "second": {
+          "inside": 65,
+          "outside": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "layout_sha256": "51059cfcdd8eac1d170a8cf7bfcc51c47eb3c85e4ffee5f3b5f003f28488ef7e",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.675,
+        "pair_m": 1.6,
+        "speed_m_s": [
+          0.925,
+          0.925
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-01/negative/render-spec.json",
+      "spec_sha256": "1998dee44197040090300183503a80bf645005023551529f2ea6f88984bef46c",
+      "source_sha256": "1a1dae2f53e8fe1fbc4cc009b443aab4857e518d6386e3f233f11d83687d3860",
+      "physical": {
+        "max_root_xy_error_m": 1.9026297607851297e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 117,
+        "edge_clipped_visible_instances": 95,
+        "foreground_pixels": 373486,
+        "decoded_visible_mask_sha256": "06517e8d775f8062a6b956d7eccd0c5df13b68d64eb53f1646df48c9879c5c79"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 0,
+          "outside": 52
+        },
+        "second": {
+          "inside": 65,
+          "outside": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "positive"
+      ],
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1025.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1275.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.33920341609302396,
+        "pair_m": 0.7522078085681569,
+        "speed_m_s": [
+          0.82,
+          0.8200000000000001
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/positive/render-spec.json",
+      "spec_sha256": "05cbb70df41a0d22ba9685007a37eb0e94dc2bf8345a2110a2035d71cb6d9fd9",
+      "source_sha256": "774235353bc0f7c3857ee3b1aab560bd4257a6f6f0e7c9b3ad87fdd60bd749b0",
+      "physical": {
+        "max_root_xy_error_m": 1.9723082921659693e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1024.999995
+          },
+          {
+            "actor_id": "second",
+            "direction": "entry",
+            "timestamp_ms": 1275.00001
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 125,
+        "edge_clipped_visible_instances": 107,
+        "foreground_pixels": 304134,
+        "decoded_visible_mask_sha256": "860488107e76cce099d620e31b2aa341cf8b461bc25e881e68350c169978323a"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 47,
+          "outside": 16
+        },
+        "second": {
+          "inside": 43,
+          "outside": 19
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "mixed"
+      ],
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1025.0
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.245,
+        "pair_m": 1.8274932784232905,
+        "speed_m_s": [
+          0.82,
+          0.9519716382329886
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/mixed/render-spec.json",
+      "spec_sha256": "00687b04d85e840c0ab56fa585b885268db643b8cc71c7193c499993a988491f",
+      "source_sha256": "c6c67b4edc4d14c0deb25b7b7e2de7701022b4681295b2d6f302ceec0b03131a",
+      "physical": {
+        "max_root_xy_error_m": 1.5811388289008647e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "entry",
+            "timestamp_ms": 1024.999995
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 123,
+        "edge_clipped_visible_instances": 108,
+        "foreground_pixels": 260501,
+        "decoded_visible_mask_sha256": "d6a32ba7f82ef704087433fb81ca2938aae6c8ea707aa66bed60af479585f134"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 47,
+          "outside": 16
+        },
+        "second": {
+          "inside": 0,
+          "outside": 60
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-02",
+        "negative"
+      ],
+      "layout_sha256": "426a993ff62211fb817d9d3bdb5fccb1f82f29bfd1460f8b05b0acc685b32834",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.245,
+        "pair_m": 0.74,
+        "speed_m_s": [
+          0.9519716382329886,
+          0.9519716382329886
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-02/negative/render-spec.json",
+      "spec_sha256": "d8cce06a5062b4401c267f7730bb555c502019615dfc70cd612366ca27668fe7",
+      "source_sha256": "dda3e85ca2c11a1ca2c7d1cc77e66ca669f7f9b177f9f79180566dddd78a4cdf",
+      "physical": {
+        "max_root_xy_error_m": 2.483948470490458e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 125,
+        "edge_clipped_visible_instances": 125,
+        "foreground_pixels": 265677,
+        "decoded_visible_mask_sha256": "b94ce53a704970b393e87376ea8d0efe59ba1eb15d9340f983af041130a55449"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 65,
+          "outside": 0
+        },
+        "second": {
+          "inside": 0,
+          "outside": 60
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3037.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.3832778161933601,
+        "pair_m": 0.7216149924614188,
+        "speed_m_s": [
+          0.8200000000000001,
+          0.82
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/positive/render-spec.json",
+      "spec_sha256": "7af72275236ac662043a883ef0fa78a16e5831c35043eb7aed7616f9086a35c0",
+      "source_sha256": "f429109d85536b1e5a86869909cd158178ca2f8b9314dee3e53ce4b1f40025e0",
+      "physical": {
+        "max_root_xy_error_m": 1.9313207918021656e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2662.49999
+          },
+          {
+            "actor_id": "second",
+            "direction": "exit",
+            "timestamp_ms": 3037.500063
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 87,
+        "edge_clipped_visible_instances": 87,
+        "foreground_pixels": 460890,
+        "decoded_visible_mask_sha256": "30036a0ed189786e04b55dfcfbcf0cf217b4c2ef114c263b7c626d159dca1b7c"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 31,
+          "outside": 0
+        },
+        "second": {
+          "inside": 43,
+          "outside": 13
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.5
+        }
+      ],
+      "clearance": {
+        "wall_m": 0.24500000000000005,
+        "pair_m": 0.9421651830167816,
+        "speed_m_s": [
+          0.8200000000000001,
+          0.9519716382329886
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/mixed/render-spec.json",
+      "spec_sha256": "677d96d751c63f923616729f045d4afe140fb3a2a6e93bdfcb7d7b86fca31523",
+      "source_sha256": "a945499b9dc681d84bc81fea87e9dd6e958e800fc76b3da4bcddd2bee662f826",
+      "physical": {
+        "max_root_xy_error_m": 1.7720045145487257e-07,
+        "rendered_events": [
+          {
+            "actor_id": "first",
+            "direction": "exit",
+            "timestamp_ms": 2662.49999
+          }
+        ]
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 65,
+        "edge_clipped_visible_instances": 65,
+        "foreground_pixels": 216745,
+        "decoded_visible_mask_sha256": "fed2ba0530d7380e955313f096d1d6eaa4b1791d3af5a9b8975ca4562168bd37"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 31,
+          "outside": 0
+        },
+        "second": {
+          "inside": 34,
+          "outside": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "layout_sha256": "17c15a92fc5f36ddd990bf11ff5b420b8b991169697b8cc2da22115b9dad3bff",
+      "events": [],
+      "clearance": {
+        "wall_m": 0.245,
+        "pair_m": 0.74,
+        "speed_m_s": [
+          0.9519716382329886,
+          0.9519716382329886
+        ]
+      },
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/straight-motion-source-v1/straight-03/negative/render-spec.json",
+      "spec_sha256": "452b0f0858cf8106d8a40b5e4b8e0d3ea1f3d80e5cf2f8ff5793f0ad2831ef7d",
+      "source_sha256": "b624198fff8d7293c42101ed089c91c44ae76a74b05950e98ea8ae6c7a61bccb",
+      "physical": {
+        "max_root_xy_error_m": 2.9154759476016876e-07,
+        "rendered_events": []
+      },
+      "mask_integrity": {
+        "kind": "renderer_visible_instance_mask_integrity_v1",
+        "actor_count": 2,
+        "source_frames": 65,
+        "paired_rgb_frames": 130,
+        "actor_mask_files": 260,
+        "visible_actor_camera_frames": 49,
+        "edge_clipped_visible_instances": 49,
+        "foreground_pixels": 174555,
+        "decoded_visible_mask_sha256": "68bbf3b86f9f83764beb643dd1099ff2dfffe04eee541b94b615419365b09e3b"
+      },
+      "visible_ticks": {
+        "first": {
+          "inside": 0,
+          "outside": 15
+        },
+        "second": {
+          "inside": 34,
+          "outside": 0
+        }
+      }
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 44,
+    "focused_tests": 2,
+    "source_bytes_and_mask_integrity_rechecked": 12
+  },
+  "next_action": "Acquire the original frozen segmenter on all 12 admitted corrected sources, then freeze an all-clock anonymous independent-flow versus mask/box-aperture trend comparison using unchanged historical aperture measure (4073f0ce, bound hash in aperture receipt). Do not select windows by physical pivot during feature extraction; audit truth only after anonymous predictions, report exact-owner motion signs, neutral/unknown/opposite counts, and per-crossing bilateral capacity relative to 10/12 and 7/8 renderer visibility ceiling. Retain all missing-view cases and both lateral and diagonal negative controls, including occupied duration; diagonal signs do not establish a crossing. Require capacity noninferiority and meaningful wrong-sign discrimination at explicit abstention cost, then if supported integrate local continuations/null and event capacity and compare settled synthetic P065. True rapid returns, realistic turns and long-duration occupied negatives remain unqualified, do not claim this cohort fills those gates. No real fitting or production change.",
+  "limits": "New optical layouts and matched physical geometry, same classroom, mannequin asset and Walk_Loop. Not independent natural motion or gait qualification. First positive contact sheet inspected as descriptive check of strong clipping and blind interval only, not full visual review. Straight continuous physical actors may be partly invisible; two negative clips are continuously camera-occupied but only 4s each, not hard-negative duration coverage. No real or synthetic model predictions, no settled accuracy. Latest catalog 07:55 479 background2FPS,16 non-audit15FPS, zero eligible audits."
+}
