@@ -9,13 +9,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from pipeline.passage.benchmark.mask_observations import unpack
+from pipeline.passage.benchmark import mask_audit_evidence
+from pipeline.passage.benchmark.mask_observations import observe, unpack
 from pipeline.passage.experiment.joint_diverse_curriculum import plan
 from pipeline.passage.experiment.joint_diverse_curriculum.acquire import validate_physical, source_digest
 from pipeline.passage.experiment.transfer_feasibility.edge_geometry_capacity import camera
 from pipeline.passage.experiment.transfer_feasibility.mask_cohort import MaskCohort
 from pipeline.passage.experiment.transfer_feasibility.production_cohort import bound_json
 from pipeline.passage.training.rendered_observation import discover_blender, _run_blender
+from pipeline.passage.training.actor_masks import validate_visible_actor_masks
 from pipeline.passage.training.source_binding import sha256_file
 
 
@@ -63,11 +65,11 @@ def compare(data,credit,folder,manifest,spec,prior,motion):
             cache[key]=m
         return cache[key]
     by={(r['role'],r['source_frame']):i for i,r in enumerate(data['rows'])};windows=set().union(*(motion.phase_windows(a) for a in prior['actors']))
-    # Same original observed mask at the same physical anchor in both arms.
+    # Same newly observed mask at the same physical anchor in both arms.
     for role in cams:
         for t in sorted(windows):
             for reverse in (False,True):
-                full=list(range(2*t,2*t+9));full=full[::-1] if reverse else full;fr=by[role,full[0]//2]
+                full=list(range(2*t,2*t+9));full=full[::-1] if reverse else full;fr=by[role,full[0]]
                 for i in range(int(data['offsets'][fr]),int(data['offsets'][fr+1])):
                     mask=unpack(data['masks'][i],(h,w));arms={}
                     for rate,times in [('8',full[::2]),('16',full)]:
@@ -99,7 +101,7 @@ def run(path):
     for p,h in f['bindings']['files'].items():
         if sha256_file(Path(p))!=h:raise ValueError('binding differs: '+p)
     def load(k):return bound_json(f[k],f['bindings']['files'][f[k]])
-    old_plan={(r['group'],r['arm']):r for r in load('plan')['rows'] if r['split']=='train'};prior={tuple(c['key']):c for c in load('prior_phase')['cases']};previous={tuple(c['key']):c for c in load('prior_motion')['cases']}
+    old_plan={(r['group'],r['arm']):r for r in load('plan')['rows'] if r['split']=='train'};prior={tuple(c['key']):c for c in load('prior_phase')['cases']}
     selected=[tuple(k) for k in f['selected']];cohort=MaskCohort(f);scenes={s.key:s for s in cohort.scenes};motion=old_motion(f)
     builder=plan.build_owned_world_render_spec
     def native(*args,**kw):
@@ -110,24 +112,28 @@ def run(path):
     finally:plan.build_owned_world_render_spec=builder
     new={(r['group'],r['arm']):r for r in specs};cases=[];out=Path(f['result_path']).parent
     for k in selected:
-        scene=scenes[k];data=cohort.read(scene);old=cohort.spec(scene);r=new[k];spec=r['spec'];paired_spec(old,spec)
+        scene=scenes[k];cohort.read(scene);old=cohort.spec(scene);r=new[k];spec=r['spec'];paired_spec(old,spec)
         a=sorted(old_plan[k]['events'],key=lambda e:(e['actor_id'],e['direction']));b=sorted(r['events'],key=lambda e:(e['actor_id'],e['direction']))
         if len(a)!=len(b) or any(x['actor_id']!=y['actor_id'] or x['direction']!=y['direction'] or abs(x['timestamp_ms']-y['timestamp_ms'])>.001 for x,y in zip(a,b)):raise ValueError('truth differs')
         spec_path=out/k[0]/k[1]/'render-spec.json';spec_path.parent.mkdir(parents=True,exist_ok=True);folder=spec_path.parent/'render';spec['output_dir']=str(folder.resolve())
         spec_path.write_bytes((json.dumps(spec,sort_keys=True,indent=2)+'\n').encode());spec_sha=sha256_file(spec_path);print('render',k,flush=True)
         _run_blender(discover_blender(),spec_path);manifest=json.loads((folder/'render-manifest.json').read_bytes());physical=validate_physical(dict(spec_sha256=spec_sha,events=old_plan[k]['events']),spec,manifest)
         old_folder=Path(old['output_dir']);old_manifest=json.loads((old_folder/'render-manifest.json').read_bytes());pose_equal=all(x['actors']==y['actors'] for x,y in zip(old_manifest['samples'],manifest['samples'][::2],strict=True));parity=pixel_parity(old_folder,folder,old_manifest,manifest)
-        c=dict(key=list(k),spec_path=spec_path.as_posix(),spec_sha256=spec_sha,source_sha256=source_digest(folder,manifest),physical=physical,pose_equal=pose_equal,parity=parity);cases.append(c);print(k,'parity',pose_equal,parity,flush=True)
-        if not pose_equal or any(v['different_frames'] for v in parity.values()):break
-        credit=cohort.audit(scene,data);c['actors']=compare(data,credit,folder,manifest,spec,prior[k],motion)
-        prev={a['actor']:a for a in previous[k]['actors']}
-        for a in c['actors']:
-            if a['summary']['8']!={arm:prev[a['actor']][arm] for arm in ('faithful','measured')}:raise ValueError('8Hz prior phase parity differs')
+        if any(a['animation_phase_evaluation']!='direct_action_sampled_bone_basis_on_world_frame' for a in manifest['actors']):raise ValueError('corrected pose mechanism absent')
+        if any(a['animation_phase_evaluation']!='keyframed_strip_time_on_world_frame' for a in old_manifest['actors']):raise ValueError('historical renderer mechanism differs')
+        integrity=validate_visible_actor_masks(folder,manifest);integrity.pop('visible_boxes')
+        c=dict(key=list(k),spec_path=spec_path.as_posix(),spec_sha256=spec_sha,source_sha256=source_digest(folder,manifest),physical=physical,requested_pose_equal=pose_equal,historical_pixel_comparison=parity,mask_integrity=integrity);cases.append(c);print(k,'historical pixels',pose_equal,parity,flush=True)
+        # Old NLA pixels are not a clean cadence control. Both arms use the
+        # exact same corrected native render and newly acquired mask anchors.
+        model=Path(f['model']);model_sha=f['bindings']['files'][f['model']]
+        data,_,observation=observe(folder,model,c['source_sha256'],model_sha)
+        credit,_,cache=mask_audit_evidence.evidence(folder,c['source_sha256'],observation,sha256_file(observation),model_sha)
+        c.update(observation_path=observation.as_posix(),observation_sha256=sha256_file(observation),audit_path=cache.as_posix(),audit_sha256=sha256_file(cache),actors=compare(data,credit,folder,manifest,spec,prior[k],motion))
         print(k,[(a['actor'],a['summary']) for a in c['actors']],flush=True)
     actors=[a for c in cases for a in c.get('actors',[])];complete=len(cases)==len(selected) and all('actors' in c for c in cases);focus=[a for a in actors if a['actor']=='first'];retreat=[a for a in actors if a['retreat']]
     summary=dict(scenes=len(cases),matched_scenes=sum('actors' in c for c in cases),focus=len(focus),retreats=len(retreat),
                  **{rate:dict(faithful=sum(a['summary'][rate]['faithful']['expected'] for a in focus),measured=sum(a['summary'][rate]['measured']['expected'] for a in focus),retreat=sum(a['summary'][rate]['measured']['expected'] for a in retreat),retreat_same_sign=sum(a['summary'][rate]['measured']['same_direction'] for a in retreat)) for rate in ('8','16')})
-    gate=dict(source=complete,faithful=complete and summary['16']['faithful']>=4,measured=complete and summary['16']['measured']>=3,retreat=complete and summary['16']['retreat']>=summary['8']['retreat'] and summary['16']['retreat_same_sign']==0)
+    gate=dict(source=complete,faithful=complete and summary['16']['faithful']>=4 and summary['16']['faithful']>=summary['8']['faithful']+2,measured=complete and summary['16']['measured']>=3 and summary['16']['measured']>=summary['8']['measured']+2,retreat=complete and summary['16']['retreat']>=summary['8']['retreat'] and summary['16']['retreat_same_sign']==0)
     result=dict(freeze_sha256=digest,bindings=f['bindings'],summary=summary,gate=gate,cases=cases,decision='native_cadence_bound_pass' if all(gate.values()) else 'native_cadence_bound_reject')
     with Path(f['result_path']).open('x',encoding='utf-8',newline='\n') as h:h.write(json.dumps(result,indent=2,allow_nan=False)+'\n')
     print(json.dumps(dict(summary=summary,gate=gate,decision=result['decision']),indent=2))
