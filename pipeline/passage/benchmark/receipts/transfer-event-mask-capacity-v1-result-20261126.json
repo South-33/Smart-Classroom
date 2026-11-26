@@ -1,0 +1,847 @@
+{
+  "kind": "passage_event_mask_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "event_mask_capacity_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-event-mask-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "231ed478e706f943bb20a2185897c3ba2f62b2016910f63207683b9fb499775a",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/result.json",
+  "result_sha256": "c7bf7073a9a1bc0099fc361f175b86153973429ab634a4f7859748224eaae5ae",
+  "helper_revision": "aa24b0007d11fbd45806528680013447bb527759",
+  "helper_sha256": "478a44e378357406949e179977977b81709aef089855549a28a383289815c623",
+  "bound_files": 164,
+  "scope": "All12 consumed continuation scenes/four layouts,2072 native16 camera frames,16 physical crossings,108 fixed original small crowded misses (68 original training-family and40 external development-family targets). Reuse prior actual-crop witness records on six previously audited scenes; identical frame audit on other six. Two known occupied-negative gaps and all positive/counterflow controls. No real inference or learning.",
+  "counts": {
+    "targets": 108,
+    "already_credited": 0,
+    "raw_stock": 43,
+    "selected_fit": 42,
+    "raw_fit": 106
+  },
+  "summary": {
+    "control": {
+      "all": {
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 40,
+          "extra_all": 25
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 17
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 17
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 20,
+          "extra_all": 13
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            82
+          ],
+          "max_gap_ms": 812.5,
+          "short_connected": false,
+          "geometry_connected": false
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            59
+          ],
+          "max_gap_ms": 937.5,
+          "short_connected": false,
+          "geometry_connected": false
+        }
+      ],
+      "retains_truths": true
+    },
+    "raw_stock": {
+      "all": {
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 43,
+          "extra_all": 28
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 18
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 17
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 3
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 15,
+          "extra_all": 7
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 22,
+          "extra_all": 15
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            78,
+            79,
+            80,
+            81,
+            82
+          ],
+          "max_gap_ms": 562.5,
+          "short_connected": false,
+          "geometry_connected": false
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            58,
+            59
+          ],
+          "max_gap_ms": 875.0,
+          "short_connected": false,
+          "geometry_connected": false
+        }
+      ],
+      "retains_truths": true
+    },
+    "selected_fit": {
+      "all": {
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 40,
+          "extra_all": 25
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 15
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 15
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 20,
+          "extra_all": 13
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            70,
+            71,
+            72,
+            73,
+            78,
+            80,
+            81,
+            82
+          ],
+          "max_gap_ms": 312.5,
+          "short_connected": false,
+          "geometry_connected": false
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            45,
+            46,
+            58,
+            59
+          ],
+          "max_gap_ms": 750.0,
+          "short_connected": false,
+          "geometry_connected": false
+        }
+      ],
+      "retains_truths": true
+    },
+    "raw_fit": {
+      "all": {
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 45,
+          "extra_all": 30
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 15
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 15
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 15,
+          "extra_all": 7
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 24,
+          "extra_all": 17
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82
+          ],
+          "max_gap_ms": 62.5,
+          "short_connected": true,
+          "geometry_connected": false
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59
+          ],
+          "max_gap_ms": 125.0,
+          "short_connected": true,
+          "geometry_connected": false
+        }
+      ],
+      "retains_truths": true
+    }
+  },
+  "gate": {
+    "raw_stock": {
+      "gap_clock": false,
+      "gap_geometry": false,
+      "negative_capacity": false,
+      "retain_truths": true,
+      "short_excess": false,
+      "role_retention": true,
+      "root_retention": true
+    },
+    "selected_fit": {
+      "gap_clock": false,
+      "gap_geometry": false,
+      "negative_capacity": false,
+      "retain_truths": true,
+      "short_excess": false,
+      "role_retention": true,
+      "root_retention": true
+    },
+    "raw_fit": {
+      "gap_clock": true,
+      "gap_geometry": false,
+      "negative_capacity": false,
+      "retain_truths": true,
+      "short_excess": false,
+      "role_retention": true,
+      "root_retention": true
+    }
+  },
+  "passing": [],
+  "scene_checkpoint_sha256": {
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-00/negative.json": "e66fb27f3877dd4c06ce3521655cd1e22d3907382377c8ece7912c03ad44c276",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-01/negative.json": "b58fcda05bc3fdd95da087029c068387e907ffa1166adbd1752523da6c84f9be",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-02/negative.json": "f9ed9cb0251ccfc4e227c3dfe19595bca2ab31ada6ab2d73664c6788655e6089",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-03/negative.json": "23cf15c55cc27029e9bf30ef1ee9bf923498aff6204aea6ebd4435fa9c7549ed",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-00/positive.json": "d6dcbea0bd41932fb19dc2a4ebfe95a747e34f0209882fd125e1b81419c4027f",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-00/counterflow.json": "6aab0ce5a469181d59a6b2bb44ae151257c4cbf4a471b0c431ae5567f01a4f96",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-01/positive.json": "b2c93d62171cce96d4e5b2229d6c70584b891856a2182ccebd317595e5f5a37f",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-01/counterflow.json": "099b1aa517a82878714ab1d29607e8905138fc3904b9d41baaf77e8b757ba67a",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-02/positive.json": "1bbf060b4339a34eee7bccdaddd0f95c1b9bab705c08af9285927c862db58f03",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-02/counterflow.json": "b10774d3263ea6e81ace16691fe3cec7687a1fa2c99eda6f3ddca0430f5218d5",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-03/positive.json": "94366581971b1289551669b45f658ef50b6108196a9c8c7c3ae96d7ce28b1fbb",
+    "pipeline/passage/experiment/transfer_feasibility/output/event-mask-capacity-v1/scenes/continuation-03/counterflow.json": "af4f5e752f84b11e81dbac1f794e8425a5c94fd4bdc74680e1863adaae221b32"
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "checkpoints": 12,
+    "original_short_and_role_root_parity": true
+  },
+  "reason": "Raw stock/selected fit/raw fit recover43/42/106 of108 target observations, preserving all original majority-credited rows. Raw fit restores both gap clocks (812.5/937.5ms ->62.5/125ms), neither chosen same-owner geometric chain connects. Short capacity15/20 across all arms, four occupied-negative opportunities unchanged; role15/1/1 and privileged root16/0/0 unchanged. Geometric fragmentation maximum40/43/40/45. Secondary all125 history diagnostic maximum17/18/15/15 with negative2/3/0/0 and15 matched; fitted masks help history even without full same-owner connection, but privileged partitions and potentially wrong-owner reach prohibit deployable claim. Reject all three frozen gates; do not fit another isolated mask head.",
+  "next_action": "Distinguish partial visibility and predicted-box geometry from mask recovery with exact visible-pixel/tight-box oracle on all12 dense scenes plus retained original masks. Evaluate same-owner short-link continuity and actual competing wrong-owner paths, not global box/mask score or widened horizon. If ideal visible masks still fragment, change temporal measurement (clipping-aware local visible surface/part transport with competing owner/null explanations) or event representation; if ideal geometry succeeds, identify mask/box measurement causing remaining breaks. Require genuine rapid returns and continuous negatives and independent settled synthetic P065 comparison before real transfer.",
+  "limits": "Privileged synthetic diagnostic only, no settled event decoder or real comparison. Finite previous scope and deterministic allocation; not exhaustive candidate, coefficient or path search. Geometry chain uses chosen per-tick owner resources and original threshold, not optimal alternative path. Maximum opportunities are not actual FP. No independent confirmation or production change."
+}
