@@ -1,0 +1,1022 @@
+{
+  "kind": "passage_split_union_transport_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_direct_short_window_transport_as_sole_separator",
+  "reason": "All six consumed dense training scenes, 137 directed frame pairs, 56 unrepresented half-visible recoveries plus 14 represented control slots. Ideal split-union neighboring seeds are available for all56, but even audit-only any-correct-neighbor support reaches half-visible in54/56; fixed conflict-abstaining transport reaches half-visible and >=80% purity in48/56. Canonical pure/raw seeds available for34/56, any-correct-neighbor coverage33/56 for each, qualified32/56 pure vs21/56 raw. All14 represented controls qualify in each arm. Seed availability and contamination both matter; even perfect seed support and direct cycle-consistent mapping cannot preserve all target evidence. This rejects the fixed direct +/-125ms transport-only mechanism, not all temporal segmentation or motion features.",
+  "next_action": "Develop an observable local spatial instance representation that can initiate separate pixel groups without pre-existing pure seeds; first test available detector feature/prototype capacity and spatial owner separability using consumed training scenes and whole-layout separation, compare against detector-union and privileged split controls. Motion can corroborate or propose competing memberships, not enforce a label or require existing seed. Do not sweep flow thresholds or fit a seed-only separator. Keep split-union oracle, calibrated trajectory solver, uncertainty/null competition, and the independent settled synthetic P065 gate; exact height, validity, seed/row association and coincident-root dedup remain privileged. No real transfer or production change.",
+  "verification": {
+    "focused_tests": 3,
+    "scenes": 6,
+    "directed_frame_pairs": 137,
+    "target_slots": 56,
+    "represented_control_slots": 14,
+    "ideal_possible_half": 54,
+    "ideal_half_pure": 48,
+    "canonical_pure_half_pure": 32,
+    "canonical_raw_half_pure": 21
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-split-union-transport-v1-freeze-20261126.json",
+  "freeze_sha256": "a5230727d7e1213a67482cf0c010cd3682de38d82c48c96000999a224974a7e8",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/result.json",
+  "result_sha256": "3671e87d6f5831fa0289ed902e5b2351ffd2d1012a3bce79b6db0b8baa0d60a8",
+  "helper_revision": "32498c85a51cce508b35d230e89af9b582af13e9",
+  "helper_sha256": "a3a8e24f5346caebc2e852f25bf9b0967456822211d2a204c83192054eb5145c",
+  "scope": "Same six consumed dense training scenes, 56 previously unrepresented actor-camera slots with recovered half-visible coverage, plus all visible actors on those target frames. No new source.",
+  "raw_decision": "direct_transport_capacity_insufficient",
+  "bound_files": 443,
+  "summary": {
+    "targets": {
+      "slots": 56,
+      "arms": {
+        "split_union": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 21397,
+          "correct": 19252,
+          "wrong": 2145,
+          "conflict": 1221,
+          "unsupported": 714,
+          "possible_correct": 20473,
+          "half_pure": 48,
+          "possible_half": 54,
+          "slots_seeded": 56
+        },
+        "canonical_pure": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 15333,
+          "correct": 14054,
+          "wrong": 1279,
+          "conflict": 532,
+          "unsupported": 6525,
+          "possible_correct": 14586,
+          "half_pure": 32,
+          "possible_half": 33,
+          "slots_seeded": 34
+        },
+        "canonical_raw": {
+          "visible": 22991,
+          "detected": 21397,
+          "assigned": 16609,
+          "correct": 14232,
+          "wrong": 2377,
+          "conflict": 669,
+          "unsupported": 5679,
+          "possible_correct": 14883,
+          "half_pure": 21,
+          "possible_half": 33,
+          "slots_seeded": 34
+        }
+      }
+    },
+    "represented": {
+      "slots": 14,
+      "arms": {
+        "split_union": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 16075,
+          "correct": 15547,
+          "wrong": 528,
+          "conflict": 14,
+          "unsupported": 90,
+          "possible_correct": 15561,
+          "half_pure": 14,
+          "possible_half": 14,
+          "slots_seeded": 14
+        },
+        "canonical_pure": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 16024,
+          "correct": 15509,
+          "wrong": 515,
+          "conflict": 0,
+          "unsupported": 142,
+          "possible_correct": 15509,
+          "half_pure": 14,
+          "possible_half": 14,
+          "slots_seeded": 14
+        },
+        "canonical_raw": {
+          "visible": 16471,
+          "detected": 15651,
+          "assigned": 16399,
+          "correct": 15547,
+          "wrong": 852,
+          "conflict": 0,
+          "unsupported": 103,
+          "possible_correct": 15547,
+          "half_pure": 14,
+          "possible_half": 14,
+          "slots_seeded": 14
+        }
+      }
+    },
+    "all": {
+      "slots": 70,
+      "arms": {
+        "split_union": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 37472,
+          "correct": 34799,
+          "wrong": 2673,
+          "conflict": 1235,
+          "unsupported": 804,
+          "possible_correct": 36034,
+          "half_pure": 62,
+          "possible_half": 68,
+          "slots_seeded": 70
+        },
+        "canonical_pure": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 31357,
+          "correct": 29563,
+          "wrong": 1794,
+          "conflict": 532,
+          "unsupported": 6667,
+          "possible_correct": 30095,
+          "half_pure": 46,
+          "possible_half": 47,
+          "slots_seeded": 48
+        },
+        "canonical_raw": {
+          "visible": 39462,
+          "detected": 37048,
+          "assigned": 33008,
+          "correct": 29779,
+          "wrong": 3229,
+          "conflict": 669,
+          "unsupported": 5782,
+          "possible_correct": 30430,
+          "half_pure": 35,
+          "possible_half": 47,
+          "slots_seeded": 48
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 16,
+          "arms": {
+            "split_union": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 6450,
+              "correct": 5798,
+              "wrong": 652,
+              "conflict": 359,
+              "unsupported": 94,
+              "possible_correct": 6157,
+              "half_pure": 13,
+              "possible_half": 15,
+              "slots_seeded": 16
+            },
+            "canonical_pure": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 5831,
+              "correct": 5312,
+              "wrong": 519,
+              "conflict": 59,
+              "unsupported": 819,
+              "possible_correct": 5371,
+              "half_pure": 11,
+              "possible_half": 12,
+              "slots_seeded": 13
+            },
+            "canonical_raw": {
+              "visible": 6855,
+              "detected": 6282,
+              "assigned": 6383,
+              "correct": 5324,
+              "wrong": 1059,
+              "conflict": 187,
+              "unsupported": 402,
+              "possible_correct": 5499,
+              "half_pure": 7,
+              "possible_half": 12,
+              "slots_seeded": 13
+            }
+          }
+        },
+        "represented": {
+          "slots": 2,
+          "arms": {
+            "split_union": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1724,
+              "correct": 1619,
+              "wrong": 105,
+              "conflict": 0,
+              "unsupported": 2,
+              "possible_correct": 1619,
+              "half_pure": 2,
+              "possible_half": 2,
+              "slots_seeded": 2
+            },
+            "canonical_pure": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1724,
+              "correct": 1619,
+              "wrong": 105,
+              "conflict": 0,
+              "unsupported": 2,
+              "possible_correct": 1619,
+              "half_pure": 2,
+              "possible_half": 2,
+              "slots_seeded": 2
+            },
+            "canonical_raw": {
+              "visible": 1721,
+              "detected": 1621,
+              "assigned": 1806,
+              "correct": 1620,
+              "wrong": 186,
+              "conflict": 0,
+              "unsupported": 1,
+              "possible_correct": 1620,
+              "half_pure": 2,
+              "possible_half": 2,
+              "slots_seeded": 2
+            }
+          }
+        },
+        "all": {
+          "slots": 18,
+          "arms": {
+            "split_union": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 8174,
+              "correct": 7417,
+              "wrong": 757,
+              "conflict": 359,
+              "unsupported": 96,
+              "possible_correct": 7776,
+              "half_pure": 15,
+              "possible_half": 17,
+              "slots_seeded": 18
+            },
+            "canonical_pure": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 7555,
+              "correct": 6931,
+              "wrong": 624,
+              "conflict": 59,
+              "unsupported": 821,
+              "possible_correct": 6990,
+              "half_pure": 13,
+              "possible_half": 14,
+              "slots_seeded": 15
+            },
+            "canonical_raw": {
+              "visible": 8576,
+              "detected": 7903,
+              "assigned": 8189,
+              "correct": 6944,
+              "wrong": 1245,
+              "conflict": 187,
+              "unsupported": 403,
+              "possible_correct": 7119,
+              "half_pure": 9,
+              "possible_half": 14,
+              "slots_seeded": 15
+            }
+          }
+        }
+      },
+      "frame_pairs": 36,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-00-negative.json",
+      "sha256": "51833362fcc6df9a654c73d3186037ebf03aea3e359f25a1b03f6a3dc1116940"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 33,
+          "arms": {
+            "split_union": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 11035,
+              "correct": 9888,
+              "wrong": 1147,
+              "conflict": 382,
+              "unsupported": 133,
+              "possible_correct": 10270,
+              "half_pure": 29,
+              "possible_half": 33,
+              "slots_seeded": 33
+            },
+            "canonical_pure": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 5697,
+              "correct": 5279,
+              "wrong": 418,
+              "conflict": 0,
+              "unsupported": 5116,
+              "possible_correct": 5279,
+              "half_pure": 15,
+              "possible_half": 15,
+              "slots_seeded": 15
+            },
+            "canonical_raw": {
+              "visible": 11182,
+              "detected": 10432,
+              "assigned": 6277,
+              "correct": 5435,
+              "wrong": 842,
+              "conflict": 9,
+              "unsupported": 4809,
+              "possible_correct": 5438,
+              "half_pure": 12,
+              "possible_half": 15,
+              "slots_seeded": 15
+            }
+          }
+        },
+        "represented": {
+          "slots": 7,
+          "arms": {
+            "split_union": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 4137,
+              "correct": 3932,
+              "wrong": 205,
+              "conflict": 2,
+              "unsupported": 62,
+              "possible_correct": 3934,
+              "half_pure": 7,
+              "possible_half": 7,
+              "slots_seeded": 7
+            },
+            "canonical_pure": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 4067,
+              "correct": 3882,
+              "wrong": 185,
+              "conflict": 0,
+              "unsupported": 114,
+              "possible_correct": 3882,
+              "half_pure": 7,
+              "possible_half": 7,
+              "slots_seeded": 7
+            },
+            "canonical_raw": {
+              "visible": 4229,
+              "detected": 3996,
+              "assigned": 4232,
+              "correct": 3916,
+              "wrong": 316,
+              "conflict": 0,
+              "unsupported": 79,
+              "possible_correct": 3916,
+              "half_pure": 7,
+              "possible_half": 7,
+              "slots_seeded": 7
+            }
+          }
+        },
+        "all": {
+          "slots": 40,
+          "arms": {
+            "split_union": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 15172,
+              "correct": 13820,
+              "wrong": 1352,
+              "conflict": 384,
+              "unsupported": 195,
+              "possible_correct": 14204,
+              "half_pure": 36,
+              "possible_half": 40,
+              "slots_seeded": 40
+            },
+            "canonical_pure": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 9764,
+              "correct": 9161,
+              "wrong": 603,
+              "conflict": 0,
+              "unsupported": 5230,
+              "possible_correct": 9161,
+              "half_pure": 22,
+              "possible_half": 22,
+              "slots_seeded": 22
+            },
+            "canonical_raw": {
+              "visible": 15411,
+              "detected": 14428,
+              "assigned": 10509,
+              "correct": 9351,
+              "wrong": 1158,
+              "conflict": 9,
+              "unsupported": 4888,
+              "possible_correct": 9354,
+              "half_pure": 19,
+              "possible_half": 22,
+              "slots_seeded": 22
+            }
+          }
+        }
+      },
+      "frame_pairs": 78,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-02-negative.json",
+      "sha256": "7be2a1602278a9445e69f26c30c9146949896297f2ac965dd32ef56a0be67c1d"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 1,
+          "arms": {
+            "split_union": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 41,
+              "correct": 37,
+              "wrong": 4,
+              "conflict": 7,
+              "unsupported": 92,
+              "possible_correct": 44,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 1
+            },
+            "canonical_pure": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 129,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_raw": {
+              "visible": 172,
+              "detected": 162,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 87,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            }
+          }
+        },
+        "represented": {
+          "slots": 1,
+          "arms": {
+            "split_union": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 2384,
+              "correct": 2315,
+              "wrong": 69,
+              "conflict": 12,
+              "unsupported": 13,
+              "possible_correct": 2327,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            },
+            "canonical_pure": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 2403,
+              "correct": 2327,
+              "wrong": 76,
+              "conflict": 0,
+              "unsupported": 13,
+              "possible_correct": 2327,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            },
+            "canonical_raw": {
+              "visible": 2444,
+              "detected": 2340,
+              "assigned": 2452,
+              "correct": 2328,
+              "wrong": 124,
+              "conflict": 0,
+              "unsupported": 12,
+              "possible_correct": 2328,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            }
+          }
+        },
+        "all": {
+          "slots": 2,
+          "arms": {
+            "split_union": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 2425,
+              "correct": 2352,
+              "wrong": 73,
+              "conflict": 19,
+              "unsupported": 105,
+              "possible_correct": 2371,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 2
+            },
+            "canonical_pure": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 2403,
+              "correct": 2327,
+              "wrong": 76,
+              "conflict": 0,
+              "unsupported": 142,
+              "possible_correct": 2327,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            },
+            "canonical_raw": {
+              "visible": 2616,
+              "detected": 2502,
+              "assigned": 2452,
+              "correct": 2328,
+              "wrong": 124,
+              "conflict": 0,
+              "unsupported": 99,
+              "possible_correct": 2328,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            }
+          }
+        }
+      },
+      "frame_pairs": 3,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-00-counterflow.json",
+      "sha256": "a4f0d94c7713eb508494d8b54c278c62e573546f694760a41d0e323caa7ef298"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 2,
+          "arms": {
+            "split_union": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 531,
+              "correct": 435,
+              "wrong": 96,
+              "conflict": 0,
+              "unsupported": 15,
+              "possible_correct": 435,
+              "half_pure": 2,
+              "possible_half": 2,
+              "slots_seeded": 2
+            },
+            "canonical_pure": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 531,
+              "correct": 435,
+              "wrong": 96,
+              "conflict": 0,
+              "unsupported": 15,
+              "possible_correct": 435,
+              "half_pure": 2,
+              "possible_half": 2,
+              "slots_seeded": 2
+            },
+            "canonical_raw": {
+              "visible": 494,
+              "detected": 450,
+              "assigned": 567,
+              "correct": 438,
+              "wrong": 129,
+              "conflict": 0,
+              "unsupported": 12,
+              "possible_correct": 438,
+              "half_pure": 0,
+              "possible_half": 2,
+              "slots_seeded": 2
+            }
+          }
+        },
+        "represented": {
+          "slots": 1,
+          "arms": {
+            "split_union": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3949,
+              "correct": 3900,
+              "wrong": 49,
+              "conflict": 0,
+              "unsupported": 4,
+              "possible_correct": 3900,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            },
+            "canonical_pure": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3949,
+              "correct": 3900,
+              "wrong": 49,
+              "conflict": 0,
+              "unsupported": 4,
+              "possible_correct": 3900,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            },
+            "canonical_raw": {
+              "visible": 4059,
+              "detected": 3904,
+              "assigned": 3982,
+              "correct": 3900,
+              "wrong": 82,
+              "conflict": 0,
+              "unsupported": 4,
+              "possible_correct": 3900,
+              "half_pure": 1,
+              "possible_half": 1,
+              "slots_seeded": 1
+            }
+          }
+        },
+        "all": {
+          "slots": 3,
+          "arms": {
+            "split_union": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 4480,
+              "correct": 4335,
+              "wrong": 145,
+              "conflict": 0,
+              "unsupported": 19,
+              "possible_correct": 4335,
+              "half_pure": 3,
+              "possible_half": 3,
+              "slots_seeded": 3
+            },
+            "canonical_pure": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 4480,
+              "correct": 4335,
+              "wrong": 145,
+              "conflict": 0,
+              "unsupported": 19,
+              "possible_correct": 4335,
+              "half_pure": 3,
+              "possible_half": 3,
+              "slots_seeded": 3
+            },
+            "canonical_raw": {
+              "visible": 4553,
+              "detected": 4354,
+              "assigned": 4549,
+              "correct": 4338,
+              "wrong": 211,
+              "conflict": 0,
+              "unsupported": 16,
+              "possible_correct": 4338,
+              "half_pure": 1,
+              "possible_half": 3,
+              "slots_seeded": 3
+            }
+          }
+        }
+      },
+      "frame_pairs": 8,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-02-counterflow.json",
+      "sha256": "b3aa74d608c70c04f4a23881de25d363881a0664573fd7546cd6474fcc5e1104"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 0,
+          "arms": {
+            "split_union": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_pure": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_raw": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            }
+          }
+        },
+        "represented": {
+          "slots": 0,
+          "arms": {
+            "split_union": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_pure": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_raw": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            }
+          }
+        },
+        "all": {
+          "slots": 0,
+          "arms": {
+            "split_union": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_pure": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            },
+            "canonical_raw": {
+              "visible": 0,
+              "detected": 0,
+              "assigned": 0,
+              "correct": 0,
+              "wrong": 0,
+              "conflict": 0,
+              "unsupported": 0,
+              "possible_correct": 0,
+              "half_pure": 0,
+              "possible_half": 0,
+              "slots_seeded": 0
+            }
+          }
+        }
+      },
+      "frame_pairs": 0,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-00-positive.json",
+      "sha256": "70117ec47343f98627f2f9b49d7bcb5ecaa1a5b9bc3adf6ce389fd037f5b4b13"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "summary": {
+        "targets": {
+          "slots": 4,
+          "arms": {
+            "split_union": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3340,
+              "correct": 3094,
+              "wrong": 246,
+              "conflict": 473,
+              "unsupported": 380,
+              "possible_correct": 3567,
+              "half_pure": 4,
+              "possible_half": 4,
+              "slots_seeded": 4
+            },
+            "canonical_pure": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3274,
+              "correct": 3028,
+              "wrong": 246,
+              "conflict": 473,
+              "unsupported": 446,
+              "possible_correct": 3501,
+              "half_pure": 4,
+              "possible_half": 4,
+              "slots_seeded": 4
+            },
+            "canonical_raw": {
+              "visible": 4288,
+              "detected": 4071,
+              "assigned": 3382,
+              "correct": 3035,
+              "wrong": 347,
+              "conflict": 473,
+              "unsupported": 369,
+              "possible_correct": 3508,
+              "half_pure": 2,
+              "possible_half": 4,
+              "slots_seeded": 4
+            }
+          }
+        },
+        "represented": {
+          "slots": 3,
+          "arms": {
+            "split_union": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3881,
+              "correct": 3781,
+              "wrong": 100,
+              "conflict": 0,
+              "unsupported": 9,
+              "possible_correct": 3781,
+              "half_pure": 3,
+              "possible_half": 3,
+              "slots_seeded": 3
+            },
+            "canonical_pure": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3881,
+              "correct": 3781,
+              "wrong": 100,
+              "conflict": 0,
+              "unsupported": 9,
+              "possible_correct": 3781,
+              "half_pure": 3,
+              "possible_half": 3,
+              "slots_seeded": 3
+            },
+            "canonical_raw": {
+              "visible": 4018,
+              "detected": 3790,
+              "assigned": 3927,
+              "correct": 3783,
+              "wrong": 144,
+              "conflict": 0,
+              "unsupported": 7,
+              "possible_correct": 3783,
+              "half_pure": 3,
+              "possible_half": 3,
+              "slots_seeded": 3
+            }
+          }
+        },
+        "all": {
+          "slots": 7,
+          "arms": {
+            "split_union": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7221,
+              "correct": 6875,
+              "wrong": 346,
+              "conflict": 473,
+              "unsupported": 389,
+              "possible_correct": 7348,
+              "half_pure": 7,
+              "possible_half": 7,
+              "slots_seeded": 7
+            },
+            "canonical_pure": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7155,
+              "correct": 6809,
+              "wrong": 346,
+              "conflict": 473,
+              "unsupported": 455,
+              "possible_correct": 7282,
+              "half_pure": 7,
+              "possible_half": 7,
+              "slots_seeded": 7
+            },
+            "canonical_raw": {
+              "visible": 8306,
+              "detected": 7861,
+              "assigned": 7309,
+              "correct": 6818,
+              "wrong": 491,
+              "conflict": 473,
+              "unsupported": 376,
+              "possible_correct": 7291,
+              "half_pure": 5,
+              "possible_half": 7,
+              "slots_seeded": 7
+            }
+          }
+        }
+      },
+      "frame_pairs": 12,
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/split-union-transport-v1/continuation-02-positive.json",
+      "sha256": "1b6a798ecb54a67f8b5af05ff7ca1fde00786aa22490ef9f00ffa1cd5a051290"
+    }
+  ],
+  "limits": "Privileged same-camera seed identities and canonical admission, target selection and pixel truth are diagnostic only. Direct two-tick transport upper bound, not all temporal/learned segmentation capacity. No new event settlement, independent or real score."
+}
