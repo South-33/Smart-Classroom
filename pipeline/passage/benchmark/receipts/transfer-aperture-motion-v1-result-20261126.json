@@ -1,0 +1,131 @@
+{
+  "kind": "passage_aperture_motion_v1_result",
+  "date": "2026-11-26",
+  "decision": "aperture_motion_reject",
+  "reason": "All six corrected native16Hz sources admitted and exact bytes verified. Independent adjacent-frame local flow restores correct bilateral signed motion in all six difficult first crossings (persistent tracking 0/6); both fixed-aperture mask and box trends also support 6/6, so the required extra crossing coverage gate fails. Other crossing support flow/mask/box 4/4,4/4,3/4. Retreat reversal 2/2,2/2,1/2; misleading same-sign alternatives 0/2,2/2,1/2. Of 529 actor-credited windows, correct flow/mask/box 322/356/245, unknown 112/86/76, neutral-on-motion 88/37/186, opposite sign 7/49/22 and false sign on neutral 0/1/0. Flow has one opposite sign in owner-pure windows vs mask40/box14, six in uncertain windows. Nonpersistent evidence is available, flow trades coverage for fewer misleading signs. Reject the frozen gate without modifying it; new discrimination hypothesis earns independent corrected source qualification, not a model promotion or another fit on these two families.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-aperture-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "c8aec7919124f0b6f24866dba0ceb63ed24192fcb28500b938f6e97e26129f9b",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/aperture-motion-v1/result.json",
+  "result_sha256": "dc727a3c6560ebfc115ca6299607eec05e29178e4b2d505b8350f721f3288953",
+  "helper_revision": "4073f0ce1668d9356ecc82f870eee613ab56d96c",
+  "helper_sha256": "84331701a81ede791aff9ee2de4abe77caa8b75298edae6dcfd1d42c30f9e5f8",
+  "summary": {
+    "focus": {
+      "flow": {
+        "expected": 6,
+        "same_direction": 6
+      },
+      "mask": {
+        "expected": 6,
+        "same_direction": 6
+      },
+      "box": {
+        "expected": 6,
+        "same_direction": 6
+      },
+      "oracle": {
+        "expected": 6,
+        "same_direction": 6
+      }
+    },
+    "retreat": {
+      "flow": {
+        "expected": 2,
+        "same_direction": 0
+      },
+      "mask": {
+        "expected": 2,
+        "same_direction": 2
+      },
+      "box": {
+        "expected": 1,
+        "same_direction": 1
+      },
+      "oracle": {
+        "expected": 2,
+        "same_direction": 0
+      }
+    },
+    "other_crossing": {
+      "flow": {
+        "expected": 4,
+        "same_direction": 4
+      },
+      "mask": {
+        "expected": 4,
+        "same_direction": 4
+      },
+      "box": {
+        "expected": 3,
+        "same_direction": 3
+      },
+      "oracle": {
+        "expected": 4,
+        "same_direction": 4
+      }
+    }
+  },
+  "gate": {
+    "focus": true,
+    "retreat": true,
+    "gain": false
+  },
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/aperture-motion-v1/window-sign-diagnosis.json",
+    "sha256": "b164fac5b3bf08b6d9871262c4ed94a45c4536030475f642edd31801f323e06a",
+    "method": "Post-result descriptive audit of all actor-credited anchor windows in the six frozen scenes, compare each unchanged prediction to exact root sign, report unknown and wrong-sign separately; pure denotes at least five nonambiguous ticks >=.8 foreground owner share, not a guarantee of flow ownership. Overlapping windows not independent. No refit or gate change.",
+    "counts": {
+      "flow": {
+        "correct": 322,
+        "pure_correct": 319,
+        "unknown": 112,
+        "pure_unknown": 36,
+        "uncertain_unknown": 76,
+        "uncertain_correct": 3,
+        "neutral_on_motion": 88,
+        "pure_neutral_on_motion": 88,
+        "opposite_sign": 7,
+        "pure_opposite_sign": 1,
+        "uncertain_opposite_sign": 6
+      },
+      "mask": {
+        "correct": 356,
+        "pure_correct": 348,
+        "unknown": 86,
+        "pure_unknown": 19,
+        "uncertain_unknown": 67,
+        "uncertain_correct": 8,
+        "neutral_on_motion": 37,
+        "pure_neutral_on_motion": 36,
+        "opposite_sign": 49,
+        "pure_opposite_sign": 40,
+        "false_sign_on_neutral": 1,
+        "pure_false_sign_on_neutral": 1,
+        "uncertain_opposite_sign": 9,
+        "uncertain_neutral_on_motion": 1
+      },
+      "box": {
+        "correct": 245,
+        "pure_correct": 242,
+        "neutral_on_motion": 186,
+        "pure_neutral_on_motion": 178,
+        "opposite_sign": 22,
+        "pure_opposite_sign": 14,
+        "unknown": 76,
+        "uncertain_unknown": 66,
+        "uncertain_neutral_on_motion": 8,
+        "uncertain_correct": 3,
+        "pure_unknown": 10,
+        "uncertain_opposite_sign": 8
+      }
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 43,
+    "focused_tests": 2,
+    "admitted_corrected_sources": 6
+  },
+  "next_action": "Switch primary bet to independent corrected-source discrimination qualification rather than more tuning on these six. Preserve fixed aperture flow/mask/box measurement at historical helper revision for reproduction. Construct a compact corrected direct-action matched cohort with independent camera/layout/actor variation, same-direction close pairs, crossing/retreat counterfactuals and standalone occupied negative controls; qualify credible turn/return and continuous occupied motion before trusting them. No new persistent-point or endpoint matching and no NLA sources. Freeze a primary discrimination gate measuring opposite-sign, ambiguous and missing phase evidence separately, not requiring flow to exceed saturated box availability; use novel families and require close/crossing capacity noninferiority. Include anonymous all-clock neutral and nuisance windows, no truth pivot at inference. If source qualification succeeds and fixed cue retains discrimination, integrate probabilistic motion/unknown evidence with explicit local continuation/null and event resource capacity; then compare actual settled synthetic TP/FP/FN against P065 before frozen real replay. If motion cannot separate physically qualified returns and retreats, pivot to a distinct observation mechanism. Requalify historical interval capacity on corrected sources. Do not fit these two post-result families or change production.",
+  "limits": "Consumed synthetic two-family diagnostic with privileged pivot-selected windows and anchor ownership; no all-clock search, neutral/continuous occupancy negative test or genuine return, no independent event accuracy. Windows overlap and are not independent; 529 sign counts are not event counts. Foreground purity is privileged and does not certify flow ownership. Fixed-height projected sign may be affected by body height change. Box control is mask bounding-rectangle union, not deployed P065. Initial receipt seal rejected absolute cache paths; normalized to canonical repo-relative names with unchanged expected hashes before scoring. No training, real evaluation or production changes. 07:43 catalog 466 background2FPS, twelve15FPS non-audits, no eligible audits."
+}
