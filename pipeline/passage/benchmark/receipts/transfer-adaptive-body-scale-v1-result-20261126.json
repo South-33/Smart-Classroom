@@ -1,0 +1,199 @@
+{
+  "kind": "passage_adaptive_body_scale_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualified_first_negative_capacity",
+  "raw_decision": "adaptive_body_scale_first_negative_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-adaptive-body-scale-v1-freeze-20261126.json",
+  "freeze_sha256": "9bef2aac32ad13b02166276718fde156322402675e4a1ce3a1bcfebe69af5d4a",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-body-scale-v1/result.json",
+  "result_sha256": "18c6a586f2deffa628f782f92783adf29f01e463eb8e7040ee3ce527111a0f09",
+  "helper_revision": "1d6b079b1b9e3cc332b791b9974dd98b6fcd9446",
+  "helper_sha256": "6b9f470655e523a14d429a815a98bdf5b196bced4603c0533147c462bf552c35",
+  "bound_files": 325,
+  "scope": "First failed dense training negative continuation-00 only; exact normalized ray-hit height, fixed original metric motion scale, exact admission/side/run boundaries privileged. No external or real data.",
+  "summary": {
+    "candidate_paths": 23,
+    "possible_paths": 13,
+    "witness_paths": 13,
+    "possible_covers": 15,
+    "geometry_checks": 1578,
+    "lower_fits": 16,
+    "point_fits": 64,
+    "unresolved": 0,
+    "selected": [
+      {
+        "path": [
+          0,
+          1,
+          2
+        ],
+        "scale": 1.6591126783939267,
+        "possible_bins": 31
+      },
+      {
+        "path": [
+          3,
+          4
+        ],
+        "scale": 1.6895883847616986,
+        "possible_bins": 22
+      },
+      {
+        "path": [
+          5
+        ],
+        "scale": 1.5052829224423157,
+        "possible_bins": 71
+      }
+    ]
+  },
+  "runs": [
+    {
+      "run": 0,
+      "rows": 70,
+      "intervals": [
+        [
+          108,
+          139
+        ]
+      ],
+      "possible_bins": 31
+    },
+    {
+      "run": 1,
+      "rows": 5,
+      "intervals": [
+        [
+          97,
+          146
+        ]
+      ],
+      "possible_bins": 49
+    },
+    {
+      "run": 2,
+      "rows": 47,
+      "intervals": [
+        [
+          99,
+          152
+        ]
+      ],
+      "possible_bins": 53
+    },
+    {
+      "run": 3,
+      "rows": 70,
+      "intervals": [
+        [
+          131,
+          160
+        ]
+      ],
+      "possible_bins": 29
+    },
+    {
+      "run": 4,
+      "rows": 45,
+      "intervals": [
+        [
+          133,
+          152
+        ],
+        [
+          153,
+          156
+        ]
+      ],
+      "possible_bins": 22
+    },
+    {
+      "run": 5,
+      "rows": 30,
+      "intervals": [
+        [
+          0,
+          68
+        ],
+        [
+          73,
+          76
+        ]
+      ],
+      "possible_bins": 71
+    }
+  ],
+  "score": {
+    "scored": true,
+    "paths": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5
+      ]
+    ],
+    "exact_partition": true,
+    "objective": -10.990584451817107,
+    "margin": 2.5500585698406226,
+    "midpoint500": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "actor_interval125": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "wrong_owner_crossings": 0,
+    "events": []
+  },
+  "control": {
+    "scored": true,
+    "paths": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5
+      ]
+    ],
+    "exact_partition": true,
+    "margin": 2.5906025546993146,
+    "objective": -11.015972006130351,
+    "midpoint500": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "actor_interval125": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "wrong_owner_crossings": 0,
+    "events": []
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 11,
+    "exact_height_control_replay": true,
+    "scales_not_selected_by_truth": true
+  },
+  "reason": "Adaptive reachability at 256 leaves (~1.45mm) restores complete point witnesses in first negative. 13/23 paths remain possible and all13 witnessed; 15 covers,16 relaxed/64 point fits,0 unresolved. Correct partition0->1->2,3->4,5,0/0/0 both,certified margin2.55006. Point grid failure was discretization, not lack of capacity on this case. Selected scales1.65911/1.68959/1.50528m, not exact scale labels. Exact normalized anatomy, original metric flow scale, admission/side/runs remain privileged.",
+  "next_action": "Freeze unchanged adaptive capacity test for remaining five dense training scenes, reuse first case raw result. Require all6 exact certified partitions and8/0/0 both; stop first failed gate. If qualifies, test body-scale-normalized physical landmarks and actual observable motion scale, remove side constraint separately; genuine turn/continuous negatives and independent synthetic P065 before real transfer.",
+  "limits": "Privileged normalized visible surface labels, exact metric flow scale, side, admission and run membership. Outer reachability is conservative; five midpoint witnesses and merged interval cost bounds are not exhaustive exact-scale optimization. A noncertified result cannot establish continuous-scale impossibility. No genuine turn, real or production claim."
+}
