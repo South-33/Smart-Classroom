@@ -1,0 +1,676 @@
+{
+  "kind": "passage_correlated_external_dense_v1_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "raw_decision": "correlated_external_dense_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-correlated-external-dense-v1-freeze-20261126.json",
+  "freeze_sha256": "f79b93cec1eb75b587a240568fcf8441a129982107f875b1e3c5e1adfdb0519e",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/result.json",
+  "result_sha256": "4bbafcbc1b98b2fb369b5a3b29883841ece0aa3f8a3a51f13c86b8f3533adb53",
+  "helper_revision": "ae46a8483c6f51ab7e31f2c4d45fab9247bea545",
+  "helper_sha256": "31ef6f05cc6c82d670c5e0764455e12229fb78f0549209af20ddb0a72af155ac",
+  "bound_files": 301,
+  "scope": "Six consumed external dense scenes continuation-01/03, fixed training-only observed-only correlated calibration. Previously failed cont01 counterflow first; cont03 counterflow newly measured, then both negatives and positives. No real data.",
+  "mode": "flow_region_depth",
+  "coupled": false,
+  "scale": {
+    "observed": 0.05425229241765736,
+    "bias": 0.30858192005386376,
+    "gap": 0.022492067701911467,
+    "observed_samples": 1211,
+    "bias_runs": 38,
+    "gap_samples": 35,
+    "mean_gap": 0.4119318181818182
+  },
+  "calibration": {
+    "valid": true,
+    "intervals": [
+      {
+        "valid": true,
+        "lower": 2.142589327583682,
+        "upper": null,
+        "same_count_margin": 54.914194108815884,
+        "target_cost": 3.480696064245123,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 3.8497879617516824,
+        "upper": null,
+        "same_count_margin": 21.678011386905553,
+        "target_cost": 6.424633599585205,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 2.131769379458869,
+        "upper": null,
+        "same_count_margin": 10.2237151519451,
+        "target_cost": 33.43204623508525,
+        "target_links": 4
+      },
+      {
+        "valid": true,
+        "lower": 2.8889475182271784,
+        "upper": null,
+        "same_count_margin": 0.14112971679771924,
+        "target_cost": 4.7705280785104405,
+        "target_links": 4
+      },
+      {
+        "valid": true,
+        "lower": 2.1885557126663793,
+        "upper": null,
+        "same_count_margin": null,
+        "target_cost": 3.9035769074800957,
+        "target_links": 3
+      },
+      {
+        "valid": true,
+        "lower": 1.0759422409427641,
+        "upper": null,
+        "same_count_margin": null,
+        "target_cost": 1.850817259413739,
+        "target_links": 5
+      }
+    ],
+    "lower": 3.8497879617516824,
+    "upper": null,
+    "reward": 4.849787961751682,
+    "variance": 1.0,
+    "mean_gap": 0.4119318181818182
+  },
+  "summary": {
+    "admitted": 1180,
+    "supported": 1180,
+    "runs": 37,
+    "pairs": 1143,
+    "measured": 1128,
+    "reused_measurement_scenes": 5,
+    "min_margin": 0.21509915353192088
+  },
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/inside.npz": "f823d0f779837a196e4e8dc37f38e092ac24d39732e1e81582697d9a7e9e08e7",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/outside.npz": "26e2172278a26331d2b114c5f638af64ae33e8982072baf9c05bf2787152d6ad",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/result.json": "dd3232cbb02506a4cf1575153df937b807cc86ad79b0fa1cfb69f976783530cf"
+        },
+        "admitted": 183,
+        "supported": 183,
+        "runs": 8,
+        "pairs": 175,
+        "measured": 171,
+        "reused_measurement": true,
+        "source_sha256": "9a76690e7fff4cd0f94879bcfd40be31c330d83e7a3176d53d805f93a7e77162",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "9a76690e7fff4cd0f94879bcfd40be31c330d83e7a3176d53d805f93a7e77162",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6,
+            7
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.354510718783338,
+        "objective": -20.651368665738012,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 1875.0,
+            "hi_ms": 1937.5,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              62,
+              66
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 2062.5,
+            "hi_ms": 2125.0,
+            "timestamp_ms": 2093.75,
+            "anchors": [
+              72,
+              74
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 37,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-01/counterflow/case.json",
+      "sha256": "bfc8b42a69dd84852567ff0e6ac05633591fa687bd2d01a4272c7178d74326c8"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/counterflow/surface/inside.npz": "8e85d33a85ebfa05e6d59bdb635abc2c44eac19782a4019a0331b5dd29e8c079",
+          "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/counterflow/surface/outside.npz": "aaef059ab72c9fd8210ec96b27ad54aabcb838977269bcfaea1b90fe1add51df",
+          "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/counterflow/surface/result.json": "9f5e09f045a03eddc3e9fbec54406372de1a45dd405308109798d3b872dc83a3"
+        },
+        "admitted": 140,
+        "supported": 140,
+        "runs": 5,
+        "pairs": 135,
+        "measured": 131,
+        "reused_measurement": false,
+        "source_sha256": "bfd41ce3eeebb452475cb73dba790445ead6ea6c722474062c546d6f5299a5c2",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "bfd41ce3eeebb452475cb73dba790445ead6ea6c722474062c546d6f5299a5c2",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.21509915353192088,
+        "objective": -1.7304331490199436,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              128,
+              60
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1187.5,
+            "hi_ms": 3062.5,
+            "timestamp_ms": 2125.0,
+            "anchors": [
+              36,
+              129
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 9,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/counterflow/case.json",
+      "sha256": "b7a5be723844d150a8df97cc0a11b2fd827a2548ed244dac64e792399603bef2"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/inside.npz": "e7db18d12e03f7080c0ad87e08125475dff3b7bd18dfd0b2a53d2118783e49ed",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/outside.npz": "f4600e64a99c39041ddf4a9ac7f87cceb7acd24f599556cc16b1949f3fd9b1de",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/result.json": "63471075c66c2c05b0a88dab6ec7dc97cb2e736d6c85e2ff7742fee92634ef62"
+        },
+        "admitted": 273,
+        "supported": 273,
+        "runs": 6,
+        "pairs": 267,
+        "measured": 267,
+        "reused_measurement": true,
+        "source_sha256": "3a2d317384a79983ba1ccf84a003b283308a3adb9504856cf2bca657fcb181ac",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "3a2d317384a79983ba1ccf84a003b283308a3adb9504856cf2bca657fcb181ac",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.8460320588921846,
+        "objective": -10.105322628433326,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 16,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-01/negative/case.json",
+      "sha256": "2afd5647d4d0a171e3f1335b6ac81165c20d3c317e60b8e7b70fe8eaa65e249f"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/inside.npz": "e918c50d393b389549569854906f3369441992664b195a5860df67752f2571a3",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/outside.npz": "f79ddde641c08e5fcce7afb0c5abc3d5c2fa0942090272fc2513433d7678df4e",
+          "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/result.json": "e71f59f76869300b6581116be59d801e365264cf18f3d349ffe654c9b0bf0f24"
+        },
+        "admitted": 252,
+        "supported": 252,
+        "runs": 5,
+        "pairs": 247,
+        "measured": 247,
+        "reused_measurement": true,
+        "source_sha256": "70b534178ae5091bc4b85b79879364b1ead9f54fd0cd2753beb7626407cdf351",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "70b534178ae5091bc4b85b79879364b1ead9f54fd0cd2753beb7626407cdf351",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.444510753518049,
+        "objective": -6.576094943116974,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 11,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/negative/case.json",
+      "sha256": "f1f8861136ca0c18ea2e0eb1bda88b919a63bb8790fd4bab1410b32afad34893"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/inside.npz": "21f871fff1fbace75aea3873248e620cf148169896653d0241c8d95a0c9310dc",
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/outside.npz": "3ec3d434812d1462ebb7c0b03669c9e640b0fecf888cabe1a352824475afdd07",
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-01/positive/surface/result.json": "a1552ec54018e05398a9a6b71f190526ddf9b02a224020dd89567f024800e23c"
+        },
+        "admitted": 178,
+        "supported": 178,
+        "runs": 7,
+        "pairs": 171,
+        "measured": 165,
+        "reused_measurement": true,
+        "source_sha256": "d31391e4ac03c9641f016f7ed57fdea1fa64904493bf9e57607983e368f8724d",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "d31391e4ac03c9641f016f7ed57fdea1fa64904493bf9e57607983e368f8724d",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.874500000310082,
+        "objective": -15.652737622944361,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 2500.0,
+            "hi_ms": 3312.5,
+            "timestamp_ms": 2906.25,
+            "anchors": [
+              121,
+              162
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 2875.0,
+            "hi_ms": 2937.5,
+            "timestamp_ms": 2906.25,
+            "anchors": [
+              154,
+              155
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 25,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-01/positive/case.json",
+      "sha256": "87ad06b647e1ad8b521fb7043080401bd235cedf1196d7eb309702cb5e00bfa5"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "census": {
+        "worker_files": {
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/inside.npz": "8ce2f1e17cf8b3909b96ff56ce8759872db3e4f44efaddf2e87f059dbc992631",
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/outside.npz": "3b6ee94bafe1658fdaba1d57b052dfd2dd9e07dedd78e13356ea9f8be5c77c59",
+          "pipeline/passage/experiment/transfer_feasibility/output/surface-height-capacity-v1/measure/continuation-03/positive/surface/result.json": "6559e4708a3f3dc43ea5f751c9daec5ac916484418b743f99c1b3d4a2d336205"
+        },
+        "admitted": 154,
+        "supported": 154,
+        "runs": 6,
+        "pairs": 148,
+        "measured": 147,
+        "reused_measurement": true,
+        "source_sha256": "988e046d60635c41224b50a8245e6924c1115363aba923d633e0ee24103013d6",
+        "observation_binding": {
+          "batch": 16,
+          "cuda": "13.0",
+          "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+          "opencv": "5.0.0",
+          "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+          "settings": {
+            "classes": [
+              0
+            ],
+            "conf": 0.25,
+            "device": 0,
+            "imgsz": 640,
+            "iou": 0.7,
+            "stream": false,
+            "verbose": false
+          },
+          "source_sha256": "988e046d60635c41224b50a8245e6924c1115363aba923d633e0ee24103013d6",
+          "torch": "2.14.1+cu130",
+          "ultralytics": "8.4.173"
+        }
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.5417981859226515,
+        "objective": 35.54309827202397,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "exit",
+            "lo_ms": 2125.0,
+            "hi_ms": 3687.5,
+            "timestamp_ms": 2906.25,
+            "anchors": [
+              106,
+              148
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 2437.5,
+            "hi_ms": 3375.0,
+            "timestamp_ms": 2906.25,
+            "anchors": [
+              116,
+              142
+            ]
+          }
+        ]
+      },
+      "target_supported": true,
+      "unresolved": 0,
+      "paths": 13,
+      "checkpoint": "pipeline/passage/experiment/transfer_feasibility/output/correlated-external-dense-v1/continuation-03/positive/case.json",
+      "sha256": "3187d03d74be04b9951d632343f32dff614fe453f8d306b5caabbd57caf931fb"
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "case_solves": 6,
+    "reused_measurements": 5,
+    "new_source_measurements": 1,
+    "unresolved_paths": 0
+  },
+  "reason": "Fixed pooled training calibration qualifies all six consumed external dense scenes with correct complete partitions,8/0/0 both scores, zero negative FP and minimum certified margin .215099. Recovers the earlier missing counterflow exit; the second counterflow qualifies with new original no-RGB surface replay. Five earlier measurements reused with exact reconstructed depth interval parity. No external calibration or real evaluation. Exact height, physical side, canonical admission and run membership remain privileged.",
+  "next_action": "Qualify genuine turning returns, moving retreats and continuous occupied negatives; inspect existing curved-return and turn-feasibility failures rather than repeat simulator attempts. Preserve this observed-only correlated model and training calibration as the dense privileged control. Prioritize training-only observable body/root/height evidence and progressive admission/side/run privilege removal, evaluate settled events and complete partitions. Require independent settled synthetic comparison with P065 before frozen real transfer.",
+  "limits": "Consumed external dense synthetic diagnostic, exact height, physical side, canonical admission and run membership privileged. No fresh validation or real improvement claim; no production change."
+}
