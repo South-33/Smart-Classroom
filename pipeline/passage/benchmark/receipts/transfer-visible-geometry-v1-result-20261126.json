@@ -1,0 +1,1685 @@
+{
+  "kind": "passage_visible_geometry_v1_result",
+  "date": "2026-11-26",
+  "decision": "visible_geometry_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-visible-geometry-v1-matching-freeze-20261126.json",
+  "freeze_sha256": "5318ac5baa1c3a93510be56213e71640a245781771a995a3201c1f30c7dc02c9",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/result.json",
+  "result_sha256": "ba60d9e075aaa356dd7e4caa65f3cb3e139d97199f756556e344cd41a2904a74",
+  "helper_revision": "532888c82cc6b5aa198564890deb9917664202f6",
+  "helper_sha256": "1147f484bdac6ff17c2696c00425105882352af3f1209e7e6b49d93dab0af199",
+  "bound_files": 188,
+  "scope": "All12 consumed dense continuation scenes/four layouts,2072 native16 camera frames,16 crossings. Two known occupied-negative missing-history gaps plus complete close/counterflow controls; no real data or learning.",
+  "summary": {
+    "original": {
+      "all": {
+        "anonymous": {
+          "matched": 15,
+          "maximum_all": 39,
+          "extra_all": 24,
+          "paths": 125
+        },
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5,
+          "paths": 71
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 40,
+          "extra_all": 25,
+          "paths": 115
+        },
+        "rows": 2544,
+        "links": {
+          "125": {
+            "desired": 2381,
+            "desired_accepted": 2337,
+            "same": 4615,
+            "unknown": 186,
+            "different": 60,
+            "desired_with_wrong_competitor": 120,
+            "desired_missing_clock": 19
+          },
+          "300": {
+            "desired": 2386,
+            "desired_accepted": 2341,
+            "same": 8839,
+            "unknown": 390,
+            "different": 184,
+            "desired_with_wrong_competitor": 258,
+            "desired_missing_clock": 14
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 17
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 17
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "anonymous": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6,
+          "paths": 21
+        },
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 6,
+          "extra_all": 6,
+          "paths": 25
+        },
+        "rows": 1169,
+        "links": {
+          "125": {
+            "desired": 1094,
+            "desired_accepted": 1092,
+            "same": 2153,
+            "unknown": 157,
+            "different": 10,
+            "desired_with_wrong_competitor": 44,
+            "desired_missing_clock": 11
+          },
+          "300": {
+            "desired": 1097,
+            "desired_accepted": 1095,
+            "same": 4200,
+            "unknown": 340,
+            "different": 22,
+            "desired_with_wrong_competitor": 98,
+            "desired_missing_clock": 8
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "anonymous": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6,
+          "paths": 53
+        },
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0,
+          "paths": 25
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6,
+          "paths": 46
+        },
+        "rows": 704,
+        "links": {
+          "125": {
+            "desired": 658,
+            "desired_accepted": 637,
+            "same": 1263,
+            "different": 47,
+            "desired_with_wrong_competitor": 66,
+            "desired_missing_clock": 5,
+            "unknown": 18
+          },
+          "300": {
+            "desired": 660,
+            "desired_accepted": 638,
+            "same": 2377,
+            "different": 152,
+            "desired_with_wrong_competitor": 138,
+            "desired_missing_clock": 3,
+            "unknown": 30
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "anonymous": {
+          "matched": 7,
+          "maximum_all": 19,
+          "extra_all": 12,
+          "paths": 51
+        },
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 20,
+          "extra_all": 13,
+          "paths": 44
+        },
+        "rows": 671,
+        "links": {
+          "125": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 1199,
+            "desired_with_wrong_competitor": 10,
+            "desired_missing_clock": 3,
+            "unknown": 11,
+            "different": 3
+          },
+          "300": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 2262,
+            "desired_with_wrong_competitor": 22,
+            "desired_missing_clock": 3,
+            "unknown": 20,
+            "different": 10
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            82
+          ],
+          "max_gap_ms": 812.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            59
+          ],
+          "max_gap_ms": 937.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        }
+      ],
+      "retains_truths": true
+    },
+    "tight": {
+      "all": {
+        "anonymous": {
+          "matched": 15,
+          "maximum_all": 38,
+          "extra_all": 23,
+          "paths": 123
+        },
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5,
+          "paths": 71
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 39,
+          "extra_all": 24,
+          "paths": 114
+        },
+        "rows": 2544,
+        "links": {
+          "125": {
+            "desired": 2381,
+            "desired_accepted": 2338,
+            "same": 4609,
+            "unknown": 177,
+            "different": 65,
+            "desired_with_wrong_competitor": 122,
+            "desired_missing_clock": 19
+          },
+          "300": {
+            "desired": 2386,
+            "desired_accepted": 2342,
+            "same": 8830,
+            "unknown": 370,
+            "different": 184,
+            "desired_with_wrong_competitor": 254,
+            "desired_missing_clock": 14
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 14,
+            "maximum_all": 17
+          },
+          "all_300": {
+            "matched": 14,
+            "maximum_all": 17
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "anonymous": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 20
+        },
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 24
+        },
+        "rows": 1169,
+        "links": {
+          "125": {
+            "desired": 1094,
+            "desired_accepted": 1093,
+            "same": 2152,
+            "unknown": 147,
+            "different": 13,
+            "desired_with_wrong_competitor": 45,
+            "desired_missing_clock": 11
+          },
+          "300": {
+            "desired": 1097,
+            "desired_accepted": 1096,
+            "same": 4202,
+            "unknown": 320,
+            "different": 24,
+            "desired_with_wrong_competitor": 97,
+            "desired_missing_clock": 8
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 2
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "anonymous": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6,
+          "paths": 53
+        },
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0,
+          "paths": 25
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6,
+          "paths": 46
+        },
+        "rows": 704,
+        "links": {
+          "125": {
+            "desired": 658,
+            "desired_accepted": 637,
+            "same": 1259,
+            "different": 49,
+            "desired_with_wrong_competitor": 67,
+            "desired_missing_clock": 5,
+            "unknown": 18
+          },
+          "300": {
+            "desired": 660,
+            "desired_accepted": 638,
+            "same": 2368,
+            "different": 150,
+            "desired_with_wrong_competitor": 135,
+            "desired_missing_clock": 3,
+            "unknown": 30
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "anonymous": {
+          "matched": 7,
+          "maximum_all": 19,
+          "extra_all": 12,
+          "paths": 50
+        },
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 20,
+          "extra_all": 13,
+          "paths": 44
+        },
+        "rows": 671,
+        "links": {
+          "125": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 1198,
+            "desired_with_wrong_competitor": 10,
+            "desired_missing_clock": 3,
+            "unknown": 12,
+            "different": 3
+          },
+          "300": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 2260,
+            "desired_with_wrong_competitor": 22,
+            "desired_missing_clock": 3,
+            "unknown": 20,
+            "different": 10
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 6,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 6,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            82
+          ],
+          "max_gap_ms": 812.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            59
+          ],
+          "max_gap_ms": 937.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        }
+      ],
+      "retains_truths": true
+    },
+    "credited_tight": {
+      "all": {
+        "anonymous": {
+          "matched": 15,
+          "maximum_all": 36,
+          "extra_all": 21,
+          "paths": 105
+        },
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5,
+          "paths": 71
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 39,
+          "extra_all": 24,
+          "paths": 114
+        },
+        "rows": 2452,
+        "links": {
+          "125": {
+            "desired": 2381,
+            "desired_accepted": 2338,
+            "same": 4537,
+            "different": 56,
+            "desired_with_wrong_competitor": 64,
+            "desired_missing_clock": 19
+          },
+          "300": {
+            "desired": 2386,
+            "desired_accepted": 2342,
+            "same": 8701,
+            "different": 163,
+            "desired_with_wrong_competitor": 132,
+            "desired_missing_clock": 14
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 19
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 19
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "anonymous": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 21
+        },
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 24
+        },
+        "rows": 1117,
+        "links": {
+          "125": {
+            "desired": 1094,
+            "desired_accepted": 1093,
+            "same": 2142,
+            "different": 8,
+            "desired_with_wrong_competitor": 9,
+            "desired_missing_clock": 11
+          },
+          "300": {
+            "desired": 1097,
+            "desired_accepted": 1096,
+            "same": 4182,
+            "different": 15,
+            "desired_with_wrong_competitor": 12,
+            "desired_missing_clock": 8
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 4
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 4
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "anonymous": {
+          "matched": 8,
+          "maximum_all": 13,
+          "extra_all": 5,
+          "paths": 42
+        },
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0,
+          "paths": 25
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 14,
+          "extra_all": 6,
+          "paths": 46
+        },
+        "rows": 683,
+        "links": {
+          "125": {
+            "desired": 658,
+            "desired_accepted": 637,
+            "same": 1226,
+            "different": 45,
+            "desired_with_wrong_competitor": 53,
+            "desired_missing_clock": 5
+          },
+          "300": {
+            "desired": 660,
+            "desired_accepted": 638,
+            "same": 2308,
+            "different": 138,
+            "desired_with_wrong_competitor": 114,
+            "desired_missing_clock": 3
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "anonymous": {
+          "matched": 7,
+          "maximum_all": 18,
+          "extra_all": 11,
+          "paths": 42
+        },
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 20,
+          "extra_all": 13,
+          "paths": 44
+        },
+        "rows": 652,
+        "links": {
+          "125": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 1169,
+            "desired_with_wrong_competitor": 2,
+            "desired_missing_clock": 3,
+            "different": 3
+          },
+          "300": {
+            "desired": 629,
+            "desired_accepted": 608,
+            "same": 2211,
+            "desired_with_wrong_competitor": 6,
+            "desired_missing_clock": 3,
+            "different": 10
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            82
+          ],
+          "max_gap_ms": 812.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            59
+          ],
+          "max_gap_ms": 937.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        }
+      ],
+      "retains_truths": true
+    },
+    "credited_exact": {
+      "all": {
+        "anonymous": {
+          "matched": 15,
+          "maximum_all": 34,
+          "extra_all": 19,
+          "paths": 98
+        },
+        "short": {
+          "matched": 15,
+          "maximum_all": 20,
+          "extra_all": 5,
+          "paths": 71
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 36,
+          "extra_all": 21,
+          "paths": 103
+        },
+        "rows": 2452,
+        "links": {
+          "125": {
+            "desired": 2381,
+            "desired_accepted": 2349,
+            "same": 4562,
+            "different": 117,
+            "desired_with_wrong_competitor": 117,
+            "desired_missing_clock": 19
+          },
+          "300": {
+            "desired": 2386,
+            "desired_accepted": 2352,
+            "same": 8771,
+            "different": 264,
+            "desired_with_wrong_competitor": 163,
+            "desired_missing_clock": 14
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 15,
+            "maximum_all": 19
+          },
+          "all_300": {
+            "matched": 15,
+            "maximum_all": 19
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "anonymous": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 21
+        },
+        "short": {
+          "matched": 0,
+          "maximum_all": 4,
+          "extra_all": 4,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 5,
+          "extra_all": 5,
+          "paths": 24
+        },
+        "rows": 1117,
+        "links": {
+          "125": {
+            "desired": 1094,
+            "desired_accepted": 1093,
+            "same": 2144,
+            "different": 31,
+            "desired_with_wrong_competitor": 25,
+            "desired_missing_clock": 11
+          },
+          "300": {
+            "desired": 1097,
+            "desired_accepted": 1096,
+            "same": 4187,
+            "different": 53,
+            "desired_with_wrong_competitor": 31,
+            "desired_missing_clock": 8
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 4
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 4
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "anonymous": {
+          "matched": 8,
+          "maximum_all": 12,
+          "extra_all": 4,
+          "paths": 37
+        },
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0,
+          "paths": 25
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 12,
+          "extra_all": 4,
+          "paths": 38
+        },
+        "rows": 683,
+        "links": {
+          "125": {
+            "desired": 658,
+            "desired_accepted": 645,
+            "same": 1241,
+            "different": 83,
+            "desired_with_wrong_competitor": 90,
+            "desired_missing_clock": 5
+          },
+          "300": {
+            "desired": 660,
+            "desired_accepted": 645,
+            "same": 2354,
+            "different": 201,
+            "desired_with_wrong_competitor": 126,
+            "desired_missing_clock": 3
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 8,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "anonymous": {
+          "matched": 7,
+          "maximum_all": 17,
+          "extra_all": 10,
+          "paths": 40
+        },
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1,
+          "paths": 23
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 19,
+          "extra_all": 12,
+          "paths": 41
+        },
+        "rows": 652,
+        "links": {
+          "125": {
+            "desired": 629,
+            "desired_accepted": 611,
+            "same": 1177,
+            "desired_with_wrong_competitor": 2,
+            "desired_missing_clock": 3,
+            "different": 3
+          },
+          "300": {
+            "desired": 629,
+            "desired_accepted": 611,
+            "same": 2230,
+            "desired_with_wrong_competitor": 6,
+            "desired_missing_clock": 3,
+            "different": 10
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 7
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            82
+          ],
+          "max_gap_ms": 812.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            59
+          ],
+          "max_gap_ms": 937.5,
+          "short_connected": false,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": false,
+              "any_route": false
+            },
+            "300": {
+              "pure_route": false,
+              "any_route": false
+            }
+          }
+        }
+      ],
+      "retains_truths": true
+    },
+    "visible_exact": {
+      "all": {
+        "anonymous": {
+          "matched": 15,
+          "maximum_all": 39,
+          "extra_all": 24,
+          "paths": 136
+        },
+        "short": {
+          "matched": 15,
+          "maximum_all": 16,
+          "extra_all": 1,
+          "paths": 60
+        },
+        "geometric_short": {
+          "matched": 15,
+          "maximum_all": 39,
+          "extra_all": 24,
+          "paths": 138
+        },
+        "rows": 2629,
+        "links": {
+          "125": {
+            "desired": 2569,
+            "desired_accepted": 2491,
+            "same": 4870,
+            "different": 232,
+            "desired_with_wrong_competitor": 190,
+            "desired_missing_clock": 8
+          },
+          "300": {
+            "desired": 2575,
+            "desired_accepted": 2491,
+            "same": 9387,
+            "different": 512,
+            "desired_with_wrong_competitor": 251,
+            "desired_missing_clock": 2
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 14,
+            "maximum_all": 16
+          },
+          "all_300": {
+            "matched": 14,
+            "maximum_all": 16
+          },
+          "exact_history": {
+            "matched": 15,
+            "maximum_all": 16
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 15,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "negative": {
+        "anonymous": {
+          "matched": 0,
+          "maximum_all": 1,
+          "extra_all": 1,
+          "paths": 22
+        },
+        "short": {
+          "matched": 0,
+          "maximum_all": 0,
+          "extra_all": 0,
+          "paths": 12
+        },
+        "geometric_short": {
+          "matched": 0,
+          "maximum_all": 1,
+          "extra_all": 1,
+          "paths": 22
+        },
+        "rows": 1225,
+        "links": {
+          "125": {
+            "desired": 1213,
+            "desired_accepted": 1203,
+            "same": 2387,
+            "different": 140,
+            "desired_with_wrong_competitor": 93,
+            "desired_missing_clock": 0
+          },
+          "300": {
+            "desired": 1213,
+            "desired_accepted": 1203,
+            "same": 4703,
+            "different": 290,
+            "desired_with_wrong_competitor": 115,
+            "desired_missing_clock": 0
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "all_300": {
+            "matched": 0,
+            "maximum_all": 0
+          },
+          "exact_history": {
+            "matched": 0,
+            "maximum_all": 0
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "positive": {
+        "anonymous": {
+          "matched": 8,
+          "maximum_all": 16,
+          "extra_all": 8,
+          "paths": 50
+        },
+        "short": {
+          "matched": 8,
+          "maximum_all": 8,
+          "extra_all": 0,
+          "paths": 24
+        },
+        "geometric_short": {
+          "matched": 8,
+          "maximum_all": 16,
+          "extra_all": 8,
+          "paths": 52
+        },
+        "rows": 708,
+        "links": {
+          "125": {
+            "desired": 684,
+            "desired_accepted": 656,
+            "same": 1271,
+            "different": 87,
+            "desired_with_wrong_competitor": 92,
+            "desired_missing_clock": 4
+          },
+          "300": {
+            "desired": 688,
+            "desired_accepted": 656,
+            "different": 207,
+            "same": 2405,
+            "desired_with_wrong_competitor": 127,
+            "desired_missing_clock": 0
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 8,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "counterflow": {
+        "anonymous": {
+          "matched": 7,
+          "maximum_all": 22,
+          "extra_all": 15,
+          "paths": 64
+        },
+        "short": {
+          "matched": 7,
+          "maximum_all": 8,
+          "extra_all": 1,
+          "paths": 24
+        },
+        "geometric_short": {
+          "matched": 7,
+          "maximum_all": 22,
+          "extra_all": 15,
+          "paths": 64
+        },
+        "rows": 696,
+        "links": {
+          "125": {
+            "desired": 672,
+            "desired_accepted": 632,
+            "same": 1212,
+            "desired_with_wrong_competitor": 5,
+            "desired_missing_clock": 4,
+            "different": 5
+          },
+          "300": {
+            "desired": 674,
+            "desired_accepted": 632,
+            "same": 2279,
+            "desired_with_wrong_competitor": 9,
+            "desired_missing_clock": 2,
+            "different": 15
+          }
+        },
+        "history": {
+          "all_125": {
+            "matched": 7,
+            "maximum_all": 8
+          },
+          "all_300": {
+            "matched": 7,
+            "maximum_all": 8
+          },
+          "exact_history": {
+            "matched": 7,
+            "maximum_all": 8
+          }
+        },
+        "controls": {
+          "credited_role": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "credited_root": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "gaps": [
+        {
+          "key": [
+            "continuation-00",
+            "negative"
+          ],
+          "ticks": [
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82
+          ],
+          "max_gap_ms": 62.5,
+          "short_connected": true,
+          "geometry_connected": true,
+          "routes": {
+            "125": {
+              "pure_route": true,
+              "any_route": true
+            },
+            "300": {
+              "pure_route": true,
+              "any_route": true
+            }
+          }
+        },
+        {
+          "key": [
+            "continuation-03",
+            "negative"
+          ],
+          "ticks": [
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59
+          ],
+          "max_gap_ms": 62.5,
+          "short_connected": true,
+          "geometry_connected": false,
+          "routes": {
+            "125": {
+              "pure_route": true,
+              "any_route": true
+            },
+            "300": {
+              "pure_route": true,
+              "any_route": true
+            }
+          }
+        }
+      ],
+      "retains_truths": true
+    }
+  },
+  "gate": {
+    "tight": {
+      "pure_gap_routes": false,
+      "preserve_crossings": true,
+      "negative_geometry": false,
+      "geometry_excess": false
+    },
+    "credited_tight": {
+      "pure_gap_routes": false,
+      "preserve_crossings": true,
+      "negative_geometry": false,
+      "geometry_excess": false
+    },
+    "credited_exact": {
+      "pure_gap_routes": false,
+      "preserve_crossings": true,
+      "negative_geometry": false,
+      "geometry_excess": true
+    },
+    "visible_exact": {
+      "pure_gap_routes": true,
+      "preserve_crossings": true,
+      "negative_geometry": true,
+      "geometry_excess": false
+    }
+  },
+  "passing": [],
+  "scene_checkpoint_sha256": {
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-00/negative.json": "5d28a7c6d4746ee55fb0dd12ef15b90a388e20e5c792ab0e8bd197e45a1852b8",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-01/negative.json": "c4813e1a6709b2ffac28d65ef2bdd02dc59fe50dc98309dfb1e4539e7cdefe72",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-02/negative.json": "9b3102f5a2f41b3b71ae68133425069a024ce9a196f3a98a625a148c87019cbf",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-03/negative.json": "676565d12d4c3e2258e62e66abfa4832224cb4fb85a375da4c7116107a2fb1e3",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-00/positive.json": "5c077c1011291b0874f50f6954d9915b8a422b63fda06d597cbce5850a17973b",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-00/counterflow.json": "34e8d893d10251dea0f7b1ed4b15c2085c9114f2f7b6ca3f1cf4965a600c0de6",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-01/positive.json": "d1e140a884deba4815dabad486cb7dbc9dd452281a28962ca12f531ad3d17333",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-01/counterflow.json": "965ee8fbba8e3075d54e3e7a64478733ff09a04902ff77349811d25c3ae4c46e",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-02/positive.json": "ad312bde42d133ce70031b29848b18c446d4a402d184947d91d926ffeb07fab9",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-02/counterflow.json": "db786b693420e79eec58d159b813164e95d01cd8a2d59d928191a32035662fb7",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-03/positive.json": "f8f3b08d69a106755291072232958b4b3ab2b23359c6cf43c67cc6020d59b917",
+    "pipeline/passage/experiment/transfer_feasibility/output/visible-geometry-v1-matching/scenes/continuation-03/counterflow.json": "5d3abcbf58a32ff393c7f444a2797c53e60e0a45efb16b980eb785640ebcca97"
+  },
+  "aborted_runs": [
+    {
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-visible-geometry-v1-freeze-20261126.json",
+      "freeze_sha256": "f54a722412db77827fcf8802f84d2b8917b4fbca47322f0fc25b8c01382e6e20",
+      "revision": "ab416258",
+      "reason": "Anonymous full set recurrence exceeded 100000 states at scene10; nine complete original scenes."
+    },
+    {
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-visible-geometry-v1-retry-freeze-20261126.json",
+      "freeze_sha256": "20085691f5f9551b6f728a758672afa9e21a65e978bd36b271196d0b2a7e1625",
+      "revision": "11d103f3",
+      "reason": "Generic maximum-clique search exceeded 1000000 states at scene10 anonymous capacity; first-scene five-arm parity passed."
+    },
+    {
+      "freeze_path": "pipeline/passage/benchmark/receipts/transfer-visible-geometry-v1-primary-freeze-20261126.json",
+      "freeze_sha256": "2406390748074cd8ebe80f1665c5d7be81df7dcadaad796b6c2af6beef8c82b8",
+      "revision": "b4eb0122",
+      "reason": "Omitting secondary anonymous capacity still hit 100000-state geometric partition recurrence at scene10; first-scene all primary metrics matched."
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 5,
+    "checkpoints": 12,
+    "original_all_arm_parity_scenes": 9,
+    "original_event_parity_scenes": 12,
+    "matching_max_states": 15,
+    "anonymous_and_primary_complete": true
+  },
+  "reason": "Original/tight/credited tight/credited exact/all visible exact geometric capacity15/40,15/39,15/39,15/36,15/39; negative maximum6/5/5/5/1; all visible exact both pure routes and 62.5ms gap clocks, one consecutive chain still broken. Short capacity15/20 in first four and15/16 all visible. Desired geometric125 links2337/2381 ->2491/2569 with all exact, accepted different-owner60 ->232, desired accepted links with wrong competitor120 ->190. Anonymous maximum39/38/36/34/39; all125 history matched15/14/15/15/14 and max17/17/19/19/16. Exact visible masks improve occupied-negative geometry but add excess positive/counterflow opportunities and lose one truth under history filtering. Role15/1/1 and root16/0/0 unchanged. None clears all gates. Do not treat a pure route as a selected route, improve whole-mask segmentation alone or use hard history veto. Path-slot matching and anchor conflict branching complete all capacity metrics, exact parity on original nine scenes; max15 search states.",
+  "next_action": "Qualify a different same-camera local visible-surface temporal measurement, using a privileged renderer surface correspondence control before learning. Measure whether actual common material/part support spans the deciding occlusions and whether competing owner/null explanations can be separated, on all dense negatives and close/counterflow. Contrast with exact visible masks and original detector rows. Previous generic DIS/persistent points/SAM2 and independent coefficient fits rejected; no repeating those or wider geometry thresholds. If physical material overlap itself cannot supply useful event capacity, pivot to joint episode/physical-side evidence without requiring a continuous same-owner path. Genuine returns and continuous negative settlement, independent settled synthetic P065 then frozen real required.",
+  "limits": "Privileged synthetic diagnostics, including truth-selected same-support arms, not deployable predictions. All-visible exact includes tiny visible surfaces; extra opportunities are capacity not settled FP. Finite existing graph cost/horizon, no proof against all temporal geometry. No fresh validation, training or real comparison. Matching solver requires disjoint paths and original tagged resources, checks each witness; maximum cardinality only, no set count or probability claim."
+}
