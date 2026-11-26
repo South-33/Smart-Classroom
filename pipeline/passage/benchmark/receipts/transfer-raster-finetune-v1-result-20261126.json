@@ -1,0 +1,719 @@
+{
+  "kind": "passage_raster_finetune_v1_result",
+  "date": "2026-11-26",
+  "decision": "raster_finetune_reject",
+  "reason": "Matched polygon and exact raster fine-tunes each complete256 finite BF16 optimizer updates (4 epochs), same original weights/order/1012 synthetic training images across18 scenes/six layouts, 998 polygon and1013 exact raster targets per epoch. Held12 scenes/four disjoint consumed layouts,1816 frames/1817 truth instances. Original/polygon/raster distinct matched1751/1758/1764; small multi-visible16..399px211/218/218 of251 (miss40/33/33); large1492/1490/1493 of1504; tiny0/0/2 of11. Unmatched54/78/72, duplicates13/20/25, merges28/28/33, empty false masks0/0/0. Dense negative distinct525/534/538 of567, small multi125/131/131 of153, unmatched18/24/21. Raster passes large retention and empty gates only. Neither arm earns transfer. Equal small multi-person gain suggests more dense training exposure rather than a material incremental benefit of exact labels under this fixed budget. No general claim that raster supervision cannot help.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-raster-finetune-v1-freeze-20261126.json",
+  "freeze_sha256": "2a073ddad09bef2840507e9a9215eed077c01decf89d4023d6d211ed33bade22",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/result.json",
+  "result_sha256": "0fade3244f04041cd46c8745f63b3f168ca931ad08e4766a05d8300bbf29d200",
+  "helper_revision": "317a338aca2c8f950498d279837db417c05267de",
+  "helper_sha256": "2f38067b7729efdcce51b62076d0c50a57348f643efdb5733e306cffb1760ce1",
+  "cohort": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "model": "pipeline/passage/experiment/synthetic_instance_finetune/output/train-v1/best.pt",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "preflight": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/preflight-bf16.json",
+    "sha256": "e1bd0c44796d2a34877229477546168e2a526fb9818c5c80ea04ed68e973467a",
+    "report": {
+      "polygon": {
+        "steps": [
+          {
+            "loss": 2.5357367992401123,
+            "grad": 41.93983840942383
+          },
+          {
+            "loss": 1.9119479656219482,
+            "grad": 15.569893836975098
+          },
+          {
+            "loss": 1.4993116855621338,
+            "grad": 6.158626079559326
+          },
+          {
+            "loss": 1.3022862672805786,
+            "grad": 5.823101997375488
+          }
+        ],
+        "seconds": 4.38235599998734,
+        "peak_allocated_gib": 2.82069730758667,
+        "checkpoint_load_predict_ok": true
+      },
+      "raster": {
+        "steps": [
+          {
+            "loss": 4.026191711425781,
+            "grad": 57.42214584350586
+          },
+          {
+            "loss": 2.6035077571868896,
+            "grad": 21.933443069458008
+          },
+          {
+            "loss": 2.266472101211548,
+            "grad": 15.479764938354492
+          },
+          {
+            "loss": 1.9390604496002197,
+            "grad": 7.6889801025390625
+          }
+        ],
+        "seconds": 1.4484097999811638,
+        "peak_allocated_gib": 3.383103847503662,
+        "checkpoint_load_predict_ok": true
+      },
+      "train_frames": 1012,
+      "train_scenes": 18,
+      "held_scenes": 12,
+      "original_capture_parity": true,
+      "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+      "method": "Disposable four BF16 optimizer steps each on 16 train-only frames; identical initial weights; no retained trained state. Original capture exact parity on full training scene.",
+      "initial_attempt": "FP16 scaler skipped initial updates, nonfinite gradient values prevented strict JSON publication; replaced by BF16 before seal."
+    }
+  },
+  "train_counts": {
+    "polygon_instances": 998,
+    "raster_instances": 1013,
+    "frames": 1012
+  },
+  "training": {
+    "polygon": {
+      "freeze_sha256": "2a073ddad09bef2840507e9a9215eed077c01decf89d4023d6d211ed33bade22",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/polygon.pt",
+      "model_sha256": "59335849833f37ac8534939d71a8c0cacd1c96aedf8bc6d6709f7716a179a002",
+      "steps": 256,
+      "seconds": 70.8299868000031,
+      "history": [
+        {
+          "epoch": 1,
+          "mean_loss": 1.1861951109021902,
+          "mean_grad": 8.093507535755634
+        },
+        {
+          "epoch": 2,
+          "mean_loss": 1.007315936498344,
+          "mean_grad": 6.428549189120531
+        },
+        {
+          "epoch": 3,
+          "mean_loss": 0.8468232546001673,
+          "mean_grad": 6.303502045571804
+        },
+        {
+          "epoch": 4,
+          "mean_loss": 0.7683481080457568,
+          "mean_grad": 7.678528007119894
+        }
+      ]
+    },
+    "raster": {
+      "freeze_sha256": "2a073ddad09bef2840507e9a9215eed077c01decf89d4023d6d211ed33bade22",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/raster.pt",
+      "model_sha256": "be53531d17ce2315a038799daf710700a9f11b2e826a73432a3e8a45af6fbe71",
+      "steps": 256,
+      "seconds": 78.86304369999561,
+      "history": [
+        {
+          "epoch": 1,
+          "mean_loss": 1.0367329586297274,
+          "mean_grad": 10.251808870583773
+        },
+        {
+          "epoch": 2,
+          "mean_loss": 0.762177019380033,
+          "mean_grad": 6.317456856369972
+        },
+        {
+          "epoch": 3,
+          "mean_loss": 0.6059007872827351,
+          "mean_grad": 8.79437350295484
+        },
+        {
+          "epoch": 4,
+          "mean_loss": 0.531371015124023,
+          "mean_grad": 8.86889274790883
+        }
+      ]
+    }
+  },
+  "train_keys": [
+    [
+      "straight-00",
+      "positive"
+    ],
+    [
+      "straight-00",
+      "mixed"
+    ],
+    [
+      "straight-00",
+      "negative"
+    ],
+    [
+      "straight-02",
+      "positive"
+    ],
+    [
+      "straight-02",
+      "mixed"
+    ],
+    [
+      "straight-02",
+      "negative"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-15",
+      "positive"
+    ],
+    [
+      "train-15",
+      "retreat"
+    ],
+    [
+      "train-15",
+      "counterflow"
+    ],
+    [
+      "continuation-00",
+      "negative"
+    ],
+    [
+      "continuation-02",
+      "negative"
+    ],
+    [
+      "continuation-00",
+      "positive"
+    ],
+    [
+      "continuation-00",
+      "counterflow"
+    ],
+    [
+      "continuation-02",
+      "positive"
+    ],
+    [
+      "continuation-02",
+      "counterflow"
+    ]
+  ],
+  "held_keys": [
+    [
+      "straight-01",
+      "positive"
+    ],
+    [
+      "straight-01",
+      "mixed"
+    ],
+    [
+      "straight-01",
+      "negative"
+    ],
+    [
+      "straight-03",
+      "positive"
+    ],
+    [
+      "straight-03",
+      "mixed"
+    ],
+    [
+      "straight-03",
+      "negative"
+    ],
+    [
+      "continuation-01",
+      "negative"
+    ],
+    [
+      "continuation-03",
+      "negative"
+    ],
+    [
+      "continuation-01",
+      "positive"
+    ],
+    [
+      "continuation-01",
+      "counterflow"
+    ],
+    [
+      "continuation-03",
+      "positive"
+    ],
+    [
+      "continuation-03",
+      "counterflow"
+    ]
+  ],
+  "summary": {
+    "all": {
+      "control": {
+        "visible": 1817,
+        "matched": 1751,
+        "predicted": 1805,
+        "unmatched": 54,
+        "duplicates": 13,
+        "merges": 28,
+        "impure": 23,
+        "empty_fp": 0,
+        "large_truth": 1504,
+        "large_matched": 1492,
+        "small16_truth": 302,
+        "small16_matched": 259,
+        "multi_small16_truth": 251,
+        "multi_small16_matched": 211,
+        "tiny_truth": 11,
+        "tiny_matched": 0
+      },
+      "polygon": {
+        "visible": 1817,
+        "matched": 1758,
+        "predicted": 1836,
+        "unmatched": 78,
+        "duplicates": 20,
+        "merges": 28,
+        "impure": 21,
+        "empty_fp": 0,
+        "large_truth": 1504,
+        "large_matched": 1490,
+        "small16_truth": 302,
+        "small16_matched": 268,
+        "multi_small16_truth": 251,
+        "multi_small16_matched": 218,
+        "tiny_truth": 11,
+        "tiny_matched": 0
+      },
+      "raster": {
+        "visible": 1817,
+        "matched": 1764,
+        "predicted": 1836,
+        "unmatched": 72,
+        "duplicates": 25,
+        "merges": 33,
+        "impure": 23,
+        "empty_fp": 0,
+        "large_truth": 1504,
+        "large_matched": 1493,
+        "small16_truth": 302,
+        "small16_matched": 269,
+        "multi_small16_truth": 251,
+        "multi_small16_matched": 218,
+        "tiny_truth": 11,
+        "tiny_matched": 2
+      }
+    },
+    "dense": {
+      "control": {
+        "visible": 1245,
+        "matched": 1185,
+        "predicted": 1225,
+        "unmatched": 40,
+        "duplicates": 11,
+        "merges": 28,
+        "impure": 22,
+        "empty_fp": 0,
+        "large_truth": 956,
+        "large_matched": 944,
+        "small16_truth": 281,
+        "small16_matched": 241,
+        "multi_small16_truth": 249,
+        "multi_small16_matched": 209,
+        "tiny_truth": 8,
+        "tiny_matched": 0
+      },
+      "polygon": {
+        "visible": 1245,
+        "matched": 1194,
+        "predicted": 1256,
+        "unmatched": 62,
+        "duplicates": 14,
+        "merges": 26,
+        "impure": 21,
+        "empty_fp": 0,
+        "large_truth": 956,
+        "large_matched": 946,
+        "small16_truth": 281,
+        "small16_matched": 248,
+        "multi_small16_truth": 249,
+        "multi_small16_matched": 216,
+        "tiny_truth": 8,
+        "tiny_matched": 0
+      },
+      "raster": {
+        "visible": 1245,
+        "matched": 1198,
+        "predicted": 1249,
+        "unmatched": 51,
+        "duplicates": 18,
+        "merges": 30,
+        "impure": 23,
+        "empty_fp": 0,
+        "large_truth": 956,
+        "large_matched": 948,
+        "small16_truth": 281,
+        "small16_matched": 249,
+        "multi_small16_truth": 249,
+        "multi_small16_matched": 217,
+        "tiny_truth": 8,
+        "tiny_matched": 1
+      }
+    },
+    "dense_negative": {
+      "control": {
+        "visible": 567,
+        "matched": 525,
+        "predicted": 543,
+        "unmatched": 18,
+        "duplicates": 0,
+        "merges": 20,
+        "impure": 18,
+        "empty_fp": 0,
+        "large_truth": 407,
+        "large_matched": 395,
+        "small16_truth": 158,
+        "small16_matched": 130,
+        "multi_small16_truth": 153,
+        "multi_small16_matched": 125,
+        "tiny_truth": 2,
+        "tiny_matched": 0
+      },
+      "polygon": {
+        "visible": 567,
+        "matched": 534,
+        "predicted": 558,
+        "unmatched": 24,
+        "duplicates": 0,
+        "merges": 16,
+        "impure": 20,
+        "empty_fp": 0,
+        "large_truth": 407,
+        "large_matched": 398,
+        "small16_truth": 158,
+        "small16_matched": 136,
+        "multi_small16_truth": 153,
+        "multi_small16_matched": 131,
+        "tiny_truth": 2,
+        "tiny_matched": 0
+      },
+      "raster": {
+        "visible": 567,
+        "matched": 538,
+        "predicted": 559,
+        "unmatched": 21,
+        "duplicates": 2,
+        "merges": 18,
+        "impure": 19,
+        "empty_fp": 0,
+        "large_truth": 407,
+        "large_matched": 401,
+        "small16_truth": 158,
+        "small16_matched": 136,
+        "multi_small16_truth": 153,
+        "multi_small16_matched": 131,
+        "tiny_truth": 2,
+        "tiny_matched": 1
+      }
+    }
+  },
+  "gate": {
+    "small_gain_control": false,
+    "small_gain_polygon": false,
+    "large_retention": true,
+    "unmatched": false,
+    "duplicates": false,
+    "merges": false,
+    "empty": true,
+    "dense_negative": false
+  },
+  "observation_caches": [
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/622ed56ecf45de90d6d33be92a9dcc95efcf6ef8d703dd9b8d26944fd091b718.npz",
+      "sha256": "1bf09959cb1b8a94885deccd916db6975a64fdb5f8ceb6ec879c00e202b624da"
+    },
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/31ea9d1a07ccdde710a2d1b9aa31eac033c70d94ecae8ee72bd6106c898a35e9.npz",
+      "sha256": "800d3cb978ddc141b04a2beb21f5b84257b5331cfc4ed03c781f01a851e2f38f"
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/30aeb3bd3c96277934fe5f19986584b521b7b44e1cdba7f0832b8408ed4174ae.npz",
+      "sha256": "7f68e18977029f6a9ab53bdec8d572215fa92f0c629263b2ae495668361b9fde"
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/1192cd917e907e030585e615c1245d9e849690577f87063f017e6a9a291de179.npz",
+      "sha256": "3c9f95b8bdb534066681a461da3efee7285bd27438c618100c9489a2885e8438"
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/56a69572a736ff3726e5f0127dc623b95880eb1cd980cc6dea0a2e3acc707906.npz",
+      "sha256": "10941f374e96dc07284761e43a1fdc658363419dce0c0feef2a4dfdf15445a09"
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/3f1221626cab95552173e6e74ae4a01119c62f04121e0b2ebe5a73bc70b64505.npz",
+      "sha256": "08bece4c2f1569c8fa509d37ccec08bf686f0093f5f4cfe6deb761e17315c8ad"
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/ca56ef71ce1322da0463faa2976d3cdf19c2dd742d851d34a2a55e9bd52bac08.npz",
+      "sha256": "19c37bf1205f2c0cf2ca9791cffa202804d6bef89787ad09edab60376c0ab97e"
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/d2912869ed52cea97bbfd2628c4ab05bfb938009673e74931614aad69c6a30de.npz",
+      "sha256": "fed92bcfddfe0e6c7e3ad38b9f3a736538eadbd5bedd7594da3647dd9fd4852c"
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/b1c33037f3d6e697cb9f38dd81486f79e51a779613242c82e8b9eaf6a4059a19.npz",
+      "sha256": "6710d2f2a845047f49393ab0480e4bc31c4c4496a68f0aa91aa2109eaa14d71e"
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/3fed01760bd724e1cf2c126e4af2440f78a30d32672451f70bebfb628be4bc13.npz",
+      "sha256": "65c3a0fe0cd3ca6a4acd4c0725c06e11763c83640ce71647de271df49d7415fc"
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/d8df2b753cb8d9b6aee29ae82d428b6a9b1720a00b50796d45b49bfc563aadf9.npz",
+      "sha256": "62b75706e0cd2e5535e7674ea92afa907279736964d47114383fcbb40b84296a"
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/28c7ae970ac19d6c5b164417963b2f6e25988a8920cac9fa5b2c0cf3ccdc0f86.npz",
+      "sha256": "e49f3b5a56d6398b8025133bba18f53d87f527da4ff124b252b399b8efed0f63"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/fcd1bebcdb028472d17274b2ed7dab3071fd056e759d421f403e8a927348c3bb.npz",
+      "sha256": "32d7b97e0c3d26fb11601e083b39f69e2bc52a0405cfee4853a603a52f7cad53"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/c981fd8ff224943e61bbe79d72ced504f5a4fd7dbcc1e1de3ec825db8136e803.npz",
+      "sha256": "7742ea336f4e1258d006d29c3ea4941067077effa48a7031a27a5d9f44ad6ff6"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/e24b4d6c070768b110a1caa8f224104f4f841cdbf7010991b094b44b85174270.npz",
+      "sha256": "76bf5785571de9a8f3c214828573337e524d0a5aa6723495339d8c4a95802a6b"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/854c430282ab0ffb62d3782dbacee4a6ad9a32bce57fa038fb47517b06f143b7.npz",
+      "sha256": "a00a6f84aeacbcc5f77e5b59357094099357b8eae1d0ee881a7a85ed5014c5d7"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/cedc641fed835a246ab596532dbc8dd348ce33c6bcf64380d18ac0ac2d14ca86.npz",
+      "sha256": "2018aa111e6026d9ab034e2974c06dc5c724bb005fd4578204b76cad89ebcfd1"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/94ee12deac090c818e2bcdb28418b7f6fb29a2b45e43d56cf2a16cb7c0e132b5.npz",
+      "sha256": "13249983a84f25f1e99418f41a19335eaca93ff2dd3bb5ebecc5a9c9b15aac01"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/bed3ea02c2cb15f0e16264157110412073abf3f746e6a861139bd721e33b8a82.npz",
+      "sha256": "dc3799af7ae8c4e0cd9794fa774920943b1d7f75c6973ac7dfcaaec8e074dcc2"
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/ba9d58cd1c7ad764e27dfe25f7eef0f07641c1d31b221cae965b8638972ada59.npz",
+      "sha256": "ca4a53673c6151e8273f623c42d5658ea993ab5bd0698cef3f9e8c8176a09eae"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/affa6d710aecc995e5092f691917286da6157412980a42d7d1f9a8708a89bd04.npz",
+      "sha256": "f2322c53f9956dc279fd7e357273717ac6a498ad8b87ddb01b926c142b9477db"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/12ef6886d81670f5be582ec6bdd93850ac0b237966cde9c8e33d48e0be2bc444.npz",
+      "sha256": "e4186be6e1db8027b2271a6ab60dc9936a1a3369a964f9eecfbcc54d27dc8938"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "polygon",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/2b5147131953b0d0c08dc8c4f180a343871746186f541f2325d12deb263a4d15.npz",
+      "sha256": "97479b86474228eec79d27b7025461a2832452124128fabfc84ffa4ef068a4cf"
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "arm": "raster",
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/observations/fa87d5ebe444f68269583e65eb37a7eeb4a796472c5d08c66fa6ac9e6e067226.npz",
+      "sha256": "6ae22cecca44cf1a7d5a05f685caf917a0161dd3360cfab06b018083707ad617"
+    }
+  ],
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/raster-finetune-v1/raw-candidate-diagnosis.json",
+    "sha256": "c7941e302d84bd594efcd322fdeb6e84cf111455eb8b2378ee34fef51a9a2904",
+    "method": "Post-result descriptive oracle on every held frame with an arm missing >=16 and <400 pixel instance in multi-person scene. For each arm query only its missed frames at conf=0 (same stock top-k/predictor and mask conversion), check high-confidence mask multiset parity, count pure IoU>=.5 raw candidates; no selection, cutoff sweep or new acceptance gate.",
+    "scoped_frames": 41,
+    "summary": {
+      "control": {
+        "frames": 40,
+        "high_parity": 32,
+        "raw_masks": 11326,
+        "high_masks": 54,
+        "normal_masks": 54,
+        "misses": 40,
+        "raw_support": 15,
+        "low_only": 15,
+        "high_support": 0,
+        "union_half": 33
+      },
+      "polygon": {
+        "frames": 33,
+        "high_parity": 27,
+        "raw_masks": 8388,
+        "high_masks": 49,
+        "normal_masks": 49,
+        "misses": 33,
+        "raw_support": 14,
+        "low_only": 14,
+        "high_support": 0,
+        "union_half": 30
+      },
+      "raster": {
+        "frames": 33,
+        "high_parity": 32,
+        "raw_masks": 8266,
+        "high_masks": 50,
+        "normal_masks": 50,
+        "misses": 33,
+        "raw_support": 10,
+        "low_only": 10,
+        "high_support": 0,
+        "union_half": 31
+      }
+    },
+    "interpretation": "41 held frames with a missing small multi-visible truth in >=1 arm. Query each arm only at its missed frames with stock top-k predictor conf=0; pure IoU>=.5 usable mask exists for15/40 control,14/33 polygon,10/33 raster misses; all below .25. Normal union covers >=half target in33/40,30/33,31/33. Remaining25/19/23 misses have no usable emitted mask even in expanded set; not merely confidence ranking. High confidence mask count agrees globally in each arm (54/49/50); exact high-mask multiset parity only32/40,27/33,32/33 frames because subset replay differs at pixel level; supported misses on exact-parity frames14/10/9. This is a descriptive candidate capacity probe, not exact raw head enumeration, oracle instance settlement, or new frozen threshold test. Top-k can omit candidates; no confidence sweep or acceptance change."
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 122,
+    "focused_tests": 2,
+    "train_scene_count": 18,
+    "held_scene_count": 12,
+    "model_hashes_rechecked": 2,
+    "observation_cache_hashes_rechecked": 24,
+    "scientific_run_valid": true
+  },
+  "next_action": "Test the competing architecture/assignment explanations directly. Freeze a visible-mask prototype capacity audit on the corrected consumed training scope, with exact visible boxes and fixed shared mask-prototype basis, oracle per-instance coefficient fitting on synthetic truth only, and matched ordinary candidate geometry/quality controls. Include all small multi-visible targets, larger and disconnected controls, not only failed frames. Quantify attainable pure mask IoU and preservation of separate co-visible instances versus predicted coefficients and box crop; use fixed optimization budget and report convergence/upper-bound caveat, prototype resolution and crop effects. If even privileged coefficients cannot represent occluded instances, change spatial mask basis/resolution or instance decoder (e.g. local query-conditioned dense ownership); if they can, investigate crowded candidate assignment, positive/negative and coefficient supervision, with explicit null/duplicate competition. Do not just lower confidence, repeat label-only fine-tune, or transfer either rejected checkpoint. Keep exact raster adapter and trained checkpoints/caches for comparisons. Independent qualified rapid returns and long continuous negative settlement, then settled synthetic P065 and frozen real comparison still required.",
+  "limits": "Four epochs, no augmentation, fixed learning rate, bundled raster change, one deterministic split and initialization; consumed synthetic held families are development only. Mask instance counts not settled passage TP/FP/FN; no real accuracy or production change. FP16 preflight skipped updates and failed strict JSON; BF16 replacement before freeze passed finite optimizer smoke; no scientific budget changed after seal."
+}
