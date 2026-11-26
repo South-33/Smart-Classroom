@@ -1,0 +1,564 @@
+{
+  "kind": "passage_native_continuation_graph_v1_result",
+  "date": "2026-11-26",
+  "decision": "native_continuation_graph_pass",
+  "reason": "The short observation-level temporal graph has sufficient privileged continuation and null capacity on all 18 admitted corrected native16 scenes. Original 135 paths/230 proposals/20 matched/max43/max same-owner35; strict whole-group stitch 80/75/20/24/21 retains capacity but fails zero-negative gate (one compatible false event). Row125 oracle 62/40/20/20/20, row300 59/36/20/20/20, row4000 56/32/20/20/20. All preserve straight10/12, close7/8, counterflow4/4 and retreat-arm crossings2/2. Unconstrained exact-owner full groups match20/max20; no geometry gate. Retaining 33 duplicate/uncredited rows as singleton paths instead of oracle null yields 89 paths/100 proposals/max25/max same-owner21 and one negative compatible event, fails gate. 28 duplicate and five uncredited rows among 3136 masks. At 125ms 8877 candidate edges cover 3041/3047 consecutive owner links; 1361 available links have wrong/unknown competing neighbors. 300ms and 4000ms add 8592 and 150124 candidates relative to125ms, with 3 and 6 extra available links and no event-capacity gain. Do not use longer association by default or claim oracle results are actual predictions.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-continuation-graph-v1-freeze-20261126.json",
+  "freeze_sha256": "69adca484b051adf122479e03c266d1e439a1b84a29f9bd4ed9db8b6686876c3",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/native-continuation-graph-v1/result.json",
+  "result_sha256": "79bbc6428f752200f4194a801fe8ddc19f35ef11eaec6e014286fda52104bfaa",
+  "helper_revision": "e7bda026b4dd8ba27291365b8298cc1fe2fac14d",
+  "helper_sha256": "572bfae72b888c5140a7f6c5976d81d43fd29f48ffa2e55d6bfaa2f7248add7c",
+  "summary": {
+    "all": {
+      "scenes": 18,
+      "truths": 22,
+      "arms": {
+        "original": {
+          "paths": 135,
+          "mixed_paths": 4,
+          "rows": 3136,
+          "proposals": 230,
+          "matched": 20,
+          "maximum_all": 43,
+          "maximum_same_owner": 35,
+          "extra_all": 23,
+          "extra_same_owner": 15
+        },
+        "exact_owner": {
+          "paths": 56,
+          "mixed_paths": 0,
+          "rows": 3103,
+          "proposals": 32,
+          "matched": 20,
+          "maximum_all": 20,
+          "maximum_same_owner": 20,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 80,
+          "mixed_paths": 4,
+          "rows": 3136,
+          "proposals": 75,
+          "matched": 20,
+          "maximum_all": 24,
+          "maximum_same_owner": 21,
+          "extra_all": 4,
+          "extra_same_owner": 1
+        },
+        "row_125": {
+          "paths": 62,
+          "mixed_paths": 0,
+          "rows": 3103,
+          "proposals": 40,
+          "matched": 20,
+          "maximum_all": 20,
+          "maximum_same_owner": 20,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 59,
+          "mixed_paths": 0,
+          "rows": 3103,
+          "proposals": 36,
+          "matched": 20,
+          "maximum_all": 20,
+          "maximum_same_owner": 20,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 56,
+          "mixed_paths": 0,
+          "rows": 3103,
+          "proposals": 32,
+          "matched": 20,
+          "maximum_all": 20,
+          "maximum_same_owner": 20,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 89,
+          "mixed_paths": 0,
+          "rows": 3136,
+          "proposals": 100,
+          "matched": 20,
+          "maximum_all": 25,
+          "maximum_same_owner": 21,
+          "extra_all": 5,
+          "extra_same_owner": 1
+        }
+      }
+    },
+    "straight": {
+      "scenes": 12,
+      "truths": 12,
+      "arms": {
+        "original": {
+          "paths": 79,
+          "mixed_paths": 2,
+          "rows": 1203,
+          "proposals": 130,
+          "matched": 10,
+          "maximum_all": 25,
+          "maximum_same_owner": 18,
+          "extra_all": 15,
+          "extra_same_owner": 8
+        },
+        "exact_owner": {
+          "paths": 34,
+          "mixed_paths": 0,
+          "rows": 1180,
+          "proposals": 17,
+          "matched": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 49,
+          "mixed_paths": 2,
+          "rows": 1203,
+          "proposals": 44,
+          "matched": 10,
+          "maximum_all": 13,
+          "maximum_same_owner": 11,
+          "extra_all": 3,
+          "extra_same_owner": 1
+        },
+        "row_125": {
+          "paths": 35,
+          "mixed_paths": 0,
+          "rows": 1180,
+          "proposals": 18,
+          "matched": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 35,
+          "mixed_paths": 0,
+          "rows": 1180,
+          "proposals": 18,
+          "matched": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 34,
+          "mixed_paths": 0,
+          "rows": 1180,
+          "proposals": 17,
+          "matched": 10,
+          "maximum_all": 10,
+          "maximum_same_owner": 10,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 57,
+          "mixed_paths": 0,
+          "rows": 1203,
+          "proposals": 66,
+          "matched": 10,
+          "maximum_all": 14,
+          "maximum_same_owner": 11,
+          "extra_all": 4,
+          "extra_same_owner": 1
+        }
+      }
+    },
+    "close": {
+      "scenes": 4,
+      "truths": 8,
+      "arms": {
+        "original": {
+          "paths": 39,
+          "mixed_paths": 2,
+          "rows": 453,
+          "proposals": 92,
+          "matched": 7,
+          "maximum_all": 15,
+          "maximum_same_owner": 14,
+          "extra_all": 8,
+          "extra_same_owner": 7
+        },
+        "exact_owner": {
+          "paths": 15,
+          "mixed_paths": 0,
+          "rows": 441,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 23,
+          "mixed_paths": 2,
+          "rows": 453,
+          "proposals": 33,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "row_125": {
+          "paths": 15,
+          "mixed_paths": 0,
+          "rows": 441,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 15,
+          "mixed_paths": 0,
+          "rows": 441,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 15,
+          "mixed_paths": 0,
+          "rows": 441,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 27,
+          "mixed_paths": 0,
+          "rows": 453,
+          "proposals": 44,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        }
+      }
+    },
+    "negative": {
+      "scenes": 4,
+      "truths": 0,
+      "arms": {
+        "original": {
+          "paths": 13,
+          "mixed_paths": 0,
+          "rows": 355,
+          "proposals": 4,
+          "matched": 0,
+          "maximum_all": 2,
+          "maximum_same_owner": 0,
+          "extra_all": 2,
+          "extra_same_owner": 0
+        },
+        "exact_owner": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 353,
+          "proposals": 0,
+          "matched": 0,
+          "maximum_all": 0,
+          "maximum_same_owner": 0,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 10,
+          "mixed_paths": 0,
+          "rows": 355,
+          "proposals": 1,
+          "matched": 0,
+          "maximum_all": 1,
+          "maximum_same_owner": 0,
+          "extra_all": 1,
+          "extra_same_owner": 0
+        },
+        "row_125": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 353,
+          "proposals": 0,
+          "matched": 0,
+          "maximum_all": 0,
+          "maximum_same_owner": 0,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 353,
+          "proposals": 0,
+          "matched": 0,
+          "maximum_all": 0,
+          "maximum_same_owner": 0,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 353,
+          "proposals": 0,
+          "matched": 0,
+          "maximum_all": 0,
+          "maximum_same_owner": 0,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 10,
+          "mixed_paths": 0,
+          "rows": 355,
+          "proposals": 1,
+          "matched": 0,
+          "maximum_all": 1,
+          "maximum_same_owner": 0,
+          "extra_all": 1,
+          "extra_same_owner": 0
+        }
+      }
+    },
+    "counterflow": {
+      "scenes": 2,
+      "truths": 4,
+      "arms": {
+        "original": {
+          "paths": 18,
+          "mixed_paths": 2,
+          "rows": 643,
+          "proposals": 31,
+          "matched": 4,
+          "maximum_all": 7,
+          "maximum_same_owner": 7,
+          "extra_all": 3,
+          "extra_same_owner": 3
+        },
+        "exact_owner": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 640,
+          "proposals": 4,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 11,
+          "mixed_paths": 2,
+          "rows": 643,
+          "proposals": 10,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_125": {
+          "paths": 9,
+          "mixed_paths": 0,
+          "rows": 640,
+          "proposals": 6,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 640,
+          "proposals": 4,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 640,
+          "proposals": 4,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 11,
+          "mixed_paths": 0,
+          "rows": 643,
+          "proposals": 10,
+          "matched": 4,
+          "maximum_all": 4,
+          "maximum_same_owner": 4,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        }
+      }
+    },
+    "retreat": {
+      "scenes": 2,
+      "truths": 2,
+      "arms": {
+        "original": {
+          "paths": 16,
+          "mixed_paths": 0,
+          "rows": 648,
+          "proposals": 14,
+          "matched": 2,
+          "maximum_all": 3,
+          "maximum_same_owner": 3,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "exact_owner": {
+          "paths": 6,
+          "mixed_paths": 0,
+          "rows": 646,
+          "proposals": 3,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "stitch": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 648,
+          "proposals": 4,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_125": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 646,
+          "proposals": 4,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 7,
+          "mixed_paths": 0,
+          "rows": 646,
+          "proposals": 4,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 6,
+          "mixed_paths": 0,
+          "rows": 646,
+          "proposals": 3,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000_keep_null": {
+          "paths": 8,
+          "mixed_paths": 0,
+          "rows": 648,
+          "proposals": 4,
+          "matched": 2,
+          "maximum_all": 2,
+          "maximum_same_owner": 2,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        }
+      }
+    }
+  },
+  "census": {
+    "discarded": {
+      "duplicate": 28,
+      "uncredited": 5
+    },
+    "desired_gap_ms": {
+      "62.5": 3039,
+      "125.0": 2,
+      "312.5": 2,
+      "562.5": 1,
+      "250.0": 1,
+      "187.5": 2
+    },
+    "desired_links": 3047,
+    "stitch_candidates": 188,
+    "links": {
+      "125": {
+        "candidate_edges": 8877,
+        "available": 3041,
+        "competing_wrong_or_unknown": 1361,
+        "missing": 6
+      },
+      "300": {
+        "candidate_edges": 17469,
+        "available": 3044,
+        "competing_wrong_or_unknown": 1404,
+        "missing": 3
+      },
+      "4000": {
+        "candidate_edges": 159001,
+        "available": 3047,
+        "competing_wrong_or_unknown": 2150
+      }
+    }
+  },
+  "gate": {
+    "stitch": false,
+    "row_125": true,
+    "row_300": true,
+    "row_4000": true,
+    "row_4000_keep_null": false,
+    "exact_owner": true
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 76,
+    "focused_tests": 2,
+    "scientific_run_valid": true,
+    "source_count": 18
+  },
+  "next_action": "Prefer the 125ms row-level representation, not whole-group stitching or long-gap association. Qualify new corrected direct-action source families with varied occlusion, same-direction close, counterflow, continuous occupied negatives and credible retreat/return before held-family learnability; no fit on these 18 alone as independent evidence. Train/evaluate explicit same-tick duplicate/null and competing predecessor/successor choices using training-only cached local mask/geometry context; compare fixed observable controls and frozen local partition baseline. Measure link errors on ambiguous slots, retain20/22 oracle capacity (and corresponding new-cohort ceiling) and count opportunities; require settled independent synthetic P065 comparison then frozen real transfer. No hard continuation veto or maximum-cardinality event settlement.",
+  "limits": "Privileged oracle graph links and null selection are not deployable predictions or event TP/FP/FN. 18 consumed synthetic scenes, four independent-layout straight families and two corrected historical families; 4s negatives and historical turns are not long-duration or natural return qualification. Unknown real error recoverability; no fit, deployment or new real score."
+}
