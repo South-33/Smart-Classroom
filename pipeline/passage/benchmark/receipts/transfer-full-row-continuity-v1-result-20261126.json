@@ -1,0 +1,1649 @@
+{
+  "kind": "passage_full_row_continuity_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "raw_decision": "full_row_continuity_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-full-row-continuity-v1-freeze-20261126.json",
+  "freeze_sha256": "f367208550664f58ffc2766b04228fcc86533f1d8a5e1b61837d054089f9e093",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/full-row-continuity-v1/result.json",
+  "result_sha256": "317910a95847521fa637bab95459322a15a92a2f89b879488a872e6e9aef615e",
+  "helper_revision": "783279f8111fa0aef581103903203c220812d376",
+  "helper_sha256": "2351565c581148e3b19e179d8bf10301f0378e18057cbdbb7d9429eab7c77e36",
+  "bound_files": 77,
+  "scope": "Same six dense synthetic training scenes continuation-00/02; reciprocal training-family noise and null calibration. No external held or real evaluation.",
+  "summary": {
+    "exact": {
+      "gate": false,
+      "scored": 2,
+      "scores": {
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "exact_partitions": 2,
+      "folds": [
+        {
+          "calibration_layout": "continuation-00",
+          "scale": {
+            "observed": 1e-06,
+            "observed_samples": 573,
+            "gap": 1e-06,
+            "gap_samples": 11,
+            "mean_gap": 0.44886363636363635
+          },
+          "calibration": {
+            "valid": false,
+            "reason": "unresolved_or_missing_training_capacity",
+            "variance": 1.0,
+            "mean_gap": 0.44886363636363635
+          },
+          "evaluated": [],
+          "training": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 1,
+              "candidates": 23,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ],
+          "testing": []
+        },
+        {
+          "calibration_layout": "continuation-02",
+          "scale": {
+            "observed": 1e-06,
+            "observed_samples": 654,
+            "gap": 1e-06,
+            "gap_samples": 11,
+            "mean_gap": 0.375
+          },
+          "calibration": {
+            "valid": true,
+            "intervals": [
+              {
+                "valid": true,
+                "lower": 66.34748379047213,
+                "upper": null,
+                "same_count_margin": 493697.4130280719,
+                "target_cost": 68.84748279047213,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 8.225719858579032,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 9.059052191912366,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 4.8682524354099055,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 5.701584768743238,
+                "target_links": 5
+              }
+            ],
+            "lower": 66.34748379047213,
+            "upper": null,
+            "reward": 67.34748379047213,
+            "variance": 1.0,
+            "mean_gap": 0.375
+          },
+          "evaluated": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "scored": false,
+              "reason": "unresolved_or_missing_capacity"
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 58.13997937593075,
+              "objective": -258.01576408068047,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 687.5,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 1125.0,
+                  "anchors": [
+                    168,
+                    28
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1125.0,
+                  "hi_ms": 1312.5,
+                  "timestamp_ms": 1218.75,
+                  "anchors": [
+                    176,
+                    21
+                  ]
+                }
+              ]
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 55.26855770708093,
+              "objective": -255.3110090784973,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2500.0,
+                  "timestamp_ms": 1906.25,
+                  "anchors": [
+                    119,
+                    62
+                  ]
+                },
+                {
+                  "direction": "exit",
+                  "lo_ms": 1937.5,
+                  "hi_ms": 2000.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    121,
+                    122
+                  ]
+                }
+              ]
+            }
+          ],
+          "training": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 18,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 12,
+              "strict": 10,
+              "partitions": 10
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 35,
+              "strict": 26,
+              "partitions": 104
+            }
+          ],
+          "testing": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 1,
+              "candidates": 23,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ]
+        }
+      ]
+    },
+    "flow_region_depth": {
+      "gate": false,
+      "scored": 6,
+      "scores": {
+        "actor_interval125": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "exact_partitions": 5,
+      "folds": [
+        {
+          "calibration_layout": "continuation-00",
+          "scale": {
+            "observed": 0.0988657088072663,
+            "observed_samples": 563,
+            "gap": 0.02058792889555626,
+            "gap_samples": 18,
+            "mean_gap": 0.44886363636363635
+          },
+          "calibration": {
+            "valid": true,
+            "intervals": [
+              {
+                "valid": true,
+                "lower": 19.46057119845414,
+                "upper": null,
+                "same_count_margin": 61.27394973119162,
+                "target_cost": 38.37031190583055,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 1.988532792652722,
+                "upper": null,
+                "same_count_margin": 19.853063859360383,
+                "target_cost": 58.057511786958806,
+                "target_links": 4
+              },
+              {
+                "valid": true,
+                "lower": 4.603558402558913,
+                "upper": null,
+                "same_count_margin": 2.7471006446961237,
+                "target_cost": 8.218113044686422,
+                "target_links": 4
+              }
+            ],
+            "lower": 19.46057119845414,
+            "upper": null,
+            "reward": 20.46057119845414,
+            "variance": 1.0,
+            "mean_gap": 0.44886363636363635
+          },
+          "evaluated": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  2,
+                  3,
+                  4
+                ],
+                [
+                  5
+                ]
+              ],
+              "exact_partition": true,
+              "margin": -0.04296167266358708,
+              "objective": 0.3860890384738198,
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  2,
+                  3
+                ],
+                [
+                  4,
+                  5
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 9.68965988213727,
+              "objective": -49.28887789444809,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 1000.0,
+                  "hi_ms": 1125.0,
+                  "timestamp_ms": 1062.5,
+                  "anchors": [
+                    176,
+                    19
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1250.0,
+                  "hi_ms": 1437.5,
+                  "timestamp_ms": 1343.75,
+                  "anchors": [
+                    180,
+                    28
+                  ]
+                }
+              ]
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6,
+                  7
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 9.209723477984156,
+              "objective": -88.87901319494914,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1937.5,
+                  "hi_ms": 2000.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    143,
+                    145
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 2000.0,
+                  "hi_ms": 2062.5,
+                  "timestamp_ms": 2031.25,
+                  "anchors": [
+                    146,
+                    148
+                  ]
+                }
+              ]
+            }
+          ],
+          "training": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 23,
+              "strict": 16,
+              "partitions": 27
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ],
+          "testing": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 18,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 12,
+              "strict": 10,
+              "partitions": 10
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 35,
+              "strict": 26,
+              "partitions": 104
+            }
+          ]
+        },
+        {
+          "calibration_layout": "continuation-02",
+          "scale": {
+            "observed": 0.07912615257964369,
+            "observed_samples": 648,
+            "gap": 0.02450821467334647,
+            "gap_samples": 17,
+            "mean_gap": 0.375
+          },
+          "calibration": {
+            "valid": true,
+            "intervals": [
+              {
+                "valid": true,
+                "lower": 19.401664710535204,
+                "upper": null,
+                "same_count_margin": 21.559604946580862,
+                "target_cost": 68.65181426326868,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 11.523628168374257,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 13.138094531611008,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 12.959136730160976,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 15.63767620403005,
+                "target_links": 5
+              }
+            ],
+            "lower": 19.401664710535204,
+            "upper": null,
+            "reward": 20.401664710535204,
+            "variance": 1.0,
+            "mean_gap": 0.375
+          },
+          "evaluated": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  4
+                ],
+                [
+                  5
+                ]
+              ],
+              "exact_partition": false,
+              "margin": 0.35393418045880765,
+              "objective": -17.53826291325408,
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 18.0167069888831,
+              "objective": -9.262934728902607,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 687.5,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 1125.0,
+                  "anchors": [
+                    168,
+                    28
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1125.0,
+                  "hi_ms": 1312.5,
+                  "timestamp_ms": 1218.75,
+                  "anchors": [
+                    176,
+                    21
+                  ]
+                }
+              ]
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 2.723635303573161,
+              "objective": -71.93307908137098,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2500.0,
+                  "timestamp_ms": 1906.25,
+                  "anchors": [
+                    119,
+                    62
+                  ]
+                },
+                {
+                  "direction": "exit",
+                  "lo_ms": 1937.5,
+                  "hi_ms": 2000.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    121,
+                    122
+                  ]
+                }
+              ]
+            }
+          ],
+          "training": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 18,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 12,
+              "strict": 10,
+              "partitions": 10
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 35,
+              "strict": 26,
+              "partitions": 104
+            }
+          ],
+          "testing": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 23,
+              "strict": 16,
+              "partitions": 27
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ]
+        }
+      ]
+    },
+    "material_surface_depth": {
+      "gate": false,
+      "scored": 6,
+      "scores": {
+        "actor_interval125": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "midpoint500": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "exact_partitions": 5,
+      "folds": [
+        {
+          "calibration_layout": "continuation-00",
+          "scale": {
+            "observed": 0.11354875541421205,
+            "observed_samples": 565,
+            "gap": 0.003407174088154403,
+            "gap_samples": 18,
+            "mean_gap": 0.44886363636363635
+          },
+          "calibration": {
+            "valid": true,
+            "intervals": [
+              {
+                "valid": true,
+                "lower": 1.8126653820303664,
+                "upper": null,
+                "same_count_margin": 345.11203503683953,
+                "target_cost": 2.926588432663278,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 1.965920321418402,
+                "upper": null,
+                "same_count_margin": 58.93321525675173,
+                "target_cost": 3.817143542300869,
+                "target_links": 4
+              },
+              {
+                "valid": true,
+                "lower": 2.7297676632715895,
+                "upper": null,
+                "same_count_margin": 3.8241027823592253,
+                "target_cost": 4.4006527392209565,
+                "target_links": 4
+              }
+            ],
+            "lower": 2.7297676632715895,
+            "upper": null,
+            "reward": 3.7297676632715895,
+            "variance": 1.0,
+            "mean_gap": 0.44886363636363635
+          },
+          "evaluated": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0
+                ],
+                [
+                  1
+                ],
+                [
+                  2,
+                  3,
+                  4
+                ],
+                [
+                  5
+                ]
+              ],
+              "exact_partition": false,
+              "margin": 0.5318944328374311,
+              "objective": -1.3691046928723036,
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  2,
+                  3
+                ],
+                [
+                  4,
+                  5
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 1.9060190558562624,
+              "objective": -7.577933695234835,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 1000.0,
+                  "hi_ms": 1125.0,
+                  "timestamp_ms": 1062.5,
+                  "anchors": [
+                    176,
+                    19
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1250.0,
+                  "hi_ms": 1437.5,
+                  "timestamp_ms": 1343.75,
+                  "anchors": [
+                    180,
+                    28
+                  ]
+                }
+              ]
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6,
+                  7
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 2.320434459203627,
+              "objective": -16.543302580644415,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "exit",
+                  "lo_ms": 1937.5,
+                  "hi_ms": 2000.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    143,
+                    145
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 2000.0,
+                  "hi_ms": 2062.5,
+                  "timestamp_ms": 2031.25,
+                  "anchors": [
+                    146,
+                    148
+                  ]
+                }
+              ]
+            }
+          ],
+          "training": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 23,
+              "strict": 16,
+              "partitions": 27
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ],
+          "testing": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 18,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 12,
+              "strict": 10,
+              "partitions": 10
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 35,
+              "strict": 26,
+              "partitions": 104
+            }
+          ]
+        },
+        {
+          "calibration_layout": "continuation-02",
+          "scale": {
+            "observed": 0.12818376325868233,
+            "observed_samples": 647,
+            "gap": 0.009611036624308124,
+            "gap_samples": 18,
+            "mean_gap": 0.375
+          },
+          "calibration": {
+            "valid": true,
+            "intervals": [
+              {
+                "valid": true,
+                "lower": 6.105181625666741,
+                "upper": null,
+                "same_count_margin": 54.91208109648704,
+                "target_cost": 11.775358959253822,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 2.1787425437641,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 3.9788799123754153,
+                "target_links": 3
+              },
+              {
+                "valid": true,
+                "lower": 1.4822530983763704,
+                "upper": null,
+                "same_count_margin": null,
+                "target_cost": 2.315585431709704,
+                "target_links": 5
+              }
+            ],
+            "lower": 6.105181625666741,
+            "upper": null,
+            "reward": 7.105181625666741,
+            "variance": 1.0,
+            "mean_gap": 0.375
+          },
+          "evaluated": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 4.936392020480437,
+              "objective": -17.813421938480584,
+              "midpoint500": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": []
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 4.757158615933896,
+              "objective": -23.869631390857286,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 687.5,
+                  "hi_ms": 1562.5,
+                  "timestamp_ms": 1125.0,
+                  "anchors": [
+                    168,
+                    28
+                  ]
+                },
+                {
+                  "direction": "entry",
+                  "lo_ms": 1125.0,
+                  "hi_ms": 1312.5,
+                  "timestamp_ms": 1218.75,
+                  "anchors": [
+                    176,
+                    21
+                  ]
+                }
+              ]
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "scored": true,
+              "paths": [
+                [
+                  0,
+                  1,
+                  2
+                ],
+                [
+                  3,
+                  4
+                ],
+                [
+                  5,
+                  6
+                ]
+              ],
+              "exact_partition": true,
+              "margin": 2.6663198571556457,
+              "objective": -23.199009561789,
+              "midpoint500": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "actor_interval125": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 0
+              },
+              "wrong_owner_crossings": 0,
+              "events": [
+                {
+                  "direction": "entry",
+                  "lo_ms": 1312.5,
+                  "hi_ms": 2500.0,
+                  "timestamp_ms": 1906.25,
+                  "anchors": [
+                    119,
+                    62
+                  ]
+                },
+                {
+                  "direction": "exit",
+                  "lo_ms": 1937.5,
+                  "hi_ms": 2000.0,
+                  "timestamp_ms": 1968.75,
+                  "anchors": [
+                    121,
+                    122
+                  ]
+                }
+              ]
+            }
+          ],
+          "training": [
+            {
+              "key": [
+                "continuation-02",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 18,
+              "strict": 15,
+              "partitions": 20
+            },
+            {
+              "key": [
+                "continuation-02",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 12,
+              "strict": 10,
+              "partitions": 10
+            },
+            {
+              "key": [
+                "continuation-02",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 35,
+              "strict": 26,
+              "partitions": 104
+            }
+          ],
+          "testing": [
+            {
+              "key": [
+                "continuation-00",
+                "negative"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 23,
+              "strict": 16,
+              "partitions": 27
+            },
+            {
+              "key": [
+                "continuation-00",
+                "positive"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 22,
+              "strict": 15,
+              "partitions": 35
+            },
+            {
+              "key": [
+                "continuation-00",
+                "counterflow"
+              ],
+              "target_supported": true,
+              "unresolved": 0,
+              "candidates": 26,
+              "strict": 20,
+              "partitions": 54
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "failed_partitions": [
+    {
+      "mode": "flow_region_depth",
+      "layout": "continuation-00",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "target": {
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 3,
+        "motion_cost": 56.615903899659024,
+        "motion_lower": 56.558998892455165,
+        "clock_seconds": 2.3125
+      },
+      "selected": {
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 3,
+        "motion_cost": 56.615903899659024,
+        "motion_lower": 56.558998892455165,
+        "clock_seconds": 2.3125
+      },
+      "margin": -0.04296167266358708,
+      "reward": 20.46057119845414
+    },
+    {
+      "mode": "flow_region_depth",
+      "layout": "continuation-02",
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "target": {
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 3,
+        "motion_cost": 40.63137224735019,
+        "motion_lower": 40.520665398810344,
+        "clock_seconds": 1.3125
+      },
+      "selected": {
+        "paths": [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 2,
+        "motion_cost": 21.931733174482996,
+        "motion_lower": 21.798146302649982,
+        "clock_seconds": 0.5
+      },
+      "margin": 0.35393418045880765,
+      "reward": 20.401664710535204
+    },
+    {
+      "mode": "material_surface_depth",
+      "layout": "continuation-00",
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "target": {
+        "paths": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 3,
+        "motion_cost": 7.256851670506098,
+        "motion_lower": 7.158203895168425,
+        "clock_seconds": 2.3125
+      },
+      "selected": {
+        "paths": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "links": 2,
+        "motion_cost": 4.001823038734166,
+        "motion_lower": 3.916251980747754,
+        "clock_seconds": 0.9375
+      },
+      "margin": 0.5318944328374311,
+      "reward": 3.7297676632715895
+    }
+  ],
+  "unresolved_exact": {
+    "scene": [
+      "continuation-00",
+      "negative"
+    ],
+    "path": [
+      0,
+      5
+    ],
+    "iterations": 24000,
+    "primal": 2.11088372015179e-09,
+    "dual": 1.5965554718139208e-06,
+    "violation": -9.99999999995449e-06
+  },
+  "bias_audit": {
+    "method": "For each run, group observed velocity error (measured minus exact displacement divided by elapsed time); compare row-weighted squared run mean to total squared velocity errors. Training layouts only; not a fitted correction.",
+    "keys": [
+      "continuation-00/negative",
+      "continuation-02/negative",
+      "continuation-00/positive",
+      "continuation-00/counterflow",
+      "continuation-02/positive",
+      "continuation-02/counterflow"
+    ],
+    "region_flow_fraction": [
+      0.424,
+      0.503,
+      0.412,
+      0.353,
+      0.255,
+      0.409
+    ],
+    "material_surface_fraction": [
+      0.01,
+      0.032,
+      0.054,
+      0.065,
+      0.022,
+      0.114
+    ],
+    "region_flow_negative_max_lateral_accumulated_error_m": 1.457
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 7,
+    "case_solves": 33,
+    "initial_preflight": "corrected uninitialized path predecessor before freeze; tests passed"
+  },
+  "reason": "Full-row joint inference admits all true covers; flow/material each settle8/0/0 both scores,5/6 exact partitions, all paths resolved. Flow restores former fragmented cont00 negative path0->1->2 but splits3->4; cont02 negative correct selected but margin -.04296 not certified. Material splits0->1 cont02 negative. Exact arm only2 scored4/0/0 because path0->5 cont00 negative is feasible but dual1.5966e-6 at24000 iterations. Not physical infeasibility. Same-side null tradeoff remains; per-run coherent velocity bias explains26-50% flow squared error and 1-11% material error. Independent edge residuals can overcount repeated correlated error. No held tuning.",
+  "next_action": "Train-only correlated motion likelihood: one latent velocity bias per measured run, jointly fitted with row trajectory and gap velocity evidence; estimate within-run and run-mean error variances from the opposite training family, retain speed/regions and complete-cover competition. Compare independent baseline and exact material/flow, report feasible/dual costs; if still ambiguous, pivot to anatomical root evidence and qualify genuine turns rather than another null reward fit. Exact numerical retry only if needed for diagnosis.",
+  "limits": "Privileged height, side, admission, run membership, exact motion controls. Training-family folds share the fixed height envelope from all training layouts. Independent squared residuals are a diagnostic composite objective, not a calibrated joint probability. No runtime/real/production claim."
+}
