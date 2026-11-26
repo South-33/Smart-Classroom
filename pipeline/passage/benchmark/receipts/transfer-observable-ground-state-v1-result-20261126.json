@@ -1,0 +1,1253 @@
+{
+  "kind": "passage_observable_ground_state_v1_result",
+  "date": "2026-11-26",
+  "decision": "observable_ground_state_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-observable-ground-state-v1-freeze-20261126.json",
+  "freeze_sha256": "5831399d7466d6c539195426259e48b19c684e03a9cf39ef16ded18ead72e271",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/observable-ground-state-v1/result.json",
+  "result_sha256": "0ff8f1439517cc0e81cfe33ac2c730321f02ad0580a62a170a508a8ba57529c6",
+  "helper_revision": "d0fb98e7e26f9fb7d1d92ddb8f240a60a57214f5",
+  "helper_sha256": "5e760ff14e1004f0823c4faaf07b2c04933bad0d9d898a5baae91037ad0a80e2",
+  "bound_files": 157,
+  "scope": "All30 consumed corrected native16 synthetic scenes, existing disjoint optical-family split18 train/3940 camera frames,12 held/1816 frames. Held dense6/8 truths; held straight6 additional controls. Original frozen detector observations only. No real footage.",
+  "summary": {
+    "all": {
+      "exact": {
+        "midpoint500": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 2
+        },
+        "fragments": 51,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_estimated": {
+        "midpoint500": {
+          "tp": 13,
+          "fp": 40,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 10,
+          "fp": 43,
+          "fn": 4
+        },
+        "fragments": 597,
+        "short_wrong": 7,
+        "wrong_crossings": 14
+      },
+      "single_exact_side": {
+        "midpoint500": {
+          "tp": 13,
+          "fp": 48,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 12,
+          "fp": 49,
+          "fn": 2
+        },
+        "fragments": 588,
+        "short_wrong": 7,
+        "wrong_crossings": 25
+      },
+      "single_exact_position": {
+        "midpoint500": {
+          "tp": 12,
+          "fp": 20,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 10,
+          "fp": 22,
+          "fn": 4
+        },
+        "fragments": 76,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_anonymous": {
+        "midpoint500": {
+          "tp": 13,
+          "fp": 47,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 10,
+          "fp": 50,
+          "fn": 4
+        },
+        "fragments": 610,
+        "short_wrong": 20,
+        "wrong_crossings": 16
+      },
+      "temporal_estimated": {
+        "midpoint500": {
+          "tp": 11,
+          "fp": 60,
+          "fn": 3
+        },
+        "actor_interval125": {
+          "tp": 9,
+          "fp": 62,
+          "fn": 5
+        },
+        "fragments": 570,
+        "short_wrong": 6,
+        "wrong_crossings": 30
+      },
+      "temporal_exact_side": {
+        "midpoint500": {
+          "tp": 12,
+          "fp": 60,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 11,
+          "fp": 61,
+          "fn": 3
+        },
+        "fragments": 565,
+        "short_wrong": 5,
+        "wrong_crossings": 39
+      },
+      "temporal_exact_position": {
+        "midpoint500": {
+          "tp": 10,
+          "fp": 20,
+          "fn": 4
+        },
+        "actor_interval125": {
+          "tp": 7,
+          "fp": 23,
+          "fn": 7
+        },
+        "fragments": 73,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "temporal_anonymous": {
+        "midpoint500": {
+          "tp": 11,
+          "fp": 61,
+          "fn": 3
+        },
+        "actor_interval125": {
+          "tp": 9,
+          "fp": 63,
+          "fn": 5
+        },
+        "fragments": 582,
+        "short_wrong": 13,
+        "wrong_crossings": 33
+      }
+    },
+    "dense": {
+      "exact": {
+        "midpoint500": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "fragments": 35,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_estimated": {
+        "midpoint500": {
+          "tp": 8,
+          "fp": 18,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 6,
+          "fp": 20,
+          "fn": 2
+        },
+        "fragments": 381,
+        "short_wrong": 7,
+        "wrong_crossings": 9
+      },
+      "single_exact_side": {
+        "midpoint500": {
+          "tp": 8,
+          "fp": 23,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 8,
+          "fp": 23,
+          "fn": 0
+        },
+        "fragments": 378,
+        "short_wrong": 7,
+        "wrong_crossings": 11
+      },
+      "single_exact_position": {
+        "midpoint500": {
+          "tp": 8,
+          "fp": 9,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 7,
+          "fp": 10,
+          "fn": 1
+        },
+        "fragments": 47,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_anonymous": {
+        "midpoint500": {
+          "tp": 8,
+          "fp": 23,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 6,
+          "fp": 25,
+          "fn": 2
+        },
+        "fragments": 392,
+        "short_wrong": 20,
+        "wrong_crossings": 11
+      },
+      "temporal_estimated": {
+        "midpoint500": {
+          "tp": 6,
+          "fp": 35,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 6,
+          "fp": 35,
+          "fn": 2
+        },
+        "fragments": 382,
+        "short_wrong": 6,
+        "wrong_crossings": 17
+      },
+      "temporal_exact_side": {
+        "midpoint500": {
+          "tp": 7,
+          "fp": 37,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 7,
+          "fp": 37,
+          "fn": 1
+        },
+        "fragments": 379,
+        "short_wrong": 5,
+        "wrong_crossings": 23
+      },
+      "temporal_exact_position": {
+        "midpoint500": {
+          "tp": 7,
+          "fp": 13,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 6,
+          "fp": 14,
+          "fn": 2
+        },
+        "fragments": 47,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "temporal_anonymous": {
+        "midpoint500": {
+          "tp": 6,
+          "fp": 36,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 5,
+          "fp": 37,
+          "fn": 3
+        },
+        "fragments": 387,
+        "short_wrong": 13,
+        "wrong_crossings": 20
+      }
+    },
+    "straight": {
+      "exact": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 2
+        },
+        "fragments": 16,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_estimated": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 22,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 23,
+          "fn": 2
+        },
+        "fragments": 216,
+        "short_wrong": 0,
+        "wrong_crossings": 5
+      },
+      "single_exact_side": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 25,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 26,
+          "fn": 2
+        },
+        "fragments": 210,
+        "short_wrong": 0,
+        "wrong_crossings": 14
+      },
+      "single_exact_position": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 11,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 12,
+          "fn": 3
+        },
+        "fragments": 29,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_anonymous": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 24,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 25,
+          "fn": 2
+        },
+        "fragments": 218,
+        "short_wrong": 0,
+        "wrong_crossings": 5
+      },
+      "temporal_estimated": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 25,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 27,
+          "fn": 3
+        },
+        "fragments": 188,
+        "short_wrong": 0,
+        "wrong_crossings": 13
+      },
+      "temporal_exact_side": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 23,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 24,
+          "fn": 2
+        },
+        "fragments": 186,
+        "short_wrong": 0,
+        "wrong_crossings": 16
+      },
+      "temporal_exact_position": {
+        "midpoint500": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 3
+        },
+        "actor_interval125": {
+          "tp": 1,
+          "fp": 9,
+          "fn": 5
+        },
+        "fragments": 26,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "temporal_anonymous": {
+        "midpoint500": {
+          "tp": 5,
+          "fp": 25,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 26,
+          "fn": 2
+        },
+        "fragments": 195,
+        "short_wrong": 0,
+        "wrong_crossings": 13
+      }
+    },
+    "dense_negative": {
+      "exact": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "fragments": 11,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_estimated": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "fragments": 135,
+        "short_wrong": 4,
+        "wrong_crossings": 1
+      },
+      "single_exact_side": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "fragments": 135,
+        "short_wrong": 4,
+        "wrong_crossings": 1
+      },
+      "single_exact_position": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "fragments": 11,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_anonymous": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "fragments": 136,
+        "short_wrong": 17,
+        "wrong_crossings": 2
+      },
+      "temporal_estimated": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "fragments": 133,
+        "short_wrong": 3,
+        "wrong_crossings": 3
+      },
+      "temporal_exact_side": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 3,
+          "fn": 0
+        },
+        "fragments": 133,
+        "short_wrong": 3,
+        "wrong_crossings": 3
+      },
+      "temporal_exact_position": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "fragments": 11,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "temporal_anonymous": {
+        "midpoint500": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 0
+        },
+        "fragments": 133,
+        "short_wrong": 11,
+        "wrong_crossings": 4
+      }
+    },
+    "dense_counterflow": {
+      "exact": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "fragments": 12,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_estimated": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 3,
+          "fn": 1
+        },
+        "fragments": 119,
+        "short_wrong": 1,
+        "wrong_crossings": 1
+      },
+      "single_exact_side": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 11,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 11,
+          "fn": 0
+        },
+        "fragments": 121,
+        "short_wrong": 1,
+        "wrong_crossings": 4
+      },
+      "single_exact_position": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 3,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 4,
+          "fp": 3,
+          "fn": 0
+        },
+        "fragments": 15,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "single_anonymous": {
+        "midpoint500": {
+          "tp": 4,
+          "fp": 3,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 1
+        },
+        "fragments": 124,
+        "short_wrong": 1,
+        "wrong_crossings": 2
+      },
+      "temporal_estimated": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 15,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 15,
+          "fn": 2
+        },
+        "fragments": 119,
+        "short_wrong": 1,
+        "wrong_crossings": 6
+      },
+      "temporal_exact_side": {
+        "midpoint500": {
+          "tp": 3,
+          "fp": 23,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 23,
+          "fn": 1
+        },
+        "fragments": 119,
+        "short_wrong": 0,
+        "wrong_crossings": 15
+      },
+      "temporal_exact_position": {
+        "midpoint500": {
+          "tp": 3,
+          "fp": 6,
+          "fn": 1
+        },
+        "actor_interval125": {
+          "tp": 3,
+          "fp": 6,
+          "fn": 1
+        },
+        "fragments": 16,
+        "short_wrong": 0,
+        "wrong_crossings": 0
+      },
+      "temporal_anonymous": {
+        "midpoint500": {
+          "tp": 2,
+          "fp": 13,
+          "fn": 2
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 13,
+          "fn": 2
+        },
+        "fragments": 120,
+        "short_wrong": 1,
+        "wrong_crossings": 6
+      }
+    }
+  },
+  "gate": {
+    "single_estimated": {
+      "all_dense_truth": false,
+      "extra": false,
+      "negative_zero": false,
+      "counterflow": false,
+      "straight_retention": true,
+      "straight_extra": false
+    },
+    "single_anonymous": {
+      "all_dense_truth": false,
+      "extra": false,
+      "negative_zero": false,
+      "counterflow": false,
+      "straight_retention": true,
+      "straight_extra": false
+    },
+    "temporal_estimated": {
+      "all_dense_truth": false,
+      "extra": false,
+      "negative_zero": false,
+      "counterflow": false,
+      "straight_retention": true,
+      "straight_extra": false
+    },
+    "temporal_anonymous": {
+      "all_dense_truth": false,
+      "extra": false,
+      "negative_zero": false,
+      "counterflow": false,
+      "straight_retention": true,
+      "straight_extra": false
+    }
+  },
+  "passing": [],
+  "model_files": {
+    "pipeline/passage/experiment/transfer_feasibility/output/observable-ground-state-v1/single.pt": "3dc25bfa33d819e2c66e5ccb1c3504a92924774111496019eae835912c48ce30",
+    "pipeline/passage/experiment/transfer_feasibility/output/observable-ground-state-v1/temporal.pt": "bf9320c0d5dbc3ea264e64ca8b04f04bd0d8dbd96d4f7241ff013b4343efbb11"
+  },
+  "train_rows": 3875,
+  "train_credited": 3804,
+  "train_keys": [
+    [
+      "straight-00",
+      "positive"
+    ],
+    [
+      "straight-00",
+      "mixed"
+    ],
+    [
+      "straight-00",
+      "negative"
+    ],
+    [
+      "straight-02",
+      "positive"
+    ],
+    [
+      "straight-02",
+      "mixed"
+    ],
+    [
+      "straight-02",
+      "negative"
+    ],
+    [
+      "train-27",
+      "positive"
+    ],
+    [
+      "train-27",
+      "retreat"
+    ],
+    [
+      "train-27",
+      "counterflow"
+    ],
+    [
+      "train-15",
+      "positive"
+    ],
+    [
+      "train-15",
+      "retreat"
+    ],
+    [
+      "train-15",
+      "counterflow"
+    ],
+    [
+      "continuation-00",
+      "negative"
+    ],
+    [
+      "continuation-02",
+      "negative"
+    ],
+    [
+      "continuation-00",
+      "positive"
+    ],
+    [
+      "continuation-00",
+      "counterflow"
+    ],
+    [
+      "continuation-02",
+      "positive"
+    ],
+    [
+      "continuation-02",
+      "counterflow"
+    ]
+  ],
+  "held_keys": [
+    [
+      "straight-01",
+      "positive"
+    ],
+    [
+      "straight-01",
+      "mixed"
+    ],
+    [
+      "straight-01",
+      "negative"
+    ],
+    [
+      "straight-03",
+      "positive"
+    ],
+    [
+      "straight-03",
+      "mixed"
+    ],
+    [
+      "straight-03",
+      "negative"
+    ],
+    [
+      "continuation-01",
+      "negative"
+    ],
+    [
+      "continuation-03",
+      "negative"
+    ],
+    [
+      "continuation-01",
+      "positive"
+    ],
+    [
+      "continuation-01",
+      "counterflow"
+    ],
+    [
+      "continuation-03",
+      "positive"
+    ],
+    [
+      "continuation-03",
+      "counterflow"
+    ]
+  ],
+  "held_measurements": {
+    "single": {
+      "credited": 1751,
+      "side_errors": 82,
+      "admission_tp": 1721,
+      "admission_fp": 39,
+      "admission_fn": 30
+    },
+    "temporal": {
+      "credited": 1751,
+      "side_errors": 137,
+      "admission_tp": 1716,
+      "admission_fp": 42,
+      "admission_fn": 35
+    }
+  },
+  "per_scene": [
+    {
+      "key": [
+        "straight-01",
+        "positive"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 129,
+      "admitted": 123,
+      "metrics": {
+        "single": {
+          "credited": 126,
+          "median_m": 0.3989585898130922,
+          "p90_m": 2.1169781482844874,
+          "side_errors": 20,
+          "admission_tp": 122,
+          "admission_fp": 2,
+          "admission_fn": 4
+        },
+        "temporal": {
+          "credited": 126,
+          "median_m": 0.5178887905042415,
+          "p90_m": 2.369926691773148,
+          "side_errors": 39,
+          "admission_tp": 124,
+          "admission_fp": 3,
+          "admission_fn": 2
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "mixed"
+      ],
+      "frames": 130,
+      "truth": 1,
+      "rows": 135,
+      "admitted": 128,
+      "metrics": {
+        "single": {
+          "credited": 128,
+          "median_m": 0.444958696496222,
+          "p90_m": 0.9079075665431939,
+          "side_errors": 4,
+          "admission_tp": 125,
+          "admission_fp": 3,
+          "admission_fn": 3
+        },
+        "temporal": {
+          "credited": 128,
+          "median_m": 0.4826561436590108,
+          "p90_m": 1.1384363447358206,
+          "side_errors": 9,
+          "admission_tp": 127,
+          "admission_fp": 5,
+          "admission_fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-01",
+        "negative"
+      ],
+      "frames": 130,
+      "truth": 0,
+      "rows": 117,
+      "admitted": 116,
+      "metrics": {
+        "single": {
+          "credited": 116,
+          "median_m": 0.3580741460823723,
+          "p90_m": 0.8217314182070765,
+          "side_errors": 3,
+          "admission_tp": 116,
+          "admission_fp": 1,
+          "admission_fn": 0
+        },
+        "temporal": {
+          "credited": 116,
+          "median_m": 0.47260097338759066,
+          "p90_m": 1.13538211930936,
+          "side_errors": 7,
+          "admission_tp": 116,
+          "admission_fp": 1,
+          "admission_fn": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "positive"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 87,
+      "admitted": 86,
+      "metrics": {
+        "single": {
+          "credited": 86,
+          "median_m": 0.2451373263813703,
+          "p90_m": 0.7452520755363451,
+          "side_errors": 6,
+          "admission_tp": 86,
+          "admission_fp": 1,
+          "admission_fn": 0
+        },
+        "temporal": {
+          "credited": 86,
+          "median_m": 0.33902254065507376,
+          "p90_m": 0.7512061527663565,
+          "side_errors": 0,
+          "admission_tp": 85,
+          "admission_fp": 1,
+          "admission_fn": 1
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "mixed"
+      ],
+      "frames": 130,
+      "truth": 1,
+      "rows": 64,
+      "admitted": 63,
+      "metrics": {
+        "single": {
+          "credited": 63,
+          "median_m": 0.2956277662971143,
+          "p90_m": 0.5484086827989438,
+          "side_errors": 0,
+          "admission_tp": 63,
+          "admission_fp": 1,
+          "admission_fn": 0
+        },
+        "temporal": {
+          "credited": 63,
+          "median_m": 0.25772772155507156,
+          "p90_m": 0.7413047775433597,
+          "side_errors": 1,
+          "admission_tp": 63,
+          "admission_fp": 0,
+          "admission_fn": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "straight-03",
+        "negative"
+      ],
+      "frames": 130,
+      "truth": 0,
+      "rows": 48,
+      "admitted": 47,
+      "metrics": {
+        "single": {
+          "credited": 47,
+          "median_m": 0.43410109383435247,
+          "p90_m": 0.7584720919001884,
+          "side_errors": 1,
+          "admission_tp": 47,
+          "admission_fp": 1,
+          "admission_fn": 0
+        },
+        "temporal": {
+          "credited": 47,
+          "median_m": 0.4499513914350272,
+          "p90_m": 0.8410423733723182,
+          "side_errors": 2,
+          "admission_tp": 47,
+          "admission_fp": 0,
+          "admission_fn": 0
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "frames": 258,
+      "truth": 0,
+      "rows": 286,
+      "admitted": 273,
+      "metrics": {
+        "single": {
+          "credited": 273,
+          "median_m": 0.9410184479820652,
+          "p90_m": 2.582024527862186,
+          "side_errors": 0,
+          "admission_tp": 268,
+          "admission_fp": 10,
+          "admission_fn": 5
+        },
+        "temporal": {
+          "credited": 273,
+          "median_m": 1.0123557624080828,
+          "p90_m": 2.9110629259586527,
+          "side_errors": 0,
+          "admission_tp": 262,
+          "admission_fp": 11,
+          "admission_fn": 11
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "frames": 258,
+      "truth": 0,
+      "rows": 257,
+      "admitted": 252,
+      "metrics": {
+        "single": {
+          "credited": 252,
+          "median_m": 1.154328364271875,
+          "p90_m": 1.956648556998377,
+          "side_errors": 0,
+          "admission_tp": 249,
+          "admission_fp": 5,
+          "admission_fn": 3
+        },
+        "temporal": {
+          "credited": 252,
+          "median_m": 0.9364982179305734,
+          "p90_m": 1.597560429007065,
+          "side_errors": 0,
+          "admission_tp": 250,
+          "admission_fp": 3,
+          "admission_fn": 2
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 185,
+      "admitted": 178,
+      "metrics": {
+        "single": {
+          "credited": 180,
+          "median_m": 0.5994552155173788,
+          "p90_m": 1.7282683758063726,
+          "side_errors": 20,
+          "admission_tp": 171,
+          "admission_fp": 1,
+          "admission_fn": 9
+        },
+        "temporal": {
+          "credited": 180,
+          "median_m": 0.6578129371854462,
+          "p90_m": 2.123075156893726,
+          "side_errors": 39,
+          "admission_tp": 172,
+          "admission_fp": 3,
+          "admission_fn": 8
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 191,
+      "admitted": 183,
+      "metrics": {
+        "single": {
+          "credited": 186,
+          "median_m": 0.5481983668044249,
+          "p90_m": 1.1771861042454523,
+          "side_errors": 28,
+          "admission_tp": 183,
+          "admission_fp": 4,
+          "admission_fn": 3
+        },
+        "temporal": {
+          "credited": 186,
+          "median_m": 0.6166317266332103,
+          "p90_m": 1.3142012888904913,
+          "side_errors": 39,
+          "admission_tp": 181,
+          "admission_fp": 5,
+          "admission_fn": 5
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 161,
+      "admitted": 154,
+      "metrics": {
+        "single": {
+          "credited": 154,
+          "median_m": 0.49807949939147234,
+          "p90_m": 1.3358953490913608,
+          "side_errors": 0,
+          "admission_tp": 152,
+          "admission_fp": 6,
+          "admission_fn": 2
+        },
+        "temporal": {
+          "credited": 154,
+          "median_m": 0.4321783226425318,
+          "p90_m": 1.0621857623391064,
+          "side_errors": 1,
+          "admission_tp": 151,
+          "admission_fp": 6,
+          "admission_fn": 3
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "frames": 130,
+      "truth": 2,
+      "rows": 145,
+      "admitted": 140,
+      "metrics": {
+        "single": {
+          "credited": 140,
+          "median_m": 0.5203912260975267,
+          "p90_m": 1.2252523681033902,
+          "side_errors": 0,
+          "admission_tp": 139,
+          "admission_fp": 4,
+          "admission_fn": 1
+        },
+        "temporal": {
+          "credited": 140,
+          "median_m": 0.3884450643322829,
+          "p90_m": 0.8697357829597053,
+          "side_errors": 0,
+          "admission_tp": 138,
+          "admission_fp": 4,
+          "admission_fn": 2
+        }
+      }
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "held_scenes": 12,
+    "held_dense_exact_parity": 6,
+    "model_hashes": 2
+  },
+  "reason": "Held exact12/0/2 actor and midpoint, dense8/0/0; single/temporal estimated actor10/43/4 and9/62/5, anonymous10/50/4 and9/63/5, midpoint anonymous13/47/1 and11/61/3. Dense exact35 fragments versus estimated381/382; whole exact51 vs estimated597/570. Substituting exact side leaves actor12/49/2 and11/61/3; exact position with predicted side10/22/4 and7/23/7. Thus position and side both independently produce excess events; dense negative false events persist with exact side despite zero side errors. Admission errors smaller but not negligible: single1721/39/30, temporal1716/42/35 on1751 canonical rows. Neither estimator passes any dense accuracy gate; short temporal context does not rescue this feature representation. No real accuracy gain.",
+  "next_action": "Do not repeat point-regression MLP, hard side veto, or widen the short speed gate. Audit saved estimator outputs on the same held rows for systematic camera/owner offset versus short-clock displacement errors; use privileged residual decomposition solely to determine whether a more stable relative-motion measurement or full uncertainty-aware joint path representation is necessary. If both corrected controls fail, change evidence representation before another fit. Geometry-normalized measurement must preserve camera-independent physical side, nuisance/null and same-side/transition competition; compare settled events, not only coordinate loss. Genuine turns and continuous occupied negatives and independent settled synthetic P065 remain mandatory before frozen real.",
+  "limits": "Consumed synthetic layouts only, not independent confirmation. Camera parameters are simulator metadata, not calibrated installed optics. Temporal context uses up to8 future native ticks and anonymous geometry, no appearance identity; batch/offline decoder not runtime latency proof. Null labels mean noncanonical/low credit not confirmed absence. Exact side/position/admission controls privileged. No qualified genuine returns or long negatives; no production or real claim."
+}
