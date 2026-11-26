@@ -37,10 +37,23 @@ def ray_data(pixels,normalized,shape,cal):
     return normalized,rays,origin
 
 
+def quantile_upper(upper,always,cap):
+    """Bound the valid-pixel interpolated quantile before applying the floor.
+
+    Replace potentially absent pixels by a maximum over all pixel bounds.
+    Deleting these maxima cannot increase the interpolated quantile. Clip
+    only the final directional bound: clipping individual samples before
+    interpolation can cut away feasible positions.
+    """
+    upper=upper.copy()
+    upper[~always]=np.maximum(upper.max(axis=0),cap)
+    return np.minimum(np.quantile(upper,region.PIXEL_QUANTILE,axis=0),cap)+1e-9
+
+
 def interval_support(data,lo,hi,radius):
     """Outer bound of height_support over every body scale in [lo,hi].
 
-    Pixels which can be invalid at some scale contribute the floor maximum:
+    Pixels which can be invalid at some scale contribute a global maximum:
     dropping invalid pixels from the actual quantile can only lower its rank.
     Max band radius and ray endpoints bound each valid pixel's support.
     """
@@ -64,11 +77,8 @@ def interval_support(data,lo,hi,radius):
     low[flat]=0;high[flat]=region.RANGE
     x=origin[:2]+low[:,None]*rays[:,:2];y=origin[:2]+high[:,None]*rays[:,:2]
     cap=(region.FLOOR@region.NORMALS.T).max(0)
-    upper=np.minimum(np.maximum(x@region.NORMALS.T,y@region.NORMALS.T)+rr[:,None],cap)
-    upper[~always]=cap
-    # Original quantile interpolates. Including invalid-as-maximum rows
-    # gives an upper bound with a weakly larger quantile rank.
-    return np.quantile(upper,region.PIXEL_QUANTILE,axis=0)+1e-9
+    upper=np.maximum(x@region.NORMALS.T,y@region.NORMALS.T)+rr[:,None]
+    return quantile_upper(upper,always,cap)
 
 
 def point_support(row,scale,radius,coarse):

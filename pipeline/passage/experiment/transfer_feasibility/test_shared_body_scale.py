@@ -45,3 +45,20 @@ def test_unwitnessed_competitor_retains_lower_bound():
     result=scale.combine(item,[p],[p],dict(variance=1.,mean_gap=1.,reward=1.))
     assert result['target_witness'] and result['score']['exact_partition']
     assert result['score']['margin']<0
+
+
+def test_clip_only_after_interpolated_quantile():
+    # The 5th percentile interpolates across the floor cap.
+    upper=np.array([[0.],[100.]])
+    cap=np.array([4.])
+    previous=np.quantile(np.minimum(upper,cap),.05,axis=0)
+    correct=np.minimum(np.quantile(upper,.05,axis=0),cap)
+    assert previous[0]<correct[0]
+    assert np.allclose(scale.quantile_upper(upper,np.array([True,True]),cap),correct)
+
+
+def test_potentially_invalid_pixel_uses_global_upper_not_floor_cap():
+    upper=np.array([[0.],[100.],[200.]])
+    cap=np.array([4.])
+    b=scale.quantile_upper(upper,np.array([True,True,False]),cap)
+    assert b[0]>=min(np.quantile(upper[:2],.05),cap[0])
