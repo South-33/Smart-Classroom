@@ -1,0 +1,43 @@
+{
+  "kind": "passage_experiment_receipt_run_recovery_workflow",
+  "date": "2026-11-26",
+  "decision": "retain_strict_receipt_run_or_verify",
+  "reason": "Repeated helper/result/module arguments, a separate strict verify call, and lost tool sessions create avoidable orchestration errors. Use existing receipt contract, scientific launch lock and strict verification in one standard module run-or-verify command. Completed results are checked rather than launched again; partial results and drift fail closed.",
+  "representative": {
+    "freeze_path": "pipeline/passage/benchmark/receipts/transfer-native-continuation-graph-v1-freeze-20261126.json",
+    "freeze_sha256": "69adca484b051adf122479e03c266d1e439a1b84a29f9bd4ed9db8b6686876c3",
+    "result_path": "pipeline/passage/experiment/transfer_feasibility/output/native-continuation-graph-v1/result.json",
+    "result_sha256": "79bbc6428f752200f4194a801fe8ddc19f35ef11eaec6e014286fda52104bfaa",
+    "scenes": 18,
+    "bound_files": 76,
+    "raw_decision": "native_continuation_graph_pass",
+    "exact_verification_parity": true,
+    "disposition": "verified_existing",
+    "old_output_chars": 13729,
+    "new_output_chars": 929,
+    "old_verify_seconds": 0.8028556,
+    "new_recovery_seconds": 0.2017096
+  },
+  "alternative_trial": {
+    "method": "Serial versus bounded 2/4/8-thread file reads with ordered identical SHA256 and frame-row parity; 10 corrected scenes, two warm repeats per scene, rotated order, original serial path as control. Cold-start scene timings excluded from warm totals.",
+    "warm_seconds": {
+      "serial": 2.149,
+      "2_threads": 2.107,
+      "4_threads": 2.002,
+      "8_threads": 2.147
+    },
+    "decision": "reject_parallel_reader_small_gain",
+    "limits": "Prototype only; no concurrency implementation retained, no cold-cache or end-to-end render timing claim."
+  },
+  "verification": {
+    "focused_tests_passed": 17,
+    "real_child_git_guard_lock_and_recovery": true,
+    "wrong_freeze_hash_rejected": true,
+    "changed_input_rejected": true,
+    "partial_result_rejected_without_overwrite": true,
+    "existing_scientific_launcher_unchanged": true,
+    "tool_sha256": "d8bd30be33838aedb2215663b6ef419baeea934a12e7176561213845af08bb43",
+    "tests_sha256": "fd63932372a772d310e9154bbfbeadfab89abecf06338c8707b7ee708dc63164"
+  },
+  "limits": "Timing samples are single sequential warm recovery runs, not a controlled speedup claim. New actual launch tested on a temporary Git fixture; completed real research result recovered without rerun. Only standard module --freeze helpers; custom invocations keep original launcher and strict verifier. No new scientific score, fit, source change or production change. The uncommitted continuation source draft remains separate."
+}

@@ -10,9 +10,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from typing import Any, Sequence
 
 from pipeline.passage.benchmark.experiment_preflight import preflight
+from pipeline.passage.benchmark.scientific_run import run_scientific_command
 from pipeline.passage.training.source_binding import sha256_file
 
 
@@ -153,6 +155,41 @@ def verify(root: Path, freeze_path: Path, *, expected_sha256: str | None = None)
                 bound_files=len(frozen["bindings"]["files"]), summary=raw.get("summary"))
 
 
+def run_or_verify(root: Path, freeze_path: Path, *, expected_sha256: str) -> dict:
+    """Run a standard sealed module once, or strictly verify its existing result.
+
+    Derive the command and paths from the receipt, not repeated CLI arguments.
+    A partial or invalid result is an error, never permission to overwrite it.
+    """
+    root = root.resolve()
+    freeze_path = freeze_path.resolve()
+    freeze_name = _relative(root, freeze_path)
+    if not _digest(expected_sha256) or sha256_file(freeze_path) != expected_sha256:
+        raise ValueError("freeze digest differs from expected")
+    frozen = _read(freeze_path)
+    helper = _path(root, frozen["helper_path"])
+    result = _path(root, frozen["result_path"])
+    if not result.exists():
+        parts = Path(frozen["helper_path"]).with_suffix("").parts
+        if helper.suffix != ".py" or not all(p.isidentifier() for p in parts):
+            raise ValueError("expected a standard Python module helper")
+        _check_inputs(root, frozen)
+        if sha256_file(freeze_path) != expected_sha256:
+            raise ValueError("freeze changed before launch")
+        run_scientific_command(
+            root=root, action=freeze_path.stem.split("-freeze-")[0],
+            helper=helper, receipt=freeze_path, result=result,
+            command=[sys.executable, "-m", ".".join(parts), "--freeze", freeze_name],
+        )
+        disposition = "ran"
+    else:
+        disposition = "verified_existing"
+    verified = verify(root, freeze_path, expected_sha256=expected_sha256)
+    # Preserve compact terminal output even for large per-family summaries.
+    verified.pop("summary")
+    return dict(verified, disposition=disposition)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
@@ -163,9 +200,16 @@ def main() -> None:
     check = actions.add_parser("verify", help="verify a completed strict file-bound result")
     check.add_argument("--freeze", type=Path, required=True)
     check.add_argument("--freeze-sha256")
+    run = actions.add_parser("run", help="run a sealed --freeze module or verify its existing result")
+    run.add_argument("--freeze", type=Path, required=True)
+    run.add_argument("--freeze-sha256", required=True)
     args = parser.parse_args()
-    result = (seal(ROOT, args.draft, args.freeze, args.test) if args.action == "seal"
-              else verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256))
+    if args.action == "seal":
+        result = seal(ROOT, args.draft, args.freeze, args.test)
+    elif args.action == "run":
+        result = run_or_verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256)
+    else:
+        result = verify(ROOT, args.freeze, expected_sha256=args.freeze_sha256)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

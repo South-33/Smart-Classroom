@@ -375,11 +375,10 @@ The Nov 25 [retention renewal](benchmark/receipts/fresh-school-clock-retention-r
 
 ~~~powershell
 .\dev.ps1 validate passage-receipt seal --draft DRAFT.json --freeze FREEZE.json --test TEST.py
-.\dev.ps1 passage-run --action ACTION --helper HELPER.py --receipt FREEZE.json --result RESULT.json -- .\.venv\Scripts\python.exe -m EXPERIMENT_MODULE --freeze FREEZE.json
-.\dev.ps1 validate passage-receipt verify --freeze FREEZE.json --freeze-sha256 SEAL_SHA256
+.\dev.ps1 validate passage-receipt run --freeze FREEZE.json --freeze-sha256 SEAL_SHA256
 ~~~
 
-Use verification output for receipt hashes, bindings and raw result summary before retiring the helper. The result must echo the entire frozen bindings and exact freeze SHA256. Review the scientific decision, record its interpretation and verify staged bytes before publishing. This tool does not discover dependencies, replace source-specific checks, decide acceptance or certify blind truth. [Workflow qualification](benchmark/receipts/experiment-receipt-workflow-result-20261126.json): 26 consumed scenes, exact result parity except freeze digest, 19.00s to 12.50s (five stages to three); 29 focused/regression tests. Preflight now uses the resource-policy non-signalling Windows liveness check.
+For standard Python module helpers that accept `--freeze`, the run command derives the launch from the sealed receipt, then strictly verifies the result and returns compact hashes. Repeat the same command after a lost tool session to verify an existing result without launching it again; a partial or invalid result is rejected, not overwritten. For other launch contracts use `dev.ps1 passage-run` followed by `dev.ps1 validate passage-receipt verify`. Use the raw result for scientific interpretation before retiring the helper. The result must echo the entire frozen bindings and exact freeze SHA256. This tool does not discover dependencies, replace source-specific checks, decide acceptance or certify blind truth. [Seal qualification](benchmark/receipts/experiment-receipt-workflow-result-20261126.json); [run/recovery qualification](benchmark/receipts/experiment-receipt-run-recovery-workflow-20261126.json).
 
 ### Fresh clock cohort
 

@@ -1,4 +1,7 @@
 import json
+import subprocess
+import sys
+
 import pytest
 
 from pipeline.passage.benchmark import experiment_receipt as receipt
@@ -137,3 +140,86 @@ def test_invalid_json_serialization_does_not_leave_partial_freeze(experiment):
     with pytest.raises(ValueError, match="Out of range"):
         receipt.seal(root, draft, root / "freeze.json", [test])
     assert not (root / "freeze.json").exists()
+
+
+def test_run_derives_command_and_verifies_existing_without_launch(experiment, monkeypatch):
+    root, draft, test = experiment
+    freeze = root / "demo-freeze-20261126.json"
+    sealed = receipt.seal(root, draft, freeze, [test])
+    frozen = json.loads(freeze.read_bytes())
+    calls = []
+
+    def launch(**kwargs):
+        calls.append(kwargs)
+        write(root / "result.json", dict(freeze_sha256=sealed["freeze_sha256"],
+                                         bindings=frozen["bindings"], decision="passed",
+                                         summary={"rows": list(range(100))}))
+
+    monkeypatch.setattr(receipt, "run_scientific_command", launch)
+    result = receipt.run_or_verify(root, freeze, expected_sha256=sealed["freeze_sha256"])
+    assert result["disposition"] == "ran"
+    assert result["result_sha256"] == sha256_file(root / "result.json")
+    assert "summary" not in result
+    assert calls == [dict(root=root, action="demo", helper=root / "probe.py",
+                          receipt=freeze, result=root / "result.json",
+                          command=[sys.executable, "-m", "probe", "--freeze", freeze.name])]
+    again = receipt.run_or_verify(root, freeze, expected_sha256=sealed["freeze_sha256"])
+    assert again == dict(result, disposition="verified_existing")
+    assert len(calls) == 1
+
+
+def test_run_rejects_drift_and_incomplete_result(experiment, monkeypatch):
+    root, draft, test = experiment
+    freeze = root / "demo-freeze-20261126.json"
+    sealed = receipt.seal(root, draft, freeze, [test])
+    monkeypatch.setattr(receipt, "run_scientific_command", lambda **kwargs: pytest.fail("child launched"))
+    with pytest.raises(ValueError, match="freeze digest differs"):
+        receipt.run_or_verify(root, freeze, expected_sha256="0" * 64)
+    source = root / "source.json"
+    original = source.read_bytes()
+    write(source, {"data": 2})
+    with pytest.raises(ValueError, match="bound input changed"):
+        receipt.run_or_verify(root, freeze, expected_sha256=sealed["freeze_sha256"])
+    source.write_bytes(original)
+    result = root / "result.json"
+    result.write_bytes(b'{"decision":')
+    with pytest.raises(ValueError):
+        receipt.run_or_verify(root, freeze, expected_sha256=sealed["freeze_sha256"])
+    assert result.read_bytes() == b'{"decision":'
+
+
+def test_run_real_child_and_recovery(tmp_path):
+    """Exercise the actual Git guard, lock, child process and strict verifier."""
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+
+    git("init", "-q")
+    helper = tmp_path / "probe.py"
+    helper.write_text(
+        "import hashlib, json, sys\n"
+        "from pathlib import Path\n"
+        "p = Path(sys.argv[2])\n"
+        "raw = p.read_bytes()\n"
+        "f = json.loads(raw)\n"
+        "assert Path('.codex/passage-heavy-job.lock').is_file()\n"
+        "result = dict(freeze_sha256=hashlib.sha256(raw).hexdigest(), "
+        "bindings=f['bindings'], decision='fixture_pass')\n"
+        "with Path(f['result_path']).open('x') as h: json.dump(result, h)\n",
+        encoding="utf-8",
+    )
+    git("add", "probe.py")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
+    source = tmp_path / "source.json"
+    write(source, {"data": 1})
+    freeze = tmp_path / "demo-freeze-20261126.json"
+    write(freeze, dict(helper_path="probe.py", result_path="result.json", revision="fixture",
+                       scope="fixture only", bindings=dict(helper_sha256=sha256_file(helper),
+                       files={"source.json": sha256_file(source)})))
+    digest = sha256_file(freeze)
+    result = receipt.run_or_verify(tmp_path, freeze, expected_sha256=digest)
+    assert result["raw_decision"] == "fixture_pass"
+    assert result["disposition"] == "ran"
+    assert result["result_sha256"] == sha256_file(tmp_path / "result.json")
+    assert not (tmp_path / ".codex/passage-heavy-job.lock").exists()
+    assert receipt.run_or_verify(tmp_path, freeze, expected_sha256=digest) == dict(
+        result, disposition="verified_existing")
