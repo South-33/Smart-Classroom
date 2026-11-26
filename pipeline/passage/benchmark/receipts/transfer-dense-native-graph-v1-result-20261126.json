@@ -1,0 +1,849 @@
+{
+  "kind": "passage_dense_native_graph_v1_result",
+  "date": "2026-11-26",
+  "decision": "dense_native_graph_reject",
+  "reason": "All12 new corrected native16 scenes acquired with the original frozen segmenter,2072 frames/2544 predicted masks, 16 truths. Visible and credited role controls15/1/1; both root controls16/0/0, so the existing role timing alias persists without a perception-capacity loss. Original groups125 paths/236 proposals/15 matched/max39/max same-owner27. Row125 privileged71/56/15/20/16, exact-owner52/36/15/19/16; 300ms same event capacity as125, 4s equals exact-owner. Short capacity passes, total excess5 exceeds2 and four negatives have one compatible false opportunity each. Exact-owner still permits three. Same-owner excess drops12 to1 (remaining counterflow timing error). Privileged null removes33 same-tick duplicates and59 uncredited masks; retaining those rows as singleton paths raises max20 to26. 125ms graph9570 candidate edges contains2381/2400 required consecutive links;1839 have wrong/unknown competing neighbors. No training and no new actual event accuracy.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-dense-native-graph-v1-freeze-20261126.json",
+  "freeze_sha256": "6145da4cb1fde86e1e6bdb2327d3fc7bc21514573b66f60b71772c24db4e0d90",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/dense-native-graph-v1/result.json",
+  "result_sha256": "ecdafe0290ac1b22415260405fa5c835620448e73d1dc0286a02f89c2227fac8",
+  "helper_revision": "d7d32e0033b474e261412eda034504e35e034284",
+  "helper_sha256": "c094490ba2f44bcc020bb17c255f0af126c3b6165e00c08a3175c05d69e4bb8a",
+  "source_receipt": "pipeline/passage/benchmark/receipts/transfer-continuation-training-source-v1-result-20261126.json",
+  "source_receipt_sha256": "f472556ad2532c5441ac80c6cad6f80c39fa0cd4944274dfbbb84505455f5818",
+  "model_path": "pipeline/passage/experiment/synthetic_instance_finetune/output/train-v1/best.pt",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "producer_sha256": "fa08e490da01ca0a041ffcb8ff9e327c830f6ca18d1c87c2be1cd56a01a5c31a",
+  "summary": {
+    "all": {
+      "scenes": 12,
+      "truths": 16,
+      "frames": 2072,
+      "mask_rows": 2544,
+      "arms": {
+        "original": {
+          "paths": 125,
+          "mixed_paths": 3,
+          "rows": 2544,
+          "proposals": 236,
+          "matched": 15,
+          "maximum_all": 39,
+          "maximum_same_owner": 27,
+          "extra_all": 24,
+          "extra_same_owner": 12
+        },
+        "exact_owner": {
+          "paths": 52,
+          "mixed_paths": 0,
+          "rows": 2452,
+          "proposals": 36,
+          "matched": 15,
+          "maximum_all": 19,
+          "maximum_same_owner": 16,
+          "extra_all": 4,
+          "extra_same_owner": 1
+        },
+        "row_125": {
+          "paths": 71,
+          "mixed_paths": 0,
+          "rows": 2452,
+          "proposals": 56,
+          "matched": 15,
+          "maximum_all": 20,
+          "maximum_same_owner": 16,
+          "extra_all": 5,
+          "extra_same_owner": 1
+        },
+        "row_300": {
+          "paths": 66,
+          "mixed_paths": 0,
+          "rows": 2452,
+          "proposals": 50,
+          "matched": 15,
+          "maximum_all": 20,
+          "maximum_same_owner": 16,
+          "extra_all": 5,
+          "extra_same_owner": 1
+        },
+        "row_4000": {
+          "paths": 52,
+          "mixed_paths": 0,
+          "rows": 2452,
+          "proposals": 36,
+          "matched": 15,
+          "maximum_all": 19,
+          "maximum_same_owner": 16,
+          "extra_all": 4,
+          "extra_same_owner": 1
+        },
+        "row_125_keep_null": {
+          "paths": 163,
+          "mixed_paths": 0,
+          "rows": 2544,
+          "proposals": 188,
+          "matched": 15,
+          "maximum_all": 26,
+          "maximum_same_owner": 16,
+          "extra_all": 11,
+          "extra_same_owner": 1
+        }
+      },
+      "controls": {
+        "visible_role": {
+          "tp": 15,
+          "fp": 1,
+          "fn": 1
+        },
+        "credited_role": {
+          "tp": 15,
+          "fp": 1,
+          "fn": 1
+        },
+        "visible_root": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_root": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "links": {
+        "125": {
+          "candidate_edges": 9570,
+          "available": 2381,
+          "competing_wrong_or_unknown": 1839,
+          "missing": 19
+        },
+        "300": {
+          "candidate_edges": 18743,
+          "available": 2386,
+          "competing_wrong_or_unknown": 1897,
+          "missing": 14
+        },
+        "4000": {
+          "candidate_edges": 168567,
+          "available": 2400,
+          "competing_wrong_or_unknown": 2221
+        }
+      },
+      "discarded": {
+        "uncredited": 59,
+        "duplicate": 33
+      },
+      "desired_links": 2400
+    },
+    "positive": {
+      "scenes": 4,
+      "truths": 8,
+      "frames": 520,
+      "mask_rows": 704,
+      "arms": {
+        "original": {
+          "paths": 53,
+          "mixed_paths": 2,
+          "rows": 704,
+          "proposals": 120,
+          "matched": 8,
+          "maximum_all": 14,
+          "maximum_same_owner": 13,
+          "extra_all": 6,
+          "extra_same_owner": 5
+        },
+        "exact_owner": {
+          "paths": 20,
+          "mixed_paths": 0,
+          "rows": 683,
+          "proposals": 18,
+          "matched": 8,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_125": {
+          "paths": 25,
+          "mixed_paths": 0,
+          "rows": 683,
+          "proposals": 28,
+          "matched": 8,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 23,
+          "mixed_paths": 0,
+          "rows": 683,
+          "proposals": 24,
+          "matched": 8,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 20,
+          "mixed_paths": 0,
+          "rows": 683,
+          "proposals": 18,
+          "matched": 8,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 0,
+          "extra_same_owner": 0
+        },
+        "row_125_keep_null": {
+          "paths": 46,
+          "mixed_paths": 0,
+          "rows": 704,
+          "proposals": 86,
+          "matched": 8,
+          "maximum_all": 11,
+          "maximum_same_owner": 8,
+          "extra_all": 3,
+          "extra_same_owner": 0
+        }
+      },
+      "controls": {
+        "visible_role": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_role": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "visible_root": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_root": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "links": {
+        "125": {
+          "candidate_edges": 3377,
+          "available": 658,
+          "competing_wrong_or_unknown": 570,
+          "missing": 5
+        },
+        "300": {
+          "candidate_edges": 6587,
+          "available": 660,
+          "competing_wrong_or_unknown": 590,
+          "missing": 3
+        },
+        "4000": {
+          "candidate_edges": 43442,
+          "available": 663,
+          "competing_wrong_or_unknown": 663
+        }
+      },
+      "discarded": {
+        "duplicate": 16,
+        "uncredited": 5
+      },
+      "desired_links": 663
+    },
+    "counterflow": {
+      "scenes": 4,
+      "truths": 8,
+      "frames": 520,
+      "mask_rows": 671,
+      "arms": {
+        "original": {
+          "paths": 51,
+          "mixed_paths": 1,
+          "rows": 671,
+          "proposals": 106,
+          "matched": 7,
+          "maximum_all": 19,
+          "maximum_same_owner": 14,
+          "extra_all": 12,
+          "extra_same_owner": 7
+        },
+        "exact_owner": {
+          "paths": 20,
+          "mixed_paths": 0,
+          "rows": 652,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "row_125": {
+          "paths": 23,
+          "mixed_paths": 0,
+          "rows": 652,
+          "proposals": 17,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "row_300": {
+          "paths": 23,
+          "mixed_paths": 0,
+          "rows": 652,
+          "proposals": 17,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "row_4000": {
+          "paths": 20,
+          "mixed_paths": 0,
+          "rows": 652,
+          "proposals": 14,
+          "matched": 7,
+          "maximum_all": 8,
+          "maximum_same_owner": 8,
+          "extra_all": 1,
+          "extra_same_owner": 1
+        },
+        "row_125_keep_null": {
+          "paths": 42,
+          "mixed_paths": 0,
+          "rows": 671,
+          "proposals": 42,
+          "matched": 7,
+          "maximum_all": 10,
+          "maximum_same_owner": 8,
+          "extra_all": 3,
+          "extra_same_owner": 1
+        }
+      },
+      "controls": {
+        "visible_role": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 1
+        },
+        "credited_role": {
+          "tp": 7,
+          "fp": 1,
+          "fn": 1
+        },
+        "visible_root": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_root": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "links": {
+        "125": {
+          "candidate_edges": 2044,
+          "available": 629,
+          "competing_wrong_or_unknown": 362,
+          "missing": 3
+        },
+        "300": {
+          "candidate_edges": 3959,
+          "available": 629,
+          "competing_wrong_or_unknown": 391,
+          "missing": 3
+        },
+        "4000": {
+          "candidate_edges": 31111,
+          "available": 632,
+          "competing_wrong_or_unknown": 632
+        }
+      },
+      "discarded": {
+        "uncredited": 5,
+        "duplicate": 14
+      },
+      "desired_links": 632
+    },
+    "negative": {
+      "scenes": 4,
+      "truths": 0,
+      "frames": 1032,
+      "mask_rows": 1169,
+      "arms": {
+        "original": {
+          "paths": 21,
+          "mixed_paths": 0,
+          "rows": 1169,
+          "proposals": 10,
+          "matched": 0,
+          "maximum_all": 6,
+          "maximum_same_owner": 0,
+          "extra_all": 6,
+          "extra_same_owner": 0
+        },
+        "exact_owner": {
+          "paths": 12,
+          "mixed_paths": 0,
+          "rows": 1117,
+          "proposals": 4,
+          "matched": 0,
+          "maximum_all": 3,
+          "maximum_same_owner": 0,
+          "extra_all": 3,
+          "extra_same_owner": 0
+        },
+        "row_125": {
+          "paths": 23,
+          "mixed_paths": 0,
+          "rows": 1117,
+          "proposals": 11,
+          "matched": 0,
+          "maximum_all": 4,
+          "maximum_same_owner": 0,
+          "extra_all": 4,
+          "extra_same_owner": 0
+        },
+        "row_300": {
+          "paths": 20,
+          "mixed_paths": 0,
+          "rows": 1117,
+          "proposals": 9,
+          "matched": 0,
+          "maximum_all": 4,
+          "maximum_same_owner": 0,
+          "extra_all": 4,
+          "extra_same_owner": 0
+        },
+        "row_4000": {
+          "paths": 12,
+          "mixed_paths": 0,
+          "rows": 1117,
+          "proposals": 4,
+          "matched": 0,
+          "maximum_all": 3,
+          "maximum_same_owner": 0,
+          "extra_all": 3,
+          "extra_same_owner": 0
+        },
+        "row_125_keep_null": {
+          "paths": 75,
+          "mixed_paths": 0,
+          "rows": 1169,
+          "proposals": 60,
+          "matched": 0,
+          "maximum_all": 5,
+          "maximum_same_owner": 0,
+          "extra_all": 5,
+          "extra_same_owner": 0
+        }
+      },
+      "controls": {
+        "visible_role": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_role": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "visible_root": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "credited_root": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        }
+      },
+      "links": {
+        "125": {
+          "candidate_edges": 4149,
+          "available": 1094,
+          "competing_wrong_or_unknown": 907,
+          "missing": 11
+        },
+        "300": {
+          "candidate_edges": 8197,
+          "available": 1097,
+          "competing_wrong_or_unknown": 916,
+          "missing": 8
+        },
+        "4000": {
+          "candidate_edges": 94014,
+          "available": 1105,
+          "competing_wrong_or_unknown": 926
+        }
+      },
+      "discarded": {
+        "uncredited": 49,
+        "duplicate": 3
+      },
+      "desired_links": 1105
+    }
+  },
+  "gate": {
+    "scope": true,
+    "visible_parity": true,
+    "credited_capacity": true,
+    "short_capacity": true,
+    "short_excess": false,
+    "negative": false,
+    "exact_capacity": true
+  },
+  "sources": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/negative/render-spec.json",
+      "spec_sha256": "cb42d3d68058157d57ff67068a7fb706ce161242e65622e75c4557b66ab138a3",
+      "source_sha256": "489abe2810d90e2983b2dd027dd18724c16c00da051993e23aefffee068b213c",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/7ab3f5b91cb698c910387613ba7804786c33e09d531f8ea9c14b0ebd0ea3b6bd.npz",
+      "observation_sha256": "8f3d9c88b31e3ab47b7cdac17d8e9839a142b798c48b650445aae6224df1517d",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/815e99a6782be582016f72bea0fd088d10e785d7c6b4647c4566b3c958617c6b.json",
+      "audit_sha256": "aacaf8244cf88af5d6e63c286af5e81f9317afee873f29ab38a89780b4dad81d",
+      "frames": 258,
+      "mask_rows": 278
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/negative/render-spec.json",
+      "spec_sha256": "230ad3bf399acc51bebe14d74a28d18ab70c1eefc83e1195be81be296f13459e",
+      "source_sha256": "3a2d317384a79983ba1ccf84a003b283308a3adb9504856cf2bca657fcb181ac",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/732b0ffcb2ab7175d8f8e9bdba98a95c2c646e9d912d69ffde95c47594ca90be.npz",
+      "observation_sha256": "a0de8b8c915466d0c8100ce4c2c606baa1c9eefdccd98a7ae93e4bde6af03eea",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/f7f5403626602b9d4e1d83c62a2e75b350bbccafcc33bf46292a70b073e8e61c.json",
+      "audit_sha256": "0f4aa01bf85171e18bd3fb1dc2188b13ecebefa69e4c36e7a2f1272a0f7ccdee",
+      "frames": 258,
+      "mask_rows": 286
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/negative/render-spec.json",
+      "spec_sha256": "a3e48b7f902396009aaf17a8c217d1b440391f8ff46279c4ea403aafde61f188",
+      "source_sha256": "6b7ec304aa3cd1dbc26916b205cd9eff775201a83d9f57a39ea30aa294c86128",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/ffcfc50f5a7b183120e451d11f1577267f072df6635de41826102d1eb10a01ee.npz",
+      "observation_sha256": "2a1398bde68c91639dc4f33179bc199a28ec6aeb47598d4729b6100eef34bca4",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/32a7fb7d2d66f138cba0b12b098c57efeb97474bf2db06409099dc902e99e715.json",
+      "audit_sha256": "3d29acb71ee6778cea8756b010b53294670d820eeed62582aa619cf1de0eb8a8",
+      "frames": 258,
+      "mask_rows": 348
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/negative/render-spec.json",
+      "spec_sha256": "8b4eb6d3274d73d52edb9edd77de02a003d5abd03ee59efdb1f64c88bf8b00be",
+      "source_sha256": "70b534178ae5091bc4b85b79879364b1ead9f54fd0cd2753beb7626407cdf351",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/f4c73e809fb034cbccf9e09abbe340196571a04ccd33f4886213535af9187ae8.npz",
+      "observation_sha256": "d7b6066151cf2846a00f097cf8a73885208620b27799abeba3dc35b2f6bc7cb1",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/a664995d77cc2cf5582059b26a696dca92f5b70d3ddbe40c727252a8f8b5080b.json",
+      "audit_sha256": "5d7a2f8808774a0e136aac45b8d97e047456224e6c00e3f967a723f6276032cb",
+      "frames": 258,
+      "mask_rows": 257
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1150.0
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/positive/render-spec.json",
+      "spec_sha256": "cfd930909b0421d87056766d793a704889c08e817e3df1deeafc26a5097f3f50",
+      "source_sha256": "a84604f6d8edef86a9255fe6661544ddf10940b9db4479daf10e2e530d69ab6d",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/9f0bd6e9173d0e858a648ee6bd5accd7215bc141a5c7be05015dc5f7323fe8b9.npz",
+      "observation_sha256": "fa88fcdfdded0bef958dd0eca8febe4d9135484a6c6b0b32918cbafe4e0428fe",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/fc5b55bac35adbfd567300b17817ade3b35e6dd735c94ae51c3bb893f6f60357.json",
+      "audit_sha256": "801b064916d4b34fd75f641a0d46af62414d0bafe6ec09ec4b7c052723572848",
+      "frames": 130,
+      "mask_rows": 177
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "layout_sha256": "98df6d2b28dfe851e9561e2e11a0248e6cabb72e34bd31b84048bc354b08136e",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-00/counterflow/render-spec.json",
+      "spec_sha256": "cdd50195bd29f39b73271aa5601c7def310a9afb73242f0bcc35ef126e7d960b",
+      "source_sha256": "d24152b64c2a602438c6ab4bef5949859543211cdfd8015a4dc9b560cbb34f34",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/44b3e644f58e4fe15041a7a0646754831bfb7a139f705fc77a98f1f58873caf8.npz",
+      "observation_sha256": "fb991dc1d93c80a808c5b647badedccc49a0bd695138d625461a07f861c15b4b",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/cf72b4906d1760db23013077f21f465121cee93192a5b48174286f5be48064aa.json",
+      "audit_sha256": "67672eed4be9e5e737f41e092d9511dfd35234479fa546d45fbbb80486adb7a9",
+      "frames": 130,
+      "mask_rows": 155
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2787.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2912.5
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/positive/render-spec.json",
+      "spec_sha256": "f49c989188644702b270e82ff338886b70b7813abeab9258c3291a345d4bf92e",
+      "source_sha256": "d31391e4ac03c9641f016f7ed57fdea1fa64904493bf9e57607983e368f8724d",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/8d3f2e1b896165e7c958b414d5df9c988af7fa99b56ea525b764a30f614f3ea4.npz",
+      "observation_sha256": "799dd01b31e46de77be01ab9e8ac71b196d71b20dde1416d801c41c92c572049",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/9f7bb7e59215d01320b02ff8b5403c32056076eeffb8a15f9fe65f90987a1250.json",
+      "audit_sha256": "b7dd58294b550c81065ab71fe2e7e13775bdc5c2bc6be479505d9c8ca28c83ed",
+      "frames": 130,
+      "mask_rows": 185
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "layout_sha256": "cb48287b6eb797070e630fc03cd74dffd3d96658be85a0823cdaca43a42ce810",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-01/counterflow/render-spec.json",
+      "spec_sha256": "29448675013d8ddc75ac9c7454825adbd2afe2cf287173fcc0547fd02e1745ca",
+      "source_sha256": "9a76690e7fff4cd0f94879bcfd40be31c330d83e7a3176d53d805f93a7e77162",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/04e578644f362afcea4ffee9fd62e79f87b3cf1d28632dbe663c928d4b7fa609.npz",
+      "observation_sha256": "59f45a8ffcc84c9751aed83e7aeb99301ae926b833dc037e893c584f151720f0",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/a332c2fb461f589060c6be6dbb36089c0ede5f3b1c20a251bfcd7283b9852e18.json",
+      "audit_sha256": "5e35e0808629f946d6c2e21274c34875941acb9dc177e115fdbfb6b426e9cad0",
+      "frames": 130,
+      "mask_rows": 191
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 1024.999995
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 1274.999995
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/positive/render-spec.json",
+      "spec_sha256": "9fd668043a1a2281d0ea47c6bd1051e1b94bd472fbd0f9294efaf685b7273e42",
+      "source_sha256": "715473201f658b0f06920bb98a548e02b3058fe5258bb25e941d08c2c3e35e02",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/4c305cb5b5285540412bce1a4ec8c084252da09ae18d05209670e06ed34acda3.npz",
+      "observation_sha256": "a47b09ed7ceb24492531517f1513b8f6cae76e518c154fde4b29b38548416509",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/830d4902e9ffecccdb67d6047bd7dec22958ac7aca8522a95252b10ea9a1726d.json",
+      "audit_sha256": "eb7c39eeb57528e8349962cf09e02dada92a8eb4ba0e31acd1224c567836da7b",
+      "frames": 130,
+      "mask_rows": 181
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "layout_sha256": "8ca14fd5a698bef624035c71236cef1d3180962762213b2867be6ae77c52c6c5",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "entry",
+          "timestamp_ms": 2000.0
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 2000.0
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-02/counterflow/render-spec.json",
+      "spec_sha256": "61721303daefdad5ee1d315cffd50d8e7ebc8f15ff12965ea5fe83190f641afa",
+      "source_sha256": "11e0614e6117ac6c24d6950357cb15086793d0107ef7e22cdeee4e54e1e97fbd",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/2e3992bc38fef724390ddcb1a84a7b30713efcb4570fc91bb9da3c0d2efc78ac.npz",
+      "observation_sha256": "7b9c41f475369c5429007818485d19ba749da6103bf70e40c4cbd38359d25c26",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/d6896be5aab4e1d0428dfeda84433b87787cd69465d42ddf7b1bf77cfb1772b4.json",
+      "audit_sha256": "cf409fa421dba3c4867a1b225f0abc06a993e42535cd9fc23fc4d8a4ea780a8a",
+      "frames": 130,
+      "mask_rows": 180
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 2662.500002
+        },
+        {
+          "actor_id": "second",
+          "direction": "exit",
+          "timestamp_ms": 3037.500002
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/positive/render-spec.json",
+      "spec_sha256": "58d5b5a2d73dd0314f2209f16a8c1d2f703f1cbe30604ebf50e15ae31547eb0b",
+      "source_sha256": "988e046d60635c41224b50a8245e6924c1115363aba923d633e0ee24103013d6",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/cd59ad7cc6537e792aa27ac214aa9edbc6ebbbc5c38a97bd43c8530b978df4ae.npz",
+      "observation_sha256": "05caa078cb8a7a4bbfb5be92a42370e7b86fdd316c62b978df98c4c90d7f372e",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/416be6dface3c9bdb75b177a1a3c0d653ad60dbf9f0e355ac2a26ea6e071e373.json",
+      "audit_sha256": "e9298b6762bd0cd5ab7db3061937882eddc18dbbf20809d951da7c5d37e65af8",
+      "frames": 130,
+      "mask_rows": 161
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "layout_sha256": "b721cd1557ecfe554fcfa3ca9e7e8eb25cb8c4eaa824b5c94a18f2edf52ca765",
+      "events": [
+        {
+          "actor_id": "first",
+          "direction": "exit",
+          "timestamp_ms": 1937.5
+        },
+        {
+          "actor_id": "second",
+          "direction": "entry",
+          "timestamp_ms": 2062.5
+        }
+      ],
+      "spec_path": "pipeline/passage/experiment/transfer_feasibility/output/continuation-training-source-v1/continuation-03/counterflow/render-spec.json",
+      "spec_sha256": "d075028e2709bd18d29c5de958eb0234b339cdabe2e99779a3c80b121e115ff7",
+      "source_sha256": "bfd41ce3eeebb452475cb73dba790445ead6ea6c722474062c546d6f5299a5c2",
+      "observation_path": "pipeline/passage/benchmark/output/mask-observations/8e788f8062460400ab599f0bcbefda421db875af9464d0b6f2ec040cfe617a93.npz",
+      "observation_sha256": "e27f06898dbc7e0a70ca66f0bf84c899ba180803e3cf99e98d64bba6afcb9f76",
+      "audit_path": "pipeline/passage/benchmark/output/mask-audit-evidence/114bf0038f6294e0e7be51e35afc4772da62dd8297e8cdeb5fd741893abbdefd.json",
+      "audit_sha256": "b80e08ea8d25926f066012bbfd51570cabb2b635e64bab237c222dc665ecb91b",
+      "frames": 130,
+      "mask_rows": 145
+    }
+  ],
+  "diagnoses": [
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/dense-native-graph-v1/residual-proposal-diagnosis.json",
+      "sha256": "33b7dd113d1e6102b303e4b9d02f924876a41b0206bc7c7c16528cf41d1d8811",
+      "method": "Post-result privileged descriptive candidate census; no new gate, no fit or hard veto.",
+      "summary": {
+        "short_proposals": 56,
+        "eligible": 15,
+        "different_owner": 40,
+        "same_owner_ineligible": 1,
+        "negative_different_owner": 11,
+        "negative_conflict": 11,
+        "different_owner_conflict": 29,
+        "eligible_conflict": 0,
+        "exact_proposals": 36,
+        "exact_negative_different_owner": 4,
+        "exact_negative_conflict": 4,
+        "exact_different_owner_conflict": 9,
+        "conflict_definition": "exact same-camera owner has a credited source-side row after the interval high endpoint or destination-side row before the low endpoint"
+      }
+    },
+    {
+      "path": "pipeline/passage/experiment/transfer_feasibility/output/dense-native-graph-v1/historical-continuation-conflict-diagnosis.json",
+      "sha256": "6fb4780a0dd33f5f19baf9aa073472124e255c638aa51f1593779283364accad",
+      "method": "Post-result descriptive full exact-owner lifetime conflict on prior consumed 18 native16 scenes. Not a frozen observable gate or deployable veto.",
+      "summary": {
+        "matched": 20,
+        "matched_without_conflict": 20,
+        "labels": {
+          "different_owner": 17,
+          "different_owner_conflict": 6,
+          "eligible": 23,
+          "eligible_conflict": 0
+        }
+      }
+    }
+  ],
+  "verification": {
+    "valid": true,
+    "bound_files": 37,
+    "focused_tests": 1,
+    "source_scene_count": 12,
+    "observation_and_audit_hashes_rechecked": 24,
+    "scientific_run_valid": true
+  },
+  "next_action": "Do not fit local 125ms links as a complete counting mechanism or extend all links to4s. Keep the short graph for local partition; test a separate observable same-camera history/continuation competitor with explicit event/null competition. The descriptive privileged full-owner conflict flags all11 dense negative proposals,29/40 dense wrong-owner and6/17 earlier wrong-owner,0/38 eligible proposals across30 consumed scenes (35/38 truth capacity). Earlier coarse continuation alternatives occur on many valid proposals; use the narrower before/after entire interval definition as supervision, not a hard veto. Freeze a candidate-level bridge/continuation feasibility test on the corrected training sources: compare actual observed local paths (including internal holes) and bounded same-side fragment connection with null, fixed box/mask context and prompt correspondence if useful. Check whether observable evidence can recover privileged conflicts without rejecting true crossing capacity, preserve counterflow and no arbitrary time tolerance changes. If insufficient or true returns conflict, change event representation/physical transfer cue rather than fit a veto. Credible retreat/return and long-duration occupied negative sources remain required before independent settled synthetic P065 and frozen real transfer.",
+  "limits": "All oracle capacity and conflict counts are privileged synthetic diagnostics, not deployable predictions. Full-history conflict may be legitimate for true return/repeated crossings, which are not qualified here. 30 scenes consumed, no independent final gate, no fit, real score or production change."
+}
