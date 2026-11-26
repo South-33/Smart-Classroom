@@ -1,0 +1,209 @@
+{
+  "kind": "passage_mask_quality_scores_v1_early_stop",
+  "date": "2026-11-26",
+  "decision": "mask_quality_score_reject_early_stop",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-mask-quality-scores-v1-freeze-20261126.json",
+  "freeze_sha256": "ad0e2130e6a4c97f443e6a7bdbb739fc75e8bf996db8b48e4223d31af3e330d5",
+  "helper_revision": "998e33b136c3d35a3dda41f2ffa35a813c9a98b0",
+  "helper_sha256": "2a18822c5fe8e880a04533b175461549d0bdad84ce573918ad8dca3db33f659e",
+  "completed_training": {
+    "stock": {
+      "freeze_sha256": "ad0e2130e6a4c97f443e6a7bdbb739fc75e8bf996db8b48e4223d31af3e330d5",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/stock.pt",
+      "model_sha256": "164bff439f22802d4bc735981e6faae6a90e555674df06703b55c4f0831b9ab3",
+      "steps": 256,
+      "history": [
+        [
+          0.38112343731336296,
+          2.1173065938055515
+        ],
+        [
+          0.3677174572367221,
+          1.8906132243573666
+        ],
+        [
+          0.36932063614949584,
+          1.6843691831454635
+        ],
+        [
+          0.3615245996043086,
+          1.6275749923661351
+        ]
+      ],
+      "frozen_sha256": "48f4d760515c2bded7173dee9b04dbb1cc6e971bf730530f3dc133bce1b76d90",
+      "seconds": 37.33555749998777
+    },
+    "balanced": {
+      "freeze_sha256": "ad0e2130e6a4c97f443e6a7bdbb739fc75e8bf996db8b48e4223d31af3e330d5",
+      "model_path": "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/balanced.pt",
+      "model_sha256": "e157f4a2be32bce84c29f03423f7731450b56be50686abd7ecf11ce14c405066",
+      "steps": 256,
+      "history": [
+        [
+          0.7941335716750473,
+          9.820763856172562
+        ],
+        [
+          0.3463295625988394,
+          2.4314282089471817
+        ],
+        [
+          0.3234416083432734,
+          2.5769188459962606
+        ],
+        [
+          0.31278118933551013,
+          2.670101758092642
+        ]
+      ],
+      "frozen_sha256": "48f4d760515c2bded7173dee9b04dbb1cc6e971bf730530f3dc133bce1b76d90",
+      "seconds": 43.14103719999548
+    }
+  },
+  "training_frames": 1012,
+  "label_groups": {
+    "2": 13449,
+    "0": 19999,
+    "1": 990
+  },
+  "completed_held_scenes": 6,
+  "planned_held_scenes": 12,
+  "completed_held_keys": [
+    [
+      "straight-01",
+      "mixed"
+    ],
+    [
+      "straight-01",
+      "negative"
+    ],
+    [
+      "straight-01",
+      "positive"
+    ],
+    [
+      "straight-03",
+      "mixed"
+    ],
+    [
+      "straight-03",
+      "negative"
+    ],
+    [
+      "straight-03",
+      "positive"
+    ]
+  ],
+  "completed_held_frames": 780,
+  "partial_summary": {
+    "control": {
+      "visible": 572,
+      "matched": 566,
+      "predicted": 580,
+      "unmatched": 14,
+      "duplicates": 2,
+      "merges": 0,
+      "impure": 1,
+      "empty_fp": 0,
+      "large_truth": 548,
+      "large_matched": 548,
+      "small16_truth": 21,
+      "small16_matched": 18,
+      "multi_small16_truth": 2,
+      "multi_small16_matched": 2,
+      "tiny_truth": 3,
+      "tiny_matched": 0
+    },
+    "stock": {
+      "visible": 572,
+      "matched": 566,
+      "predicted": 579,
+      "unmatched": 13,
+      "duplicates": 2,
+      "merges": 0,
+      "impure": 1,
+      "empty_fp": 0,
+      "large_truth": 548,
+      "large_matched": 548,
+      "small16_truth": 21,
+      "small16_matched": 18,
+      "multi_small16_truth": 2,
+      "multi_small16_matched": 2,
+      "tiny_truth": 3,
+      "tiny_matched": 0
+    },
+    "balanced": {
+      "visible": 572,
+      "matched": 570,
+      "predicted": 6974,
+      "unmatched": 6404,
+      "duplicates": 2000,
+      "merges": 33,
+      "impure": 2421,
+      "empty_fp": 75,
+      "large_truth": 548,
+      "large_matched": 548,
+      "small16_truth": 21,
+      "small16_matched": 21,
+      "multi_small16_truth": 2,
+      "multi_small16_matched": 2,
+      "tiny_truth": 3,
+      "tiny_matched": 1
+    }
+  },
+  "full_suite_control_limits": {
+    "unmatched": 54,
+    "duplicates": 13,
+    "merges": 28,
+    "empty_fp": 0
+  },
+  "irreversibly_failed_gates": {
+    "unmatched": true,
+    "duplicates": true,
+    "merges": true,
+    "empty_fp": true
+  },
+  "first_scene_unmatched": 1231,
+  "checkpoint_bindings": {
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/stock-training.json": "0784f81a9ae6dc7abba42ae0a74ba1ea4b06df4f95899e4a7c4cb67c785b8176",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/balanced-training.json": "126c9311a8396694c05ca2a370bead98f275cb8b1a9db918883085b4dfa200a1",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-00/counterflow.json": "2813f0ecdabc2d38c6845e7ad0f6e092a6f2bc290a4045d6074683c133b755ff",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-00/negative.json": "b07d5e0d3c5d3b89879faa95db7dabff5c3b2a8835c92a6bb4523bec788a29b4",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-00/positive.json": "370e7b35e466904aa958c720e54440dd6ce58eb722fcdde71aab4464293015ef",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-02/counterflow.json": "63cb4c5a31ad83f05506a60e359d21c02d2dffea637c32f1fcbeadc0b9afe1dc",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-02/negative.json": "3143d6ce68a4eee2b0483ba0d79b1a7ccd1fc065b15e11efcbf127e7a1261f7e",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/continuation-02/positive.json": "3b07358513efaef784b9b5e830fd6bc5f2804b12630fd2dee303572a4fafb1e0",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-00/mixed.json": "66309f1fd44521af17c5653a3a180c8855f0800b2ec198f121f36de7861dc723",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-00/negative.json": "56574fd27a5d61fa28e62464befab67ab5069ec8bddfa18ac9106e9e78d9bbe2",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-00/positive.json": "fed460856ae002d3e0b43daf98b829905bc6f7812d099ff30e93d9d7e3dc127a",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-02/mixed.json": "c678ec7d72c7cadba47881cd8c33864a15eda1399ab0573f4096f5a4672069aa",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-02/negative.json": "67899ddac4bb05e94fa033a1a0cc176104dbee5ea78b4d410584925f1a0ff4a3",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/straight-02/positive.json": "e07069b6845199f29783268f287130aa9133d84a04a778158f20f7c47a0fcb2b",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-15/counterflow.json": "addec34f4d332afdc9eff42d37cca68148c405f7006626e4ffbdef24187917d7",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-15/positive.json": "502d4cda32309eb8910198dc501c1f97b3344f799c7cbef413d461eeb3c5e0c7",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-15/retreat.json": "12e156457a389b607a851c8eb0abfeca4f0c351d681de1702391ce67f157ecaa",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-27/counterflow.json": "a3ec830a6ef8938512fe59f8cdadeb2b6d289cf22461a021915326572d9781e8",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-27/positive.json": "65e6b49cbf69f3e5c02a0ca951cb946c40c79f8b1463c9d19bd75b369436df27",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/labels/train-27/retreat.json": "3af2f7a8f945a54804ffef62f4c8bf3f068ad3a714ce0ac0d56d0a1c33cf5541",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-01/mixed.json": "2f682fd3f7b7686b562f01665df91c253a57e3e0ac6d77c9ac9097fcda78ac16",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/a5ad197ac20843c1a8d848a698b54e0a52a79fb965adc7dacc2ce8afe99438ee.npz": "92a4787e147c0a57731a136b660d82bc5f0024bd17fac478d4514efdfd3f14cb",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/e2d3aacffd629508185975c62f904ed7ff72470424f18650fd2e37231f52afef.npz": "0cebd7dcdf4bed28c6e412fe6daf3f0e743482014d74046ebcccff781753b4fa",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-01/negative.json": "ac3ef67feee2cde9c200c752f8af29e8947401c0df595c0d5ca8f11815185ca5",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/4bf91fea54eada99b9cf0995c7658d3b3da2d0aa1f90e36e1de842b05fd56760.npz": "3bb681382dff3747c6c60fd3ee5b3afa9e94ccfcca9b9a1ffb29f2a352217cb1",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/331e0d5078fdb3b26e6c6509ae63af6652abc37bf408f86af91a3d833121debc.npz": "c66ede59f903a3b306d0cfde20d296f4f6e7f926ef324176d72dbffa6b433507",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-01/positive.json": "54f3b7458d42d4a88c320bc4336e6e265dd6cfdb7b0cc1571def54864ec9abec",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/0c5436f5ea7ea26712a07a898ee0d77840fdb85e9344475c972386bda023cd60.npz": "521f6c4a50d1f96e0553f23a268ecd061307509ee11dd2944ec8ab6c9c9b936e",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/53f876fff44fb32e7e73f9f418e6c9b0ebf133ef33447247940931b4efee01a8.npz": "cbb025c46cb0751077744f867512cd77ba093546398650f186ed101ba89b6526",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-03/mixed.json": "374b5f1fd1a5d05487054525629cb6bddbc7eae039d6a7d96ea4258f043eca18",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/ede89358fb71acc7ce403c90c82f2c0df4173ca13361a4f8de699ffff3ad6e3f.npz": "287fff44b1a71c8b9109b05b49ed9d29ded8f559c4f13bd4da8312a8a54e9d0c",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/9c1f04750f5dd8712cfcd89d0fae17fc052976c29b80e6a22c3cbafd2215033c.npz": "d1d8e51e4dc50b8290f8ced531b3a3e75562e668d404d320ce530a514f8dfa4f",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-03/negative.json": "0fe9700b31d4d294c4343d46a5b83d6f804ffda3bbaff468ef4341da40fdb584",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/6efc71f5ed92e253e60736f14887ab7a7d0d0d28c13db59b370694e7ad44c8aa.npz": "0def2c9609b0d6bdfc68b2317e45f6477b7c4a0ae1495a0c8a6206c627ff1811",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/02f8dcacb22e1bafcdf41d12028a86d1603d65b55c8d97fdfeb12652322a92aa.npz": "fc25d9ffca52b13b2b697d96e280c627fba38b43daa03c7401b6d8e1c22321b4",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/scenes/straight-03/positive.json": "bf3c0d728513150d85a9a270301504b684c337604f55b72908521a4ad2d62e94",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/f8d695971d162c7d1da8c122a3a178c1acf3f5bdd7619034b36499b286c8f5a2.npz": "35cfdf4c7b38a359ac2b3c21bf507ffe0010e77c03b8f81766046cfd3e0038f6",
+    "pipeline/passage/experiment/transfer_feasibility/output/mask-quality-scores-v1/observations/9096ee9863a059b3f61f32291c48c02578d9b34180341c1c3f18407c4273733c.npz": "87f0ffa0b52b01558d8f491f52fc2043658577b8731df9f429ac48205134757e"
+  },
+  "reason": "First held scene alone exceeds full-suite unmatched and empty-FP limits. Manual Ctrl-C after six scene checkpoints; remaining six scenes not scored. Frozen runner lacked automatic early stop; do not resume or claim full-suite scores.",
+  "limits": "Consumed partial development only; no real score or production change. Candidate scope ignores uninspected masks in quality loss. Broad score promotion outside inspected candidates is plausible, not yet independently measured. No threshold sweep or generic retry."
+}
