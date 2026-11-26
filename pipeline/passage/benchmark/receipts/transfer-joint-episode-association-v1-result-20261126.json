@@ -1,0 +1,706 @@
+{
+  "kind": "passage_joint_episode_association_v1_result",
+  "date": "2026-11-26",
+  "decision": "joint_episode_measurement_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-joint-episode-association-v1-freeze-20261126.json",
+  "freeze_sha256": "22562e43b6566f6b07f93b0658cdd62b5baf7a9d818b2869759b7d8ceb3d7775",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/joint-episode-association-v1/result.json",
+  "result_sha256": "8e669b580aa4642941cc94a015c0ac2ff497cfaa792d2674f50994cf2a28efda",
+  "helper_revision": "b40591def05be8a3865e07e4ecd6f41192009e59",
+  "helper_sha256": "4150c4cf0e7197e12ebb7771c1aae568ac7fd5539a781f833f91650932b7c736",
+  "bound_files": 146,
+  "scope": "All12 consumed dense native16 continuation scenes,2072 camera frames,16 truth crossings. Same frozen material-selected local paths, original canonical credited and exact visible rows. No training or real footage.",
+  "summary": {
+    "credited_original": {
+      "clock": {
+        "all": {
+          "midpoint500": {
+            "tp": 15,
+            "fp": 3,
+            "fn": 1
+          },
+          "actor_interval125": {
+            "tp": 14,
+            "fp": 4,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 4,
+          "link_counts": {
+            "same": 72,
+            "different": 22
+          },
+          "candidate_counts": {
+            "same": 209,
+            "different": 313
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 12,
+            "different": 8
+          },
+          "candidate_counts": {
+            "same": 33,
+            "different": 46
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 7,
+            "fp": 1,
+            "fn": 1
+          },
+          "wrong_owner_crossings": 1,
+          "link_counts": {
+            "same": 31,
+            "different": 6
+          },
+          "candidate_counts": {
+            "different": 128,
+            "same": 85
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 7,
+            "fp": 3,
+            "fn": 1
+          },
+          "actor_interval125": {
+            "tp": 7,
+            "fp": 3,
+            "fn": 1
+          },
+          "wrong_owner_crossings": 3,
+          "link_counts": {
+            "different": 8,
+            "same": 29
+          },
+          "candidate_counts": {
+            "same": 91,
+            "different": 139
+          }
+        }
+      },
+      "longitudinal": {
+        "all": {
+          "midpoint500": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 10,
+            "fp": 4,
+            "fn": 6
+          },
+          "wrong_owner_crossings": 4,
+          "link_counts": {
+            "same": 81,
+            "different": 12
+          },
+          "candidate_counts": {
+            "same": 209,
+            "different": 185
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 17,
+            "different": 2
+          },
+          "candidate_counts": {
+            "same": 33,
+            "different": 26
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 5,
+            "fp": 3,
+            "fn": 3
+          },
+          "wrong_owner_crossings": 3,
+          "link_counts": {
+            "same": 33,
+            "different": 4
+          },
+          "candidate_counts": {
+            "same": 85,
+            "different": 72
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 3
+          },
+          "wrong_owner_crossings": 1,
+          "link_counts": {
+            "same": 31,
+            "different": 6
+          },
+          "candidate_counts": {
+            "same": 91,
+            "different": 87
+          }
+        }
+      },
+      "ground": {
+        "all": {
+          "midpoint500": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 89,
+            "different": 3
+          },
+          "candidate_counts": {
+            "same": 207,
+            "different": 101
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 17,
+            "different": 1
+          },
+          "candidate_counts": {
+            "same": 32,
+            "different": 19
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 37
+          },
+          "candidate_counts": {
+            "same": 84,
+            "different": 37
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 35,
+            "different": 2
+          },
+          "candidate_counts": {
+            "same": 91,
+            "different": 45
+          }
+        }
+      },
+      "exact_owner": {
+        "all": {
+          "midpoint500": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        }
+      }
+    },
+    "visible_exact": {
+      "clock": {
+        "all": {
+          "midpoint500": {
+            "tp": 15,
+            "fp": 3,
+            "fn": 1
+          },
+          "actor_interval125": {
+            "tp": 10,
+            "fp": 8,
+            "fn": 6
+          },
+          "wrong_owner_crossings": 8,
+          "link_counts": {
+            "same": 74,
+            "different": 12
+          },
+          "candidate_counts": {
+            "same": 213,
+            "different": 280
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 9
+          },
+          "candidate_counts": {
+            "same": 30
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 4,
+            "fp": 4,
+            "fn": 4
+          },
+          "wrong_owner_crossings": 4,
+          "link_counts": {
+            "same": 27,
+            "different": 4
+          },
+          "candidate_counts": {
+            "different": 87,
+            "same": 62
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 7,
+            "fp": 3,
+            "fn": 1
+          },
+          "actor_interval125": {
+            "tp": 6,
+            "fp": 4,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 4,
+          "link_counts": {
+            "same": 38,
+            "different": 8
+          },
+          "candidate_counts": {
+            "same": 121,
+            "different": 193
+          }
+        }
+      },
+      "longitudinal": {
+        "all": {
+          "midpoint500": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 7,
+            "fp": 7,
+            "fn": 9
+          },
+          "wrong_owner_crossings": 7,
+          "link_counts": {
+            "same": 74,
+            "different": 12
+          },
+          "candidate_counts": {
+            "same": 213,
+            "different": 154
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 9
+          },
+          "candidate_counts": {
+            "same": 30
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 6,
+            "fn": 6
+          },
+          "wrong_owner_crossings": 6,
+          "link_counts": {
+            "same": 25,
+            "different": 6
+          },
+          "candidate_counts": {
+            "same": 62,
+            "different": 37
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 3
+          },
+          "wrong_owner_crossings": 1,
+          "link_counts": {
+            "same": 40,
+            "different": 6
+          },
+          "candidate_counts": {
+            "same": 121,
+            "different": 117
+          }
+        }
+      },
+      "ground": {
+        "all": {
+          "midpoint500": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 84,
+            "different": 2
+          },
+          "candidate_counts": {
+            "same": 213,
+            "different": 78
+          }
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 9
+          },
+          "candidate_counts": {
+            "same": 30
+          }
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 31
+          },
+          "candidate_counts": {
+            "same": 62,
+            "different": 20
+          }
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "actor_interval125": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 2
+          },
+          "wrong_owner_crossings": 0,
+          "link_counts": {
+            "same": 44,
+            "different": 2
+          },
+          "candidate_counts": {
+            "same": 121,
+            "different": 58
+          }
+        }
+      },
+      "exact_owner": {
+        "all": {
+          "midpoint500": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "negative": {
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "positive": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        },
+        "counterflow": {
+          "midpoint500": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "actor_interval125": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "wrong_owner_crossings": 0
+        }
+      }
+    }
+  },
+  "gate": {
+    "credited_original_clock": {
+      "truth": false,
+      "midpoint": false,
+      "extra": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "credited_original_longitudinal": {
+      "truth": false,
+      "midpoint": false,
+      "extra": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "credited_original_ground": {
+      "truth": false,
+      "midpoint": false,
+      "extra": true,
+      "negative": true,
+      "counterflow": false
+    },
+    "visible_exact_clock": {
+      "truth": false,
+      "midpoint": false,
+      "extra": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "visible_exact_longitudinal": {
+      "truth": false,
+      "midpoint": false,
+      "extra": false,
+      "negative": true,
+      "counterflow": false
+    },
+    "visible_exact_ground": {
+      "truth": false,
+      "midpoint": false,
+      "extra": true,
+      "negative": true,
+      "counterflow": false
+    }
+  },
+  "passing": [],
+  "census": {
+    "credited_original": {
+      "rows": 2544,
+      "admitted": 2447,
+      "excluded": 92,
+      "duplicate_views": 5,
+      "mixed_fragments": 0,
+      "fragments": 132
+    },
+    "visible_exact": {
+      "rows": 2629,
+      "admitted": 2622,
+      "excluded": 0,
+      "duplicate_views": 7,
+      "mixed_fragments": 0,
+      "fragments": 122
+    }
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 3,
+    "scene_count": 12
+  },
+  "reason": "Credited original clock/longitudinal/ground/exact-owner actor interval TP/FP/FN14/4/2,10/4/6,14/0/2,16/0/0; exact visible10/8/6,7/7/9,14/0/2,16/0/0. Anonymous midpoint500 original15/3/1,14/0/2,14/0/2,16/0/0, same aggregate exact visible. All negatives zero. Ground position removes wrong crossing links but both variants miss both cont03 counterflow events; same-owner crossing candidates exist, selected cheaper wrong same-side joins first->second and second->first swap physical histories across occlusion. Exact visible joins5->6 and9->10 instead of5->10 and9->6; original4->5 and9->10 instead of4->10 and9->5. Full observed root state already sufficient with exact owner. Fragments132/122; original2447/2544 admitted,92 excluded5 dual views, exact2622/2629 admitted7 dual views, all pure after admission. No passing arm, not a missing-position-only problem.",
+  "next_action": "Test a short-clock world-state partition and soft velocity-consistency cost in a joint path cover on the same observations. Separate fragment support from scoring with fixed ground-position control; do not hard-veto changes of direction. Exact observed position and velocity are privileged diagnostics; if motion resolves counterflow, qualify genuine rendered return/retreat and continuous occupied-negative scenes before learning. If not, joint trajectory alternatives including turns or direct episode inference are needed. No real transfer without independent settled synthetic P065 comparison.",
+  "limits": "All physical sides/positions privileged and synthetic, original rows truth-admitted, local material association privileged. Exact same-time duplicate collapse also uses privileged positions. No continuous inter-observation motion proof, overlapping fragments cannot join under this finite endpoint graph, no wall/doorway path check. Benefit is a fixed illustrative objective, not a trained/calibrated prediction. Midpoint500 diagnostic is stricter than production canonical tolerance; no P065 score comparison or real claim. Tests exercise a single-state return but rendered genuine returns still unqualified."
+}
