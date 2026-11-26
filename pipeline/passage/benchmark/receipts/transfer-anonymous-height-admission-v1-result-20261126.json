@@ -1,0 +1,497 @@
+{
+  "kind": "passage_anonymous_height_admission_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_direct_union_geometry_and_hard_overlap_dedup",
+  "reason": "All1319 masks have surface support. Union of human pixels changes159 admitted bounds; 1256/1267 nonempty,1255 covered,1202 definite,0 wrong side. Low-credit37:13 nonempty,9 covered; same-view duplicate15:12 nonempty,11 covered. No cross-view duplicates in this cohort. Same-owner overlap15/21 (6 unsupported), distinct same-view7/571 overlap; cross-view distinct0/529. All owned-height bounds replay exactly. Owner-free direct 5th percentile geometry and hard overlap dedup fail.",
+  "next_action": "Test robust directional support using the fixed 80% prior canonical purity budget rather than owner filtering; compare conservative region coverage and ambiguity before any association. Keep duplicate resources explicit; do not infer identity from overlap. Surface height validity remains privileged.",
+  "verification": {
+    "focused_tests": 2,
+    "scene_count": 6,
+    "owned_height_replays": 1267
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-anonymous-height-admission-v1-freeze-20261126.json",
+  "freeze_sha256": "2ab34268d1c03d2f9fa3b9dcd3080de95f695f699106debcaf9b43e704c2a442",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/result.json",
+  "result_sha256": "fe6205a97997e78347664d15b7b935b2055d437ac62d38467e3a03b2f43a353d",
+  "helper_revision": "3d6bb2fd33f55197eb266e9ed4a1ca4fbce25b84",
+  "helper_sha256": "4ada3def1cb8e13c101fb0fc71ae678e285511708486f139d89b9f0d33b9977d",
+  "scope": "Six consumed dense synthetic training scenes continuation-00/02. All 1319 detector rows, including low-credit and duplicate rows; surface height and human-pixel validity privileged, owner selection removed from height measurement.",
+  "raw_decision": "anonymous_height_region_capacity_not_qualified",
+  "bound_files": 388,
+  "summary": {
+    "groups": {
+      "admitted": {
+        "rows": 1267,
+        "supported": 1267,
+        "nonempty": 1256,
+        "covered": 1255,
+        "definite": 1202,
+        "wrong_side": 0
+      },
+      "low_credit": {
+        "rows": 37,
+        "supported": 37,
+        "nonempty": 13,
+        "covered": 9,
+        "definite": 13,
+        "wrong_side": 0
+      },
+      "same_view_duplicate": {
+        "rows": 15,
+        "supported": 15,
+        "nonempty": 12,
+        "covered": 11,
+        "definite": 8,
+        "wrong_side": 0
+      },
+      "cross_view_duplicate": {
+        "rows": 0,
+        "supported": 0,
+        "nonempty": 0,
+        "covered": 0,
+        "definite": 0,
+        "wrong_side": 0
+      }
+    },
+    "changed_admitted": 159,
+    "duplicates": {
+      "same_view_same_owner": {
+        "total": 21,
+        "possible": 15,
+        "unsupported": 6
+      },
+      "same_view_distinct": {
+        "total": 571,
+        "possible": 7,
+        "unsupported": 11
+      },
+      "cross_view_same_owner": {
+        "total": 0,
+        "possible": 0,
+        "unsupported": 0
+      },
+      "cross_view_distinct": {
+        "total": 529,
+        "possible": 0,
+        "unsupported": 21
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 267,
+          "supported": 267,
+          "nonempty": 262,
+          "covered": 261,
+          "definite": 262,
+          "wrong_side": 0,
+          "median_area": 0.2285279874675925
+        },
+        "low_credit": {
+          "rows": 9,
+          "supported": 9,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.24056836035097318
+        },
+        "same_view_duplicate": {
+          "rows": 2,
+          "supported": 2,
+          "nonempty": 1,
+          "covered": 1,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.18677580208632238
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 24,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 2,
+          "possible": 1,
+          "unsupported": 1
+        },
+        "same_view_distinct": {
+          "total": 119,
+          "possible": 0,
+          "unsupported": 1
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 60,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-00-negative.json",
+      "sha256": "568dcef22e1647d09e218971c96163e86ad66b995a1e69a7abb208b2b9393391"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 325,
+          "supported": 325,
+          "nonempty": 322,
+          "covered": 322,
+          "definite": 322,
+          "wrong_side": 0,
+          "median_area": 0.2483858314976641
+        },
+        "low_credit": {
+          "rows": 22,
+          "supported": 22,
+          "nonempty": 7,
+          "covered": 3,
+          "definite": 7,
+          "wrong_side": 0,
+          "median_area": 0.12346628688204811
+        },
+        "same_view_duplicate": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 1,
+          "covered": 1,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.59603258556408
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 10,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 3,
+          "possible": 1,
+          "unsupported": 2
+        },
+        "same_view_distinct": {
+          "total": 114,
+          "possible": 0,
+          "unsupported": 2
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 195,
+          "possible": 0,
+          "unsupported": 18
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-02-negative.json",
+      "sha256": "6e135cbc0da508ef4651d40da9569be616e9841f5111c7f2a10de285ed492067"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 154,
+          "supported": 154,
+          "nonempty": 154,
+          "covered": 154,
+          "definite": 144,
+          "wrong_side": 0,
+          "median_area": 0.22628936112011955
+        },
+        "low_credit": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "same_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 17,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 33,
+          "possible": 0,
+          "unsupported": 1
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 86,
+          "possible": 0,
+          "unsupported": 1
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-00-counterflow.json",
+      "sha256": "4ce00f54f855b4d0eabe76db1686568ca9b1844a4600d42a34f0f4774950aeb6"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 172,
+          "supported": 172,
+          "nonempty": 170,
+          "covered": 170,
+          "definite": 149,
+          "wrong_side": 0,
+          "median_area": 0.22018052963807222
+        },
+        "low_credit": {
+          "rows": 2,
+          "supported": 2,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.30440209300568155
+        },
+        "same_view_duplicate": {
+          "rows": 6,
+          "supported": 6,
+          "nonempty": 6,
+          "covered": 6,
+          "definite": 3,
+          "wrong_side": 0,
+          "median_area": 0.45850626955250684
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 22,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 9,
+          "possible": 9,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 50,
+          "possible": 3,
+          "unsupported": 0
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 115,
+          "possible": 0,
+          "unsupported": 2
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-02-counterflow.json",
+      "sha256": "67f70a757bb4641d13a900ff0eb477050971dba4861c4731fff3d1b37e46ebda"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 172,
+          "supported": 172,
+          "nonempty": 171,
+          "covered": 171,
+          "definite": 163,
+          "wrong_side": 0,
+          "median_area": 0.24371166484413798
+        },
+        "low_credit": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        },
+        "same_view_duplicate": {
+          "rows": 5,
+          "supported": 5,
+          "nonempty": 3,
+          "covered": 3,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.22695717915203273
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 35,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 6,
+          "possible": 3,
+          "unsupported": 3
+        },
+        "same_view_distinct": {
+          "total": 130,
+          "possible": 4,
+          "unsupported": 6
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 32,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-00-positive.json",
+      "sha256": "8cdd12d257a6bc8e2151847574fbd30cdca398bf5121ede09298aca9f29ec6ea"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "groups": {
+        "admitted": {
+          "rows": 177,
+          "supported": 177,
+          "nonempty": 177,
+          "covered": 177,
+          "definite": 162,
+          "wrong_side": 0,
+          "median_area": 0.2318481791086413
+        },
+        "low_credit": {
+          "rows": 3,
+          "supported": 3,
+          "nonempty": 2,
+          "covered": 2,
+          "definite": 2,
+          "wrong_side": 0,
+          "median_area": 0.3036470072631085
+        },
+        "same_view_duplicate": {
+          "rows": 1,
+          "supported": 1,
+          "nonempty": 1,
+          "covered": 0,
+          "definite": 1,
+          "wrong_side": 0,
+          "median_area": 0.010420972794900424
+        },
+        "cross_view_duplicate": {
+          "rows": 0,
+          "supported": 0,
+          "nonempty": 0,
+          "covered": 0,
+          "definite": 0,
+          "wrong_side": 0,
+          "median_area": null
+        }
+      },
+      "changed_admitted": 51,
+      "duplicates": {
+        "same_view_same_owner": {
+          "total": 1,
+          "possible": 1,
+          "unsupported": 0
+        },
+        "same_view_distinct": {
+          "total": 125,
+          "possible": 0,
+          "unsupported": 1
+        },
+        "cross_view_same_owner": {
+          "total": 0,
+          "possible": 0,
+          "unsupported": 0
+        },
+        "cross_view_distinct": {
+          "total": 41,
+          "possible": 0,
+          "unsupported": 0
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/anonymous-height-admission-v1/continuation-02-positive.json",
+      "sha256": "7fb1607a01e4905c712347010acb6653da6ecaa35c0db524e083fee7fe065838"
+    }
+  ],
+  "limits": "Exact human-pixel validity and surface heights remain privileged; no actor-specific selection in measurement. Retrospective owner credit/root audit only. Consumed training cases, no real or production change."
+}
