@@ -1,0 +1,445 @@
+{
+  "kind": "passage_hybrid_local_runs_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualified_training_capacity",
+  "reason": "Combined local rule selects 1223/1230 desired links, no wrong or skip joins; 44 pure runs versus 37 privileged runs. Complete-path settlement recovers all seven missed links, 6/6 certified partitions and 8/0/0 both scores, minimum margin .892282. No computation limit reached; max133 chronological paths. No truth-based grouping.",
+  "next_action": "Audit canonical admission losses and ambiguous detector rows on these scenes, then test observable anatomical height/metric motion cues. Preserve qualified hybrid grouping and exact-height control; no more local threshold tuning. Genuine turns and continuous occupied negatives, independent settled synthetic P065 comparison before real transfer.",
+  "verification": {
+    "focused_tests": 3,
+    "scene_count": 6,
+    "verified_complete_partitions": 6,
+    "max_candidate_paths": 133
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-hybrid-local-runs-v1-freeze-20261126.json",
+  "freeze_sha256": "1ae199bdb51880a81df83b8ee43e030a05cfec23ea9f4a4f54d3fdb5dc345ae6",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/result.json",
+  "result_sha256": "380e70455d0b0feeacbcc814dbb06ab7263d0e0fad1bd7e552c9f3cb9303e8b8",
+  "helper_revision": "3eed13a6e07b19d91a7dd824ae0a2faf1d76d31a",
+  "helper_sha256": "9bbf1647008c65aac74cd997dc2120d875d891e4f861eeef1fe0e6f1ad0c4af1",
+  "scope": "Six consumed dense synthetic training scenes continuation-00/02. Canonical admission, exact-height regions and metric flow scale privileged. No owner or side information in local grouping.",
+  "raw_decision": "hybrid_local_runs_qualified",
+  "bound_files": 377,
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "summary": {
+    "desired": 1230,
+    "correct": 1223,
+    "missed": 7,
+    "skip": 0,
+    "wrong": 0,
+    "mixed_runs": 0,
+    "runs": 44,
+    "true_runs": 37
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "audit": {
+        "desired": 261,
+        "correct": 261,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 23,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.5906025546993146,
+        "objective": -11.015972006130351,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-00-negative.json",
+      "sha256": "c5bb8f7a6c334d919378b9cf85c1c17fa700cacfb1dd6c66fff74879e2d642ce"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "audit": {
+        "desired": 319,
+        "correct": 319,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 18,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8922824983263933,
+        "objective": -8.097245271196599,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-02-negative.json",
+      "sha256": "d7dbdeef86a5eeb31e8a583f03a8ef104ae5c1a227ac35bb05626f08b7753b22"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "audit": {
+        "desired": 148,
+        "correct": 148,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "candidate_paths": 14,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.507253220108737,
+        "objective": -9.86534844278971,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1500.0,
+            "hi_ms": 2437.5,
+            "timestamp_ms": 1968.75,
+            "anchors": [
+              43,
+              129
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-00-counterflow.json",
+      "sha256": "5d1a78f374a5987f776bf8066989bddead7a689296a7fa8fd4431a6f14bb2178"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "audit": {
+        "desired": 166,
+        "correct": 162,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 6
+      },
+      "candidate_paths": 133,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.668688370152921,
+        "objective": -31.4018988992837,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-02-counterflow.json",
+      "sha256": "a10698660895bfda26283972c5ab66b16c3f674483d158b783f9180cec45fdb7"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "audit": {
+        "desired": 165,
+        "correct": 163,
+        "missed": 2,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 9,
+        "true_runs": 7
+      },
+      "candidate_paths": 64,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            3,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            7,
+            8,
+            1
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.46431686358585,
+        "objective": 4.729711679178248,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 625.0,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 968.75,
+            "anchors": [
+              165,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-00-positive.json",
+      "sha256": "aaa2fdd8b212342f27f70f5f5b5067983ee03f154b1a1c9bced108e7ac34c55a"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "audit": {
+        "desired": 171,
+        "correct": 170,
+        "missed": 1,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 7,
+        "true_runs": 6
+      },
+      "candidate_paths": 20,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            1,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.595440503287337,
+        "objective": -16.06072961007032,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 875.0,
+            "anchors": [
+              161,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 812.5,
+            "hi_ms": 1437.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              169,
+              28
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/hybrid-local-runs-v1/continuation-02-positive.json",
+      "sha256": "1de19378030b05f39e9bffa23022e5a9cdf211640d29d9f2f66ed2c61fc81d73"
+    }
+  ],
+  "limits": "Exact-height geometry and its metric flow scale, canonical admission privileged. Legacy solver computes truth diagnostics after grouping; fixed objective does not use truth. Consumed training-only scenes, not independent validation. No real or production change."
+}
