@@ -211,7 +211,7 @@ def inspect(source,row,f):
     arms={name:audit_paths(*args,credits,truth,dt) for name,args in prepared.items()}
     if arms['combined']['matched']<arms['group']['matched']:raise ValueError('combined capacity regressed')
     return dict(key=row['key'],truth=truth,clock_ms=dt,frames=len(data['rows']),observations=len(rows),
-                empty_frames=sum(a==b for a,b in zip(data['offsets'],data['offsets'][1:])),
+                empty_frames=int(sum(a==b for a,b in zip(data['offsets'],data['offsets'][1:]))),
                 arms=arms,controls=role_controls(spec['actors'],visible,credited,truth,dt))
 
 
@@ -265,8 +265,9 @@ def run(path):
                      and b['combined']['matched']>=max(6,b['exact_owner']['matched']-1))
     result=dict(freeze_sha256=digest,bindings=f['bindings'],summary=s,gate=gate,cases=cases,
                 decision='native_interval_capacity_pass' if all(gate.values()) else 'native_interval_capacity_reject')
+    raw=json.dumps(result,indent=2,allow_nan=False)+'\n'
     with Path(f['result_path']).open('x',encoding='utf-8',newline='\n') as h:
-        h.write(json.dumps(result,indent=2,allow_nan=False)+'\n')
+        h.write(raw)
     print(json.dumps(dict(summary=s,gate=gate,decision=result['decision']),indent=2))
 
 
