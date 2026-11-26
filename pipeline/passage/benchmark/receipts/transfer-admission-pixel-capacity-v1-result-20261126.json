@@ -1,0 +1,363 @@
+{
+  "kind": "passage_admission_pixel_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "reject_lossless_duplicate_only_admission",
+  "reason": "All 1384 visible actor-camera slots and 1319 detector rows audited. Full union vs canonical 1267 rows: half-visible coverage 1353 vs1295 (+58), 56 gains on slots with no canonical credited row; 73 slots gain33966 unique actor pixels,57 unrepresented slots gain21354. All37 low-credit rows add new pixels from an unrepresented actor;28 add new pixels from multiple actors. Of15 same-view duplicate rows,14 add human pixels and1 adds unrepresented actor pixels; none of52 omitted rows fully contained by another raw mask.49/56 unrepresented half-coverage recoveries occur in the two negatives,3 in counterflow,4 in positives. A single optional row cannot stand for every actor whose pixels it carries. This rejects lossless duplicate-only admission, not all event-level abstention.",
+  "next_action": "Before another admission fit, construct a privileged split-detector-union control using the actual detector union intersected with disjoint visible actor pixels (no amodal or missed pixels restored). Compare geometry/root coverage and fixed motion/settlement on the deciding negative and counterflow cases, then remaining training cases if the gate remains reachable. Preserve the qualified dual-geometry canonical control and allow uncertainty, not forced extra paths. If the split-union control lacks physical capacity, improve the representation rather than learn a classifier. If sufficient, test observable motion-supported per-pixel grouping with held-layout training evidence before any independent gate. Exact surface height/validity, calibration and canonical admission remain unresolved. No new real score or production change.",
+  "verification": {
+    "focused_tests": 2,
+    "scenes": 6,
+    "visible_actor_camera_slots": 1384,
+    "detector_rows": 1319,
+    "canonical_rows": 1267,
+    "omitted_rows": 52,
+    "unrepresented_half_coverage_recovered_by_scene": [
+      16,
+      33,
+      1,
+      2,
+      0,
+      4
+    ]
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-admission-pixel-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "d20d973c66a2fe8b9993026c095b1199816d1c31330cec730e21c87f2ae2b90e",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/result.json",
+  "result_sha256": "f2966f369d7f7d7b4826380a75f320286e404fe6a1ffb5777884f2cc673e0ab8",
+  "helper_revision": "b429f8e929520ce5f75a2b9e7961d5d45c8dd703",
+  "helper_sha256": "5b34b464b66c6de9bd63189abc1475914d3b2220abe3747d5d8e3f4e4a7ff78f",
+  "scope": "Same six consumed dense synthetic training scenes, all native detector masks and all visible actor-camera ticks including empty detector frames. No external scene.",
+  "raw_decision": "distinct_actor_capacity_requires_optional_or_split_resources",
+  "bound_files": 421,
+  "summary": {
+    "slots": {
+      "visible_slots": 1384,
+      "represented_slots": 1267,
+      "all_half": 1353,
+      "canonical_half": 1295,
+      "slots_gaining_pixels": 73,
+      "new_actor_pixels": 33966,
+      "half_coverage_recovered": 58,
+      "unrepresented_half_coverage_recovered": 56,
+      "unrepresented_slots_gaining_pixels": 57,
+      "unrepresented_new_pixels": 21354
+    },
+    "groups": {
+      "low_credit": {
+        "rows": 37,
+        "contained": 0,
+        "no_new_human_pixels": 0,
+        "new_human_pixels": 21839,
+        "multiple_new_actors": 28,
+        "adds_unrepresented_actor": 37
+      },
+      "same_view_duplicate": {
+        "rows": 15,
+        "contained": 0,
+        "no_new_human_pixels": 1,
+        "new_human_pixels": 13345,
+        "multiple_new_actors": 1,
+        "adds_unrepresented_actor": 1
+      },
+      "cross_view_duplicate": {
+        "rows": 0,
+        "contained": 0,
+        "no_new_human_pixels": 0,
+        "new_human_pixels": 0,
+        "multiple_new_actors": 0,
+        "adds_unrepresented_actor": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 295,
+          "represented_slots": 267,
+          "all_half": 287,
+          "canonical_half": 271,
+          "slots_gaining_pixels": 18,
+          "new_actor_pixels": 6342,
+          "half_coverage_recovered": 16,
+          "unrepresented_half_coverage_recovered": 16,
+          "unrepresented_slots_gaining_pixels": 16,
+          "unrepresented_new_pixels": 6282
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 9,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 6282,
+            "multiple_new_actors": 7,
+            "adds_unrepresented_actor": 9
+          },
+          "same_view_duplicate": {
+            "rows": 2,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 60,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-00-negative.json",
+      "sha256": "0a3d7b02ffe15c1a7759d1217c99e01f7da64ebf9a2e7d0854377ece4ed4ba48"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 363,
+          "represented_slots": 325,
+          "all_half": 362,
+          "canonical_half": 329,
+          "slots_gaining_pixels": 38,
+          "new_actor_pixels": 10478,
+          "half_coverage_recovered": 33,
+          "unrepresented_half_coverage_recovered": 33,
+          "unrepresented_slots_gaining_pixels": 33,
+          "unrepresented_new_pixels": 10427
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 22,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 10895,
+            "multiple_new_actors": 19,
+            "adds_unrepresented_actor": 22
+          },
+          "same_view_duplicate": {
+            "rows": 1,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 5,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-02-negative.json",
+      "sha256": "a8f57c03d20b8eca9d63b616e36bcab80301039e01a8c94aaa60c243875837b1"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 170,
+          "represented_slots": 154,
+          "all_half": 163,
+          "canonical_half": 162,
+          "slots_gaining_pixels": 2,
+          "new_actor_pixels": 141,
+          "half_coverage_recovered": 1,
+          "unrepresented_half_coverage_recovered": 1,
+          "unrepresented_slots_gaining_pixels": 1,
+          "unrepresented_new_pixels": 120
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 1,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 141,
+            "multiple_new_actors": 1,
+            "adds_unrepresented_actor": 1
+          },
+          "same_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-00-counterflow.json",
+      "sha256": "3d6f0767d0fac1e53152cfd4e5b04e48b936769ea267ce3f8a7cec9ec46c2bcd"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 190,
+          "represented_slots": 172,
+          "all_half": 185,
+          "canonical_half": 182,
+          "slots_gaining_pixels": 5,
+          "new_actor_pixels": 1351,
+          "half_coverage_recovered": 3,
+          "unrepresented_half_coverage_recovered": 2,
+          "unrepresented_slots_gaining_pixels": 2,
+          "unrepresented_new_pixels": 450
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 2,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 450,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 2
+          },
+          "same_view_duplicate": {
+            "rows": 6,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 1697,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-02-counterflow.json",
+      "sha256": "9cbbc0983092c07c80ebd870e131794d31fef4fa171e1c4b63605a90a8742bde"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 178,
+          "represented_slots": 172,
+          "all_half": 172,
+          "canonical_half": 171,
+          "slots_gaining_pixels": 5,
+          "new_actor_pixels": 11569,
+          "half_coverage_recovered": 1,
+          "unrepresented_half_coverage_recovered": 0,
+          "unrepresented_slots_gaining_pixels": 1,
+          "unrepresented_new_pixels": 4
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "same_view_duplicate": {
+            "rows": 5,
+            "contained": 0,
+            "no_new_human_pixels": 1,
+            "new_human_pixels": 11569,
+            "multiple_new_actors": 1,
+            "adds_unrepresented_actor": 1
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-00-positive.json",
+      "sha256": "444794d0ba5852c1772011d232bb1623bd84f0161a8cbb0b2910092be4d33c62"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "summary": {
+        "slots": {
+          "visible_slots": 188,
+          "represented_slots": 177,
+          "all_half": 184,
+          "canonical_half": 180,
+          "slots_gaining_pixels": 5,
+          "new_actor_pixels": 4085,
+          "half_coverage_recovered": 4,
+          "unrepresented_half_coverage_recovered": 4,
+          "unrepresented_slots_gaining_pixels": 4,
+          "unrepresented_new_pixels": 4071
+        },
+        "groups": {
+          "low_credit": {
+            "rows": 3,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 4071,
+            "multiple_new_actors": 1,
+            "adds_unrepresented_actor": 3
+          },
+          "same_view_duplicate": {
+            "rows": 1,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 14,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          },
+          "cross_view_duplicate": {
+            "rows": 0,
+            "contained": 0,
+            "no_new_human_pixels": 0,
+            "new_human_pixels": 0,
+            "multiple_new_actors": 0,
+            "adds_unrepresented_actor": 0
+          }
+        }
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/admission-pixel-capacity-v1/continuation-02-positive.json",
+      "sha256": "1299dfa28b3d31423ff0b9c0b657e2b3d7a04597f5f452ec22ece2d2b072b575"
+    }
+  ],
+  "limits": "Pixel coverage oracle only; exact visible actor masks and canonical subset are privileged, per-row gains may overlap, no runtime admission proof or new event score. Half-visible union coverage does not imply separable instance masks, root geometry or continuation."
+}
