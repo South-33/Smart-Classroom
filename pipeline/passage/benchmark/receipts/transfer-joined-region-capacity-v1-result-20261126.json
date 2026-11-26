@@ -1,0 +1,372 @@
+{
+  "kind": "passage_joined_region_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "accepted",
+  "raw_decision": "joint_link_capacity_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-joined-region-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "b8fd2ed99e5d90db12332987f5763e0092f5c011732107d5d001b3e36ee6d9a7",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/joined-region-capacity-v1/result.json",
+  "result_sha256": "6eae70f1627e7d3f71af5ad2760516aa02d17debdca26a311ee97102a7ac36d0",
+  "helper_revision": "2c2c193fe4fa0f4cac7aa15c8174799db33faa67",
+  "helper_sha256": "380e27c6f986f9523c348b1f1ccdc1c30f91fbc2259bdad6ebaace573238aac9",
+  "bound_files": 251,
+  "scope": "Consumed continuation-01 counterflow only, six chronologically eligible incident pairs around the missing true exit. No fitting or selection on held data.",
+  "summary": {
+    "target": {
+      "edge": [
+        0,
+        1
+      ],
+      "same_owner": true,
+      "gap_ms": 62.5,
+      "exact_gap_m": 0.040625,
+      "arms": {
+        "flow_region_depth": {
+          "strict": true,
+          "measured": 28,
+          "join_displacement_m": 0.07245489293956404,
+          "join_limit_m": 0.125,
+          "iterations": 554,
+          "primal": 6.548239082915241e-08,
+          "dual": 9.907820658489053e-07,
+          "violation": -0.018970002329802428,
+          "objective": 2.5955905061328524e-10,
+          "separate_objective_m2": 2.5338357324825145e-10,
+          "additional_objective_m2": 6.175477365033788e-12
+        },
+        "flow_depth": {
+          "strict": true,
+          "measured": 28,
+          "join_displacement_m": 0.0680716978536998,
+          "join_limit_m": 0.125,
+          "iterations": 646,
+          "primal": 6.552217639288482e-08,
+          "dual": 9.913839709753403e-07,
+          "violation": -0.010046640878852434,
+          "objective": 2.488737882823059e-10,
+          "separate_objective_m2": 3.3035782392507803e-10,
+          "additional_objective_m2": -8.148403564277212e-11
+        },
+        "material_depth": {
+          "strict": true,
+          "measured": 30,
+          "join_displacement_m": 0.07476278798909922,
+          "join_limit_m": 0.125,
+          "iterations": 2271,
+          "primal": 5.1415807222898735e-08,
+          "dual": 9.983558162396378e-07,
+          "violation": -5.1279257678249216e-08,
+          "objective": 2.8523972748816877e-09,
+          "separate_objective_m2": 2.853887778958153e-09,
+          "additional_objective_m2": -1.4905040764654996e-12
+        }
+      }
+    },
+    "incident_pairs": 6,
+    "strict_pairs": {
+      "flow_region_depth": 4,
+      "flow_depth": 4,
+      "material_depth": 4
+    }
+  },
+  "cases": [
+    {
+      "edge": [
+        0,
+        1
+      ],
+      "same_owner": true,
+      "gap_ms": 62.5,
+      "exact_gap_m": 0.040625,
+      "arms": {
+        "flow_region_depth": {
+          "strict": true,
+          "measured": 28,
+          "join_displacement_m": 0.07245489293956404,
+          "join_limit_m": 0.125,
+          "iterations": 554,
+          "primal": 6.548239082915241e-08,
+          "dual": 9.907820658489053e-07,
+          "violation": -0.018970002329802428,
+          "objective": 2.5955905061328524e-10,
+          "separate_objective_m2": 2.5338357324825145e-10,
+          "additional_objective_m2": 6.175477365033788e-12
+        },
+        "flow_depth": {
+          "strict": true,
+          "measured": 28,
+          "join_displacement_m": 0.0680716978536998,
+          "join_limit_m": 0.125,
+          "iterations": 646,
+          "primal": 6.552217639288482e-08,
+          "dual": 9.913839709753403e-07,
+          "violation": -0.010046640878852434,
+          "objective": 2.488737882823059e-10,
+          "separate_objective_m2": 3.3035782392507803e-10,
+          "additional_objective_m2": -8.148403564277212e-11
+        },
+        "material_depth": {
+          "strict": true,
+          "measured": 30,
+          "join_displacement_m": 0.07476278798909922,
+          "join_limit_m": 0.125,
+          "iterations": 2271,
+          "primal": 5.1415807222898735e-08,
+          "dual": 9.983558162396378e-07,
+          "violation": -5.1279257678249216e-08,
+          "objective": 2.8523972748816877e-09,
+          "separate_objective_m2": 2.853887778958153e-09,
+          "additional_objective_m2": -1.4905040764654996e-12
+        }
+      }
+    },
+    {
+      "edge": [
+        0,
+        2
+      ],
+      "same_owner": true,
+      "gap_ms": 562.5,
+      "exact_gap_m": 0.36562500000000003,
+      "arms": {
+        "flow_region_depth": {
+          "strict": true,
+          "measured": 52,
+          "join_displacement_m": 0.7481370230859433,
+          "join_limit_m": 1.125,
+          "iterations": 578,
+          "primal": 6.549899356222966e-08,
+          "dual": 9.971953831011682e-07,
+          "violation": -0.0075338079096748806,
+          "objective": 2.629451218372678e-10,
+          "separate_objective_m2": 4.72874367104623e-10,
+          "additional_objective_m2": -2.0992924526735518e-10
+        },
+        "flow_depth": {
+          "strict": true,
+          "measured": 52,
+          "join_displacement_m": 0.7381619056623641,
+          "join_limit_m": 1.125,
+          "iterations": 679,
+          "primal": 8.487476974017305e-08,
+          "dual": 9.952044166400276e-07,
+          "violation": -1.1135807526096997e-08,
+          "objective": 5.533462734989983e-10,
+          "separate_objective_m2": 5.305949598001101e-10,
+          "additional_objective_m2": 2.275131369888813e-11
+        },
+        "material_depth": {
+          "strict": true,
+          "measured": 54,
+          "join_displacement_m": 0.5407976050251939,
+          "join_limit_m": 1.125,
+          "iterations": 2225,
+          "primal": 5.141380469281254e-08,
+          "dual": 9.983169328292574e-07,
+          "violation": -3.490541189421492e-13,
+          "objective": 2.8521750928413086e-09,
+          "separate_objective_m2": 3.108847461361682e-09,
+          "additional_objective_m2": -2.5667236852037335e-10
+        }
+      }
+    },
+    {
+      "edge": [
+        0,
+        4
+      ],
+      "same_owner": false,
+      "gap_ms": 937.5,
+      "exact_gap_m": 4.59026182314104,
+      "arms": {
+        "flow_region_depth": {
+          "strict": false,
+          "measured": 47,
+          "iterations": 24000,
+          "primal": 0.6802717334434132,
+          "dual": 1.507982141935038e-10,
+          "violation": 0.7992655582314612,
+          "objective": 0.07405616150657454,
+          "separate_objective_m2": 0.00048605463798890284,
+          "additional_objective_m2": null
+        },
+        "flow_depth": {
+          "strict": false,
+          "measured": 47,
+          "iterations": 24000,
+          "primal": 0.6802717333756994,
+          "dual": 1.5280434556563804e-10,
+          "violation": 0.7992655582749393,
+          "objective": 0.07440234447884723,
+          "separate_objective_m2": 0.0005354764053329537,
+          "additional_objective_m2": null
+        },
+        "material_depth": {
+          "strict": false,
+          "measured": 49,
+          "iterations": 24000,
+          "primal": 0.6802717395839304,
+          "dual": 2.6568221234146705e-10,
+          "violation": 0.7992655589254181,
+          "objective": 0.2010459860899467,
+          "separate_objective_m2": 3.06371226131473e-09,
+          "additional_objective_m2": null
+        }
+      }
+    },
+    {
+      "edge": [
+        0,
+        6
+      ],
+      "same_owner": false,
+      "gap_ms": 62.5,
+      "exact_gap_m": 0.7191079938535659,
+      "arms": {
+        "flow_region_depth": {
+          "strict": true,
+          "measured": 29,
+          "join_displacement_m": 0.1151476901200221,
+          "join_limit_m": 0.125,
+          "iterations": 580,
+          "primal": 7.62384858160603e-08,
+          "dual": 9.905699672463353e-07,
+          "violation": -1.0334323979899196e-08,
+          "objective": 4.825360935563643e-10,
+          "separate_objective_m2": 2.5338358714518006e-10,
+          "additional_objective_m2": 2.2915250641118426e-10
+        },
+        "flow_depth": {
+          "strict": true,
+          "measured": 29,
+          "join_displacement_m": 0.11225394673986275,
+          "join_limit_m": 0.125,
+          "iterations": 633,
+          "primal": 6.893764168541816e-08,
+          "dual": 9.92951042083634e-07,
+          "violation": -8.12510110581588e-09,
+          "objective": 3.8188615369218273e-10,
+          "separate_objective_m2": 3.3035783264151824e-10,
+          "additional_objective_m2": 5.1528321050664485e-11
+        },
+        "material_depth": {
+          "strict": true,
+          "measured": 31,
+          "join_displacement_m": 0.12499002067903107,
+          "join_limit_m": 0.125,
+          "iterations": 1523,
+          "primal": 5.1749362642294905e-08,
+          "dual": 9.997185560772781e-07,
+          "violation": 2.0679031070836018e-08,
+          "objective": 9.222925914779204e-05,
+          "separate_objective_m2": 2.8538877819169625e-09,
+          "additional_objective_m2": 9.222640526001013e-05
+        }
+      }
+    },
+    {
+      "edge": [
+        0,
+        7
+      ],
+      "same_owner": false,
+      "gap_ms": 250.0,
+      "exact_gap_m": 0.7087050100000001,
+      "arms": {
+        "flow_region_depth": {
+          "strict": true,
+          "measured": 58,
+          "join_displacement_m": 0.49520832184900976,
+          "join_limit_m": 0.5,
+          "iterations": 604,
+          "primal": 6.140284671517227e-08,
+          "dual": 9.987529780985938e-07,
+          "violation": -0.004781678150990232,
+          "objective": 6.402001235407415e-10,
+          "separate_objective_m2": 1.0666480055763407e-09,
+          "additional_objective_m2": -4.2644788203559923e-10
+        },
+        "flow_depth": {
+          "strict": true,
+          "measured": 58,
+          "join_displacement_m": 0.4974398811718407,
+          "join_limit_m": 0.5,
+          "iterations": 730,
+          "primal": 6.529027475610238e-08,
+          "dual": 9.910481000088844e-07,
+          "violation": -3.021606229114404e-09,
+          "objective": 4.370764644425806e-10,
+          "separate_objective_m2": 1.3711476879304946e-09,
+          "additional_objective_m2": -9.34071223487914e-10
+        },
+        "material_depth": {
+          "strict": true,
+          "measured": 60,
+          "join_displacement_m": 0.49998995940915353,
+          "join_limit_m": 0.5,
+          "iterations": 2226,
+          "primal": 5.1400420426894744e-08,
+          "dual": 9.98064232968221e-07,
+          "violation": -4.059084646179656e-08,
+          "objective": 6.407675887612411e-09,
+          "separate_objective_m2": 3.708942986285287e-09,
+          "additional_objective_m2": 2.6987329013271235e-09
+        }
+      }
+    },
+    {
+      "edge": [
+        5,
+        1
+      ],
+      "same_owner": false,
+      "gap_ms": 62.5,
+      "exact_gap_m": 0.7191079938535659,
+      "arms": {
+        "flow_region_depth": {
+          "strict": false,
+          "measured": 30,
+          "iterations": 24000,
+          "primal": 0.02638277011422653,
+          "dual": 5.126801760901856e-14,
+          "violation": 0.026619791449527655,
+          "objective": 0.0005415620041164603,
+          "separate_objective_m2": 1.388574396984784e-09,
+          "additional_objective_m2": null
+        },
+        "flow_depth": {
+          "strict": false,
+          "measured": 30,
+          "iterations": 24000,
+          "primal": 0.026382770164848024,
+          "dual": 7.09432512735475e-14,
+          "violation": 0.026619791449506366,
+          "objective": 0.0005429853820530053,
+          "separate_objective_m2": 2.860393133513794e-09,
+          "additional_objective_m2": null
+        },
+        "material_depth": {
+          "strict": false,
+          "measured": 30,
+          "iterations": 24000,
+          "primal": 0.02638277014823931,
+          "dual": 3.131522818833332e-14,
+          "violation": 0.026619791449474448,
+          "objective": 0.0008599077705379923,
+          "separate_objective_m2": 2.4944010495612795e-05,
+          "additional_objective_m2": null
+        }
+      }
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 4,
+    "pair_fits": 18,
+    "strict": 12,
+    "unqualified": 6
+  },
+  "reason": "Capacity only: correct 0->1 link strictly fits all three motion arms, 72.45/68.07/74.76mm against 125mm limit, residual cost difference within 1e-10 m2 of null. Optical flow has 28/30 observed within-run links (two missing); material has 30/30. However wrong-owner 0->6 and 0->7 both strictly fit in every arm; both optical-flow incremental costs are effectively zero, material 0->6 increases 9.22e-5 m2 and 0->7 only 2.70e-9 m2. Same-owner skip 0->2 fits as well. Two other wrong-owner pairs fail all arms at 24000 iterations with positive constraint violation; no formal infeasibility certificate. Joint fit restores shape capacity but residual alone cannot distinguish correct/false/null joins. Tiny negative cost differences are numerical, not evidence of gain.",
+  "next_action": "On disjoint training layouts only, establish physical continuity/uncertainty evidence (including measurable endpoint velocity, missing-link uncertainty, gap and null likelihood) and compare correct/competing full-path partitions with joint shared trajectories, not independent pair witnesses. First training-only oracle/separability check; freeze full dense settlement comparison without choosing weights or thresholds on this consumed counterflow. If ambiguity persists improve material/body geometry rather than widen speed or optimize pair scores alone. Require all6 dense8/0/0 both scores before turns/continuous negatives and observable height/privilege removal, independent synthetic P065 then real.",
+  "limits": "Privileged height, admission, side and runs; candidate pair fits do not enforce shared shapes across multiple links. Pair costs are not a learned likelihood or event scoring. No new real or production changes."
+}
