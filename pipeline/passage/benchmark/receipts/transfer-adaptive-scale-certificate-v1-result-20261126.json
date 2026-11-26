@@ -1,0 +1,107 @@
+{
+  "kind": "passage_adaptive_scale_certificate_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualified_counterflow_certificate",
+  "raw_decision": "adaptive_scale_certificate_qualified",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-adaptive-scale-certificate-v1-freeze-20261126.json",
+  "freeze_sha256": "0fb92271628fa2358db6b83b7cc0532b33ed45babe0c3d09ec6e824571860d85",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/adaptive-scale-certificate-v1/result.json",
+  "result_sha256": "66c362529812eeab81307231240246ae84a70b2e8570709d9e1c2c009840237d",
+  "helper_revision": "6334fa7530752d05391c0e3bcb9a1a2c552388d5",
+  "helper_sha256": "65607d10cf34edb756d220d43669eb696a6be97c2d9de8a7d36813830f3bef27",
+  "bound_files": 335,
+  "scope": "First uncertified training counterflow continuation-00; all prior witnessed upper costs and untouched lower bounds retained. Privileged normalized height, metric flow scale, side/admission/run boundaries.",
+  "prior_margin": -0.09189854640010608,
+  "score": {
+    "scored": true,
+    "paths": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5,
+        6
+      ]
+    ],
+    "exact_partition": true,
+    "objective": -14.57646778269833,
+    "margin": 0.015976543796023535,
+    "midpoint500": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "actor_interval125": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "wrong_owner_crossings": 0,
+    "events": [
+      {
+        "direction": "entry",
+        "lo_ms": 1312.5,
+        "hi_ms": 2500.0,
+        "timestamp_ms": 1906.25,
+        "anchors": [
+          119,
+          62
+        ]
+      },
+      {
+        "direction": "exit",
+        "lo_ms": 1937.5,
+        "hi_ms": 2000.0,
+        "timestamp_ms": 1968.75,
+        "anchors": [
+          121,
+          122
+        ]
+      }
+    ]
+  },
+  "refinements": [
+    {
+      "path": [
+        5,
+        1,
+        6
+      ],
+      "old_lower": 0.02733724204622194,
+      "new_lower": 0.07482842241069561,
+      "fits": 12,
+      "strict": 9,
+      "unresolved": 0,
+      "margin": -0.04440736603563167
+    },
+    {
+      "path": [
+        3,
+        4
+      ],
+      "old_lower": 0.0,
+      "new_lower": 0.060383909831656146,
+      "fits": 64,
+      "strict": 62,
+      "unresolved": 0,
+      "margin": 0.015976543796023535
+    }
+  ],
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 4,
+    "unchanged_witness_cost_and_events": true,
+    "refined_paths": 2,
+    "interval_cells": 76,
+    "unresolved": 0
+  },
+  "reason": "Certificate-only refinement qualifies cont00 counterflow: path5->1->6 lower .027337->.074828, shared path3->4 lower0->.060384; margin-.091899->+.015977. 76 interval cells,71 strict,5 excluded,0 unresolved; prior feasible upper unchanged. Four evaluated train scenes now certified4/0/0 both. Small margin and remaining two scenes make full gate still open.",
+  "next_action": "Freeze unchanged adaptive search plus certificate-triggered refinement for remaining cont02 positive/counterflow; bind prior three qualified scenes and refined counterflow, no recomputation or retuning. Require all6 certified correct partitions and8/0/0 both. Then prioritize observable anatomical cues and actual metric motion scale, side removal separately, not further oracle tuning. No external or real transfer until full observable gate and independent synthetic P065 comparison.",
+  "limits": "Privileged normalized visible surface labels, exact metric flow scale, side, admission and run membership. Outer reachability is conservative; five midpoint witnesses and merged interval cost bounds are not exhaustive exact-scale optimization. A noncertified result cannot establish continuous-scale impossibility. No genuine turn, real or production claim. All six training scenes previously consumed; not independent or real confirmation. Refinement only proves or leaves unresolved the existing decision; not a new observable or independent evaluation."
+}
