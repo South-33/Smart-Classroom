@@ -1,0 +1,68 @@
+{
+  "kind": "passage_anchored_motion_bound_v1_result",
+  "date": "2026-11-26",
+  "decision": "anchored_motion_bound_reject",
+  "reason": "All 29 preselected consumed synthetic scenes complete. Single-mask forward/reverse LK through four consecutive steps needs no destination instance association. None of 13 lost-link focus crossings has faithful or measured bilateral support (required 8 and 7). Overall 17/35 faithful,14/35 measured crossing support; retreat 21/23 faithful,19/23 measured and zero misleading same-direction evidence (passes). All 26 focus phases have anchors with at least ten initial points, but 20/26 lack any usable surviving trajectory, six faithful; no point-count initialization or post-survival ownership bottleneck at phase level. Reject this trajectory mechanism at 8Hz. Not evidence that image information is physically absent or that all point-tracking methods fail.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-anchored-motion-bound-v1-freeze-20261126.json",
+  "freeze_sha256": "c62ac9cd312b145f34cb755bbfd73b257cb6a5c2146782c5d467b2d66b16e4df",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/anchored-motion-bound-v1/result.json",
+  "result_sha256": "cdbe89eaac5c2a9f82cb2680b7c68b725894157439da9bca0d8d49c9e6e2fcf7",
+  "helper_revision": "662a0e3230b530695fa98536dc10d96a1459d902",
+  "helper_sha256": "ac3a3d8c7db0b5f1d9a87ebe67ada8fbb310f6dd43e096953da1c01febbecefa",
+  "summary": {
+    "focus": {
+      "actors": 13,
+      "faithful": {
+        "expected": 0,
+        "same_direction": 0
+      },
+      "measured": {
+        "expected": 0,
+        "same_direction": 0
+      }
+    },
+    "crossing": {
+      "actors": 35,
+      "faithful": {
+        "expected": 17,
+        "same_direction": 17
+      },
+      "measured": {
+        "expected": 14,
+        "same_direction": 14
+      }
+    },
+    "retreat": {
+      "actors": 23,
+      "faithful": {
+        "expected": 21,
+        "same_direction": 0
+      },
+      "measured": {
+        "expected": 19,
+        "same_direction": 0
+      }
+    }
+  },
+  "gate": {
+    "faithful": false,
+    "measured": false,
+    "retreat": true
+  },
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/anchored-motion-bound-v1/point-support-diagnosis.json",
+    "sha256": "c2f18d0ce59ae721ed10340f3cbc9b3c78df3a9e4c7576a2aae0a7651ce20bb6",
+    "method": "Partition each focus actor phase by earliest binding support loss, using frozen rows and physical sign; no rerun or threshold modification.",
+    "summary": {
+      "faithful": 6,
+      "insufficient_survival": 20
+    }
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 133,
+    "focused_tests": 2
+  },
+  "next_action": "Change the native observation cadence before another fit. Existing consumed source is 8Hz; historical independent audit source-cadence receipt 20261108 measured 14.89 distinct source FPS per camera (not a current guarantee). Rebuild a small matched positive/retreat/counterflow source subset at 16Hz native rendering using the identical authored trajectories, cameras, appearance and animation timing. Prove every even sample matches the old 8Hz physical root, pose and visible source (or explicitly reject mismatch); no interpolated RGB or duplicated frames. Compare the same physical half-second trajectories at native 16Hz and its every-other-frame 8Hz decimation, fixing tracking rules in pixel units and survival fraction, reporting faithful and measured support on the same failed actors and retreat controls; verify new sampling does not alter truth counts or introduce a simulator artifact. Start with one family with complete survival failure (train-27) and one partial-support family (train-15), then expand only if matched source and measurable gains qualify. Confirm actual achievable real source cadence independently before claiming transfer. If native cadence fails, stop iterating local point tracking; pursue a distinct observation mechanism (e.g. per-instance short-interval evidence with explicit unknown, no persistent point requirement) or a physically qualified matched source. Retain mask availability and original interval capacity. No production change, no Jetson optimization; independent settled comparison, genuine returns and continuous occupied negatives required before real transfer.",
+  "limits": "Synthetic targeted post-result capacity diagnostic, not independent accuracy. Faithfulness uses privileged anchor credit and visible owner at every step; neither identity of a material point nor absence of scene motion established. Source sampled at 8Hz, tested sparse LK and fixed forward/backward consistency only. First preflight refused unused import; corrected before freeze, no observations scored under failed preflight. No training, real scoring or production change. 07:16 catalog 439 background 2FPS and seven 15FPS non-audit, no eligible audits."
+}
