@@ -93,31 +93,37 @@ def fit(geometry,target,weights,limits,design,bias_variance,*,bound_gap=BOUND_GA
         feasible_iteration=upper_iteration,**stats)
 
 
+def path_motion_inputs(item,cal,coupled,path):
+    """Compile the unchanged motion objective independently of row geometry."""
+    groups=item['e']['groups'];seq=[];edges=[];clock=0.
+    run_index={k:i for i,k in enumerate(path)}
+    for index,k in enumerate(path):
+        g=groups[k]
+        if seq:
+            edge=path[index-1],k;d,t,kind=item['gaps'][edge]
+            edges.append((d,t,kind,item['gap_support'][edge] if coupled else ()));clock+=t
+        for i,j in zip(g,g[1:]):
+            d,t,kind=item['within'][i,j]
+            edges.append((d,t,kind,(k,) if kind=='observed' or coupled else ()))
+        seq.extend(g)
+    target=np.asarray([d if d is not None else [0.,0.] for d,_,_,_ in edges]).reshape(-1,2)
+    weights=np.asarray([1/(cal[kind]*t*t) if d is not None else 0. for d,t,kind,_ in edges])
+    limits=np.asarray([joint.SPEED*t for _,t,_,_ in edges])
+    design=np.zeros((len(edges),len(path)))
+    for i,(d,t,_,support) in enumerate(edges):
+        if d is not None and support:
+            for k in support:design[i,run_index[k]]=t/len(support)
+    return seq,target,weights,limits,design,clock
+
+
 def evaluate(item,cal,coupled,*,bound_gap=BOUND_GAP):
     e=item['e'];groups=e['groups'];rows=e['rows'];dt=e['dt']
     feasible={};paths=[];unresolved=0
     for path in pc.path_candidates(groups,rows,dt):
-        seq=[];edges=[];clock=0.
-        run_index={k:i for i,k in enumerate(path)}
-        for index,k in enumerate(path):
-            g=groups[k]
-            if seq:
-                edge=path[index-1],k;d,t,kind=item['gaps'][edge]
-                edges.append((d,t,kind,item['gap_support'][edge] if coupled else ()));clock+=t
-            for i,j in zip(g,g[1:]):
-                d,t,kind=item['within'][i,j]
-                edges.append((d,t,kind,(k,) if kind=='observed' or coupled else ()))
-            seq.extend(g)
+        seq,target,weights,limits,design,clock=path_motion_inputs(item,cal,coupled,path)
         ix=[item['compact'][i] for i in seq]
         planes,rhs,polys,inner=item['geometry']
         geometry=(planes[ix],rhs[ix],[polys[i] for i in ix],[inner[i] for i in ix])
-        target=np.asarray([d if d is not None else [0.,0.] for d,_,_,_ in edges]).reshape(-1,2)
-        weights=np.asarray([1/(cal[kind]*t*t) if d is not None else 0. for d,t,kind,_ in edges])
-        limits=np.asarray([joint.SPEED*t for _,t,_,_ in edges])
-        design=np.zeros((len(edges),len(path)))
-        for i,(d,t,_,support) in enumerate(edges):
-            if d is not None and support:
-                for k in support:design[i,run_index[k]]=t/len(support)
         r=fit(geometry,target,weights,limits,design,cal['bias'],bound_gap=bound_gap)
         r['clock_seconds']=clock;paths.append(dict(path=path,**r))
         if r['strict']:feasible[path]=r
