@@ -1,0 +1,324 @@
+{
+  "kind": "passage_state_evidence_workflow",
+  "date": "2026-11-26",
+  "decision": "adopt_frozen_state_evidence_for_decoder_replay",
+  "scope": "Six consumed held dense synthetic scenes; 1225 original detector rows; frozen single-frame state predictions and separate privileged exact state/admission/credit/truth. Decoder-only replay; no new measurements or fit.",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/result.json",
+  "result_sha256": "c1e95f5caa585cf1e14d682c46245c1a48c1bf987d59b3e449ea91d857bf96d9",
+  "helper_path": "pipeline/passage/experiment/transfer_feasibility/state_evidence.py",
+  "test_path": "pipeline/passage/experiment/transfer_feasibility/test_state_evidence.py",
+  "verification": {
+    "focused_tests": 2,
+    "hash_verified_tapes": 12,
+    "scenes": 6,
+    "paired_trials_per_scene": 3,
+    "arms_per_path": 4,
+    "timed_settlement_comparisons": 144
+  },
+  "method": "Capture through NativeMaskCohort.observations and audit with the original source-byte verification, frozen single-frame model and exact prior measurement parity; preserve anonymous rows/positions/admission separately from synthetic supervision. Verify serialized tape bytes and decoded contents. Three paired direct-capture and hash-read trials per scene, alternate execution order. Each path replays full exact-state, raw point, material-depth exact-anchor and estimated-depth optical-flow point-anchor settlement, including selected events, link counts, motion details and errors where present, against the prior frozen result. Timings sum each scene median, input and four-arm total; loaded model/spec and original frozen receipts already in memory. Initial capture/write measured separately. No disk cache flush or cold-start claim.",
+  "limits": "Tape is a new immutable derived evidence input, not verification that the original RGB/mask/source files are still current. Bind the exact tape SHA and capture receipt in each new decoder-only experiment. New image/mask/feature measurements must use the original verified source path. The relative measurements remain in the earlier bound result and include privileged same-owner runs; not anonymous candidates. Held scenes remain consumed diagnostics only; do not tune on them. Timings local finite paired replay, not production performance.",
+  "source_receipt": "pipeline/passage/benchmark/receipts/transfer-relative-ground-motion-v1-result-20261126.json",
+  "source_receipt_sha256": "124fda691be6152883aea8f02bad38dbfc9938b29996a7a8eea9a977fb4dfafc",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-relative-ground-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "7c868283285f40d49e1035c7f5ebd95f3ada3521244b72d1ca86319d31ca076d",
+  "relative_raw": "pipeline/passage/experiment/transfer_feasibility/output/relative-ground-motion-v1/result.json",
+  "relative_raw_sha256": "a0ccb2f21e0ded7aa9b9960ec17cfb1b6d79d0f8a3f78b68f6cdfd5f4b618b6e",
+  "ground_raw": "pipeline/passage/experiment/transfer_feasibility/output/observable-ground-state-v1/result.json",
+  "ground_raw_sha256": "0ff8f1439517cc0e81cfe33ac2c730321f02ad0580a62a170a508a8ba57529c6",
+  "model": "pipeline/passage/experiment/transfer_feasibility/output/observable-ground-state-v1/single.pt",
+  "model_sha256": "3dc25bfa33d819e2c66e5ccb1c3504a92924774111496019eae835912c48ce30",
+  "helper_sha256": "37e561aae4f309a6d9870d95e25a181eb3ca70ae3a04366f85b6926948e81272",
+  "test_sha256": "fdd8cabb8c242943577ed481becbc81fa05d334806e7d84f82eab05baf8d14ab",
+  "files": {
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/negative/observed.json": "063bcec68586d2518412743237582b0980ca2abb40c93ae0bb015031992c27c2",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/negative/supervision.json": "74a3ae3f36cea8917c009573f6b91ed8b611be95a5cdcfdefe0d3c5f443d6dbf",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/negative/observed.json": "7b4c8e1ddf917080936a169b472a01cfd4a22485720125721f4f055cf0d57c5c",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/negative/supervision.json": "c22f421f59394347c73719c5726992c73bdc4de27b9c36679ae035228ab061af",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/positive/observed.json": "c5ace2c7eee7f44ea82692e7bd8595249cfd774bca8743c35dfab828a55563e8",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/positive/supervision.json": "06e6fab9d12fd7550b0ef35736887bdb95e9ae06c4236fcb1d2c0475ab831656",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/counterflow/observed.json": "593a792f18e83ea57e7f5ca42e1f1b2781bd417a96b9633c95e4f6539cddb5d5",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-01/counterflow/supervision.json": "a96e0efcfb8899349c239a13a3126c014287e5d435249921f02f7b8845c83633",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/positive/observed.json": "1ef0796062a92962583d7159d80358e9e825be73c875222c9ae8b466270f569c",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/positive/supervision.json": "404ef67cde9285a631969960a6be5987016a906ad0bb7c056088cccf6051d5ce",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/counterflow/observed.json": "8ec35e7a8943bf19d7f2717de7a52dceb51474c5be4e7ae81ecd492774f354ca",
+    "pipeline/passage/experiment/transfer_feasibility/output/state-evidence-workflow-v1/continuation-03/counterflow/supervision.json": "f936ae2c0e8bfbb906c9225de5ea0bce917d659214f27632853fc52c8f5f9ee1"
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "rows": 286,
+      "frames": 258,
+      "bytes": 49989,
+      "capture_seconds": 0.2643097000254784,
+      "write_seconds": 0.0026937000220641494,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.24576520000118762,
+            "total_seconds": 0.9401297000003979
+          },
+          "tape": {
+            "input_seconds": 0.0013252999924588948,
+            "total_seconds": 0.6401593999762554
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.0015481000009458512,
+            "total_seconds": 0.6088782000006177
+          },
+          "direct": {
+            "input_seconds": 0.2624632000224665,
+            "total_seconds": 0.9048278999980539
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.25028790000942536,
+            "total_seconds": 0.8611887999868486
+          },
+          "tape": {
+            "input_seconds": 0.0011796999897342175,
+            "total_seconds": 0.603165699983947
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "rows": 257,
+      "frames": 258,
+      "bytes": 45088,
+      "capture_seconds": 0.25337980000767857,
+      "write_seconds": 0.002403599995886907,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.22969550002017058,
+            "total_seconds": 0.6428031000250485
+          },
+          "tape": {
+            "input_seconds": 0.0011538999970071018,
+            "total_seconds": 0.40767449999111705
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.0011038999946322292,
+            "total_seconds": 0.3574897000216879
+          },
+          "direct": {
+            "input_seconds": 0.24430170000414364,
+            "total_seconds": 0.6307569000055082
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.25952459999825805,
+            "total_seconds": 0.6853106000053231
+          },
+          "tape": {
+            "input_seconds": 0.0010591000027488917,
+            "total_seconds": 0.42627990001346916
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "rows": 185,
+      "frames": 130,
+      "bytes": 34238,
+      "capture_seconds": 0.16339619999052957,
+      "write_seconds": 0.0028486999799497426,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.16258610002114438,
+            "total_seconds": 0.5779508000123315
+          },
+          "tape": {
+            "input_seconds": 0.0009362999990116805,
+            "total_seconds": 0.3773569999902975
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.0008373000018764287,
+            "total_seconds": 0.3532304000109434
+          },
+          "direct": {
+            "input_seconds": 0.1587092000117991,
+            "total_seconds": 0.5508643999928609
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.15007010000408627,
+            "total_seconds": 0.5443118000112008
+          },
+          "tape": {
+            "input_seconds": 0.0013152000028640032,
+            "total_seconds": 0.38669169999775477
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "rows": 191,
+      "frames": 130,
+      "bytes": 34715,
+      "capture_seconds": 0.17589260000386275,
+      "write_seconds": 0.0017536999948788434,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.1543680000177119,
+            "total_seconds": 0.5463269000174478
+          },
+          "tape": {
+            "input_seconds": 0.001480000006267801,
+            "total_seconds": 0.3376822999853175
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.0010414999851491302,
+            "total_seconds": 0.33048459998099133
+          },
+          "direct": {
+            "input_seconds": 0.16187360000913031,
+            "total_seconds": 0.5181938000023365
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.15894369999296032,
+            "total_seconds": 0.5262322999769822
+          },
+          "tape": {
+            "input_seconds": 0.0009567999804858118,
+            "total_seconds": 0.33636960000148974
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "rows": 161,
+      "frames": 130,
+      "bytes": 29589,
+      "capture_seconds": 0.15079119999427348,
+      "write_seconds": 0.0015437999973073602,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.13950399999157526,
+            "total_seconds": 0.36741119998623617
+          },
+          "tape": {
+            "input_seconds": 0.000984799989964813,
+            "total_seconds": 0.2153684999793768
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.0009723999828565866,
+            "total_seconds": 0.1986270999768749
+          },
+          "direct": {
+            "input_seconds": 0.1369399999966845,
+            "total_seconds": 0.3630487000045832
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.13781300000846386,
+            "total_seconds": 0.3640183000243269
+          },
+          "tape": {
+            "input_seconds": 0.0010202999983448535,
+            "total_seconds": 0.19158389998483472
+          }
+        }
+      ]
+    },
+    {
+      "key": [
+        "continuation-03",
+        "counterflow"
+      ],
+      "rows": 145,
+      "frames": 130,
+      "bytes": 26397,
+      "capture_seconds": 0.13500740000745282,
+      "write_seconds": 0.0038647000037599355,
+      "trials": [
+        {
+          "direct": {
+            "input_seconds": 0.132913000008557,
+            "total_seconds": 0.3073105000075884
+          },
+          "tape": {
+            "input_seconds": 0.0008899999957066029,
+            "total_seconds": 0.16394480000599287
+          }
+        },
+        {
+          "tape": {
+            "input_seconds": 0.000805900024715811,
+            "total_seconds": 0.15918740001507103
+          },
+          "direct": {
+            "input_seconds": 0.12974540001596324,
+            "total_seconds": 0.30716039999970235
+          }
+        },
+        {
+          "direct": {
+            "input_seconds": 0.1335419999959413,
+            "total_seconds": 0.3142733999993652
+          },
+          "tape": {
+            "input_seconds": 0.0009546999935992062,
+            "total_seconds": 0.155060000019148
+          }
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "direct": {
+      "input_seconds": 1.0829685000353493,
+      "total_seconds": 3.2960565000248607
+    },
+    "tape": {
+      "input_seconds": 0.006281799956923351,
+      "total_seconds": 2.088093799975468
+    }
+  },
+  "build_seconds": 1.1578851000231225,
+  "bytes": 220016,
+  "parity": {
+    "scenes": 6,
+    "trials_per_scene": 3,
+    "arms_per_trial": 4,
+    "exact_prediction_and_full_settlement": true
+  }
+}
