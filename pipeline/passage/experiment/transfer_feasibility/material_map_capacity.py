@@ -262,7 +262,7 @@ def run(path):
                 if arms[a]['geometry']['oracle']!=old:raise ValueError('geometry baseline parity differs')
             publish(checkpoint,dict(freeze_sha256=digest,source_sha256=s.source.source_sha256,case=c))
         cases.append(c)
-        print(s.key,'source',c['source']['gates'],{a:{m:(x['selected']['matched'],x['selected']['maximum_all'],x['selected_links']) for m,x in v.items()} for a,v in c['arms'].items()},flush=True)
+        print(s.key,'source',c['source']['gates'],{a:{m:(x['selected']['matched'],x['selected']['maximum_all'],x['selected_links']) for m,x in arm.items()} for a,arm in c['arms'].items()},flush=True)
     if sum(c['frames'] for c in cases)!=2072:raise ValueError('clock extent differs')
     summary=summarize(cases);gates=gate(summary,cases,prior)
     decision='material_capacity_qualified' if all(gates.values()) else 'material_capacity_reject'
