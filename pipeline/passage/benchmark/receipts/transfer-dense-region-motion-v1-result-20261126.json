@@ -1,0 +1,903 @@
+{
+  "kind": "passage_dense_region_motion_v1_result",
+  "date": "2026-11-26",
+  "decision": "rejected",
+  "raw_decision": "dense_region_scale_reject",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-dense-region-motion-v1-freeze-20261126.json",
+  "freeze_sha256": "4968e76d69559c96d402d2856e517bb9501dd535b0b1dd67b3e256822a101f8f",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/result.json",
+  "result_sha256": "b6f4cc17e3af5d1114e957d3be5b179c3c0a0fb45c9cbd389df29e2580ef194e",
+  "helper_revision": "101bcc03886ee0c2d345636e821f1bec30ef5e35",
+  "helper_sha256": "c1e893ca6c1182e046f842ae5d200bf27fb6df3ba0023f240d80bca90cecc3c5",
+  "bound_files": 243,
+  "scope": "Six consumed held dense scenes: two immutable prior passing positives and four remaining negatives/counterflow. No held fitting.",
+  "summary": {
+    "scenes": 5,
+    "strict": 32,
+    "runs": 32,
+    "scores": {
+      "actor_interval125": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1
+      },
+      "midpoint500": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1
+      }
+    },
+    "unscored": [],
+    "not_run": [
+      [
+        "continuation-03",
+        "counterflow"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-01",
+        "positive"
+      ],
+      "region_flow": {
+        "strict": 7,
+        "runs": 7,
+        "joint": {
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "objective": 9906,
+          "upper": 13815,
+          "wrong_joins": 0,
+          "selected_links": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "optimistic_links": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "positive"
+      ],
+      "region_flow": {
+        "strict": 6,
+        "runs": 6,
+        "joint": {
+          "actor_interval125": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "objective": 4559,
+          "upper": 4559,
+          "wrong_joins": 0,
+          "selected_links": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "optimistic_links": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "negative"
+      ],
+      "region_flow": {
+        "strict": 6,
+        "runs": 6,
+        "joint": {
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "objective": 5050,
+          "upper": 5050,
+          "wrong_joins": 0,
+          "selected_links": [
+            [
+              0,
+              1
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "optimistic_links": [
+            [
+              0,
+              1
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        }
+      },
+      "supported": 273,
+      "region": {
+        "admitted": 273,
+        "row_cover": 273,
+        "side_definite": 273,
+        "side_correct": 273
+      },
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/inside.npz": "e7db18d12e03f7080c0ad87e08125475dff3b7bd18dfd0b2a53d2118783e49ed",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/outside.npz": "f4600e64a99c39041ddf4a9ac7f87cceb7acd24f599556cc16b1949f3fd9b1de",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/negative/surface/result.json": "63471075c66c2c05b0a88dab6ec7dc97cb2e736d6c85e2ff7742fee92634ef62"
+      },
+      "fixed": {
+        "exact_relative": {
+          "strict": 6,
+          "runs": 6,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 9978,
+            "upper": 9985,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        },
+        "flow_estimated_depth": {
+          "strict": 2,
+          "runs": 6,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 2188,
+            "upper": 2188,
+            "wrong_joins": 1,
+            "selected_links": [
+              [
+                0,
+                4
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      "controls": {
+        "flow_depth": {
+          "strict": 6,
+          "runs": 6,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 5070,
+            "upper": 5070,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        },
+        "material_depth": {
+          "strict": 6,
+          "runs": 6,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 9664,
+            "upper": 9667,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "region_flow": {
+        "strict": 5,
+        "runs": 5,
+        "joint": {
+          "actor_interval125": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "midpoint500": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "objective": 2134,
+          "upper": 2134,
+          "wrong_joins": 0,
+          "selected_links": [
+            [
+              2,
+              3
+            ]
+          ],
+          "optimistic_links": [
+            [
+              2,
+              3
+            ]
+          ]
+        }
+      },
+      "supported": 252,
+      "region": {
+        "admitted": 252,
+        "row_cover": 252,
+        "side_definite": 252,
+        "side_correct": 252
+      },
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/inside.npz": "e918c50d393b389549569854906f3369441992664b195a5860df67752f2571a3",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/outside.npz": "f79ddde641c08e5fcce7afb0c5abc3d5c2fa0942090272fc2513433d7678df4e",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-03/negative/surface/result.json": "e71f59f76869300b6581116be59d801e365264cf18f3d349ffe654c9b0bf0f24"
+      },
+      "fixed": {
+        "exact_relative": {
+          "strict": 5,
+          "runs": 5,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 6405,
+            "upper": 6405,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        },
+        "flow_estimated_depth": {
+          "strict": 1,
+          "runs": 5,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 1925,
+            "upper": 1925,
+            "wrong_joins": 1,
+            "selected_links": [
+              [
+                2,
+                1
+              ]
+            ],
+            "optimistic_links": [
+              [
+                2,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      "controls": {
+        "flow_depth": {
+          "strict": 5,
+          "runs": 5,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 2179,
+            "upper": 2179,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                2,
+                3
+              ]
+            ],
+            "optimistic_links": [
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        },
+        "material_depth": {
+          "strict": 5,
+          "runs": 5,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 6393,
+            "upper": 6393,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": [
+        "continuation-01",
+        "counterflow"
+      ],
+      "region_flow": {
+        "strict": 8,
+        "runs": 8,
+        "joint": {
+          "actor_interval125": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "midpoint500": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "objective": 14261,
+          "upper": 14335,
+          "wrong_joins": 0,
+          "selected_links": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              6,
+              7
+            ]
+          ],
+          "optimistic_links": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        }
+      },
+      "supported": 183,
+      "region": {
+        "admitted": 183,
+        "row_cover": 183,
+        "side_definite": 160,
+        "side_correct": 160
+      },
+      "worker_files": {
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/inside.npz": "f823d0f779837a196e4e8dc37f38e092ac24d39732e1e81582697d9a7e9e08e7",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/outside.npz": "26e2172278a26331d2b114c5f638af64ae33e8982072baf9c05bf2787152d6ad",
+        "pipeline/passage/experiment/transfer_feasibility/output/dense-region-motion-v1/continuation-01/counterflow/surface/result.json": "dd3232cbb02506a4cf1575153df937b807cc86ad79b0fa1cfb69f976783530cf"
+      },
+      "fixed": {
+        "exact_relative": {
+          "strict": 8,
+          "runs": 8,
+          "joint": {
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 14635,
+            "upper": 18537,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                6,
+                7
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ],
+              [
+                6,
+                7
+              ]
+            ]
+          }
+        },
+        "flow_estimated_depth": {
+          "strict": 3,
+          "runs": 8,
+          "joint": {
+            "actor_interval125": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "midpoint500": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2
+            },
+            "objective": 6225,
+            "upper": 6225,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "optimistic_links": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      "controls": {
+        "flow_depth": {
+          "strict": 8,
+          "runs": 8,
+          "joint": {
+            "actor_interval125": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "midpoint500": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1
+            },
+            "objective": 14277,
+            "upper": 14321,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ],
+              [
+                6,
+                7
+              ]
+            ],
+            "optimistic_links": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ],
+              [
+                6,
+                7
+              ]
+            ]
+          }
+        },
+        "material_depth": {
+          "strict": 8,
+          "runs": 8,
+          "joint": {
+            "actor_interval125": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "midpoint500": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 0
+            },
+            "objective": 14652,
+            "upper": 18499,
+            "wrong_joins": 0,
+            "selected_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                6,
+                7
+              ]
+            ],
+            "optimistic_links": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ],
+              [
+                6,
+                7
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "endpoint_gap_audit": {
+    "scene": [
+      "continuation-01",
+      "counterflow"
+    ],
+    "link": [
+      0,
+      1
+    ],
+    "rows": [
+      62,
+      66
+    ],
+    "gap_ms": 62.5,
+    "physical_limit_m": 0.125,
+    "method": "Reconstruct exact-height supports from verified native source, frozen training envelope, saved worker hits with material ray census parity and frozen state tapes. Use recorded relative positions to intersect run translation regions, then calculate distance from zero to the convex hull of all translated endpoint differences using OpenCV convexHull and pointPolygonTest (float32 hull). Also replay pair_weights on unchanged grid. No solver or threshold changes. Run 1 has one row, no velocity estimate.",
+    "modes": {
+      "region": {
+        "min_continuous_endpoint_distance_m": 0.17767757177352905,
+        "max_grid_weight": null,
+        "end_relative_error_m": [
+          -0.07921926463768503,
+          0.3211517425393814
+        ]
+      },
+      "flow_depth": {
+        "min_continuous_endpoint_distance_m": 0.21420277655124664,
+        "max_grid_weight": null,
+        "end_relative_error_m": [
+          -0.0779511078600339,
+          0.2476878313397124
+        ]
+      },
+      "material_depth": {
+        "min_continuous_endpoint_distance_m": 0.0,
+        "max_grid_weight": 3913,
+        "end_relative_error_m": [
+          -0.04336353196257692,
+          -0.10313137460977995
+        ]
+      }
+    },
+    "limitations": "Privileged consumed diagnostic. The distance lower bound alone excludes both optical-flow links at unchanged speed; it does not prove all continuous joins feasible or identify a deployable uncertainty model. Initial exploratory print stopped at missing singleton velocity; initial hull attempt could not import SciPy; rerun used installed OpenCV only and completed."
+  },
+  "verification": {
+    "strict_result": true,
+    "focused_tests": 2,
+    "held_positives_reused": 2,
+    "new_scenes": 3,
+    "prior_flow_pair_replays": 1378
+  },
+  "reason": "Both negatives pass zero FP, first counterflow misses exit on both optical-flow scale arms despite strict feasible fits; exact material and exact relative fixed-shape recover both. Continuous endpoint regions exclude missed join at 2m/s even without anchor discretization. No further scale-only or settlement-only fix supported. Final counterflow not run because frozen gate became unreachable.",
+  "next_action": "Test whether joint trajectory fitting across candidate fragment joins recovers the missing physical link without loosening speed or row regions. First privileged same-owner merge capacity using consumed counterflow and exact-material controls, quantify residual cost versus separate fits and competing joins/null; no held tuning. If joint capacity is insufficient or alternatives indistinguishable, improve observable material/body motion or uncertainty rather than wider speed. Require all six dense scenes, then genuine returns/continuous negatives, observable height, progressive privilege removal, independent synthetic P065 and frozen real comparison.",
+  "limits": "Exact height, side, admission and run membership privileged; consumed synthetic diagnostic only. Positives carried from bound receipt, not recomputed. No real/production change."
+}
