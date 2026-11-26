@@ -1,0 +1,472 @@
+{
+  "kind": "passage_corroborated_local_runs_v1_result",
+  "date": "2026-11-26",
+  "decision": "qualify_controlled_dual_geometry_local_grouping",
+  "reason": "All six consumed dense training scenes certify the exact partition; 8 TP/0 FP/0 FN under both event scores. The broad unsupported false join 138->139 is rejected; 32->35 also rejected on cont00 positive. 1221/1230 desired local links, zero wrong/skip/mixed runs; global solver recovers all nine fragments (46 vs 37 true runs). Min certificate margin 0.166677, max 133 paths. Broad candidate geometry and root coverage unchanged; no threshold fitting.",
+  "next_action": "Preserve the corroborated grouping and fixed solver. Audit canonical admission without owner credit: include previously discarded low-credit/duplicate rows as optional resources and measure whether anonymous evidence can distinguish duplicates or unusable geometry from distinct simultaneous people. Establish an oracle sufficiency bound before any learned admission or partition fit. Exact surface heights and validity remain privileged; removing them is a separate required ablation. Then genuine returns, continuous occupied negatives, independent synthetic P065 comparison and frozen real transfer.",
+  "verification": {
+    "focused_tests": 3,
+    "certified_scenes": 6,
+    "scenes": 6,
+    "min_margin": 0.16667725454246352,
+    "max_candidate_paths": 133,
+    "reused_measurement_scenes": 4,
+    "new_measurement_scenes": 2
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-corroborated-local-runs-v1-freeze-20261126.json",
+  "freeze_sha256": "4b9b0dc54ae79edbe721d8b8c765dae277e86dc65fa68a667a58de206c8d620d",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/result.json",
+  "result_sha256": "17af7906b9f50c183bc14ead1b4f5c9967ccdef08a551a04ad2f3550ee252684",
+  "helper_revision": "e2b450087c39fe00be056b1618e2862489a77390",
+  "helper_sha256": "90061e49cc49759a19d242fc0905513e71ce011085cef3f9797f9b6b21431b9c",
+  "scope": "Six consumed dense training scenes continuation-00/02; controlled canonical 1267 admitted rows.",
+  "raw_decision": "corroborated_local_runs_qualified",
+  "bound_files": 410,
+  "scores": {
+    "actor_interval125": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    },
+    "midpoint500": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "summary": {
+    "desired": 1230,
+    "correct": 1221,
+    "missed": 9,
+    "skip": 0,
+    "wrong": 0,
+    "mixed_runs": 0,
+    "runs": 46,
+    "true_runs": 37
+  },
+  "cases": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "audit": {
+        "desired": 261,
+        "correct": 261,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "rejected": [],
+      "candidate_paths": 23,
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            2,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6400773643462774,
+        "objective": -11.11086695832152,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-00-negative.json",
+      "sha256": "cbde2c7e5f7795758f1ede1704fd94a13ea79ca47efac6a201f6803c97eb39fc"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "audit": {
+        "desired": 319,
+        "correct": 319,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "rejected": [],
+      "candidate_paths": 18,
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 1.0358240399875696,
+        "objective": -8.34653463509802,
+        "midpoint500": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": []
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-02-negative.json",
+      "sha256": "ea9399fba479917e4204abe72dc56d97821e1120ffb0d73c4ab563cb3ea71f79"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "counterflow"
+      ],
+      "audit": {
+        "desired": 148,
+        "correct": 148,
+        "missed": 0,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 6,
+        "true_runs": 6
+      },
+      "rejected": [],
+      "candidate_paths": 14,
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.16667725454246352,
+        "objective": -9.89197404034051,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1312.5,
+            "hi_ms": 2500.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              119,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2687.5,
+            "timestamp_ms": 2062.5,
+            "anchors": [
+              41,
+              133
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-00-counterflow.json",
+      "sha256": "7d6c4be43218301b31c15ebc1933c7017674261334801472d07a5fe07ae4fa52"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "counterflow"
+      ],
+      "audit": {
+        "desired": 166,
+        "correct": 162,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 6
+      },
+      "rejected": [
+        [
+          138,
+          139
+        ]
+      ],
+      "candidate_paths": 133,
+      "reused": true,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.7579586592753778,
+        "objective": -31.491169188406158,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1250.0,
+            "hi_ms": 2250.0,
+            "timestamp_ms": 1750.0,
+            "anchors": [
+              131,
+              65
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1375.0,
+            "hi_ms": 2625.0,
+            "timestamp_ms": 2000.0,
+            "anchors": [
+              39,
+              157
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-02-counterflow.json",
+      "sha256": "60d6752cd4cf1c59bd63d737e3df7473df7ec47da7125f90811fb0d4e5016658"
+    },
+    {
+      "key": [
+        "continuation-00",
+        "positive"
+      ],
+      "audit": {
+        "desired": 165,
+        "correct": 162,
+        "missed": 3,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 7
+      },
+      "rejected": [
+        [
+          32,
+          35
+        ]
+      ],
+      "candidate_paths": 108,
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            3,
+            4,
+            5
+          ],
+          [
+            6,
+            2
+          ],
+          [
+            7,
+            8,
+            9,
+            1
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 0.8500352041599335,
+        "objective": -3.780709619832532,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 562.5,
+            "hi_ms": 1312.5,
+            "timestamp_ms": 937.5,
+            "anchors": [
+              163,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 687.5,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1125.0,
+            "anchors": [
+              168,
+              28
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-00-positive.json",
+      "sha256": "a2a1c743cb28e29f3949a31f455ce27c18121898bf9fa29f4871f7b06cb22221"
+    },
+    {
+      "key": [
+        "continuation-02",
+        "positive"
+      ],
+      "audit": {
+        "desired": 171,
+        "correct": 169,
+        "missed": 2,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 8,
+        "true_runs": 6
+      },
+      "rejected": [],
+      "candidate_paths": 34,
+      "reused": false,
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            2
+          ],
+          [
+            6,
+            7,
+            1,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 2.6755408472356663,
+        "objective": -20.873766489315123,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 500.0,
+            "hi_ms": 1187.5,
+            "timestamp_ms": 843.75,
+            "anchors": [
+              159,
+              21
+            ]
+          },
+          {
+            "direction": "entry",
+            "lo_ms": 750.0,
+            "hi_ms": 1562.5,
+            "timestamp_ms": 1156.25,
+            "anchors": [
+              168,
+              34
+            ]
+          }
+        ]
+      },
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/corroborated-local-runs-v1/continuation-02-positive.json",
+      "sha256": "8ec6e89aefb0ddb73358baa009c4436b3e6a75bcdffd99f59eeead561ec6d018"
+    }
+  ],
+  "limits": "Consumed synthetic only. Exact surface height, human-pixel validity, canonical admission and purity assumption remain privileged; no independent or real claim."
+}
