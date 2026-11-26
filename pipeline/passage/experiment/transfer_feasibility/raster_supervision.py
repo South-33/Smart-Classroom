@@ -139,7 +139,7 @@ def smoke_loss(model_path,frames):
     batch=YOLODataset.collate_fn(samples)
     batch={k:v.cuda() for k,v in batch.items()}
     batch['img']=batch['img'].float()/255
-    model=YOLO(str(model_path)).model.float().cuda().train()
+    model=YOLO(str(model_path)).model.float().cuda().train().requires_grad_(True)
     model.args=get_cfg(overrides={'overlap_mask':False,'mask_ratio':2})
     model.criterion=model.init_criterion()
     branches={'one2many':model.criterion.one2many,'one2one':model.criterion.one2one} if hasattr(model.criterion,'one2many') else {'single':model.criterion}
