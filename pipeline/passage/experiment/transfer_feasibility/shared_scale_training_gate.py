@@ -1,8 +1,4 @@
-"""Complete the frozen training-only adaptive scale gate.
-
-Reuse the four completed decisions. Apply the same certificate-only
-refinement to the remaining two scenes without selecting by truth.
-"""
+"""Revalidate all training scenes after correcting the interval support bound."""
 import argparse
 import json
 from pathlib import Path
@@ -31,34 +27,24 @@ def run(path):
     for p,h in files.items():
         if sha256_file(Path(p))!=h:raise ValueError('binding differs: '+p)
     def load(k):return json.loads(Path(f[k]).read_bytes())
-    prior=load('cohort_raw');refined=load('certificate_raw');trained=load('calibration_raw')
-    if prior['gate'] or len(prior['cases'])!=4 or not refined['gate']:
-        raise ValueError('prior gate differs')
-    if prior['cases'][-1]['key']!=refined['key']:raise ValueError('refined case differs')
+    trained=load('calibration_raw')
     if not trained['gate'] or trained['mode']!=shared.MODE or trained['coupled']:
         raise ValueError('calibration differs')
-    old=prior['cases'][-1]['result']['score'];new=refined['result']['score']
-    if {k:v for k,v in old.items() if k!='margin'}!={k:v for k,v in new.items() if k!='margin'}:
-        raise ValueError('refinement changed witness')
-    cases=[dict(key=c['key'],score=c['result']['score'],reused=True,
-                source=c['source'],sha256=c['sha256']) for c in prior['cases'][:3]]
-    cases.append(dict(key=refined['key'],score=new,reused=True,source=f['certificate_raw'],
-                      sha256=files[f['certificate_raw']]))
-    for c in cases:
-        if files.get(c['source'])!=c['sha256'] or not transfer.passes(c['score'],c['key'][1]):
-            raise ValueError('reused case differs')
-    remaining=prior['not_run']
-    if remaining!=[['continuation-02','positive'],['continuation-02','counterflow']]:
-        raise ValueError('remaining scope differs')
-    controls={tuple(c['key']):c['side']['control'] for c in load('prior_raw')['cases']}
+    cases=[]
+    prior=load('prior_raw')
+    order=[c['key'] for c in prior['cases']]
+    expected={(k,t) for k in ('continuation-00','continuation-02')
+              for t in ('negative','positive','counterflow')}
+    if len(order)!=6 or {tuple(k) for k in order}!=expected:
+        raise ValueError('scope differs')
+    controls={tuple(c['key']):c['side']['control'] for c in prior['cases']}
     scale=trained['scale'];cal=trained['calibration'];radius=np.asarray(f['radius'])
     edges=np.linspace(*f['height_range'],2**adaptive.DEPTH+1)
     fine=np.linspace(*f['height_range'],2**adaptive.DEPTH*certificate.FACTOR+1)
     cv2.setNumThreads(1);out=Path(f['result_path']).parent
     for item in shared.load_items(f):
         key=item['e']['key']
-        if key not in remaining:continue
-        if key!=remaining[len(cases)-4]:raise ValueError('order differs')
+        if key!=order[len(cases)]:raise ValueError('order differs')
         checkpoint=out/('-'.join(key)+'.json')
         if checkpoint.exists():
             c=json.loads(checkpoint.read_bytes())
@@ -83,7 +69,7 @@ def run(path):
             for k in ('actor_interval125','midpoint500')}
     gate=len(cases)==6 and all(transfer.passes(c['score'],c['key'][1]) for c in cases)
     publish(Path(f['result_path']),dict(freeze_sha256=digest,bindings=f['bindings'],
-        cases=cases,scores=scores,gate=gate,not_run=remaining[len(cases)-4:],
+        cases=cases,scores=scores,gate=gate,not_run=order[len(cases):],
         decision='shared_scale_training_qualified' if gate else 'shared_scale_training_not_qualified'))
 
 
