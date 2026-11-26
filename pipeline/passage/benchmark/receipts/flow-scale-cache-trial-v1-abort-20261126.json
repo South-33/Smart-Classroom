@@ -1,0 +1,8 @@
+{
+  "kind": "passage_flow_scale_cache_trial_v1_abort",
+  "date": "2026-11-26",
+  "decision": "serialization_abort",
+  "freeze_path": "pipeline/passage/benchmark/receipts/flow-scale-cache-trial-v1-freeze-20261126.json",
+  "freeze_sha256": "21c5a1f2876eb40a3c7d7d66bec3bc110fc035025930708431347beb7647ff91",
+  "reason": "NumPy int64 image shape metadata failed JSON serialization after acquisition; no cache or result published. Convert shape to Python integers and add serialization regression. No parity or timing result opened."
+}

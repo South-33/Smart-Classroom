@@ -1,0 +1,202 @@
+{
+  "kind": "passage_flow_scale_cache_trial_v2_result",
+  "date": "2026-11-26",
+  "decision": "adopt",
+  "reason": "Full anonymous temporal graph unit-depth flow cache preserves exact discrete evidence, both local decisions and owned-height complete-path score; max numerical drift4.27e-14. Two direct acquisitions12.598s versus build+persist+read+replay6.563s (1.92x), subsequent two-arm read/replay.413s (30.48x). Cache556 edges/254 frame pairs/228404 bytes. Initial v1 serialization abort corrected, no scientific result opened. Three tests pass.",
+  "next_action": "Use flow_scale_cache.acquire once per verified scene and persist with hash-bound context, then flow_scale_cache.replay for geometry variants and candidate subsets. Reuse trial cache for cont02 counterflow; acquire other scenes as needed. Keep direct acquisition for parity on new contexts and changed measurement code. Continue tight-geometry corroboration research from prior checkpoint.",
+  "verification": {
+    "focused_tests": 3,
+    "discrete_parity": true,
+    "local_decision_parity": true,
+    "settlement_parity": true,
+    "prior_direct_payload_parity": true
+  },
+  "freeze_path": "pipeline/passage/benchmark/receipts/flow-scale-cache-trial-v2-freeze-20261126.json",
+  "freeze_sha256": "4ef64eea8f371be912ba010c3b354107d50c2a9036ba51b18b579ed3a7c7b654",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/flow-scale-cache-trial-v2/result.json",
+  "result_sha256": "2ba8b8deedd05b772b438c8b28169bb490f374f5ed9df880fb676536508af9c4",
+  "helper_revision": "8a534c48c888b490120dd1f2dad849bac083b3d2",
+  "helper_sha256": "76d5d752103ed5b1404b75e6b4daf73fd115e4099635330ba9a93154fea4cf72",
+  "scope": "Workflow-only benchmark on consumed continuation-02 counterflow. Full anonymous temporal graph of every native detector row within125ms in same view. Replay two previously measured geometry variants, no new scientific score.",
+  "raw_decision": "adopt_flow_scale_cache",
+  "bound_files": 413,
+  "summary": {
+    "cache_build_seconds": 6.140044500003569,
+    "cache_write_seconds": 0.009423900017281994,
+    "cache_read_seconds": 0.010232199972961098,
+    "cache_bytes": 228404,
+    "cache_edges": 556,
+    "cache_frame_pairs": 254,
+    "direct_seconds": 12.59784960001707,
+    "replay_seconds": 0.4030598000390455,
+    "cached_total_seconds": 6.562760400032857,
+    "repeat_speedup": 30.481716557908424,
+    "two_arm_speedup": 1.9195961504177415
+  },
+  "arms": [
+    {
+      "name": "owned",
+      "edges": 334,
+      "frame_pairs": 249,
+      "direct_seconds": 6.241947100003017,
+      "replay_seconds": 0.2522358000278473,
+      "fresh_prior_max_drift": 0.0,
+      "cache_max_drift": 4.263256414560601e-14,
+      "local_audit": {
+        "desired": 166,
+        "correct": 162,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 0,
+        "mixed_runs": 0,
+        "runs": 10,
+        "true_runs": 6
+      },
+      "score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.6686883701529247,
+        "objective": -31.401898899283704,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      },
+      "previous_score": {
+        "scored": true,
+        "paths": [
+          [
+            0,
+            5
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            4,
+            6,
+            7,
+            8,
+            9,
+            3
+          ]
+        ],
+        "exact_partition": true,
+        "margin": 3.668688370152921,
+        "objective": -31.4018988992837,
+        "midpoint500": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "actor_interval125": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0
+        },
+        "wrong_owner_crossings": 0,
+        "events": [
+          {
+            "direction": "entry",
+            "lo_ms": 1375.0,
+            "hi_ms": 2187.5,
+            "timestamp_ms": 1781.25,
+            "anchors": [
+              133,
+              62
+            ]
+          },
+          {
+            "direction": "exit",
+            "lo_ms": 1437.5,
+            "hi_ms": 2375.0,
+            "timestamp_ms": 1906.25,
+            "anchors": [
+              41,
+              153
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "trimmed",
+      "edges": 335,
+      "frame_pairs": 250,
+      "direct_seconds": 6.355902500014054,
+      "replay_seconds": 0.15082400001119822,
+      "fresh_prior_max_drift": 0.0,
+      "cache_max_drift": 3.552713678800501e-14,
+      "local_audit": {
+        "desired": 166,
+        "correct": 162,
+        "missed": 4,
+        "skip": 0,
+        "wrong": 1,
+        "mixed_runs": 1,
+        "runs": 9,
+        "true_runs": 6
+      },
+      "score": null,
+      "previous_score": {
+        "scored": false,
+        "reason": "mixed_or_excessive_fragments"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "source": "pipeline/passage/experiment/transfer_feasibility/output/flow-scale-cache-trial-v2/flow-cache.json",
+      "sha256": "88125f04e999ff1b3d894b213caa13e61fa9864e98df4c5ee57f8b5482afe04c"
+    }
+  ],
+  "limits": "Single Laptop timing trial on one consumed dense scene; not a production speed or accuracy claim. Cache includes all detector rows but only prior candidate subsets verified. Geometry/depth/calibration may change; camera calibration, observations, source, clock, measurement code and engine must match. Requires bound cache bytes and positive scale in homogeneous domain."
+}
