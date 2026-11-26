@@ -1,0 +1,841 @@
+{
+  "kind": "passage_prototype_capacity_v1_result",
+  "date": "2026-11-26",
+  "decision": "prototype_capacity_supports_assignment",
+  "reason": "All30 corrected consumed native16 scenes/5756 frames/5764 visible instances, exact frozen observation parity. Original normal5555 matches; existing selected coefficients with exact crop5577, full exact-box witnesses5761. Original209 misses:100 exact-box existing coefficient witnesses,106 additional newly fitted witnesses,3 unresolved; fixed raw actual crop subset85 useful,97 raw exact crop,29 selected exact crop (overlap); all209 have raw box covering>=half visible pixels,170 have max box IoU>=.5. Small multi16..399:551/669 ->666/669,115/118 original misses witnessed. Dense negative small multi340/406->403/406,63/66; large4855/4897->4897/4897; disconnected220/308->305/308,85/88. All131 logistic solves converged,110/113 fit targets yield witnesses,106 originally missed. Remaining3 all dense negative disconnected 38/50/90px, best weight4 IoU .735/.730/.700 but purity .766/.780/.794, just below .8 threshold. Exact box and coefficient capacity strongly support changing candidate assignment/quality and coefficient supervision rather than enlarging the prototype basis now. No deployable oracle, no learned inference, no event prediction.",
+  "freeze_path": "pipeline/passage/benchmark/receipts/transfer-prototype-capacity-v1-freeze-20261126.json",
+  "freeze_sha256": "47d2f23bc257c1017abd575c6b930c1a855a16095450d9b5b8203dbebe784865",
+  "result_path": "pipeline/passage/experiment/transfer_feasibility/output/prototype-capacity-v1/result.json",
+  "result_sha256": "b2d73b7f21e0f91eaafd917112f5c09be77c0c097e1e8d6301e2d2be124c0ca1",
+  "helper_revision": "267c30acaba5a59edad924c0aa04f93c48847318",
+  "helper_sha256": "8fd7f407635e60c5cd52d383414d7cff9492d6eea3053a4b18a45f33c9f7041a",
+  "cohort": "pipeline/passage/benchmark/receipts/native-mask-cohort-20261126.json",
+  "cohort_sha256": "0c7a53eb82f79ba94a9248027f71086c128ac8df0cfd95735d4409cfbb1d9dae",
+  "model": "pipeline/passage/experiment/synthetic_instance_finetune/output/train-v1/best.pt",
+  "model_sha256": "c6b5492bee5ea57f3a387ca76799702e3a3e3440fa822e114268a1742abef8b1",
+  "summary": {
+    "all": {
+      "scenes": 30,
+      "frames": 5756,
+      "stats": {
+        "all": {
+          "visible": 5764,
+          "baseline": 5555,
+          "selected_exact": 5577,
+          "exact_witness": 5761,
+          "missed": 209,
+          "missed_exact": 206,
+          "missed_selected_exact": 29,
+          "missed_raw_actual": 85,
+          "missed_raw_exact": 97,
+          "missed_fit": 106,
+          "fit_targets": 113,
+          "fit_success": 110,
+          "unresolved": 3,
+          "missed_covering": 209,
+          "missed_box_iou50": 170
+        },
+        "large": {
+          "visible": 4897,
+          "baseline": 4855,
+          "selected_exact": 4865,
+          "exact_witness": 4897,
+          "missed": 42,
+          "missed_exact": 42,
+          "missed_selected_exact": 11,
+          "missed_raw_actual": 19,
+          "missed_raw_exact": 21,
+          "missed_fit": 21,
+          "fit_targets": 21,
+          "fit_success": 21,
+          "unresolved": 0,
+          "missed_covering": 42,
+          "missed_box_iou50": 42
+        },
+        "single": {
+          "visible": 2311,
+          "baseline": 2288,
+          "selected_exact": 2289,
+          "exact_witness": 2311,
+          "missed": 23,
+          "missed_exact": 23,
+          "missed_selected_exact": 1,
+          "missed_raw_actual": 16,
+          "missed_raw_exact": 19,
+          "missed_fit": 4,
+          "fit_targets": 4,
+          "fit_success": 4,
+          "unresolved": 0,
+          "missed_covering": 23,
+          "missed_box_iou50": 14
+        },
+        "connected": {
+          "visible": 5456,
+          "baseline": 5335,
+          "selected_exact": 5363,
+          "exact_witness": 5456,
+          "missed": 121,
+          "missed_exact": 121,
+          "missed_selected_exact": 28,
+          "missed_raw_actual": 63,
+          "missed_raw_exact": 81,
+          "missed_fit": 37,
+          "fit_targets": 37,
+          "fit_success": 37,
+          "unresolved": 0,
+          "missed_covering": 121,
+          "missed_box_iou50": 91
+        },
+        "small16": {
+          "visible": 825,
+          "baseline": 700,
+          "selected_exact": 703,
+          "exact_witness": 822,
+          "missed": 125,
+          "missed_exact": 122,
+          "missed_selected_exact": 9,
+          "missed_raw_actual": 49,
+          "missed_raw_exact": 46,
+          "missed_fit": 74,
+          "fit_targets": 81,
+          "fit_success": 78,
+          "unresolved": 3,
+          "missed_covering": 125,
+          "missed_box_iou50": 116
+        },
+        "multi": {
+          "visible": 3453,
+          "baseline": 3267,
+          "selected_exact": 3288,
+          "exact_witness": 3450,
+          "missed": 186,
+          "missed_exact": 183,
+          "missed_selected_exact": 28,
+          "missed_raw_actual": 69,
+          "missed_raw_exact": 78,
+          "missed_fit": 102,
+          "fit_targets": 109,
+          "fit_success": 106,
+          "unresolved": 3,
+          "missed_covering": 186,
+          "missed_box_iou50": 156
+        },
+        "multi_small16": {
+          "visible": 669,
+          "baseline": 551,
+          "selected_exact": 553,
+          "exact_witness": 666,
+          "missed": 118,
+          "missed_exact": 115,
+          "missed_selected_exact": 8,
+          "missed_raw_actual": 44,
+          "missed_raw_exact": 41,
+          "missed_fit": 72,
+          "fit_targets": 79,
+          "fit_success": 76,
+          "unresolved": 3,
+          "missed_covering": 118,
+          "missed_box_iou50": 109
+        },
+        "multi_16plus": {
+          "visible": 3427,
+          "baseline": 3267,
+          "selected_exact": 3279,
+          "exact_witness": 3424,
+          "missed": 160,
+          "missed_exact": 157,
+          "missed_selected_exact": 19,
+          "missed_raw_actual": 63,
+          "missed_raw_exact": 62,
+          "missed_fit": 93,
+          "fit_targets": 100,
+          "fit_success": 97,
+          "unresolved": 3,
+          "missed_covering": 160,
+          "missed_box_iou50": 151
+        },
+        "disconnected": {
+          "visible": 308,
+          "baseline": 220,
+          "selected_exact": 214,
+          "exact_witness": 305,
+          "missed": 88,
+          "missed_exact": 85,
+          "missed_selected_exact": 1,
+          "missed_raw_actual": 22,
+          "missed_raw_exact": 16,
+          "missed_fit": 69,
+          "fit_targets": 76,
+          "fit_success": 73,
+          "unresolved": 3,
+          "missed_covering": 88,
+          "missed_box_iou50": 79
+        },
+        "tiny": {
+          "visible": 42,
+          "baseline": 0,
+          "selected_exact": 9,
+          "exact_witness": 42,
+          "missed": 42,
+          "missed_exact": 42,
+          "missed_selected_exact": 9,
+          "missed_raw_actual": 17,
+          "missed_raw_exact": 30,
+          "missed_fit": 11,
+          "fit_targets": 11,
+          "fit_success": 11,
+          "unresolved": 0,
+          "missed_covering": 42,
+          "missed_box_iou50": 12
+        }
+      }
+    },
+    "dense": {
+      "scenes": 12,
+      "frames": 2072,
+      "stats": {
+        "all": {
+          "visible": 2629,
+          "baseline": 2452,
+          "selected_exact": 2467,
+          "exact_witness": 2626,
+          "missed": 177,
+          "missed_exact": 174,
+          "missed_selected_exact": 21,
+          "missed_raw_actual": 66,
+          "missed_raw_exact": 73,
+          "missed_fit": 98,
+          "fit_targets": 104,
+          "fit_success": 101,
+          "unresolved": 3,
+          "missed_covering": 177,
+          "missed_box_iou50": 150
+        },
+        "large": {
+          "visible": 1867,
+          "baseline": 1831,
+          "selected_exact": 1838,
+          "exact_witness": 1867,
+          "missed": 36,
+          "missed_exact": 36,
+          "missed_selected_exact": 8,
+          "missed_raw_actual": 16,
+          "missed_raw_exact": 18,
+          "missed_fit": 18,
+          "fit_targets": 18,
+          "fit_success": 18,
+          "unresolved": 0,
+          "missed_covering": 36,
+          "missed_box_iou50": 36
+        },
+        "multi": {
+          "visible": 2063,
+          "baseline": 1899,
+          "selected_exact": 1914,
+          "exact_witness": 2060,
+          "missed": 164,
+          "missed_exact": 161,
+          "missed_selected_exact": 21,
+          "missed_raw_actual": 58,
+          "missed_raw_exact": 63,
+          "missed_fit": 95,
+          "fit_targets": 101,
+          "fit_success": 98,
+          "unresolved": 3,
+          "missed_covering": 164,
+          "missed_box_iou50": 142
+        },
+        "connected": {
+          "visible": 2452,
+          "baseline": 2356,
+          "selected_exact": 2377,
+          "exact_witness": 2452,
+          "missed": 96,
+          "missed_exact": 96,
+          "missed_selected_exact": 21,
+          "missed_raw_actual": 46,
+          "missed_raw_exact": 59,
+          "missed_fit": 34,
+          "fit_targets": 34,
+          "fit_success": 34,
+          "unresolved": 0,
+          "missed_covering": 96,
+          "missed_box_iou50": 75
+        },
+        "multi_16plus": {
+          "visible": 2043,
+          "baseline": 1899,
+          "selected_exact": 1907,
+          "exact_witness": 2040,
+          "missed": 144,
+          "missed_exact": 141,
+          "missed_selected_exact": 14,
+          "missed_raw_actual": 54,
+          "missed_raw_exact": 52,
+          "missed_fit": 87,
+          "fit_targets": 93,
+          "fit_success": 90,
+          "unresolved": 3,
+          "missed_covering": 144,
+          "missed_box_iou50": 138
+        },
+        "small16": {
+          "visible": 732,
+          "baseline": 621,
+          "selected_exact": 622,
+          "exact_witness": 729,
+          "missed": 111,
+          "missed_exact": 108,
+          "missed_selected_exact": 6,
+          "missed_raw_actual": 39,
+          "missed_raw_exact": 35,
+          "missed_fit": 71,
+          "fit_targets": 77,
+          "fit_success": 74,
+          "unresolved": 3,
+          "missed_covering": 111,
+          "missed_box_iou50": 105
+        },
+        "multi_small16": {
+          "visible": 638,
+          "baseline": 530,
+          "selected_exact": 531,
+          "exact_witness": 635,
+          "missed": 108,
+          "missed_exact": 105,
+          "missed_selected_exact": 6,
+          "missed_raw_actual": 38,
+          "missed_raw_exact": 34,
+          "missed_fit": 69,
+          "fit_targets": 75,
+          "fit_success": 72,
+          "unresolved": 3,
+          "missed_covering": 108,
+          "missed_box_iou50": 102
+        },
+        "disconnected": {
+          "visible": 177,
+          "baseline": 96,
+          "selected_exact": 90,
+          "exact_witness": 174,
+          "missed": 81,
+          "missed_exact": 78,
+          "missed_selected_exact": 0,
+          "missed_raw_actual": 20,
+          "missed_raw_exact": 14,
+          "missed_fit": 64,
+          "fit_targets": 70,
+          "fit_success": 67,
+          "unresolved": 3,
+          "missed_covering": 81,
+          "missed_box_iou50": 75
+        },
+        "tiny": {
+          "visible": 30,
+          "baseline": 0,
+          "selected_exact": 7,
+          "exact_witness": 30,
+          "missed": 30,
+          "missed_exact": 30,
+          "missed_selected_exact": 7,
+          "missed_raw_actual": 11,
+          "missed_raw_exact": 20,
+          "missed_fit": 9,
+          "fit_targets": 9,
+          "fit_success": 9,
+          "unresolved": 0,
+          "missed_covering": 30,
+          "missed_box_iou50": 9
+        },
+        "single": {
+          "visible": 566,
+          "baseline": 553,
+          "selected_exact": 553,
+          "exact_witness": 566,
+          "missed": 13,
+          "missed_exact": 13,
+          "missed_selected_exact": 0,
+          "missed_raw_actual": 8,
+          "missed_raw_exact": 10,
+          "missed_fit": 3,
+          "fit_targets": 3,
+          "fit_success": 3,
+          "unresolved": 0,
+          "missed_covering": 13,
+          "missed_box_iou50": 8
+        }
+      }
+    },
+    "dense_negative": {
+      "scenes": 4,
+      "frames": 1032,
+      "stats": {
+        "all": {
+          "visible": 1225,
+          "baseline": 1117,
+          "selected_exact": 1127,
+          "exact_witness": 1222,
+          "missed": 108,
+          "missed_exact": 105,
+          "missed_selected_exact": 11,
+          "missed_raw_actual": 42,
+          "missed_raw_exact": 39,
+          "missed_fit": 65,
+          "fit_targets": 69,
+          "fit_success": 66,
+          "unresolved": 3,
+          "missed_covering": 108,
+          "missed_box_iou50": 102
+        },
+        "large": {
+          "visible": 784,
+          "baseline": 752,
+          "selected_exact": 760,
+          "exact_witness": 784,
+          "missed": 32,
+          "missed_exact": 32,
+          "missed_selected_exact": 8,
+          "missed_raw_actual": 15,
+          "missed_raw_exact": 16,
+          "missed_fit": 16,
+          "fit_targets": 16,
+          "fit_success": 16,
+          "unresolved": 0,
+          "missed_covering": 32,
+          "missed_box_iou50": 32
+        },
+        "multi": {
+          "visible": 1032,
+          "baseline": 934,
+          "selected_exact": 944,
+          "exact_witness": 1029,
+          "missed": 98,
+          "missed_exact": 95,
+          "missed_selected_exact": 11,
+          "missed_raw_actual": 35,
+          "missed_raw_exact": 30,
+          "missed_fit": 64,
+          "fit_targets": 68,
+          "fit_success": 65,
+          "unresolved": 3,
+          "missed_covering": 98,
+          "missed_box_iou50": 97
+        },
+        "connected": {
+          "visible": 1147,
+          "baseline": 1092,
+          "selected_exact": 1103,
+          "exact_witness": 1147,
+          "missed": 55,
+          "missed_exact": 55,
+          "missed_selected_exact": 11,
+          "missed_raw_actual": 30,
+          "missed_raw_exact": 33,
+          "missed_fit": 21,
+          "fit_targets": 21,
+          "fit_success": 21,
+          "unresolved": 0,
+          "missed_covering": 55,
+          "missed_box_iou50": 51
+        },
+        "multi_16plus": {
+          "visible": 1032,
+          "baseline": 934,
+          "selected_exact": 944,
+          "exact_witness": 1029,
+          "missed": 98,
+          "missed_exact": 95,
+          "missed_selected_exact": 11,
+          "missed_raw_actual": 35,
+          "missed_raw_exact": 30,
+          "missed_fit": 64,
+          "fit_targets": 68,
+          "fit_success": 65,
+          "unresolved": 3,
+          "missed_covering": 98,
+          "missed_box_iou50": 97
+        },
+        "small16": {
+          "visible": 431,
+          "baseline": 365,
+          "selected_exact": 367,
+          "exact_witness": 428,
+          "missed": 66,
+          "missed_exact": 63,
+          "missed_selected_exact": 3,
+          "missed_raw_actual": 20,
+          "missed_raw_exact": 14,
+          "missed_fit": 48,
+          "fit_targets": 52,
+          "fit_success": 49,
+          "unresolved": 3,
+          "missed_covering": 66,
+          "missed_box_iou50": 65
+        },
+        "multi_small16": {
+          "visible": 406,
+          "baseline": 340,
+          "selected_exact": 342,
+          "exact_witness": 403,
+          "missed": 66,
+          "missed_exact": 63,
+          "missed_selected_exact": 3,
+          "missed_raw_actual": 20,
+          "missed_raw_exact": 14,
+          "missed_fit": 48,
+          "fit_targets": 52,
+          "fit_success": 49,
+          "unresolved": 3,
+          "missed_covering": 66,
+          "missed_box_iou50": 65
+        },
+        "disconnected": {
+          "visible": 78,
+          "baseline": 25,
+          "selected_exact": 24,
+          "exact_witness": 75,
+          "missed": 53,
+          "missed_exact": 50,
+          "missed_selected_exact": 0,
+          "missed_raw_actual": 12,
+          "missed_raw_exact": 6,
+          "missed_fit": 44,
+          "fit_targets": 48,
+          "fit_success": 45,
+          "unresolved": 3,
+          "missed_covering": 53,
+          "missed_box_iou50": 51
+        },
+        "tiny": {
+          "visible": 10,
+          "baseline": 0,
+          "selected_exact": 0,
+          "exact_witness": 10,
+          "missed": 10,
+          "missed_exact": 10,
+          "missed_selected_exact": 0,
+          "missed_raw_actual": 7,
+          "missed_raw_exact": 9,
+          "missed_fit": 1,
+          "fit_targets": 1,
+          "fit_success": 1,
+          "unresolved": 0,
+          "missed_covering": 10,
+          "missed_box_iou50": 5
+        },
+        "single": {
+          "visible": 193,
+          "baseline": 183,
+          "selected_exact": 183,
+          "exact_witness": 193,
+          "missed": 10,
+          "missed_exact": 10,
+          "missed_selected_exact": 0,
+          "missed_raw_actual": 7,
+          "missed_raw_exact": 9,
+          "missed_fit": 1,
+          "fit_targets": 1,
+          "fit_success": 1,
+          "unresolved": 0,
+          "missed_covering": 10,
+          "missed_box_iou50": 5
+        }
+      }
+    }
+  },
+  "gate": {
+    "scope": true,
+    "baseline_parity": true,
+    "small_miss_capacity": true,
+    "small_total_capacity": true,
+    "negative_capacity": true,
+    "large_capacity": true
+  },
+  "solver_status": {
+    "converged": 131
+  },
+  "unresolved": [
+    {
+      "key": [
+        "continuation-00",
+        "negative"
+      ],
+      "frame": 75,
+      "truth_index": 1,
+      "area": 90,
+      "components": 4,
+      "visible_actors": 2,
+      "baseline": {
+        "iou": 0.07810499359795134,
+        "purity": 0.08111702127659574,
+        "match": false,
+        "index": 0
+      },
+      "selected_exact": {
+        "iou": 0.11444652908067542,
+        "purity": 0.12103174603174603,
+        "match": false,
+        "index": 0
+      },
+      "raw_actual": {
+        "iou": 0.16612377850162866,
+        "purity": 0.19029850746268656,
+        "match": false,
+        "index": 6,
+        "candidate_id": 3145,
+        "confidence": 2.05108435125112e-07
+      },
+      "raw_exact": {
+        "iou": 0.24434389140271492,
+        "purity": 0.2918918918918919,
+        "match": false,
+        "index": 4,
+        "candidate_id": 3142,
+        "confidence": 6.20860146227642e-06
+      },
+      "geometry": {
+        "box_iou": 0.786574391205504,
+        "covering_boxes": 94,
+        "covering_score": 0.9420808553695679
+      },
+      "fits": [
+        {
+          "weight": 1.0,
+          "solver": {
+            "steps": 9,
+            "status": "converged",
+            "initial_loss": 0.6931471805599452,
+            "loss": 0.15314358382681925,
+            "gradient_max": 2.574525339985041e-07
+          },
+          "score": {
+            "iou": 0.6258992805755396,
+            "purity": 0.6397058823529411,
+            "match": false,
+            "index": 0
+          }
+        },
+        {
+          "weight": 4.0,
+          "solver": {
+            "steps": 10,
+            "status": "converged",
+            "initial_loss": 0.6931471805599454,
+            "loss": 0.13422710411493632,
+            "gradient_max": 3.2747671600606956e-08
+          },
+          "score": {
+            "iou": 0.7,
+            "purity": 0.7938144329896907,
+            "match": false,
+            "index": 0
+          }
+        }
+      ],
+      "exact_witness": false
+    },
+    {
+      "key": [
+        "continuation-02",
+        "negative"
+      ],
+      "frame": 77,
+      "truth_index": 1,
+      "area": 38,
+      "components": 5,
+      "visible_actors": 2,
+      "baseline": {
+        "iou": 0.05115511551155116,
+        "purity": 0.05175292153589316,
+        "match": false,
+        "index": 0
+      },
+      "selected_exact": {
+        "iou": 0.08136482939632546,
+        "purity": 0.08288770053475936,
+        "match": false,
+        "index": 0
+      },
+      "raw_actual": {
+        "iou": 0.168,
+        "purity": 0.19444444444444445,
+        "match": false,
+        "index": 0,
+        "candidate_id": 2908,
+        "confidence": 3.366586653896775e-08
+      },
+      "raw_exact": {
+        "iou": 0.15789473684210525,
+        "purity": 0.1810344827586207,
+        "match": false,
+        "index": 5,
+        "candidate_id": 3148,
+        "confidence": 1.1720741213139263e-06
+      },
+      "geometry": {
+        "box_iou": 0.7176805712705928,
+        "covering_boxes": 103,
+        "covering_score": 0.925169825553894
+      },
+      "fits": [
+        {
+          "weight": 1.0,
+          "solver": {
+            "steps": 11,
+            "status": "converged",
+            "initial_loss": 0.6931471805599455,
+            "loss": 0.10035836570017402,
+            "gradient_max": 4.865599708109603e-07
+          },
+          "score": {
+            "iou": 0.6551724137931034,
+            "purity": 0.6551724137931034,
+            "match": false,
+            "index": 0
+          }
+        },
+        {
+          "weight": 4.0,
+          "solver": {
+            "steps": 12,
+            "status": "converged",
+            "initial_loss": 0.6931471805599456,
+            "loss": 0.09310685895986251,
+            "gradient_max": 1.572495256827449e-07
+          },
+          "score": {
+            "iou": 0.7346938775510204,
+            "purity": 0.7659574468085106,
+            "match": false,
+            "index": 0
+          }
+        }
+      ],
+      "exact_witness": false
+    },
+    {
+      "key": [
+        "continuation-03",
+        "negative"
+      ],
+      "frame": 50,
+      "truth_index": 1,
+      "area": 50,
+      "components": 6,
+      "visible_actors": 2,
+      "baseline": {
+        "iou": 0.028122956180510136,
+        "purity": 0.028252299605781867,
+        "match": false,
+        "index": 0
+      },
+      "selected_exact": {
+        "iou": 0.07889908256880734,
+        "purity": 0.07992565055762081,
+        "match": false,
+        "index": 0
+      },
+      "raw_actual": {
+        "iou": 0.24347826086956523,
+        "purity": 0.3010752688172043,
+        "match": false,
+        "index": 2,
+        "candidate_id": 3620,
+        "confidence": 1.1136987268400844e-05
+      },
+      "raw_exact": {
+        "iou": 0.28695652173913044,
+        "purity": 0.336734693877551,
+        "match": false,
+        "index": 2,
+        "candidate_id": 3620,
+        "confidence": 1.1136987268400844e-05
+      },
+      "geometry": {
+        "box_iou": 0.7090719043459466,
+        "covering_boxes": 125,
+        "covering_score": 0.9671465158462524
+      },
+      "fits": [
+        {
+          "weight": 1.0,
+          "solver": {
+            "steps": 11,
+            "status": "converged",
+            "initial_loss": 0.6931471805599458,
+            "loss": 0.09226944406980933,
+            "gradient_max": 1.044104687563806e-08
+          },
+          "score": {
+            "iou": 0.6024096385542169,
+            "purity": 0.6024096385542169,
+            "match": false,
+            "index": 0
+          }
+        },
+        {
+          "weight": 4.0,
+          "solver": {
+            "steps": 11,
+            "status": "converged",
+            "initial_loss": 0.6931471805599453,
+            "loss": 0.08632760210849402,
+            "gradient_max": 2.3040254098649507e-07
+          },
+          "score": {
+            "iou": 0.7301587301587301,
+            "purity": 0.7796610169491526,
+            "match": false,
+            "index": 0
+          }
+        }
+      ],
+      "exact_witness": false
+    }
+  ],
+  "diagnosis": {
+    "path": "pipeline/passage/experiment/transfer_feasibility/output/prototype-capacity-v1/decisive-gap-diagnosis.json",
+    "sha256": "1fcdbc64fec86cdf39d717517aea8e9e7af5c8ee31eb2c3cc0ada2f3ac3d4046",
+    "method": "Post-result exact actor-visible order and clock join of previously diagnosed gap samples to frozen prototype capacity records, no fit or changed threshold.",
+    "miss_partition": {
+      "existing_exact": 100,
+      "existing_actual": 85,
+      "new_coeff_only": 106,
+      "no_exact_witness": 3,
+      "raw_actual_best_conf_ge_25": 5
+    },
+    "gap_summary": [
+      {
+        "key": [
+          "continuation-00",
+          "negative"
+        ],
+        "gap_ms": 812.5,
+        "samples": 12,
+        "exact_witness": 11,
+        "new_coeff": 10
+      },
+      {
+        "key": [
+          "continuation-03",
+          "negative"
+        ],
+        "gap_ms": 937.5,
+        "samples": 14,
+        "exact_witness": 13,
+        "new_coeff": 12
+      }
+    ],
+    "interpretation": "24/26 decisive missing-visible ticks have exact-box witnesses,22 require new coefficients. All existing raw actual support is a fixed 16-candidate subset at most, not exhaustive. Five of85 best raw actual witness scores >=.25; not all candidates enumerated and no threshold sweep."
+  },
+  "verification": {
+    "valid": true,
+    "bound_files": 124,
+    "focused_tests": 3,
+    "scene_count": 30,
+    "exact_normal_observation_parity_frames": 5756,
+    "scientific_run_valid": true
+  },
+  "next_action": "Freeze crowded assignment and quality audit before training. Use original stock detector exact batch evidence and unchanged synthetic raster truth on full corrected scope; measure per-instance stock positive/unique assignment in one2many and one2one on actual inference geometry, anchors inside visible box vs actual owned pixels, candidate competition/score vs mask purity and IoU, and achievable unique candidate allocation with null/duplicate competition. Compare fixed stock task-aligned assignment to explicit visible-instance coverage/unique positive assignment with small occluded targets and controls. If stock assignment starves/merges targets, train matched synthetic-only head/objective ablation using exact disjoint raster supervision and explicit per-instance assignment/quality/duplicate negatives (frozen shared basis initially; stock matched control, unchanged starting weights, train/held layout isolation, fixed inference settings). If assignment already adequate, focus coefficient learning and mask-quality calibrated ranking rather than duplicate label-only fit. Require held-family distinct mask recovery without false-mask/merge/duplicate regression, then native role/root/continuation capacity and independent settled synthetic P065 before frozen real transfer. Genuine rapid returns and long occupied-negative settlement remain unqualified. No lower confidence cutoff or mask-basis enlargement without new evidence.",
+  "limits": "All consumed synthetic training scope; individual target witness with privileged box and coefficients is not joint prediction selection or a certified mathematical upper bound. Fixed raw top8 geometry/top8 covering score mask subset only. Logistic convergence is for fixed regularized objectives, not exact IoU/purity feasibility. Original exact crop may differ from ordinary crop, counts are not additive. No trained model, real event TP/FP/FN or production change."
+}
